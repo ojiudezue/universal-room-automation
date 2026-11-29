@@ -94,3 +94,24 @@ final `N passed/failed ... in Xs` summary line). A killed/partial side is never 
 ### Targeted selection: `scripts/select_tests.py`
 - crossing_vision.py -> 12 files; hvac_preset.py -> 22; energy_battery.py -> 57; const.py -> 576;
   `--transitive` ~620 for most modules (hubs). ~2.3 s per call. Pre-review only; never the gate.
+
+## Round 3 (review 2B)
+- **The 1 error:** `test_crossing_ledger_wiring.py::test_g7_own_camera_route_for_unresolved_input`, teardown,
+  `Failed: Lingering timer after test <TimerHandle ... Debouncer._on_debounce()>`. The timer is HA's OWN
+  device-registry cleanup Debouncer (`homeassistant/helpers/device_registry.py`, `debounced_cleanup`,
+  wired by `dr.async_load()`, which this test calls). Timing-dependent: 1 of 2 serial branch runs, and both
+  `-n 8` with the cache OFF and `-n 6` with it on; never alone (3/3 clean). **Not the compile cache** (it
+  reproduces with URA_NO_COMPILE_CACHE=1). Not seen on the develop base run, but that is one sample of a
+  flake, so not evidence that develop is free of it.
+- **Why the name-diff missed it:** it did not happen in that run (the branch summary line had no error).
+  The parser does count ERROR lines (`NAME_RE`, `-rfE`); now pinned by
+  `test_teardown_error_line_is_counted_as_failing`.
+- **Fix:** the conftest async leak detector exempts exactly that timer (owner is a `Debouncer` whose
+  function is `homeassistant.helpers.device_registry._async_cleanup`; `quality/tests/_leak_exemptions.py`).
+  Any other timer, including every URA Debouncer, still fails. Anchored by subprocess probes judged by
+  the real conftest (`test_leak_detector_dr_cleanup_exemption.py`); every conjunct and the call site
+  mutation-RED.
+- **Attribution of 719 -> 444 s (-275 s), by isolated per-file measurements:** hollow 60 s sleep ~60 s;
+  board YAML ~95 s; ledger replay ~36 s; compile cache ~33 s on test_optimization_coordinator alone, the
+  rest of its share (~50 s) spread across files that re-import production modules. The split is estimated
+  from per-file before/after, not from a one-change-at-a-time full run.

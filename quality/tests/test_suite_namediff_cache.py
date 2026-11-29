@@ -161,3 +161,11 @@ def test_xfail_only_summary_is_complete(nd, tmp_path, line):
     _fake_py(tmp_path, nd, f'echo "{line}"\nexit 0')
     _, _, hit = _run(nd, tmp_path)
     assert hit is False and (tmp_path / "cache" / "k1.json").exists()
+
+
+def test_teardown_error_line_is_counted_as_failing(nd, tmp_path):
+    # Review 2B: a teardown ERROR (exit 1, "N passed, 1 error") must reach the diff.
+    _fake_py(tmp_path, nd, 'echo "ERROR quality/tests/test_x.py::test_y - Failed: Lingering timer"\n'
+                           'echo "10 passed, 1 error in 3.00s"\nexit 1')
+    names, meta, _ = _run(nd, tmp_path)
+    assert names == {"quality/tests/test_x.py::test_y"} and meta["returncode"] == 1

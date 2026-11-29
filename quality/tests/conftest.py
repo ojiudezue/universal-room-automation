@@ -628,6 +628,9 @@ def verify_cleanup(request, expected_lingering_tasks, expected_lingering_timers)
 # unless the test opts in via `expected_lingering_tasks` /
 # `expected_lingering_timers` (in which case they WARN and are cancelled).
 # ---------------------------------------------------------------------------
+from _leak_exemptions import is_ha_device_registry_cleanup_timer as _is_ha_device_registry_cleanup_timer  # noqa: E402
+
+
 if _pytest_asyncio is not None:
     @_pytest_asyncio.fixture(autouse=True, loop_scope="function")
     async def _ura_async_leak_detector(
@@ -687,6 +690,9 @@ if _pytest_asyncio is not None:
                     continue
                 if expected_lingering_timers:
                     print(f"WARNING: Lingering timer after test {handle!r}")
+                    handle.cancel()
+                    continue
+                if _is_ha_device_registry_cleanup_timer(handle):
                     handle.cancel()
                     continue
                 job = None
