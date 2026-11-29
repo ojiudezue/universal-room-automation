@@ -133,8 +133,11 @@ def _ura_sys_modules_snapshot(request):
 # (`per_entity_off`) + the `--per-entity-off` switch-off run.
 # TEST-SUITE-PARALLEL-1: _xdist_split splits the sandboxed drill files into
 # per-test work units under ``-n N --dist loadfile`` (wall-time bound).
+# TEST-STRATEGY-REARCH-1 runtime: _compile_cache memoises compile() by source CONTENT
+# (re-imports under PYTHONDONTWRITEBYTECODE recompiled every time). First, so it is
+# installed before the other plugins import production code.
 pytest_plugins = [
-    "conftest_db", "_tree_integrity_guard", "_markers", "_per_entity_switch",
+    "_compile_cache", "conftest_db", "_tree_integrity_guard", "_markers", "_per_entity_switch",
     "_xdist_split",
 ]
 
@@ -625,6 +628,9 @@ def verify_cleanup(request, expected_lingering_tasks, expected_lingering_timers)
 # unless the test opts in via `expected_lingering_tasks` /
 # `expected_lingering_timers` (in which case they WARN and are cancelled).
 # ---------------------------------------------------------------------------
+from _leak_exemptions import is_ha_device_registry_cleanup_timer as _is_ha_device_registry_cleanup_timer  # noqa: E402
+
+
 if _pytest_asyncio is not None:
     @_pytest_asyncio.fixture(autouse=True, loop_scope="function")
     async def _ura_async_leak_detector(
@@ -684,6 +690,9 @@ if _pytest_asyncio is not None:
                     continue
                 if expected_lingering_timers:
                     print(f"WARNING: Lingering timer after test {handle!r}")
+                    handle.cancel()
+                    continue
+                if _is_ha_device_registry_cleanup_timer(handle):
                     handle.cancel()
                     continue
                 job = None

@@ -49,7 +49,9 @@ esac
 # Pattern is overridable ONLY so the deny path can be exercised in a test
 # without launching a real 4-minute suite (see quality/tests/test_pytest_serialize_hook.sh).
 guard_pattern="${PYTEST_GUARD_PATTERN:-python[0-9.]* -m pytest}"
-running=$(pgrep -f "$guard_pattern" 2>/dev/null | head -5) || running=""
+# -i: the framework build re-execs as ".../Python.app/Contents/MacOS/Python -m pytest"
+# (capital P); a case-sensitive match missed live suites (found 2026-11-29).
+running=$(pgrep -if "$guard_pattern" 2>/dev/null | head -5) || running=""
 
 if [ -z "$running" ]; then
   printf '{}'

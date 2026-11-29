@@ -17,6 +17,14 @@ from pathlib import Path
 import pytest
 import yaml
 
+# libyaml's C loader when available: same SafeLoader constructors/resolvers, ~10x
+# faster scanner/parser on the 20k-line board (TEST-STRATEGY-REARCH-1 runtime).
+_YAML_SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def _yaml_safe_load(stream):
+    return yaml.load(stream, Loader=_YAML_SAFE_LOADER)  # noqa: S506 - safe loader
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "kanban_render.py"
 DATA_FILE = REPO_ROOT / "docs" / "planning" / "kanban.data.yaml"
@@ -36,7 +44,7 @@ kr = _load_module()
 @pytest.fixture(scope="module")
 def data():
     with open(DATA_FILE, "r", encoding="utf-8") as fh:
-        return yaml.safe_load(fh)
+        return _yaml_safe_load(fh)
 
 
 @pytest.fixture(scope="module")
@@ -87,7 +95,7 @@ def test_forensic_keys_are_represented(data, rendered):
 def test_stale_banner_present_when_stale(tmp_path):
     """Backdate last_reconciled to force stale; STALE banner must render in both."""
     with open(DATA_FILE, "r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+        data = _yaml_safe_load(fh)
     data["meta"]["last_reconciled"] = "1970-01-01"
     stale_path = tmp_path / "kanban.data.yaml"
     stale_path.write_text(yaml.safe_dump(data), encoding="utf-8")
@@ -101,7 +109,7 @@ def test_stale_banner_present_when_stale(tmp_path):
 def test_stale_banner_absent_when_current(tmp_path):
     """Bump last_reconciled far into the future; banner must be absent."""
     with open(DATA_FILE, "r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+        data = _yaml_safe_load(fh)
     data["meta"]["last_reconciled"] = "2099-12-31"
     fresh_path = tmp_path / "kanban.data.yaml"
     fresh_path.write_text(yaml.safe_dump(data), encoding="utf-8")
@@ -164,7 +172,7 @@ def test_generation_timestamp_derived_from_data_commit(rendered):
 
 def test_exit_code_stale_when_backdated(tmp_path, monkeypatch, capsys):
     with open(DATA_FILE, "r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+        data = _yaml_safe_load(fh)
     data["meta"]["last_reconciled"] = "1970-01-01"
     p = tmp_path / "d.yaml"
     p.write_text(yaml.safe_dump(data), encoding="utf-8")
@@ -175,7 +183,7 @@ def test_exit_code_stale_when_backdated(tmp_path, monkeypatch, capsys):
 
 def test_exit_code_fresh(tmp_path):
     with open(DATA_FILE, "r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+        data = _yaml_safe_load(fh)
     data["meta"]["last_reconciled"] = "2099-12-31"
     for c in data["cards"]:  # real follow-ups may be due; exit 4 has its own test
         c.pop("due", None)
@@ -190,7 +198,7 @@ def test_exit_code_unapplied_dispositions(tmp_path):
     """Forcing function (2026-08-15): --check exits 3 while dispositions
     sit unapplied, regardless of freshness."""
     with open(DATA_FILE, "r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+        data = _yaml_safe_load(fh)
     data["meta"]["last_reconciled"] = "2099-12-31"
     p = tmp_path / "d.yaml"
     p.write_text(yaml.safe_dump(data), encoding="utf-8")
