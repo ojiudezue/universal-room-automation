@@ -22702,6 +22702,7 @@ cards:
     on record.'
 
 - id: TEST-STRATEGY-REARCH-1
+  INSTANCE_2026_11_29_runtime: "Operator asked to record suite runtime (2026-11-29). Serial full suite now ~12-13 min per side (~23.9k tests): 713-790 s across the last 7 name-diffs (v5.108.40 merged 766 s; NM dead-channel 724/729 s; combo2 790/752 s). Up from ~4 min at 10.4k tests (09-12). An uncached name-diff runs base + candidate serially = ~25 min; a cached base halves it, but a base interrupted before finishing is not cached (census-awareness-series 11-29 lost both). Optimisation options, ranked: (1) xdist -n 8 (installed 3.8.0, 8 cores; ~4-6x) is blocked only by order pollution - 11-10 xdist run showed candidate/base failure sets differing both ways; the fix is this card's hygiene work, then make the name-diff run under xdist with --dist loadfile; (2) cache base per tree hash already exists - write the base result incrementally/early so an interrupted run still caches it; (3) changed-file test selection (pytest-testmon or import-graph) for pre-review loops, full serial run kept as the deploy gate; (4) profile --durations=50 to find slow fixtures (real-HA hass fixture setup is the suspected bulk). No separate card: this card owns runtime (dedupe_2026_09_13 lists '~4-min full-suite runtime' in its scope)."
   INSTANCE_2026_11_06_hermetic_fixture: "Second leak found tonight, same class: _hermetic_db_modules (test_unload_symmetry_shutdown_db_hygiene.py:77-108) restored sys.modules but not the parent-package attributes, so test_unload_symmetry -> test_house_energy_correctness fails on develop (hidden by file order). Fixed test-only on fix/anomaly-undeclare-dead-metrics (015d4e45; the delattr branch is mutation-anchored). Lands with ANOMALY-METRIC-DISPOSITION-1. The NM-stub -> test_zone_orphan_device_guard leak (instance above) is still open."
   INSTANCE_2026_11_06_zone_orphan_order: "Measured 02:03 CST on develop 7629fc8f: test_notification_manager.py (or test_nm_notify_signature_sites.py) followed by test_zone_orphan_device_guard.py -> 9 failed (AttributeError: module custom_components.universal_room_automation has no attribute _remove_orphan_zone_devices). The NM tests stub the URA package in sys.modules at import, and the zone test (shipped v5.103.103) does a plain attribute read off the package. In isolation it passes (9/9). The 11-05 full suite was clean, so the standard runner's order hides it. Same production-stub shadowing class as the other slices."
   INSTANCE_2026_11_05_order_dependent_12: "Fresh pre-existing failure list on develop d2d07201 (overnight 11-05 full suite): 12 failed / 19043 passed, down from 30 on 11-02 (the 21 calendar-coupled DPM failures no longer appear). All 12 are order-dependent: test_radar_tuning_phase_a.py x6, test_energy_today_midnight_freeze.py x3 (three restore tests), test_zone_safety_alert.py::TestCMKnobDriftClosedForNormalLadder x2, test_shared_power_read_staleness.py::TestDOBSBehavioral::test_kill_switch_threshold_zero_disables_stale_flip x1 (fails in a 4-file run, passes alone). test_energy_today_midnight_freeze is not mentioned anywhere else on the board: new polluter victim since v5.103.9x."
@@ -35188,6 +35189,7 @@ cards:
   rank: {value: 8, time_criticality: 7, effort: 3}
   soak_exit_2026_11_19: 'DONE: README_v5.108.15 table all PASS with no organic row pending; live re-read 02:3x CST sensor.ura_security_coordinator_outside_open_tracks_diagnostic seam_source ''exterior_seams.json (schema 1, 21 seams)'', seam_count 21, seam_validation ok (the 11-12 sonoffwindow warning is gone).'
 - id: VISION-CROSSING-ANALYSIS-1
+  arc_cut_v5_108_42: "arc parent epic, stays open"
   arc_cut_v5_108_39: "in-progress vision arc, ships on its own"
   arc_cut_v5_108_38: "umbrella, waits on the row 6 re-score"
   arc_cut_v5_108_37: "separate arc work, not in the step 7 S1 release"
@@ -35241,6 +35243,7 @@ cards:
   operator_2026_11_14_default_on: 'Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still wins. Safe because awareness equals trust until vision leads (CD4 flip), and the switch never reaches Away, security, locks or HVAC.'
   operator_2026_11_14_v6: 'It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don''t need to be so conservative on shipping this live as soon as the arc matures and comes together. step 8 is fine. You better get a move on. => v6.0.0 = arc step 8 (named arrivals + first personalization acting on a recognised person); ship arc pieces live as they mature.'
 - id: CENSUS-DECONFLICTION-LEDGER-1
+  arc_cut_v5_108_42: "operator Q3 answered 11-29 (empty anchor stays + night anchor)"
   arc_cut_v5_108_39: "separate person-sightings step, waits on operator, not in this batch"
   arc_cut_v5_108_38: "blocked on operator A/B anchor pick"
   arc_cut_v5_108_37: "separate arc work, not in the step 7 S1 release"
@@ -35274,6 +35277,7 @@ cards:
   revival_trigger: 'Either: (a) the crossing ledger misses its drift bars in PLANNING_census_deconfliction.md (bar a: residue 0 on < 80% of >= 10 empty anchors, or any |residue| > 1; bar a2: reconcile share of resident departures > 20%) over the 7-day window, and the misses trace to unattributed crossings; or (b) the house-state rung of the promotion ladder is reached and needs a count written into total_persons. Check at every crossing-vision ship and at the bar disposition (P2-D6).'
   next: 'Parked. Revisit at the bar disposition; stays linked to VISION-CROSSING-ANALYSIS-1 after the plan ships so the arc-close gate keeps seeing it.'
 - id: REGISTRY-NOT-NAMES-1
+  arc_cut_v5_108_42: "house-wide sweep, not touched"
   groomed_2026_11_27_overnight: "LANE CORRECTED shipped_organic -> planned. v5.108.38 shipped two pieces of this umbrella: the ratchet guard (quality/tests/test_registry_not_names_guard.py, fails only on NEW name guesses) and child C5 (ROOM-OCCUPIED-ENTITY-REGISTRY-RESOLVE-1, now done). The umbrella itself is not shipped work waiting for proof: the remaining children (NVR gaps C1 inside NVR-WITNESS W2, pairing resolver C2, lock proximity C6 which needs its own attended security plan, counters C3/C7) are unbuilt. The next line below still names the guard build, which is done."
   updated: "2026-11-27 02:04"
   residual_2026_11_18_ble_confidence_parse: "From BLE-CONFIDENCE-SCANNER-NAME-PARSE-1 (closed, recovered): person_coordinator.py:2115 split(distance_to_) and _get_area_scanners match scanner names from entity ids. Works today; registry-resolve only when this sweep reaches person_coordinator (only proven code supersedes correct code)."
@@ -35876,6 +35880,7 @@ cards:
   validation_2026_11_15: "v5.108.25 restart: no effect yet. The URA camera area map reads entity area only and every camera entity has area null, so moving the DEVICE area changes nothing until ZONE-CAMERA-DISCOVERY-DEVICE-AREA-1 ships (AUDIT_v5_108_25_watched_set_2026_11_15.md). Harmless; keep the move (it is the correct area and the fix will use it)."
   next: "Parked with its dependency ZONE-CAMERA-DISCOVERY-DEVICE-AREA-1 (operator parked the camera area map); revisit with it."
 - id: EGRESS-TRACKER-DIRECTION-1
+  arc_cut_v5_108_42: "independent vision-arc work, not touched by this ship"
   arc_cut_v5_108_39: "planned tracker build, own cycle"
   arc_cut_v5_108_38: "blocked on the names-batch score"
   arc_cut_v5_108_37: "separate arc work, not in the step 7 S1 release"
@@ -35912,6 +35917,7 @@ cards:
   why: "Every direction instrument scored 13-14/17 against an agent-made answer key with at least two doubtful labels (21:42:22 likely out; 15:12:14 ambiguous). The operator's grades replace it. Built: homelab-automation cbf5597 (server.js /api/grade + grades.jsonl, protected from rsync --delete), URA 67eab598 (scripts/grading/make_grade_batch.py, pull_grades.py -> quality/tests/fixtures/crossing_operator_grades.json). Family footage stays on the LAN site only."
   next: "Done 2026-11-19 (arc-close sweep)."
 - id: DOOR-VISION-GROUP-UNDERCOUNT-1
+  arc_cut_v5_108_42: "independent vision-arc work, not touched by this ship"
   arc_cut_v5_108_39: "planned vision build, own cycle"
   arc_cut_v5_108_38: "blocked on data (no 3+ group crossings since 11-17)"
   arc_cut_v5_108_37: "separate arc work, not in the step 7 S1 release"
@@ -36611,6 +36617,7 @@ cards:
   next: 'Parked (see revival_trigger). Measured 11-15: ~18 MB, exterior_track is the driver.'
   rank: {value: 2, time_criticality: 1, effort: 1}
 - id: VISION-INTERIOR-SIGHTINGS-1
+  arc_cut_v5_108_42: "independent vision-arc work, not touched"
   groomed_2026_11_27_overnight: "LANE CORRECTED shipped_organic -> planned. This is the Tier-3 arc umbrella: v5.108.32 shipped ship 2 (descriptions) only, and arc_cut_v5_108_28 records that the parent stays open for the vision count leg, the D4 census flip and the ledger floor. Nothing here is shipped work awaiting proof, so it does not belong in the organic lane. The next line below predated the approved plan (plan approved 11-15, 7b818ce1) and is replaced. Attended arc work: the overnight pass does not drive it."
   due_check_2026_11_24_overnight_FK: "F-K MEASURED (PLANNING_vision_interior_sightings.md 1b.0 method 1), window 11-17 02:00 -> 11-24 02:00 (10,080 min). Ledger rows (URA DB memory_episodes, crossing_vision_ledger): 5 anchors (11-17 08:42; 11-19 16:57, 17:18, 17:53, 18:10), 0 since. Restarts (recorder events homeassistant_stop/start): 11-17 08:50 and 10:40, 11-18 23:02, 11-19 14:11, 11-20 20:27 (a START with NO stop event = unclean restart; fault log is rewritten at each boot so its cause is lost), 11-20 22:29, 11-22 21:46. Known intervals: 11-17 08:42 -> 08:50 restart = 8.4 min; 11-19 16:57 -> 11-20 20:27 unclean restart = 1,650 min upper bound, 1,470 min lower bound (last applied term 11-20 17:26; no unknown term in between). Total 1,478-1,658 min = 14.7-16.4% known. F-K (>= 0.25) FAILS. Restart discipline (c) was NOT kept: 2 restarts on 11-17, 2 on 11-20, and 4 of 7 at night (21:46-23:02), not ~10:00. Parked trigger (a) arithmetic: known-time destroyed by restarts that hit a known ledger = 11-17 08:51 -> next anchor 11-19 16:57 (3,366 min) + 11-20 20:27 -> window end (4,653 min) = ~8,000 min, ~95% of the ~8,420 unknown min, far above the 50% bar -> trigger (a) FIRES. Also: the house was empty 11-22 21:49 -> 11-23 ~11:00 after the restart and the ledger did not anchor (cause not measured; same class as the unexplained 11-17 17:xx non-anchor in AUDIT_ledger_anchor_holders_2026_11_19.md). Escalated as CROSSING-LEDGER-RESTART-RESTORE-1 (Tier 3, operator approval). Ship F stays gated."
   foyer_floor_zone_live_2026_11_17: "Frigate 2 zone foyer_floor (camera foyer_fisheye, person, inertia 3) live in HA since the 12:14 CST Frigate restart (homelab session): sensor.foyer_floor_person_count, sensor.foyer_floor_person_active_count, binary_sensor.foyer_floor_person_occupancy (+ *_all_* variants). Ledger-floor F-D0 / F-D1 resolve these through the registry (platform frigate, device foyer_fisheye), never by name; F-D0 data before 12:14 11-17 has no zone."
@@ -36905,7 +36912,35 @@ cards:
   INSTANCE_2026_11_14_ziri_no_address: "Operator: Ziri has no address on the dashboard. Cause: the People-tab line showed only Places place_name, which is empty at a plain street address (Ziri at 2704 San Pedro Street, Austin). Fix: enabled Places street + street_number for all four people (were integration-disabled), reloaded the four Places entries; the template falls back to street number + street when place_name is empty. Verified: Ziri renders 2704 San Pedro Street. Undo: disable the 8 street entities and restore the dashboard backup."
   next: "None - closed 11-24 (soak exit, discriminator met)."
   rank: {value: 1, time_criticality: 1, effort: 1}
+- id: CENSUS-AWARENESS-SERIES-1
+  title: "Record vision vs camera census counts over time, and show what holds the crossing ledger unknown"
+  thread: "vision"
+  status: shipped_organic
+  shipped_version: v5.108.42
+  tier: 3
+  created: "2026-11-29 16:00"
+  updated: "2026-11-29 16:00"
+  origin: {"date": "2026-11-29", "gist": "Operator: Thanksgiving peak was 17 (camera); is it using the clip work? Audit found vision_status=unknown_ledger and no history. Operator: 'leave it off the lead but the comparisons are useful. Do 1 and 2.'"}
+  why: "AUDIT_census_vision_count_unknown_ledger_2026_11_29.md: the vision count was never persisted (unrecorded attributes) and the ledger was unknown since 11-20. Ship 1 of PLANNING_census_vision_comparison_and_ledger_availability.md: D0 night-anchor probe (GO, 5/5 vs GB1 fixture), D1 memory_episodes series, D2c holders visible."
+  constraints: ["VISION_LEADS stays False; trust outputs byte-identical (golden + differential tests).", "Prior-art sweep AUDIT_night_anchor_prior_art_sweep_2026_11_29.md: D1 NEW, D2c ADJACENT (unowned)."]
+  links: {"parent": "VISION-CROSSING-ANALYSIS-1", "related": ["CROSSING-LEDGER-NIGHT-ANCHOR-1", "CROSSING-LEDGER-RESTART-RESTORE-1", "CENSUS-DECONFLICTION-LEDGER-1"]}
+  evidence: "Branch feature/census-awareness-series 29f0aebc7 + fix-up 260916172. Reviews A SHIP, B SHIP, C FIX-REQUIRED (test-only) fixed and re-drilled. Suite 260916172 vs 416ea0d9d: 23930 passed, 0 NEW failures."
+  next: "Deploy, then live-validate: census_awareness_series rows in memory_episodes, holders on the open-tracks diagnostic."
+- id: CROSSING-LEDGER-NIGHT-ANCHOR-1
+  arc_cut_v5_108_42: "Ship 2, Tier 3, planned"
+  title: "Let the crossing ledger reset at night with guests present (residents + 1 per occupied non-resident bedroom, cap 2), not only when the house is empty"
+  thread: "vision"
+  status: "planned"
+  tier: 3
+  created: "2026-11-29 16:00"
+  updated: "2026-11-29 16:00"
+  origin: {"date": "2026-11-29", "gist": "Operator: 'find another reset option other than empty house e.g at night'; 'reset even with a guest... increment by an avg of 1. Usually 1 guest in a guest room, occasionally max is 2'; agreed motion check; 'reuse our machineries'."}
+  why: "Empty anchor fired 0 times 11-22..11-29; ledger unknown since 11-20. D0 probe: night anchor fires 5/7 nights and matched Ojini in GB1 on all 5. Ship 2 (D2b then D2a) of the plan; D2a = CROSSING-LEDGER-RESTART-RESTORE-1."
+  constraints: ["Separate path from _anchor(); empty anchor untouched (INV-EMPTY-ANCHOR-UNCHANGED).", "Ship-2 build needs Tier-3 re-check of amended D2a/D2b + operator checkpoint before deploy.", "D2a: garage A contact not recorded and boot writes unavailable rows for every guard entity - both would reject every restore; fix in plan."]
+  links: {"parent": "VISION-CROSSING-ANALYSIS-1", "sibling_of": ["CENSUS-AWARENESS-SERIES-1", "CROSSING-LEDGER-RESTART-RESTORE-1"], "related": ["CENSUS-DECONFLICTION-LEDGER-1", "VISION-P3-FIRST-SET-1"]}
+  next: "Tier-3 re-review of plan D2a/D2b sections, then build."
 - id: CROSSING-LEDGER-RESTART-RESTORE-1
+  arc_cut_v5_108_42: "Ship 2 D2a, after night anchor"
   paged_2026_11_24_overnight: "Paged 02:09 CST in one consolidated quiet notification (notify.madronehapushover, priority -1)."
   title: "Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time"
   thread: "vision"

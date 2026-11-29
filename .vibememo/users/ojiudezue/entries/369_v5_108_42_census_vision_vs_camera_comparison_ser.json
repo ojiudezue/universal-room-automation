@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "369",
+  "author": "ojiudezue",
+  "session_id": "claude_20261129_220048_ship_v5_108_42",
+  "timestamp": "2026-11-29T22:00:48Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.42 shipped: Census vision-vs-camera comparison series + ledger holders",
+  "summary": "Census vision-vs-camera comparison series + ledger holders",
+  "why": "The clip-based count never reached the census: the crossing ledger was unknown since 11-20 and its values were unrecorded attributes, so nobody could compare vision to sensors. Chose memory_episodes (existing table, serialized write queue, no schema change) over a recorded sensor because guest_vis is a nullable structured row and the recorder already carries load; on-change+60s throttle+hourly heartbeat caps writes. Vision stays off the lead per operator; trust outputs proven identical by a differential replay. Holders made visible because 'why unknown' could not be read live during the audit.",
+  "implications": "Shipped CENSUS-AWARENESS-SERIES-1 at v5.108.42; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.42.md (Live criteria).",
+  "revisit_trigger": "memory_episodes has >=1 census_awareness_series row per hour for 24h, and sensor.ura_census_people_around attr ledger_unknown_reason non-null while ledger unknown",
+  "refs": {
+    "cards": [
+      "CENSUS-AWARENESS-SERIES-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.42.md"
+    ],
+    "release_notes": "- Persist census awareness series (camera vs vision guest count, ledger state) to memory_episodes\n- Show crossing ledger holders and unknown reason\n- Night-anchor probe (GO) for Ship 2"
+  }
+}
