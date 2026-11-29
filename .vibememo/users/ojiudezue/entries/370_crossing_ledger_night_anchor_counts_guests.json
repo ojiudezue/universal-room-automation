@@ -1,0 +1,20 @@
+{
+  "format_version": "2.1",
+  "entry_id": 370,
+  "author": "ojiudezue",
+  "session_id": "claude_20261129_220048_ship_v5_108_42",
+  "timestamp": "2026-11-29T16:45:00-06:00",
+  "type": "decision",
+  "weight": "high",
+  "title": "Crossing ledger night anchor counts guests instead of requiring an empty house",
+  "summary": "Operator ruled the ledger may reset at night with guests present: anchor = residents + 1 per occupied non-resident bedroom (cap 2), plus a motion-since-Sleep latch; empty anchor kept unchanged; vision stays off the lead.",
+  "why": "Empty-house anchor fired 0 times in 9 days, so the ledger was unknown and the clip count never reached the census. First proposal blocked the anchor whenever a non-resident bedroom was held, which would have skipped every guest night. Operator: 'An overnight guest must sleep somewhere and will likely be sensor picked up' and 'increment the reset assumption by an avg of 1 ... occasionally max is 2'. GB1 data with Ojini (occupied 82-100% of nights 11-24..28) confirmed room occupancy is the right signal; D0 probe matched 5/5. Prior-art sweep found no earlier night anchor; the dropped checkpoint anchor's rejection (needed rooms proven empty) does not apply.",
+  "implications": "Ship 2 builds a separate anchor path (INV-EMPTY-ANCHOR-UNCHANGED). Blind spots accepted: guest sharing a resident's room, unsensed rooms (playroom sofa). Per-room guest knob parked. Restore-across-restart must ignore boot unavailable rows and the unrecorded garage A contact.",
+  "revisit_trigger": "A multi-guest night where the series shows night-anchor total below the observed headcount, or bar-e known share split by anchor kind shows night anchors drifting.",
+  "refs": [
+    "docs/planning/PLANNING_census_vision_comparison_and_ledger_availability.md",
+    "docs/planning/AUDIT_ledger_night_anchor_probe_2026_11_29.md",
+    "docs/planning/AUDIT_night_anchor_prior_art_sweep_2026_11_29.md",
+    "CROSSING-LEDGER-NIGHT-ANCHOR-1"
+  ]
+}
