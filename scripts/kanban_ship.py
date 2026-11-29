@@ -37,6 +37,14 @@ from typing import Iterable
 
 import yaml
 
+# libyaml's C loader when available: same SafeLoader constructors/resolvers, ~10x
+# faster scanner/parser on the 20k-line board (TEST-STRATEGY-REARCH-1 runtime).
+_YAML_SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def _yaml_safe_load(stream):
+    return yaml.load(stream, Loader=_YAML_SAFE_LOADER)  # noqa: S506 - safe loader
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_YAML = REPO_ROOT / "docs" / "planning" / "kanban.data.yaml"
 
@@ -52,7 +60,7 @@ CANDIDATE_STATUSES = ("in_progress", "review")
 def load_board(path: Path) -> dict:
     """Load the kanban YAML. Raises on parse error — callers decide."""
     with open(path, "r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+        data = _yaml_safe_load(fh)
     if not isinstance(data, dict) or "cards" not in data:
         raise ValueError(f"{path}: not a valid kanban board (missing 'cards')")
     return data
@@ -242,7 +250,7 @@ def _edit_flow_card_line(line: str, updates: dict) -> str | None:
     """
     body = line.rstrip("\n")
     try:
-        card = yaml.safe_load(body[2:])
+        card = _yaml_safe_load(body[2:])
     except yaml.YAMLError:
         return None
     if not isinstance(card, dict) or "id" not in card:
@@ -396,7 +404,7 @@ def _validate_text_as_board(text: str) -> None:
     ``atomic_write_yaml`` to abort a corrupting write BEFORE it clobbers
     the original file.
     """
-    parsed = yaml.safe_load(text)
+    parsed = _yaml_safe_load(text)
     if not isinstance(parsed, dict) or "cards" not in parsed:
         raise ValueError("post-write verify: YAML no longer a valid kanban board")
     if not isinstance(parsed["cards"], list):

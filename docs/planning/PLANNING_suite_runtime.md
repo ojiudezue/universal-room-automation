@@ -48,3 +48,18 @@ final `N passed/failed ... in Xs` summary line). A killed/partial side is never 
 ## Non-goals
 - Changing the deploy gate to anything but the serial full name-diff until Item 1's equality holds.
 - Editing kanban files (reported back to the orchestrator).
+
+## Item 4 results (2026-11-29, develop 416ea0d9d, two file groups, serial)
+- g1 (420 files, 13,567 tests): 476 s wall; g2 (407 files, 10,453 tests): 290 s wall. Sum 766 s = the
+  card's serial figure. Testcase time 685 s; the rest (~80 s) is collection/plugin overhead.
+- **The real-HA `hass` fixture hypothesis is refuted:** median test 3 ms; all tests under 50 ms sum to
+  100 s. The cost is a long tail: the slowest 10 tests = 156 s (23 %), slowest 100 = 340 s (50 %).
+- Top removable costs and disposition:
+  | Site | Cost | Cause | Fix |
+  |---|---|---|---|
+  | `test_crossing_vision_p3_first::test_rehydrate_for_old_day_discarded_after_midnight` | 60 s | dt shim lacked `as_utc`/`start_of_local_day`; the repeat read raised, the test slept the real 60 s retry and passed via the FAILURE path (hollow) | shim completed + assert `_cap_rehydrate_state == "ok"`; 0.9 s; old-day-kept mutation now RED |
+  | `test_kanban_ship` + `test_kanban_render` | 106 s | pure-Python `yaml.safe_load` of the 762-card board, 2.0 s per parse | `CSafeLoader` (libyaml) in scripts + tests; 0.13 s per parse; parsed board verified `==` |
+  | `test_ledger_golden_replay` | 36 s (3 tests) | not yet analysed | proposed next |
+  | `test_optimization_coordinator` | 42 s (161 tests) | not yet analysed | proposed next |
+  | `test_person_awareness_layer_guard`, `registry_not_names_guard`, chokepoint lints | ~25 s | whole-tree AST scans repeated per test | proposed: module-scoped scan cache |
+- After: the three changed files 171 s -> 35 s (118 passed).

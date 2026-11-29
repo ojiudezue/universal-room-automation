@@ -26,6 +26,14 @@ from pathlib import Path
 import pytest
 import yaml
 
+# libyaml's C loader when available: same SafeLoader constructors/resolvers, ~10x
+# faster scanner/parser on the 20k-line board (TEST-STRATEGY-REARCH-1 runtime).
+_YAML_SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def _yaml_safe_load(stream):
+    return yaml.load(stream, Loader=_YAML_SAFE_LOADER)  # noqa: S506 - safe loader
+
 # The helper lives under scripts/, not on the default test path. Import it
 # by prepending the repo's scripts/ dir — mirrors how scripts/probes/ tests
 # reach their subjects.
@@ -133,7 +141,7 @@ def test_atomic_write_roundtrip(board_copy: Path) -> None:
     assert unknown == []
     kanban_ship.atomic_write_yaml(board_copy, new_text)
 
-    reloaded = yaml.safe_load(board_copy.read_text())
+    reloaded = _yaml_safe_load(board_copy.read_text())
     assert reloaded["meta"]["last_reconciled"] == "2026-08-09"
     hit = next(c for c in reloaded["cards"] if c["id"] == target)
     assert hit["status"] == "shipped_organic"
@@ -210,7 +218,7 @@ def test_real_board_textual_edit_minimal_diff(board_copy: Path) -> None:
     assert unknown == []
 
     # Structural: still a valid board with expected mutations.
-    parsed = yaml.safe_load(new_text)
+    parsed = _yaml_safe_load(new_text)
     assert str(parsed["meta"]["last_reconciled"]) == "2099-12-31"
     for cid in targets:
         card = next(c for c in parsed["cards"] if c["id"] == cid)
@@ -255,7 +263,7 @@ def test_real_board_idempotent_reship(board_copy: Path) -> None:
     board = kanban_ship.load_board(board_copy)
     # A card that already carries shipped_version would make the first ship an
     # in-place replace (delta 0), so pick one without it.
-    unshipped = {c["id"] for c in yaml.safe_load(original)["cards"]
+    unshipped = {c["id"] for c in _yaml_safe_load(original)["cards"]
                  if "shipped_version" not in c}
     target = next(cid for cid in kanban_ship.all_card_ids(board)
                   if cid in unshipped and _card_has_status(board_copy, cid))
@@ -264,7 +272,7 @@ def test_real_board_idempotent_reship(board_copy: Path) -> None:
     # Two ships = one insert (first time) + one in-place replace (second time);
     # net line delta over original is +1, not +2.
     assert len(twice.splitlines()) - len(original.splitlines()) == 1
-    parsed = yaml.safe_load(twice)
+    parsed = _yaml_safe_load(twice)
     card = next(c for c in parsed["cards"] if c["id"] == target)
     assert card["shipped_version"] == "v5.99.1"
 
@@ -344,7 +352,7 @@ def test_record_arc_cuts_writes_reason_on_card_only(board_copy: Path) -> None:
     after = kanban_ship.record_arc_cuts_text(before, {cid: 'cut "for now"'}, "5.103.57")
     added = [l for l in difflib.ndiff(before.splitlines(), after.splitlines()) if l.startswith("+ ")]
     assert added == ['+   arc_cut_v5_103_57: "cut \\"for now\\""']
-    reparsed = yaml.safe_load(after)
+    reparsed = _yaml_safe_load(after)
     card = next(c for c in reparsed["cards"] if c["id"] == cid)
     assert card["arc_cut_v5_103_57"] == 'cut "for now"'
 
@@ -370,7 +378,7 @@ _MIXED = (
 
 
 def _cards(text: str) -> dict:
-    return {c["id"]: c for c in yaml.safe_load(text)["cards"]}
+    return {c["id"]: c for c in _yaml_safe_load(text)["cards"]}
 
 
 def test_flow_card_is_its_own_block_not_folded_into_previous() -> None:
