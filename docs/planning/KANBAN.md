@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-11-28T23:45:19-06:00_ - _Data commit: `d1ebf0e46e8f`_ - _last_reconciled: 2026-11-29_
+_Generated: 2026-11-29T16:00:48-06:00_ - _Data commit: `554b8010c5d1`_ - _last_reconciled: 2026-11-29_
 
 
 ## Columns
@@ -12,12 +12,12 @@ _Generated: 2026-11-28T23:45:19-06:00_ - _Data commit: `d1ebf0e46e8f`_ - _last_r
 | 📥 Inbox | 0 |
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
-| 📝 Planned | 26 |
+| 📝 Planned | 28 |
 | 🔨 In progress | 4 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 42 |
 | ⏳ Waiting on me (Claude) | 3 |
-| 🚀 Shipped (organic open) | 1 |
+| 🚀 Shipped (organic open) | 2 |
 | 🅿️ Parked | 156 |
 | ✅ Done | 513 |
 
@@ -232,7 +232,7 @@ _updated 2026-10-21 22:05_
   - `verified_capabilities`: Per-room MQTT identity already fleet-safe: clientId wall-tablet-<room>, topics home/wallpanel/<room>/{led,sensors,status}; LWT availability; self-registers via MQTT Discovery (no YAML).
   - `orchestrator_assessment`: HIGHEST VALUE IS THE SENSORS, NOT THE CONTROL SURFACE. Per-room lux is a first-class input URA's lighting logic already consumes; a tablet in every room is a lux+temp+humidity fleet arriving for free. That likely beats the quick-action U...
 
-## 📝 Planned (26)
+## 📝 Planned (28)
 _has plan / acceptance_
 
 ### `DASH-ANOMALY-COVERAGE-BADGE-1` - PWA badge shows anomaly severity only: add coverage (e.g. HVAC 3/5 partial) so blind coordinators are visible without reading attributes — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
@@ -280,7 +280,8 @@ _created 2026-11-13 18:00 · updated 2026-11-27 02:06_
 - **Origin:** 2026-11-13 - Operator: "We need this. Sequence is optional as long as you don't drop it. Add to arc." (on unnamed interior sightings after crossing vision).
 - **Why:** F4 today needs a name (face). Interior vision gives per-room people counts and unnamed presence in shared spaces/hallways (cameras only in shared spaces), the input census accuracy and personalization need. Must respect the F1-F5 model: ...
 - **Next:** Me (attended arc, Tier 3): remaining plan deliverables in PLANNING_vision_interior_sightings.md ship order: vision count leg (D5), ledger floor, then the D4 census flip (waits on W2). Residual: interior face sightings at 0.6 sit under th...
-- **Forensic keys (25):**
+- **Forensic keys (26):**
+  - `arc_cut_v5_108_42`: independent vision-arc work, not touched
   - `groomed_2026_11_27_overnight`: LANE CORRECTED shipped_organic -> planned. This is the Tier-3 arc umbrella: v5.108.32 shipped ship 2 (descriptions) only, and arc_cut_v5_108_28 records that the parent stays open for the vision count leg, the D4 census flip and the ledge...
   - `due_check_2026_11_24_overnight_FK`: F-K MEASURED (PLANNING_vision_interior_sightings.md 1b.0 method 1), window 11-17 02:00 -> 11-24 02:00 (10,080 min). Ledger rows (URA DB memory_episodes, crossing_vision_ledger): 5 anchors (11-17 08:42; 11-19 16:57, 17:18, 17:53, 18:10), ...
   - `foyer_floor_zone_live_2026_11_17`: Frigate 2 zone foyer_floor (camera foyer_fisheye, person, inertia 3) live in HA since the 12:14 CST Frigate restart (homelab session): sensor.foyer_floor_person_count, sensor.foyer_floor_person_active_count, binary_sensor.foyer_floor_per...
@@ -413,7 +414,8 @@ _updated 2026-11-27 02:04 · refined ×1_
 - **Origin:** 2026-11-13 - Operator on perimeter and census still guessing NVR family from names.
 - **Why:** Rough grep 2026-11-13: ~99 sites match suffix tests ("_person_detected" in, endswith("_2")), slug building (replace(" ","_")) or f-string entity ids across ~15+ modules; some are legitimate (URA building its own entity ids). NVR family s...
 - **Next:** Me: remaining children in audit §8 order: NVR gaps (C1, inside NVR-WITNESS W2), pairing resolver (C2), lock proximity (C6, security, needs its own card + attended plan), counters C3/C7. The guard (shipped v5.108.38) fails the suite on an...
-- **Forensic keys (14):**
+- **Forensic keys (15):**
+  - `arc_cut_v5_108_42`: house-wide sweep, not touched
   - `groomed_2026_11_27_overnight`: LANE CORRECTED shipped_organic -> planned. v5.108.38 shipped two pieces of this umbrella: the ratchet guard (quality/tests/test_registry_not_names_guard.py, fails only on NEW name guesses) and child C5 (ROOM-OCCUPIED-ENTITY-REGISTRY-RESO...
   - `residual_2026_11_18_ble_confidence_parse`: From BLE-CONFIDENCE-SCANNER-NAME-PARSE-1 (closed, recovered): person_coordinator.py:2115 split(distance_to_) and _get_area_scanners match scanner names from entity ids. Works today; registry-resolve only when this sweep reaches person_co...
   - `arc_cut_v5_108_37`: separate arc work, not in the step 7 S1 release
@@ -499,7 +501,8 @@ _created 2026-11-15 14:30_
 - **Origin:** 2026-11-15 - Door-vision accuracy evaluation (AUDIT_door_vision_accuracy_2026_11_14.md), operator central question "is it counting well?".
 - **Why:** 8 of 41 answered crossings undercounted, all groups of 3+ (18:59 vision 4 vs ~9; 21:24 2 vs 4; 21:28 2 vs 3; 18:43 6 vs 7); 24 of 41 calls included an empty sampled frame; the 16:19 blank showed 4 people in the clip. The census F-LEAD ga...
 - **Next:** Me: plan amendment to PLANNING_crossing_vision.md together with VISION-AMBIGUOUS-CROSSINGS-1 (one amendment, one review), then build.
-- **Forensic keys (7):**
+- **Forensic keys (8):**
+  - `arc_cut_v5_108_42`: independent vision-arc work, not touched by this ship
   - `arc_cut_v5_108_39`: planned vision build, own cycle
   - `arc_cut_v5_108_38`: blocked on data (no 3+ group crossings since 11-17)
   - `arc_cut_v5_108_37`: separate arc work, not in the step 7 S1 release
@@ -514,7 +517,8 @@ _created 2026-11-15 15:10_
 - **Origin:** 2026-11-15 - Door-vision evaluation + crossing Phase 3 review G (G1 HIGH: deferring the tracker fix is drift on the operator's named direction issue).
 - **Why:** AUDIT_door_vision_accuracy_2026_11_14.md: 6 of 17 readable clips mislabelled (arrivals labelled exit at the 18:59 party, 19:45, 16:14, 21:42), and 21 of 25 clustered pairs were one pass emitting both directions. Vision lands 10-200 s lat...
 - **Next:** Me: slot in PLANNING_crossing_vision.md §7 right after P3-D4, gated on P3-D0 (d) (opposite pairs share a Frigate event id); P3-D0 numbers are its baseline; plan + Tier 3 reviews before build.
-- **Forensic keys (8):**
+- **Forensic keys (9):**
+  - `arc_cut_v5_108_42`: independent vision-arc work, not touched by this ship
   - `arc_cut_v5_108_39`: planned tracker build, own cycle
   - `arc_cut_v5_108_38`: blocked on the names-batch score
   - `arc_cut_v5_108_37`: separate arc work, not in the step 7 S1 release
@@ -563,7 +567,26 @@ _created 2026-11-15 14:20_
   - `INSTANCE_2026_11_15_upguest`: AUDIT_upguest_fan_held_occupancy_2026_11_15.md, folded here (same class). Guest Bedroom 2 held by one motion-class ZG-204ZV (registry model_id) on continuously since 13:51:48 with 1.5-4 s off pulses; nobody home since 13:09; house AWAY 1...
   - `related_finding`: Same stuck inputs block the crossing-ledger empty-house anchor (CENSUS-DECONFLICTION-LEDGER-1 INSTANCE_2026_11_15_ledger_unknown_since_boot: mediaroom Matter occupancy + Meross presence_motion held while the house is AWAY).
 
-### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#23 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CROSSING-LEDGER-NIGHT-ANCHOR-1` - Let the crossing ledger reset at night with guests present (residents + 1 per occupied non-resident bedroom, cap 2), not only when the house is empty — _#23 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **vision** - status: **planned**
+_created 2026-11-29 16:00_
+- **Origin:** 2026-11-29 - Operator: 'find another reset option other than empty house e.g at night'; 'reset even with a guest... increment by an avg of 1. Usually 1 guest in a guest room, occasionally max is 2'; agreed motion check; 'reuse our machin...
+- **Why:** Empty anchor fired 0 times 11-22..11-29; ledger unknown since 11-20. D0 probe: night anchor fires 5/7 nights and matched Ojini in GB1 on all 5. Ship 2 (D2b then D2a) of the plan; D2a = CROSSING-LEDGER-RESTART-RESTORE-1.
+- **Next:** Tier-3 re-review of plan D2a/D2b sections, then build.
+- **Forensic keys (2):**
+  - `arc_cut_v5_108_42`: Ship 2, Tier 3, planned
+  - `tier`: 3
+
+### `SUITE-XDIST-PARITY-3FILES-1` - Three test files fail only under xdist, blocking the name-diff switch to parallel (about 25 min to 6 min) — _#24 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **test-infra** - status: **planned**
+_created 2026-11-29 18:30_
+- **Origin:** 2026-11-29 - Operator: make every suite run faster (options 1-3 wanted). infra/suite-runtime measured xdist -n 6/8 loadfile ~170 s vs 444 s serial; failing sets differ.
+- **Why:** Stable xdist-only failures, pass alone and serial: test_music_following_repair.py::test_mf_sensor_listener_removed_on_unload (5), test_person_awareness_read_api_ship2.py (4), test_person_profile.py reload-suppress (2). Others vary per ru...
+- **Next:** Bisect each with the TEST-SUITE-PARALLEL-1 method, fix the leak, then two consecutive develop xdist runs must match serial; then make suite_namediff default to -n 6 --dist loadfile with a --serial escape.
+- **Forensic keys (1):**
+  - `tier`: 1
+
+### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#25 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
 _updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -580,7 +603,7 @@ _updated 2026-09-29 01:05_
   - `d0_impact_2026_08_17`: D0 probe impact: the gate ("D1 identity accurate") CANNOT be met via faces — face coverage at egress is ~7% even post-suffix-fix. So the identity-based interior-count reinforcement is not viable on current sensing. IF cycle 3 rescopes to...
   - `coverage_ceiling_2026_08_18`: CORRECTION 2026-08-18 (operator): the ~7% figure is NOT a coverage ceiling and must not be cited as one. It came from PROBE_protect_face_egress.md which measured the WRONG camera (front door madrone_g6_entry). Most family entries are via...
 
-### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#24 · WSJF 1.6 · v7 tc4 u2 /e8_
+### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#26 · WSJF 1.6 · v7 tc4 u2 /e8_
 thread: **platform** - status: **planned** - approval: **needs_operator**
 _updated 2026-10-15 02:14_
 - **Origin:** 2026-08-21 - Operator, on the governed-excursion primitive: "Especially the restartability. I almost want to generalize that. Ura is not universally restart safe." Correct, and this session produced four independent instances without loo...
@@ -600,11 +623,13 @@ _updated 2026-10-15 02:14_
   - `SCOPE_DECISION_NO_CARD_SPRAY_2026_08_21`: The audit recommends CHECKLIST + one narrow primitive, and I agree with that shape — the existing persistence mechanisms are diverse because each is fitted to its data shape, and a shared library would flatten correct choices. The real g...
   - `INSTANCE_2026_09_16_TEARDOWN_ONLY_BASELINES`: MEASURED INSTANCE of this card's general rule, found while confirming residual B on HVAC-ANOMALY-BLIND-1 (see its MEASURED_2026_09_16 for the evidence and the method, including the immutable=1 freshness validation). Filed here as an inst...
 
-### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#25 · WSJF 1.5 · v9 tc8 u2 /e13_
+### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#27 · WSJF 1.5 · v9 tc8 u2 /e13_
 thread: **platform** - status: **planned** - approval: **explicit**
 _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
 - **Next:** Epic, open: the next slice (what poisons test_v47x_weather_manager.py in suite order) is the same production-stub shadowing class carried by TEST-SUITE-ORDER-INDEP-PRODSTUBS-1; drive it there. Keep this card as the parent of the test-ord...
-- **Forensic keys (33):**
+- **Forensic keys (35):**
+  - `INSTANCE_2026_11_29_profile`: infra/suite-runtime (aa318793e cache fix, 2cb46fe65 cost removal). Profile on develop 416ea0d9d: 24,020 tests, 766 s serial; in-test 685 s, collection ~80 s; median test 3 ms. hass-fixture hypothesis REFUTED: top 10 tests = 156 s, top 10...
+  - `INSTANCE_2026_11_29_runtime`: Operator asked to record suite runtime (2026-11-29). Serial full suite now ~12-13 min per side (~23.9k tests): 713-790 s across the last 7 name-diffs (v5.108.40 merged 766 s; NM dead-channel 724/729 s; combo2 790/752 s). Up from ~4 min a...
   - `INSTANCE_2026_11_06_hermetic_fixture`: Second leak found tonight, same class: _hermetic_db_modules (test_unload_symmetry_shutdown_db_hygiene.py:77-108) restored sys.modules but not the parent-package attributes, so test_unload_symmetry -> test_house_energy_correctness fails o...
   - `INSTANCE_2026_11_06_zone_orphan_order`: Measured 02:03 CST on develop 7629fc8f: test_notification_manager.py (or test_nm_notify_signature_sites.py) followed by test_zone_orphan_device_guard.py -> 9 failed (AttributeError: module custom_components.universal_room_automation has ...
   - `INSTANCE_2026_11_05_order_dependent_12`: Fresh pre-existing failure list on develop d2d07201 (overnight 11-05 full suite): 12 failed / 19043 passed, down from 30 on 11-02 (the 21 calendar-coupled DPM failures no longer appear). All 12 are order-dependent: test_radar_tuning_phas...
@@ -639,7 +664,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
 
-### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#26 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#28 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **planned** - approval: **unreviewed**
 _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -713,7 +738,8 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
 - **Why:** Design in PLANNING_person_sighting_layer.md section 15. Gates: D0-FRAME (blank-frame experiment), D0-SIM (timing simulation), D0-V (model scoring incl. dry call per GPT-6 model for llmvision param compatibility). Then its own sibling plan.
 - **Next:** Umbrella for the crossing-vision producer (Tier 3, attended arc). Phase 3 work runs on [[VISION-AMBIGUOUS-CROSSINGS-1]] (in_progress) and DOOR-VISION-GROUP-UNDERCOUNT-1; next is the PLANNING_crossing_vision.md Phase 3 list (P3-D0b/D0d/D0...
-- **Forensic keys (41):**
+- **Forensic keys (42):**
+  - `arc_cut_v5_108_42`: arc parent epic, stays open
   - `arc_cut_v5_108_39`: in-progress vision arc, ships on its own
   - `arc_cut_v5_108_38`: umbrella, waits on the row 6 re-score
   - `arc_cut_v5_108_37`: separate arc work, not in the step 7 S1 release
@@ -826,7 +852,8 @@ _created 2026-11-14 16:10 · updated 2026-11-18 02:09_
 - **Origin:** 2026-11-14 - Ship card for the census-p2 branch (crossing vision P2-D1..D3, census CD1..CD3, contract G7), which had no card of its own.
 - **Why:** Plans PLANNING_crossing_vision.md P2-D1..D3 and PLANNING_census_deconfliction.md CD1..CD3. Reviews A/B/C/D (docs/reviews/code-review/v_census_p2_ledger_*.md). Merged with batch 2. The G7 swap makes the anchor read the S2 stream view, so ...
 - **Next:** PICK (doctrine call, Tier 3 vision arc): A (recommended) the empty-house anchor ignores HELD inputs and requires only that no LIVE input fired and every camera saw nobody: held sensors still never create or end room occupancy, they just ...
-- **Forensic keys (10):**
+- **Forensic keys (11):**
+  - `arc_cut_v5_108_42`: operator Q3 answered 11-29 (empty anchor stays + night anchor)
   - `arc_cut_v5_108_39`: separate person-sightings step, waits on operator, not in this batch
   - `arc_cut_v5_108_38`: blocked on operator A/B anchor pick
   - `arc_cut_v5_108_37`: separate arc work, not in the step 7 S1 release
@@ -1620,7 +1647,8 @@ _created 2026-11-24 02:08 · initial_
 - **Origin:** 2026-11-24 - Overnight 11-24: VISION-INTERIOR-SIGHTINGS-1 due follow-up (F-K known-time check) fired the plan's parked revival trigger (a).
 - **Why:** PLANNING_vision_interior_sightings.md 1b.0 decision 3: (a) is parked with the trigger "after 7 days under (c), F-K fails AND known-time destroyed by restarts >= 50% of unknown time". Measured 11-24: F-K 14.7-16.4% (fails), destroyed ~95%...
 - **Next:** PICK: A (recommended) approve option (a) as a Tier-3 cycle: I write the plan (persist + guarded boot restore, falsifiable invariant "a restored ledger never differs from what an unbroken run would hold") for your plan review; or B first ...
-- **Forensic keys (3):**
+- **Forensic keys (4):**
+  - `arc_cut_v5_108_42`: Ship 2 D2a, after night anchor
   - `paged_2026_11_24_overnight`: Paged 02:09 CST in one consolidated quiet notification (notify.madronehapushover, priority -1).
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
@@ -1677,7 +1705,7 @@ thread: **wigton** - status: **waiting_me**
 - **Forensic keys (1):**
   - `tier`: 1
 
-## 🚀 Shipped (organic open) (1)
+## 🚀 Shipped (organic open) (2)
 _live, awaiting proof_
 
 ### `EGRESS-DIRECTION-AWARE-IDENTITY-1` - Egress drops the name of anyone the tracker shows away, in both directions; entries by away people are exactly arrivals — _#1 · WSJF 3.0 · v8 tc5 u2 /e5_
@@ -1709,6 +1737,16 @@ _created 2026-11-12 22:00 · updated 2026-11-28 02:03_
   - `arc_cut_v5_108_16`: phase 2, gated on labels (5 true cases met, misrecognition rate pending)
   - `tier`: 3
   - `overnight_note_2026_11_19`: 02:0x CST read: update.universal_room_automation_update installed_version v5.108.38 (= latest, last_changed 01:36); the kitchen smoke entity's last_changed 23:03 on 11-18 suggests an HA-side event then. I could not confirm from logs whet...
+
+### `CENSUS-AWARENESS-SERIES-1` - Record vision vs camera census counts over time, and show what holds the crossing ledger unknown — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **vision** - status: **shipped_organic**
+_created 2026-11-29 16:00_
+- **Origin:** 2026-11-29 - Operator: Thanksgiving peak was 17 (camera); is it using the clip work? Audit found vision_status=unknown_ledger and no history. Operator: 'leave it off the lead but the comparisons are useful. Do 1 and 2.'
+- **Why:** AUDIT_census_vision_count_unknown_ledger_2026_11_29.md: the vision count was never persisted (unrecorded attributes) and the ledger was unknown since 11-20. Ship 1 of PLANNING_census_vision_comparison_and_ledger_availability.md: D0 night...
+- **Next:** Deploy, then live-validate: census_awareness_series rows in memory_episodes, holders on the open-tracks diagnostic.
+- **Forensic keys (2):**
+  - `tier`: 3
+  - `evidence`: Branch feature/census-awareness-series 29f0aebc7 + fix-up 260916172. Reviews A SHIP, B SHIP, C FIX-REQUIRED (test-only) fixed and re-drilled. Suite 260916172 vs 416ea0d9d: 23930 passed, 0 NEW failures.
 
 ## 🅿️ Parked (156)
 _revisit-trigger set_
