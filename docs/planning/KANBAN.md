@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-11-27T11:49:10-06:00_ - _Data commit: `917131ee9382`_ - _last_reconciled: 2026-11-28_
+_Generated: 2026-11-28T02:04:12-06:00_ - _Data commit: `56f4c7d720c0`_ - _last_reconciled: 2026-11-28_
 
 
 ## Columns
@@ -19,7 +19,7 @@ _Generated: 2026-11-27T11:49:10-06:00_ - _Data commit: `917131ee9382`_ - _last_r
 | ⏳ Waiting on me (Claude) | 2 |
 | 🚀 Shipped (organic open) | 2 |
 | 🅿️ Parked | 156 |
-| ✅ Done | 511 |
+| ✅ Done | 512 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -3907,7 +3907,7 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (511)
+## ✅ Done (512)
 _closed, evidence in refs_
 
 ### `NM-IMESSAGE-OUTBOUND-DEAD-1` - Every iMessage URA has tried to send since 11-22 17:12 has failed ("Chat does not exist"), and nothing told the operator — _WSJF 8.5 · v7 tc8 u2 /e2_
@@ -11968,6 +11968,13 @@ thread: **camera** - status: **done** - approval: **blocked**
 - **Refs:** AUDIT_frigate1_sunset.md
 - **Forensic keys (1):**
   - `closed_2026_08_16`: STALE (was blocked). Frigate-1 fully decommissioned 2026-08-15: entry deleted, 965 entities + 25 f1retired removed, F2 sole NVR, hardware repurposed by homelab agent. Go/no-go resolved months of soak ago.
+
+### `WIGTON-DASHBOARD-V8-REFRESH-1` - Wigton URA dashboard refreshed to the v8 look; missing cards installed — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **wigton** - status: **done**
+- **Next:** None.
+- **Forensic keys (2):**
+  - `tier`: 1
+  - `done_2026_11_28`: Wigton HA 2026.11.3, URA v5.108.41 installed (all 22 entries still disabled by user; WIGTON-URA-REENABLE-1 stays parked per operator 10-20). Marketplace warning accepted for the supervisor API user; installed ha-ani-weather-card, mini-cl...
 
 ### `PERSON-GPS-ANY-HOME-WINS-1` - Per-person GPS axis is last-tracker-wins (person_coordinator.py:207-229): a second GPS device that never reads home overwrites the phone's GPS (iPad case 2026-10-18; Wigton person.omonele has 6 trackers) — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **done**

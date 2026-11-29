@@ -33217,6 +33217,15 @@ cards:
   why: "5 qualifying sleep-window occupancy sessions in Master Bath Toilet, zero matching ura_activity_log night-light entries; the physical night light's on/off history does not correlate with the sessions. Either a non-URA actuation path (device-local automation on the Sonoff/RGBW unit) or the sleep-protection night-light path still not firing in this room."
   next: "MEASURE: per session, line up occupancy edges, house_state (sleep), the room's sleep-protection gate decision, configured night_lights entity, and the light's state history + context (URA vs device-local). Then confirm-or-refute; fix only if URA path is shown not firing."
   related: [NIGHT-LIGHT-ACTION-SELECTOR-1]
+- id: WIGTON-DASHBOARD-V8-REFRESH-1
+  title: "Wigton URA dashboard refreshed to the v8 look; missing cards installed"
+  thread: wigton
+  status: done
+  tier: 1
+  origin: "Operator 2026-11-28: 'Look into Wigton's HA instance and URA there. Update the URA dashboard to the latest aesthetic. Identify missing integrations (and Lovelace cards) that URA needs and install them. I need a list.'"
+  done_2026_11_28: "Wigton HA 2026.11.3, URA v5.108.41 installed (all 22 entries still disabled by user; WIGTON-URA-REENABLE-1 stays parked per operator 10-20). Marketplace warning accepted for the supervisor API user; installed ha-ani-weather-card, mini-climate-card, apexcharts-card, mediocre-hass-media-player-cards (custom repo added). Dashboard ura-wigton saved via lovelace/config/save: v8 templates hero/room_card/qa_device updated + stat added; Now gains animated weather + sun tracker (weather.forecast_home); Climate thermostat cards -> mini-climate + HVAC-mode tile; new Music view on MA players (home_theater_3 + 7). Backup: ~/Code/ura_dash_backups/wigton_lovelace.ura_wigton.before_2026_11_28.json. Not visually checked in a browser. Not installed (need operator credentials/keys): Private BLE Device (IRKs), Pushover/WhatsApp/BlueBubbles NM channels, an AI task provider; vehicle-status-card skipped (jlr_incontrol installed but not configured)."
+  next: "None."
+
 - id: WIGTON-URA-REENABLE-1
   operator_answer_2026_10_20: "Operator: \"Don't start stage 1 at wigton\". Parked; do not raise again until the operator brings it up."
   applied_2026_10_17: "Operator-approved, applied 2026-10-18 02:41 CDT via a one-shot token, read back OK. G4 retune: anti_interference ON for Chinenye (0xa4c138a55ceaf91b), Gym, Living Room, Master Bath; Gym static 10->6; Master Bath fading 60->120; Master Bedroom motion 8->6 (all 17 fleet units now at target). Ecobee *_occupancy removed from occupancy_sensors of Study Hallway, Game room, Down Guest bedroom hallway via options flow (ecobee motion + temp/humidity kept; Game room keeps its mmWave presence). Entries remain disabled. Basis: AUDIT_wigton_sensor_settle_and_replay_2026_10_17.md. Re-run G5 after >=24h to confirm."
