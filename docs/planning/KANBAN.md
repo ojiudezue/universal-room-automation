@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-11-28T02:04:12-06:00_ - _Data commit: `56f4c7d720c0`_ - _last_reconciled: 2026-11-28_
+_Generated: 2026-11-28T22:22:59-06:00_ - _Data commit: `7ef2894caa0f`_ - _last_reconciled: 2026-11-28_
 
 
 ## Columns
@@ -16,7 +16,7 @@ _Generated: 2026-11-28T02:04:12-06:00_ - _Data commit: `56f4c7d720c0`_ - _last_r
 | 🔨 In progress | 4 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 42 |
-| ⏳ Waiting on me (Claude) | 2 |
+| ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 2 |
 | 🅿️ Parked | 156 |
 | ✅ Done | 512 |
@@ -1615,7 +1615,7 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (2)
+## ⏳ Waiting on me (Claude) (3)
 _I owe something_
 
 ### `HA-GC-GEN2-PAUSES-1` - Home Assistant freezes for about 2 seconds once a minute while Python cleans up memory (full garbage collection on a very large heap) — _#1 · WSJF 6.5 · v7 tc4 u2 /e2_
@@ -1658,6 +1658,14 @@ _created 2026-10-20 08:30 · updated 2026-11-11 02:05_
   - `operator_decision_2026_11_10`: Prioritize and fix (board instruction 2026-11-10 21:53 UTC). Treated as authority.
   - `verify_2026_11_11_overnight`: CARD-WAS-WRONG + PARTIALLY-DONE. The card's 'APPROVE ESPHome filters + UDM templates + panel/device_time excludes' was stale: the 10-20 attended session already applied that batch as recorder excludes (RUNBOOK_recorder_excludes.md ledger...
   - `staged_2026_11_11_overnight`: Batch 2a staged, NOT applied: recorder exclude globs sensor.span_panel_*_produced_energy and _produced_energy_2 (~9k rows/hr, 92 entities, 84 never change; zero consumers in Energy prefs, all lovelace dashboards, automations.yaml, packag...
+
+### `WIGTON-G5-BASELINE-WEEK-1` - Measure the Wigton presence re-trigger baseline over an ordinary week — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **wigton** - status: **waiting_me**
+- **⏰ Due:** 2026-12-07 00:00
+- **Why:** G5 in RUNBOOK_wigton_ura_reenable.md is now re-triggers per unit per day against a baseline week. Thanksgiving week (11-21..11-28) had a full house, so it is not the baseline. Anti-interference went ON on the last five units 2026-11-28 ~...
+- **Next:** On or after 12-07: run the re-trigger script (method in AUDIT_wigton_sensor_fleet_2026_11_28.md) over 11-30..12-06, record per-unit and median numbers as the baseline in the runbook, and flag Game room / Grandma if still > 10/day. Ask th...
+- **Forensic keys (1):**
+  - `tier`: 1
 
 ## 🚀 Shipped (organic open) (2)
 _live, awaiting proof_
