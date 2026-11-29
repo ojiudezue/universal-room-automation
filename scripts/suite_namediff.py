@@ -48,6 +48,13 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 CACHE_DIR = REPO / ".claude" / "suite-cache"
 PY = REPO / ".venv-ha" / "bin" / "python"
+if not PY.exists():
+    # Run from an agent worktree: the venv lives only in the main checkout (the
+    # parent of the shared git dir).
+    _common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                             cwd=REPO, capture_output=True, text=True).stdout.strip()
+    if _common:
+        PY = Path(_common).parent / ".venv-ha" / "bin" / "python"
 # Everything that can change which tests fail. Docs, board, vibememo are excluded
 # on purpose — they never affect the suite.
 KEY_PATHS = ["custom_components", "quality"]
