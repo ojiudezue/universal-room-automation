@@ -63,3 +63,34 @@ final `N passed/failed ... in Xs` summary line). A killed/partial side is never 
   | `test_optimization_coordinator` | 42 s (161 tests) | not yet analysed | proposed next |
   | `test_person_awareness_layer_guard`, `registry_not_names_guard`, chokepoint lints | ~25 s | whole-tree AST scans repeated per test | proposed: module-scoped scan cache |
 - After: the three changed files 171 s -> 35 s (118 passed).
+
+## Round 2 results (2026-11-29, branch infra/suite-runtime vs develop 416ea0d9d)
+- **Full serial name-diff (suite_namediff.py): base 718.6 s -> branch 444.0 s (-38 %), 0 NEW, 0 GONE**
+  (base 23,889 passed / 0 failing; branch 23,917 passed / 0 failing, +28 new tests).
+- Removed costs: hollow 60 s retry sleep; board YAML via libyaml (106 s -> ~10 s); ledger golden replay
+  window 3650 -> 7 days (36 s -> 0.15 s); content-keyed compile cache `quality/tests/_compile_cache.py`
+  (re-imports under PYTHONDONTWRITEBYTECODE recompiled every time; test_optimization_coordinator 38 s -> 5 s).
+- Source-tree guard lints were NOT changed: each is one or two expensive tests (8.7 s, 3.6 s, 2.7 s x2), not a
+  scan repeated per test, so a session cache saves little. Left as is.
+- **Serialize guard bug fixed:** the framework Python re-execs as `.../Python.app/Contents/MacOS/Python -m
+  pytest`; the case-sensitive `pgrep -f 'python[0-9.]* -m pytest'` (hook AND suite_namediff) missed live
+  suites. Now `pgrep -if`.
+
+### xdist (--dist loadfile, branch tree, compile cache on unless noted)
+| Mode | Wall | Failing |
+|---|---|---|
+| serial (suite_namediff) | 444 s | 0 |
+| `-n 8` | 173 s | 17: music_following_repair x5, person_awareness_read_api_ship2 x4, person_profile x2, arrester_operator_immunity x6 |
+| `-n 8`, URA_NO_COMPILE_CACHE=1 | 203 s | 13 + 1 error: music x5, read_api_ship2 x4, person_profile x2, crossing_ledger_wiring (error), compile_cache x2 (expected under the kill switch, now skipped) |
+| `-n 6` | 167 s | 12 + 1 error: music x5, read_api_ship2 x4, person_profile x2, exterior_cycle2 x1, crossing_ledger_wiring (error) |
+- All failing files pass alone and in the serial run: these are xdist co-residency donors (dynamic file
+  assignment, the TEST-SUITE-PARALLEL-1 caveat), not caused by the compile cache (same family with it off).
+- Wall time is collection-bound at ~165-175 s for 6-8 workers (each worker collects the whole suite).
+- **Proposal (not flipped):** `suite_namediff.py` default to `-n 6 --dist loadfile` with a `--serial` escape
+  ONCE the stable family (music_following_repair `test_mf_sensor_listener_removed_on_unload`,
+  person_awareness_read_api_ship2, person_profile reload-suppress) is fixed by the PARALLEL-1 triage loop
+  and two consecutive xdist runs on develop match serial. Expected gate: ~25 min -> ~6 min per name-diff.
+
+### Targeted selection: `scripts/select_tests.py`
+- crossing_vision.py -> 12 files; hvac_preset.py -> 22; energy_battery.py -> 57; const.py -> 576;
+  `--transitive` ~620 for most modules (hubs). ~2.3 s per call. Pre-review only; never the gate.
