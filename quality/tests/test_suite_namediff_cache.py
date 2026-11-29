@@ -115,3 +115,49 @@ def test_isolate_complete_is_cached_with_max_rc(nd, tmp_path):
     names, meta, _ = nd.cached_or_run("k3", lambda: (work, lambda: None), ["a.py", "b.py"], "baseline", True)
     assert names == {"b.py::t"} and meta["returncode"] == 1
     assert (tmp_path / "cache" / "k3.json").exists()
+
+
+def test_collection_error_rc2_is_complete_and_reported(nd, tmp_path):
+    # Review A MEDIUM: a collection error (rc 2, summary, ERROR names) is a REAL failure the
+    # diff must report, not a partial run to re-run.
+    _fake_py(tmp_path, nd, 'echo "ERROR quality/tests/test_broken.py"\n'
+                           'echo "!!!!!!! Interrupted: 1 error during collection !!!!!!!"\n'
+                           'echo "1 error in 2.50s"\nexit 2')
+    names, meta, hit = _run(nd, tmp_path)
+    assert (names, hit) == ({"quality/tests/test_broken.py"}, False)
+    assert meta["returncode"] == 2
+    assert (tmp_path / "cache" / "k1.json").exists()
+
+
+def test_keyboard_interrupt_rc2_is_not_cached(nd, tmp_path):
+    _fake_py(tmp_path, nd, 'echo "FAILED quality/tests/test_a.py::t"\n'
+                           'echo "!!!!!!! KeyboardInterrupt !!!!!!!"\n'
+                           'echo "1 failed, 40 passed in 9.00s"\nexit 2')
+    with pytest.raises(nd.PartialRun):
+        _run(nd, tmp_path)
+    assert not (tmp_path / "cache" / "k1.json").exists()
+
+
+def test_keyboard_interrupt_after_a_collection_error_is_not_cached(nd, tmp_path):
+    # Collected with an error, then interrupted while running: still partial.
+    _fake_py(tmp_path, nd, 'echo "ERROR quality/tests/test_broken.py"\n'
+                           'echo "1 error during collection"\n'
+                           'echo "!!!!!!! KeyboardInterrupt !!!!!!!"\n'
+                           'echo "1 error, 40 passed in 9.00s"\nexit 2')
+    with pytest.raises(nd.PartialRun):
+        _run(nd, tmp_path)
+
+
+def test_rc2_collection_error_without_error_names_is_not_cached(nd, tmp_path):
+    # Without a named ERROR id the diff would see no failure at all: refuse.
+    _fake_py(tmp_path, nd, 'echo "1 error during collection"\necho "1 error in 2.50s"\nexit 2')
+    with pytest.raises(nd.PartialRun):
+        _run(nd, tmp_path)
+
+
+@pytest.mark.parametrize("line", ["2 xfailed in 0.10s", "1 xpassed in 0.10s"])
+def test_xfail_only_summary_is_complete(nd, tmp_path, line):
+    # Review A LOW: an all-xfail/xpass --files target is complete.
+    _fake_py(tmp_path, nd, f'echo "{line}"\nexit 0')
+    _, _, hit = _run(nd, tmp_path)
+    assert hit is False and (tmp_path / "cache" / "k1.json").exists()

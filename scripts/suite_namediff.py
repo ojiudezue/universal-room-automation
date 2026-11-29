@@ -60,7 +60,7 @@ NAME_RE = re.compile(r"^(FAILED|ERROR) (\S+?)(?: - .*)?$")
 # (rc 2-4) or a run with no summary is PARTIAL and must never be cached — a cached
 # partial failure set would silently hide (or invent) failures on every later diff.
 COMPLETE_RCS = (0, 1)
-SUMMARY_RE = re.compile(r"^=*\s*\d+ (passed|failed|error|errors|skipped|deselected)\b.* in [\d.]+s")
+SUMMARY_RE = re.compile(r"^=*\s*\d+ (passed|failed|error|errors|skipped|deselected|xfailed|xpassed)\b.* in [\d.]+s")
 
 
 class PartialRun(RuntimeError):
@@ -70,9 +70,20 @@ class PartialRun(RuntimeError):
 ISOLATED_RE = re.compile(r"^isolated x\d+ complete in [\d.]+s$")
 
 
-def is_complete(meta: dict) -> bool:
+# pytest exits 2 both for a COLLECTION ERROR (a real, deterministic failure the diff
+# must report) and for KeyboardInterrupt (partial). Only the former is complete: it
+# printed "N error(s) during collection", no KeyboardInterrupt, and named ERROR ids.
+COLLECTION_ERROR_RE = re.compile(r"\d+ errors? during collection")
+
+
+def is_complete(meta: dict, names=None) -> bool:
     summary = str(meta.get("summary", "")).strip()
-    return meta.get("returncode") in COMPLETE_RCS and bool(SUMMARY_RE.match(summary) or ISOLATED_RE.match(summary))
+    if not (SUMMARY_RE.match(summary) or ISOLATED_RE.match(summary)):
+        return False
+    rc = meta.get("returncode")
+    if rc in COMPLETE_RCS:
+        return True
+    return rc == 2 and bool(meta.get("collection_error")) and bool(names)
 
 
 def sh(args: list[str], cwd: Path | None = None, check: bool = True) -> str:
@@ -115,11 +126,11 @@ def run_suite(cwd: Path, files: list[str] | None, isolate: bool = False) -> tupl
         allnames, secs, rc = set(), 0.0, 0
         for f in files:
             n, m = run_suite(cwd, [f])
-            if not is_complete(m):
+            if not is_complete(m, n):
                 raise PartialRun(f"isolated run of {f} incomplete: rc={m['returncode']} summary={m['summary']!r}")
             allnames |= n
             secs += m["seconds"]
-            rc = max(rc, m["returncode"])
+            rc = max(rc, 1 if m["returncode"] else 0)
         return allnames, {"seconds": round(secs, 1), "summary": f"isolated x{len(files)} complete in {secs:.1f}s",
                           "returncode": rc}
     for d in cwd.rglob("__pycache__"):
@@ -139,7 +150,10 @@ def run_suite(cwd: Path, files: list[str] | None, isolate: bool = False) -> tupl
         if m:
             names.add(m.group(2))
     tail = [l for l in r.stdout.splitlines() if l.strip()][-1:] or [""]
-    return names, {"seconds": dur, "summary": tail[0], "returncode": r.returncode}
+    out = r.stdout + "\n" + r.stderr
+    collection_error = bool(COLLECTION_ERROR_RE.search(out)) and "KeyboardInterrupt" not in out
+    return names, {"seconds": dur, "summary": tail[0], "returncode": r.returncode,
+                   "collection_error": collection_error}
 
 
 def cached_or_run(key: str, cwd_factory, files, label: str, isolate: bool = False) -> tuple[set[str], dict, bool]:
@@ -150,7 +164,7 @@ def cached_or_run(key: str, cwd_factory, files, label: str, isolate: bool = Fals
             d = json.loads(f.read_text())
         except ValueError:
             d = None
-        if d is not None and is_complete(d.get("meta", {})):
+        if d is not None and is_complete(d.get("meta", {}), d.get("failing")):
             return set(d["failing"]), d["meta"], True
         print(f"[suite_namediff] ignoring invalid/partial cache entry {f.name}", flush=True)
     cwd, cleanup = cwd_factory()
@@ -159,7 +173,7 @@ def cached_or_run(key: str, cwd_factory, files, label: str, isolate: bool = Fals
         names, meta = run_suite(cwd, files, isolate)
     finally:
         cleanup()
-    if not is_complete(meta):
+    if not is_complete(meta, names):
         raise PartialRun(f"{label} run incomplete (rc={meta['returncode']}, last line {meta['summary']!r}); "
                          f"NOT cached — re-run")
     # Atomic write: a kill mid-write leaves the old state (no file), never truncated JSON.
