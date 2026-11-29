@@ -1,0 +1,15 @@
+{
+  "format_version": "2.1",
+  "entry_id": "368",
+  "author": "ojiudezue",
+  "timestamp": "2026-11-29T08:05:00Z",
+  "type": "decision",
+  "weight": "light",
+  "title": "Wigton G5 judged on re-triggers against a post-Thanksgiving baseline week; overnight 11-29 closed the digest race",
+  "summary": "11-28 (attended): Wigton's G5 'flicker actually down' gate was re-specified. The 10-10 baseline cannot be rebuilt because the recorder only starts 11-18, and raw on/off transitions rose to a 70.9/day median with no tuning change, so they track household activity rather than sensor noise. G5 now counts re-triggers (an off shorter than 30 s between two ons) per unit per day against a baseline week: the first ordinary 7 days after the Thanksgiving guests leave, with anti-interference ON on all 17 units (the last five were switched on 11-28). A due card for 12-07 holds the measurement. Overnight 11-29: NM-DIGEST-MARK-RACE-1 closed at its due date on live evidence (two identical alerts 4 ms apart at a digest boundary; the first was digested and the second held), the waiting-on-operator asks were re-checked with no changes, memory is climbing again after the 11-27 restart (swap 0.8 -> 1.9 GB), and no builds ran because the review lane is at its 3-card cap.",
+  "why": "A gate has to measure the property it claims. Transitions go up when more people are home, so a full house would fail a tuned fleet and an empty one would pass a noisy fleet. Re-triggers isolate the fast off-on noise that tuning targets, and the baseline has to come from the same instrument under ordinary occupancy, not a full holiday house.",
+  "alternatives_considered": [
+    "Keep raw transitions against the 10-10 baseline (rejected: the baseline data is gone and the metric is confounded by occupancy)",
+    "Use the Thanksgiving week as the baseline (rejected: a full house is not ordinary use, and anti-interference was only fully ON at its end)"
+  ]
+}
