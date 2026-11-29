@@ -77,10 +77,17 @@ async def test_awareness_entities_equal_trust_dark(mods, hass, monkeypatch,  # n
         people, guests = _entities(hass)
         assert (people.native_value, guests.native_value) == (2, 1)
         assert people.entity_id == PEOPLE and guests.entity_id == GUESTS
+        # D2c (CROSSING-LEDGER-HOLDERS-VISIBLE-1): People Around also carries
+        # the two quantized ledger keys (None here: the fake producer has no
+        # ledger_diagnostics); Guests Around is unchanged.
         assert people.extra_state_attributes == {
             "count_provenance": "camera", "aware_agreement": "disagree",
-            "vision_status": "ok", "ledger_state": "known"}
+            "vision_status": "ok", "ledger_state": "known",
+            "ledger_unknown_reason": None, "ledger_last_anchor_kind": None}
         assert set(people._unrecorded_attributes) == {
+            "count_provenance", "aware_agreement", "vision_status", "ledger_state",
+            "ledger_unknown_reason", "ledger_last_anchor_kind"}
+        assert set(guests._unrecorded_attributes) == {
             "count_provenance", "aware_agreement", "vision_status", "ledger_state"}
     finally:
         await H.R.teardown(w.rig)

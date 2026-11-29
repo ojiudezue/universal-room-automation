@@ -288,6 +288,10 @@ class CrossingLedger:
     def healthy(self) -> bool:
         return self._bodies is not None and not self._dark
 
+    def resident_term(self) -> int | None:
+        """The resident term R stored at the last census tick (read only)."""
+        return self._R
+
     def census_tick_seen(self) -> bool:
         """True once any ``census_tick`` has arrived (enhanced census on)."""
         return self._bodies_ts is not None
@@ -295,7 +299,10 @@ class CrossingLedger:
     def held_last(self) -> tuple[str, ...]:
         return self._held_last
 
-    def snapshot(self) -> dict[str, Any]:
+    def snapshot(self, holders_shown: int = 5) -> dict[str, Any]:
+        """``holders_shown``: the wiring passes
+        ``const.CROSSING_VISION_LEDGER_HOLDERS_SHOWN`` (this module has no
+        const import; the default equals the shipped value)."""
         return {
             "state": self.state,
             "unknown_reason": self.unknown_reason if self.state == STATE_UNKNOWN else None,
@@ -307,7 +314,7 @@ class CrossingLedger:
             "reconciled_today": self.reconciled_today,
             "pending_reconciles": len(self._pending),
             "open_credits": [[t, int(k)] for t, k in self._credits],
-            "held": list(self._held_last[:5]),
+            "held": list(self._held_last[:max(0, int(holders_shown))]),
             "anchor_zero_suppressed": (
                 None if self.census_tick_seen() else "no_census_tick"
             ),

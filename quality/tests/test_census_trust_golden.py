@@ -19,7 +19,63 @@ from test_person_sighting import hass, mods  # noqa: F401 — fixture reuse
 
 SWITCH = "switch.ura_crossing_vision_census_authority"
 VARIANTS = ["dark_default", "absent", "vision50_lead", "visionNone_lead",
-            "vision50_unhealthy_lead", "interior_records_on"]
+            "vision50_unhealthy_lead", "interior_records_on",
+            # CENSUS-AWARENESS-SERIES-1 D1 (INV-TRUST-IDENTICAL): the series
+            # writer runs (real rows), its DB write raises, its accessor
+            # raises. F-LEAD stays False in all three.
+            "series_known_rows", "series_write_raises", "series_accessor_raises"]
+SERIES_TYPE = "census_awareness_series"
+
+
+class RecordingDB:
+    """Records every awaited DB call ``(name, args, kwargs)``;
+    ``log_memory_episode`` returns a row id (or raises for the series type
+    when ``raise_series``)."""
+
+    def __init__(self, raise_series=False):
+        self.calls: list = []
+        self.raise_series = raise_series
+
+    def __getattr__(self, name):
+        async def _rec(*a, **k):
+            if (name == "log_memory_episode" and self.raise_series
+                    and k.get("episode_type") == SERIES_TYPE):
+                raise RuntimeError("series write boom")
+            self.calls.append((name, a, k))
+            return len(self.calls) if name == "log_memory_episode" else None
+        return _rec
+
+    def series_rows(self):
+        return [c for c in self.calls if c[0] == "log_memory_episode"
+                and c[2].get("episode_type") == SERIES_TYPE]
+
+    def other_calls(self):
+        return [c for c in self.calls if not (
+            c[0] == "log_memory_episode" and c[2].get("episode_type") == SERIES_TYPE)]
+
+
+class DiagVision(H.FakeVision):
+    """FakeVision plus the D1/D2c accessor (a known ledger, L = 5)."""
+
+    def __init__(self, *a, diag_raises=False, **k):
+        super().__init__(*a, **k)
+        self.diag_raises = diag_raises
+
+    def ledger_diagnostics(self):
+        if self.diag_raises:
+            raise RuntimeError("accessor boom")
+        return {"state": "known", "L": 5, "L_raw": 5, "R": 2,
+                "unknown_reason": None, "last_anchor": "2026-11-29T01:00:00+00:00",
+                "last_anchor_kind": "empty", "known_kind": "empty",
+                "holders": ["binary_sensor.a", "binary_sensor.b"]}
+
+
+def _install_series(mods, hass, monkeypatch, w, variant):
+    c = mods.const
+    hass.data[H.DOMAIN][c.CROSSING_VISION_HASS_KEY] = DiagVision(
+        3, diag_raises=(variant == "series_accessor_raises"))
+    w.series_db = RecordingDB(raise_series=(variant == "series_write_raises"))
+    hass.data[H.DOMAIN]["database"] = w.series_db
 
 
 def _install_interior(mods, hass, monkeypatch, w):
@@ -95,6 +151,8 @@ async def _run(mods, hass, monkeypatch, freezer, variant):  # noqa: F811
     try:
         if variant == "interior_records_on":
             _install_interior(mods, hass, monkeypatch, w)
+        elif variant.startswith("series_"):
+            _install_series(mods, hass, monkeypatch, w, variant)
         else:
             _install_variant(mods, hass, monkeypatch, variant)
         records = await H.replay(w, freezer.tick)
@@ -109,7 +167,18 @@ async def _run(mods, hass, monkeypatch, freezer, variant):  # noqa: F811
             (path,) = p.get_last_path_records()
             assert path.source_ref == "golden:1" and [h[0] for h in path.hops] == [
                 "62f7b21e657126f3482121f0f49d08fc"]
-            assert [r["episode_type"] for r in w.interior_db.rows] == ["interior_path"]
+            # The census comparison series (CENSUS-AWARENESS-SERIES-1 D1)
+            # shares this DB fake; this pin is about the interior writer.
+            assert [r["episode_type"] for r in w.interior_db.rows
+                    if r["episode_type"] != "census_awareness_series"] == [
+                        "interior_path"]
+        if variant == "series_known_rows":
+            # Non-hollow (#63): the series really wrote, with the ledger's L.
+            rows = w.series_db.series_rows()
+            assert rows and rows[0][2]["attrs"]["L"] == 5
+            assert rows[0][2]["attrs"]["guest_vis_raw"] == 3
+        if variant in ("series_write_raises", "series_accessor_raises"):
+            assert w.series_db.series_rows() == []
         return records
     finally:
         await H.R.teardown(w.rig)

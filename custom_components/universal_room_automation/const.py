@@ -1,6 +1,6 @@
 """Constants for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.41
+# Universal Room Automation vv5.108.42
 # Build: 2026-03-20
 # File: const.py
 # v3.3.5.1: Fixed OptionsFlow abort messages (no_zones_configured), expanded device sensors,
@@ -31,7 +31,7 @@ DOMAIN: Final = "universal_room_automation"
 
 # Integration info
 NAME: Final = "Universal Room Automation"
-VERSION: Final = "v5.108.41"
+VERSION: Final = "v5.108.42"
 
 # EC-LOADED-VS-INSTALLED-VERSION-1 — how often the on-disk manifest is re-read
 # to detect an installed-but-not-restarted deploy. Rung 1 (module constant):
@@ -3875,6 +3875,15 @@ CROSSING_VISION_PIPELINE_VERSION: Final = 3
 # the INV-P2-DISCHARGE contract.
 # ---------------------------------------------------------------------------
 CROSSING_VISION_LEDGER_EPISODE_TYPE: Final = "crossing_vision_ledger"
+# CENSUS-AWARENESS-SERIES-1 D1: the house comparison series episode type.
+CENSUS_AWARENESS_SERIES_EPISODE_TYPE: Final = "census_awareness_series"
+# hass.data[DOMAIN] flag the census writes each update: True while the series
+# can write (enhanced census on and the series enabled). Writer-health checks
+# the type only while it reads True (review B-L2).
+CENSUS_AWARENESS_SERIES_ACTIVE_HASS_KEY: Final = "census_awareness_series_active"
+# Bound on rows queued behind an in-flight write (first / state_transition
+# rows are kept; change / heartbeat rows replace the newest queued one).
+CENSUS_AWARENESS_SERIES_PENDING_MAX: Final = 4
 # Anchor window: camera bodies 0, fleet lit, no held Tier-1 input, no
 # Tier-1 rising edge, no entry term, continuously this long -> L = R. 0 =
 # anchor on the first passing sample. 900 = 15 min (operator 2026-11-14,
@@ -7147,6 +7156,10 @@ MEMORY_EPISODE_TYPES: Final = frozenset({
     # VISION-INTERIOR-SIGHTINGS-1 D5: one row per closed path record (an
     # entry on a mapped door). Display / scorer only; no decision reads it.
     "interior_path",
+    # CENSUS-AWARENESS-SERIES-1 (PLANNING_census_vision_comparison_and_
+    # ledger_availability.md D1): the house vision-vs-camera comparison
+    # series, written by PersonCensus._series_note. Display / analysis only.
+    CENSUS_AWARENESS_SERIES_EPISODE_TYPE,
     # VISION-INTERIOR-SIGHTINGS-1 D3 (ship 2): one row per on-demand room
     # description (no frame). Display / scorer only; not writer-backed
     # (on demand: a quiet week is normal).
@@ -7203,6 +7216,10 @@ MEMORY_WRITER_BACKED_EPISODE_TYPES: Final = frozenset({
     # music_follow_decision to MEMORY_WRITER_HEALTH_EXEMPT_TYPES in the same
     # commit.
     "music_follow_decision",
+    # census_awareness_series (CENSUS-AWARENESS-SERIES-1 D1): on change,
+    # throttled, plus an hourly heartbeat while the enhanced census runs,
+    # whatever the crossing switch. NOT switch-gated (review R1-L2).
+    CENSUS_AWARENESS_SERIES_EPISODE_TYPE,
     # crossing_vision_ledger (P2-D3): one term row per crossing while the
     # shadow switch is on, plus anchors. Not checked while the shadow switch
     # is off (MEMORY_WRITER_HEALTH_SWITCH_GATED_TYPES, review B-L4).
@@ -7282,6 +7299,9 @@ MEMORY_WRITER_HEALTH_ABSENT_HOUSE_STATES: Final = frozenset({"away", "vacation"}
 # checked on the next run that finds it on.
 MEMORY_WRITER_HEALTH_SWITCH_GATED_TYPES: Final = {
     "crossing_vision_ledger": CROSSING_VISION_SWITCH_HASS_KEY,
+    # CENSUS-AWARENESS-SERIES-1 (review B-L2): no rows while the enhanced
+    # census is off; the census writes the flag each update.
+    CENSUS_AWARENESS_SERIES_EPISODE_TYPE: CENSUS_AWARENESS_SERIES_ACTIVE_HASS_KEY,
     # Arc step 8 (review B-M2): arrival rows exist only while the master is
     # on and a resident opted in (People step).
     "arrival_music": ARRIVAL_ACTIONS_OPTED_IN_HASS_KEY,
@@ -7564,6 +7584,23 @@ PERSON_LOCATION_MOVES_MAX_AGE_S: Final = 1800
 # the trust value (aware_guests == guest_cam in every case; F2-A = F2-T plus
 # agreement metadata). True = vision may change the awareness value.
 CROSSING_VISION_AWARENESS_VISION_LEADS: Final = False
+# CENSUS-AWARENESS-SERIES-1 (D1 of PLANNING_census_vision_comparison_and_
+# ledger_availability.md). All rung 1: the series is a DB writer (write-rate
+# and table-growth guards are reviewed changes, not live knobs).
+# Kill switch: False = no series rows (the census is unchanged either way).
+CENSUS_AWARENESS_SERIES_ENABLED: Final = True
+# Minimum seconds between two change-driven rows (ceiling 1,440 rows/day).
+# A change suppressed by it is written at the first evaluation after the
+# interval (the latest tuple). Ledger-state transitions bypass it.
+CENSUS_AWARENESS_SERIES_MIN_INTERVAL_S: Final = 60
+# Liveness row when nothing changed for this long (makes the writer-health
+# zero-fire check meaningful). 0 = no heartbeat.
+CENSUS_AWARENESS_SERIES_HEARTBEAT_S: Final = 3600
+# Nightly prune of this episode type only. 0 = keep forever.
+CENSUS_AWARENESS_SERIES_RETENTION_DAYS: Final = 400
+# Holders shown on the ledger diagnostics (the crossing_ledger attribute and
+# the anchor-zero page text); names the slice that was a literal 5.
+CROSSING_VISION_LEDGER_HOLDERS_SHOWN: Final = 5
 # Agreement threshold: |guest_vis - guest_cam| below this = case A (agree);
 # at it = close; above = disagree.
 CROSSING_VISION_DISAGREE_FLAG_MIN: Final = 1

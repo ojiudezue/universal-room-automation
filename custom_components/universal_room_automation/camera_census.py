@@ -1,6 +1,6 @@
 """Camera integration and person census for Universal Room Automation v3.5.0."""
 #
-# Universal Room Automation vv5.108.41
+# Universal Room Automation vv5.108.42
 # Build: 2026-02-23
 # File: camera_census.py
 # Cycle 3: Camera Integration & Census Core
@@ -1649,6 +1649,21 @@ class PersonCensus:
         # teardown, which would kill in-flight settle sleeps mid-flap
         # remediation).
         self._backfill_tasks: set[asyncio.Task] = set()
+        # CENSUS-AWARENESS-SERIES-1 D1: the comparison-series writer (RAM).
+        # Owned tasks (add on spawn, discard when done; cancelled in
+        # ``async_cancel_pending_backfill_tasks`` at entry unload). At most
+        # one write in flight; a row due meanwhile replaces the pending one.
+        self._series_tasks: set[asyncio.Task] = set()
+        self._series_inflight: asyncio.Task | None = None
+        self._series_pending: list[dict[str, Any]] = []
+        self._series_last_key: tuple | None = None
+        self._series_last_state: str | None = None
+        self._series_last_ts: float | None = None
+        self._series_torn_down: bool = False
+        self._series_rows_written: int = 0
+        self._series_write_failures: int = 0
+        # Clock seam (epoch seconds); tests replace it.
+        self._series_now_fn = lambda: dt_util.utcnow().timestamp()
         # EGRESS-EXIT-IDENTITY-BACKFILL-1 — D3 observability counters.
         self._ble_exit_backfilled_count: int = 0
         self._ble_exit_edge_no_match_count: int = 0
@@ -1856,7 +1871,17 @@ class PersonCensus:
         property_result = await self._calculate_property_census(now)
 
         # --- 3.5. Apply enhanced census v2 (if enabled) ---
-        if self._is_enhanced_census_enabled():
+        _enhanced_on = self._is_enhanced_census_enabled()
+        # CENSUS-AWARENESS-SERIES-1 (review B-L2): writer-health reads this.
+        try:
+            self.hass.data.setdefault(DOMAIN, {})[
+                _ura_const.CENSUS_AWARENESS_SERIES_ACTIVE_HASS_KEY
+            ] = bool(_enhanced_on) and bool(
+                _ura_const.CENSUS_AWARENESS_SERIES_ENABLED
+            ) and not self._series_torn_down
+        except Exception:  # noqa: BLE001
+            pass
+        if _enhanced_on:
             house_result = self._apply_enhanced_house_census(
                 house_result, ble_persons, now
             )
@@ -6040,7 +6065,25 @@ class PersonCensus:
         """EGRESS-EXIT-IDENTITY-BACKFILL-1 fix-up (2026-09-05) —
         cancel any pending exit-backfill tasks scheduled from the
         departing-edge callback. Called from the entry-unload path
-        ONLY. Safe to call multiple times."""
+        ONLY. Safe to call multiple times.
+
+        CENSUS-AWARENESS-SERIES-1 D1: also stops the comparison-series
+        writer (no new spawn after this) and cancels its owned tasks."""
+        self._series_torn_down = True
+        self._series_pending = []
+        try:
+            self.hass.data.get(DOMAIN, {})[
+                _ura_const.CENSUS_AWARENESS_SERIES_ACTIVE_HASS_KEY
+            ] = False
+        except Exception:  # noqa: BLE001
+            pass
+        for task in list(self._series_tasks):
+            try:
+                if not task.done():
+                    task.cancel()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("series task cancel raised (non-fatal)", exc_info=True)
+        self._series_tasks.clear()
         for task in list(self._backfill_tasks):
             try:
                 if not task.done():
@@ -6971,6 +7014,9 @@ class PersonCensus:
             total_persons=int(total),
         )
         status, ledger_state = "switch_off", "unknown"
+        # D1 series inputs, initialised before the try so the series read
+        # below sees defined values on every path (case D included).
+        guest_vis, healthy, cv = None, False, None
         try:
             r_term = self._resident_term(identified_count)
             guest_vis, healthy, cv = self._ledger_tick(r_term)
@@ -6991,7 +7037,7 @@ class PersonCensus:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("census awareness compute failed", exc_info=True)
             _t, aw = deconflict_house(trust, guest_vis=None, vision_leads=False, flag_min=1)
-        return {
+        result = {
             "aware_guests": aw.aware_guests,
             "aware_total": aw.aware_total,
             "aware_identified": list(aw.aware_identified),
@@ -7000,6 +7046,175 @@ class PersonCensus:
             "aware_vision_status": status,
             "aware_ledger_state": ledger_state,
         }
+        # CENSUS-AWARENESS-SERIES-1 D1: AFTER the awareness fields are
+        # built, isolated: a series failure is logged at DEBUG and can
+        # change nothing above (INV-TRUST-IDENTICAL). Sync; no await.
+        try:
+            self._series_note(
+                guest_cam=int(guest_cam),
+                guest_vis_raw=guest_vis,
+                healthy=bool(healthy),
+                cv=cv,
+                ledger_state=ledger_state,
+                vision_status=status,
+                aware_agreement=aw.aware_agreement,
+                count_provenance=aw.count_provenance,
+                identified_count=int(identified_count),
+                total=int(total),
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("census awareness series note failed", exc_info=True)
+        return result
+
+    # ------------------------------------------------------------------
+    # CENSUS-AWARENESS-SERIES-1 D1: the vision-vs-camera comparison series
+    # ------------------------------------------------------------------
+    def _series_note(
+        self,
+        *,
+        guest_cam: int,
+        guest_vis_raw: Any,
+        healthy: bool,
+        cv: Any,
+        ledger_state: str,
+        vision_status: str,
+        aware_agreement: Any,
+        count_provenance: Any,
+        identified_count: int,
+        total: int,
+    ) -> bool:
+        """Decide whether a ``census_awareness_series`` row is due and, if
+        so, capture it and spawn the write. Sync, never awaits. Returns
+        True when a row was captured.
+
+        Due when: no row yet; the ledger state differs from the last written
+        row's (bypasses the throttle); the tuple differs from the last
+        written one and ``CENSUS_AWARENESS_SERIES_MIN_INTERVAL_S`` passed
+        (a change held back by the throttle stays "different from the last
+        written" and is written at the first evaluation after the interval:
+        the suppression's discharge, with the latest tuple); or
+        ``CENSUS_AWARENESS_SERIES_HEARTBEAT_S`` (> 0) passed with no row.
+        Restart: RAM only, so the first evaluation after boot writes."""
+        if self._series_torn_down or not bool(
+            _ura_const.CENSUS_AWARENESS_SERIES_ENABLED
+        ):
+            return False
+        diag: dict[str, Any] = {}
+        if cv is not None:
+            getter = getattr(cv, "ledger_diagnostics", None)
+            if callable(getter):
+                got = getter()
+                diag = dict(got) if isinstance(got, dict) else {}
+        gv = None if guest_vis_raw is None else int(guest_vis_raw)
+        key = (
+            int(guest_cam), gv, bool(healthy), str(ledger_state),
+            str(vision_status), str(aware_agreement), str(count_provenance),
+            int(identified_count), int(total),
+            diag.get("L"), diag.get("R"), diag.get("unknown_reason"),
+        )
+        now = float(self._series_now_fn())
+        last_ts = self._series_last_ts
+        reason: str | None = None
+        if last_ts is None:
+            reason = "first"
+        elif str(ledger_state) != self._series_last_state:
+            reason = "state_transition"
+        elif key != self._series_last_key:
+            if now - last_ts >= float(
+                _ura_const.CENSUS_AWARENESS_SERIES_MIN_INTERVAL_S
+            ):
+                reason = "change"
+        else:
+            hb = float(_ura_const.CENSUS_AWARENESS_SERIES_HEARTBEAT_S)
+            if hb > 0 and now - last_ts >= hb:
+                reason = "heartbeat"
+        if reason is None:
+            return False
+        row: dict[str, Any] = {
+            "guest_cam": int(guest_cam),
+            "guest_vis_raw": gv,
+            "healthy": bool(healthy),
+            "ledger_state": str(ledger_state),
+            "vision_status": str(vision_status),
+            "aware_agreement": aware_agreement,
+            "count_provenance": count_provenance,
+            "identified_count": int(identified_count),
+            "total": int(total),
+            "L": diag.get("L"),
+            "R": diag.get("R"),
+            "unknown_reason": diag.get("unknown_reason"),
+            "last_anchor": diag.get("last_anchor"),
+            "anchor_kind": diag.get("last_anchor_kind"),
+            "known_kind": diag.get("known_kind"),
+            # Known label residual (review B-L4, accepted): with the CM
+            # manager or presence absent (mid-reload) the shared predicate
+            # reads settled, so such a row reads False. Display tag only.
+            "in_boot_window": not self._d1_boot_settle_done(),
+            "write_reason": reason,
+            "at": dt_util.utc_from_timestamp(now).isoformat(),
+        }
+        if reason in ("first", "state_transition"):
+            row["holders"] = list(diag.get("holders", []))
+        self._series_last_key = key
+        self._series_last_state = str(ledger_state)
+        self._series_last_ts = now
+        self._series_spawn(row)
+        return True
+
+    def _series_spawn(self, row: dict[str, Any]) -> None:
+        """One write in flight at a time. A row due while one is in flight
+        is queued: a ``change`` / ``heartbeat`` row replaces the newest
+        queued row of the same class, while ``first`` / ``state_transition``
+        rows (the only ones carrying ``holders``) are never replaced (review
+        A-L1 / B-L3). Bounded by ``CENSUS_AWARENESS_SERIES_PENDING_MAX``
+        (oldest dropped)."""
+        inflight = self._series_inflight
+        if inflight is not None and not inflight.done():
+            pend = self._series_pending
+            keep = ("first", "state_transition")
+            if (pend and row.get("write_reason") not in keep
+                    and pend[-1].get("write_reason") not in keep):
+                pend[-1] = row
+            else:
+                pend.append(row)
+            cap = max(1, int(_ura_const.CENSUS_AWARENESS_SERIES_PENDING_MAX))
+            del pend[:-cap]
+            return
+        task = self.hass.async_create_task(self._series_write(row))
+        self._series_inflight = task
+        self._series_tasks.add(task)
+        task.add_done_callback(self._series_tasks.discard)
+
+    async def _series_write(self, row: dict[str, Any]) -> None:
+        """Write ``row`` then any pending row through the single serialized
+        DB writer (``log_memory_episode``, which never raises)."""
+        current: dict[str, Any] | None = row
+        while current is not None and not self._series_torn_down:
+            db = self.hass.data.get(DOMAIN, {}).get("database")
+            if db is None:
+                self._series_write_failures += 1
+            else:
+                try:
+                    row_id = await db.log_memory_episode(
+                        node_id="census:house",
+                        episode_type=_ura_const.CENSUS_AWARENESS_SERIES_EPISODE_TYPE,
+                        attrs=current,
+                        started_at=current.get("at"),
+                        ended_at=current.get("at"),
+                        window_dedup=False,
+                    )
+                    if row_id is None:
+                        self._series_write_failures += 1
+                    else:
+                        self._series_rows_written += 1
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # noqa: BLE001
+                    self._series_write_failures += 1
+                    _LOGGER.debug(
+                        "census awareness series write failed", exc_info=True,
+                    )
+            current = self._series_pending.pop(0) if self._series_pending else None
 
     def _apply_enhanced_property_census(
         self,
