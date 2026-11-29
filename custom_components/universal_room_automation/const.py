@@ -3877,6 +3877,13 @@ CROSSING_VISION_PIPELINE_VERSION: Final = 3
 CROSSING_VISION_LEDGER_EPISODE_TYPE: Final = "crossing_vision_ledger"
 # CENSUS-AWARENESS-SERIES-1 D1: the house comparison series episode type.
 CENSUS_AWARENESS_SERIES_EPISODE_TYPE: Final = "census_awareness_series"
+# hass.data[DOMAIN] flag the census writes each update: True while the series
+# can write (enhanced census on and the series enabled). Writer-health checks
+# the type only while it reads True (review B-L2).
+CENSUS_AWARENESS_SERIES_ACTIVE_HASS_KEY: Final = "census_awareness_series_active"
+# Bound on rows queued behind an in-flight write (first / state_transition
+# rows are kept; change / heartbeat rows replace the newest queued one).
+CENSUS_AWARENESS_SERIES_PENDING_MAX: Final = 4
 # Anchor window: camera bodies 0, fleet lit, no held Tier-1 input, no
 # Tier-1 rising edge, no entry term, continuously this long -> L = R. 0 =
 # anchor on the first passing sample. 900 = 15 min (operator 2026-11-14,
@@ -7292,6 +7299,9 @@ MEMORY_WRITER_HEALTH_ABSENT_HOUSE_STATES: Final = frozenset({"away", "vacation"}
 # checked on the next run that finds it on.
 MEMORY_WRITER_HEALTH_SWITCH_GATED_TYPES: Final = {
     "crossing_vision_ledger": CROSSING_VISION_SWITCH_HASS_KEY,
+    # CENSUS-AWARENESS-SERIES-1 (review B-L2): no rows while the enhanced
+    # census is off; the census writes the flag each update.
+    CENSUS_AWARENESS_SERIES_EPISODE_TYPE: CENSUS_AWARENESS_SERIES_ACTIVE_HASS_KEY,
     # Arc step 8 (review B-M2): arrival rows exist only while the master is
     # on and a resident opted in (People step).
     "arrival_music": ARRIVAL_ACTIONS_OPTED_IN_HASS_KEY,

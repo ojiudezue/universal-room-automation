@@ -10725,7 +10725,8 @@ class UniversalRoomDatabase:
                         """DELETE FROM memory_episodes
                            WHERE rowid IN (
                                SELECT rowid FROM memory_episodes
-                               WHERE episode_type = ? AND started_at < ?
+                               WHERE node_id = 'census:house'
+                                 AND episode_type = ? AND started_at < ?
                                LIMIT ?
                            )""",
                         (CENSUS_AWARENESS_SERIES_EPISODE_TYPE, cutoff, batch_size),

@@ -1655,7 +1655,7 @@ class PersonCensus:
         # one write in flight; a row due meanwhile replaces the pending one.
         self._series_tasks: set[asyncio.Task] = set()
         self._series_inflight: asyncio.Task | None = None
-        self._series_pending: dict[str, Any] | None = None
+        self._series_pending: list[dict[str, Any]] = []
         self._series_last_key: tuple | None = None
         self._series_last_state: str | None = None
         self._series_last_ts: float | None = None
@@ -1871,7 +1871,17 @@ class PersonCensus:
         property_result = await self._calculate_property_census(now)
 
         # --- 3.5. Apply enhanced census v2 (if enabled) ---
-        if self._is_enhanced_census_enabled():
+        _enhanced_on = self._is_enhanced_census_enabled()
+        # CENSUS-AWARENESS-SERIES-1 (review B-L2): writer-health reads this.
+        try:
+            self.hass.data.setdefault(DOMAIN, {})[
+                _ura_const.CENSUS_AWARENESS_SERIES_ACTIVE_HASS_KEY
+            ] = bool(_enhanced_on) and bool(
+                _ura_const.CENSUS_AWARENESS_SERIES_ENABLED
+            ) and not self._series_torn_down
+        except Exception:  # noqa: BLE001
+            pass
+        if _enhanced_on:
             house_result = self._apply_enhanced_house_census(
                 house_result, ble_persons, now
             )
@@ -6060,7 +6070,13 @@ class PersonCensus:
         CENSUS-AWARENESS-SERIES-1 D1: also stops the comparison-series
         writer (no new spawn after this) and cancels its owned tasks."""
         self._series_torn_down = True
-        self._series_pending = None
+        self._series_pending = []
+        try:
+            self.hass.data.get(DOMAIN, {})[
+                _ura_const.CENSUS_AWARENESS_SERIES_ACTIVE_HASS_KEY
+            ] = False
+        except Exception:  # noqa: BLE001
+            pass
         for task in list(self._series_tasks):
             try:
                 if not task.done():
@@ -7130,6 +7146,9 @@ class PersonCensus:
             "last_anchor": diag.get("last_anchor"),
             "anchor_kind": diag.get("last_anchor_kind"),
             "known_kind": diag.get("known_kind"),
+            # Known label residual (review B-L4, accepted): with the CM
+            # manager or presence absent (mid-reload) the shared predicate
+            # reads settled, so such a row reads False. Display tag only.
             "in_boot_window": not self._d1_boot_settle_done(),
             "write_reason": reason,
             "at": dt_util.utc_from_timestamp(now).isoformat(),
@@ -7143,11 +7162,23 @@ class PersonCensus:
         return True
 
     def _series_spawn(self, row: dict[str, Any]) -> None:
-        """One write in flight at a time; a row due while one is in flight
-        replaces the pending row (written by the in-flight task next)."""
+        """One write in flight at a time. A row due while one is in flight
+        is queued: a ``change`` / ``heartbeat`` row replaces the newest
+        queued row of the same class, while ``first`` / ``state_transition``
+        rows (the only ones carrying ``holders``) are never replaced (review
+        A-L1 / B-L3). Bounded by ``CENSUS_AWARENESS_SERIES_PENDING_MAX``
+        (oldest dropped)."""
         inflight = self._series_inflight
         if inflight is not None and not inflight.done():
-            self._series_pending = row
+            pend = self._series_pending
+            keep = ("first", "state_transition")
+            if (pend and row.get("write_reason") not in keep
+                    and pend[-1].get("write_reason") not in keep):
+                pend[-1] = row
+            else:
+                pend.append(row)
+            cap = max(1, int(_ura_const.CENSUS_AWARENESS_SERIES_PENDING_MAX))
+            del pend[:-cap]
             return
         task = self.hass.async_create_task(self._series_write(row))
         self._series_inflight = task
@@ -7183,7 +7214,7 @@ class PersonCensus:
                     _LOGGER.debug(
                         "census awareness series write failed", exc_info=True,
                     )
-            current, self._series_pending = self._series_pending, None
+            current = self._series_pending.pop(0) if self._series_pending else None
 
     def _apply_enhanced_property_census(
         self,
