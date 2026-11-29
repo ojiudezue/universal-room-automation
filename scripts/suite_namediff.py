@@ -116,7 +116,7 @@ def tree_key(ref: str, extra: list[str] | None = None) -> str:
 def wait_for_turn() -> None:
     waited = 0
     while True:
-        r = subprocess.run(["pgrep", "-f", GUARD_PATTERN], capture_output=True, text=True)
+        r = subprocess.run(["pgrep", "-if", GUARD_PATTERN], capture_output=True, text=True)
         pids = [p for p in r.stdout.split() if p and int(p) != os.getpid()]
         if not pids:
             return
