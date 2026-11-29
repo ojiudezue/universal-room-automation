@@ -133,8 +133,11 @@ def _ura_sys_modules_snapshot(request):
 # (`per_entity_off`) + the `--per-entity-off` switch-off run.
 # TEST-SUITE-PARALLEL-1: _xdist_split splits the sandboxed drill files into
 # per-test work units under ``-n N --dist loadfile`` (wall-time bound).
+# TEST-STRATEGY-REARCH-1 runtime: _compile_cache memoises compile() by source CONTENT
+# (re-imports under PYTHONDONTWRITEBYTECODE recompiled every time). First, so it is
+# installed before the other plugins import production code.
 pytest_plugins = [
-    "conftest_db", "_tree_integrity_guard", "_markers", "_per_entity_switch",
+    "_compile_cache", "conftest_db", "_tree_integrity_guard", "_markers", "_per_entity_switch",
     "_xdist_split",
 ]
 
