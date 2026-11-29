@@ -4335,6 +4335,32 @@ class URACensusPeopleAroundSensor(_CensusAwarenessSensor):
         self._attr_name = "People Around"
         self.entity_id = "sensor.ura_census_people_around"
 
+    # CROSSING-LEDGER-HOLDERS-VISIBLE-1 (D2c): two QUANTIZED ledger keys
+    # (they change on ledger state transitions / anchors only, so they add
+    # no recorder state rows of their own). The volatile ledger fields live
+    # on the Outside: Open Tracks diagnostic's ``crossing_ledger`` attribute.
+    _unrecorded_attributes = _CensusAwarenessSensor._unrecorded_attributes | {
+        "ledger_unknown_reason", "ledger_last_anchor_kind",
+    }
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        attrs = dict(super().extra_state_attributes)
+        diag: dict = {}
+        try:
+            from .const import CROSSING_VISION_HASS_KEY  # noqa: PLC0415
+
+            cv = self.hass.data.get(DOMAIN, {}).get(CROSSING_VISION_HASS_KEY)
+            getter = getattr(cv, "ledger_diagnostics", None) if cv is not None else None
+            if callable(getter):
+                got = getter()
+                diag = got if isinstance(got, dict) else {}
+        except Exception:  # noqa: BLE001 - display only
+            diag = {}
+        attrs["ledger_unknown_reason"] = diag.get("unknown_reason")
+        attrs["ledger_last_anchor_kind"] = diag.get("last_anchor_kind")
+        return attrs
+
     def _value(self, view) -> int:
         return view.total
 

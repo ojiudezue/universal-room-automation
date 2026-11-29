@@ -513,6 +513,26 @@ deployed; plan `PLANNING_crossing_vision.md` rev 2, Phase 1).**
   and `crossing_ledger_anchor_zero` (LOW, 48 h; names the holders seen since the last anchor, dead ones first; silent
   while no `census_tick` has ever arrived; clock restarts when the switch turns on). Diagnostics: `crossing_ledger` on
   Outside: Open Tracks (unrecorded; adds `open_credits`, `held` (first 5), `anchor_zero_suppressed`).
+- **Ledger visibility + comparison series (ship 1 of `PLANNING_census_vision_comparison_and_ledger_availability.md`,
+  branch `feature/census-awareness-series`, NOT deployed):** ONE never-raising read
+  `CrossingVisionShadow.ledger_diagnostics()` (copy; `{}` on error) returns `state`, `L`, `L_raw`, `R`,
+  `unknown_reason`, `last_anchor` (ISO), `last_anchor_kind` (`empty`, the only kind on this build), `known_kind`
+  (None while unknown) and `holders` (top `CROSSING_VISION_LEDGER_HOLDERS_SHOWN` = 5 by the anchor-zero ranking,
+  published SORTED). Live read path for the volatile fields: `ha_get_state` on
+  `sensor.ura_security_coordinator_outside_open_tracks_diagnostic`, attribute `crossing_ledger` (now also `holders`,
+  `last_anchor_kind`, `known_kind`). `sensor.ura_census_people_around` gains two quantized unrecorded keys
+  `ledger_unknown_reason` and `ledger_last_anchor_kind`. The census writes one `memory_episodes` row of type
+  `census_awareness_series` (`node_id census:house`) per awareness evaluation that changed the tuple (`guest_cam`,
+  `guest_vis_raw` = the ledger value BEFORE the healthy gate, `healthy`, `ledger_state`, `vision_status`,
+  `aware_agreement`, `count_provenance`, `identified_count`, `total`, `L`, `R`, `unknown_reason`), throttled to one
+  per `CENSUS_AWARENESS_SERIES_MIN_INTERVAL_S` (60 s; the latest tuple is written at the first evaluation after the
+  interval), plus ledger-state transitions (bypass the throttle, carry `holders`) and an hourly heartbeat
+  (`CENSUS_AWARENESS_SERIES_HEARTBEAT_S`); `in_boot_window` tags rows before the presence boot settle. Written from
+  `PersonCensus._compute_awareness` AFTER the awareness dict is built, in its own try (sync, one write in flight,
+  tasks owned by `_series_tasks`, cancelled at entry unload by `async_cancel_pending_backfill_tasks`). Writer-backed
+  (not switch-gated); nightly prune `prune_census_awareness_series` at `CENSUS_AWARENESS_SERIES_RETENTION_DAYS` (400).
+  Kill switch `CENSUS_AWARENESS_SERIES_ENABLED`. Display / analysis only (F2-A vs F2-T record; no reader decides
+  anything). Query: `scripts/probes/census_vision_vs_camera.py`.
 - **Known upstream leak (review B1):** cancelling a call (timeout or unload) during llmvision 1.7.1's
   clip fetch / ffmpeg (`media_handlers.py:662-845`) leaves one temp `.mp4` and the ffmpeg process
   running until its pipe closes (cleanup not in a `finally`, no `process.kill()`). Rare; fix belongs
