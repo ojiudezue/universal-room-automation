@@ -1982,7 +1982,7 @@ class CrossingVisionShadow:
         )
         names = [
             f"{eid} (dead)" if eid in self._holder_dead else eid
-            for eid, _n in ranked[:5]
+            for eid, _n in ranked[:max(0, int(_c.CROSSING_VISION_LEDGER_HOLDERS_SHOWN))]
         ]
         return ", ".join(names)
 
@@ -2156,8 +2156,61 @@ class CrossingVisionShadow:
             severity="LOW",
         )
 
+    def _ranked_holders(self) -> list[str]:
+        """The holders seen most since the last empty anchor, dead ones
+        first (the ``_holders_text`` ranking), top
+        ``CROSSING_VISION_LEDGER_HOLDERS_SHOWN``."""
+        if not self._holder_counts:
+            return []
+        ranked = sorted(
+            self._holder_counts.items(),
+            key=lambda kv: (kv[0] not in self._holder_dead, -kv[1], kv[0]),
+        )
+        n = max(0, int(_c.CROSSING_VISION_LEDGER_HOLDERS_SHOWN))
+        return [str(eid) for eid, _n in ranked[:n]]
+
+    def ledger_diagnostics(self) -> dict[str, Any]:
+        """CENSUS-AWARENESS-SERIES-1 D1 / CROSSING-LEDGER-HOLDERS-VISIBLE-1
+        D2c: the ONE never-raising read of the ledger values that are not
+        locals of the census awareness compute. Returns a fresh dict (a
+        copy; mutating it changes nothing here), ``{}`` on any error.
+
+        Keys: ``state``, ``L``, ``L_raw``, ``R`` (the resident term the
+        ledger stored at its last census tick), ``unknown_reason`` (None
+        while known), ``last_anchor`` (ISO UTC or None),
+        ``last_anchor_kind`` (``"empty"``: the only anchor kind on this
+        build; None before the first anchor), ``known_kind`` (the kind of
+        the anchor the current known stretch rests on; None while
+        unknown; the bar-e split key) and ``holders`` (the top holders as
+        a SORTED set, not a ranking, so the value changes only when the
+        set changes). Read only; writes nothing."""
+        try:
+            led = self._ledger
+            known = led.state == _cl.STATE_KNOWN
+            last = led.last_anchor_ts
+            last_iso = None
+            if last is not None:
+                last_iso = dt_util.utc_from_timestamp(float(last)).isoformat()
+            last_kind = "empty" if last is not None else None
+            return {
+                "state": str(led.state),
+                "L": None if led.L is None else int(led.L),
+                "L_raw": None if led.L_raw is None else int(led.L_raw),
+                "R": None if led.resident_term() is None else int(led.resident_term()),
+                "unknown_reason": None if known else led.unknown_reason,
+                "last_anchor": last_iso,
+                "last_anchor_kind": last_kind,
+                "known_kind": last_kind if known else None,
+                "holders": sorted(self._ranked_holders()),
+            }
+        except Exception:  # noqa: BLE001 - diagnostics never raise
+            _LOGGER.debug("crossing ledger diagnostics failed", exc_info=True)
+            return {}
+
     def ledger_diag(self) -> dict[str, Any]:
-        snap = self._ledger.snapshot()
+        snap = self._ledger.snapshot(
+            holders_shown=int(_c.CROSSING_VISION_LEDGER_HOLDERS_SHOWN),
+        )
         last = snap.get("last_anchor")
         if last is not None:
             try:
@@ -2168,6 +2221,13 @@ class CrossingVisionShadow:
         snap["tier1_not_in_registry_count"] = len(self._tier1_missing_now)
         snap["held_ignored_stuck"] = list(self._held_ignored_stuck)
         snap["held_ignored_stuck_count"] = len(self._held_ignored_stuck)
+        # D2c (CROSSING-LEDGER-HOLDERS-VISIBLE-1): the volatile ledger
+        # fields live here (this attribute is unrecorded and already changes
+        # on every exterior event), not on the awareness sensor.
+        diag = self.ledger_diagnostics()
+        snap["holders"] = list(diag.get("holders", []))
+        snap["last_anchor_kind"] = diag.get("last_anchor_kind")
+        snap["known_kind"] = diag.get("known_kind")
         return snap
 
     # ---- trip-wires (D3) ------------------------------------------------

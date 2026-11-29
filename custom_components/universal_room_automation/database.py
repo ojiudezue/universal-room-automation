@@ -10697,6 +10697,55 @@ class UniversalRoomDatabase:
     # (audit gap #5).
     # =========================================================================
 
+    async def prune_census_awareness_series(
+        self, retention_days: int, batch_size: int = 1000,
+    ) -> int:
+        """CENSUS-AWARENESS-SERIES-1 D1 retention: delete
+        ``census_awareness_series`` rows older than ``retention_days``, in
+        batches through the single writer (same shape as
+        ``prune_prediction_results``). Only that episode type is touched.
+        ``retention_days`` <= 0 keeps every row. ``started_at`` is written
+        as an ``isoformat()`` UTC string by ``log_memory_episode``, the same
+        format as the cutoff, so the string compare is a time compare.
+        Never raises; returns the rows deleted."""
+        from .const import CENSUS_AWARENESS_SERIES_EPISODE_TYPE  # noqa: PLC0415
+
+        try:
+            days = int(retention_days)
+        except (TypeError, ValueError):
+            return 0
+        if days <= 0:
+            return 0
+        cutoff = (dt_util.utcnow() - timedelta(days=days)).isoformat()
+        total_deleted = 0
+        for _batch in range(500):
+            try:
+                async with self._db() as db:
+                    cursor = await db.execute(
+                        """DELETE FROM memory_episodes
+                           WHERE rowid IN (
+                               SELECT rowid FROM memory_episodes
+                               WHERE episode_type = ? AND started_at < ?
+                               LIMIT ?
+                           )""",
+                        (CENSUS_AWARENESS_SERIES_EPISODE_TYPE, cutoff, batch_size),
+                    )
+                    await db.commit()
+                    deleted = cursor.rowcount
+                    total_deleted += deleted
+            except Exception as e:  # noqa: BLE001
+                _LOGGER.error("Error pruning census awareness series: %s", e)
+                break
+            if deleted < batch_size:
+                break
+            await asyncio.sleep(0.1)
+        if total_deleted > 0:
+            _LOGGER.info(
+                "Pruned %d census_awareness_series rows older than %d days",
+                total_deleted, days,
+            )
+        return total_deleted
+
     async def log_memory_episode(
         self,
         node_id: str,

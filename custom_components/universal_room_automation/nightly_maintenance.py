@@ -20,7 +20,11 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from .const import PREDICTION_RESULTS_RETENTION_DAYS, RETENTION_ROOM_HISTORY_DAYS
+from .const import (
+    CENSUS_AWARENESS_SERIES_RETENTION_DAYS,
+    PREDICTION_RESULTS_RETENTION_DAYS,
+    RETENTION_ROOM_HISTORY_DAYS,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -64,6 +68,10 @@ def nightly_cleanup_ops() -> list[tuple[str, str, dict[str, Any]]]:
         # DB-SIZE-GROWTH-1: age-based retention for the four per-room history
         # tables (env / energy / occupancy / room_transitions).
         ("room_history", "cleanup_room_history", {"retention_days": RETENTION_ROOM_HISTORY_DAYS}),
+        # CENSUS-AWARENESS-SERIES-1 D1: retention for the comparison series
+        # (its own episode type only; 0 = keep forever).
+        ("census_awareness_series", "prune_census_awareness_series",
+         {"retention_days": CENSUS_AWARENESS_SERIES_RETENTION_DAYS}),
         # Bounded incremental_vacuum after the prunes (start index rotates,
         # so on some nights it runs first; freed pages reclaim next night).
         ("incremental_vacuum", "incremental_vacuum", {}),
