@@ -9,7 +9,13 @@ import importlib._bootstrap_external as _bx
 import os
 import sys
 
+import pytest
+
 import _compile_cache as cc
+
+# Under the kill switch the cache is deliberately off: the behaviour tests do not apply.
+_OFF = not cc._INSTALLED
+_skip_off = pytest.mark.skipif(_OFF, reason="URA_NO_COMPILE_CACHE=1")
 
 
 def _fresh_import(name):
@@ -18,6 +24,7 @@ def _fresh_import(name):
     return importlib.import_module(name)
 
 
+@_skip_off
 def test_same_size_same_mtime_edit_is_not_served_stale(tmp_path, monkeypatch):
     assert _bx.SourceLoader.source_to_code is cc._cached_source_to_code  # installed
     mod = tmp_path / "ura_cc_probe_mod.py"
@@ -34,6 +41,7 @@ def test_same_size_same_mtime_edit_is_not_served_stale(tmp_path, monkeypatch):
         sys.modules.pop("ura_cc_probe_mod", None)
 
 
+@_skip_off
 def test_unchanged_reimport_is_a_cache_hit(tmp_path, monkeypatch):
     mod = tmp_path / "ura_cc_probe_hit.py"
     mod.write_text("X = object()\n")
