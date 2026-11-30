@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-11-30T02:03:05-06:00_ - _Data commit: `bac6c01e64b0`_ - _last_reconciled: 2026-11-30_
+_Generated: 2026-11-30T14:01:55-06:00_ - _Data commit: `6c4f0aaae0b3`_ - _last_reconciled: 2026-11-30_
 
 
 ## Columns
@@ -17,7 +17,7 @@ _Generated: 2026-11-30T02:03:05-06:00_ - _Data commit: `bac6c01e64b0`_ - _last_r
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 42 |
 | ⏳ Waiting on me (Claude) | 3 |
-| 🚀 Shipped (organic open) | 2 |
+| 🚀 Shipped (organic open) | 3 |
 | 🅿️ Parked | 156 |
 | ✅ Done | 513 |
 
@@ -1723,7 +1723,7 @@ thread: **wigton** - status: **waiting_me**
 - **Forensic keys (1):**
   - `tier`: 1
 
-## 🚀 Shipped (organic open) (2)
+## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
 
 ### `EGRESS-DIRECTION-AWARE-IDENTITY-1` - Egress drops the name of anyone the tracker shows away, in both directions; entries by away people are exactly arrivals — _#1 · WSJF 3.0 · v8 tc5 u2 /e5_
@@ -1765,6 +1765,15 @@ _created 2026-11-29 16:00_
 - **Forensic keys (2):**
   - `tier`: 3
   - `evidence`: Branch feature/census-awareness-series 29f0aebc7 + fix-up 260916172. Reviews A SHIP, B SHIP, C FIX-REQUIRED (test-only) fixed and re-drilled. Suite 260916172 vs 416ea0d9d: 23930 passed, 0 NEW failures.
+
+### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **nm** - status: **shipped_organic**
+_created 2026-11-30 13:00_
+- **Origin:** 2026-11-30 - Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-te...
+- **Why:** NM's echo rail only knows NM's own sends, so another agent's message reflected back as inbound reaches the command parser (silence/ack/safe word).
+- **Next:** fc37a2b3d on fix/nm-ignore-factotum-prefix: Tier-1 review + name-diff, then deploy while awake and live-check by_command.agent_prefix.
+- **Forensic keys (1):**
+  - `tier`: 1
 
 ## 🅿️ Parked (156)
 _revisit-trigger set_

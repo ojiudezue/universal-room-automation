@@ -84,5 +84,6 @@ def test_kuma_prefix_dropped_without_reply():
             PERSON, "imessage",
             "\U0001F3E0 Kuma: [Frigate2 embeddings memory] [\U0001F534 Down] No heartbeat"))
     assert ret == ""
+    assert nm._inbound_by_command.get("agent_prefix") == 1
     nm.hass.services.async_call.assert_not_called()
     nm._test_db.log_inbound.assert_not_called()
