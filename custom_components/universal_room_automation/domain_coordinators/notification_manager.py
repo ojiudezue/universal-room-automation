@@ -338,6 +338,11 @@ NM_ECHO_GUARD_TTL_S = 600
 # per-recipient bodies to one slot so eviction tracks distinct texts.
 NM_ECHO_GUARD_BUFFER_LEN = 100
 NM_REPLY_MIN_INTERVAL_S = 30.0
+# NM-INBOUND-IGNORE-AGENT-PREFIX-1: inbound texts that start with one of these
+# prefixes are messages another of the operator's agents (Factotum) sent to
+# the operator over BlueBubbles/WhatsApp; their echo must never be parsed as a
+# command. Rung 1 (narrows the command trust boundary). Kill switch: ().
+NM_INBOUND_IGNORE_PREFIXES: tuple[str, ...] = ("\U0001F9ED Factotum",)
 # Review B B1: rail 2 scopes to the channels where the echo mechanism
 # exists (BB webhook sync-back). Companion/pushover cannot self-echo;
 # gating them would only degrade the interactive ack UX.
@@ -4525,6 +4530,18 @@ class NotificationManager:
                 "NM: dropped self-echo inbound on %s (%d suppressed)",
                 channel, self._echo_suppressed_count,
             )
+            return ""
+        # NM-INBOUND-IGNORE-AGENT-PREFIX-1: another agent's message to the
+        # operator, reflected back as inbound. Never a command.
+        _stripped = raw_text.strip()
+        if any(_stripped.startswith(p) for p in NM_INBOUND_IGNORE_PREFIXES if p):
+            self._inbound_today_count += 1
+            if channel in self._inbound_by_channel:
+                self._inbound_by_channel[channel] += 1
+            self._inbound_by_command["agent_prefix"] = (
+                self._inbound_by_command.get("agent_prefix", 0) + 1
+            )
+            _LOGGER.debug("NM: dropped agent-prefixed inbound on %s", channel)
             return ""
         text = raw_text.strip().lower()
         database = self.hass.data.get(DOMAIN, {}).get("database")
