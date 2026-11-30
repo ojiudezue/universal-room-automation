@@ -343,6 +343,13 @@ NM_REPLY_MIN_INTERVAL_S = 30.0
 # the operator over BlueBubbles/WhatsApp; their echo must never be parsed as a
 # command. Rung 1 (narrows the command trust boundary). Kill switch: ().
 NM_INBOUND_IGNORE_PREFIXES: tuple[str, ...] = ("\U0001F9ED Factotum",)
+
+
+def _nm_prefix_norm(text: str) -> str:
+    """Casefold and drop U+FE0F / zero-width / BOM chars for prefix matching."""
+    for ch in ("\ufe0f", "\u200b", "\u200c", "\u200d", "\ufeff"):
+        text = text.replace(ch, "")
+    return text.strip().casefold()
 # Review B B1: rail 2 scopes to the channels where the echo mechanism
 # exists (BB webhook sync-back). Companion/pushover cannot self-echo;
 # gating them would only degrade the interactive ack UX.
@@ -4533,8 +4540,10 @@ class NotificationManager:
             return ""
         # NM-INBOUND-IGNORE-AGENT-PREFIX-1: another agent's message to the
         # operator, reflected back as inbound. Never a command.
-        _stripped = raw_text.strip()
-        if any(_stripped.startswith(p) for p in NM_INBOUND_IGNORE_PREFIXES if p):
+        # Review LOW: ignore variation selectors / zero-width chars and case.
+        _norm = _nm_prefix_norm(raw_text)
+        if any(_norm.startswith(_nm_prefix_norm(p))
+               for p in NM_INBOUND_IGNORE_PREFIXES if p):
             self._inbound_today_count += 1
             if channel in self._inbound_by_channel:
                 self._inbound_by_channel[channel] += 1

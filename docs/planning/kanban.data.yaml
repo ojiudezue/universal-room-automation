@@ -22710,6 +22710,17 @@ cards:
   why: "Stable xdist-only failures, pass alone and serial: test_music_following_repair.py::test_mf_sensor_listener_removed_on_unload (5), test_person_awareness_read_api_ship2.py (4), test_person_profile.py reload-suppress (2). Others vary per run (arrester_operator_immunity 6, exterior_cycle2 1). Cross-file leakage on the same worker."
   links: {"parent": "TEST-STRATEGY-REARCH-1", "related": ["TEST-SUITE-PARALLEL-1"]}
   next: "Bisect each with the TEST-SUITE-PARALLEL-1 method, fix the leak, then two consecutive develop xdist runs must match serial; then make suite_namediff default to -n 6 --dist loadfile with a --serial escape."
+- id: NM-INBOUND-IGNORE-AGENT-PREFIX-1
+  title: "Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands"
+  thread: "nm"
+  status: "in_progress"
+  tier: 1
+  created: "2026-11-30 13:00"
+  updated: "2026-11-30 13:00"
+  origin: {"date": "2026-11-30", "gist": "Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-term channel may move to Hermes or Tendril's hub."}
+  why: "NM's echo rail only knows NM's own sends, so another agent's message reflected back as inbound reaches the command parser (silence/ack/safe word)."
+  links: {"related": ["NM-IMESSAGE-OUTBOUND-DEAD-1"]}
+  next: "fc37a2b3d on fix/nm-ignore-factotum-prefix: Tier-1 review + name-diff, then deploy while awake and live-check by_command.agent_prefix."
 - id: KANBAN-BOARD-WEB-STANDARDS-1
   title: "Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle)"
   thread: "kanban-infra"

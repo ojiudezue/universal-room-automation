@@ -59,3 +59,18 @@ def test_kill_switch_empty_tuple(monkeypatch):
         run(nm._process_inbound_reply(PERSON, "imessage", f"{PREFIX} silence"))
     assert nm._inbound_by_command.get("agent_prefix") is None
     assert nm._silence_until == before  # "🧭 factotum: silence" is not a silence command
+
+
+@pytest.mark.parametrize("variant", [
+    "\U0001F9ED\ufe0f Factotum: silence",
+    "\ufeff\U0001F9ED Factotum: silence",
+    "\u200b\U0001F9ED factotum: silence",
+])
+def test_prefix_variants_still_dropped(variant):
+    clock = Clock()
+    with fixed_clock(clock):
+        nm = make_nm()
+        before = nm._silence_until
+        run(nm._process_inbound_reply(PERSON, "imessage", variant))
+    assert nm._silence_until == before
+    assert nm._inbound_by_command.get("agent_prefix") == 1
