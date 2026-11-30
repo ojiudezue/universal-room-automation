@@ -73,13 +73,21 @@ DESCRIPTION = (
 )
 
 
+def _puller_headers() -> dict:
+    """urakanban requires X-Puller-Token on the queue endpoints (Homelab c14209d)."""
+    import os  # noqa: PLC0415
+    tok = os.environ.get("URAKANBAN_PULLER_TOKEN", "")
+    return {"X-Puller-Token": tok} if tok else {}
+
+
 def http_get(url: str) -> str:
-    with urllib.request.urlopen(url, timeout=15) as resp:
+    req = urllib.request.Request(url, headers=_puller_headers())
+    with urllib.request.urlopen(req, timeout=15) as resp:
         return resp.read().decode("utf-8")
 
 
 def http_post(url: str) -> None:
-    req = urllib.request.Request(url, data=b"", method="POST")
+    req = urllib.request.Request(url, data=b"", method="POST", headers=_puller_headers())
     with urllib.request.urlopen(req, timeout=15) as resp:
         resp.read()
 
