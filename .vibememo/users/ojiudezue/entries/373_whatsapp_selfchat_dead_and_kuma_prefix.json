@@ -1,0 +1,15 @@
+{
+  "format_version": "2.1",
+  "entry_id": 373,
+  "author": "ojiudezue",
+  "session_id": "claude_20261130_ura_factotum_wa2",
+  "timestamp": "2026-11-30T15:00:00-06:00",
+  "type": "decision",
+  "weight": "medium",
+  "title": "NM WhatsApp command channel is structurally dead (bridge drops own messages); second bridge added; Kuma echoes ignored",
+  "summary": "Operator's WhatsApp 'diag' got no reply. Root cause: ha-wa-bridge drops fromMe messages and detect_own_messages works for groups only, so NM's self-chat-only inbound can never fire. Second wa_bridge instance (..7544, entry 01M8Q2H4JP1MY1M7TS3CCD771M) installed on 3.5.0.",
+  "why": "NM's WhatsApp trust boundary was 'self-chat only' (from == to) on the theory the bridge runs on the operator's account; but that same fact means every self-chat is an own message the bridge discards. Recorder had shown 0 fromMe events on 11-07 and nobody joined it to the design. Not patched here because the fix is a trust-boundary choice: accept the operator's number arriving on the second line (shared with Hermes) or a dedicated URA number. Factotum's fear that Hermes traffic could act on alerts is refuted by the same from==to check. Kuma alerts echoing via BlueBubbles drew 'Unknown command' replies; added '🏠 Kuma' to NM_INBOUND_IGNORE_PREFIXES (cheap, same mechanism as Factotum).",
+  "implications": "Only iMessage carries NM commands today. NM's pre-send readiness treats WhatsApp as ready if either bridge is connected; sends without config_entry_id use the first bridge.",
+  "revisit_trigger": "Operator picks A (second-line inbound from operator number) or B (dedicated number) for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1.",
+  "refs": ["NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1", "NM-INBOUND-IGNORE-AGENT-PREFIX-1", "docs/readmes/README_v5.108.44.md"]
+}
