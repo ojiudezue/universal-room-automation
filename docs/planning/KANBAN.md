@@ -2,14 +2,14 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-11-29T17:50:12-06:00_ - _Data commit: `a66dfe3283db`_ - _last_reconciled: 2026-11-30_
+_Generated: 2026-11-30T02:03:05-06:00_ - _Data commit: `bac6c01e64b0`_ - _last_reconciled: 2026-11-30_
 
 
 ## Columns
 
 | Column | Count |
 |---|---:|
-| 📥 Inbox | 0 |
+| 📥 Inbox | 1 |
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 28 |
@@ -21,10 +21,17 @@ _Generated: 2026-11-29T17:50:12-06:00_ - _Data commit: `a66dfe3283db`_ - _last_r
 | 🅿️ Parked | 156 |
 | ✅ Done | 513 |
 
-## 📥 Inbox (0)
+## 📥 Inbox (1)
 _raw capture_
 
-_(none)_
+### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **kanban-infra** - status: **inbox**
+_created 2026-11-30 12:00_
+- **Origin:** 2026-11-30 - Cross-session from Factotum 1126: Oji had it run Google's Modern Web Guidance audit on its board (derived from Homelab's renderer) and asked URA to absorb and adjust. Audit: ~/Code/Factotum/docs/reviews/board-web-standards-a...
+- **Why:** Candidate items, each to be checked against scripts/kanban_render.py before porting: (1) controls with only placeholder/aria-label need <label for>; (2) tap targets <24px, 44px under pointer:coarse; (3) dark mode only on [data-theme=dark...
+- **Next:** Verify each item against our renderer output (kanban_board.html + kanban_decisions.html); port the ones that apply; Tier 1 review; re-render.
+- **Forensic keys (1):**
+  - `tier`: 1
 
 ## 🔬 Investigating (0)
 _measuring; truth not yet known_
