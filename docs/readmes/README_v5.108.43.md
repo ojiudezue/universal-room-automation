@@ -31,6 +31,14 @@ Tier 1: one adversarial review; mutation drill (drop disabled → 10 of 13 new t
 - The prefix must arrive intact; Factotum owns sending it verbatim.
 - Not a security boundary against a third party typing the prefix: such a message is simply ignored, never acted on.
 
-## Live validation
+## Validated 2026-11-30 (restart 14:05 CST, house awake)
 
-Pending deploy.
+| Criterion | Result | Evidence |
+|---|---|---|
+| New code installed | PASS | `/config/custom_components/universal_room_automation/manifest.json` v5.108.43; `_nm_prefix_norm` present in installed `notification_manager.py` |
+| NM loads cleanly | PASS | `sensor.ura_notification_manager_notification_channel_status` = `ok`; no `universal_room_automation` error/exception lines in the error log after restart |
+| Inbound sensor intact | PASS | `sensor.ura_notification_manager_notification_inbound_today` = 0, `by_command` keys unchanged |
+| Factotum message dropped live | pending first message | `by_command.agent_prefix` appears at 1 after Factotum's next send; disposition per `--revisit` |
+| Drop before any command (silence/ack/safe word/CRITICAL ack) | in-suite | 16 tests on the real `_process_inbound_reply`; mutation drills red (10/13, 13/16) |
+
+Install note: the Marketplace websocket helper died on a non-JSON frame mid-install; the install completed anyway (manifest briefly absent during the write).

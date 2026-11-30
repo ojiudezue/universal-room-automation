@@ -4,20 +4,16 @@
   "author": "ojiudezue",
   "session_id": "claude_20261130_200154_ship_v5_108_43",
   "timestamp": "2026-11-30T20:01:54Z",
-  "type": "reasoning",
-  "weight": "significant",
-  "title": "v5.108.43 shipped: NM ignores inbound messages from the operator's Factotum agent",
-  "summary": "NM ignores inbound messages from the operator's Factotum agent",
-  "why": "Factotum now messages Oji via BlueBubbles; NM's echo rail only knows NM's own sends, so a reflected Factotum message could silence alerts or ack a CRITICAL. A prefix drop narrows the trust boundary; a URA send service was declined as scope creep on NM and coupling Factotum to HA uptime.",
-  "implications": "Shipped NM-INBOUND-IGNORE-AGENT-PREFIX-1 at v5.108.43; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.43.md (Live criteria).",
-  "revisit_trigger": "Done when by_command shows agent_prefix>=1 after a Factotum message and no silence/ack followed; if Factotum moves to Hermes/Tendril, re-evaluate the prefix.",
-  "refs": {
-    "cards": [
-      "NM-INBOUND-IGNORE-AGENT-PREFIX-1"
-    ],
-    "docs": [
-      "docs/readmes/README_v5.108.43.md"
-    ],
-    "release_notes": "NM-INBOUND-IGNORE-AGENT-PREFIX-1: inbound starting '\ud83e\udded Factotum' (normalised) is dropped before command parse. Knob NM_INBOUND_IGNORE_PREFIXES."
-  }
+  "type": "decision",
+  "weight": "medium",
+  "title": "Factotum messaging: no URA send service; NM drops '🧭 Factotum'-prefixed inbound instead",
+  "summary": "v5.108.43. Factotum sends to Oji via bluebubbles.send_message; NM ignores inbound starting with the prefix (normalised for case, FE0F, zero-width).",
+  "why": "NM's echo rail only knows NM's own sends, so another agent's message reflected through BlueBubbles or the WhatsApp self-chat reached the command parser (silence, ack, safe word). A URA send_message service was declined: scope creep on a mission-critical coordinator, couples Factotum's pages to HA uptime, applies house-alert quiet hours/floors to a daily brief, and still needed the inbound change. The risk lives in NM's inbound parser, so the fix belongs there and narrows the trust boundary. Review LOW (invisible chars/case) fixed in-cycle; reviewer's counter-consistency finding was wrong (echo drop already counts the same way).",
+  "implications": "Any future operator agent messaging Oji over BB/WhatsApp needs a prefix in NM_INBOUND_IGNORE_PREFIXES. Prefix is not a security boundary: a third party typing it is merely ignored.",
+  "revisit_trigger": "Factotum moves to Hermes (CT 114) or Tendril's hub; or by_command.agent_prefix stays 0 after Factotum sends.",
+  "refs": [
+    "docs/readmes/README_v5.108.43.md",
+    "NM-INBOUND-IGNORE-AGENT-PREFIX-1",
+    "quality/tests/test_nm_ignore_agent_prefix.py"
+  ]
 }

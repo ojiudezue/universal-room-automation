@@ -98,3 +98,4 @@
 - 2026-11-27 11:42 **v5.108.41** — v5.108.41: alert when a message channel goes dead (NM-IMESSAGE-OUTBOUND-DEAD-1) (cards: NM-IMESSAGE-OUTBOUND-DEAD-1)
 - 2026-11-29 16:00 **v5.108.42** — v5.108.42: record vision vs camera census counts, and show what holds the crossing ledger (CENSUS-AWARENESS-SERIES-1) (cards: CENSUS-AWARENESS-SERIES-1)
 - 2026-11-30 14:01 **v5.108.43** — v5.108.43: ignore inbound messages from the operator's Factotum agent (NM-INBOUND-IGNORE-AGENT-PREFIX-1) (cards: NM-INBOUND-IGNORE-AGENT-PREFIX-1)
+- 2026-11-30 15:00 **v5.108.44** — v5.108.44: fan-check knobs without CM reload, storm-floor narration, music following skips AirPlay, NM ignores Kuma echoes (cards: PRESENCE-FAN-RECHECK-RELOAD-SUPPRESS-1,EC-PREONSET-REASON-NARRATION-1,MF-MA-PATH-NON-MA-SOURCE-1,NM-INBOUND-IGNORE-AGENT-PREFIX-1)

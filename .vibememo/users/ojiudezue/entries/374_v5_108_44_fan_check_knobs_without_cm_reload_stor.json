@@ -1,0 +1,26 @@
+{
+  "format_version": "2.1",
+  "entry_id": "374",
+  "author": "ojiudezue",
+  "session_id": "claude_20261130_210031_ship_v5_108_44",
+  "timestamp": "2026-11-30T21:00:31Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.44 shipped: Fan-check knobs without CM reload, storm-floor narration, music following skips AirPlay, NM ignores Kuma echoes",
+  "summary": "Fan-check knobs without CM reload, storm-floor narration, music following skips AirPlay, NM ignores Kuma echoes",
+  "why": "Three Tier-1 fixes reviewed SHIP in overnight passes sat in review since 11-26 (WIP cap: review cards get the first attended slot); operator asked to verify none already shipped, then ship. Kuma prefix added because Uptime Kuma BlueBubbles alerts echoed in and drew Unknown command replies.",
+  "implications": "Shipped PRESENCE-FAN-RECHECK-RELOAD-SUPPRESS-1, EC-PREONSET-REASON-NARRATION-1, MF-MA-PATH-NON-MA-SOURCE-1, NM-INBOUND-IGNORE-AGENT-PREFIX-1 at v5.108.44; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.44.md (Live criteria).",
+  "revisit_trigger": "Fan: a timing save logs in-place apply, no CM reload. EC: next pre-onset floor reason names storm floor + drain target. MF: AirPlay walk logs source_not_transferable, failed/ma count stops growing. NM: Kuma alert produces agent_prefix, no Unknown command reply.",
+  "refs": {
+    "cards": [
+      "PRESENCE-FAN-RECHECK-RELOAD-SUPPRESS-1",
+      "EC-PREONSET-REASON-NARRATION-1",
+      "MF-MA-PATH-NON-MA-SOURCE-1",
+      "NM-INBOUND-IGNORE-AGENT-PREFIX-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.44.md"
+    ],
+    "release_notes": "See docs/readmes/README_v5.108.44.md"
+  }
+}
