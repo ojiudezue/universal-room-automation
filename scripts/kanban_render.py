@@ -35,6 +35,14 @@ from typing import Any
 
 import yaml
 
+# libyaml's C loader when available: same SafeLoader constructors/resolvers, ~10x
+# faster scanner/parser on the 20k-line board (TEST-STRATEGY-REARCH-1 runtime).
+_YAML_SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def _yaml_safe_load(stream):
+    return yaml.load(stream, Loader=_YAML_SAFE_LOADER)  # noqa: S506 - safe loader
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATA = REPO_ROOT / "docs" / "planning" / "kanban.data.yaml"
 DEFAULT_MD = REPO_ROOT / "docs" / "planning" / "KANBAN.md"
@@ -1719,7 +1727,7 @@ def build_meta_extras(data_path: Path) -> dict:
 def render_views(data_path: Path, pending_path: Path | None = None) -> dict:
     """Render every view. Keys: data, md, html, decisions, is_stale, stale_reasons."""
     with open(data_path, "r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+        data = _yaml_safe_load(fh)
     meta = data.get("meta", {}) or {}
     tag = _newest_tag_date()
     readme = _newest_readme()
@@ -1758,7 +1766,7 @@ def _due_main(args) -> int:
     import json
     try:
         with open(args.data, "r", encoding="utf-8") as fh:
-            data = yaml.safe_load(fh) or {}
+            data = _yaml_safe_load(fh) or {}
         entries = due_entries(data, _parse_now(args.now), args.due_window_hours)
     except (OSError, yaml.YAMLError, ValueError) as exc:
         if args.hook_json:

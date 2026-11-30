@@ -356,10 +356,16 @@ async def test_rehydrate_for_old_day_discarded_after_midnight(rig):
     shim = SimpleNamespace(
         now=lambda *a, **k: real_dt.now(*a, **k) + timedelta(days=1),
         utcnow=real_dt.utcnow, parse_datetime=real_dt.parse_datetime,
+        # The repeat-count read runs AFTER the shim is installed and needs these;
+        # without them it raised AttributeError, the read counted as failed, the
+        # test slept the real 60 s retry and passed via the FAILURE path.
+        as_utc=real_dt.as_utc, start_of_local_day=real_dt.start_of_local_day,
     )
     rig.monkeypatch.setattr(rig.mods.cv, "dt_util", shim)
     gate.set()
     await cv._cap_rehydrate_task
+    # The read succeeded (no retry) and its old-day result was discarded.
+    assert cv._cap_rehydrate_state == "ok"
     assert (cv._calls_today, cv._cap_hold) == (0, False)
 
 

@@ -1,0 +1,21 @@
+{
+  "format_version": "2.1",
+  "entry_id": 371,
+  "author": "ojiudezue",
+  "session_id": "claude_20261129_220048_ship_v5_108_42",
+  "timestamp": "2026-11-29T18:40:00-06:00",
+  "type": "decision",
+  "weight": "medium",
+  "title": "Suite speed: profile refuted the fixture hypothesis; fix the tail, add a content-keyed compile cache, defer xdist until parity",
+  "summary": "Serial suite 719 s -> 449 s on develop with an identical failure set. xdist (~170 s) not adopted as the gate yet.",
+  "why": "Profiling showed median test 3 ms and the top 100 tests at 50% of runtime, so the suspected hass-fixture cost was wrong. Removed a hollow 60 s test (never tested the discard path), a pure-Python YAML board parse, a 10-year golden replay window, and per-import recompiles (cache keyed on source hash so mutation drills always run fresh; two reviews confirmed). One teardown error traced to HA's own device-registry cleanup debouncer, not the cache; exempted that timer only rather than loosening the leak detector. xdist stays opt-in because three files fail only in parallel; the gate invariant is that a faster mode must report the same NEW-failure set as serial.",
+  "implications": "suite_namediff refuses to cache partial runs and reports collection errors as regressions. select_tests.py is a pre-review heuristic, never a gate. Pytest guard now case-insensitive.",
+  "revisit_trigger": "SUITE-XDIST-PARITY-3FILES-1 done and two consecutive develop xdist runs match serial: switch name-diff to -n 6.",
+  "refs": [
+    "docs/planning/PLANNING_suite_runtime.md",
+    "docs/reviews/code-review/v_suite_runtime_2A.md",
+    "docs/reviews/code-review/v_suite_runtime_2B.md",
+    "TEST-STRATEGY-REARCH-1",
+    "SUITE-XDIST-PARITY-3FILES-1"
+  ]
+}

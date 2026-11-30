@@ -67,6 +67,11 @@ CREATE INDEX ix_states_metadata_id_last_updated_ts
 """
 
 
+# 2026-08-10 00:00 UTC: two days before the pinned --generation-date 2026-08-12,
+# so the episode sits inside the window end-pinned at that date.
+_BASE_TS = 1_786_320_000.0
+
+
 def _build_synthetic_db(tmp_path: Path, base_ts: float) -> Path:
     """One P22-firing sensor + one non-firing sensor.
 
@@ -140,7 +145,7 @@ def test_harness_importable():
 
 def test_p22_end_to_end_on_synthetic(tmp_path):
     # base_ts fixed so ordering + window bounds are stable.
-    base_ts = 1_700_000_000.0
+    base_ts = _BASE_TS
     db_path = _build_synthetic_db(tmp_path, base_ts)
     room_map_path = _write_room_map(tmp_path)
     out_dir = tmp_path / "out"
@@ -149,8 +154,10 @@ def test_p22_end_to_end_on_synthetic(tmp_path):
         "--db", str(db_path),
         "--room-map", str(room_map_path),
         "--out", str(out_dir),
-        # 10 years of window so our base_ts is included regardless of `now`.
-        "--window-days", "3650",
+        # The window END is pinned to --generation-date (build_fixtures), so a
+        # 7-day window covers _BASE_TS. It was 3650 days = 10.5M D2 replay ticks
+        # (~12 s per main() call); 7 days = ~20k ticks.
+        "--window-days", "7",
         "--generation-date", "2026-08-12",
     ])
     assert rc == 0
@@ -178,7 +185,7 @@ def test_p22_end_to_end_on_synthetic(tmp_path):
 
 
 def test_determinism_self_check(tmp_path):
-    base_ts = 1_700_000_000.0
+    base_ts = _BASE_TS
     db_path = _build_synthetic_db(tmp_path, base_ts)
     room_map_path = _write_room_map(tmp_path)
     out_a = tmp_path / "a"
@@ -187,7 +194,7 @@ def test_determinism_self_check(tmp_path):
     args = [
         "--db", str(db_path),
         "--room-map", str(room_map_path),
-        "--window-days", "3650",
+        "--window-days", "7",
         "--generation-date", "2026-08-12",
     ]
     assert lgr.main(args + ["--out", str(out_a)]) == 0

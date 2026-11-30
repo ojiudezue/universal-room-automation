@@ -48,6 +48,13 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 CACHE_DIR = REPO / ".claude" / "suite-cache"
 PY = REPO / ".venv-ha" / "bin" / "python"
+if not PY.exists():
+    # Run from an agent worktree: the venv lives only in the main checkout (the
+    # parent of the shared git dir).
+    _common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                             cwd=REPO, capture_output=True, text=True).stdout.strip()
+    if _common:
+        PY = Path(_common).parent / ".venv-ha" / "bin" / "python"
 # Everything that can change which tests fail. Docs, board, vibememo are excluded
 # on purpose — they never affect the suite.
 KEY_PATHS = ["custom_components", "quality"]
@@ -55,6 +62,35 @@ KEY_FILES = ["pytest.ini", "setup.cfg", "pyproject.toml", "conftest.py"]
 GUARD_PATTERN = r"python[0-9.]* -m pytest"
 WAIT_MAX_S = 3 * 3600
 NAME_RE = re.compile(r"^(FAILED|ERROR) (\S+?)(?: - .*)?$")
+# A side is complete only if pytest exited 0 (all passed) or 1 (some failed) AND
+# printed its final summary line. A killed run (rc -9/-15), an internal error
+# (rc 2-4) or a run with no summary is PARTIAL and must never be cached — a cached
+# partial failure set would silently hide (or invent) failures on every later diff.
+COMPLETE_RCS = (0, 1)
+SUMMARY_RE = re.compile(r"^=*\s*\d+ (passed|failed|error|errors|skipped|deselected|xfailed|xpassed)\b.* in [\d.]+s")
+
+
+class PartialRun(RuntimeError):
+    pass
+
+
+ISOLATED_RE = re.compile(r"^isolated x\d+ complete in [\d.]+s$")
+
+
+# pytest exits 2 both for a COLLECTION ERROR (a real, deterministic failure the diff
+# must report) and for KeyboardInterrupt (partial). Only the former is complete: it
+# printed "N error(s) during collection", no KeyboardInterrupt, and named ERROR ids.
+COLLECTION_ERROR_RE = re.compile(r"\d+ errors? during collection")
+
+
+def is_complete(meta: dict, names=None) -> bool:
+    summary = str(meta.get("summary", "")).strip()
+    if not (SUMMARY_RE.match(summary) or ISOLATED_RE.match(summary)):
+        return False
+    rc = meta.get("returncode")
+    if rc in COMPLETE_RCS:
+        return True
+    return rc == 2 and bool(meta.get("collection_error")) and bool(names)
 
 
 def sh(args: list[str], cwd: Path | None = None, check: bool = True) -> str:
@@ -80,7 +116,7 @@ def tree_key(ref: str, extra: list[str] | None = None) -> str:
 def wait_for_turn() -> None:
     waited = 0
     while True:
-        r = subprocess.run(["pgrep", "-f", GUARD_PATTERN], capture_output=True, text=True)
+        r = subprocess.run(["pgrep", "-if", GUARD_PATTERN], capture_output=True, text=True)
         pids = [p for p in r.stdout.split() if p and int(p) != os.getpid()]
         if not pids:
             return
@@ -94,12 +130,16 @@ def wait_for_turn() -> None:
 
 def run_suite(cwd: Path, files: list[str] | None, isolate: bool = False) -> tuple[set[str], dict]:
     if isolate and files:
-        allnames, secs = set(), 0.0
+        allnames, secs, rc = set(), 0.0, 0
         for f in files:
             n, m = run_suite(cwd, [f])
+            if not is_complete(m, n):
+                raise PartialRun(f"isolated run of {f} incomplete: rc={m['returncode']} summary={m['summary']!r}")
             allnames |= n
             secs += m["seconds"]
-        return allnames, {"seconds": round(secs, 1), "summary": f"isolated x{len(files)}", "returncode": 0}
+            rc = max(rc, 1 if m["returncode"] else 0)
+        return allnames, {"seconds": round(secs, 1), "summary": f"isolated x{len(files)} complete in {secs:.1f}s",
+                          "returncode": rc}
     for d in cwd.rglob("__pycache__"):
         shutil.rmtree(d, ignore_errors=True)
     env = dict(os.environ, PYTHONPATH="quality", PYTHONDONTWRITEBYTECODE="1")
@@ -117,22 +157,37 @@ def run_suite(cwd: Path, files: list[str] | None, isolate: bool = False) -> tupl
         if m:
             names.add(m.group(2))
     tail = [l for l in r.stdout.splitlines() if l.strip()][-1:] or [""]
-    return names, {"seconds": dur, "summary": tail[0], "returncode": r.returncode}
+    out = r.stdout + "\n" + r.stderr
+    collection_error = bool(COLLECTION_ERROR_RE.search(out)) and "KeyboardInterrupt" not in out
+    return names, {"seconds": dur, "summary": tail[0], "returncode": r.returncode,
+                   "collection_error": collection_error}
 
 
 def cached_or_run(key: str, cwd_factory, files, label: str, isolate: bool = False) -> tuple[set[str], dict, bool]:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     f = CACHE_DIR / f"{key}.json"
     if f.exists():
-        d = json.loads(f.read_text())
-        return set(d["failing"]), d["meta"], True
+        try:
+            d = json.loads(f.read_text())
+        except ValueError:
+            d = None
+        if d is not None and is_complete(d.get("meta", {}), d.get("failing")):
+            return set(d["failing"]), d["meta"], True
+        print(f"[suite_namediff] ignoring invalid/partial cache entry {f.name}", flush=True)
     cwd, cleanup = cwd_factory()
     try:
         print(f"[suite_namediff] running {label} suite in {cwd} …", flush=True)
         names, meta = run_suite(cwd, files, isolate)
     finally:
         cleanup()
-    f.write_text(json.dumps({"failing": sorted(names), "meta": meta}, indent=1))
+    if not is_complete(meta, names):
+        raise PartialRun(f"{label} run incomplete (rc={meta['returncode']}, last line {meta['summary']!r}); "
+                         f"NOT cached — re-run")
+    # Atomic write: a kill mid-write leaves the old state (no file), never truncated JSON.
+    tmp = f.with_suffix(f".json.tmp{os.getpid()}")
+    tmp.write_text(json.dumps({"failing": sorted(names), "meta": meta}, indent=1))
+    os.replace(tmp, f)
+    print(f"[suite_namediff] {label} cached as {f.name} ({len(names)} failing, {meta['seconds']}s)", flush=True)
     return names, meta, False
 
 
@@ -186,6 +241,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except RuntimeError as e:
+    except RuntimeError as e:  # includes PartialRun
         print(f"[suite_namediff] {e}", file=sys.stderr)
         sys.exit(2)

@@ -55,6 +55,19 @@ Reviews: `docs/reviews/code-review/v_census_awareness_series_{A,B,C}.md`.
 - During a reload a row can carry `in_boot_window: false` (display tag only).
 - The D0 probe rebuilds person ids inline because it runs on the HA host without the URA package.
 
-## Live validation
+## Validated 2026-11-29 (restart ~16:27 CST, house state `guest`)
 
-Pending (written back after restart).
+Read over `ssh ha` with the supervisor API (HA MCP server down this session). Installed through the Marketplace
+websocket (`marketplace/warning/accept` on operator instruction, then `marketplace/repository/install`).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| New code installed and running | PASS | `update.universal_room_automation_update` `installed_version` = v5.108.42; manifest v5.108.42; `_series_note` present in installed `camera_census.py` |
+| Series rows land in `memory_episodes` | PASS | row `census_awareness_series`, node `census:house`, started 2026-11-29T22:29:19Z: `guest_cam 0, guest_vis_raw null, healthy false, ledger_state unknown, identified_count 2, total 2, R 2, unknown_reason boot` (real values, not sentinels) |
+| People Around shows why the ledger is unknown | PASS | `sensor.ura_census_people_around` = 2, `ledger_unknown_reason: boot`, `ledger_last_anchor_kind: null`, `vision_status: unknown_ledger` |
+| Holders visible on the diagnostic | PASS | `sensor.ura_security_coordinator_outside_open_tracks_diagnostic` `crossing_ledger.holders` = 5 entities (kitchen panel person, living room, kitchen and garage hallway mmWave, one Zigbee presence) |
+| No errors from the new code | PASS | HA error log: no `universal_room_automation` error/exception lines mentioning series, awareness, ledger or census after the restart |
+| Trust outputs unchanged | in-suite | differential replay + golden variants; People Around state equals the camera count (2), as before |
+| Hourly heartbeat, 60 s throttle, prune | in-suite | needs time to pass; disposition per `--revisit` (≥1 row per hour for 24 h) |
+
+Boot note: `unknown_reason` reads `boot` right after a restart, as designed; the ledger wipe on restart is Ship 2's D2a.
