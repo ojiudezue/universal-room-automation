@@ -342,7 +342,12 @@ NM_REPLY_MIN_INTERVAL_S = 30.0
 # prefixes are messages another of the operator's agents (Factotum) sent to
 # the operator over BlueBubbles/WhatsApp; their echo must never be parsed as a
 # command. Rung 1 (narrows the command trust boundary). Kill switch: ().
-NM_INBOUND_IGNORE_PREFIXES: tuple[str, ...] = ("\U0001F9ED Factotum",)
+NM_INBOUND_IGNORE_PREFIXES: tuple[str, ...] = (
+    "\U0001F9ED Factotum",
+    # Uptime Kuma monitor alerts sent over BlueBubbles echo back as inbound
+    # and drew "Unknown command" auto-replies (11-30 notification_inbound).
+    "\U0001F3E0 Kuma",
+)
 
 
 def _nm_prefix_norm(text: str) -> str:

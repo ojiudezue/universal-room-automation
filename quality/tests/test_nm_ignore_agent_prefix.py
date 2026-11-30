@@ -74,3 +74,15 @@ def test_prefix_variants_still_dropped(variant):
         run(nm._process_inbound_reply(PERSON, "imessage", variant))
     assert nm._silence_until == before
     assert nm._inbound_by_command.get("agent_prefix") == 1
+
+
+def test_kuma_prefix_dropped_without_reply():
+    clock = Clock()
+    with fixed_clock(clock):
+        nm = make_nm()
+        ret = run(nm._process_inbound_reply(
+            PERSON, "imessage",
+            "\U0001F3E0 Kuma: [Frigate2 embeddings memory] [\U0001F534 Down] No heartbeat"))
+    assert ret == ""
+    nm.hass.services.async_call.assert_not_called()
+    nm._test_db.log_inbound.assert_not_called()
