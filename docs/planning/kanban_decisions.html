@@ -264,9 +264,9 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-11-29T16:00:48-06:00</b></span>
-<span>data <b>554b8010c5d1</b></span>
-<span>reconciled <b>2026-11-29</b></span>
+<span>generated <b>2026-11-29T17:50:12-06:00</b></span>
+<span>data <b>a66dfe3283db</b></span>
+<span>reconciled <b>2026-11-30</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
 <h2 id="decisions-h">Decisions <span class="count">42</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
@@ -632,16 +632,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-ANTHROPIC-API-USAGE-LIMIT-OC-LLM-1">Your answer for ANTHROPIC-API-USAGE-LIMIT-OC-LLM-1</label><textarea id="ans-ANTHROPIC-API-USAGE-LIMIT-OC-LLM-1" rows="2" placeholder="Your answer for ANTHROPIC-API-USAGE-LIMIT-OC-LLM-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
-<article class="decision" data-id="LANDSCAPE-RETRY-POSTFIX-CHECK-1">
-<div class="dhd">
-<span class="id">LANDSCAPE-RETRY-POSTFIX-CHECK-1</span>
-<span class="since">waiting since 2026-11-28 02:03</span>
-</div>
-<div class="dtitle">Landscape Lighting retry loop — post-fix dropout check vs 62/10-day Matter baseline</div>
-<p class="ask"><b>APPROVE</b>: let me add continue_on_error: true to the first step of automation.landscape_lighting_lifx_matter_version (the Dewenwils transformer switch.turn_on). Re-read 10-28: that step still has no continue_on_error; the retry loops already have it. HA automation edit, attended session, reversible. AND DO: check the 7 GK/Hampton fixtures that stayed unavailable through the whole 10-27 evening on-window: GK perimeter 4, 7, 8, side-approach 10, 11, 12, Hampton spot 2 (side-approach 9 lit for about 2 minutes on 10-26 only). Perimeter 1 and 3 came on normally. -&gt; On APPROVE I make the edit and re-measure two nights after.</p>
-<form class="answer"><label for="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1">Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1</label><textarea id="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1" rows="2" placeholder="Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
 <article class="decision" data-id="NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1">
 <div class="dhd">
 <span class="id">NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1</span>
@@ -669,7 +659,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <article class="decision" data-id="ARRIVAL-ENGINE-S8-1">
 <div class="dhd">
 <span class="id">ARRIVAL-ENGINE-S8-1</span>
-<span class="since">waiting since 2026-11-29 02:02</span>
+<span class="since">waiting since 2026-11-30 02:01</span>
 </div>
 <div class="dtitle">Step 8 arrival engine: arrival music in your own room, welcome scene in your bedroom, departure pause (ships as option B)</div>
 <p class="ask"><b>DO</b>: in URA -&gt; Coordinator Manager options -&gt; People, turn on Arrival music (and, if you want it, Welcome scene with a scene picked) for at least yourself -&gt; I judge the discriminator on your next arrival from memory_episodes (started then arrived/wait_*, no stopped_then_arrived). Or ANSWER &#x27;leave off&#x27; -&gt; I close this as built-but-unused and keep the parent&#x27;s MA ownership test separate.</p>
@@ -679,7 +669,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <article class="decision" data-id="HA-CORE-MEMORY-GROWTH-1">
 <div class="dhd">
 <span class="id">HA-CORE-MEMORY-GROWTH-1</span>
-<span class="since">waiting since 2026-11-29 02:02</span>
+<span class="since">waiting since 2026-11-30 02:01</span>
 <span class="due-chip" data-due="2026-12-01T02:00" data-label="2026-12-01 02:00">due 2026-12-01 02:00</span>
 </div>
 <div class="dtitle">HA NUC memory is ~87% with swap full: find what grew (Core 5.0 GB) before blaming URA or anything else</div>
@@ -694,17 +684,27 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <article class="decision" data-id="INTERIOR-PATH-ZERO-1120-1">
 <div class="dhd">
 <span class="id">INTERIOR-PATH-ZERO-1120-1</span>
-<span class="since">waiting since 2026-11-29 02:02</span>
+<span class="since">waiting since 2026-11-30 02:01</span>
 </div>
 <div class="dtitle">Entries seen by the doorbell_lite camera (Garage A door) never get an interior path, because the path map has no inward edge from it, so the &#x27;no path&#x27; alarm fires on days when only that camera sees entries</div>
 <p class="ask"><b>APPROVE</b> (recommended A): A) I add one inward edge {from: camera.doorbell_lite, to: camera.garage_a_2, kind: inward} to /config/universal_room_automation/interior_paths.json in an attended session (backup first; the map revalidates live within 30 s, no restart), then check the next doorbell_lite entry writes an interior_path row; or B) leave the map and stop counting doorbell_lite entries toward the alarm (code, Tier 1). VERIFY with A: a person entering at Garage A passes doorbell_lite (outside the lintel) and then camera.garage_a_2 - correct?</p>
 <form class="answer"><label for="ans-INTERIOR-PATH-ZERO-1120-1">Your answer for INTERIOR-PATH-ZERO-1120-1</label><textarea id="ans-INTERIOR-PATH-ZERO-1120-1" rows="2" placeholder="Your answer for INTERIOR-PATH-ZERO-1120-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
+<article class="decision" data-id="LANDSCAPE-RETRY-POSTFIX-CHECK-1">
+<div class="dhd">
+<span class="id">LANDSCAPE-RETRY-POSTFIX-CHECK-1</span>
+<span class="since">waiting since 2026-11-30 02:01</span>
+</div>
+<div class="dtitle">Landscape Lighting retry loop — post-fix dropout check vs 62/10-day Matter baseline</div>
+<p class="ask"><b>APPROVE</b>: let me add continue_on_error: true to the first step of automation.landscape_lighting_lifx_matter_version (the Dewenwils transformer switch.turn_on). Re-read 10-28: that step still has no continue_on_error; the retry loops already have it. HA automation edit, attended session, reversible. AND DO: check the 7 GK/Hampton fixtures that stayed unavailable through the whole 10-27 evening on-window: GK perimeter 4, 7, 8, side-approach 10, 11, 12, Hampton spot 2 (side-approach 9 lit for about 2 minutes on 10-26 only). Perimeter 1 and 3 came on normally. -&gt; On APPROVE I make the edit and re-measure two nights after.</p>
+<form class="answer"><label for="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1">Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1</label><textarea id="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1" rows="2" placeholder="Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
 <article class="decision" data-id="NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">
 <div class="dhd">
 <span class="id">NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</span>
-<span class="since">waiting since 2026-11-29 02:02</span>
+<span class="since">waiting since 2026-11-30 02:01</span>
 </div>
 <div class="dtitle">Prove the text &#x27;diag&#x27; menu answers on WhatsApp and the HA app (only iMessage is proven live)</div>
 <p class="ask"><b>DO</b>: text &#x27;diag&#x27; in your WhatsApp self-chat, and reply &#x27;diag&#x27; to any URA notification in the HA app -&gt; I read notification_inbound; a channel=whatsapp row and a companion row with a reply close this; no WhatsApp row means the bridge drops fromMe and I card that fix.</p>
@@ -714,7 +714,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <article class="decision" data-id="PEOPLE-SCREEN-1">
 <div class="dhd">
 <span class="id">PEOPLE-SCREEN-1</span>
-<span class="since">waiting since 2026-11-29 02:02</span>
+<span class="since">waiting since 2026-11-30 02:01</span>
 </div>
 <div class="dtitle">People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet</div>
 <p class="ask"><b>DO</b> (1 min): in URA -&gt; Coordinator Manager options -&gt; People, clear one room pick on any person and save -&gt; I read person_profiles; the key gone/empty closes this. Profile saving without a reload is already proven.</p>
@@ -724,7 +724,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <article class="decision" data-id="ROOM-CONFIG-LEGACY-MMWAVE-KEY-1">
 <div class="dhd">
 <span class="id">ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</span>
-<span class="since">waiting since 2026-11-29 02:02</span>
+<span class="since">waiting since 2026-11-30 02:01</span>
 </div>
 <div class="dtitle">Study A carries an inert legacy &#x27;mmwave_sensors&#x27; key (dead Athom radar) in entry.data that no code reads and no form can clear</div>
 <p class="ask"><b>APPROVE</b>: a small migration step (async_migrate_entry or setup-time scrub) that drops the legacy &#x27;mmwave_sensors&#x27; key from entry.data, plus removing the stale strings.json labels -&gt; I build it Tier 1 and ship it with the next deploy (needs one restart, at a time you pick).</p>
@@ -734,7 +734,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <article class="decision" data-id="SAFETY-SENSOR-FLEET-HEALTH-1">
 <div class="dhd">
 <span class="id">SAFETY-SENSOR-FLEET-HEALTH-1</span>
-<span class="since">waiting since 2026-11-29 02:02</span>
+<span class="since">waiting since 2026-11-30 02:01</span>
 </div>
 <div class="dtitle">The house&#x27;s only smoke detector has been invisible to Home Assistant since the 10-15 restart, and several leak and gas sensors are dead or misfiled, so Safety cannot see those hazards</div>
 <p class="ask"><b>DO</b> (1 min, attended): URA -&gt; Coordinator Manager options -&gt; Safety: replace binary_sensor.smoke_sensor_s1_smoke (deleted at your 11-26 00:20 re-pair) with binary_sensor.kitchen_smoke_heiman_matter_kitchen_smoke, and move binary_sensor.gas_zigbee_kitchen_gas from the smoke list to the gas list; or APPROVE me to make that exact edit in the next attended session -&gt; I confirm Safety reads the new sensor (no unavailable-sensor entry), then measure whether Safety should page on a life-safety sensor unavailable &gt; N hours. Leak-puck battery check still stands.</p>
