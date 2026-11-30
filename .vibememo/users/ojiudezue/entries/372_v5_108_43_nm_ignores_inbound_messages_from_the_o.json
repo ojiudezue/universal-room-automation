@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "372",
+  "author": "ojiudezue",
+  "session_id": "claude_20261130_200154_ship_v5_108_43",
+  "timestamp": "2026-11-30T20:01:54Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.43 shipped: NM ignores inbound messages from the operator's Factotum agent",
+  "summary": "NM ignores inbound messages from the operator's Factotum agent",
+  "why": "Factotum now messages Oji via BlueBubbles; NM's echo rail only knows NM's own sends, so a reflected Factotum message could silence alerts or ack a CRITICAL. A prefix drop narrows the trust boundary; a URA send service was declined as scope creep on NM and coupling Factotum to HA uptime.",
+  "implications": "Shipped NM-INBOUND-IGNORE-AGENT-PREFIX-1 at v5.108.43; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.43.md (Live criteria).",
+  "revisit_trigger": "Done when by_command shows agent_prefix>=1 after a Factotum message and no silence/ack followed; if Factotum moves to Hermes/Tendril, re-evaluate the prefix.",
+  "refs": {
+    "cards": [
+      "NM-INBOUND-IGNORE-AGENT-PREFIX-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.43.md"
+    ],
+    "release_notes": "NM-INBOUND-IGNORE-AGENT-PREFIX-1: inbound starting '\ud83e\udded Factotum' (normalised) is dropped before command parse. Knob NM_INBOUND_IGNORE_PREFIXES."
+  }
+}

@@ -22713,7 +22713,8 @@ cards:
 - id: NM-INBOUND-IGNORE-AGENT-PREFIX-1
   title: "Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands"
   thread: "nm"
-  status: "in_progress"
+  status: shipped_organic
+  shipped_version: v5.108.43
   tier: 1
   created: "2026-11-30 13:00"
   updated: "2026-11-30 13:00"
