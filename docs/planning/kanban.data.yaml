@@ -56,9 +56,9 @@ cards:
   gate_2026_11_27: "Validity STILL-REAL; config-first: no knob covers it; prior art REUSE the room_entities Store latch pattern; parsimony BUILD-small but value is low (HIGH alert works; only the all-clear is lost); cost-benefit: not tonight - 3 cards already sit in review (WIP cap), so not built overnight."
   title: After a panel-camera outage, only some cameras send the "inputs count again" recovery note
   thread: presence
-  status: planned
+  status: 'in_progress'
   created: '2026-11-27 02:05'
-  updated: '2026-11-27 02:06'
+  updated: '2026-12-01 02:16'
   refinement_status: initial
   approval: implied
   tier: 1
@@ -76,8 +76,9 @@ cards:
     parent: CAMERA-STREAM-DEAD-ZONE-AND-CENSUS-1
     context: 'Parent shipped the hold/release paging (v5.108.22) and closed 11-27; this is its leftover recovery-note gap.'
   parsimony: {problem: 'Recovery LOW is missing for 2 of 3 panel cameras after real outages.', verdict: 'BUILD if a one-line cause is found; else PARK'}
-  next: "Me, when the review lane drains: build the Store-backed hold-paged latch (re-seed at boot) to review, Tier 1 with a restart-in-mid-outage test. Low priority."
+  next: 'Builder (worktree, branch fix/overnight-1201-camera-latch): Store-backed hold-paged latch re-seeded at boot + restart-in-mid-outage test; then two framing-disjoint reviews; leave in review.'
   refs: [docs/readmes/README_v5.108.22.md]
+  gate_2026_12_01_overnight: 'FOUR-STEP GATE PASS. (1) Validity STILL-REAL: _hold_paged is a plain dict (domain_coordinators/camera_stream_health.py:143) and _STUCK_SIGNAL_NOTIFIED a module set (domain_coordinators/_stuck_signal_nm.py:53), both RAM-only; recovery needs both (camera_stream_health.py:511-514, _stuck_signal_nm.py:387). (1b) Config-first: no knob. (2) Prior art REUSE room_entities.py:124-130 PAGE_LATCH_STORE_KEY Store pattern. (3) Parsimony BUILD-small. (4) Cost/benefit: low value but small, review lane now empty (WIP cap clear). Built overnight to review only, not deployed.'
 - id: NM-IMESSAGE-OUTBOUND-DEAD-1
   title: Every iMessage URA has tried to send since 11-22 17:12 has failed ("Chat does not exist"), and nothing told the operator
   thread: notifications
@@ -36072,9 +36073,9 @@ cards:
 - id: TEST-INTERIOR-TASK-TRACK-FLAKE-1
   title: Interior vision task-tracking test flakes under full-suite load
   thread: test-hygiene
-  status: planned
+  status: 'in_progress'
   created: '2026-11-21 06:55'
-  updated: '2026-11-21 06:55'
+  updated: '2026-12-01 02:16'
   refinement_status: initial
   problem_solution:
   - 'Problem: test_interior_vision_fixup.py::test_path_task_tracked_until_done failed once in the 11-21 full suite (expected one tracked task, found two: the finished setup task had not yet been removed from the producer task set). It passed 3 of 3 alone and in all 12 earlier full runs, and the batch did not touch that code, so it is a timing flake that can block a release gate. Solution: make the test wait until the setup task has been dropped (or count only unfinished tasks) before it asserts, so it no longer depends on when the done-callback runs.'
@@ -36088,8 +36089,9 @@ cards:
   parsimony: {problem: 'the assertion counts a finished setup task whose done-callback has not run yet', verdict: BUILD}
   sweep_2026_11_21: 'NEW: board + BACKLOG grep for the test name and _interior_tasks found nothing; SUITE-ORDER-POLLUTION-1 is closed and presence-specific.'
   rank: {value: 3, time_criticality: 2, effort: 2}
-  next: fix the assertion at the next lull; not a blocker for the 11-21 batch (unchanged code, pre-existing)
+  next: 'Builder fixes the assertion (count only unfinished tasks / wait for drop), runs the file 20x; leave in review.'
   refs: [quality/tests/test_interior_vision_fixup.py, .claude/suite-out-batch-1121b.txt]
+  gate_2026_12_01_overnight: 'Validity STILL-REAL: quality/tests/test_interior_vision_fixup.py:517-526 still asserts len(_interior_tasks)==1 right after _log_path_row, before any done-callback can run - order-dependent. Test-only, BUILD. Same overnight builder/worktree as CAMERA-STREAM-RECOVERY-LOW-MISSING-1, separate commit.'
 - id: AI-ROOM-RULES-TRUST-REPAIR-1
   reconcile_2026_11_24_overnight: "Overdue 11-23 10:00 follow-up re-dated: no attended session happened on 11-23 (no commits to rules code since v5.108.39). Not built overnight: the picks restructure the options-flow menu (user-facing wording) and the card also owes a live end-to-end rule test that needs an attended session, so the build is batched with that test."
   residual_ui_picks_2026_11_22: 'Shipped v5.108.39 WITHOUT the 3 screen picks (restart window opened before they were built). Next release: build keep When / B own step / B plain Save, one review, ship first. End-to-end check of one Run-an-automation rule still owed.'
