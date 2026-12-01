@@ -149,6 +149,7 @@ def _make(
     reserve_entity: str = "99",
     cls=BatteryStrategy,
     solar_fed_net: bool = False,
+    preserve: bool = False,
 ):
     hass = MockHass()
     if soc is not None:
@@ -183,6 +184,13 @@ def _make(
         multi_day_horizon_enabled=multi_day,
     )
     strat._inclement_config_override = {}  # no NWS → allow_discharge
+    # EC strategy revision b1: this file pins the 2026-10-03 WAIT drain
+    # floor (D2 subject). R1 (pre-peak preserve, default ON) deliberately
+    # raises the WAIT floor to the SOC when a CHARGE refill is scheduled;
+    # with R1 OFF the path is byte-identical to the legacy WAIT floor, so
+    # these tests keep exercising their original subject. R1 x WAIT is
+    # covered in test_ec_strategy_revision_b1.py.
+    strat._prepeak_preserve_enabled = preserve
     if solar_fed_net:
         # EV-ARBITRAGE-RUNG1-WAIT-OSCILLATION-1: the rung-1 entry credits
         # only EV draw NOT covered by grid import and needs a FRESH

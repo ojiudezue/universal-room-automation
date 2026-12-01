@@ -111,7 +111,7 @@ _ENERGY_HISTORY_KWH_CTE = """
     WITH eh_raw AS (
         SELECT
             timestamp, grid_import, solar_export, solar_production,
-            outside_temp, rooms_occupied, day_of_week,
+            outside_temp, rooms_occupied, day_of_week, battery_level,
             (julianday(LEAD(timestamp) OVER (ORDER BY timestamp))
              - julianday(timestamp)) * 24.0 AS gap_h
         FROM energy_history
@@ -119,7 +119,7 @@ _ENERGY_HISTORY_KWH_CTE = """
     eh AS (
         SELECT
             timestamp, grid_import, solar_export, solar_production,
-            outside_temp, rooms_occupied, day_of_week,
+            outside_temp, rooms_occupied, day_of_week, battery_level,
             CASE
                 WHEN gap_h IS NULL OR gap_h > ? THEN ?
                 ELSE gap_h
@@ -5517,6 +5517,26 @@ class UniversalRoomDatabase:
                 return [tuple(r) for r in await cursor.fetchall()]
         except Exception as e:
             _LOGGER.error("Error querying energy history kWh rows: %s", e)
+            return []
+
+    async def get_energy_history_window_rows(
+        self, since_utc_naive_iso: str,
+    ) -> list[tuple]:
+        """(timestamp, grid_import kW, solar_export kW, battery_level %,
+        dt_h) since a naive-UTC ISO ts, through the shared interval CTE.
+        EC strategy revision b1 R2 producer (window net-load forecast).
+        Read-only, one query."""
+        try:
+            async with self._db_read() as db:
+                cursor = await db.execute(_ENERGY_HISTORY_KWH_CTE + """
+                    SELECT timestamp, grid_import, solar_export,
+                           battery_level, dt_h
+                    FROM eh WHERE timestamp >= ?
+                    ORDER BY timestamp
+                """, (*_energy_history_kwh_params(), since_utc_naive_iso))
+                return [tuple(r) for r in await cursor.fetchall()]
+        except Exception as e:
+            _LOGGER.error("Error querying energy history window rows: %s", e)
             return []
 
     async def log_forecast_batch(self, rows: list[tuple]) -> int:

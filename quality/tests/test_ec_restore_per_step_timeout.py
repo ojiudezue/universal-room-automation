@@ -302,6 +302,12 @@ async def _drive_setup(s, monkeypatch):
     s._handle_safety_hazard = None  # only passed to the raising connect
     s._register_stop_save_job = lambda: None
     s._register_solar_follow_timer = lambda: None
+
+    if not hasattr(s, "_prime_buffer_need_forecast"):
+        async def _no_prime(_now):  # EC strategy revision b1: R2 prime
+            return None
+
+        s._prime_buffer_need_forecast = _no_prime
     _bind(s, "async_setup")
 
     def _conn(*a, **k):
@@ -332,6 +338,21 @@ async def test_async_setup_clean_restore_arms_nothing(fast_budgets, monkeypatch)
     await _drive_setup(s, monkeypatch)
     assert s.hass.bus.listeners == []
     assert s._unsub_listeners == []
+
+
+@pytest.mark.asyncio
+async def test_async_setup_primes_buffer_need_before_timer(fast_budgets, monkeypatch):
+    """EC strategy revision b1 (review B-M1): async_setup primes the R2
+    window forecast AFTER the restore chain and BEFORE the decision timer."""
+    s = _shell()
+    order = []
+
+    async def _prime(_now):
+        order.append("prime")
+
+    s._prime_buffer_need_forecast = _prime
+    await _drive_setup(s, monkeypatch)
+    assert order == ["prime"]
 
 
 # ---------------------------------------------------------------------------
