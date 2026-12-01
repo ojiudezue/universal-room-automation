@@ -19,6 +19,12 @@ Usage:
   --isolate with --files: run EACH file in its own pytest process (union of failures). Catches a
             test that passes in suite order only because an earlier file loaded the real module
             (W1-A 2026-09-26: test_heatcool_enforcer broke in isolation, invisible to the full run).
+  --serial  run the suite in ONE process (the pre-2026-12 behaviour). Default is
+            parallel: `-n 6 --dist loadfile` (pytest-xdist; whole files per worker,
+            so file-scoped fixtures/stubs behave as serially). SUITE-XDIST-PARITY
+            2026-12-01: full suite ~4.5 min parallel vs ~25-30 min serial, same
+            failing set. The mode is part of the cache key, so a serial and a
+            parallel result are never compared against each other.
   --dry-run print the keys and whether each side is cached; run nothing.
 
 Exit codes: 0 = no NEW failing names; 1 = NEW failing names; 2 = usage/infra error.
@@ -92,11 +98,15 @@ def wait_for_turn() -> None:
         waited += 20
 
 
-def run_suite(cwd: Path, files: list[str] | None, isolate: bool = False) -> tuple[set[str], dict]:
+XDIST_ARGS = ["-n", "6", "--dist", "loadfile"]
+
+
+def run_suite(cwd: Path, files: list[str] | None, isolate: bool = False,
+              parallel: bool = True) -> tuple[set[str], dict]:
     if isolate and files:
         allnames, secs = set(), 0.0
         for f in files:
-            n, m = run_suite(cwd, [f])
+            n, m = run_suite(cwd, [f], parallel=False)
             allnames |= n
             secs += m["seconds"]
         return allnames, {"seconds": round(secs, 1), "summary": f"isolated x{len(files)}", "returncode": 0}
@@ -107,7 +117,8 @@ def run_suite(cwd: Path, files: list[str] | None, isolate: bool = False) -> tupl
     wait_for_turn()
     t0 = time.time()
     r = subprocess.run(
-        [str(PY), "-m", "pytest", *targets, "-q", "-rfE", "-p", "no:cacheprovider"],
+        [str(PY), "-m", "pytest", *targets, "-q", "-rfE", "-p", "no:cacheprovider",
+         *(XDIST_ARGS if parallel else [])],
         cwd=cwd, env=env, capture_output=True, text=True,
     )
     dur = round(time.time() - t0, 1)
@@ -120,7 +131,8 @@ def run_suite(cwd: Path, files: list[str] | None, isolate: bool = False) -> tupl
     return names, {"seconds": dur, "summary": tail[0], "returncode": r.returncode}
 
 
-def cached_or_run(key: str, cwd_factory, files, label: str, isolate: bool = False) -> tuple[set[str], dict, bool]:
+def cached_or_run(key: str, cwd_factory, files, label: str, isolate: bool = False,
+                  parallel: bool = True) -> tuple[set[str], dict, bool]:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     f = CACHE_DIR / f"{key}.json"
     if f.exists():
@@ -129,7 +141,7 @@ def cached_or_run(key: str, cwd_factory, files, label: str, isolate: bool = Fals
     cwd, cleanup = cwd_factory()
     try:
         print(f"[suite_namediff] running {label} suite in {cwd} …", flush=True)
-        names, meta = run_suite(cwd, files, isolate)
+        names, meta = run_suite(cwd, files, isolate, parallel)
     finally:
         cleanup()
     f.write_text(json.dumps({"failing": sorted(names), "meta": meta}, indent=1))
@@ -143,6 +155,8 @@ def main() -> int:
     ap.add_argument("--files", nargs="*")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--isolate", action="store_true")
+    ap.add_argument("--serial", action="store_true",
+                    help="single-process run (default: -n 6 --dist loadfile)")
     a = ap.parse_args()
 
     bdir = Path(a.branch_dir).resolve()
@@ -151,7 +165,8 @@ def main() -> int:
         return 2
     branch_ref = sh(["git", "rev-parse", "HEAD"], cwd=bdir)
     base_ref = sh(["git", "rev-parse", a.base_ref], cwd=REPO)
-    extra = (a.files or []) + (["--isolate"] if a.isolate else [])
+    parallel = not (a.serial or a.isolate)
+    extra = (a.files or []) + (["--isolate"] if a.isolate else []) + (["--xdist-loadfile-6"] if parallel else [])
     bkey = tree_key(base_ref, extra or None)
     rkey = tree_key(branch_ref, extra or None)
 
@@ -167,8 +182,8 @@ def main() -> int:
         sh(["git", "worktree", "add", "--detach", str(wt), base_ref], cwd=REPO)
         return wt, lambda: sh(["git", "worktree", "remove", "--force", str(wt)], cwd=REPO, check=False)
 
-    base_names, base_meta, base_hit = cached_or_run(bkey, base_factory, a.files, "baseline", a.isolate)
-    br_names, br_meta, br_hit = cached_or_run(rkey, lambda: (bdir, lambda: None), a.files, "branch", a.isolate)
+    base_names, base_meta, base_hit = cached_or_run(bkey, base_factory, a.files, "baseline", a.isolate, parallel)
+    br_names, br_meta, br_hit = cached_or_run(rkey, lambda: (bdir, lambda: None), a.files, "branch", a.isolate, parallel)
 
     new = sorted(br_names - base_names)
     gone = sorted(base_names - br_names)
@@ -176,6 +191,7 @@ def main() -> int:
         "base": {"ref": base_ref[:10], "key": bkey, "cached": base_hit, **base_meta, "failing": len(base_names)},
         "branch": {"ref": branch_ref[:10], "key": rkey, "cached": br_hit, **br_meta, "failing": len(br_names)},
         "new": new, "gone": gone, "mode": ("isolated" if a.isolate else "targeted") if a.files else "full",
+        "runner": "xdist -n 6 --dist loadfile" if parallel else "serial",
     }
     print(json.dumps(report, indent=1))
     print(f"[suite_namediff] {'CLEAN' if not new else 'REGRESSION'}: {len(new)} NEW, {len(gone)} GONE "

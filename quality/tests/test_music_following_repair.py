@@ -68,6 +68,11 @@ def mods():
                 sys.modules.pop(name, None)
         for name in ("homeassistant.helpers.dispatcher", "homeassistant.helpers.event"):
             sys.modules.pop(name, None)
+        # xdist parity: a donor may have replaced an entity base in place on a
+        # REAL HA platform module (SensorEntity = stub); the file-path check
+        # above keeps such a module, and sensor.py would subclass the stub.
+        from _sighting_rig import purge_attr_tainted_ha
+        purge_attr_tainted_ha()
         _core = sys.modules["homeassistant.core"]
 
         def _real_callback(func):

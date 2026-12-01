@@ -178,8 +178,29 @@ def test_master_false_respected():
 # No reload
 # ---------------------------------------------------------------------------
 
-def test_people_save_in_reload_suppress_allowlist():
-    import custom_components.universal_room_automation as pkg
+@pytest.fixture
+def real_pkg():
+    """The REAL URA package (its __init__), imported in a scope that is put
+    back afterwards. A collection-time donor (test_domain_coordinators via
+    test_anomaly_baseline_periodic_save) leaves a bare placeholder package in
+    sys.modules; without this the tests only passed when an earlier file in
+    the same process happened to re-import the real one (xdist parity)."""
+    import importlib
+
+    from _d7_isolation import real_package_scope
+    from _sighting_rig import _is_real_ha
+
+    def _aside(name, mod):
+        if name == "custom_components" or name.startswith("custom_components."):
+            return True
+        return name.startswith("homeassistant") and not _is_real_ha(mod)
+
+    with real_package_scope(_aside):
+        yield importlib.import_module("custom_components.universal_room_automation")
+
+
+def test_people_save_in_reload_suppress_allowlist(real_pkg):
+    pkg = real_pkg
     assert "person_profiles" == CONF_PERSON_PROFILES
     assert CONF_PERSON_PROFILES in pkg.OPTIONS_RELOAD_SUPPRESS_KEYS
     assert CONF_PERSON_PROFILES in pkg._NO_LIVE_ATTR_KEYS
@@ -203,11 +224,11 @@ def _listener_hass(cm_entry):
     return hass
 
 
-def test_people_save_no_reload_real_options_update():
+def test_people_save_no_reload_real_options_update(real_pkg):
     """A real People save -> the real CM listener -> no reload, snapshot advances.
 
     Discriminator: the same listener reloads for a key not on the allowlist."""
-    import custom_components.universal_room_automation as pkg
+    pkg = real_pkg
     cm = _CMEntry({"presence_enabled": True})
     flow = _flow(options=cm.options)
     _open_person(flow, "person.ezinne")
