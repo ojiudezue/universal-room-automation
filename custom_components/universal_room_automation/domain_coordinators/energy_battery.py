@@ -5552,7 +5552,7 @@ class BatteryStrategy:
         None iff the operator cap is None. Otherwise the cap, except for a
         winter pre-dawn target window with a trusted window net-load
         forecast, where it is the need-sized value
-        ``max(min(cap, max(need, drain_floor)), inclement tick floor)``.
+        ``min(cap, max(need, drain_floor, inclement tick floor))`` (never above cap).
         """
         cap = self._peak_buffer_target
         if cap is None:
