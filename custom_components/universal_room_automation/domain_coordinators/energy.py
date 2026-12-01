@@ -356,6 +356,11 @@ class EnergyCoordinator(BaseCoordinator):
                 ec.get(CONF_ENERGY_STREAM_BATTERY_SOC_MAX_AGE_S)
             ),
         )
+        # EC strategy revision b1 (R2): seed the need margin from options
+        # (rung 3 Number persists to entry.options). The two kill switches
+        # are RestoreEntity switches (default ON) — no option seed.
+        from .energy_const import CONF_ENERGY_BUFFER_NEED_MARGIN
+        self.set_buffer_need_margin(ec.get(CONF_ENERGY_BUFFER_NEED_MARGIN))
         # v5.15.x D1 — Envoy write-verification tripwire. Read-only
         # (invariant W-6). Back-reference on the strategy so
         # get_status() surfaces verifier attrs.
@@ -4269,8 +4274,10 @@ class EnergyCoordinator(BaseCoordinator):
             # First tick of this arbitrage segment — capture baseline only
             self._arbitrage_prev_soc = soc_now
             _LOGGER.info(
-                "Arbitrage cycle start: SOC=%.1f%%, peak_buffer_target=%d%%, season=%s",
-                soc_now, self._battery._peak_buffer_target, season,
+                "Arbitrage cycle start: SOC=%.1f%%, peak_buffer_target=%s%%, season=%s",
+                # EC strategy revision b1 (F2): log the effective target
+                # the decision acted on (display stamp, never re-derived).
+                soc_now, self._battery._display_buffer_target(), season,
             )
             return
 
@@ -8923,6 +8930,72 @@ class EnergyCoordinator(BaseCoordinator):
             await self._async_refresh_tomorrow_forecast(now)
         except Exception:  # noqa: BLE001
             _LOGGER.warning("tomorrow forecast refresh failed", exc_info=True)
+        try:
+            await self._refresh_buffer_need_forecast(now)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            # Fail closed: the battery keeps its last forecast (aged out
+            # after BUFFER_NEED_FORECAST_MAX_AGE_S → cap).
+            _LOGGER.warning("buffer-need window forecast refresh failed",
+                            exc_info=True)
+
+    async def _refresh_buffer_need_forecast(self, now) -> None:
+        """EC strategy revision b1 R2 producer (REV 2 F6).
+
+        For the battery's next attain target window, when R2 sizes it
+        (`BatteryStrategy.buffer_need_window`), compute the mean true net
+        load of the same LOCAL clock window over the previous
+        FORECAST_PERIOD_MIX_DAYS days from URA's energy_history and push it
+        to the battery. Fewer than FORECAST_PERIOD_MIX_MIN_DAYS usable days
+        → pushes kwh=None (the seam fails closed to the cap). Rate-limited
+        to BUFFER_NEED_FORECAST_REFRESH_S per window key. Runs in the
+        forecast background task, never on the decision tick.
+        """
+        from datetime import timedelta as _td
+        from homeassistant.util import dt as _dtu
+        from .energy_const import (
+            ARBITRAGE_RTE,
+            BATTERY_CAPACITY_KWH,
+            BUFFER_NEED_FORECAST_REFRESH_S,
+            FORECAST_PERIOD_MIX_DAYS,
+            FORECAST_PERIOD_MIX_MIN_DAYS,
+        )
+        from .energy_forecast_tomorrow import (
+            local_day_bounds_utc_naive, window_net_load_forecast,
+        )
+        win = self._battery.buffer_need_window(now, "off_peak")
+        if win is None:
+            return
+        start, end, season = win
+        key = (season, start.hour, end.hour)
+        last = getattr(self, "_buffer_need_forecast_last", None)
+        if (
+            last is not None and last[0] == key
+            and (now - last[1]).total_seconds() < BUFFER_NEED_FORECAST_REFRESH_S
+        ):
+            return
+        database = self.hass.data.get(_DOMAIN, {}).get("database")
+        if database is None:
+            return
+        today = _dtu.as_local(now).date()
+        since, _ = local_day_bounds_utc_naive(
+            today - _td(days=FORECAST_PERIOD_MIX_DAYS))
+        rows = await database.get_energy_history_window_rows(since)
+        capacity = self._battery._battery_capacity_kwh() or float(BATTERY_CAPACITY_KWH)
+        kwh, days = window_net_load_forecast(
+            rows, start_hour=start.hour, end_hour=end.hour, today=today,
+            days=FORECAST_PERIOD_MIX_DAYS, min_days=FORECAST_PERIOD_MIX_MIN_DAYS,
+            capacity_kwh=capacity, rte=ARBITRAGE_RTE,
+        )
+        self._battery.set_window_net_load_forecast(key, kwh, days, now)
+        self._buffer_need_forecast_last = (key, now)
+        _LOGGER.info(
+            "Buffer need (R2) window %s %02d-%02d: forecast net load %s kWh "
+            "over %d day(s)",
+            season, start.hour, end.hour,
+            f"{kwh:.1f}" if kwh is not None else "None", days,
+        )
 
     async def _fetch_daily_forecast_list(self, entity_id: str) -> list | None:
         """Full ``weather.get_forecasts`` daily list (bounded). The WPM
@@ -9546,6 +9619,34 @@ class EnergyCoordinator(BaseCoordinator):
         except Exception:
             return ""
 
+    def _preheat_soc_gate(self) -> int:
+        """SOC the battery must exceed for the HVAC `pre_heat` constraint.
+
+        EC strategy revision b1, operator decision D-4 (REV 3): R2 fills
+        winter nights only to the need of the 05:00 window (often 35-50%),
+        so the legacy `soc > 50` would leave energy pre-heat dormant. The
+        gate is ``min(PREHEAT_SOC_GATE_MAX_PCT, effective_target -
+        PREHEAT_SOC_GATE_TARGET_MARGIN_PCT)`` for the off_peak target
+        window: pre-heat runs when the battery holds what the window needs.
+        Buffer-need switch OFF (or no effective target) → exactly the legacy
+        50. Reads the decision tick's stamp (`_display_buffer_target`), never
+        re-derives. HVAC-side: HVAC_ARCHITECTURE_STATE_OF_PLAY.md header
+        entry 2026-12-01.
+        """
+        from .energy_const import (
+            PREHEAT_SOC_GATE_MAX_PCT,
+            PREHEAT_SOC_GATE_TARGET_MARGIN_PCT,
+        )
+        if not self._battery._buffer_need_enabled:
+            return int(PREHEAT_SOC_GATE_MAX_PCT)
+        eff = self._battery._display_buffer_target()
+        if eff is None:
+            return int(PREHEAT_SOC_GATE_MAX_PCT)
+        return min(
+            int(PREHEAT_SOC_GATE_MAX_PCT),
+            int(eff) - int(PREHEAT_SOC_GATE_TARGET_MARGIN_PCT),
+        )
+
     def _update_hvac_constraint(self, tou_period: str) -> None:
         """Determine HVAC constraint mode based on TOU, SOC, weather, and import.
 
@@ -9607,7 +9708,7 @@ class EnergyCoordinator(BaseCoordinator):
             tou_period == "off_peak"
             and forecast_low is not None
             and forecast_low < self._preheat_temp_threshold
-            and soc > 50
+            and soc > self._preheat_soc_gate()
         ):
             self._hvac_constraint_mode = "pre_heat"
             self._hvac_constraint_offset = self._constraint_preheat_offset
@@ -12381,8 +12482,56 @@ class EnergyCoordinator(BaseCoordinator):
 
     @property
     def peak_buffer_target(self) -> int:
-        """v4.5.0 D2: Current peak buffer target (replaces arbitrage_target)."""
+        """v4.5.0 D2: Current peak buffer target (replaces arbitrage_target).
+
+        EC strategy revision b1 (F2, CAP): the OPERATOR value (Number
+        round-trip). The effective (need-sized) target is
+        `BatteryStrategy.effective_peak_buffer_target`.
+        """
         return self._battery._peak_buffer_target
+
+    # ── EC strategy revision b1 knobs (rung 3) ──────────────────────────
+    @property
+    def buffer_need_enabled(self) -> bool:
+        """R2 kill switch (switch entity attr). OFF = cap everywhere."""
+        return self._battery._buffer_need_enabled
+
+    @buffer_need_enabled.setter
+    def buffer_need_enabled(self, value: bool) -> None:
+        self._battery._buffer_need_enabled = bool(value)
+
+    @property
+    def prepeak_preserve_enabled(self) -> bool:
+        """R1 kill switch (switch entity attr). OFF = drain as before."""
+        return self._battery._prepeak_preserve_enabled
+
+    @prepeak_preserve_enabled.setter
+    def prepeak_preserve_enabled(self, value: bool) -> None:
+        self._battery._prepeak_preserve_enabled = bool(value)
+        if not value:
+            self._battery._r1_latch = None
+
+    @property
+    def buffer_need_margin(self) -> float:
+        return self._battery._buffer_need_margin
+
+    def set_buffer_need_margin(self, value) -> None:
+        """R2 forecast-error cushion, clamped to [MIN, MAX]; junk/None →
+        default."""
+        from .energy_const import (
+            DEFAULT_ENERGY_BUFFER_NEED_MARGIN,
+            MAX_ENERGY_BUFFER_NEED_MARGIN,
+            MIN_ENERGY_BUFFER_NEED_MARGIN,
+        )
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            v = float(DEFAULT_ENERGY_BUFFER_NEED_MARGIN)
+        if v != v:  # NaN
+            v = float(DEFAULT_ENERGY_BUFFER_NEED_MARGIN)
+        v = max(float(MIN_ENERGY_BUFFER_NEED_MARGIN),
+                min(float(MAX_ENERGY_BUFFER_NEED_MARGIN), v))
+        self._battery._buffer_need_margin = v
 
     def set_peak_buffer_target(self, value: int) -> None:
         """v4.5.0 D2: Update the peak buffer SOC target at runtime."""

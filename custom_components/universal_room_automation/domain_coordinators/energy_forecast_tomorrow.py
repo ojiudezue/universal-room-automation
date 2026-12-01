@@ -320,3 +320,83 @@ def local_day_bounds_utc_naive(day: date) -> tuple[str, str]:
     s = dt_util.as_utc(datetime.combine(day, time(0), tzinfo=tz))
     e = dt_util.as_utc(datetime.combine(day + timedelta(days=1), time(0), tzinfo=tz))
     return s.replace(tzinfo=None).isoformat(), e.replace(tzinfo=None).isoformat()
+
+
+# ---------------------------------------------------------------------------
+# EC energy strategy revision build 1 — R2 window net-load producer
+# (PLANNING_ec_energy_strategy_revision.md REV 2 F6)
+# ---------------------------------------------------------------------------
+
+def window_net_load_forecast(
+    rows: Iterable[tuple],
+    *,
+    start_hour: int,
+    end_hour: int,
+    today: date,
+    days: int,
+    min_days: int,
+    capacity_kwh: float,
+    rte: float,
+) -> tuple[float | None, int]:
+    """Mean net load (kWh, house load minus solar) of the LOCAL clock window
+    [start_hour, end_hour) over the ``days`` local days before ``today``.
+
+    ``rows`` = energy_history (naive-UTC ts, grid_import kW, solar_export
+    kW, battery_level %, dt_h). Per day: grid net = sum((import - export) x
+    dt_h) over rows inside the window, plus the battery's net delivery
+    (first SOC - last SOC in the window) / 100 x capacity x sqrt(rte) (AC
+    side of a discharge). True net = grid + battery, so load served by the
+    battery is counted (the Envoy `consumption` series excludes it). A day
+    counts only with >= 2 in-window rows that carry SOC.
+
+    Returns (kwh, n_days); kwh None when n_days < ``min_days`` (fail closed:
+    the seam then uses the cap). A window crossing midnight is not supported
+    (returns (None, 0)); R2 sizes the pre-dawn window only.
+    """
+    import math  # noqa: PLC0415
+
+    if end_hour <= start_hour:
+        return (None, 0)
+    first_day = today - timedelta(days=int(days))
+    per_day: dict[date, dict[str, Any]] = {}
+    for row in rows:
+        try:
+            ts, imp_kw, exp_kw, soc, dt_h = row
+        except (TypeError, ValueError):
+            continue
+        parsed = dt_util.parse_datetime(ts) if isinstance(ts, str) else ts
+        if not isinstance(parsed, datetime):
+            continue
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=dt_util.UTC)
+        local = dt_util.as_local(parsed)
+        d = local.date()
+        if d < first_day or d >= today:
+            continue
+        if not (start_hour <= local.hour < end_hour):
+            continue
+        b = per_day.setdefault(
+            d, {"grid": 0.0, "n": 0, "soc_first": None, "soc_last": None},
+        )
+        b["grid"] += (
+            float(_num(imp_kw) or 0.0) - float(_num(exp_kw) or 0.0)
+        ) * float(_num(dt_h) or 0.0)
+        s = _num(soc)
+        if s is not None:
+            b["n"] += 1
+            if b["soc_first"] is None:
+                b["soc_first"] = s
+            b["soc_last"] = s
+    eta_d = math.sqrt(float(rte)) if rte and rte > 0 else 1.0
+    vals: list[float] = []
+    for b in per_day.values():
+        if b["n"] < 2:
+            continue
+        batt_kwh = (
+            (b["soc_first"] - b["soc_last"]) / 100.0 * float(capacity_kwh) * eta_d
+        )
+        vals.append(b["grid"] + batt_kwh)
+    n = len(vals)
+    if n < int(min_days):
+        return (None, n)
+    return (max(0.0, sum(vals) / n), n)
