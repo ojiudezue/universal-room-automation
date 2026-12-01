@@ -1998,6 +1998,11 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                 room_name, exc_info=True,
             )
 
+        # CAMERA-STREAM-RECOVERY-LOW-MISSING-1: re-seed this room's S2 hold
+        # page latches (and the shared notified set) from the store BEFORE
+        # the first tick, so an outage that spanned the restart gets its LOW.
+        await self._async_attach_camera_hold_store()
+
         # Call parent first_refresh to fetch initial data
         await super().async_config_entry_first_refresh()
 
@@ -3306,6 +3311,20 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                     key=(_csh.GROUP_S1_KEY, _gkey),
                     message=_msg,
                 ))
+
+    async def _async_attach_camera_hold_store(self) -> None:
+        """Attach the persisted S2 hold-page latches to this room's tracker
+        (CAMERA-STREAM-RECOVERY-LOW-MISSING-1). Fail-open: RAM only."""
+        try:
+            from .domain_coordinators import (  # noqa: PLC0415
+                camera_stream_health as _csh,
+            )
+            store = await _csh.async_get_hold_paged_store(self.hass)
+            self._camera_stream_health.attach_hold_store(store)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug(
+                "camera hold-page store attach failed (RAM only)", exc_info=True,
+            )
 
     def _fire_camera_hold_pages(self, now, room_name: str) -> None:
         """S2 hold-release page (operator 2026-11-14): once a dead camera

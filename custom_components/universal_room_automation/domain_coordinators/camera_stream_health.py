@@ -75,6 +75,129 @@ NM_KIND_HOLD_RELEASED = "camera_stream_hold_released"
 _UNAVAILABLE = "unavailable"
 _UNKNOWN = "unknown"
 
+# CAMERA-STREAM-RECOVERY-LOW-MISSING-1: the S2 hold-page latch survives a
+# restart (an outage that spans a restart still gets its LOW). Same HA Store
+# style as room_entities.PAGE_LATCH_STORE_KEY. Written only when a latch is
+# set or cleared, never per tick.
+HOLD_PAGED_STORE_KEY = f"{_const.DOMAIN}.camera_hold_paged"
+# Rung 1 (module const): coalesces the latch changes several rooms make in
+# one tick (they page/recover the same camera together) into one write.
+HOLD_PAGED_STORE_SAVE_DELAY_S = 1.0
+_HOLD_PAGED_DATA_KEY = "camera_hold_paged_store"
+
+
+class HoldPagedStore:
+    """Persisted S2 hold-page latches: room -> {key: (own camera, page
+    key)}. Loaded once per HA run (shared by every room); a missing or
+    corrupt store loads empty. Loading re-arms the stuck-signal notified
+    set for each persisted page key so its LOW can be sent."""
+
+    def __init__(self, hass: Any) -> None:
+        from homeassistant.helpers.storage import Store  # noqa: PLC0415
+
+        self._store = Store(hass, 1, HOLD_PAGED_STORE_KEY)
+        self._rooms: dict[str, dict[str, tuple[str, str]]] = {}
+        self._loaded = False
+        self._lock: Any = None
+
+    async def async_ensure_loaded(self) -> None:
+        import asyncio  # noqa: PLC0415
+
+        if self._lock is None:
+            self._lock = asyncio.Lock()
+        async with self._lock:
+            if self._loaded:
+                return
+            self._loaded = True
+            try:
+                data = await self._store.async_load()
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning(
+                    "camera hold-page store unreadable; starting empty",
+                    exc_info=True,
+                )
+                return
+            self._rooms = _parse_hold_paged(data)
+            from ._stuck_signal_nm import (  # noqa: PLC0415
+                seed_stuck_signal_notified,
+            )
+            for entries in self._rooms.values():
+                for _own, page_key in entries.values():
+                    seed_stuck_signal_notified(NM_KIND_HOLD_RELEASED, (page_key,))
+
+    def entries_for(self, room: str) -> dict[str, tuple[str, str]]:
+        return dict(self._rooms.get(room) or {})
+
+    def page_key_referenced(self, page_key: str) -> bool:
+        return any(
+            pk == page_key
+            for entries in self._rooms.values() for _o, pk in entries.values()
+        )
+
+    def set(self, room: str, key: str, own: str, page_key: str) -> None:
+        entries = self._rooms.setdefault(room, {})
+        if entries.get(key) == (own, page_key):
+            return
+        entries[key] = (own, page_key)
+        self._schedule_save()
+
+    def remove(self, room: str, key: str) -> None:
+        entries = self._rooms.get(room)
+        if not entries or key not in entries:
+            return
+        entries.pop(key, None)
+        if not entries:
+            self._rooms.pop(room, None)
+        self._schedule_save()
+
+    def _payload(self) -> dict[str, Any]:
+        return {
+            "rooms": {
+                room: {k: [own, pk] for k, (own, pk) in sorted(entries.items())}
+                for room, entries in sorted(self._rooms.items())
+            },
+        }
+
+    def _schedule_save(self) -> None:
+        try:
+            self._store.async_delay_save(
+                self._payload, HOLD_PAGED_STORE_SAVE_DELAY_S,
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("camera hold-page store save failed", exc_info=True)
+
+
+def _parse_hold_paged(data: Any) -> dict[str, dict[str, tuple[str, str]]]:
+    """Tolerant parse: anything malformed is skipped (logged once)."""
+    out: dict[str, dict[str, tuple[str, str]]] = {}
+    if data is None:
+        return out
+    rooms = data.get("rooms") if isinstance(data, dict) else None
+    if not isinstance(rooms, dict):
+        _LOGGER.warning("camera hold-page store malformed; starting empty")
+        return out
+    for room, entries in rooms.items():
+        if not isinstance(room, str) or not isinstance(entries, dict):
+            continue
+        for key, val in entries.items():
+            if (
+                isinstance(key, str) and isinstance(val, (list, tuple))
+                and len(val) == 2 and all(isinstance(v, str) and v for v in val)
+            ):
+                out.setdefault(room, {})[key] = (val[0], val[1])
+    return out
+
+
+async def async_get_hold_paged_store(hass: Any) -> HoldPagedStore:
+    """The run's one HoldPagedStore (created and loaded on first call)."""
+    bucket = hass.data.setdefault(_const.DOMAIN, {})
+    store = bucket.get(_HOLD_PAGED_DATA_KEY)
+    if not isinstance(store, HoldPagedStore):
+        store = HoldPagedStore(hass)
+        bucket[_HOLD_PAGED_DATA_KEY] = store
+    await store.async_ensure_loaded()
+    return store
+
 
 
 
@@ -141,6 +264,14 @@ class CameraInputStreamHealth:
         # page key the send used; frozen for the episode); this tick's
         # candidates (own camera, since, cap_s) and recoveries (page key).
         self._hold_paged: dict[str, tuple[str, str]] = {}
+        # CAMERA-STREAM-RECOVERY-LOW-MISSING-1: persisted latches (None =
+        # RAM only, as before) and the keys re-seeded from them at boot that
+        # this run has not yet seen dead past the grace. Such a key recovers
+        # only on a LIVE reading (a restart re-stamps the outage, so "not in
+        # dead_keys" during the grace is not a recovery).
+        self._hold_store: Any = None
+        self._hold_restored: set[str] = set()
+        self._key_state_now: dict[str, str | None] = {}
         self.hold_pages: list[tuple[str, datetime, float]] = []
         self.hold_recoveries: list[str] = []
         # NM bookkeeping: inputs whose current episode paged; per-day latch.
@@ -164,6 +295,58 @@ class CameraInputStreamHealth:
     # ------------------------------------------------------------------
     # Resolution cache
     # ------------------------------------------------------------------
+
+    def attach_hold_store(self, store: Any) -> None:
+        """Persist this room's S2 hold-page latches in ``store`` and re-seed
+        the ones a previous run left (boot). Never raises."""
+        try:
+            self._hold_store = store
+            for key, val in store.entries_for(self._room_name).items():
+                if key not in self._hold_paged:
+                    self._hold_paged[key] = val
+                    self._hold_restored.add(key)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("camera hold-page store attach failed", exc_info=True)
+
+    def _persist_hold(self, key: str, val: tuple[str, str] | None) -> None:
+        store = self._hold_store
+        if store is None:
+            return
+        try:
+            if val is None:
+                store.remove(self._room_name, key)
+            else:
+                store.set(self._room_name, key, val[0], val[1])
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("camera hold-page persist failed", exc_info=True)
+
+    def _prune_unwatched_restored(
+        self, keys: set[str], resolution: dict[str, tuple[str | None, str, bool]],
+    ) -> None:
+        """A restored latch whose key this room no longer watches can never
+        see the camera live here: drop it (no LOW), and clear the shared
+        notified entry unless another room's latch still holds that page
+        key. Skipped on a registry error (every key would look unwatched)."""
+        if not self._hold_restored or any(
+            r == "registry_error" for _k, r, _d in resolution.values()
+        ):
+            return
+        for key in sorted(self._hold_restored - keys):
+            self._hold_restored.discard(key)
+            val = self._hold_paged.pop(key, None)
+            self._persist_hold(key, None)
+            if val is None:
+                continue
+            store = self._hold_store
+            try:
+                if store is not None and store.page_key_referenced(val[1]):
+                    continue
+            except Exception:  # noqa: BLE001
+                continue
+            from ._stuck_signal_nm import (  # noqa: PLC0415
+                clear_stuck_signal_notified,
+            )
+            clear_stuck_signal_notified(NM_KIND_HOLD_RELEASED, (val[1],))
 
     def invalidate(self) -> None:
         """Mark the resolution cache stale (entity registry changed). The
@@ -319,6 +502,7 @@ class CameraInputStreamHealth:
         )
 
         keys = {key for key, _r, _d in resolution.values() if key}
+        self._prune_unwatched_restored(keys, resolution)
         # Prune stamps of keys no longer watched (config / registry change).
         for key in list(self._unavail_since):
             if key not in keys:
@@ -382,6 +566,7 @@ class CameraInputStreamHealth:
             if (now - since).total_seconds() >= census_hold_s
         )
         self._dead_key = dead_key
+        self._key_state_now = key_state
         # Hold-release pages first, so the S1 per-input page below can see
         # which keys already paged this outage (one HIGH page per outage).
         self._evaluate_hold_pages(dead, hold_s, census_hold_s)
@@ -509,9 +694,19 @@ class CameraInputStreamHealth:
                 self.hold_pages.append((cam, since, cap))
         self._hold_due_keys = frozenset(due)
         for key in sorted(self._hold_paged):
-            if key not in dead_keys:
-                _cam, page_key = self._hold_paged.pop(key)
-                self.hold_recoveries.append(page_key)
+            if key in dead_keys:
+                # Seen dead past the grace this run: ordinary recovery from
+                # here on.
+                self._hold_restored.discard(key)
+                continue
+            if key in self._hold_restored:
+                value = self._key_state_now.get(key)
+                if value is None or value in (_UNAVAILABLE, _UNKNOWN):
+                    continue  # restored latch: wait for a LIVE reading
+                self._hold_restored.discard(key)
+            _cam, page_key = self._hold_paged.pop(key)
+            self._persist_hold(key, None)
+            self.hold_recoveries.append(page_key)
 
     # ------------------------------------------------------------------
     # Latch after send (§6.6)
@@ -546,6 +741,8 @@ class CameraInputStreamHealth:
         self._inflight.discard((kind, pid))
         if kind == NM_KIND_HOLD_RELEASED:
             self._hold_paged[pid] = (ident, page_key or ident)
+            self._hold_restored.discard(pid)
+            self._persist_hold(pid, self._hold_paged[pid])
             return
         self._paged_episode.add(pid)
         self._paged_day[pid] = today

@@ -309,6 +309,30 @@ def stuck_signal_notified(kind: str, key: Tuple[Any, ...]) -> bool:
         return False
 
 
+def seed_stuck_signal_notified(kind: str, key: Tuple[Any, ...]) -> None:
+    """CAMERA-STREAM-RECOVERY-LOW-MISSING-1: re-arm the notified set for a
+    page sent before a restart (its owner persisted it), so the paired
+    ``fire_stuck_signal_recovered`` sends the LOW and a repeat send reads
+    ALREADY_SENT. Touches the notified set only (not the per-day latch).
+    Never raises."""
+    try:
+        _STUCK_SIGNAL_NOTIFIED.add((kind, tuple(key)))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def clear_stuck_signal_notified(kind: str, key: Tuple[Any, ...]) -> None:
+    """Drop ``(kind, key)`` from the notified set and the per-day latch
+    WITHOUT a recovery NM (a persisted page whose owner no longer watches
+    the key, so no LOW can truthfully be sent). Never raises."""
+    try:
+        latch_key = (kind, tuple(key))
+        _STUCK_SIGNAL_NOTIFIED.discard(latch_key)
+        _LATCHES.pop(latch_key, None)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def stuck_signal_dispatch_ready(hass: HomeAssistant) -> bool:
     """Ship 3b review B-L6: a stuck-signal NM can dispatch now (the kill
     switch is on and the NotificationManager is present). Callers that

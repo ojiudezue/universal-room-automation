@@ -1224,3 +1224,42 @@ def test_sensor_surface_degrades_when_snapshot_raises():
     assert "camera_stream_dead_inputs" not in attrs
     assert "camera_stream_inputs_resolved" not in attrs
     assert attrs  # the rest still built
+
+
+def test_first_refresh_reseeds_persisted_hold_page_latch(monkeypatch):
+    """CAMERA-STREAM-RECOVERY-LOW-MISSING-1 wire-in anchor: the REAL first
+    refresh attaches the persisted S2 hold-page store before the first tick,
+    re-seeding this room's latch and the shared notified set."""
+    from homeassistant.helpers import storage
+
+    from custom_components.universal_room_automation.domain_coordinators import (
+        _stuck_signal_nm,
+    )
+
+    persisted = {"rooms": {ROOM: {"dev_panel": [PANEL_CAM, PANEL_CAM]}}}
+
+    class _Store:
+        def __init__(self, hass, version, key):
+            self.key = key
+
+        async def async_load(self):
+            if self.key == "universal_room_automation.camera_hold_paged":
+                return persisted
+            return None
+
+        def async_delay_save(self, data_func, delay=0):
+            pass
+
+    monkeypatch.setattr(storage, "Store", _Store)
+    _stuck_signal_nm.reset_latches_for_tests()
+    try:
+        hass, entry, c, subs = _real_coordinator(monkeypatch)
+        _run(c.async_config_entry_first_refresh())
+        assert c._camera_stream_health._hold_paged == {
+            "dev_panel": (PANEL_CAM, PANEL_CAM),
+        }
+        assert _stuck_signal_nm.stuck_signal_notified(
+            "camera_stream_hold_released", (PANEL_CAM,),
+        )
+    finally:
+        _stuck_signal_nm.reset_latches_for_tests()
