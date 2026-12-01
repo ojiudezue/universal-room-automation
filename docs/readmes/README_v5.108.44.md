@@ -55,6 +55,16 @@ Uptime Kuma monitor alerts sent over BlueBubbles ("🏠 Kuma: ...") echoed back 
 
 Fixes: Tier 1 each (one review, SHIP). Full-suite name-diff on the merged develop before deploy.
 
-## Live validation
+## Validated 2026-11-30 (restart ~15:05 CST, house empty)
 
-Pending deploy.
+| Criterion | Result | Evidence |
+|---|---|---|
+| New code installed and loaded | PASS | `/config/custom_components/universal_room_automation/manifest.json` v5.108.44; `"🏠 Kuma"` present in installed `notification_manager.py`; restart after install. Marketplace `update.*` entity still reads v5.108.43 (install helper died on a non-JSON frame; bookkeeping only) |
+| URA loads cleanly | PASS | NM channel status `ok`; safety diagnostics 94 sensors / 81 available; no URA error lines after restart |
+| Fan knob saves without CM reload | in-suite | needs an operator timing save; `test_fan_recheck_reload_suppress.py` |
+| Storm-floor narration | in-suite | needs a pre-onset floor at off-peak |
+| AirPlay walk skipped | in-suite | needs an AirPlay walk; disposition via `--revisit` |
+| Kuma echoes ignored | in-suite | 17 tests, mutation-red; next Kuma alert should show `by_command.agent_prefix` |
+
+Seen live, not part of this release: NM's own perimeter CRITICAL text echoed back at 20:49Z and 20:54Z and was answered "Unknown command"
+(the echo rail matches only exact text and the BlueBubbles echo differs). Carded as a residual.

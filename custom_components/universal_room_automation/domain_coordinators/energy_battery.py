@@ -16,6 +16,7 @@ v4.5.0 (Battery Strategy Redesign):
 from __future__ import annotations
 
 import logging
+import math
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -23,11 +24,21 @@ from homeassistant.core import HomeAssistant
 
 from .energy_const import (
     ARBITRAGE_GUARD_CONSECUTIVE_TRIPS_TO_LOCK,
+    ARBITRAGE_RTE,
+    BATTERY_CAPACITY_KWH,
+    BUFFER_NEED_DEADBAND_PCT,
+    BUFFER_NEED_FORECAST_MAX_AGE_S,
+    BUFFER_NEED_PREDAWN_LATEST_START_HOUR,
+    BUFFER_NEED_SEASONS,
+    FORECAST_PERIOD_MIX_MIN_DAYS,
     BATTERY_MODE_BACKUP,
     BATTERY_MODE_SELF_CONSUMPTION,
     BLIND_RESPECT_MANUAL_LOWER,
     DEFAULT_ARBITRAGE_CHARGE_LEAD_TIME_MIN,
     DEFAULT_ARBITRAGE_SOC_TARGET,
+    DEFAULT_ENERGY_BUFFER_NEED_ENABLED,
+    DEFAULT_ENERGY_BUFFER_NEED_MARGIN,
+    DEFAULT_ENERGY_PREPEAK_PRESERVE_ENABLED,
     DEFAULT_CHARGE_FROM_GRID_ENTITY,
     DEFAULT_GRID_ENABLED_ENTITY,
     DEFAULT_NET_POWER_MAX_AGE_S,
@@ -759,6 +770,38 @@ class BatteryStrategy:
             else arbitrage_soc_target
         )
         self._arbitrage_active = False
+
+        # EC energy strategy revision build 1 (PLANNING_ec_energy_strategy_
+        # revision.md REV 3 / REV 2 F2, F5, F6, F8).
+        # `_peak_buffer_target` above is the operator CAP (setter + validators
+        # + logging only). Every decision read goes through
+        # `effective_peak_buffer_target(now, tou_period)` (R2 need-sized fill);
+        # an AST lint pins the raw-read allowlist.
+        self._buffer_need_enabled: bool = DEFAULT_ENERGY_BUFFER_NEED_ENABLED
+        self._buffer_need_margin: float = float(DEFAULT_ENERGY_BUFFER_NEED_MARGIN)
+        # Window net-load forecast pushed by EnergyCoordinator's forecast
+        # background task (`set_window_net_load_forecast`): dict with
+        # key (season, start_hour, end_hour), kwh, days, computed_at; None
+        # until the first push (boot) → effective target = cap.
+        self._window_net_forecast: dict[str, Any] | None = None
+        # Diagnostics of the LAST effective-target evaluation made on the
+        # decision path (stamped in determine_mode; display reads these).
+        self._tick_effective_buffer_target: int | None = None
+        self._buffer_need_source: str = "cap"
+        self._buffer_need_value: int | None = None
+        # R1 (no off-peak drain of energy a scheduled grid refill will
+        # replace). Per-night latch keyed on the target boundary:
+        # {"boundary": datetime, "floor": int | None}. Decided at the first
+        # off-peak decision tick that sees a new boundary; re-decided only
+        # on a boundary change, a chunk reset (TOU into off_peak) or when
+        # attain actually starts. `_tick_r1_floor` is the per-tick value the
+        # WAIT floor and the drain fallback read (entry-reset each tick).
+        self._prepeak_preserve_enabled: bool = DEFAULT_ENERGY_PREPEAK_PRESERVE_ENABLED
+        self._r1_latch: dict[str, Any] | None = None
+        self._tick_r1_floor: int | None = None
+        # D-LOW-4 dead-band: (window boundary, held need) for the current
+        # target window.
+        self._buffer_need_held: tuple[Any, int] | None = None
 
         # dp-drain-target-value-stamp — cross-tick VALUE STAMP consumed by
         # EnergyCoordinator DP tick. Stamped only inside determine_mode's
@@ -4188,7 +4231,10 @@ class BatteryStrategy:
         # EC-ATTAIN-RATE-DUP-SAMPLE-1.
         self._record_attain_sample(now, soc)
 
-        if soc is None or self._peak_buffer_target is None:
+        # EC strategy revision b1 (F2 EFF): the rung projections compare
+        # against the EFFECTIVE target of the off_peak target window.
+        _eff_target = self.effective_peak_buffer_target(now, "off_peak")
+        if soc is None or _eff_target is None:
             self._arb_last_rung = "rung_2"
             self._arb_rung_cache_tick = now
             self._arb_rung_cache_rung = "rung_2"
@@ -4199,7 +4245,7 @@ class BatteryStrategy:
         # grid charge). Returning "rung_2" here lets _gate_is_open open
         # the forecast gate, the HOLD short-circuit fires, and grid is
         # NOT pulled (HOLD's charge_from_grid=False).
-        if soc >= self._peak_buffer_target:
+        if soc >= _eff_target:
             self._arb_last_rung = "rung_2"
             self._arb_rung_cache_tick = now
             self._arb_rung_cache_rung = "rung_2"
@@ -4249,7 +4295,7 @@ class BatteryStrategy:
                 )
         ev_load_pct_per_h = (redirectable_kw / capacity_kwh) * 100.0
 
-        target = float(self._peak_buffer_target)
+        target = float(_eff_target)
         entry_band = target + ARB_LADDER_ENTRY_HYSTERESIS_PCT
         exit_band = target - ARB_LADDER_EXIT_HYSTERESIS_PCT
 
@@ -4517,6 +4563,27 @@ class BatteryStrategy:
         self._arb_rung_cache_rung = "rung_2"
         return "rung_2"
 
+    def _forecast_gate_open(self, now: datetime, target_day_class: str) -> bool:
+        """The arbitrage gate's FORECAST leg (pure; no latch side effects).
+
+        Extracted verbatim from `_gate_is_open` (EC strategy revision b1)
+        so R1's "grid refill scheduled" predicate reads the SAME forecast
+        gate the CHARGE path opens on — one predicate, not a copy.
+        """
+        if target_day_class in ("poor", "very_poor"):
+            return True
+        if self._multi_day_horizon_enabled:
+            # ARBITRAGE-GATE-D2-OFFBYONE-1: pair the target day (which caller
+            # resolved via _classify_target_day → _resolve_target_day) with
+            # its next-day neighbor, not a fixed n=2. Mirrors DRAIN-TARGET-
+            # DAY-STALENESS-1 (line ~5453). In the pre-midnight path
+            # target_offset==1, so target_offset+1==2 — byte-identical.
+            _, target_offset = self._resolve_target_day(now)
+            d2_class = self.classify_solar_day_n(target_offset + 1)
+            if d2_class in ("poor", "very_poor"):
+                return True
+        return False
+
     def _gate_is_open(
         self,
         now: datetime,
@@ -4540,19 +4607,7 @@ class BatteryStrategy:
             self._arbitrage_intent = None
             self._arb_last_gate_outcome = "disabled"
             return False
-        forecast_gate_open = False
-        if target_day_class in ("poor", "very_poor"):
-            forecast_gate_open = True
-        elif self._multi_day_horizon_enabled:
-            # ARBITRAGE-GATE-D2-OFFBYONE-1: pair the target day (which caller
-            # resolved via _classify_target_day → _resolve_target_day) with
-            # its next-day neighbor, not a fixed n=2. Mirrors DRAIN-TARGET-
-            # DAY-STALENESS-1 (line ~5453). In the pre-midnight path
-            # target_offset==1, so target_offset+1==2 — byte-identical.
-            _, target_offset = self._resolve_target_day(now)
-            d2_class = self.classify_solar_day_n(target_offset + 1)
-            if d2_class in ("poor", "very_poor"):
-                forecast_gate_open = True
+        forecast_gate_open = self._forecast_gate_open(now, target_day_class)
         if not forecast_gate_open:
             # Forecast gate closed entirely → reset latches + clear intent.
             # The v5.3.8 attain branch on the post-gate fallback path is
@@ -4610,7 +4665,11 @@ class BatteryStrategy:
         # in place for the upcoming high-rate window. Also reached when
         # solar pushed SOC above target during HOLD itself, or starting
         # SOC was already there.
-        if soc is not None and soc >= self._peak_buffer_target:
+        _eff_target = self.effective_peak_buffer_target(now, "off_peak")
+        if (
+            soc is not None and _eff_target is not None
+            and soc >= _eff_target
+        ):
             return ARBITRAGE_PHASE_HOLD
 
         # Phase 2 — chunk locked (already completed CHARGE or aborted
@@ -4763,8 +4822,18 @@ class BatteryStrategy:
           reserve_soc: ``max(reserve_soc, int(soc))`` (INV-W0 raise-only vs
           the legacy WAIT ``reserve_soc``).
         No try/except: decision paths observe the raise.
+
+        EC strategy revision b1 R1: while this tick's pre-peak preserve
+        floor is set (`_tick_r1_floor`, a grid refill is scheduled before
+        the window) the floor is raised to it — energy a refill would
+        replace is not drained.
         """
         drain_floor = self._drain_target_for(now)
+        r1_floor = self._tick_r1_floor
+        if r1_floor is not None and int(r1_floor) > int(drain_floor):
+            # Latched value held verbatim at/below it too (no per-tick
+            # follow-SOC ratchet → one reserve write per night, F8).
+            return int(r1_floor)
         if soc is None or soc > drain_floor:
             return int(drain_floor)
         return max(int(self.reserve_soc), int(soc))
@@ -4795,6 +4864,9 @@ class BatteryStrategy:
         """
         phase = self._get_arbitrage_phase(soc, now, target_day_class)
         self._arbitrage_phase = phase
+        # EC strategy revision b1 (F2 EFF): CHARGE/HOLD pin the EFFECTIVE
+        # target of the off_peak target window.
+        _eff_target = self.effective_peak_buffer_target(now, "off_peak")
 
         if phase == ARBITRAGE_PHASE_HOLD:
             # If we just transitioned WAIT/CHARGE→HOLD via SOC reaching
@@ -4804,15 +4876,15 @@ class BatteryStrategy:
             self._arbitrage_chunk_completed = True
             self._arbitrage_active = True
             floored = self._floor_reserve(
-                self._peak_buffer_target, effective_reserve, hold_depth,
+                _eff_target, effective_reserve, hold_depth,
             )
             suffix = (
                 " (partial_hold floor)"
-                if floored != self._peak_buffer_target else ""
+                if floored != _eff_target else ""
             )
             return self._result(
                 BATTERY_MODE_SELF_CONSUMPTION,
-                f"Arbitrage HOLD — buffer locked at {self._peak_buffer_target}% "
+                f"Arbitrage HOLD — buffer locked at {_eff_target}% "
                 f"(target_day={target_day_class}){suffix}",
                 current_mode,
                 charge_from_grid=False,
@@ -4827,15 +4899,15 @@ class BatteryStrategy:
         if phase == ARBITRAGE_PHASE_CHARGE:
             self._arbitrage_active = True
             floored = self._floor_reserve(
-                self._peak_buffer_target, effective_reserve, hold_depth,
+                _eff_target, effective_reserve, hold_depth,
             )
             suffix = (
                 " (partial_hold floor)"
-                if floored != self._peak_buffer_target else ""
+                if floored != _eff_target else ""
             )
             return self._result(
                 BATTERY_MODE_SELF_CONSUMPTION,
-                f"Arbitrage CHARGE — pulling grid to {self._peak_buffer_target}% "
+                f"Arbitrage CHARGE — pulling grid to {_eff_target}% "
                 f"(target_day={target_day_class}){suffix}",
                 current_mode,
                 charge_from_grid=True,
@@ -5348,6 +5420,281 @@ class BatteryStrategy:
         mins = int(delta_s // 60) if delta_s > 0 else 0
         return (target_dt, period_name, mins)
 
+    # ── EC strategy revision build 1 — R2 effective buffer-target seam ──
+    # PLANNING_ec_energy_strategy_revision.md REV 2 F2/F5/F6 + REV 3 D-1.
+    # `self._peak_buffer_target` is the operator CAP. Every DECISION read
+    # of the buffer target goes through `effective_peak_buffer_target`;
+    # the raw attribute is read only by the setter, the ladder validators
+    # (CAP by design, Bug Class #63) and this seam. AST lint:
+    # quality/tests/test_ec_strategy_revision_b1.py::
+    # test_raw_peak_buffer_reads_only_in_allowlist.
+    def buffer_need_window(
+        self, now: datetime, tou_period: str = "off_peak",
+    ) -> tuple[datetime, datetime, str] | None:
+        """(start, end, season) of the attain target window when R2 sizes
+        it, else None. Pure.
+
+        The window is the one `_attain_target_boundary(now, tou_period)`
+        resolves, so the season and the pre-dawn identity come from the
+        WINDOW's own hour, never from "now" (I-4 season seam: Nov 30 21:00
+        → Dec 1 05:00 is a winter window). `end` = first hour after the
+        boundary whose period differs from the boundary's period.
+        """
+        if self._tou is None:
+            return None
+        boundary, period, _mins = self._attain_target_boundary(now, tou_period)
+        if boundary is None or period is None:
+            return None
+        try:
+            season = self._tou.get_season(boundary)
+            if season not in BUFFER_NEED_SEASONS:
+                return None
+            if boundary.hour > BUFFER_NEED_PREDAWN_LATEST_START_HOUR:
+                return None
+            end = boundary
+            for _ in range(24):
+                if self._tou.get_current_period(end) != period:
+                    break
+                end = end + timedelta(hours=1)
+        except Exception:  # noqa: BLE001 — unresolvable window → cap
+            return None
+        if end <= boundary:
+            return None
+        return (boundary, end, season)
+
+    def set_window_net_load_forecast(
+        self,
+        key: tuple[str, int, int] | None,
+        kwh: float | None,
+        days: int,
+        computed_at: datetime,
+    ) -> None:
+        """Push the R2 producer's output (EnergyCoordinator forecast task).
+
+        ``key`` = (season, start_hour, end_hour) of the window it was
+        computed for; the seam uses it only when it matches the target
+        window. ``kwh`` None or ``days`` < FORECAST_PERIOD_MIX_MIN_DAYS →
+        the seam fails closed to the cap.
+        """
+        self._window_net_forecast = {
+            "key": tuple(key) if key is not None else None,
+            "kwh": None if kwh is None else float(kwh),
+            "days": int(days or 0),
+            "computed_at": computed_at,
+        }
+
+    def _resolve_buffer_need(
+        self, now: datetime, tou_period: str, cap: int,
+    ) -> tuple[int, str, int | None]:
+        """(effective, source, need) for the target window. See
+        `effective_peak_buffer_target`. Never raises on forecast problems
+        (fail closed to the cap); `_drain_target_for` is NOT guarded —
+        decision paths observe its raise (same as every drain consumer)."""
+        if not self._buffer_need_enabled:
+            return (cap, "disabled", None)
+        win = self.buffer_need_window(now, tou_period)
+        if win is None:
+            return (cap, "cap_window", None)
+        start, end, season = win
+        fc = self._window_net_forecast
+        if fc is None:
+            return (cap, "forecast_missing", None)
+        if fc.get("key") != (season, start.hour, end.hour):
+            return (cap, "forecast_other_window", None)
+        kwh = fc.get("kwh")
+        if kwh is None or int(fc.get("days") or 0) < FORECAST_PERIOD_MIX_MIN_DAYS:
+            return (cap, "forecast_insufficient_history", None)
+        try:
+            age_s = (now - fc["computed_at"]).total_seconds()
+        except Exception:  # noqa: BLE001 — naive/aware mix or junk → untrusted
+            return (cap, "forecast_stale", None)
+        if age_s > BUFFER_NEED_FORECAST_MAX_AGE_S or age_s < -BUFFER_NEED_FORECAST_MAX_AGE_S:
+            return (cap, "forecast_stale", None)
+        capacity = self._battery_capacity_kwh()
+        if capacity is None or capacity <= 0:
+            capacity = float(BATTERY_CAPACITY_KWH)
+        need_pct = (
+            float(self.reserve_soc)
+            + float(self._buffer_need_margin) * max(0.0, float(kwh))
+            / (math.sqrt(float(ARBITRAGE_RTE)) * capacity) * 100.0
+        )
+        need = int(math.ceil(need_pct))
+        # D-LOW-4: within one target window a forecast refresh that moves
+        # the need by < BUFFER_NEED_DEADBAND_PCT keeps the held value (no
+        # 1-2 point reserve re-writes mid-charge). A new window re-seeds.
+        held = self._buffer_need_held
+        if (
+            held is not None and held[0] == start
+            and abs(need - held[1]) < BUFFER_NEED_DEADBAND_PCT
+        ):
+            need = held[1]
+        else:
+            self._buffer_need_held = (start, need)
+        # F5: lower bound = the drain floor of the target day (WAIT/drain
+        # floor can never sit above the CHARGE/HOLD target); upper = cap.
+        drain_floor = int(self._drain_target_for(now))
+        eff = min(int(cap), max(need, drain_floor))
+        # Inclement tick floor raises the target toward the registered
+        # partial-hold / pre-onset floor, but NEVER above the operator cap
+        # (review D-HIGH-1: above the cap it turned a non-buying partial
+        # hold into an arbitrage/attain grid buy). The reserve itself is
+        # still raised to the floor by `_floor_reserve` / the fold.
+        tick_floor = getattr(self, "_tick_reserve_floor", None)
+        if tick_floor is not None:
+            eff = min(int(cap), max(eff, int(tick_floor)))
+        return (min(100, eff), "need", need)
+
+    def effective_peak_buffer_target(
+        self, now: datetime, tou_period: str = "off_peak",
+    ) -> int | None:
+        """THE buffer target every decision site acts on (R2 seam).
+
+        None iff the operator cap is None. Otherwise the cap, except for a
+        winter pre-dawn target window with a trusted window net-load
+        forecast, where it is the need-sized value
+        ``min(cap, max(need, drain_floor, inclement tick floor))`` (never above cap).
+        """
+        cap = self._peak_buffer_target
+        if cap is None:
+            return None
+        return self._resolve_buffer_need(now, tou_period, int(cap))[0]
+
+    @property
+    def peak_buffer_target_operator(self) -> int | None:
+        """Raw operator value (display + validators)."""
+        return self._peak_buffer_target
+
+    def _stamp_effective_buffer_target(
+        self, now: datetime, tou_period: str = "off_peak",
+    ) -> int | None:
+        """Decision-path evaluation that also stamps the diagnostics the
+        status attrs read (`window_forecast_source`, need). Returns the
+        same value `effective_peak_buffer_target` would."""
+        cap = self._peak_buffer_target
+        if cap is None:
+            self._tick_effective_buffer_target = None
+            self._buffer_need_source = "cap"
+            self._buffer_need_value = None
+            return None
+        eff, source, need = self._resolve_buffer_need(now, tou_period, int(cap))
+        if source == "need" and (
+            self._buffer_need_source != "need" or self._buffer_need_value != need
+        ):
+            _LOGGER.info(
+                "Buffer need (R2): effective target %d%% (cap %d%%, need %d%%)",
+                eff, int(cap), need,
+            )
+        self._tick_effective_buffer_target = eff
+        self._buffer_need_source = source
+        self._buffer_need_value = need
+        return eff
+
+    # ── EC strategy revision build 1 — R1 pre-peak preserve (per-night latch)
+    def _decide_prepeak_preserve(
+        self, soc: float | None, now: datetime, target: int | None,
+        target_day_class: str | None = None,
+    ) -> int | None:
+        """R1 floor for this tick, or None (drain as today).
+
+        PLANNING_ec_energy_strategy_revision.md §6 R1 + REV 2 F8. A grid
+        refill is scheduled before the next window iff draining to the
+        drain floor would leave the battery short of the effective target
+        after the expected solar surplus: ``drain_floor + solar < target``
+        (inputs are forecasts, not SOC, so no refill↔drain flap). Then the
+        floor is ``min(soc, target)`` with SOC taken ONCE at latch time; the
+        WAIT floor and the drain fallback apply it only above the drain
+        floor (``max(drain_floor, floor)`` semantics) (I-2: reserve never below min(soc, target); no
+        per-tick ratchet — morning solar does not move it).
+
+        Latch: decided at the first tick that sees a new boundary; held
+        verbatim until the boundary changes, the chunk resets (TOU into
+        off_peak) or attain starts (`_r1_latch = None` at those sites).
+        """
+        if not self._prepeak_preserve_enabled or not self._arbitrage_enabled:
+            self._r1_latch = None
+            return None
+        if target is None:
+            return None
+        bnd, _period, mins = self._attain_target_boundary(now, "off_peak")
+        if bnd is None or mins is None or mins <= 0:
+            return None
+        latch = self._r1_latch
+        same_boundary = latch is not None and latch.get("boundary") == bnd
+        if same_boundary and latch.get("target") == int(target):
+            return latch.get("floor")
+        if soc is None:
+            return latch.get("floor") if same_boundary else None
+        # A refill path exists for this window only where a grid fill
+        # actually runs: the arbitrage forecast gate (poor / very_poor
+        # target day → CHARGE) or a pre-dawn window with no solar before it
+        # (the same window R2 sizes; attain fills it nightly). Mirrors the
+        # replay's `dayclass in (poor, very_poor) or pre-dawn` (§3, §6 R1).
+        grid_fill_path = (
+            (target_day_class is not None
+             and self._forecast_gate_open(now, target_day_class))
+            or self.buffer_need_window(now, "off_peak") is not None
+        )
+        drain_floor = int(self._drain_target_for(now))
+        solar = float(self._expected_solar_surplus_pct(now, mins))
+        refill = grid_fill_path and (drain_floor + solar) < float(target)
+        # Never above the SOC at latch (a reserve above SOC is a park the
+        # legacy paths already make at/below the drain floor; R1 only adds
+        # value ABOVE the drain floor — consumers apply it only when it
+        # exceeds the drain floor).
+        floor = min(int(soc), int(target)) if refill else None
+        # Same boundary, re-decided because the effective target moved
+        # (review A-L1 / D-LOW-3) or after a restart restored the latch
+        # (D-LOW-2): the floor may fall but never rises above the prior
+        # latched floor (I-2: no ratchet through either seam).
+        if (
+            same_boundary and floor is not None
+            and latch.get("floor") is not None
+        ):
+            floor = min(floor, int(latch["floor"]))
+        self._r1_latch = {
+            "boundary": bnd, "floor": floor, "soc": int(soc),
+            "drain_floor": drain_floor, "solar_pct": round(solar, 1),
+            "target": int(target),
+        }
+        _LOGGER.info(
+            "Pre-peak preserve (R1) %s for boundary %s: drain floor %d%% + "
+            "solar %.1f%% %s target %d%% (SOC %d%%)",
+            f"ON, floor {floor}%" if floor is not None else "OFF",
+            bnd.isoformat() if hasattr(bnd, "isoformat") else bnd,
+            drain_floor, solar, "<" if refill else ">=", int(target), int(soc),
+        )
+        self._request_state_save()
+        return floor
+
+    def get_r1_latch_snapshot(self) -> dict[str, Any] | None:
+        """Persisted blob for `ec_r1_preserve_latch` (review D-LOW-2)."""
+        latch = self._r1_latch
+        if not latch:
+            return {}
+        bnd = latch.get("boundary")
+        return {
+            "boundary": bnd.isoformat() if hasattr(bnd, "isoformat") else None,
+            "floor": latch.get("floor"),
+            "target": latch.get("target"),
+        }
+
+    def restore_r1_latch_snapshot(self, snap: Any) -> None:
+        """Restore the R1 latch keyed by its boundary. A latch for a
+        boundary that is not the current one is simply never matched."""
+        if not isinstance(snap, dict) or not snap.get("boundary"):
+            return
+        try:
+            bnd = datetime.fromisoformat(str(snap["boundary"]))
+        except (TypeError, ValueError):
+            return
+        floor = snap.get("floor")
+        target = snap.get("target")
+        self._r1_latch = {
+            "boundary": bnd,
+            "floor": int(floor) if isinstance(floor, (int, float)) else None,
+            "target": int(target) if isinstance(target, (int, float)) else None,
+        }
+
     def _attain_target_period_at_or_above_current(
         self, now: datetime, tou_period: str, target_period: str | None,
     ) -> bool:
@@ -5440,9 +5787,12 @@ class BatteryStrategy:
         """
         if not self._arbitrage_enabled:
             return (False, None, None, None)
-        if self._peak_buffer_target is None or soc is None:
+        # EC strategy revision b1 (F2 EFF): attain entry compares against
+        # the EFFECTIVE target of THIS period's attain target window.
+        _eff_target = self.effective_peak_buffer_target(now, tou_period)
+        if _eff_target is None or soc is None:
             return (False, None, None, None)
-        if soc >= self._peak_buffer_target:
+        if soc >= _eff_target:
             return (False, None, None, None)
         # Chunk-lock gate (A-HIGH-1 / B-HIGH-2 / C-HIGH-1).
         if self._arbitrage_chunk_completed:
@@ -5502,7 +5852,7 @@ class BatteryStrategy:
             self._attain_projection_horizon_min = float(mins)
         self._attain_projected_soc = round(projected, 1)
         self._attain_solar_term_pct = round(solar_surplus, 1)
-        if projected < self._peak_buffer_target:
+        if projected < _eff_target:
             return (True, projected, rate, mins)
         return (False, projected, rate, mins)
 
@@ -5537,6 +5887,8 @@ class BatteryStrategy:
         emitted by `determine_mode` when the latch exits via SOC >= target.
         """
         self._arbitrage_active = True
+        # EC strategy revision b1 (F2 EFF): the attain CHARGE pin.
+        _eff_target = self.effective_peak_buffer_target(now, tou_period)
         # Plain-English reason — operator-mandated explicit WHY.
         boundary_str = "boundary"
         try:
@@ -5571,7 +5923,7 @@ class BatteryStrategy:
         # print "<" unless it is true; say what is happening instead.
         # LOW-3: compare on the same whole-percent value that gets printed,
         # so 79.6 vs 80 never renders as "80% < target 80%".
-        target = self._peak_buffer_target
+        target = _eff_target
         if (
             not latched
             and projected is not None
@@ -5593,9 +5945,9 @@ class BatteryStrategy:
                 f"before {boundary_str} (now {now_str}){stage}"
             )
         floored = self._floor_reserve(
-            self._peak_buffer_target, effective_reserve, hold_depth,
+            _eff_target, effective_reserve, hold_depth,
         )
-        if floored != self._peak_buffer_target:
+        if floored != _eff_target:
             reason += " (partial_hold floor)"
         return self._result(
             BATTERY_MODE_SELF_CONSUMPTION,
@@ -5620,6 +5972,7 @@ class BatteryStrategy:
         season: str,
         effective_reserve: int | None = None,
         hold_depth: str = "allow_discharge",
+        tou_period: str = "off_peak",
     ) -> dict[str, Any]:
         """ATTAIN exit via SOC reaching target — HOLD-shaped.
 
@@ -5632,6 +5985,8 @@ class BatteryStrategy:
         now we hold.
         """
         self._arbitrage_active = True
+        # EC strategy revision b1 (F2 EFF): the attain HOLD pin.
+        _eff_target = self.effective_peak_buffer_target(now, tou_period)
         # Mark chunk completed so the entry predicate stays locked out.
         # The latch (`_attain_state="holding"`) is OWNED by the routing
         # logic — do NOT flip it here (Pass-2 P2A-CRIT-1: dropping the
@@ -5640,16 +5995,16 @@ class BatteryStrategy:
         self._arbitrage_chunk_completed = True
         reason = (
             f"Peak-buffer attainability HOLD — holding at target "
-            f"{self._peak_buffer_target}% (SOC now {soc:.0f}%); "
+            f"{_eff_target}% (SOC now {soc:.0f}%); "
             f"reserve locked until boundary"
             if soc is not None
             else f"Peak-buffer attainability HOLD — locking reserve at "
-                 f"{self._peak_buffer_target}% until boundary"
+                 f"{_eff_target}% until boundary"
         )
         floored = self._floor_reserve(
-            self._peak_buffer_target, effective_reserve, hold_depth,
+            _eff_target, effective_reserve, hold_depth,
         )
-        if floored != self._peak_buffer_target:
+        if floored != _eff_target:
             reason += " (partial_hold floor)"
         return self._result(
             BATTERY_MODE_SELF_CONSUMPTION,
@@ -5842,6 +6197,8 @@ class BatteryStrategy:
         self._attain_drift_logged = False
         self._attain_charging_ticks = 0
         self._attain_cfg_observed_on = False
+        # R1 (F8): a new off-peak chunk re-decides the preserve latch.
+        self._r1_latch = None
 
     # ── Fix-up pass 3 — tri-state attain branch (shared off_peak + mid_peak D1b)
     def _adopt_attain_state_from_hardware(
@@ -5898,11 +6255,19 @@ class BatteryStrategy:
             and self._tou.peak_ahead_before_offpeak(now)
         )
 
+        # EC strategy revision b1 (F2 EFF, restart adoption): a raw cap of
+        # 90 here would re-arm a winter grid charge after a reboot that the
+        # need-sized target (e.g. 37%) has already met. This holds on the
+        # boot tick because EnergyCoordinator.async_setup primes the window
+        # forecast (`_prime_buffer_need_forecast`) before the decision timer
+        # starts (review B-M1); with no history the seam fails closed to
+        # the cap (today's behaviour).
+        _eff_target = self.effective_peak_buffer_target(now, tou_period)
         # SOC >= target with a boundary ahead → HOLD adoption.
         if (
             soc is not None
-            and self._peak_buffer_target is not None
-            and soc >= self._peak_buffer_target
+            and _eff_target is not None
+            and soc >= _eff_target
             and mins is not None
             and mins > 0
             and (in_off_peak_window or in_midpeak_window)
@@ -5911,8 +6276,8 @@ class BatteryStrategy:
         # SOC < target inside an active charge window → CHARGING adoption.
         if (
             soc is not None
-            and self._peak_buffer_target is not None
-            and soc < self._peak_buffer_target
+            and _eff_target is not None
+            and soc < _eff_target
             and mins is not None
             and mins > 0
             and (in_off_peak_window or in_midpeak_window)
@@ -6094,6 +6459,7 @@ class BatteryStrategy:
                     tomorrow_class=tomorrow_class,
                     current_mode=current_mode, season=season,
                     effective_reserve=effective_reserve, hold_depth=hold_depth,
+                    tou_period=tou_period,
                 )
             # Persistent HOLD: re-emit every tick (charge_from_grid=False
             # via _result, reserve pinned at target). _result is
@@ -6104,20 +6470,24 @@ class BatteryStrategy:
                 tomorrow_class=tomorrow_class,
                 current_mode=current_mode, season=season,
                 effective_reserve=effective_reserve, hold_depth=hold_depth,
+                tou_period=tou_period,
             )
 
         # ---- Route CHARGING (after holding-first) -----------------------
         if self._attain_state == "charging":
             # Transition to holding when SOC reaches target.
+            # EC strategy revision b1 (F2 EFF): the latch exits at the
+            # EFFECTIVE target of this period's window.
+            _eff_target = self.effective_peak_buffer_target(now, tou_period)
             if (
                 soc is not None
-                and self._peak_buffer_target is not None
-                and soc >= self._peak_buffer_target
+                and _eff_target is not None
+                and soc >= _eff_target
             ):
                 _LOGGER.info(
                     "Attainability HOLDING entered: SOC %.0f%% reached target %d%%; "
                     "reserve held at target until boundary",
-                    soc, self._peak_buffer_target,
+                    soc, _eff_target,
                 )
                 self._attain_state = "holding"
                 self._arbitrage_chunk_completed = True
@@ -6128,6 +6498,7 @@ class BatteryStrategy:
                     tomorrow_class=tomorrow_class,
                     current_mode=current_mode, season=season,
                     effective_reserve=effective_reserve, hold_depth=hold_depth,
+                    tou_period=tou_period,
                 )
             # Chunk lock raised elsewhere → drop to inactive, fall through.
             if self._arbitrage_chunk_completed:
@@ -6166,6 +6537,7 @@ class BatteryStrategy:
                     tomorrow_class=tomorrow_class,
                     current_mode=current_mode, season=season,
                     effective_reserve=effective_reserve, hold_depth=hold_depth,
+                    tou_period=tou_period,
                 )
             # Guard re-check while charging.
             snap = self._effective_import_kw()
@@ -6207,6 +6579,7 @@ class BatteryStrategy:
                     current_mode=current_mode, season=season,
                     effective_reserve=effective_reserve,
                     hold_depth=hold_depth,
+                    tou_period=tou_period,
                 )
             if snap is not None and snap[0] > self._arbitrage_grid_import_guard_kw:
                 effective_kw, net_kw, batt_charge_kw = snap
@@ -6394,6 +6767,9 @@ class BatteryStrategy:
         # Enter charging state + emit first CHARGE (log on entry only —
         # A-LOW-1 — no per-tick spam while latched).
         self._attain_state = "charging"
+        # R1 (F8): attain actually started → the per-night preserve latch
+        # is re-decided on the next tick that reaches it.
+        self._r1_latch = None
         self._attain_drift_logged = False
         self._attain_charging_ticks = 1
         self._attain_cfg_observed_on = False
@@ -6405,7 +6781,7 @@ class BatteryStrategy:
             "boundary (rate=%+.1f%%/h, %dm left)",
             f" [{stage_note}]" if stage_note else "",
             projected if projected is not None else float("nan"),
-            self._peak_buffer_target,
+            self.effective_peak_buffer_target(now, tou_period) or -1,
             rate if rate is not None else float("nan"),
             mins if mins is not None else -1,
         )
@@ -6480,6 +6856,10 @@ class BatteryStrategy:
         # the pre-onset latch ID engaged THIS tick (D-LOW-1 rollback key).
         self._tick_grid_buy = None
         self._tick_preonset_engaged_id = None
+        # EC strategy revision b1 R1 ENTRY-RESET: the preserve floor the
+        # WAIT floor and the drain fallback read is per-tick; set only in
+        # the off_peak branch below (peak/mid_peak/storm never preserve).
+        self._tick_r1_floor = None
         from homeassistant.util import dt as dt_util
         if now is None:
             now = dt_util.now()
@@ -6991,6 +7371,16 @@ class BatteryStrategy:
         # this is byte-identical to a clear tick.
         effective_reserve = max(self.reserve_soc, decision.reserve_floor)
 
+        # Review B-L2 / A-L5: stamp the display target on EVERY sighted tick
+        # (peak / mid_peak too), not only off_peak. Display-only here, so a
+        # raise cannot take down the decision; the off_peak branch re-stamps
+        # on the decision path below.
+        if tou_period != "off_peak":
+            try:
+                self._stamp_effective_buffer_target(now, tou_period)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("buffer-target display stamp failed", exc_info=True)
+
         # Peak period — battery covers home load, solar exports
         # Strategy 3 from codicil: self_consumption + low reserve
         if tou_period == "peak":
@@ -7024,11 +7414,17 @@ class BatteryStrategy:
             # structurally impossible (no attain branch in the peak path).
             # Operator: "arbitrage IS arbitrage... if we can't cover
             # mid_peak we absolutely need to cover peak."
+            # EC strategy revision b1 (F2): the continuation compares with
+            # the effective target of the mid_peak→peak window. Build 1
+            # sizes winter pre-dawn windows only, so here (summer, peak
+            # window) it equals the cap. Build 2 (R3b fill-to-100) must pin
+            # this site to the NON-EXPORT target (REV 2 F3 / R1-H1).
+            _mp_target = self.effective_peak_buffer_target(now, tou_period)
             if (
                 self._arbitrage_enabled
-                and self._peak_buffer_target is not None
+                and _mp_target is not None
                 and soc is not None
-                and soc < self._peak_buffer_target
+                and soc < _mp_target
                 and season == "summer"
                 and self._tou is not None
                 and self._tou.peak_ahead_before_offpeak(now)
@@ -7122,6 +7518,16 @@ class BatteryStrategy:
         tomorrow_class = self.classify_tomorrow_solar()
         target_day_class = self._classify_target_day(now)
 
+        # EC strategy revision b1 — ONE effective-target evaluation for the
+        # off_peak target window (stamps the R2 diagnostics), then the R1
+        # per-night preserve decision (captured once per tick; read by the
+        # WAIT floor and the drain fallback below). determine_mode has no
+        # await, so every site this tick sees the same inputs.
+        _off_eff_target = self._stamp_effective_buffer_target(now, "off_peak")
+        self._tick_r1_floor = self._decide_prepeak_preserve(
+            soc, now, _off_eff_target, target_day_class,
+        )
+
         # v5.17.1 D1 — Completed-chunk HOLD precedence (invariant I-AH1).
         # Live regression 2026-07-14: an 08:00 CHARGE brought SOC to
         # `peak_buffer_target` and set `_arbitrage_chunk_completed=True`;
@@ -7167,7 +7573,7 @@ class BatteryStrategy:
         # Only ONE fires per tick (return-on-match); no contradiction.
         if (
             self._arbitrage_enabled
-            and self._peak_buffer_target is not None
+            and _off_eff_target is not None
             and self._arbitrage_chunk_completed
             and self._attain_state == "holding"
         ):
@@ -7191,7 +7597,7 @@ class BatteryStrategy:
                 )
         if (
             self._arbitrage_enabled
-            and self._peak_buffer_target is not None
+            and _off_eff_target is not None
             and self._arbitrage_chunk_completed
             and self._attain_state != "holding"
         ):
@@ -7215,13 +7621,13 @@ class BatteryStrategy:
                 self._arbitrage_active = True
                 self._arbitrage_phase = ARBITRAGE_PHASE_HOLD
                 floored = self._floor_reserve(
-                    self._peak_buffer_target,
+                    _off_eff_target,
                     effective_reserve,
                     decision.hold_depth,
                 )
                 suffix = (
                     " (partial_hold floor)"
-                    if floored != self._peak_buffer_target else ""
+                    if floored != _off_eff_target else ""
                 )
                 return self._result(
                     BATTERY_MODE_SELF_CONSUMPTION,
@@ -7294,7 +7700,7 @@ class BatteryStrategy:
         if _gate_outcome in ("closed_rung_0", "closed_rung_1"):
             _ladder_phase = ARBITRAGE_PHASE_SOLAR_ATTAIN
             _proj = self._arb_last_projection_rung0
-            _target = self._peak_buffer_target
+            _target = _off_eff_target
             if _gate_outcome == "closed_rung_0":
                 _ladder_suffix = (
                     f" (rung_0: solar projected to attain {_proj}% "
@@ -7347,6 +7753,15 @@ class BatteryStrategy:
         # EC-PREONSET-REASON-NARRATION-1: keep the solar-class target for
         # narration only, so a floor-raised target is not printed as if it
         # were the drain target. Decisions still use `drain_target`.
+        _solar_drain_target = drain_target
+        # EC strategy revision b1 R1: a grid refill is scheduled before the
+        # window → do not drain energy it would replace (floor = the latched
+        # max(drain floor, min(SOC, target))). Composes under max() with
+        # the inclement floor below; stamped into the DP value below.
+        _r1_floor = self._tick_r1_floor
+        _r1_raised = _r1_floor is not None and _r1_floor > drain_target
+        if _r1_raised:
+            drain_target = int(_r1_floor)
         _base_drain_target = drain_target
         if self._tick_reserve_floor is not None:
             drain_target = max(drain_target, self._tick_reserve_floor)
@@ -7355,6 +7770,12 @@ class BatteryStrategy:
                 f"storm floor {drain_target}% (drain target "
                 f"{_base_drain_target}%, {drain_class_for_target}; floor "
                 f"holds reserve)"
+            )
+        elif _r1_raised:
+            _target_phrase = (
+                f"pre-peak preserve {drain_target}% (grid refill scheduled "
+                f"before the window; drain target {_solar_drain_target}%, "
+                f"{drain_class_for_target})"
             )
         else:
             _target_phrase = (
@@ -7394,6 +7815,11 @@ class BatteryStrategy:
 
         # At/below target — hold and import cheap grid
         hold_reserve = int(soc) if soc is not None else drain_target
+        # EC strategy revision b1 R1: hold the LATCHED preserve floor, not
+        # a per-tick follow-SOC value (no write ratchet; I-2 reserve >=
+        # min(soc, target)).
+        if _r1_raised:
+            hold_reserve = max(hold_reserve, int(_r1_floor))
         # A-CRIT-1 — when a partial_hold is active and SOC is already below the
         # elevated floor, recover toward the floor via cheap off_peak grid
         # rather than reporting a sub-floor reserve.
@@ -7975,6 +8401,15 @@ class BatteryStrategy:
             "charge_from_grid": bool(charge_from_grid),
         }
 
+    def _display_buffer_target(self) -> int | None:
+        """Display-only: the effective target the LAST decision tick acted
+        on (stamped by `_stamp_effective_buffer_target`), else the cap
+        (boot, before the first off_peak tick). Never re-derives, never
+        raises."""
+        if self._tick_effective_buffer_target is not None:
+            return self._tick_effective_buffer_target
+        return self._peak_buffer_target
+
     def _threshold_position(self, soc: float | None, now: datetime) -> str:
         """v4.3.0 D5 / v4.5.0 D1: narrate where SOC sits relative to thresholds.
 
@@ -7995,10 +8430,11 @@ class BatteryStrategy:
                 f"SOC={s:.0f}% at/below reserve_soc ({self.reserve_soc}%) — "
                 f"safety floor reached, no further discharge"
             )
-        if self._arbitrage_enabled and s >= self._peak_buffer_target:
+        _tgt = self._display_buffer_target()
+        if self._arbitrage_enabled and _tgt is not None and s >= _tgt:
             return (
                 f"SOC={s:.0f}% at/above peak_buffer_target "
-                f"({self._peak_buffer_target}%) — buffer locked when arbitrage gate is open"
+                f"({_tgt}%) — buffer locked when arbitrage gate is open"
             )
         drain = self._drain_target_for(now)
         target_class = self._resolve_target_day(now)[0]
@@ -8022,18 +8458,19 @@ class BatteryStrategy:
         if soc is None:
             return "no estimate — Envoy unavailable"
         phase = self._arbitrage_phase
+        _tgt = self._display_buffer_target()
         if phase == ARBITRAGE_PHASE_CHARGE:
             return (
-                f"grid charging to peak_buffer_target ({self._peak_buffer_target}%)"
+                f"grid charging to peak_buffer_target ({_tgt}%)"
             )
         if phase == ARBITRAGE_PHASE_ATTAIN:
             return (
                 f"attainability grid charging to peak_buffer_target "
-                f"({self._peak_buffer_target}%) — projection-driven catch-up"
+                f"({_tgt}%) — projection-driven catch-up"
             )
         if phase == ARBITRAGE_PHASE_HOLD:
             return (
-                f"holding buffer at {self._peak_buffer_target}% until next high-rate window"
+                f"holding buffer at {_tgt}% until next high-rate window"
             )
         if phase == ARBITRAGE_PHASE_WAIT:
             # EC poor-night plan D2 / review #2 F9: both WAIT strings name
@@ -8432,8 +8869,29 @@ class BatteryStrategy:
             # Both keys present during migration window for any user
             # automations that read the old name. D6/v4.6.0 removes the
             # alias.
-            "arbitrage_target": self._peak_buffer_target,
-            "peak_buffer_target": self._peak_buffer_target,
+            # EC strategy revision b1 (F2): `peak_buffer_target` = the
+            # EFFECTIVE target the last decision tick acted on; the raw
+            # operator cap is `peak_buffer_target_operator`.
+            "arbitrage_target": self._display_buffer_target(),
+            "peak_buffer_target": self._display_buffer_target(),
+            "peak_buffer_target_operator": self.peak_buffer_target_operator,
+            "effective_peak_buffer_target": self._tick_effective_buffer_target,
+            "window_forecast_source": self._buffer_need_source,
+            "buffer_need_pct": self._buffer_need_value,
+            "window_net_load_forecast_kwh": (
+                self._window_net_forecast.get("kwh")
+                if self._window_net_forecast else None
+            ),
+            "window_net_load_forecast_days": (
+                self._window_net_forecast.get("days")
+                if self._window_net_forecast else None
+            ),
+            "buffer_need_enabled": self._buffer_need_enabled,
+            "buffer_need_margin": self._buffer_need_margin,
+            "prepeak_preserve_enabled": self._prepeak_preserve_enabled,
+            "prepeak_preserve_floor": (
+                self._r1_latch.get("floor") if self._r1_latch else None
+            ),
             "arbitrage_phase": self._arbitrage_phase,
             # Bug Class #55 (v5.17.2): arbitrage rung/intent/projection
             # observability. Answers "why did/didn't the gate open" without

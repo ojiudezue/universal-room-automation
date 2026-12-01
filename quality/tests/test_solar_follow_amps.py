@@ -1115,6 +1115,7 @@ def _async_setup_stub_for_energy():
         return None
 
     stub._restore_all_sequential = _anoop
+    stub._prime_buffer_need_forecast = _anoop
     stub._async_decision_cycle = _anoop
     stub._arm_tou_boundary_listener = MagicMock()
     stub._span_scope_migration_repass = _anoop

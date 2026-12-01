@@ -76,6 +76,8 @@ EXPECTED_SUPPRESS_KEYS: set[str] = {
     _extract_conf(ENERGY_CONST_SRC, "CONF_ENERGY_EV_BATTERY_DRAIN_SOC"),
     _extract_conf(ENERGY_CONST_SRC, "CONF_ENERGY_FILL_PRIORITY_SOC"),
     _extract_conf(ENERGY_CONST_SRC, "CONF_ENERGY_EXCESS_SOLAR_SOC"),
+    # EC strategy revision b1 (R2) — need-margin Number, live-dispatched.
+    _extract_conf(ENERGY_CONST_SRC, "CONF_ENERGY_BUFFER_NEED_MARGIN"),
     # evse-charge-onset Rev 6 (2026-08-30) — two knobs, both push live
     # via `_EC_SETTER_DISPATCH` and therefore both in the suppress set.
     _extract_conf(ENERGY_CONST_SRC, "CONF_ENERGY_EVSE_CHARGE_ONSET_TIME"),
@@ -465,7 +467,8 @@ def test_options_reload_suppress_keys_count_matches_part2_scope():
     # +2 SECURITY-LOCK-STALE-STATE-1 lock freshness N + re-page R Numbers -> 140
     # +1 AI-ROOM-RULES-TRUST-REPAIR-1 room_rules_ai_task_entity -> 141
     # +8 PRESENCE-FAN-RECHECK-RELOAD-SUPPRESS-1 fan-recheck timing -> 149
-    assert len(ns["OPTIONS_RELOAD_SUPPRESS_KEYS"]) == 149
+    # +1 EC strategy revision b1 energy_buffer_need_margin -> 150
+    assert len(ns["OPTIONS_RELOAD_SUPPRESS_KEYS"]) == 150
 
 
 # ---------------------------------------------------------------------------
@@ -606,6 +609,8 @@ def _load_init_dispatch_namespace() -> dict:
         "_CONF_ENERGY_EVSE_CHARGE_ONSET_ENABLED": "energy_evse_charge_onset_enabled",
         "_CONF_ENERGY_FILL_PRIORITY_SOC":         "energy_fill_priority_soc",
         "_CONF_ENERGY_EXCESS_SOLAR_SOC":          "energy_excess_solar_soc",
+        # EC strategy revision b1 — R2 need margin Number.
+        "_CONF_ENERGY_BUFFER_NEED_MARGIN":        "energy_buffer_need_margin",
         # Blind-window guard cycle — D4 Emporia-mains backup export sensor.
         "_CONF_ENERGY_MAINS_EXPORT_ENTITY":       "energy_mains_export_entity",
         # LKG wave 1 D2 — solar production upper-envelope nameplate.

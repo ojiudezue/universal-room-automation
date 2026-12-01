@@ -1,6 +1,6 @@
 """Universal Room Automation integration."""
 #
-# Universal Room Automation vv5.108.44
+# Universal Room Automation vv5.108.45
 # Build: 2026-01-05
 # File: __init__.py
 # FIX v3.3.2: Added ENTRY_TYPE_ZONE handling so zone OptionsFlow becomes accessible
@@ -6933,6 +6933,7 @@ from .domain_coordinators.energy_const import (
     # Rev 6 D-A — dedicated ENABLE toggle (config-flow boolean).
     CONF_ENERGY_EVSE_CHARGE_ONSET_ENABLED as _CONF_ENERGY_EVSE_CHARGE_ONSET_ENABLED,
     CONF_ENERGY_FILL_PRIORITY_SOC as _CONF_ENERGY_FILL_PRIORITY_SOC,
+    CONF_ENERGY_BUFFER_NEED_MARGIN as _CONF_ENERGY_BUFFER_NEED_MARGIN,
     CONF_ENERGY_EXCESS_SOLAR_SOC as _CONF_ENERGY_EXCESS_SOLAR_SOC,
     # Blind-window guard cycle — D4 Emporia-mains backup export sensor.
     CONF_ENERGY_MAINS_EXPORT_ENTITY as _CONF_ENERGY_MAINS_EXPORT_ENTITY,
@@ -7409,6 +7410,8 @@ _EC_SETTER_DISPATCH: dict[str, tuple[str, type]] = {
     # Rev 6 D-A — enable toggle dispatched live via set_ev_charge_onset_enabled.
     _CONF_ENERGY_EVSE_CHARGE_ONSET_ENABLED:        ("set_ev_charge_onset_enabled",    bool),
     _CONF_ENERGY_FILL_PRIORITY_SOC:                ("set_fill_priority_soc",          int),
+    # EC strategy revision b1 (R2) — need margin, live-dispatched.
+    _CONF_ENERGY_BUFFER_NEED_MARGIN:               ("set_buffer_need_margin",         float),
     _CONF_ENERGY_EXCESS_SOLAR_SOC:                 ("set_excess_solar_soc",           int),
     # Session B1 — EVSE Drain-Precedence Number + Select entities.
     # v5.21.0 fix-up (B-HIGH-1): route DP-enable through the setter so the
@@ -7687,6 +7690,8 @@ OPTIONS_RELOAD_SUPPRESS_KEYS: frozenset[str] = frozenset({
     _CONF_ENERGY_EV_BATTERY_DRAIN_SOC,
     _CONF_ENERGY_FILL_PRIORITY_SOC,
     _CONF_ENERGY_EXCESS_SOLAR_SOC,
+    # EC strategy revision b1 (R2) — the margin Number writes back here.
+    _CONF_ENERGY_BUFFER_NEED_MARGIN,
     # evse-charge-onset Rev 6 B-CRIT-2 — both onset knobs are pushed
     # live to the coord via `_EC_SETTER_DISPATCH`; a full CM reload
     # for a knob-turn is the reload-watchdog hazard (see

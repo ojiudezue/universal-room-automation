@@ -1,6 +1,6 @@
 """Switch platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.44
+# Universal Room Automation vv5.108.45
 # Build: 2026-01-02
 # File: switch.py
 #
@@ -426,6 +426,9 @@ async def async_setup_entry(
             ECLoadSheddingSwitch(hass, entry),
             ECExcessSolarSwitch(hass, entry),
             ECArbitrageSwitch(hass, entry),
+            # EC strategy revision b1 — R2 / R1 kill switches (default ON).
+            ECBufferNeedSwitch(hass, entry),
+            ECPrepeakPreserveSwitch(hass, entry),
             ECDrainPrecedenceEnableSwitch(hass, entry),  # Session B1
             # evse-charge-onset Rev 6 D-A — overnight charge-onset enable.
             ECEVChargeOnsetEnabledSwitch(hass, entry),
@@ -1697,6 +1700,22 @@ ECExcessSolarSwitch = ECEVSESolarAwareSwitch
 ECArbitrageSwitch = _ec_switch_factory(
     "arbitrage_enabled", "arbitrage",
     "Grid Arbitrage", "mdi:battery-charging-wireless", default=False,
+)
+# EC strategy revision b1 (PLANNING_ec_energy_strategy_revision.md §11a,
+# rung 3 kill switches, default ON). `buffer_need_enabled` /
+# `prepeak_preserve_enabled` are EnergyCoordinator properties forwarding to
+# BatteryStrategy. OFF = today's behaviour, byte-identical.
+#   R2 "Size Overnight Grid Fill": need-sized winter pre-dawn grid fill
+#      (OFF → grid fill to Peak Buffer Target).
+#   R1 "Keep Charge for Planned Refill": no off-peak drain of energy a
+#      scheduled grid refill would replace (OFF → drain to the drain target).
+ECBufferNeedSwitch = _ec_switch_factory(
+    "buffer_need_enabled", "buffer_need",
+    "Size Overnight Grid Fill", "mdi:battery-charging-50", default=True,
+)
+ECPrepeakPreserveSwitch = _ec_switch_factory(
+    "prepeak_preserve_enabled", "prepeak_preserve",
+    "Keep Charge for Planned Refill", "mdi:battery-lock", default=True,
 )
 
 # Session B1 — EVSE Drain-Precedence master kill switch.

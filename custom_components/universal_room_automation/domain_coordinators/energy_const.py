@@ -1501,6 +1501,60 @@ DEFAULT_ARBITRAGE_CHARGE_LEAD_TIME_MIN: Final = 360
 MIN_ARBITRAGE_CHARGE_LEAD_TIME_MIN: Final = 120
 MAX_ARBITRAGE_CHARGE_LEAD_TIME_MIN: Final = 720
 CONF_ENERGY_PEAK_BUFFER_TARGET: Final = "energy_peak_buffer_target"
+
+# ---------------------------------------------------------------------------
+# EC energy strategy revision, build 1 (PLANNING_ec_energy_strategy_revision.md
+# REV 3 / REV 2 F2, F5, F6, F8; D1 = R2, D2 = R1).
+#
+# R2 — need-sized grid fill. `peak_buffer_target` (the operator value) is the
+# CAP; `BatteryStrategy.effective_peak_buffer_target(now, tou_period)` is the
+# ONE seam every decision read goes through. For a qualifying target window
+# (season in BUFFER_NEED_SEASONS AND the window starts at a local hour <=
+# BUFFER_NEED_PREDAWN_LATEST_START_HOUR) with a trusted window net-load
+# forecast:
+#   need = reserve + margin x forecast_kWh / (sqrt(ARBITRAGE_RTE) x capacity) x 100
+#   effective = max(min(cap, max(need, drain_floor)), inclement tick floor)
+# Every other case (switch OFF, non-qualifying window, forecast missing /
+# stale / < FORECAST_PERIOD_MIX_MIN_DAYS days) returns the cap verbatim
+# (fail closed = today's behaviour).
+#
+# Rung 3 (live Number/Switch, operator tunes by observation):
+CONF_ENERGY_BUFFER_NEED_MARGIN: Final = "energy_buffer_need_margin"
+DEFAULT_ENERGY_BUFFER_NEED_MARGIN: Final[float] = 1.2
+MIN_ENERGY_BUFFER_NEED_MARGIN: Final[float] = 1.0
+MAX_ENERGY_BUFFER_NEED_MARGIN: Final[float] = 2.0
+# Kill switches (rung 3, RestoreEntity switches on the EC device). OFF =
+# today's behaviour, byte-identical.
+DEFAULT_ENERGY_BUFFER_NEED_ENABLED: Final[bool] = True
+DEFAULT_ENERGY_PREPEAK_PRESERVE_ENABLED: Final[bool] = True
+# Rung 1 (reviewed code): which windows R2 sizes. Operator decision D-1
+# (2026-12-01): winter pre-dawn window only; the 17:00 window keeps the cap.
+# A window whose first high-rate hour is at or before this local hour is
+# "pre-dawn" (PEC winter: 05:00 qualifies, 17:00 does not).
+BUFFER_NEED_SEASONS: Final[frozenset] = frozenset({"winter"})
+BUFFER_NEED_PREDAWN_LATEST_START_HOUR: Final[int] = 11
+# Rung 1: forecast refresh cadence inside the EC forecast background task,
+# and the age past which a pushed forecast is untrusted (fail closed to the
+# cap). The window producer reuses FORECAST_PERIOD_MIX_DAYS (14) and
+# FORECAST_PERIOD_MIX_MIN_DAYS (3).
+BUFFER_NEED_FORECAST_REFRESH_S: Final[int] = 3600
+BUFFER_NEED_FORECAST_MAX_AGE_S: Final[int] = 2 * 86400
+# Rung 1: dead-band on forecast-driven moves of the need term within one
+# target window (review D-LOW-4). An hourly forecast refresh that moves the
+# need by less than this many SOC points keeps the held value, so a charge
+# or hold in progress does not re-write the cloud reserve for 1-2 points.
+# 0 disables the dead-band.
+BUFFER_NEED_DEADBAND_PCT: Final[int] = 3
+# Rung 1: bound on the setup-time forecast prime (one DB read; review B-M1).
+BUFFER_NEED_PRIME_TIMEOUT_S: Final[float] = 15.0
+
+# HVAC energy pre-heat SOC gate (operator decision D-4, REV 3): the
+# `pre_heat` constraint requires soc > min(PREHEAT_SOC_GATE_MAX_PCT,
+# effective_target - PREHEAT_SOC_GATE_TARGET_MARGIN_PCT). Rung 1. With the
+# buffer-need switch OFF the gate is exactly the legacy `soc > 50`.
+PREHEAT_SOC_GATE_MAX_PCT: Final[int] = 50
+PREHEAT_SOC_GATE_TARGET_MARGIN_PCT: Final[int] = 5
+
 CONF_ENERGY_ARBITRAGE_CHARGE_LEAD_TIME_MIN: Final = (
     "energy_arbitrage_charge_lead_time_min"
 )
