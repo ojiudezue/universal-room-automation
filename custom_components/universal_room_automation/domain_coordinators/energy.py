@@ -1289,6 +1289,7 @@ class EnergyCoordinator(BaseCoordinator):
         # rest of the chain); skipped steps are retried once after start.
         await self._restore_all_sequential(now)
         self._schedule_restore_retry()
+        await self._prime_buffer_need_forecast(now)
 
         # Start periodic decision cycle
         self._decision_timer_unsub = async_track_time_interval(
@@ -2111,6 +2112,8 @@ class EnergyCoordinator(BaseCoordinator):
             for _key, _fn in (
                 ("battery_soc_stream_trust", "restore_stream_trust_snapshot"),
                 ("ec_untrusted_page_latch", "restore_page_latch_snapshot"),
+                # EC strategy revision b1 (review D-LOW-2): R1 latch.
+                ("ec_r1_preserve_latch", "restore_r1_latch_snapshot"),
             ):
                 try:
                     import json as _json
@@ -2621,6 +2624,7 @@ class EnergyCoordinator(BaseCoordinator):
                 for _key, _fn in (
                     ("battery_soc_stream_trust", "get_stream_trust_snapshot"),
                     ("ec_untrusted_page_latch", "get_page_latch_snapshot"),
+                    ("ec_r1_preserve_latch", "get_r1_latch_snapshot"),
                 ):
                     try:
                         _get = getattr(battery, _fn, None)
@@ -8940,6 +8944,26 @@ class EnergyCoordinator(BaseCoordinator):
             _LOGGER.warning("buffer-need window forecast refresh failed",
                             exc_info=True)
 
+    async def _prime_buffer_need_forecast(self, now) -> None:
+        """EC strategy revision b1 (review B-M1 / D-LOW-1): compute the R2
+        window forecast once in setup, BEFORE the decision timer starts, so
+        the first tick after a restart/reload sees the need-sized target
+        (not the cap). Bounded; never raises (fail closed = cap)."""
+        from .energy_const import BUFFER_NEED_PRIME_TIMEOUT_S
+        try:
+            await asyncio.wait_for(
+                self._refresh_buffer_need_forecast(now),
+                timeout=BUFFER_NEED_PRIME_TIMEOUT_S,
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 — incl. timeout: seam fails closed
+            _LOGGER.warning(
+                "Buffer need (R2) forecast prime at setup failed; first "
+                "ticks use the cap until the forecast task runs",
+                exc_info=True,
+            )
+
     async def _refresh_buffer_need_forecast(self, now) -> None:
         """EC strategy revision b1 R2 producer (REV 2 F6).
 
@@ -9638,6 +9662,10 @@ class EnergyCoordinator(BaseCoordinator):
             PREHEAT_SOC_GATE_TARGET_MARGIN_PCT,
         )
         if not self._battery._buffer_need_enabled:
+            return int(PREHEAT_SOC_GATE_MAX_PCT)
+        # Review A-L4 / B-L1: byte-identical to develop unless the target
+        # the last tick acted on was actually need-sized.
+        if getattr(self._battery, "_buffer_need_source", None) != "need":
             return int(PREHEAT_SOC_GATE_MAX_PCT)
         eff = self._battery._display_buffer_target()
         if eff is None:

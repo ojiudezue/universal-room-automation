@@ -1539,6 +1539,14 @@ BUFFER_NEED_PREDAWN_LATEST_START_HOUR: Final[int] = 11
 # FORECAST_PERIOD_MIX_MIN_DAYS (3).
 BUFFER_NEED_FORECAST_REFRESH_S: Final[int] = 3600
 BUFFER_NEED_FORECAST_MAX_AGE_S: Final[int] = 2 * 86400
+# Rung 1: dead-band on forecast-driven moves of the need term within one
+# target window (review D-LOW-4). An hourly forecast refresh that moves the
+# need by less than this many SOC points keeps the held value, so a charge
+# or hold in progress does not re-write the cloud reserve for 1-2 points.
+# 0 disables the dead-band.
+BUFFER_NEED_DEADBAND_PCT: Final[int] = 3
+# Rung 1: bound on the setup-time forecast prime (one DB read; review B-M1).
+BUFFER_NEED_PRIME_TIMEOUT_S: Final[float] = 15.0
 
 # HVAC energy pre-heat SOC gate (operator decision D-4, REV 3): the
 # `pre_heat` constraint requires soc > min(PREHEAT_SOC_GATE_MAX_PCT,

@@ -584,16 +584,15 @@ def test_r1_below_drain_floor_parks_at_soc_legacy():
 
 
 def test_r1_latch_no_flap_across_projection_flip():
-    """Latched at 21:00 (floor 36). At 22:00 the forecast now says the drain
-    floor already meets the target (would be 'no refill') and SOC drifted to
-    35: the latch holds the reserve at 36 (same boundary)."""
+    """Latched at 21:00 (floor 36). At 22:00 SOC drifted to 35 with the same
+    target: the latch holds the reserve at 36 (same boundary, no write)."""
     strat, hass = _make(soc=60, reserve_entity="99")
     _push(strat, _DEC1_2100)
     r1 = strat.determine_mode("off_peak", "winter", now=_DEC1_2100)
     assert _reserve(r1) == 36
     hass.set_state(PHALANX_RESERVE_SOC_ENTITY, "36")
     t2 = _DEC1_2100 + timedelta(hours=1)
-    _push(strat, t2, kwh=1.0)          # effective would now be 20
+    _push(strat, t2)
     hass.set_state(_SOC, "35")
     r2 = strat.determine_mode("off_peak", "winter", now=t2)
     assert strat._tick_r1_floor == 36
@@ -756,16 +755,23 @@ def test_window_net_load_forecast_insufficient_days():
 
 def test_window_net_load_forecast_dst_spring_forward(monkeypatch):
     """America/Chicago: Mar 7 05:00 local = 11:00Z (CST), Mar 8 05:00 local
-    = 10:00Z (CDT). UTC rows bucket into the local 05-09 window both days."""
-    from homeassistant.util import dt as dt_util
-    import zoneinfo
+    = 10:00Z (CDT). UTC rows bucket into the local 05-09 window both days.
 
-    monkeypatch.setattr(dt_util, "as_local", _REAL_AS_LOCAL)
+    Order-independent (full-suite fix): sibling files patch `dt_util`
+    attributes (`as_local` identity, frozen clocks, default tz) at import or
+    without restore, so the conversion helpers the producer reads are pinned
+    HERE on the module object it actually uses (scoped by monkeypatch)."""
+    import zoneinfo
+    from datetime import timezone
+    import custom_components.universal_room_automation.domain_coordinators.energy_forecast_tomorrow as eft
 
     tz = zoneinfo.ZoneInfo("America/Chicago")
-    prev = dt_util.get_default_time_zone()
-    dt_util.set_default_time_zone(tz)
-    try:
+    du = eft.dt_util
+    monkeypatch.setattr(du, "UTC", timezone.utc, raising=False)
+    monkeypatch.setattr(du, "parse_datetime",
+                        lambda v: datetime.fromisoformat(v), raising=False)
+    monkeypatch.setattr(du, "as_local", lambda d: d.astimezone(tz), raising=False)
+    if True:
         rows = []
         for day, first_utc_hour in ((6, 11), (7, 11), (8, 10)):
             for i in range(4):
@@ -778,8 +784,6 @@ def test_window_net_load_forecast_dst_spring_forward(monkeypatch):
             rows, start_hour=5, end_hour=9, today=date(2026, 3, 9), days=14,
             min_days=3, capacity_kwh=40.0, rte=0.9,
         )
-    finally:
-        dt_util.set_default_time_zone(prev)
     assert n == 3
     assert kwh == pytest.approx(2.0, abs=1e-9)  # 4 x 2 kW x 0.25 h, SOC flat
 
@@ -866,8 +870,11 @@ def test_preheat_gate_legacy_when_switch_off(monkeypatch):
     of 40 (cap - 5 = 35 would otherwise let SOC 40 pre-heat)."""
     strat, _ = _make(soc=40, cap=40)
     _push(strat, _DEC1_2100)
-    strat._buffer_need_enabled = False
     strat.determine_mode("off_peak", "winter", now=_DEC1_2100)
+    assert strat._buffer_need_source == "need"
+    # operator flips the switch OFF between ticks: the stale "need" stamp
+    # must not keep the lowered gate.
+    strat._buffer_need_enabled = False
     ec = _hvac_ec(strat, monkeypatch)
     assert ec._preheat_soc_gate() == 50
     ec._update_hvac_constraint("off_peak")
@@ -1006,3 +1013,160 @@ def test_raw_peak_buffer_reads_only_in_allowlist():
                 ):
                     found.add((fname, fn.name))
     assert found <= _ALLOW, sorted(found - _ALLOW)
+
+
+# ===========================================================================
+# Review fix-up (A / B / D)
+# ===========================================================================
+
+
+def test_tick_floor_never_lifts_target_above_cap():
+    """D-HIGH-1: cap 40, partial-hold floor 50, winter 01:00, need 33
+    (kwh 6.3: 10 + 1.2*6.3/37.947*100 = 29.92 → 30 ... use drain 30 → 30;
+    the floor must not lift the target to 50): effective 40 (the cap), SOC
+    42 → attain refused, arbitrage phase HOLD (no grid buy)."""
+    strat, _ = _make(soc=42, cap=40, tomorrow_kwh="10", today_kwh="10")
+    now = datetime(2026, 12, 2, 1, 0)
+    _push(strat, now, kwh=6.3)
+    strat._tick_reserve_floor = 50
+    assert strat.effective_peak_buffer_target(now) == 40
+    ok, *_ = strat._should_attain_peak_buffer(42.0, now, "off_peak")
+    assert ok is False
+    assert strat._get_arbitrage_phase(42.0, now, "very_poor") == ARBITRAGE_PHASE_HOLD
+
+
+@pytest.mark.asyncio
+async def test_restart_first_tick_uses_primed_forecast(monkeypatch):
+    """B-M1 / D-LOW-1: async_setup primes the window forecast BEFORE the
+    timer; the first tick after a 02:00 winter restart (holding at 37, CFG
+    off) does not re-enter attain toward 90 and writes no reserve 90."""
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    now = datetime(2026, 12, 2, 2, 45)  # charge window (lead 150) open
+    # need 38 (forecast 8.59 kWh); SOC 39 already meets it.
+    strat, hass = _make(soc=39, reserve_entity="38")
+    _seed_rate(strat, now, 39.0, 0.0)
+    rows = []
+    for d in (date(2026, 11, 29), date(2026, 11, 30), date(2026, 12, 1)):
+        for i in range(4):  # 1 kWh/h x 4 h = 4 kWh net... + SOC 50→ 30 = 7.59
+            rows.append(_row(datetime(d.year, d.month, d.day, 5 + i), 1.0, 0.0,
+                             (50.0, 43.0, 36.0, 30.0)[i]))
+    db = MagicMock()
+    db.get_energy_history_window_rows = AsyncMock(return_value=rows)
+    ec = EnergyCoordinator.__new__(EnergyCoordinator)
+    ec._battery = strat
+    ec.hass = MagicMock()
+    ec.hass.data = {"universal_room_automation": {"database": db}}
+    await ec._prime_buffer_need_forecast(now)
+    # 1 kWh grid + 8 x 0.9487 = 8.59 kWh → need 38 (see forecast test)
+    r = strat.determine_mode("off_peak", "winter", now=now)
+    assert not _cfg_on(r)
+    assert _reserve(r) != 90
+
+
+def test_r1_latch_survives_restart_without_ratchet():
+    """D-LOW-2: latch persisted with its boundary; after a restart with SOC
+    lifted to 55 the restored latch keeps the floor at 30 (never re-latched
+    to 55)."""
+    strat, _ = _make(soc=30, tomorrow_kwh="10", today_kwh="10")
+    now = datetime(2026, 10, 2, 9, 0)  # shoulder, very_poor gate, cap target
+    strat.determine_mode("off_peak", "shoulder", now=now)
+    snap = strat.get_r1_latch_snapshot()
+    assert snap["floor"] == 30
+    s2, h2 = _make(soc=55, tomorrow_kwh="10", today_kwh="10")
+    s2.restore_r1_latch_snapshot(snap)
+    later = datetime(2026, 10, 2, 13, 0)
+    s2.determine_mode("off_peak", "shoulder", now=later)
+    assert s2._tick_r1_floor == 30
+
+
+def test_r1_redecides_when_target_changes():
+    """A-L1 / D-LOW-3: latched at target 36 (floor 36). The forecast drops
+    to 4 kWh → target 23 (10 + 1.2*4/37.947*100 = 22.65 → 23): the latch is
+    re-decided and the floor falls to 23 (never above the prior 36)."""
+    strat, hass = _make(soc=60)
+    _push(strat, _DEC1_2100)
+    strat.determine_mode("off_peak", "winter", now=_DEC1_2100)
+    assert strat._tick_r1_floor == 36
+    t2 = _DEC1_2100 + timedelta(hours=1)
+    _push(strat, t2, kwh=4.0)
+    hass.set_state(_SOC, "58")
+    r = strat.determine_mode("off_peak", "winter", now=t2)
+    assert strat._tick_r1_floor == 23
+    assert _reserve(r) == 23
+
+
+@pytest.mark.parametrize("kwh2,expected", [
+    (8.8, 36),   # 10 + 1.2*8.8/37.947*100 = 37.83 → 38: |38-36| < 3 → held 36
+    (9.5, 41),   # 40.04 → 41: |41-36| >= 3 → moves
+])
+def test_need_deadband_mid_window(kwh2, expected):
+    """D-LOW-4: a forecast refresh moving the need < 3 points within the
+    same target window keeps the held need (no extra reserve write)."""
+    strat, _ = _make()
+    _push(strat, _DEC2_0300)
+    assert strat.effective_peak_buffer_target(_DEC2_0300) == 36
+    t2 = _DEC2_0300 + timedelta(minutes=30)
+    _push(strat, t2, kwh=kwh2)
+    assert strat.effective_peak_buffer_target(t2) == expected
+
+
+def test_preheat_gate_legacy_when_not_need_sized(monkeypatch):
+    """A-L4 / B-L1: switch ON but the window is not need-sized (cap source),
+    operator cap 40: gate stays the legacy 50 (develop: SOC 46 → normal)."""
+    strat, _ = _make(soc=46, cap=40)
+    now = datetime(2026, 12, 2, 10, 0)  # winter, next window 17:00 → cap
+    strat._prepeak_preserve_enabled = False
+    strat.determine_mode("off_peak", "winter", now=now)
+    assert strat._buffer_need_source == "cap_window"
+    ec = _hvac_ec(strat, monkeypatch)
+    assert ec._preheat_soc_gate() == 50
+    ec._update_hvac_constraint("off_peak")
+    assert ec._hvac_constraint_mode == "normal"
+
+
+def test_display_stamp_updates_on_peak_ticks():
+    """B-L2 / A-L5: a cap change shows on the status during a mid_peak tick
+    (stamp written every sighted tick, not only off_peak)."""
+    strat, _ = _make(soc=60)
+    strat.determine_mode("off_peak", "winter", now=_DEC1_2100)
+    assert strat.get_status()["peak_buffer_target"] == 90
+    strat._peak_buffer_target = 70
+    strat.determine_mode("mid_peak", "winter", now=datetime(2026, 12, 2, 6, 0))
+    assert strat.get_status()["peak_buffer_target"] == 70
+
+
+@pytest.mark.asyncio
+async def test_r1_latch_persists_through_real_save_restore():
+    """D-LOW-2 wire-in: the latch rides the REAL `_save_evse_state` /
+    `_restore_evse_state` key loop (`ec_r1_preserve_latch`)."""
+    from test_ec_degraded_data_p1 import _KV, _persist_shell
+    strat, hass = _make(soc=30, tomorrow_kwh="10", today_kwh="10")
+    strat.determine_mode("off_peak", "shoulder", now=datetime(2026, 10, 2, 9, 0))
+    kv = _KV()
+    hass.data["universal_room_automation"] = {"database": kv}
+    await _persist_shell(hass, strat)._save_evse_state()
+    assert "ec_r1_preserve_latch" in kv.rows
+    s2, h2 = _make(soc=55, tomorrow_kwh="10", today_kwh="10")
+    h2.data["universal_room_automation"] = {"database": kv}
+    await _persist_shell(h2, s2)._restore_evse_state()
+    assert s2._r1_latch is not None and s2._r1_latch["floor"] == 30
+    assert s2._r1_latch["boundary"] == datetime(2026, 10, 2, 17, 0)
+
+
+def test_r1_redecide_never_raises_floor():
+    """FIX-3 (I-2 through a same-boundary re-decide): latched floor 36 at
+    target 36 (SOC 60). The target rises to 48 (kwh 12: 10 + 1.2*12/37.947
+    *100 = 47.95 → 48) with SOC 58: re-decided floor min(58, 48) = 48 is
+    capped at the prior 36 (no ratchet)."""
+    strat, hass = _make(soc=60)
+    _push(strat, _DEC1_2100)
+    strat.determine_mode("off_peak", "winter", now=_DEC1_2100)
+    assert strat._tick_r1_floor == 36
+    t2 = _DEC1_2100 + timedelta(hours=1)
+    _push(strat, t2, kwh=12.0)
+    hass.set_state(_SOC, "58")
+    strat.determine_mode("off_peak", "winter", now=t2)
+    assert strat._r1_latch["target"] == 48
+    assert strat._tick_r1_floor == 36
