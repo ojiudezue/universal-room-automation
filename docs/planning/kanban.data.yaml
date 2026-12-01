@@ -22726,16 +22726,21 @@ cards:
 - id: EC-WINTER-PREPEAK-DRAIN-WASTE-1
   title: "Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export)"
   thread: "energy"
-  status: shipped_organic
+  status: in_progress
   shipped_version: v5.108.45
   tier: 3
   created: "2026-12-01 06:10"
-  updated: "2026-12-01 18:00"
+  updated: "2026-12-01 18:10"
+  arc: "docs/planning/ARC_ec_energy_strategy_revision.md"
+  operator_2026_12_01_arc: "make this a legitimate arc and drive to finish it asap. Not dribble. And put in a drift check every 3 turns to accomplish it. And don't spawn frivolous cards that could be folded in"
+  build1_shipped_2026_12_01: "v5.108.45 R1+R2 deployed; status kept in_progress because the arc (B0, Build 2 R3b, docs, trip-wire, RTE) is open. Live validation due 12-02 05:00."
+  folded_rte_remeasure: "DEDUPE_2026-12-01 from EC-ARBITRAGE-RTE-REMEASURE-1: re-measure RTE (code 0.90 vs Envoy lifetime 6.49/8.04 MWh ~0.81, energy_const.py:315); every arbitrage decision divides by RTE. Ships with Build 2."
+  followon_strategy_profile: "DEDUPE_2026-12-01 from EC-STRATEGY-PROFILE-SELECT-1 (operator: 'It should run one algo. But can the algo itself be selected? Diff one may be better for diff homes and their energy system capabilities.'). One engine, strategy chosen per home by tariff + battery capability (grid charge, DTG, local/cloud reserve), paired with nightly counterfactual scoring. After arc close."
   origin: {"date": "2026-12-01", "gist": "Operator asked why SOC was held high. Trace 12-01: 23:57-02:34 CST off-peak drain 40->20% at 4.35c, then attain charged 20->91% from grid 02:34-04:34 for the new winter 05-09 mid-peak (energy_const.py:51-65, first winter day). Operator: 'preserving battery after peak depending on threshold left is key'; savings first, wear secondary."}
   why: "Drained energy displaced 4.35c grid then was re-bought at 4.35c plus ~10% round-trip loss. The drain should stop (hold SOC) when a pre-peak buffer charge is certain, i.e. post-evening-peak SOC left above what the next window needs."
   links: {"related": ["EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1"], "plan": "docs/planning/PLANNING_ec_energy_strategy_revision.md"}
   approved_2026_12_01: "Operator approved Tier 3 plan after REV 2 (both plan reviews fixed). Decisions: D-1 winter R2 pre-dawn only; D-2 export floor 20; D-3 no seasonal reserve; D-4 HVAC preheat gate min(50, target-5); D-5 keep RTE 0.90. Added: R3b live-load export stop + margin re-sim (peak import 38->125 kWh/summer in hourly replay)."
-  next: "Build R1+R2 (+HVAC gate, EV release test, buffer property seam) via ura-super-builder; B0 supervised export test with operator gates R3b."
+  next: "DO (operator): name a sunny afternoon for the 30-min B0 export test -> then Build 2 (R3b + docs + trip-wire + RTE). Me: validate Build 1 at 12-02 05:00."
 - id: EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1
   arc_cut_v5_108_45: "NOT cut - Build 2 of the same arc, next after the B0 export test"
   title: "R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test)"
@@ -22748,17 +22753,6 @@ cards:
   why: "Summer peak 16-20 export at 16.18c vs off-peak buy 4.35c. Cost/safety-impacting battery strategy change -> Tier 3 per CLAUDE.md."
   links: {"parent": "EC-WINTER-PREPEAK-DRAIN-WASTE-1", "related": ["EC-WINTER-PREPEAK-DRAIN-WASTE-1"], "plan": "docs/planning/PLANNING_ec_energy_strategy_revision.md"}
   next: "Plan written (R3b/D3, gated on supervised B0 export test, DTG first). Awaiting plan reviews + operator approval."
-- id: EC-ARBITRAGE-RTE-REMEASURE-1
-  title: "Re-measure battery round-trip efficiency and re-value ARBITRAGE_RTE (0.90 in code vs ~0.81 from Envoy lifetime counters)"
-  thread: "energy"
-  status: "inbox"
-  tier: 2
-  created: "2026-12-01 20:00"
-  updated: "2026-12-01 20:00"
-  origin: {"date": "2026-12-01", "gist": "Strategy revision D-5: operator kept ARBITRAGE_RTE 0.90 (energy_const.py:315) for the revision; measured lifetime charged/discharged 6.49/8.04 MWh ~= 0.81. Re-valuing changes existing arbitrage math, so separate card."}
-  why: "Every arbitrage $ decision divides by RTE; a 9-point error biases toward over-buying."
-  links: {"related": ["EC-WINTER-PREPEAK-DRAIN-WASTE-1"]}
-  next: "Measure RTE over a clean window (exclude standby/self-discharge), decide value, Tier 2 change."
 - id: KANBAN-BOARD-WEB-STANDARDS-1
   title: "Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle)"
   thread: "kanban-infra"
@@ -37075,14 +37069,3 @@ broader_backlog_refs:
 - Forecaster wire-up (LightGBM + BatteryStrategy)
 - Dashboarding workstream (ura-v6 rebuild + PWA)
 - Memory week-one gate + first coordinator-consumer proposal
-- id: EC-STRATEGY-PROFILE-SELECT-1
-  title: "Selectable energy strategy per home: one engine, chosen by tariff + battery capability profile"
-  thread: "energy"
-  status: "inbox"
-  tier: 2
-  created: "2026-12-01 21:00"
-  updated: "2026-12-01 21:00"
-  origin: {"date": "2026-12-01", "gist": "Operator: 'It should run one algo. But can the algo itself be selected? Diff one may be better for diff homes and their energy system capabilities.'"}
-  why: "Portability: other homes differ in tariff (flat, TOU, NEM export rules) and battery capability (grid charge, discharge-to-grid, local vs cloud reserve control). One controller runs at a time; the policy family is picked per home and gated on detected capabilities. Pair with nightly counterfactual scoring so the choice is measured, not guessed."
-  links: {"related": ["EC-WINTER-PREPEAK-DRAIN-WASTE-1", "EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1"]}
-  next: "After Build 2: adjacency sweep (Enphase coupling tier, EC config surface), then plan capability profile + strategy select."
