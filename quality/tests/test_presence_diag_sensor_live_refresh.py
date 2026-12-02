@@ -88,3 +88,16 @@ async def test_presence_diag_listener_removed_on_entity_removal(bus):
     assert bus.subs[SIGNAL_PRESENCE_ENTITIES_UPDATE] == []
     bus.send(SIGNAL_PRESENCE_ENTITIES_UPDATE)
     assert writes == []
+
+
+
+@pytest.mark.asyncio
+async def test_presence_diag_attrs_all_unrecorded(bus):
+    """Review M1: every attribute this sensor publishes stays out of the
+    recorder (it now writes ~3/min). Drift guard: a new attribute must be
+    added to _unrecorded_attributes too."""
+    ent, _presence, _writes = await _make()
+    attrs = ent.extra_state_attributes
+    assert "zone_verdicts" in attrs and "last_veto_decision" in attrs
+    assert set(attrs) <= PresenceDiagnosticSensor._unrecorded_attributes
+    ent._call_on_remove_callbacks()

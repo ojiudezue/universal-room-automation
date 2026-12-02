@@ -6865,6 +6865,19 @@ class PresenceDiagnosticSensor(AggregationEntity, SensorEntity):
     # _attr_should_poll = False (documented, matches AggregationEntity
     # push-only behavior — no recorder poll cost).
     _attr_should_poll = False
+    # Review M1 (PRESENCE-DIAG-SENSOR-FROZEN-1): live attrs, not history.
+    # Every attribute changes between presence runs (~3/min), so keep all of
+    # them out of the recorder in code (no operator exclude step needed).
+    _unrecorded_attributes = frozenset({
+        "last_veto_decision",
+        "signal_consensus_inputs",
+        "excluded_persons",
+        "zone_verdicts",
+        "checkpoint_cameras_by_area",
+        "protect_sourced_count",
+        "path_coverage_not_covered_count",
+        "path_coverage_room_unresolved_count",
+    })
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, entry)
