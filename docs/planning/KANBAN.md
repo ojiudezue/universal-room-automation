@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-02T02:09:06-06:00_ - _Data commit: `6d4520b1d688`_ - _last_reconciled: 2026-12-01_
+_Generated: 2026-12-02T02:25:21-06:00_ - _Data commit: `4480cfb30084`_ - _last_reconciled: 2026-12-01_
 
 
 ## Columns
@@ -697,7 +697,7 @@ _created 2026-12-01 06:10 · updated 2026-12-01 18:10_
 - **Origin:** 2026-12-01 - Operator asked why SOC was held high. Trace 12-01: 23:57-02:34 CST off-peak drain 40->20% at 4.35c, then attain charged 20->91% from grid 02:34-04:34 for the new winter 05-09 mid-peak (energy_const.py:51-65, first winter day...
 - **Why:** Drained energy displaced 4.35c grid then was re-bought at 4.35c plus ~10% round-trip loss. The drain should stop (hold SOC) when a pre-peak buffer charge is certain, i.e. post-evening-peak SOC left above what the next window needs.
 - **Next:** Me: validate Build 1 at 12-02 05:07; run B0 at 12-02 12:57; then Build 2 (R3b + docs + trip-wire + RTE).
-- **Forensic keys (8):**
+- **Forensic keys (9):**
   - `tier`: 3
   - `arc`: docs/planning/ARC_ec_energy_strategy_revision.md
   - `operator_2026_12_01_b0`: Approved — unattended B0 DTG test 12-02 ~13:00, 30 min, Enphase limit 60, abort SOC<62; script .claude/scratch/b0_dtg_test.py
@@ -706,6 +706,7 @@ _created 2026-12-01 06:10 · updated 2026-12-01 18:10_
   - `folded_rte_remeasure`: DEDUPE_2026-12-01 from EC-ARBITRAGE-RTE-REMEASURE-1: re-measure RTE (code 0.90 vs Envoy lifetime 6.49/8.04 MWh ~0.81, energy_const.py:315); every arbitrage decision divides by RTE. Ships with Build 2.
   - `followon_strategy_profile`: DEDUPE_2026-12-01 from EC-STRATEGY-PROFILE-SELECT-1 (operator: 'It should run one algo. But can the algo itself be selected? Diff one may be better for diff homes and their energy system capabilities.'). One engine, strategy chosen per h...
   - `approved_2026_12_01`: Operator approved Tier 3 plan after REV 2 (both plan reviews fixed). Decisions: D-1 winter R2 pre-dawn only; D-2 export floor 20; D-3 no seasonal reserve; D-4 HVAC preheat gate min(50, target-5); D-5 keep RTE 0.90. Added: R3b live-load e...
+  - `overnight_2026_12_02_note`: Overnight pass 12-02 did not act on this card: Tier-3 arc owned by the attended session, and its due follow-up (Build 1 validation at 05:07) falls after the pass window. due left unchanged.
 
 ### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#4 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
@@ -924,7 +925,7 @@ _created 2026-10-16 02:20 · updated 2026-12-02 02:07 · refined_
 - **Why:** Life-safety coverage gap while the family is away and a guest is home. Config/device actions, no code needed first (config-first).
 - **Next:** DO (config, no code): replace the laundry leak puck battery; remove the ghost ziribathroom_water_leak_2 from the Coordinator Manager leak list; point Jaya Bedroom's leak key at the live _2 puck. AND APPROVE: a Tier-2 Safety change that p...
 - **Tags:** found-during-probe, no-fabrication-verify, life-safety
-- **Forensic keys (39):**
+- **Forensic keys (40):**
   - `recheck_2026_11_29_overnight`: STILL-REAL (core.config_entries via ssh ha, read-only, 02:01 CST): Coordinator Manager options still reference binary_sensor.smoke_sensor_s1_smoke (the deleted sensor). DO stands.
   - `recheck_2026_11_30_overnight`: STILL-REAL (core.config_entries via ssh ha, read-only, 02:01 CST): Coordinator Manager global_smoke_sensors is still [binary_sensor.smoke_sensor_s1_smoke, binary_sensor.gas_zigbee_kitchen_gas]; the deleted sensor is still referenced. DO ...
   - `recheck_2026_11_28_overnight`: STILL-REAL (02:01 CST, core.config_entries + core.entity_registry via ssh ha, read-only): Coordinator Manager global_smoke_sensors still = ['binary_sensor.smoke_sensor_s1_smoke', 'binary_sensor.gas_zigbee_kitchen_gas']; smoke_sensor_s1_s...
@@ -964,6 +965,7 @@ _created 2026-10-16 02:20 · updated 2026-12-02 02:07 · refined_
   - `recheck_2026_12_01_overnight`: SMOKE LEG DONE (operator, 11-30 ~14:50 CST): Coordinator Manager options (core.config_entries, modified 2026-11-30T20:50Z) global_smoke_sensors = [binary_sensor.kitchen_smoke_heiman_matter_kitchen_smoke, binary_sensor.gas_zigbee_kitchen_...
   - `default_taken_2026_12_02_overnight`: PICK A taken (recommend-don't-menu rule 2; no veto since 12-01 02:10, reversible, no code): gas stays in the smoke list and pages as a SMOKE CRITICAL; smoke leg CLOSED (operator swapped the sensor 11-30). B (a GAS hazard type) stays avai...
   - `measured_2026_12_02_overnight`: Dead-sensor paging measured (ura-prober, read-only, HA recorder 7-day retention 11-24..12-02 + core.config_entries + registries; docs/planning/AUDIT_safety_sensor_unavailable_paging_2026_12_02.md). PRIOR ART: nothing pages on a dead Safe...
+  - `paged_2026_12_02_overnight`: Paged 2026-12-02 02:25 CST in one consolidated quiet notification (notify.madronehapushover via HA REST, priority -1; HA MCP was unreachable this run).
 
 ### `LANDSCAPE-RETRY-POSTFIX-CHECK-1` - Landscape Lighting retry loop — post-fix dropout check vs 62/10-day Matter baseline — _#5 · WSJF 8.0 · v3 tc3 u2 /e1_
 thread: **lighting** - status: **waiting_operator**
