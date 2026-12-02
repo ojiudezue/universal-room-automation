@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-02T02:08:12-06:00_ - _Data commit: `bbabbc52b313`_ - _last_reconciled: 2026-12-01_
+_Generated: 2026-12-02T02:09:06-06:00_ - _Data commit: `6d4520b1d688`_ - _last_reconciled: 2026-12-01_
 
 
 ## Columns
@@ -13,8 +13,8 @@ _Generated: 2026-12-02T02:08:12-06:00_ - _Data commit: `bbabbc52b313`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 24 |
-| 🔨 In progress | 7 |
-| 🔍 Review | 0 |
+| 🔨 In progress | 4 |
+| 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 39 |
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 6 |
@@ -647,46 +647,10 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (7)
+## 🔨 In progress (4)
 _being built_
 
-### `PRESENCE-DIAG-SENSOR-FROZEN-1` - The Presence Diagnostics sensor only writes once at boot, so its attributes (veto decision, zone verdicts, path-coverage counters) are hours or days stale — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
-thread: **diagnostics** - status: **in_progress** - approval: **implied**
-_created 2026-11-24 02:08 · updated 2026-12-02 02:08 · initial_
-- **Problem / Solution:**
-  - Problem: sensor.ura_presence_coordinator_presence_diagnostics last wrote at boot (11-22 21:48) and never since, so everything on it is a snapshot of the boot moment (right now it says all four people are away). The anomaly-flood release ...
-- **Origin:** 2026-11-24 - Found while disposing ANOMALY-FLOOD-ROWS-1: last_reported = boot time, counters 0 after 889 moves.
-- **Why:** A diagnostic that silently shows boot-time data is worse than none: it reads as evidence (it nearly passed the anomaly-flood live check).
-- **Next:** Overnight 12-02: builder on fix/overnight-1202-presence-diag-live, one review, leave in review. At the attended deploy: add the entity to the recorder exclude list (ledger row) in the same restart.
-- **Forensic keys (6):**
-  - `paged_2026_11_24_overnight`: Paged 02:09 CST in one consolidated quiet notification (notify.madronehapushover, priority -1).
-  - `tier`: 1
-  - `prior_art`: REUSE: SIGNAL_PRESENCE_ENTITIES_UPDATE (signals.py:280, sent per inference cycle at presence.py:9275) and the exact subscribe pattern in PresenceAnomalySensor.async_added_to_hass (sensor.py ~7017-7030). Nothing new needed.
-  - `cost_note`: Recorder: the entity is enabled live and recorded (9 state rows in 7 days today, one per boot). Subscribed, it writes whenever an attribute changes (zone verdicts, veto, counters), each row a few KB of attributes, up to once per presence...
-  - `default_taken_2026_12_02_overnight`: PICK A taken (recommend-don't-menu rule 2: Tier 1, reversible, no veto since 11-24). Code half built overnight to review; the recorder-exclude half is an HA config write for the attended deploy (RUNBOOK_recorder_excludes.md ledger row).
-  - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL: PresenceDiagnosticsSensor (sensor.py ~6858-6988) has no async_added_to_hass / dispatcher subscription; it writes once at boot. (1b) Config-first: no knob. (2) Prior art REUSE SIGNAL_PRESENCE_ENTITIES_UPDATE + the...
-
-### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#2 · WSJF 2.5 · v2 tc1 u2 /e2_
-thread: **presence** - status: **in_progress** - approval: **implied**
-_created 2026-11-27 02:05 · updated 2026-12-01 02:16 · initial_
-- **Problem / Solution:**
-  - Problem: when a wall-panel camera dies, URA sends one HIGH alert after 15 minutes (works), and is meant to send a LOW note when the camera comes back. Only study_a got that note once (11-17); kitchen_panel and up_hallway_panel never did,...
-- **Origin:** 2026-11-21 - residual of PANEL-KS-HEALTH-AS-INPUT-1 soak exit, carried on CAMERA-STREAM-DEAD-ZONE-AND-CENSUS-1 until that card closed 11-27
-- **Why:** moved out so the parent could close without burying it (met-with-residual rule).
-- **Next:** Builder (worktree, branch fix/overnight-1201-camera-latch): Store-backed hold-paged latch re-seeded at boot + restart-in-mid-outage test; then two framing-disjoint reviews; leave in review.
-- **Tags:** measure-before-build
-- **Parsimony:** [BUILD if a one-line cause is found; else PARK] Recovery LOW is missing for 2 of 3 panel cameras after real outages.
-- **Refs:** docs/readmes/README_v5.108.22.md
-- **Forensic keys (7):**
-  - `measured_2026_11_27_overnight`: MECHANISM CONFIRMED for the 11-20 outage (read-only: HA recorder home-assistant_v2.db states + homeassistant_start events; URA notification_log). Timeline UTC: all three panels unavailable 22:46:40 -> one HIGH hold-released page each 23:...
-  - `fix_shape`: Persist the hold-paged camera keys in a small HA Store (same pattern as room_entities PAGE_LATCH_STORE_KEY) and re-seed the tracker + latch at boot, so the first tick that sees the camera streaming sends the LOW. Tier 1-2 (new Store writ...
-  - `gate_2026_11_27`: Validity STILL-REAL; config-first: no knob covers it; prior art REUSE the room_entities Store latch pattern; parsimony BUILD-small but value is low (HIGH alert works; only the all-clear is lost); cost-benefit: not tonight - 3 cards alrea...
-  - `tier`: 1
-  - `hypotheses`: Not facts: per-day page latch; twin-owner POLICY_SUPPRESS at coordinator.py:3284-3289; or the recovery list missing inputs adopted from a group S1 page (pop_adopted_group_s1).
-  - `evidence_2026_11_27`: notification_log: LOW camera_stream_hold_released recovery rows exist only for study_a_panel (11-17 12:28Z) and staircase_2 (11-21 03:09Z, the Frigate-only one). None for kitchen_panel / up_hallway_panel after 11-17 or 11-20.
-  - `gate_2026_12_01_overnight`: FOUR-STEP GATE PASS. (1) Validity STILL-REAL: _hold_paged is a plain dict (domain_coordinators/camera_stream_health.py:143) and _STUCK_SIGNAL_NOTIFIED a module set (domain_coordinators/_stuck_signal_nm.py:53), both RAM-only; recovery nee...
-
-### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
 _created 2026-11-01 · updated 2026-11-05 02:40_
 - **Why:** Already decided in VISION_optimization_coordinator_self_fixing_house.md:157 ('Knowledge, loaded fresh every run': HA concepts; URA_ARCHITECTURE_MAP, HVAC + presence state-of-play, SENSOR_FLEET_CLASSES, DEVICE_TREE; live config snapshot; ...
@@ -696,7 +660,7 @@ _created 2026-11-01 · updated 2026-11-05 02:40_
   - `tier`: 2
   - `eval_round_2026_11_07`: Operator-funded iteration ($50 cap, spent $40.31; worktree agent-a657e58090fb1df32 commits e1b08b13 b0d29379 12ac1780; ITERATIONS_2026_11_07.md, LEDGER_2026_11_07.md, RUBRIC.md). NOT PASSING: Sonnet 5.5 3/15 runs, 0 cases by majority; he...
 
-### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#4 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#2 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **in_progress**
 _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 - **Why:** 6.0.0 consumers (arrival/departure keyed to person_id, guest gate) need to know what a known person's arrival should DO. Today nothing records which rooms belong to whom or a person's preferences, so person-keyed actions have no target.
@@ -726,7 +690,7 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `EC-WINTER-PREPEAK-DRAIN-WASTE-1` - Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-WINTER-PREPEAK-DRAIN-WASTE-1` - Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **in_progress**
 _created 2026-12-01 06:10 · updated 2026-12-01 18:10_
 - **⏰ Due:** 2026-12-02 05:07
@@ -743,19 +707,7 @@ _created 2026-12-01 06:10 · updated 2026-12-01 18:10_
   - `followon_strategy_profile`: DEDUPE_2026-12-01 from EC-STRATEGY-PROFILE-SELECT-1 (operator: 'It should run one algo. But can the algo itself be selected? Diff one may be better for diff homes and their energy system capabilities.'). One engine, strategy chosen per h...
   - `approved_2026_12_01`: Operator approved Tier 3 plan after REV 2 (both plan reviews fixed). Decisions: D-1 winter R2 pre-dawn only; D-2 export floor 20; D-3 no seasonal reserve; D-4 HVAC preheat gate min(50, target-5); D-5 keep RTE 0.90. Added: R3b live-load e...
 
-### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **nm** - status: **in_progress**
-_created 2026-11-30 13:00 · updated 2026-12-02 02:03 · refined_
-- **Origin:** 2026-11-30 - Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-te...
-- **Why:** NM's echo rail only knows NM's own sends, so another agent's message reflected back as inbound reaches the command parser (silence/ack/safe word).
-- **Next:** Overnight 12-02: builder on fix/overnight-1202-nm-homelab-prefix (worktree), 2 reviews, leave in review; ships at the next attended deploy.
-- **Forensic keys (4):**
-  - `tier`: 1
-  - `residual_2026_12_02_homelab`: Overnight measurement (URA DB notification_inbound, read-only, 02:1x CST): since the Kuma prefix went live with v5.108.45 (last Kuma row 12-01 18:36Z) the Kuma echoes stopped, but HomeLab agent texts (prefix "🏠 HomeLab:", "🏠 HomeLab ALER...
-  - `operator_decision_2026_11_12`: (carried from NM-BB-CHATGUID-SELFSEND-1 operator_2026_11_12_unknown_reply, verbatim) Operator: stop the loop, and make the reply friendlier and more helpful, saying it did not understand. Shape: no reply to multi-line/long texts or texts...
-  - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL (measured above). (1b) Config-first: NM_INBOUND_IGNORE_PREFIXES is a rung-1 module constant, no live knob. (2) Prior art REUSE NM_INBOUND_IGNORE_PREFIXES + _nm_prefix_norm (notification_manager.py:345, :4549-4560)...
-
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#4 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -805,10 +757,59 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (0)
+## 🔍 Review (3)
 _under review_
 
-_(none)_
+### `PRESENCE-DIAG-SENSOR-FROZEN-1` - The Presence Diagnostics sensor only writes once at boot, so its attributes (veto decision, zone verdicts, path-coverage counters) are hours or days stale — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
+thread: **diagnostics** - status: **review** - approval: **implied**
+_created 2026-11-24 02:08 · updated 2026-12-02 02:25 · initial_
+- **Problem / Solution:**
+  - Problem: sensor.ura_presence_coordinator_presence_diagnostics last wrote at boot (11-22 21:48) and never since, so everything on it is a snapshot of the boot moment (right now it says all four people are away). The anomaly-flood release ...
+- **Origin:** 2026-11-24 - Found while disposing ANOMALY-FLOOD-ROWS-1: last_reported = boot time, counters 0 after 889 moves.
+- **Why:** A diagnostic that silently shows boot-time data is worse than none: it reads as evidence (it nearly passed the anomaly-flood live check).
+- **Next:** Ship at the next attended deploy. Live: the sensor's last_updated advances with presence runs; recorder rows carry no attributes.
+- **Forensic keys (7):**
+  - `paged_2026_11_24_overnight`: Paged 02:09 CST in one consolidated quiet notification (notify.madronehapushover, priority -1).
+  - `tier`: 1
+  - `prior_art`: REUSE: SIGNAL_PRESENCE_ENTITIES_UPDATE (signals.py:280, sent per inference cycle at presence.py:9275) and the exact subscribe pattern in PresenceAnomalySensor.async_added_to_hass (sensor.py ~7017-7030). Nothing new needed.
+  - `cost_note`: Recorder: the entity is enabled live and recorded (9 state rows in 7 days today, one per boot). Subscribed, it writes whenever an attribute changes (zone verdicts, veto, counters), each row a few KB of attributes, up to once per presence...
+  - `default_taken_2026_12_02_overnight`: PICK A taken (recommend-don't-menu rule 2: Tier 1, reversible, no veto since 11-24). Code half built overnight to review; the recorder-exclude half is an HA config write for the attended deploy (RUNBOOK_recorder_excludes.md ledger row).
+  - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL: PresenceDiagnosticsSensor (sensor.py ~6858-6988) has no async_added_to_hass / dispatcher subscription; it writes once at boot. (1b) Config-first: no knob. (2) Prior art REUSE SIGNAL_PRESENCE_ENTITIES_UPDATE + the...
+  - `built_2026_12_02_overnight`: Built on fix/overnight-1202-presence-diag-live (2fa792840 build, 1a24243af review, 73be2aea0 M1 fix, 2e3d1a5c1 test window fix). PresenceDiagnosticSensor subscribes to SIGNAL_PRESENCE_ENTITIES_UPDATE (super() first, async_on_remove clean...
+
+### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#2 · WSJF 2.5 · v2 tc1 u2 /e2_
+thread: **presence** - status: **review** - approval: **implied**
+_created 2026-11-27 02:05 · updated 2026-12-02 02:25 · refined_
+- **Problem / Solution:**
+  - Problem: when a wall-panel camera dies, URA sends one HIGH alert after 15 minutes (works), and is meant to send a LOW note when the camera comes back. Only study_a got that note once (11-17); kitchen_panel and up_hallway_panel never did,...
+- **Origin:** 2026-11-21 - residual of PANEL-KS-HEALTH-AS-INPUT-1 soak exit, carried on CAMERA-STREAM-DEAD-ZONE-AND-CENSUS-1 until that card closed 11-27
+- **Why:** moved out so the parent could close without burying it (met-with-residual rule).
+- **Next:** Ship at the next attended deploy (house awake). Live: next panel-camera outage spanning a restart sends exactly one LOW on recovery; no muted HIGH on a following outage.
+- **Tags:** measure-before-build
+- **Parsimony:** [BUILD if a one-line cause is found; else PARK] Recovery LOW is missing for 2 of 3 panel cameras after real outages.
+- **Refs:** docs/readmes/README_v5.108.22.md
+- **Forensic keys (8):**
+  - `measured_2026_11_27_overnight`: MECHANISM CONFIRMED for the 11-20 outage (read-only: HA recorder home-assistant_v2.db states + homeassistant_start events; URA notification_log). Timeline UTC: all three panels unavailable 22:46:40 -> one HIGH hold-released page each 23:...
+  - `fix_shape`: Persist the hold-paged camera keys in a small HA Store (same pattern as room_entities PAGE_LATCH_STORE_KEY) and re-seed the tracker + latch at boot, so the first tick that sees the camera streaming sends the LOW. Tier 1-2 (new Store writ...
+  - `gate_2026_11_27`: Validity STILL-REAL; config-first: no knob covers it; prior art REUSE the room_entities Store latch pattern; parsimony BUILD-small but value is low (HIGH alert works; only the all-clear is lost); cost-benefit: not tonight - 3 cards alrea...
+  - `tier`: 1
+  - `hypotheses`: Not facts: per-day page latch; twin-owner POLICY_SUPPRESS at coordinator.py:3284-3289; or the recovery list missing inputs adopted from a group S1 page (pop_adopted_group_s1).
+  - `evidence_2026_11_27`: notification_log: LOW camera_stream_hold_released recovery rows exist only for study_a_panel (11-17 12:28Z) and staircase_2 (11-21 03:09Z, the Frigate-only one). None for kitchen_panel / up_hallway_panel after 11-17 or 11-20.
+  - `gate_2026_12_01_overnight`: FOUR-STEP GATE PASS. (1) Validity STILL-REAL: _hold_paged is a plain dict (domain_coordinators/camera_stream_health.py:143) and _STUCK_SIGNAL_NOTIFIED a module set (domain_coordinators/_stuck_signal_nm.py:53), both RAM-only; recovery nee...
+  - `built_2026_12_02_overnight`: Rebased the 12-01 build onto develop as fix/overnight-1202-camera-latch (b8290d8c3). Reviews A and B: SHIP but with MEDIUMs where the persisted latch could MUTE a later HIGH (worse than the missing all-clear): store keyed by room name (d...
+
+### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **nm** - status: **review**
+_created 2026-11-30 13:00 · updated 2026-12-02 02:25 · refined_
+- **Origin:** 2026-11-30 - Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-te...
+- **Why:** NM's echo rail only knows NM's own sends, so another agent's message reflected back as inbound reaches the command parser (silence/ack/safe word).
+- **Next:** Ship at the next attended deploy (merge fix/overnight-1202-nm-homelab-prefix, README, deploy.sh --cards). Live check: no notification_inbound rows with HomeLab text get a reply; by_command shows agent_prefix rising and unknown_suppressed...
+- **Forensic keys (5):**
+  - `tier`: 1
+  - `residual_2026_12_02_homelab`: Overnight measurement (URA DB notification_inbound, read-only, 02:1x CST): since the Kuma prefix went live with v5.108.45 (last Kuma row 12-01 18:36Z) the Kuma echoes stopped, but HomeLab agent texts (prefix "🏠 HomeLab:", "🏠 HomeLab ALER...
+  - `operator_decision_2026_11_12`: (carried from NM-BB-CHATGUID-SELFSEND-1 operator_2026_11_12_unknown_reply, verbatim) Operator: stop the loop, and make the reply friendlier and more helpful, saying it did not understand. Shape: no reply to multi-line/long texts or texts...
+  - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL (measured above). (1b) Config-first: NM_INBOUND_IGNORE_PREFIXES is a rung-1 module constant, no live knob. (2) Prior art REUSE NM_INBOUND_IGNORE_PREFIXES + _nm_prefix_norm (notification_manager.py:345, :4549-4560)...
+  - `built_2026_12_02_overnight`: Built on fix/overnight-1202-nm-homelab-prefix (6c3f23d69 build, 7156d2f6f review A, 4db80d0ac review B, 3f1fe04be A1 fix-up). notification_manager.py: '🏠 HomeLab' added to NM_INBOUND_IGNORE_PREFIXES; NM_UNKNOWN_REPLY_MAX_LEN=80 (rung 1, ...
 
 ## ⏸️ Waiting on operator (39)
 _needs a human call — groomed first_

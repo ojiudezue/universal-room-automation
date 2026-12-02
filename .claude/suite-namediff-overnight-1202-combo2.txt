@@ -1,0 +1,29 @@
+[suite_namediff] running branch suite in /Users/okosisi/Code/universal-room-automation/.claude/worktrees/overnight-1202-cand …
+[suite_namediff] branch cached as bc5f7592530f5db650fc.json (0 failing, 184.4s)
+{
+ "base": {
+  "ref": "5c4dd1342d",
+  "key": "50234dc4a845e1f03742",
+  "cached": true,
+  "seconds": 198.8,
+  "summary": "24135 passed, 112 skipped, 2 xfailed, 1897 warnings in 194.65s (0:03:14)",
+  "returncode": 0,
+  "collection_error": false,
+  "failing": 0
+ },
+ "branch": {
+  "ref": "2539e519f4",
+  "key": "bc5f7592530f5db650fc",
+  "cached": false,
+  "seconds": 184.4,
+  "summary": "24169 passed, 118 skipped, 2 xfailed, 1901 warnings in 181.57s (0:03:01)",
+  "returncode": 0,
+  "collection_error": false,
+  "failing": 0
+ },
+ "new": [],
+ "gone": [],
+ "mode": "full",
+ "runner": "xdist -n 6 --dist loadfile"
+}
+[suite_namediff] CLEAN: 0 NEW, 0 GONE (baseline cached, branch ran)
