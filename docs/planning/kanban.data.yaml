@@ -189,7 +189,7 @@ cards:
   next_2026_11_30: "DO: reply 'diag' to any URA notification in the HA app -> a channel=companion row closes this card (WhatsApp done 11-30)."
   tier: 1
   created: 2026-11-08 02:05
-  updated: '2026-12-01 02:10'
+  updated: '2026-12-02 02:05'
   verified_2026_11_23_overnight: "STILL-WAITING (URA DB 02:03 CST): notification_inbound since 11-16 = 183 rows, all channel=imessage (last 04:34Z 11-23). No whatsapp or companion row. DO stands."
   refinement_status: initial
   rank:
@@ -221,6 +221,7 @@ cards:
   recheck_2026_11_25_overnight: "STILL-WAITING (ssh ha sqlite3 -readonly, 02:00-02:11 CST): notification_inbound has only channel=imessage (535 rows, newest 11-23 04:34Z); zero whatsapp, zero companion. DO stands."
   recheck_2026_11_26_overnight: "STILL-WAITING (URA DB notification_inbound, 02:01 CST): only channel=imessage rows exist (526, last 11-23 04:34Z); no whatsapp or companion row ever. DO stands."
   recheck_2026_12_01_overnight: 'PARTIALLY-DONE (URA DB notification_inbound, last 48 h, 02:05 CST): imessage 47 rows, whatsapp 1 row (11-30 21:29:59Z, the operator''s diag), companion 0. WhatsApp leg proven 11-30 (see whatsapp_proven_2026_11_30); the companion (HA app) leg is still open.'
+  recheck_2026_12_02_overnight: 'STILL-WAITING (URA DB notification_inbound since 11-30): diag replies on whatsapp (11-30) and imessage (12-01 21:49Z, plus diag_energy / diag_who) but zero channel=companion rows ever. DO stands.'
 - id: OPTIMIZER-META-NEVER-PAGES-1
   mergeprep_2026_11_10_overnight: "02:01-02:11 CST. integ/overnight-2026-11-08 was 180 behind develop (v5.108.1 shipped since); git merge-tree showed ONE conflict, docs/Coordinator/HVAC_ARCHITECTURE_STATE_OF_PLAY.md header (two independent dated entries; kept both). Code (const.py, sensor.py) auto-merged. New branch integ/overnight-2026-11-10 = develop 71c0fbb6 + merge 42e3215f, pushed. py_compile clean, no conflict markers. The cycle's 9 test files: 186 passed. Full suite under xdist on candidate vs base develop: 33 vs 25 failures, but the sets differ in BOTH directions (order pollution); all 13 candidate-only failing tests pass when their files run alone (test_kanban_render, test_radar_tuning_phase_a, test_unload_symmetry_task_hygiene, test_zone_migration_mint_guard, test_zone_orphan_device_guard, test_zone_power_rollup, test_zone_safety_alert). No new failure attributable to the branch. Caveat: this is an xdist run, not the serial name-diff; the attended deploy's suite gate is the authority."
   mergeprep_2026_11_07_overnight: "02:03 CST: no code or test commits on develop since the 11-06 merge-prep (git log --since 11-06 02:00 -- custom_components quality is empty); git merge-tree vs develop e8348bf8 still clean. The prior validation still describes current develop - ready for the next attended deploy."
@@ -687,14 +688,15 @@ cards:
 - id: TEST-OC-PILLAR-EVICT-STUBS-LEAK-1
   title: "test_oc_pillar_a_handshake.py autouse _evict_ura_stubs deletes every URA module from sys.modules and never restores them, so later tests that import URA modules in-body re-import against stubbed HA helpers (order-dependent failures)"
   thread: quality
-  status: planned
+  status: 'done'
   tier: 2
   created: "2026-11-09 08:00"
-  updated: "2026-11-09 08:00"
+  updated: '2026-12-02 02:06'
   rank: {value: 3, time_criticality: 1, effort: 2}
   origin: "v5.107.5 recovery-test order flake root cause (commit 98f959ee): ImportError async_track_time_change from stubbed homeassistant.helpers.event."
   why: "Breaks builder rule 8 (no permanent sys.modules surgery); any in-body import after it can flake in the full suite, producing false NEW names in name-diffs."
-  next: "Make the fixture restore what it evicted (snapshot+restore sys.modules entries), then a full name-diff to confirm the failure set only shrinks."
+  next: 'Closed.'
+  verified_2026_12_02_overnight: 'ALREADY-DONE. quality/tests/test_oc_pillar_a_handshake.py:179-187 now wraps the eviction in _d7_isolation.import_scope(prefixes=(''custom_components'',), attrs=True), which restores sys.modules and parent attributes after each test (done under TEST-SUITE-PARALLEL-1, 11-10). Full suite serial and -n 6 were both 0 failed on 12-01.'
 - id: PERSON-PROFILE-PREFERENCES-1
   arc_cut_v5_108_33: "parent stays open for the live MA test, final ownership rule and v6.0.0 (operator option B 2026-11-16)"
   arc_cut_v5_108_29: "parent stays open for D2 arrival music, D3 welcome scene, D4 departure pause, D6/D7 (v6.0.0)"
@@ -794,13 +796,15 @@ cards:
   status: "planned"
   tier: 1
   created: "2026-11-07 17:30"
-  updated: "2026-11-26 02:42"
+  updated: '2026-12-02 02:06'
   rank: {value: 2, time_criticality: 1, effort: 1}
   origin: "Lockout P1 final validation + builder triage 2026-11-07."
   why: "(1) quality/tests/test_fan_incident_2026_08_01_replay.py:146-153 setattr()s MagicMock onto the REAL homeassistant.core (State/Event/HomeAssistant/callback) at import; it breaks later real-HA tests (lockout real-HA test needed a restore fixture, 60d68f63) and fails test_low_cleanup's test_hvac_decision_cycle_enabled_guard + test_hvac_observation_switch_has_deferred_restore when it runs first (pre-existing on develop). (2) test_ble_extend_not_create MUTATION_m2 anchor no longer matches coordinator.py (drill can never match). (3) test_d7_donor_hygiene DONOR_VICTIMS lacks test_sleep_fans_and_flash.py (StopIteration). (4) 9 files fail in isolation on develop (boot_settle_gate, v4621_humidity_fan_hardening, v4714_1_forgotten_phone_hotfix, v570_guest_detection_trust, hvac_pull_energy_constraint_at_setup, opt_meta_boot_transient, optimization_coordinator, snap1_at_detection_snapshots, solar_follow_amps)."
-  next: "Fix (1) by scoping the stub to the test (monkeypatch) instead of import-time setattr; repair (2)/(3); triage (4)."
+  next: 'Build (Tier 1, test-only): make the 4 isolation-failing files import the real package (or scope their stub with _d7_isolation.import_scope) so each passes alone and in -n 6; then the unscoped-template sweep. Not built overnight 12-02 (builder cap reached).'
   verify_2026_11_08_overnight: "STILL-REAL for (1): quality/tests/test_fan_incident_2026_08_01_replay.py:146-155 still setattr()s mocks onto an already-imported real module at import time (the 'else: setattr(_existing, ...)' branch), so it pollutes later real-HA tests. (2)-(4) were not re-checked tonight. Parsimony: BUILD (Tier 1, test-only, no production change). Held by the WIP cap: 3 cards already wait in review."
   INSTANCE_2026_11_26_overnight: "Two more order-dependence shapes seen in the 11-26 combo runs: (a) a test importing the package at module level gets an earlier test's sys.modules stub (fixed in that test with a resolve-real-module fixture; the stub-leaving harnesses e.g. _provenance_harness / _reconcile_harness are the root); (b) test_deploy_scripts::test_v4710_trap_restores_clean_url_on_sigint flaked again under full-suite load (3rd sighting: 10-27, e788-vs-9610, 11-26), passes alone."
+  refinement_status: 'refined'
+  verified_2026_12_02_overnight: 'PARTIALLY-DONE (develop 4f787f889, run 02:1x CST). (1) DONE: test_fan_incident_2026_08_01_replay.py:146-160 now records _ha_attr_overrides and restores them after the file. (2) DONE: MUTATION_m2 anchor retargeted 11-20 (BLE-EXTEND-DRILL-RETARGET-1). (3) DONE: test_d7_donor_hygiene + test_ble_extend_not_create 27 passed / 44 skipped, no StopIteration. (4) NARROWED: run alone, 4 files still fail at collection with ModuleNotFoundError (custom_components.universal_room_automation.database / .fan_veto): test_boot_settle_gate, test_v4621_humidity_fan_hardening, test_v4714_1_forgotten_phone_hotfix, test_v570_guest_detection_trust; they pass only because an earlier file stubs the package. The other 4 named files now pass alone (hvac_pull_energy_constraint_at_setup 8, opt_meta_boot_transient 6, optimization_coordinator 161, snap1_at_detection_snapshots 33). Residual = (4) for those 4 files + the ~14 unscoped-template files in INSTANCE_2026_11_14_batch2.'
 - id: SC-GEOFENCE-PERSON-SNAPSHOT-1
   arc_cut_v5_106_0: "separate SC geofence listener fix (different code path from the lock regime, which already tracks persons live)"
   arc_cut_v5_105_0: "separate SC geofence listener fix, queued next after door-locks"
@@ -854,7 +858,7 @@ cards:
   status: waiting_operator
   tier: 1
   created: "2026-11-07 10:40"
-  updated: '2026-11-30 02:01'
+  updated: '2026-12-02 02:05'
   rank: {value: 2, time_criticality: 1, effort: 1}
   origin: "Operator 2026-11-07: 'Athom is gone. Remove it. We keep referencing it. Is it phantom in the room config?'"
   why: "Study A entry.data has mmwave_sensors=['binary_sensor.athom_presence_sensor_d93b20_mmwave_sensor'] (entity gone from the registry; 100% unavailable 7 days). CONF_MMWAVE_SENSORS is the string 'presence_sensors' (const.py:533), and no code reads the literal 'mmwave_sensors' key (only strings.json/en.json labels :483/:498), so it has zero runtime effect, but every config read surfaces it. Only Study A has the key. The options flow cannot clear entry.data keys; reconfigure aborts to options (config_flow.py:1273)."
@@ -862,6 +866,7 @@ cards:
   adjacency: "Swept board for mmwave/legacy-key/config-scrub: NEW. Related: FORM-CONDITIONAL-FIELDS-1 (same forms surface, no overlap)."
   recheck_2026_11_17_overnight: '~02:05 CST: Study A entry.data still carries mmwave_sensors [binary_sensor.athom_presence_sensor_d93b20_mmwave_sensor]. APPROVE stands.'
   recheck_2026_11_25_overnight: "STILL-REAL (ssh ha read of core.config_entries 02:00-02:11 CST): the legacy 'mmwave_sensors' key is still in entry.data for room Study A. APPROVE stands."
+  recheck_2026_12_02_overnight: 'STILL-WAITING (core.config_entries via ssh ha, read-only, 02:0x CST): Study A entry data still carries the legacy mmwave_sensors key. APPROVE stands.'
 - id: DASH-V8-ANI-WEATHER-TRIAL-1
   title: "ura-v8 Now tab: trial Animated Weather Card next to weather_hero"
   soak_exit_2026_11_16: "DONE + RESIDUAL per AUDIT_soak_exit_sweep_2026_11_16.md (ba41b088); residual carded as HOUSE-AVG-SENSORS-1."
@@ -1043,7 +1048,7 @@ cards:
   recheck_2026_11_07_overnight: "Re-check 02:03 CST: switch.ura_nm_panel_channel still off. Ask stands."
   verify_2026_10_28: "Overnight re-check 02:02 CDT: switch.ura_nm_panel_channel still off (since the 10-26 10:06 restart), so the test-leak DO is still open."
   residual_2026_10_21_wake_adjacency: 'Operator 2026-10-21: "are the tablets able to wake from adjacent room occupancy? Just like the notifications are sent to tablets when it concerns adjacent rooms". VERIFIED NO: wake is HomeLab automation wallpanel_fleet_wake (automations.yaml:6596) with a hand-written map, each panel wakes on its own room only, plus two hand-coded extras (Kitchen panel <- breakfast_nook_occupied; Entry panel <- entry Hobeian + foyer_fisheye camera). URA CONF_ADJACENT_ROOMS (const.py:720) is not read. Fold into the "move wallpanel_fleet_* into Halo" follow-up: Halo derives each panel''s wake set from its room + that room''s adjacent_rooms (no hand map), likely dimmer for adjacent. Sleep-after-grace must use the same set.'
-  updated: "2026-11-26 02:05"
+  updated: '2026-12-02 02:05'
   verified_2026_11_23_overnight: "STILL-WAITING: switch.ura_nm_panel_channel off (re-stamped at the 11-22 21:47 boot). Panel test leak not run."
   reverified_2026_10_29_overnight: "Unchanged 02:01 CDT: switch.ura_nm_panel_channel = off (since 10-26 10:06). The test-leak DO is still yours."
   links_added_2026_10_21: "related+DASH-V8-ROOM-STATUS-CHIPS-1,TABLET-FLEET-1: Halo panels and the v8 room chips both surface per-room status; TABLET-FLEET-1 is the older wall-tablet idea Halo largely supersedes."
@@ -1073,6 +1078,7 @@ cards:
   verified_2026_11_16_overnight: "STILL-WAITING (~02:02 CST): switch.ura_nm_panel_channel off since the 11-15 21:46 boot; panel test not run. Ask stands."
   recheck_2026_11_25_overnight: "STILL-WAITING (ha_get_state 02:00-02:11 CST): switch.ura_nm_panel_channel off (last_changed = 11-24 23:28 restart). Panel test not run."
   recheck_2026_11_26_overnight: "STILL-WAITING (core.restore_state 02:04 CST): switch.ura_nm_panel_channel off (last_changed 11-25 05:28Z, the restart). DO stands."
+  recheck_2026_12_02_overnight: 'STILL-WAITING (core.restore_state): switch.ura_nm_panel_channel off (re-stamped 12-01 23:55Z at the v5.108.45 boot). Panel test leak not run.'
 - id: WALLPANEL-TOUCH-WITNESS-1
   measured_2026_11_15_overnight: 'docs/planning/AUDIT_panel_scanner_room_ble_accuracy_2026_11_15.md (ura-prober, recorder read-only, 8 days only: recorder keeps 7; registry-resolved). Truth = room presence radar with exactly one resident home; only Ezinne has enough single-occupant minutes (2421). STUDY B: precision 96% (218/227), recall 38% (218/578) -> MIXED; while her area read Master Bedroom the Study B radar was on 64% of the time (one 134-min episode flipped Study B / Master), so either Bermuda mis-picks Master or the phone sits in the bedroom. FOYER: UNMEASURABLE (10 min; no presence radar, only motion-class Hobeian, URA occupied used). MEDIA ROOM: UNMEASURABLE (1 min). Caveats: guests/pets not excluded; the prober skimmed presence state-of-play §4-9.'
   measured_2026_10_23_overnight: "Measurement run (ura-prober, recorder read-only; panel entities only exist from ~10-19/20, so 3-4 days). TOUCH: about 2 real touches a day per panel (max 4/day; media_room 0), after excluding 50-106 reconnect republishes per panel (rows within 2 min of an app_uptime change). Too sparse to matter as a presence witness: PARK this leg. NOISE: 6-53 samples/h, not 1/min. Only kitchen and entry_way track activity (day median 20-40 dB above night); the other five sit near the -96 dBFS floor: PARK. BLE: all 7 panels (master, study_a, study_b, media_room, up_hallway, kitchen, entry_way=foyer) are Bluetooth-proxy devices with the right area_id in the device registry. Bermuda's stored scanners list shows only the host adapter, and the recorder has NO 'distance_to' sensor for any panel (orchestrator query on states_meta). So the panels are probably NOT used as Bermuda room scanners yet. Not proven: runtime use was not checked. That BLE leg is the only one with value, and it is a config question, not code."
@@ -35808,7 +35814,7 @@ cards:
   shipped_version: v5.108.29
   tier: 2
   created: '2026-11-15 20:10'
-  updated: '2026-12-01 02:10'
+  updated: '2026-12-02 02:05'
   verified_2026_11_23_overnight: "STILL-WAITING: no person_profiles key in any URA config entry data/options (core.config_entries 02:05 CST). DO stands."
   links: {parent: PERSON-PROFILE-PREFERENCES-1}
   origin: {date: '2026-11-15', gist: 'Operator: ship the People screen first. Split for the v5.108.29 deploy; parent keeps D2/D3/D4/D6/D7.'}
@@ -35817,6 +35823,7 @@ cards:
   recheck_2026_11_25_overnight: "LEG 1 MET (ssh ha read of /config/.storage/core.config_entries, 02:00-02:11 CST): the Coordinator Manager entry now has options.person_profiles for 4 people (ezinne, jaya, oji_udezue, ziri; each auto_music/auto_scene false, one bedroom + one bathroom room), entry modified_at 2026-11-24 14:34:08Z (08:34 CST). No-reload check: the HA recorder has zero URA entities going unavailable 14:33:30-14:37Z (the only 23 unavailable rows are Shelly vanity switches and a MacBook media player), so the save did not reload the integration. LEG 2 (a cleared pick clears) not judgeable from one snapshot: every profile still has both room picks."
   recheck_2026_11_26_overnight: "STILL-WAITING on leg 2 (core.config_entries 02:02 CST): CM entry modified_at still 2026-11-24 14:34:08Z; person_profiles unchanged (4 people, each one bedroom + one bathroom pick). No pick has been cleared yet. DO stands."
   recheck_2026_12_01_overnight: 'STILL-WAITING (person_profiles, 02:03 CST): CM entry saved again 2026-11-30T20:50Z (Oji turned arrival music on), but every person still has one bedroom and one bathroom pick; no cleared pick. DO stands.'
+  recheck_2026_12_02_overnight: 'STILL-WAITING (core.config_entries person_profiles, 02:0x CST): all four people still have one bedroom + one bathroom pick; no pick cleared. DO stands.'
 - id: VISION-P3-FIRST-SET-1
   revisit_trigger: "First crossing_vision_shadow row with people_count >= 3 (then check outcome ok vs refused), or the first empty-house anchor evaluation while a sleeper's radar is the only on input."
   soak_exit_2026_11_22_overnight: "Discriminator NOT EVALUABLE in window -> parked with revival trigger (soak-exit rule 3). Leg a: live crossing_vision_today.calls = 0 (sensor.ura_security_coordinator_outside_open_tracks_diagnostic, 02:04 CST) = 0 DB call rows today (ended_at >= 11-22 06:00Z); consistent but not discriminating (no calls yet today). Leg b: no crossing_vision_shadow row with people_count >= 3 since 11-15 (outcomes since 11-20: ok 42, clustered 16, no_frigate_event 5, blank 4, error 1, refused 0). Leg c: no sleeper-only anchor case found to judge (README_v5.108.27:68/:88 say none existed); not measured tonight."
@@ -36959,7 +36966,7 @@ cards:
   status: "waiting_operator"
   tier: 1
   created: '2026-11-22 02:05'
-  updated: '2026-11-30 02:01'
+  updated: '2026-12-02 02:05'
   refinement_status: "refined"
   problem_solution: ["Problem: when someone comes in through Garage A and only the doorbell_lite camera over that door sees them, URA counts it as an entry on a mapped door but can never build the indoor path, because the path map only starts indoor paths from the camera inside the garage. On 11-20 all five entries were seen that way, so the 'no path' alarm fired. Solution: add one line to the indoor path map (a data file on HA, no code, no restart) so a doorbell_lite entry starts a path into the garage camera."]
   origin: {date: '2026-11-22', gist: 'Residual of the overnight soak-exit disposition of VISION-INTERIOR-SHIP1-1.'}
@@ -36972,6 +36979,7 @@ cards:
   next: "APPROVE (recommended A): A) I add one inward edge {from: camera.doorbell_lite, to: camera.garage_a_2, kind: inward} to /config/universal_room_automation/interior_paths.json in an attended session (backup first; the map revalidates live within 30 s, no restart), then check the next doorbell_lite entry writes an interior_path row; or B) leave the map and stop counting doorbell_lite entries toward the alarm (code, Tier 1). VERIFY with A: a person entering at Garage A passes doorbell_lite (outside the lintel) and then camera.garage_a_2 - correct?"
   recheck_2026_11_25_overnight: "STILL-WAITING (ssh ha read of interior_paths.json 02:00-02:11 CST, file mtime 11-13 01:49): camera.doorbell_lite appears only as the 'to' of the two approach edges (rear_ptz, g5_bullet); no inward edge from it. APPROVE stands."
   recheck_2026_11_26_overnight: "STILL-WAITING: /config/universal_room_automation/interior_paths.json mtime still 2026-11-13 01:49, so the doorbell_lite -> garage_a_2 inward edge has not been added. APPROVE stands."
+  recheck_2026_12_02_overnight: 'STILL-WAITING (/config/universal_room_automation/interior_paths.json, read-only): camera.doorbell_lite appears only as the target of two approach edges (rear_ptz, g5_bullet); no inward edge doorbell_lite -> garage_a_2. APPROVE stands.'
 - id: HA-ICLOUD3-PEOPLE-TAB-SWAP-1
   disposed_2026_11_24_overnight: "DONE. Recorder 11-17..11-24: device_tracker.ziri_iphone (iCloud3) left home ahead of or close behind person.ziri every time (11-22 tracker not_home 09:37, person 09:42; 11-23 person 18:57, tracker 19:09, 12 min). No stale-home spell of >= 2 h while person.ziri was away, so the reopen condition never fired. Board hygiene: this card had been appended inside broader_backlog_refs (invisible to the renderer); moved into cards this pass."
   updated: "2026-11-24 02:08"
