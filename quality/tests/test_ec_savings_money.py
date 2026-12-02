@@ -874,11 +874,21 @@ def test_inventory_unknown_soc_defers_seed_and_save():
 @pytest.mark.asyncio
 async def test_arbitrage_cycles_count_distinct_local_days(tmp_path):
     """A1/B3: 3 discharge rows over 2 local days -> cycles 2, rows 3
-    (since + total)."""
+    (since + total).
+
+    xdist parity: the two same-day rows are pinned to LOCAL NOON (in the
+    offset production's day split uses) three days ago. Built from wall-clock
+    ``now - 3d`` they straddled local midnight whenever the run started in
+    the last 5 minutes before it (or under a clock another file left frozen
+    near midnight) and the oracle saw 3 days."""
     now = dt_util.utcnow()
     db = await _real_db(tmp_path)
+    off_s = int(type(db)._local_day_modifier().split()[0])
+    local_noon = (now + timedelta(seconds=off_s)).replace(
+        hour=12, minute=0, second=0, microsecond=0) - timedelta(seconds=off_s)
+    day3 = local_noon - timedelta(days=3)
     try:
-        for ts in (now - timedelta(days=3), now - timedelta(days=3, minutes=-5),
+        for ts in (day3, day3 + timedelta(minutes=5),
                    now - timedelta(minutes=10)):
             await db.save_arbitrage_cycle(
                 timestamp=ts.isoformat(), soc_before=None, soc_after=None,
