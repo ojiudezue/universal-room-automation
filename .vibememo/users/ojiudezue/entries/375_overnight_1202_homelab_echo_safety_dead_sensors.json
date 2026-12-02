@@ -9,10 +9,17 @@
   "title": "Overnight 12-02: HomeLab echoes drew ~56 Unknown-command replies a day; dead safety sensors are never paged; camera latch fix-up",
   "summary": "Built the operator's 11-12 unknown-reply decision plus a HomeLab prefix; measured dead-safety-sensor paging and escalated it; sent the camera restart latch back for a fix-up because its persistence could mute a later HIGH page.",
   "why": "The Kuma prefix fix (v5.108.45) stopped Kuma echoes, but HomeLab's own iMessage alerts use '🏠 HomeLab', which the prefix list did not match, so each still drew an 'Unknown command' reply (56 on 12-01). Rather than add one prefix per new agent forever, the build also ships the guard the operator already decided on 11-12: no reply to multi-line or >80-char unknowns (a real command is one short line), logged as unknown_suppressed. The friendly reply names 'help' instead of 'diag' because help lists the diag menu only when diag is on, so the text is never wrong. On the camera hold-page latch, both reviews said SHIP, but their MEDIUMs showed a persisted latch for a deleted/renamed room, or a twin owner that loads first, can mark a fresh outage's HIGH as already sent; muting a HIGH is worse than the missing all-clear the card fixes, so it went to fix-up with the invariant 'a persisted latch may delay or drop a LOW but never suppress a HIGH'. Safety: took the default (gas stays filed as smoke) and measured: nothing in URA pages on a dead life-safety input; boot transients clear in <=120 s, while real outages ran 7.6 h (gas + four leak pucks together on 12-01) to ~44 days (laundry puck). Paging is safety logic, so it went to the operator rather than being built.",
-  "implications": "Three builds sit in review for the next attended deploy, none deployed. Safety dead-sensor paging awaits APPROVE (N = 1 h smoke/gas/CO, 6 h leak, one page per cause per day) plus three config/battery fixes. HA MCP was unreachable, so no HA log reads tonight (not an all-clear).",
+  "implications": "Three builds sit in review for the next attended deploy, none deployed. Safety dead-sensor paging awaits APPROVE (N = 1 h smoke/gas/CO, 6 h leak, one page per cause per day) plus three config/battery fixes. HA MCP was unreachable, so no HA log reads tonight (not an all-clear). Outcome: the camera fix needed a second round. A restart while a declined LOW was still owed restored the latch as a live outage and muted the next HIGH. The fix keeps the latch out of the store once the camera is seen live, so the owed LOW lives only in memory. The Presence Diagnostics attributes are kept out of the recorder in code, so no operator exclude step is needed. All three branches merged together pass the full suite with 0 new failures.",
   "revisit_trigger": "After the NM deploy: notification_inbound shows no HomeLab rows and unknown_suppressed rows get no outbound reply. Safety: approval, or another multi-hour group outage of the Zigbee leak pucks.",
   "refs": {
-    "cards": ["NM-INBOUND-IGNORE-AGENT-PREFIX-1", "CAMERA-STREAM-RECOVERY-LOW-MISSING-1", "SAFETY-SENSOR-FLEET-HEALTH-1", "PRESENCE-DIAG-SENSOR-FROZEN-1"],
-    "docs": ["docs/planning/AUDIT_safety_sensor_unavailable_paging_2026_12_02.md"]
+    "cards": [
+      "NM-INBOUND-IGNORE-AGENT-PREFIX-1",
+      "CAMERA-STREAM-RECOVERY-LOW-MISSING-1",
+      "SAFETY-SENSOR-FLEET-HEALTH-1",
+      "PRESENCE-DIAG-SENSOR-FROZEN-1"
+    ],
+    "docs": [
+      "docs/planning/AUDIT_safety_sensor_unavailable_paging_2026_12_02.md"
+    ]
   }
 }
