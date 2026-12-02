@@ -378,9 +378,8 @@ def test_boot_low_before_nm_ready_keeps_latch_and_retries(rig):
     room.boot()
     t = T0 + timedelta(hours=5)
     room.tick(t, "streaming")
-    assert rig.files[STORE_KEY]["rooms"][ENTRY_ID] == {
-        "dev_panel": [PANEL_CAM, PANEL_CAM],
-    }
+    # Seen live: the latch leaves the store (D-HIGH-1); the retry is RAM only.
+    assert rig.files[STORE_KEY]["rooms"] == {}
     assert _stuck_signal_nm.stuck_signal_notified(
         csh.NM_KIND_HOLD_RELEASED, (PANEL_CAM,),
     )
@@ -414,7 +413,7 @@ def test_nm_dropped_low_is_retried(rig):
     t = T0 + timedelta(hours=5)
     room.tick(t, "streaming")
     assert nm.sent == []
-    assert rig.files[STORE_KEY]["rooms"][ENTRY_ID]
+    assert rig.files[STORE_KEY]["rooms"] == {}  # owed LOW is RAM only
     nm.drop = False
     room.tick(t + timedelta(seconds=30), "streaming")
     assert _sev(nm) == ["LOW"]
@@ -502,3 +501,41 @@ def test_two_rooms_one_camera_one_prunes_single_low(rig):
     _tick_both(a, b, t + timedelta(seconds=30), "streaming")
     _tick_both(a, b, t + timedelta(seconds=60), "streaming")
     assert _sev(nm2) == ["LOW"]
+
+
+def test_owed_low_then_restart_then_fresh_outage_pages_high(rig):
+    """D-HIGH-1 INVARIANT: a LOW owed (camera seen live, NM declined) when HA
+    restarts must not leave a restored latch that mutes the next outage's
+    HIGH. The owed LOW is lost (allowed); the fresh outage pages HIGH."""
+    _page_high(rig)
+    nm = _DroppingNM()
+    room, _ = _restart(disk_nm=nm)
+    t = T0 + timedelta(hours=5)
+    room.tick(t, "streaming")  # LOW declined -> owed, RAM only
+    room.tick(t + timedelta(seconds=30), "streaming")  # retry, declined again
+    assert nm.sent == []
+    room2, nm2 = _restart()  # restart while the LOW is owed
+    t2 = t + timedelta(hours=3)
+    room2.tick(t2, "unavailable")
+    room2.tick(t2 + timedelta(seconds=200), "unavailable")  # past the grace
+    room2.tick(t2 + timedelta(seconds=1000), "unavailable")  # past the hold cap
+    room2.tick(t2 + timedelta(seconds=1030), "unavailable")
+    assert _sev(nm2) == ["HIGH"]
+
+
+def test_owed_low_retry_costs_no_store_write_per_tick(rig):
+    """D-MED-1: an owed-LOW retry window of many ticks does not rewrite the
+    Store each tick."""
+    _page_high(rig)
+    nm = _DroppingNM()
+    room, _ = _restart(disk_nm=nm)
+    t = T0 + timedelta(hours=5)
+    room.tick(t, "streaming")  # recovery observed: latch leaves the store
+    saves = rig.saves
+    for i in range(1, 21):
+        room.tick(t + timedelta(seconds=30 * i), "streaming")
+    assert nm.sent == []
+    assert rig.saves == saves
+    nm.drop = False
+    room.tick(t + timedelta(seconds=30 * 21), "streaming")
+    assert _sev(nm) == ["LOW"]  # the retry still delivers

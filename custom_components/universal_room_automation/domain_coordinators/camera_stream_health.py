@@ -409,8 +409,8 @@ class CameraInputStreamHealth:
     def finish_hold_recovery(self, page_key: str, handed_off: bool) -> None:
         """Fix-up A-MEDIUM: the LOW for ``page_key`` was dispatched. If it
         was not handed to NM and is still owed (the notified entry is still
-        set, so no other room sent it), put the latch back (RAM + store) so
-        a later tick retries. Never raises."""
+        set, so no other room sent it), put the latch back in RAM only (never
+        the store; review D-HIGH-1) so a later tick retries. Never raises."""
         try:
             entries = self._hold_recovering.pop(page_key, [])
             if handed_off:
@@ -422,9 +422,13 @@ class CameraInputStreamHealth:
             for key, val in entries:
                 if key in self._hold_paged:
                     continue
+                # RAM only (review D-HIGH-1 / D-MED-1): the camera was seen
+                # live, so its latch left the store at recovery and must not
+                # return. A restart while the LOW is owed loses the LOW
+                # (allowed), but no restored latch can mute a fresh HIGH,
+                # and a retry costs no Store write per tick.
                 self._hold_paged[key] = val
                 self._hold_low_pending.add(key)
-                self._persist_hold(key, val)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("camera hold-page retain failed", exc_info=True)
 
