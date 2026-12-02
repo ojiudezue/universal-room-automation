@@ -49,8 +49,9 @@ Sources: `sensor.ura_energy_coordinator_battery_strategy` attributes read 05:07;
 | SOC at 05:00 ≈ effective target | PASS | 38% at 05:01; reserve released 39 → 10 at 05:01; net −0.09 kW in the 05h (battery carrying the peak) |
 | No new errors | PASS (indirect) | Strategy sensor live, verified reserve writes `status: ok`. Envoy telemetry gap 23:06–23:37 is an Envoy dropout, not URA |
 
-Not yet observable at write-back: whether 38% covers the full 05:00–09:00 window (forecast 9.0 kWh). If the
-battery reaches reserve before 09:00 with mid-peak grid import, raise `Overnight Fill Margin`. Build 2 adds a
+| Fill covers the 05:00–09:00 mid-peak | PASS (added 12-02 17:30) | SOC 38 → 14 by 09:00, net grid ≈ 0 kW the whole window (two ~1.3 kW 10-min blips at 07:10 and 09:00). Ended 4 points above the 10 reserve, so margin 1.2 sized it with little to spare |
+
+If a colder morning hits reserve before 09:00 with mid-peak grid import, raise `Overnight Fill Margin`. Build 2 adds a
 code trip-wire for nights R2 cannot size.
 
 ## Not in this release (arc remainder)
