@@ -522,8 +522,11 @@ async def test_path_task_tracked_until_done(rig):
     tracker, dt_util = await _path_rig(rig)
     rec = rig.producer._emit_unnamed("path", {"source_ref": "k", "door": "d", "ts": 0.0,
                                               "n": None, "n_source": None, "hops": ()})
+    # xdist parity: under load the rig's own setup task can still sit in the
+    # set (finished, done-callback not yet run); count only the row task.
+    prior = set(rig.producer._interior_tasks)
     rig.producer._log_path_row(rec)
-    assert len(rig.producer._interior_tasks) == 1
+    assert len(rig.producer._interior_tasks - prior) == 1
     await rig.hass.async_block_till_done()
     assert rig.producer._interior_tasks == set()
     assert rig.db.rows[-1]["dedup_source_ref"] is True
