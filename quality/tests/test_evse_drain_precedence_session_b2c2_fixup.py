@@ -299,14 +299,20 @@ def _frozen_dt_now(anchor: datetime):
     _parent_dt = getattr(_sys.modules.get("homeassistant.util"), "dt", None)
     if _parent_dt is not None and _parent_dt is not _targets[0]:
         _targets.append(_parent_dt)
-    _saved = [(m, m.now) for m in _targets]
+    # xdist parity: a sibling may leave a partial dt stub with no ``now``
+    # resident; freeze it anyway and delete the attribute again on exit.
+    _absent = object()
+    _saved = [(m, getattr(m, "now", _absent)) for m in _targets]
     for _m in _targets:
         _m.now = lambda: anchor
     try:
         yield
     finally:
         for _m, _now in _saved:
-            _m.now = _now
+            if _now is _absent:
+                delattr(_m, "now")
+            else:
+                _m.now = _now
 
 
 def test_transition_entry_pauses_actual_configured_evse_id():

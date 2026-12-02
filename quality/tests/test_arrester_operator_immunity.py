@@ -193,6 +193,22 @@ class _FakeClock:
         self.t = self.t + timedelta(seconds=seconds)
 
 
+@pytest.fixture(autouse=True)
+def _no_foreign_borrow_rows(monkeypatch):
+    """xdist parity (TEST-SUITE-PARALLEL-1 residual): the arrester's gate (e)
+    reads the module-global borrow registry ``hvac_excursion._rows``. A
+    sibling file that opened a borrow on ``zone_a`` and never closed it made
+    ``_handle_climate_change`` book ``borrow_active`` instead of scheduling
+    the grace timer (6 victims, depending on what ran earlier on the same
+    worker). Give each test an empty registry on every reachable copy."""
+    _name = "custom_components.universal_room_automation.domain_coordinators"
+    copies = [sys.modules.get(f"{_name}.hvac_excursion"),
+              getattr(sys.modules.get(_name), "hvac_excursion", None)]
+    for mod in {id(m): m for m in copies if m is not None}.values():
+        if isinstance(getattr(mod, "_rows", None), dict):
+            monkeypatch.setattr(mod, "_rows", {})
+
+
 @pytest.fixture
 def fake_clock(monkeypatch):
     clock = _FakeClock(datetime(2026, 8, 6, 14, 0, 0))

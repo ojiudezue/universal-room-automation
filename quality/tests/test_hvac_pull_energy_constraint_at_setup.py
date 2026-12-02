@@ -160,6 +160,13 @@ async def test_pull_seeds_hvac_from_energy_coordinator():
     assert coord._energy_constraint_mode == "coast"
     assert coord._energy_offset == -2.5
 
+    # xdist parity: when the real HA event helpers are resident (order
+    # dependent), async_setup arms a real 300 s call_later (S10 CPR backstop)
+    # that phcc's lingering-timer check fails on. Tear down like production.
+    try:
+        await coord.async_teardown()
+    except Exception:  # noqa: BLE001 - fake hass; only the timer cancel matters
+        coord._cancel_cpr_resolution_backstop("teardown")
     for task in hass._stub_tasks:
         if not task.done():
             task.cancel()
@@ -183,6 +190,13 @@ async def test_pull_missing_energy_coordinator_is_safe_noop():
         pass
     assert coord._energy_constraint is None
 
+    # xdist parity: when the real HA event helpers are resident (order
+    # dependent), async_setup arms a real 300 s call_later (S10 CPR backstop)
+    # that phcc's lingering-timer check fails on. Tear down like production.
+    try:
+        await coord.async_teardown()
+    except Exception:  # noqa: BLE001 - fake hass; only the timer cancel matters
+        coord._cancel_cpr_resolution_backstop("teardown")
     for task in hass._stub_tasks:
         if not task.done():
             task.cancel()
@@ -210,6 +224,13 @@ async def test_pull_helper_exception_does_not_crash_setup():
         pass
     assert coord._energy_constraint is None
 
+    # xdist parity: when the real HA event helpers are resident (order
+    # dependent), async_setup arms a real 300 s call_later (S10 CPR backstop)
+    # that phcc's lingering-timer check fails on. Tear down like production.
+    try:
+        await coord.async_teardown()
+    except Exception:  # noqa: BLE001 - fake hass; only the timer cancel matters
+        coord._cancel_cpr_resolution_backstop("teardown")
     for task in hass._stub_tasks:
         if not task.done():
             task.cancel()
