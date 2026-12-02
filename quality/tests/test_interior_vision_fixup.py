@@ -490,8 +490,11 @@ async def test_teardown_lifecycle(rig):
     rec = rig.producer._emit_unnamed("path", {"source_ref": "t", "door": "d", "ts": 0.0,
                                               "n": None, "n_source": None, "hops": ()})
     try:
+        # xdist parity: the earlier interior_tick() can leave its own task
+        # still pending under load; pick out the one _log_path_row adds.
+        prior = set(rig.producer._interior_tasks)
         rig.producer._log_path_row(rec)
-        (task,) = list(rig.producer._interior_tasks)
+        (task,) = list(rig.producer._interior_tasks - prior)
         rig.producer._open_paths["x"] = {}
         rig.producer.async_teardown()
         await asyncio.sleep(0)
