@@ -22732,6 +22732,7 @@ cards:
   created: "2026-12-01 06:10"
   updated: "2026-12-01 18:10"
   arc: "docs/planning/ARC_ec_energy_strategy_revision.md"
+  operator_2026_12_01_b0: "Approved — unattended B0 DTG test 12-02 ~13:00, 30 min, Enphase limit 60, abort SOC<62; script .claude/scratch/b0_dtg_test.py"
   operator_2026_12_01_arc: "make this a legitimate arc and drive to finish it asap. Not dribble. And put in a drift check every 3 turns to accomplish it. And don't spawn frivolous cards that could be folded in"
   build1_shipped_2026_12_01: "v5.108.45 R1+R2 deployed; status kept in_progress because the arc (B0, Build 2 R3b, docs, trip-wire, RTE) is open. Live validation due 12-02 05:00."
   folded_rte_remeasure: "DEDUPE_2026-12-01 from EC-ARBITRAGE-RTE-REMEASURE-1: re-measure RTE (code 0.90 vs Envoy lifetime 6.49/8.04 MWh ~0.81, energy_const.py:315); every arbitrage decision divides by RTE. Ships with Build 2."
@@ -22740,7 +22741,8 @@ cards:
   why: "Drained energy displaced 4.35c grid then was re-bought at 4.35c plus ~10% round-trip loss. The drain should stop (hold SOC) when a pre-peak buffer charge is certain, i.e. post-evening-peak SOC left above what the next window needs."
   links: {"related": ["EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1"], "plan": "docs/planning/PLANNING_ec_energy_strategy_revision.md"}
   approved_2026_12_01: "Operator approved Tier 3 plan after REV 2 (both plan reviews fixed). Decisions: D-1 winter R2 pre-dawn only; D-2 export floor 20; D-3 no seasonal reserve; D-4 HVAC preheat gate min(50, target-5); D-5 keep RTE 0.90. Added: R3b live-load export stop + margin re-sim (peak import 38->125 kWh/summer in hourly replay)."
-  next: "DO (operator): name a sunny afternoon for the 30-min B0 export test -> then Build 2 (R3b + docs + trip-wire + RTE). Me: validate Build 1 at 12-02 05:00."
+  next: "Me: validate Build 1 at 12-02 05:07; run B0 at 12-02 12:57; then Build 2 (R3b + docs + trip-wire + RTE)."
+  due: "2026-12-02 05:07"
 - id: EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1
   arc_cut_v5_108_45: "NOT cut - Build 2 of the same arc, next after the B0 export test"
   title: "R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test)"
