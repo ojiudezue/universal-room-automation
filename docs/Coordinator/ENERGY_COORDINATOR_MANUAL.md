@@ -50,9 +50,36 @@ MID_PEAK moderate / PEAK expensive (4–8pm). The EC's default posture:
 - **Mid-peak (summer):** freeze battery at whatever SOC it's at when
   the boundary hits — this locks in solar gains earned during off-peak
   so they survive to peak. (Confirmed operator understanding 2026-07-16.)
-- **Peak:** discharge the battery to cover home load (and if solar
-  covers home, export battery credits to the grid — export is priced at
-  the same $/kWh as import, so peak export is the highest-value use).
+- **Peak:** discharge the battery to cover home load. Only SOLAR surplus
+  exports at peak. The peak branch lowers the reserve in self_consumption,
+  which covers house load and nothing more, so URA does **not** export
+  battery energy to the grid today. Enphase exposes a cloud
+  Discharge-To-Grid schedule
+  (`switch.battery_wall_iq_battery_hacs_discharge_to_grid_schedule`) that
+  URA does not yet use; summer-peak battery export (R3b) is planned in
+  `docs/planning/PLANNING_ec_energy_strategy_revision.md` and gated on a
+  supervised export test (B0). (Corrected 2026-12-01: this line used to
+  say peak exports battery credits.)
+- **Overnight (R1 + R2, shipped v5.108.45):**
+  - **R1 "Keep Charge for Planned Refill"** (switch, default ON): while a grid
+    refill is scheduled before the next high-rate window, off-peak does
+    not drain energy the refill would replace. The floor is
+    `min(SOC at latch, target)`, latched once per night.
+  - **R2 "Size Overnight Grid Fill"** (switch, default ON; margin Number
+    `buffer_need_margin` 1.2): for the **winter pre-dawn** window only
+    (05-09), the grid fill target is `reserve + margin × forecast window
+    net load / (√η × capacity)`, clamped to [drain floor, operator cap].
+    Every other window keeps the operator cap (`peak_buffer_target`). The
+    forecast is the 14-day same-window mean of true net load; missing,
+    stale or < 3 days → the cap (fail closed). Status attrs:
+    `effective_peak_buffer_target`, `peak_buffer_target_operator`,
+    `window_forecast_source`, `buffer_need_pct`,
+    `buffer_need_sized_evaluations_tonight`, `buffer_need_last_night`.
+  - **R2 trip-wire:** if the forecast is still unavailable
+    (`forecast_missing` / `forecast_insufficient_history` /
+    `forecast_stale`) at the last evaluation before a winter pre-dawn
+    window starts, with the R2 switch ON, ONE low-severity NM notice
+    "Overnight grid fill not sized" is sent for that night.
 
 ### 2.2 Solar day classification (drives everything else)
 
@@ -527,7 +554,9 @@ unchanged while `CONF_R1_ESTIMATOR_SHADOW_ONLY=True`).
   consumption(ACTIVE arm, D8 temp) − Solcast tomorrow + bias, bias = mean of the newest
   `FORECAST_NET_BIAS_DAYS` (14) energy_daily (import − export) − (consumption − solar). No fallback
   (`missing_input`). `sensor.*_predicted_energy_tomorrow` reads it (`aggregation.py:2498`);
-  `NET_TOMORROW_MODEL = "historical"` (`energy_const.py:247`) = D3b (local-weekday history).
+  `NET_TOMORROW_MODEL = "v1_solcast"` (`energy_const.py:247`) = Option A, the consumption-minus-Solcast
+  model above (D0 gate passed 2026-11-02, net MAE 35.84 vs 41.62); `"historical"` selects D3b
+  (local-weekday history). (Corrected 2026-12-01: this line used to say `"historical"`.)
 - **D4:** cost = Σ_p share_p · net · rate_p(t_p) (`price_net_kwh`, `energy_forecast_tomorrow.py:195`):
   shares from the last `FORECAST_PERIOD_MIX_DAYS` (14) whole local days of energy_history
   (kW × dt_h, bucketed by local time + `_period_at`), t_p = first hour-midpoint of period p on the
@@ -778,6 +807,8 @@ Tuning one does not move the other.
 | v5.103.98 | Saved today accrues at mid-peak/peak discharge against a B2 cost inventory; cost/hr on the effective rate; forecasted import = max(consumption − production, 0). See §4.3. |
 | v5.103.x (Build 2, pending ship) | Signed arbitrage savings (losses book negative); tomorrow forecast Option A (local date, Solcast, bias), date-keyed forecast temp, per-period pricing on live TOU rates, per-arm prediction log; v2 refit failed its gate (v1 stays), hvac_zone arm logged. See §4.3. |
 | (unreleased — EC daylight horizon + poor-night floor) | Rung projections extrapolate the observed rate only in daylight (no night rung-1 EV pause/resume loop, 10-01 incident). Arbitrage WAIT holds the poor/very_poor drain floor (park only, no grid charge); drain sliders = `reserve_soc` restore the old WAIT. Plan: `PLANNING_ec_daylight_horizon_and_poor_night_floor.md`. |
+| v5.108.45 | EC strategy revision build 1: R1 "Keep Charge for Planned Refill" (no off-peak drain of energy a grid refill replaces, per-night latch) and R2 "Size Overnight Grid Fill" (winter pre-dawn need-sized fill, fail closed to the cap) behind one effective-buffer-target seam; HVAC pre-heat gate tracks the effective target. See §2.1. |
+| (build 2 part A, unreleased) | R2 zero-fire trip-wire (one NM per winter night the fill could not be sized) + fire-check attrs `buffer_need_sized_evaluations_tonight` / `buffer_need_last_night`; manual §2.1 corrected (no battery export today) and `NET_TOMORROW_MODEL` line corrected. |
 
 ## Charge-onset & the turn-on surface (v3 funnel — SHIP DORMANT)
 

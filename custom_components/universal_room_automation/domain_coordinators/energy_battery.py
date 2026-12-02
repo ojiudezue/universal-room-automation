@@ -330,6 +330,14 @@ ARB_LADDER_DEFAULT_BATTERY_KWH = _BATTERY_TOTAL_CAPACITY_KWH_FALLBACK
 
 _LOGGER = logging.getLogger(__name__)
 
+# R2 zero-fire trip-wire (build 2 part A): `window_forecast_source` values
+# that mean "the buffer-need forecast was unavailable". A classification
+# set, not a tunable (rung 1). `forecast_other_window` is NOT included: the
+# brief names exactly these three.
+BUFFER_NEED_TRIPWIRE_SOURCES: frozenset[str] = frozenset({
+    "forecast_missing", "forecast_insufficient_history", "forecast_stale",
+})
+
 
 def _coerce_int_or_default(value: Any, default: int) -> int:
     """int(value) with a default fallback on malformed (non-numeric) input.
@@ -802,6 +810,12 @@ class BatteryStrategy:
         # D-LOW-4 dead-band: (window boundary, held need) for the current
         # target window.
         self._buffer_need_held: tuple[Any, int] | None = None
+        # R2 fire check / zero-fire trip-wire (`_tally_buffer_need_night`):
+        # the open night's tally, the last closed night's summary (status
+        # attrs) and the queue EnergyCoordinator drains into NM.
+        self._r2_night: dict[str, Any] | None = None
+        self._r2_last_night: dict[str, Any] | None = None
+        self._r2_tripwire_pending: list[dict[str, Any]] = []
 
         # dp-drain-target-value-stamp — cross-tick VALUE STAMP consumed by
         # EnergyCoordinator DP tick. Stamped only inside determine_mode's
@@ -5587,7 +5601,61 @@ class BatteryStrategy:
         self._tick_effective_buffer_target = eff
         self._buffer_need_source = source
         self._buffer_need_value = need
+        self._tally_buffer_need_night(now, tou_period, source)
         return eff
+
+    def _tally_buffer_need_night(
+        self, now: datetime, tou_period: str, source: str,
+    ) -> None:
+        """R2 fire check + zero-fire trip-wire (build 2 part A; plan F6).
+
+        Tallies each decision-path evaluation against the winter pre-dawn
+        window R2 would size (keyed by the window START). At the first
+        evaluation at/after that start the night closes: a summary goes to
+        ``_r2_last_night`` (status attrs), and if the LAST evaluation before
+        the start had an unavailable forecast (`BUFFER_NEED_TRIPWIRE_SOURCES`)
+        while the "Size Overnight Grid Fill" switch is ON, ONE summary is
+        queued on ``_r2_tripwire_pending`` for EnergyCoordinator to drain
+        into an NM notice (`_buffer_need_tripwire_tick`). A queue, not a
+        per-tick stamp, so a re-run of determine_mode cannot erase it.
+        One close per window start → at most one notice per night. Restart
+        mid-night: the tally restarts (no notice for the pre-restart part);
+        restart after the start: nothing to close. Never raises.
+        """
+        try:
+            night = self._r2_night
+            if night is not None and now >= night["start"]:
+                alert = (
+                    night["last_source"] in BUFFER_NEED_TRIPWIRE_SOURCES
+                    and self._buffer_need_enabled
+                )
+                summary = {
+                    "window_start": night["start"].isoformat(),
+                    "sized_evaluations": night["sized"],
+                    "unavailable_evaluations": night["unavailable"],
+                    "last_source": night["last_source"],
+                    "alerted": alert,
+                }
+                self._r2_last_night = summary
+                if alert:
+                    self._r2_tripwire_pending.append(summary)
+                    del self._r2_tripwire_pending[:-8]
+                night = self._r2_night = None
+            win = self.buffer_need_window(now, tou_period)
+            if win is None:
+                return
+            if night is None or night["start"] != win[0]:
+                night = self._r2_night = {
+                    "start": win[0], "sized": 0, "unavailable": 0,
+                    "last_source": None,
+                }
+            if source == "need":
+                night["sized"] += 1
+            elif source in BUFFER_NEED_TRIPWIRE_SOURCES:
+                night["unavailable"] += 1
+            night["last_source"] = source
+        except Exception:  # noqa: BLE001 — diagnostics never break a decision
+            _LOGGER.debug("buffer-need night tally failed", exc_info=True)
 
     # ── EC strategy revision build 1 — R1 pre-peak preserve (per-night latch)
     def _decide_prepeak_preserve(
@@ -6806,8 +6874,14 @@ class BatteryStrategy:
         """Determine optimal battery mode based on TOU period and conditions.
 
         Uses self_consumption mode exclusively with reserve level as primary control.
-        See ENPHASE_CONTROL_CODICIL.md for rationale — Enphase does not support
-        direct battery-to-grid export; savings mode gives up HA control.
+        In self_consumption the battery covers house load only; URA does not
+        export battery energy to the grid today. Enphase DOES expose a cloud
+        Discharge-To-Grid schedule
+        (`switch.battery_wall_iq_battery_hacs_discharge_to_grid_schedule`),
+        which URA does not yet use (R3b in
+        PLANNING_ec_energy_strategy_revision.md, gated on the B0 supervised
+        test). Savings mode is not used: it replaces URA's algorithm with
+        Enphase's.
 
         Season matters: shoulder/winter have no peak period, so mid-peak IS the
         highest-rate window.  Battery should discharge during mid-peak in those
@@ -8888,6 +8962,12 @@ class BatteryStrategy:
             ),
             "buffer_need_enabled": self._buffer_need_enabled,
             "buffer_need_margin": self._buffer_need_margin,
+            # R2 fire check: evaluations that sized (source == need) for
+            # tonight's pre-dawn window, and last night's closed summary.
+            "buffer_need_sized_evaluations_tonight": (
+                self._r2_night["sized"] if self._r2_night else 0
+            ),
+            "buffer_need_last_night": self._r2_last_night,
             "prepeak_preserve_enabled": self._prepeak_preserve_enabled,
             "prepeak_preserve_floor": (
                 self._r1_latch.get("floor") if self._r1_latch else None

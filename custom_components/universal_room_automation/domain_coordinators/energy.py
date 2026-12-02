@@ -7228,6 +7228,9 @@ class EnergyCoordinator(BaseCoordinator):
             # placement contract (sync, before the first await).
             self._storm_guard_tick()
             self._grid_buy_notify_tick()
+            # EC strategy revision b2a: R2 zero-fire trip-wire (drains the
+            # battery's queue; one NM per night). Same placement contract.
+            self._buffer_need_tripwire_tick()
 
             # v4.3.0 D4: Arbitrage cycle accounting — fire-and-forget DB write.
             # When arbitrage_active and SOC has risen since the previous cycle,
@@ -10694,6 +10697,47 @@ class EnergyCoordinator(BaseCoordinator):
             ))
         except Exception:  # noqa: BLE001
             _LOGGER.debug("storm guard anomaly failed", exc_info=True)
+
+    def _buffer_need_tripwire_tick(self) -> None:
+        """R2 zero-fire trip-wire (EC strategy revision build 2 part A).
+
+        Drains the battery's ``_r2_tripwire_pending`` queue (filled by
+        `BatteryStrategy._tally_buffer_need_night` when a winter pre-dawn
+        window starts with the buffer-need forecast unavailable while the
+        "Size Overnight Grid Fill" switch is ON). Each entry → ONE NM notice
+        via `_send_nm_alert` (same channel as the storm-guard / grid-buy
+        notices). Deduped by window start, so one notice per night. Never
+        raises."""
+        try:
+            battery = getattr(self, "_battery", None)
+            if battery is None:
+                return
+            pending = list(getattr(battery, "_r2_tripwire_pending", ()) or ())
+            if not pending:
+                return
+            battery._r2_tripwire_pending = []  # noqa: SLF001
+            notified = self.__dict__.setdefault("_r2_tripwire_notified", set())
+            for summary in pending:
+                key = summary.get("window_start")
+                if key in notified:
+                    continue
+                if len(notified) > 64:
+                    notified.clear()
+                notified.add(key)
+                self.hass.async_create_task(self._send_nm_alert(
+                    title="Overnight grid fill not sized",
+                    message=(
+                        "The overnight battery fill could not be sized for "
+                        f"the window starting {key}: the load forecast was "
+                        f"unavailable ({summary.get('last_source')}), so the "
+                        "battery filled to the full buffer target. Sized "
+                        f"evaluations tonight: "
+                        f"{summary.get('sized_evaluations')}."
+                    ),
+                    severity="low",
+                ))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("buffer need trip-wire tick failed", exc_info=True)
 
     def _grid_buy_notify_tick(self) -> None:
         """Observability ("just enough"): ONE NM (severity low) per inclement
