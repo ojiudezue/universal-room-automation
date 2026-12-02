@@ -611,10 +611,29 @@ async def test_arbitrage_cycles_migration_adds_columns(tmp_path):
     assert await db2.initialize()
 
 
+def _local_afternoon_yesterday(db_cls):
+    """15:00 local (in the offset production's day split uses) one day ago.
+
+    xdist parity: anchoring rows on ``dt_util.utcnow()`` let them straddle
+    local midnight when the run started near it, or when a sibling left the
+    collection-time ``dt_util`` clock frozen near midnight; the cycle count
+    (distinct local days) then read one day too many. Rows within -6 h of
+    this anchor all share one local day, and it is inside every 7-day
+    window production measures from its own clock."""
+    off_s = int(db_cls._local_day_modifier().split()[0])
+    real_now = datetime.now(timezone.utc)
+    local = (real_now + timedelta(seconds=off_s)).replace(
+        hour=15, minute=0, second=0, microsecond=0)
+    return local - timedelta(seconds=off_s) - timedelta(days=1)
+
+
 @pytest.mark.asyncio
 async def test_arbitrage_readers_discharge_rows(tmp_path):
     """F4: today/cycle `kwh_discharged`; last_cycle + pace filter."""
-    now = dt_util.utcnow()
+    from custom_components.universal_room_automation.database import (
+        UniversalRoomDatabase,
+    )
+    now = _local_afternoon_yesterday(UniversalRoomDatabase)
     legacy_ts = (now - timedelta(hours=2)).isoformat()
     db = await _real_db(
         tmp_path, _LEGACY_DDL,
@@ -881,12 +900,9 @@ async def test_arbitrage_cycles_count_distinct_local_days(tmp_path):
     ``now - 3d`` they straddled local midnight whenever the run started in
     the last 5 minutes before it (or under a clock another file left frozen
     near midnight) and the oracle saw 3 days."""
-    now = dt_util.utcnow()
+    now = datetime.now(timezone.utc)
     db = await _real_db(tmp_path)
-    off_s = int(type(db)._local_day_modifier().split()[0])
-    local_noon = (now + timedelta(seconds=off_s)).replace(
-        hour=12, minute=0, second=0, microsecond=0) - timedelta(seconds=off_s)
-    day3 = local_noon - timedelta(days=3)
+    day3 = _local_afternoon_yesterday(type(db)) - timedelta(days=2)
     try:
         for ts in (day3, day3 + timedelta(minutes=5),
                    now - timedelta(minutes=10)):

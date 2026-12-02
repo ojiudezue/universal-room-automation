@@ -453,6 +453,16 @@ class _FakeATP:
         return _cancel
 
 
+
+def _restore_now(mod, saved):
+    """Put ``mod.now`` back; ``None`` = it was absent (a sibling's partial
+    dt stub with no ``now``, seen under xdist), so delete what we set."""
+    if saved is None:
+        if "now" in vars(mod):
+            delattr(mod, "now")
+    else:
+        mod.now = saved
+
 def test_must_start_by_timer_armed_on_transitioned_entry():
     """B2b-ii item 2 + mutation (b).
 
@@ -470,7 +480,7 @@ def test_must_start_by_timer_armed_on_transitioned_entry():
     # the duration of the test and restore in the finally.
     import sys as _sys
     _dt_mod = _sys.modules["homeassistant.util.dt"]
-    _orig_now = getattr(_dt_mod, "now")
+    _orig_now = getattr(_dt_mod, "now", None)  # xdist parity: partial stub may lack it
     _pinned = datetime(2026, 7, 17, 2, 0, 0)
     _dt_mod.now = lambda: _pinned
     _d7_extra = []
@@ -478,7 +488,7 @@ def test_must_start_by_timer_armed_on_transitioned_entry():
         # TEST-HARNESS D7 slice 2: also pin the dt production binds at call
         # time (inside the try so the finally always restores).
         from _d7_isolation import other_dt_modules as _d7_other_dt
-        _d7_extra = [(m, m.now) for m in _d7_other_dt()]
+        _d7_extra = [(m, getattr(m, "now", None)) for m in _d7_other_dt()]
         for _m, _ in _d7_extra:
             _m.now = lambda: _pinned
         fire_at = _pinned + timedelta(hours=3)
@@ -494,9 +504,9 @@ def test_must_start_by_timer_armed_on_transitioned_entry():
         assert len(fake.calls) == 2
     finally:
         _extracted_ns["async_track_point_in_time"] = None
-        _dt_mod.now = _orig_now
+        _restore_now(_dt_mod, _orig_now)
         for _m, _f in _d7_extra:
-            _m.now = _f
+            _restore_now(_m, _f)
 
 
 from contextlib import contextmanager as _contextmanager
@@ -549,7 +559,7 @@ def test_must_start_by_arm_skipped_when_fire_at_in_past():
     fake = _FakeATP()
     _extracted_ns["async_track_point_in_time"] = fake
     _dt_mod = _sys.modules["homeassistant.util.dt"]
-    _saved_now = _dt_mod.now
+    _saved_now = getattr(_dt_mod, "now", None)
     # Frozen anchor — a fixed, tz-naive local datetime unrelated to
     # wall clock. `fire_at` is derived from THIS anchor so the guard
     # comparison in `_arm_dp_must_start_by_timer` uses the same clock.
@@ -560,7 +570,7 @@ def test_must_start_by_arm_skipped_when_fire_at_in_past():
         # TEST-HARNESS D7 slice 2: also pin the dt production binds at call
         # time (inside the try so the finally always restores).
         from _d7_isolation import other_dt_modules as _d7_other_dt
-        _d7_extra = [(m, m.now) for m in _d7_other_dt()]
+        _d7_extra = [(m, getattr(m, "now", None)) for m in _d7_other_dt()]
         for _m, _ in _d7_extra:
             _m.now = lambda: _FROZEN
         past = _FROZEN - timedelta(hours=48)
@@ -568,9 +578,9 @@ def test_must_start_by_arm_skipped_when_fire_at_in_past():
         assert len(fake.calls) == 0
         assert coord._dp_must_start_unsub is None
     finally:
-        _dt_mod.now = _saved_now
+        _restore_now(_dt_mod, _saved_now)
         for _m, _f in _d7_extra:
-            _m.now = _f
+            _restore_now(_m, _f)
         _extracted_ns["async_track_point_in_time"] = None
 
 
