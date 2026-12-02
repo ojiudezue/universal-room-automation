@@ -1236,7 +1236,8 @@ def test_first_refresh_reseeds_persisted_hold_page_latch(monkeypatch):
         _stuck_signal_nm,
     )
 
-    persisted = {"rooms": {ROOM: {"dev_panel": [PANEL_CAM, PANEL_CAM]}}}
+    # Keyed by the room's config entry_id (review B-M1), not its name.
+    persisted = {"rooms": {"E1": {"dev_panel": [PANEL_CAM, PANEL_CAM]}}}
 
     class _Store:
         def __init__(self, hass, version, key):
@@ -1254,6 +1255,9 @@ def test_first_refresh_reseeds_persisted_hold_page_latch(monkeypatch):
     _stuck_signal_nm.reset_latches_for_tests()
     try:
         hass, entry, c, subs = _real_coordinator(monkeypatch)
+        hass.config_entries.async_entries = lambda domain=None: [
+            SimpleNamespace(entry_id="E1", data={"entry_type": "room"}),
+        ]
         _run(c.async_config_entry_first_refresh())
         assert c._camera_stream_health._hold_paged == {
             "dev_panel": (PANEL_CAM, PANEL_CAM),

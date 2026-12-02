@@ -3320,7 +3320,10 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                 camera_stream_health as _csh,
             )
             store = await _csh.async_get_hold_paged_store(self.hass)
-            self._camera_stream_health.attach_hold_store(store)
+            # Review B-M1: keyed by the stable config entry_id, not the name.
+            self._camera_stream_health.attach_hold_store(
+                store, self.entry.entry_id,
+            )
         except Exception:  # noqa: BLE001
             _LOGGER.debug(
                 "camera hold-page store attach failed (RAM only)", exc_info=True,
@@ -3342,7 +3345,6 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
             camera_stream_health as _csh,
         )
         from .domain_coordinators._stuck_signal_nm import (  # noqa: PLC0415
-            fire_stuck_signal_recovered,
             stuck_signal_dispatch_ready,
         )
         tracker = self._camera_stream_health
@@ -3380,12 +3382,12 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
             ))
         for _cam in recoveries:
             if self._camera_stream_page_policy(_cam, now) == _csh.POLICY_SUPPRESS:
+                tracker.finish_hold_recovery(_cam, True)  # owner sends the LOW
                 continue  # in the owner's map: the owner sends the LOW
-            self.hass.async_create_task(fire_stuck_signal_recovered(  # noqa: untracked-ok
-                self.hass,
-                kind=CAMERA_STREAM_NM_KIND_HOLD_RELEASED,
-                key=(_cam,),
-                message=f"camera {_cam} streams again; its inputs count again",
+            # Fix-up A-MEDIUM: keeps the latch if NM could not take the LOW.
+            self.hass.async_create_task(_csh.send_hold_recovery_and_mark(  # noqa: untracked-ok
+                self.hass, tracker, _cam,
+                f"camera {_cam} streams again; its inputs count again",
             ))
 
     def camera_input_stream_unavailable_held(self, input_eid: str) -> bool | None:

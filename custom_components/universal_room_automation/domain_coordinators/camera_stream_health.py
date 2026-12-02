@@ -87,20 +87,32 @@ _HOLD_PAGED_DATA_KEY = "camera_hold_paged_store"
 
 
 class HoldPagedStore:
-    """Persisted S2 hold-page latches: room -> {key: (own camera, page
-    key)}. Loaded once per HA run (shared by every room); a missing or
-    corrupt store loads empty. Loading re-arms the stuck-signal notified
-    set for each persisted page key so its LOW can be sent."""
+    """Persisted S2 hold-page latches: room config entry_id -> {key: (own
+    camera, page key)}. Loaded once per HA run (shared by every room); a
+    missing or corrupt store loads empty. Loading re-arms the stuck-signal
+    notified set for each persisted page key so its LOW can be sent.
+
+    Invariant: a persisted latch can delay or drop a LOW, but can never
+    suppress a HIGH page for a fresh outage. So at load, entries whose room
+    key is not a current URA room config entry (deleted room, or a
+    pre-fix-up file keyed by room NAME) are dropped unseeded: a seeded
+    page key with no room left to recover it would read ALREADY_SENT for
+    the camera's next HIGH forever."""
 
     def __init__(self, hass: Any) -> None:
         from homeassistant.helpers.storage import Store  # noqa: PLC0415
 
+        self._hass = hass
         self._store = Store(hass, 1, HOLD_PAGED_STORE_KEY)
         self._rooms: dict[str, dict[str, tuple[str, str]]] = {}
         self._loaded = False
         self._lock: Any = None
 
-    async def async_ensure_loaded(self) -> None:
+    async def async_ensure_loaded(
+        self, valid_rooms: set[str] | None = None,
+    ) -> None:
+        """``valid_rooms``: the current room entry_ids; any other stored
+        room is an orphan, dropped unseeded (None = drop everything)."""
         import asyncio  # noqa: PLC0415
 
         if self._lock is None:
@@ -117,13 +129,37 @@ class HoldPagedStore:
                     exc_info=True,
                 )
                 return
-            self._rooms = _parse_hold_paged(data)
+            parsed = _parse_hold_paged(data)
+            valid = valid_rooms or set()
+            self._rooms = {r: e for r, e in parsed.items() if r in valid}
+            if len(self._rooms) != len(parsed):
+                _LOGGER.info(
+                    "camera hold-page store: dropped %d orphan room(s)",
+                    len(parsed) - len(self._rooms),
+                )
+                self._schedule_save()
             from ._stuck_signal_nm import (  # noqa: PLC0415
                 seed_stuck_signal_notified,
             )
             for entries in self._rooms.values():
                 for _own, page_key in entries.values():
                     seed_stuck_signal_notified(NM_KIND_HOLD_RELEASED, (page_key,))
+            if self._rooms:
+                self._rearm_owner_adoption()
+
+    def _rearm_owner_adoption(self) -> None:
+        """Review B-M2: the twin owner checks already-sent pages once (its
+        adoption sweep). If it ran before this load seeded them, re-arm it
+        so it adopts them on its next tick (a missed adoption mutes that
+        camera's next HIGH). Never raises."""
+        try:
+            owner = (self._hass.data.get(_const.DOMAIN) or {}).get(
+                TWIN_HEALTH_DATA_KEY,
+            )
+            if owner is not None:
+                owner._adoption_sweep_due = True
+        except Exception:  # noqa: BLE001
+            pass
 
     def entries_for(self, room: str) -> dict[str, tuple[str, str]]:
         return dict(self._rooms.get(room) or {})
@@ -195,8 +231,21 @@ async def async_get_hold_paged_store(hass: Any) -> HoldPagedStore:
     if not isinstance(store, HoldPagedStore):
         store = HoldPagedStore(hass)
         bucket[_HOLD_PAGED_DATA_KEY] = store
-    await store.async_ensure_loaded()
+    await store.async_ensure_loaded(_current_room_entry_ids(hass))
     return store
+
+
+def _current_room_entry_ids(hass: Any) -> set[str] | None:
+    """Entry ids of the URA room config entries (None on error: the store
+    then drops everything, which can only lose a LOW)."""
+    try:
+        return {
+            e.entry_id
+            for e in hass.config_entries.async_entries(_const.DOMAIN)
+            if e.data.get(_const.CONF_ENTRY_TYPE) == _const.ENTRY_TYPE_ROOM
+        }
+    except Exception:  # noqa: BLE001
+        return None
 
 
 
@@ -270,7 +319,13 @@ class CameraInputStreamHealth:
         # only on a LIVE reading (a restart re-stamps the outage, so "not in
         # dead_keys" during the grace is not a recovery).
         self._hold_store: Any = None
+        self._hold_store_room: str = room_name
         self._hold_restored: set[str] = set()
+        # Fix-up A-MEDIUM: latches popped for a LOW whose send is in flight
+        # (page key -> [(key, latch)]), and keys whose LOW could not be
+        # handed to NM (latch kept for a retry; a fresh outage drops it).
+        self._hold_recovering: dict[str, list[tuple[str, tuple[str, str]]]] = {}
+        self._hold_low_pending: set[str] = set()
         self._key_state_now: dict[str, str | None] = {}
         self.hold_pages: list[tuple[str, datetime, float]] = []
         self.hold_recoveries: list[str] = []
@@ -296,12 +351,15 @@ class CameraInputStreamHealth:
     # Resolution cache
     # ------------------------------------------------------------------
 
-    def attach_hold_store(self, store: Any) -> None:
-        """Persist this room's S2 hold-page latches in ``store`` and re-seed
+    def attach_hold_store(self, store: Any, room_key: str | None = None) -> None:
+        """Persist this room's S2 hold-page latches in ``store`` under
+        ``room_key`` (the room's config entry_id; review B-M1) and re-seed
         the ones a previous run left (boot). Never raises."""
         try:
             self._hold_store = store
-            for key, val in store.entries_for(self._room_name).items():
+            if room_key:
+                self._hold_store_room = room_key
+            for key, val in store.entries_for(self._hold_store_room).items():
                 if key not in self._hold_paged:
                     self._hold_paged[key] = val
                     self._hold_restored.add(key)
@@ -314,9 +372,9 @@ class CameraInputStreamHealth:
             return
         try:
             if val is None:
-                store.remove(self._room_name, key)
+                store.remove(self._hold_store_room, key)
             else:
-                store.set(self._room_name, key, val[0], val[1])
+                store.set(self._hold_store_room, key, val[0], val[1])
         except Exception:  # noqa: BLE001
             _LOGGER.debug("camera hold-page persist failed", exc_info=True)
 
@@ -347,6 +405,28 @@ class CameraInputStreamHealth:
                 clear_stuck_signal_notified,
             )
             clear_stuck_signal_notified(NM_KIND_HOLD_RELEASED, (val[1],))
+
+    def finish_hold_recovery(self, page_key: str, handed_off: bool) -> None:
+        """Fix-up A-MEDIUM: the LOW for ``page_key`` was dispatched. If it
+        was not handed to NM and is still owed (the notified entry is still
+        set, so no other room sent it), put the latch back (RAM + store) so
+        a later tick retries. Never raises."""
+        try:
+            entries = self._hold_recovering.pop(page_key, [])
+            if handed_off:
+                return
+            from ._stuck_signal_nm import stuck_signal_notified  # noqa: PLC0415
+
+            if not stuck_signal_notified(NM_KIND_HOLD_RELEASED, (page_key,)):
+                return
+            for key, val in entries:
+                if key in self._hold_paged:
+                    continue
+                self._hold_paged[key] = val
+                self._hold_low_pending.add(key)
+                self._persist_hold(key, val)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("camera hold-page retain failed", exc_info=True)
 
     def invalidate(self) -> None:
         """Mark the resolution cache stale (entity registry changed). The
@@ -694,6 +774,18 @@ class CameraInputStreamHealth:
                 self.hold_pages.append((cam, since, cap))
         self._hold_due_keys = frozenset(due)
         for key in sorted(self._hold_paged):
+            if key in self._hold_low_pending and key in dead_keys:
+                # The camera was seen live (its LOW is only waiting on NM)
+                # and is dead again: a fresh outage. Drop the stale latch so
+                # this outage pages its own HIGH (next tick).
+                self._hold_low_pending.discard(key)
+                _cam, page_key = self._hold_paged.pop(key)
+                self._persist_hold(key, None)
+                from ._stuck_signal_nm import (  # noqa: PLC0415
+                    clear_stuck_signal_notified,
+                )
+                clear_stuck_signal_notified(NM_KIND_HOLD_RELEASED, (page_key,))
+                continue
             if key in dead_keys:
                 # Seen dead past the grace this run: ordinary recovery from
                 # here on.
@@ -704,8 +796,11 @@ class CameraInputStreamHealth:
                 if value is None or value in (_UNAVAILABLE, _UNKNOWN):
                     continue  # restored latch: wait for a LIVE reading
                 self._hold_restored.discard(key)
-            _cam, page_key = self._hold_paged.pop(key)
+            self._hold_low_pending.discard(key)
+            val = self._hold_paged.pop(key)
+            page_key = val[1]
             self._persist_hold(key, None)
+            self._hold_recovering.setdefault(page_key, []).append((key, val))
             self.hold_recoveries.append(page_key)
 
     # ------------------------------------------------------------------
@@ -1234,6 +1329,26 @@ async def send_page_and_mark(
     except Exception:  # noqa: BLE001
         _LOGGER.debug("camera stream page latch failed", exc_info=True)
     return result
+
+
+async def send_hold_recovery_and_mark(
+    hass: Any, tracker: Any, page_key: str, message: str,
+) -> bool:
+    """Send the S2 hold-page LOW; keep the latch when it could not be
+    handed to NM (NM not up, kill switch off, NM dropped it) so a later
+    tick retries (fix-up A-MEDIUM: a boot tick before NM is up must not
+    clear the persisted latch and lose the LOW)."""
+    from ._stuck_signal_nm import fire_stuck_signal_recovered  # noqa: PLC0415
+
+    try:
+        ok = await fire_stuck_signal_recovered(
+            hass, kind=NM_KIND_HOLD_RELEASED, key=(page_key,),
+            message=message, retain_unsent=True,
+        )
+    except Exception:  # noqa: BLE001
+        ok = False
+    tracker.finish_hold_recovery(page_key, ok is True)
+    return ok is True
 
 
 # ----------------------------------------------------------------------

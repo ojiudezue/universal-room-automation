@@ -129,22 +129,36 @@ class _NM:
         return True
 
 
+ENTRY_ID = "entry_up_hallway"  # the room's config entry_id (store key)
+
+
+def _cfg_entries(*ids):
+    return [SimpleNamespace(entry_id=i, data={"entry_type": "room"}) for i in ids]
+
+
 class _Room:
     """Bare room coordinator: REAL tracker, REAL tick + page + attach methods
     bound from UniversalRoomCoordinator."""
 
-    def __init__(self, nm, registry):
+    def __init__(self, nm, registry, entry_id=ENTRY_ID, live_ids=None):
         self.states: dict = {}
         self.tasks: list = []
         self.hass = make_hass()
         self.hass.states.get = lambda eid: self.states.get(eid)
         self.hass.data = {DOMAIN: {"notification_manager": nm}}
+        if nm is None:
+            self.hass.data[DOMAIN].pop("notification_manager")
         self.hass.async_create_task = lambda coro, *a, **k: (
             self.tasks.append(coro) or MagicMock()
         )
         self.registry = registry
         self.entry = MagicMock()
         self.entry.data = {"room_name": ROOM, CONF_ROOM_NAME: ROOM}
+        self.entry.entry_id = entry_id
+        ids = [entry_id] if live_ids is None else live_ids
+        self.hass.config_entries.async_entries = (
+            lambda domain=None: _cfg_entries(*ids)
+        )
         self.entry.options = {}
         self._exclusion_set = SensorExclusionSet(room_name=ROOM)
         self._camera_stream_health = csh.CameraInputStreamHealth(ROOM)
@@ -200,11 +214,11 @@ def rig(monkeypatch):
     _stuck_signal_nm.reset_latches_for_tests()
 
 
-def _restart(disk_nm=None, registry=None):
+def _restart(disk_nm=None, registry=None, **room_kw):
     """HA restart: process RAM gone (module latch flushed), disk kept."""
     _stuck_signal_nm.reset_latches_for_tests()
     nm = disk_nm or _NM()
-    room = _Room(nm, registry or _registry())
+    room = _Room(nm, registry or _registry(), **room_kw)
     room.boot()
     return room, nm
 
@@ -220,7 +234,7 @@ def _page_high(disk):
     room.tick(T0, "unavailable")
     room.tick(T0 + timedelta(seconds=900), "unavailable")
     assert _sev(nm) == ["HIGH"]
-    assert disk.files[STORE_KEY]["rooms"][ROOM]  # latch persisted
+    assert disk.files[STORE_KEY]["rooms"][ENTRY_ID]  # latch persisted
     return room, nm
 
 
@@ -277,7 +291,7 @@ def test_no_restart_path_unchanged(rig):
 
 
 @pytest.mark.parametrize("payload", [None, "garbage", {"rooms": 7},
-                                     {"rooms": {ROOM: {"dev_panel": ["x"]}}}])
+                                     {"rooms": {ENTRY_ID: {"dev_panel": ["x"]}}}])
 def test_corrupt_or_empty_store_starts_empty(rig, payload):
     """(c) missing / malformed store: no crash, nothing seeded (no LOW on a
     live camera), and the normal page path still works."""
@@ -326,3 +340,165 @@ def test_restored_latch_for_unwatched_camera_is_dropped(rig):
     assert not _stuck_signal_nm.stuck_signal_notified(
         csh.NM_KIND_HOLD_RELEASED, (PANEL_CAM,),
     )
+
+
+# ----------------------------------------------------------------------
+# Fix-up (reviews A + B). Invariant: a persisted latch can delay or drop a
+# LOW, but can never suppress a HIGH page for a fresh outage.
+# ----------------------------------------------------------------------
+
+
+def _two_rooms_one_hass(nm, reg_a, reg_b):
+    """Two rooms (entries A, B) in ONE hass, both watching the panel."""
+    a = _Room(nm, reg_a, entry_id="entry_a", live_ids=["entry_a", "entry_b"])
+    b = _Room(nm, reg_b, entry_id="entry_b", live_ids=["entry_a", "entry_b"])
+    b.hass = a.hass
+    b.states = a.states
+    b.tasks = a.tasks
+    return a, b
+
+
+def _tick_both(a, b, now, cam):
+    a.states.update({PANEL: _st("on"), PANEL_CAM: _st(cam), ZV: _st("off")})
+    for r in (a, b):
+        r._exclusion_set.reset_tick()
+        r._apply_camera_stream_health_tick(now, ROOM, [ZV], [PANEL], [])
+    while a.tasks:
+        _run(a.tasks.pop(0))
+
+
+def test_boot_low_before_nm_ready_keeps_latch_and_retries(rig):
+    """A-MEDIUM: the camera is back on the first post-restart tick but NM is
+    not set up yet. The LOW cannot be handed off, so the latch stays (RAM,
+    store, notified set); once NM is up the next tick sends exactly one LOW
+    and clears it."""
+    _page_high(rig)
+    _stuck_signal_nm.reset_latches_for_tests()
+    room = _Room(None, _registry())
+    room.boot()
+    t = T0 + timedelta(hours=5)
+    room.tick(t, "streaming")
+    assert rig.files[STORE_KEY]["rooms"][ENTRY_ID] == {
+        "dev_panel": [PANEL_CAM, PANEL_CAM],
+    }
+    assert _stuck_signal_nm.stuck_signal_notified(
+        csh.NM_KIND_HOLD_RELEASED, (PANEL_CAM,),
+    )
+    nm = _NM()
+    room.hass.data[DOMAIN]["notification_manager"] = nm
+    room.tick(t + timedelta(seconds=30), "streaming")
+    room.tick(t + timedelta(seconds=60), "streaming")
+    assert _sev(nm) == ["LOW"]
+    assert rig.files[STORE_KEY]["rooms"] == {}
+
+
+class _DroppingNM(_NM):
+    """NM up but drops the notification before delivery (boot-settle)."""
+
+    def __init__(self):
+        super().__init__()
+        self.drop = True
+
+    async def async_notify(self, **kw):
+        if self.drop:
+            return False
+        return await super().async_notify(**kw)
+
+
+def test_nm_dropped_low_is_retried(rig):
+    """A-MEDIUM: NM present but returns False (dropped before delivery):
+    the latch is kept and the LOW goes out on a later tick."""
+    _page_high(rig)
+    nm = _DroppingNM()
+    room, _ = _restart(disk_nm=nm)
+    t = T0 + timedelta(hours=5)
+    room.tick(t, "streaming")
+    assert nm.sent == []
+    assert rig.files[STORE_KEY]["rooms"][ENTRY_ID]
+    nm.drop = False
+    room.tick(t + timedelta(seconds=30), "streaming")
+    assert _sev(nm) == ["LOW"]
+    assert rig.files[STORE_KEY]["rooms"] == {}
+
+
+def test_pending_low_then_fresh_outage_still_pages_high(rig):
+    """Invariant: a LOW waiting on NM (camera seen live) must not mute the
+    HIGH of the camera's NEXT outage."""
+    _page_high(rig)
+    nm = _DroppingNM()
+    room, _ = _restart(disk_nm=nm)
+    t = T0 + timedelta(hours=5)
+    room.tick(t, "streaming")  # LOW dropped -> pending
+    room.tick(t + timedelta(seconds=10), "unavailable")  # dead again (NM still drops)
+    room.tick(t + timedelta(seconds=200), "unavailable")  # past the grace
+    nm.drop = False  # NM healthy again
+    room.tick(t + timedelta(seconds=1000), "unavailable")  # past the hold cap
+    room.tick(t + timedelta(seconds=1030), "unavailable")
+    assert _sev(nm) == ["HIGH"]  # the fresh outage pages; stale LOW dropped
+
+
+@pytest.mark.parametrize("stale_key", [ROOM, "entry_deleted"])
+def test_orphan_latch_never_mutes_fresh_high(rig, stale_key):
+    """INVARIANT (B-M1): a persisted latch can delay or drop a LOW, but can
+    never suppress a HIGH page for a fresh outage. A stored latch keyed by
+    the old room NAME (pre-fix-up file) or by a deleted room's entry_id is
+    an orphan: dropped at load (store rewritten), never seeded, so the
+    camera's next outage still pages HIGH."""
+    rig.files[STORE_KEY] = {
+        "rooms": {stale_key: {"dev_panel": [PANEL_CAM, PANEL_CAM]}},
+    }
+    room, nm = _restart()
+    assert not _stuck_signal_nm.stuck_signal_notified(
+        csh.NM_KIND_HOLD_RELEASED, (PANEL_CAM,),
+    )
+    assert rig.files[STORE_KEY]["rooms"] == {}  # orphan pruned on disk
+    t = T0 + timedelta(hours=5)
+    room.tick(t, "unavailable")
+    room.tick(t + timedelta(seconds=900), "unavailable")
+    assert _sev(nm) == ["HIGH"]
+
+
+def test_store_load_rearms_twin_owner_adoption(rig):
+    """B-M2: the owner may have run its one-shot adoption sweep before any
+    room loaded the store. Seeding a persisted page re-arms the sweep, so
+    the owner adopts the already-sent page (else its next HIGH is muted)."""
+    _page_high(rig)
+    _stuck_signal_nm.reset_latches_for_tests()
+    room = _Room(_NM(), _registry())
+    owner = SimpleNamespace(_adoption_sweep_due=False)
+    room.hass.data[DOMAIN][csh.TWIN_HEALTH_DATA_KEY] = owner
+    room.boot()
+    assert owner._adoption_sweep_due is True
+
+
+def test_two_rooms_one_camera_one_prunes_single_low(rig):
+    """A-LOW gap: rooms A and B both latch the panel's page. After a
+    restart B no longer watches it (prunes its latch without clearing the
+    shared notified entry, since A still holds it); A sees it stream and
+    exactly one LOW goes out overall."""
+    nm = _NM()
+    a, b = _two_rooms_one_hass(nm, _registry(), _registry())
+    _run(a._async_attach_camera_hold_store())
+    _run(b._async_attach_camera_hold_store())
+    _tick_both(a, b, T0, "unavailable")
+    _tick_both(a, b, T0 + timedelta(seconds=900), "unavailable")
+    assert _sev(nm) == ["HIGH"]
+    assert set(rig.files[STORE_KEY]["rooms"]) == {"entry_a", "entry_b"}
+    # restart: B's config dropped the panel
+    _stuck_signal_nm.reset_latches_for_tests()
+    nm2 = _NM()
+    a, b = _two_rooms_one_hass(nm2, _registry(), _registry(with_panel=False))
+    _run(a._async_attach_camera_hold_store())
+    _run(b._async_attach_camera_hold_store())
+    t = T0 + timedelta(hours=5)
+    # B prunes first (sorted tick order irrelevant: drive B alone first)
+    b.states.update({PANEL: _st("on"), PANEL_CAM: _st("unavailable"), ZV: _st("off")})
+    b._exclusion_set.reset_tick()
+    b._apply_camera_stream_health_tick(t, ROOM, [ZV], [PANEL], [])
+    assert set(rig.files[STORE_KEY]["rooms"]) == {"entry_a"}
+    assert _stuck_signal_nm.stuck_signal_notified(
+        csh.NM_KIND_HOLD_RELEASED, (PANEL_CAM,),
+    )
+    _tick_both(a, b, t + timedelta(seconds=30), "streaming")
+    _tick_both(a, b, t + timedelta(seconds=60), "streaming")
+    assert _sev(nm2) == ["LOW"]
