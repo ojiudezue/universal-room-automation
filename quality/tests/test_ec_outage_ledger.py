@@ -1641,6 +1641,25 @@ async def test_cycle_body_runs_grid_buy_notify():
 
 
 @pytest.mark.asyncio
+async def test_cycle_body_runs_buffer_need_tripwire():
+    """EC strategy revision b2a: the REAL `_decision_cycle_body` drains the
+    battery's R2 trip-wire queue into ONE NM (call-site anchor)."""
+    db = _FakeDB()
+    hass = _Hass(db)
+    summary = {"window_start": "2026-12-02T05:00:00", "sized_evaluations": 0,
+               "unavailable_evaluations": 12, "last_source": "forecast_missing",
+               "alerted": True}
+    c, b = _stage_b_setup(hass, _r2_tripwire_pending=[dict(summary)])
+    await _stage_b_body(c, hass)
+    assert [n["title"] for n in c._nm] == ["Overnight grid fill not sized"]
+    assert c._nm[0]["severity"] == "low"
+    assert b._r2_tripwire_pending == []
+    b._r2_tripwire_pending = [dict(summary)]   # same night re-queued → deduped
+    await _stage_b_body(c, hass)
+    assert len(c._nm) == 1
+
+
+@pytest.mark.asyncio
 async def test_async_setup_arms_outage_ledger():
     """async_setup arms the outage ledger (D-L2(i) call-site anchor). The
     retired legacy threat-list repair check it used to anchor too was
