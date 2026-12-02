@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-02T17:21:38-06:00_ - _Data commit: `652c68f8f495`_ - _last_reconciled: 2026-12-01_
+_Generated: 2026-12-02T17:25:54-06:00_ - _Data commit: `aa0b7680b8bc`_ - _last_reconciled: 2026-12-01_
 
 
 ## Columns
@@ -697,7 +697,7 @@ _created 2026-12-01 06:10 · updated 2026-12-01 18:10_
 - **Origin:** 2026-12-01 - Operator asked why SOC was held high. Trace 12-01: 23:57-02:34 CST off-peak drain 40->20% at 4.35c, then attain charged 20->91% from grid 02:34-04:34 for the new winter 05-09 mid-peak (energy_const.py:51-65, first winter day...
 - **Why:** Drained energy displaced 4.35c grid then was re-bought at 4.35c plus ~10% round-trip loss. The drain should stop (hold SOC) when a pre-peak buffer charge is certain, i.e. post-evening-peak SOC left above what the next window needs.
 - **Next:** Me: Build 2 (R3b + part A + RTE 0.85) building on feature/ec-strategy-b2; B0 auto-runs 12-03 13:00 -> analyse /home/okosisi/b0_dtg_test_log.json, adjust B0-dependent constants, Tier 3 reviews (A-D + G), operator checkpoint, deploy.
-- **Forensic keys (14):**
+- **Forensic keys (15):**
   - `tier`: 3
   - `arc`: docs/planning/ARC_ec_energy_strategy_revision.md
   - `operator_2026_12_01_b0`: Approved — unattended B0 DTG test 12-02 ~13:00, 30 min, Enphase limit 60, abort SOC<62; script .claude/scratch/b0_dtg_test.py
@@ -708,6 +708,7 @@ _created 2026-12-01 06:10 · updated 2026-12-01 18:10_
   - `approved_2026_12_01`: Operator approved Tier 3 plan after REV 2 (both plan reviews fixed). Decisions: D-1 winter R2 pre-dawn only; D-2 export floor 20; D-3 no seasonal reserve; D-4 HVAC preheat gate min(50, target-5); D-5 keep RTE 0.90. Added: R3b live-load e...
   - `build1_validated_2026_12_02`: PASS live: drain stopped at need floor 39 (not 20) by 00:15, held to 05:00, no grid refill (12-01 bought 20->91), SOC 38 at 05:01, reserve verified 39. Table in README_v5.108.45. Open: does 38% last to 09:00 (margin knob if not).
   - `b0_missed_2026_12_02`: B0 did not run: the session-only 12:57 trigger fired at 17:21 CST, after the approved window; the script's 12-15h preflight refused, so nothing was armed. Needs a new date.
+  - `operator_2026_12_02_b0_rerun`: Yes (to: rerun B0 12-03 ~13:00, 30 min, Enphase limit 60, abort SOC<62)
   - `operator_2026_12_02_go`: Ready to keep going to finish the arc? Got all measurements in place. I believe I have approved
   - `b0_rescheduled_2026_12_02`: Operator's 12-02 Enphase screenshot (SOC up to ~91% around 15:00) was NOT B0: recorder shows the DTG switch off all afternoon; reserve 20->90 at 14:50 CST, ~12 kW grid import 14:50-15:30, the evening-peak pre-charge. B0 now runs on the H...
   - `rte_default_2026_12_02`: Default taken under operator go: ARBITRAGE_RTE 0.90 -> 0.85 in Build 2 (measured 0.855). Reversible; shown at the pre-deploy checkpoint.
