@@ -1,0 +1,19 @@
+{
+  "format_version": "2.1",
+  "entry_id": "376",
+  "author": "ojiudezue",
+  "session_id": "claude_20261202_0507_validate_v5_108_45",
+  "timestamp": "2026-12-02T11:10:00Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.45 energy strategy Build 1 (R1 keep charge for planned refill, R2 need-sized winter pre-dawn fill) validated live on its first night",
+  "summary": "Overnight 12-01->02 the battery stopped draining at the need-sized floor 39% instead of 20%, held there 00:15-05:00 with no grid refill, and entered the 05:00 mid-peak at 38%. The night before it drained to 20% and re-bought 20->91% from the grid.",
+  "why": "12-01 was the first winter TOU day and exposed two compounding wastes: the off-peak drain sent stored energy into 4.35c load, then attain re-bought it at 4.35c plus round-trip loss to a fixed 90% cap the 05-09 window never used (window net load ~9 kWh). The cheapest fix is not to sell what you will buy back (R1) and to buy only what the window needs (R2). We chose a cap-bounded need (never above the operator's peak_buffer_target) so a forecast error can only under-fill toward today's cap behaviour, never over-fill; fewer than 3 days of history, a stale forecast or any error falls back to the cap. R1 never raises a floor, it only stops a drain, so it cannot create a grid buy. Tier 3 because the target threads through every buffer read (AST-linted seam) and a single missed site would silently re-buy to 90.",
+  "implications": "Live evidence (recorder, CST): 22:00 SOC 58 with Envoy reserve 39 (verified cloud write 23:25 commanded 39); drain 58->39 by 00:15 then flat; no SOC rise overnight, so zero grid charge to battery; house load served from grid at ~2.4 kW off-peak; 05:01 reserve released to 10 and the battery took the peak (net -0.09 kW at 05h). The 12-01 pattern (drain to 20 + refill to 91, ~50 kWh battery cycled) did not recur. Not yet observed: whether 39% lasts to 09:00 with 9 kWh forecast window load; that is the sizing question, and the margin knob (1.2) is the tuning lever. Build 2 adds a trip-wire for nights R2 cannot size.",
+  "revisit_trigger": "Any winter morning where the battery hits reserve before 09:00 with grid import in mid-peak (raise Overnight Fill Margin), or buffer_need_sized_evaluations_tonight = 0 on a winter night (trip-wire, Build 2).",
+  "refs": {
+    "cards": ["EC-WINTER-PREPEAK-DRAIN-WASTE-1"],
+    "docs": ["docs/readmes/README_v5.108.45.md", "docs/planning/ARC_ec_energy_strategy_revision.md", "docs/planning/PLANNING_ec_energy_strategy_revision.md"],
+    "release_notes": "See docs/readmes/README_v5.108.45.md"
+  }
+}

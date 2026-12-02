@@ -22756,8 +22756,9 @@ cards:
   why: "Drained energy displaced 4.35c grid then was re-bought at 4.35c plus ~10% round-trip loss. The drain should stop (hold SOC) when a pre-peak buffer charge is certain, i.e. post-evening-peak SOC left above what the next window needs."
   links: {"related": ["EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1"], "plan": "docs/planning/PLANNING_ec_energy_strategy_revision.md"}
   approved_2026_12_01: "Operator approved Tier 3 plan after REV 2 (both plan reviews fixed). Decisions: D-1 winter R2 pre-dawn only; D-2 export floor 20; D-3 no seasonal reserve; D-4 HVAC preheat gate min(50, target-5); D-5 keep RTE 0.90. Added: R3b live-load export stop + margin re-sim (peak import 38->125 kWh/summer in hourly replay)."
-  next: "Me: validate Build 1 at 12-02 05:07; run B0 at 12-02 12:57; then Build 2 (R3b + docs + trip-wire + RTE)."
-  due: "2026-12-02 05:07"
+  build1_validated_2026_12_02: "PASS live: drain stopped at need floor 39 (not 20) by 00:15, held to 05:00, no grid refill (12-01 bought 20->91), SOC 38 at 05:01, reserve verified 39. Table in README_v5.108.45. Open: does 38% last to 09:00 (margin knob if not)."
+  next: "Me: run B0 at 12-02 12:57; then Build 2 (R3b + part A d96506593 + RTE decision)."
+  due: "2026-12-02 12:57"
   overnight_2026_12_02_note: 'Overnight pass 12-02 did not act on this card: Tier-3 arc owned by the attended session, and its due follow-up (Build 1 validation at 05:07) falls after the pass window. due left unchanged.'
 - id: EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1
   arc_cut_v5_108_45: "NOT cut - Build 2 of the same arc, next after the B0 export test"

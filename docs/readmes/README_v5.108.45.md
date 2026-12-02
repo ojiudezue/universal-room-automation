@@ -35,15 +35,23 @@ above cap) → fixed. Records: `docs/reviews/code-review/v_ec_strategy_b1_{A,B,C
 the cap clamp: `test_tick_floor_never_lifts_target_above_cap` RED, restored clean. Full-suite name-diff: one
 new failure (test stub gap in `test_solar_follow_amps`), fixed in `dbe521393`.
 
-## Live validation (prospective)
+## Validated 2026-12-02 (first night, 12-01 22:00 → 12-02 05:07 CST)
 
-- `sensor.ura_energy_coordinator_battery_strategy` attrs present: `peak_buffer_target`,
-  `peak_buffer_target_operator`, `window_forecast_source`.
-- During the 02:00–05:00 off-peak window: `window_forecast_source` = `need` (not `forecast_missing` /
-  `forecast_insufficient_history`), effective target well below the 90 cap.
-- Overnight 2026-12-01→02: no drain while a refill is scheduled; grid charge (if any) stops at the need-sized
-  target, not 91%. Battery SOC at 05:00 ≈ effective target.
-- No new ERROR/Traceback from energy modules after restart; reserve writes per night ≤ previous.
+Sources: `sensor.ura_energy_coordinator_battery_strategy` attributes read 05:07; recorder history of
+`sensor.envoy_482543015950_battery`, `_reserve_battery_level`, `_current_net_power_consumption`.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| New attrs present | PASS | `peak_buffer_target`=90, `peak_buffer_target_operator`=90, `window_forecast_source`, `prepeak_preserve_floor`=39, `window_net_load_forecast_kwh`=9.02, `_days`=14 |
+| Need sized, below cap | PASS | `prepeak_preserve_floor`=39; `last_verified_write_reserve_soc` commanded 39, oracle 39.0, verified 23:25 CST. 39 matches the expected ~38–39. At 05:07 `window_forecast_source`=`cap_window` (inside mid-peak, expected); the 02:00–05:00 attribute value was not recorded, the reserve write of 39 is the proof |
+| Drain stops for planned refill (R1) | PASS | SOC 58 at 22:00 drained to 39 by 00:15, then flat to 05:00. It stopped at the need floor, not the 20 drain target |
+| No over-buy to 91% | PASS | SOC never rose overnight, so no grid charge into the battery (12-01: 20 → 91 from grid 02:34–04:34). Off-peak load came from grid at ~2.4 kW |
+| SOC at 05:00 ≈ effective target | PASS | 38% at 05:01; reserve released 39 → 10 at 05:01; net −0.09 kW in the 05h (battery carrying the peak) |
+| No new errors | PASS (indirect) | Strategy sensor live, verified reserve writes `status: ok`. Envoy telemetry gap 23:06–23:37 is an Envoy dropout, not URA |
+
+Not yet observable at write-back: whether 38% covers the full 05:00–09:00 window (forecast 9.0 kWh). If the
+battery reaches reserve before 09:00 with mid-peak grid import, raise `Overnight Fill Margin`. Build 2 adds a
+code trip-wire for nights R2 cannot size.
 
 ## Not in this release (arc remainder)
 
