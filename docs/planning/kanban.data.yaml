@@ -22706,15 +22706,20 @@ cards:
 - id: NM-INBOUND-IGNORE-AGENT-PREFIX-1
   title: "Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands"
   thread: "nm"
-  status: shipped_organic
+  status: 'in_progress'
   shipped_version: v5.108.44
   tier: 1
   created: "2026-11-30 13:00"
-  updated: "2026-11-30 13:00"
+  updated: '2026-12-02 02:03'
   origin: {"date": "2026-11-30", "gist": "Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-term channel may move to Hermes or Tendril's hub."}
   why: "NM's echo rail only knows NM's own sends, so another agent's message reflected back as inbound reaches the command parser (silence/ack/safe word)."
   links: {"related": ["NM-IMESSAGE-OUTBOUND-DEAD-1"]}
-  next: "fc37a2b3d on fix/nm-ignore-factotum-prefix: Tier-1 review + name-diff, then deploy while awake and live-check by_command.agent_prefix."
+  next: 'Overnight 12-02: builder on fix/overnight-1202-nm-homelab-prefix (worktree), 2 reviews, leave in review; ships at the next attended deploy.'
+  refinement_status: 'refined'
+  residual_2026_12_02_homelab: 'Overnight measurement (URA DB notification_inbound, read-only, 02:1x CST): since the Kuma prefix went live with v5.108.45 (last Kuma row 12-01 18:36Z) the Kuma echoes stopped, but HomeLab agent texts (prefix "🏠 HomeLab:", "🏠 HomeLab ALERT:", "🏠 HomeLab resolved:") still parse as commands: 121 unknown rows since 11-30 21:00Z, ~70 of them HomeLab, each answered with an Unknown command iMessage (56 HomeLab rows on 12-01 alone, 12 more by 04:32Z 12-02). Kuma prefix "🏠 Kuma" does not match "🏠 HomeLab". Of 121 unknown rows: 81 longer than 80 chars, 2 multi-line, 2 our own Perimeter Alert echoes.'
+  operator_decision_2026_11_12: '(carried from NM-BB-CHATGUID-SELFSEND-1 operator_2026_11_12_unknown_reply, verbatim) Operator: stop the loop, and make the reply friendlier and more helpful, saying it did not understand. Shape: no reply to multi-line/long texts or texts matching our own alert/Kuma/HomeLab headers; for a short unrecognised text, a friendly reply listing what it can do. Tier 1, NM inbound path.'
+  gate_2026_12_02_overnight: '(1) Validity STILL-REAL (measured above). (1b) Config-first: NM_INBOUND_IGNORE_PREFIXES is a rung-1 module constant, no live knob. (2) Prior art REUSE NM_INBOUND_IGNORE_PREFIXES + _nm_prefix_norm (notification_manager.py:345, :4549-4560) and the unknown-reply branch (:4875-4895); no new mechanism. (3) Parsimony BUILD: HomeLab prefix kills the live noise; the long/multi-line no-reply guard + friendlier text is what the operator already decided on 11-12, never built. (4) Cost/benefit: ~20 lines + tests, explicit operator decision; NM inbound is regression-prone so 2 framing-disjoint reviews; build to review only, no deploy.'
+  knobs: '[''NM_INBOUND_IGNORE_PREFIXES (rung 1, existing): add HomeLab; kill switch ().'', ''NM_UNKNOWN_REPLY_MAX_LEN (rung 1, new): texts longer than this, or multi-line, get no Unknown-command reply; a real command is one short line. Kill switch 0 = old behaviour.'']'
 - id: EC-WINTER-PREPEAK-DRAIN-WASTE-1
   title: "Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export)"
   thread: "energy"
