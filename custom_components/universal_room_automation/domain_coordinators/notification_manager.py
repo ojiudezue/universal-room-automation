@@ -347,6 +347,22 @@ NM_INBOUND_IGNORE_PREFIXES: tuple[str, ...] = (
     # Uptime Kuma monitor alerts sent over BlueBubbles echo back as inbound
     # and drew "Unknown command" auto-replies (11-30 notification_inbound).
     "\U0001F3E0 Kuma",
+    # The operator's HomeLab agent sends over the same iMessage account;
+    # "HomeLab:", "HomeLab ALERT:" and "HomeLab resolved:" all echo back as
+    # inbound (~56 "Unknown command" replies/day measured 12-02).
+    "\U0001F3E0 HomeLab",
+)
+# NM-INBOUND-IGNORE-AGENT-PREFIX-1 (operator 11-12): a real command is one
+# short line, so an unrecognised inbound that is multi-line or longer than
+# this many chars (after strip) gets no reply; the inbound row is still
+# logged as "unknown_suppressed". Rung 1. Kill switch: 0 (reply to all).
+NM_UNKNOWN_REPLY_MAX_LEN = 80
+# Reply to a short unrecognised text. Flag-independent on purpose: "help"
+# lists the diag menu when NM_DIAG_ENABLED, so this never names a disabled
+# feature. Keep RESPONSE_DICT_TEXT unchanged for its other uses.
+NM_UNKNOWN_REPLY_TEXT = (
+    "Sorry, I didn't understand that. Reply 1=Ack, 2=Status, 3=Silence, "
+    "or 'help' for more."
 )
 
 
@@ -4886,8 +4902,23 @@ class NotificationManager:
             _LOGGER.debug("Ignoring unrecognized inbound '%s' — no alert context", raw_text)
             return ""
 
+        _stripped = raw_text.strip()
+        if NM_UNKNOWN_REPLY_MAX_LEN > 0 and (
+            "\n" in _stripped or len(_stripped) > NM_UNKNOWN_REPLY_MAX_LEN
+        ):
+            # Not a command attempt (another agent's alert, a pasted note):
+            # keep the audit row, send nothing.
+            self._inbound_by_command["unknown_suppressed"] = (
+                self._inbound_by_command.get("unknown_suppressed", 0) + 1
+            )
+            await self._log_and_reply(
+                database, person_id, channel, raw_text,
+                "unknown_suppressed", "", success=False, send=False,
+            )
+            return ""
+
         self._inbound_by_command["unknown"] += 1
-        response = f"Unknown command. {RESPONSE_DICT_TEXT}"
+        response = NM_UNKNOWN_REPLY_TEXT
         await self._log_and_reply(
             database, person_id, channel, raw_text,
             "unknown", response, success=False,
@@ -5154,8 +5185,12 @@ class NotificationManager:
         success: bool,
         *,
         rail2: bool = True,
+        send: bool = True,
     ) -> None:
         """Log inbound to DB, send reply, and update sensors.
+
+        ``send=False``: log + sensor update only, no outbound (suppressed
+        long/multi-line unknowns, NM-INBOUND-IGNORE-AGENT-PREFIX-1).
 
         ``rail2=False`` (diag replies only, NM-INBOUND-HOUSE-QUERIES-1
         HIGH-2): the reply neither checks nor stamps ``_last_reply_at``, so a
@@ -5182,7 +5217,9 @@ class NotificationManager:
         # the command's effect. Security denials are exempt (Review A
         # H-2): a repeat unauthorized attempt must never look like
         # success.
-        if person_id and not rail2:
+        if not send:
+            pass
+        elif person_id and not rail2:
             await self._send_reply(person_id, channel, response)
         elif person_id:
             key = (person_id, channel)

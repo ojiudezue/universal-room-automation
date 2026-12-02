@@ -87,3 +87,116 @@ def test_kuma_prefix_dropped_without_reply():
     assert nm._inbound_by_command.get("agent_prefix") == 1
     nm.hass.services.async_call.assert_not_called()
     nm._test_db.log_inbound.assert_not_called()
+
+
+# --- HomeLab agent prefix + long/multi-line unknown suppression (12-02) ------
+
+FRIENDLY = ("Sorry, I didn't understand that. Reply 1=Ack, 2=Status, 3=Silence, "
+            "or 'help' for more.")
+LONG_LINE = "x" * 81  # one over the 80-char cap (literal, not the constant)
+
+
+@pytest.mark.parametrize("channel", ["imessage", "whatsapp"])
+@pytest.mark.parametrize("text", [
+    "\U0001F3E0 HomeLab: disk 91% on unraid",
+    "\U0001F3E0 HomeLab ALERT: silence",
+    "\U0001F3E0️ HomeLab resolved: ack",
+])
+def test_homelab_prefixed_inbound_is_inert(channel, text):
+    clock = Clock()
+    with fixed_clock(clock):
+        nm = make_nm()
+        nm._notifications_today_count = 1  # context: would otherwise reply
+        before = nm._silence_until
+        ret = run(nm._process_inbound_reply(PERSON, channel, text))
+    assert ret == ""
+    assert nm._silence_until == before
+    nm.hass.services.async_call.assert_not_called()
+    nm.async_acknowledge.assert_not_called()
+    nm._test_db.log_inbound.assert_not_called()
+    assert nm._inbound_by_command.get("agent_prefix") == 1
+
+
+def _unknown(text, ctx=True):
+    clock = Clock()
+    with fixed_clock(clock):
+        nm = make_nm()
+        if ctx:
+            nm._notifications_today_count = 1
+        ret = run(nm._process_inbound_reply(PERSON, "imessage", text))
+    return nm, ret
+
+
+def test_long_single_line_unknown_no_reply_but_logged():
+    nm, ret = _unknown(LONG_LINE)
+    assert ret == ""
+    nm.hass.services.async_call.assert_not_called()
+    logs = nm._test_db.log_inbound.call_args_list
+    assert len(logs) == 1 and logs[0].args[3] == "unknown_suppressed"
+    assert nm._inbound_by_command.get("unknown_suppressed") == 1
+    assert nm._inbound_by_command["unknown"] == 0
+
+
+def test_80_char_unknown_still_replied():
+    nm, ret = _unknown("y" * 80)
+    assert ret == FRIENDLY
+    assert nm.hass.services.async_call.call_count == 1
+
+
+def test_multiline_unknown_no_reply():
+    nm, ret = _unknown("disk warning\nunraid 91%")
+    assert ret == ""
+    nm.hass.services.async_call.assert_not_called()
+    assert nm._inbound_by_command.get("unknown_suppressed") == 1
+
+
+def test_short_unknown_with_context_gets_friendly_reply():
+    nm, ret = _unknown("hello there")
+    assert ret == FRIENDLY
+    (call,) = nm.hass.services.async_call.call_args_list
+    assert FRIENDLY in call.args[2]["message"]
+    assert nm._inbound_by_command["unknown"] == 1
+
+
+def test_short_unknown_without_context_stays_silent():
+    nm, ret = _unknown("hello there", ctx=False)
+    assert ret == ""
+    nm.hass.services.async_call.assert_not_called()
+
+
+def test_kill_switch_zero_replies_to_long_text(monkeypatch):
+    monkeypatch.setattr(nm_mod, "NM_UNKNOWN_REPLY_MAX_LEN", 0)
+    nm, ret = _unknown(LONG_LINE + "\nmore")
+    assert ret == FRIENDLY
+    assert nm.hass.services.async_call.call_count == 1
+
+
+def test_long_describe_command_unaffected():
+    """A >80-char text that IS a command (describe) is routed to its handler,
+    never to the unknown-suppression branch (cap lives only in the final
+    unknown branch)."""
+    text = "describe " + "the upstairs guest bedroom by the long hallway " * 2
+    assert len(text) > 80
+    from unittest.mock import AsyncMock
+    clock = Clock()
+    with fixed_clock(clock):
+        nm = make_nm()
+        nm._notifications_today_count = 1
+        nm._handle_describe_command = AsyncMock()
+        run(nm._process_inbound_reply(PERSON, "imessage", text))
+    nm._handle_describe_command.assert_awaited_once()
+    assert nm._inbound_by_command.get("unknown_suppressed") is None
+    nm._test_db.log_inbound.assert_not_called()
+
+
+def test_friendly_reply_echo_is_dropped():
+    clock = Clock()
+    with fixed_clock(clock):
+        nm = make_nm()
+        nm._notifications_today_count = 1
+        run(nm._process_inbound_reply(PERSON, "imessage", "hello there"))
+        sent = nm.hass.services.async_call.call_args_list[0].args[2]["message"]
+        nm.hass.services.async_call.reset_mock()
+        ret = run(nm._process_inbound_reply(PERSON, "imessage", sent))
+    assert ret == ""
+    nm.hass.services.async_call.assert_not_called()
