@@ -33,12 +33,13 @@ Strategy selection per home (portability) — folded onto the parent as `followo
 
 | Step | Serves | Status |
 |---|---|---|
-| Build 1: R1 + R2 + buffer seam | G1 G3 G4 G5 | shipped v5.108.45 2026-12-01; live validation 12-02 05:00 |
-| B0: supervised 30-min DTG export test | G2 C3 | needs operator to name a sunny afternoon |
+| Build 1: R1 + R2 + buffer seam | G1 G3 G4 G5 | shipped v5.108.45; validated live 12-02 (held 39, no refill, covered 05-09) |
+| B0: supervised 30-min DTG export test | G2 C3 | approved; runs on-host 12-03 13:00 (12-02 window missed) |
 | Build 2: R3b summer peak export | G2 G3 C3 | after B0 |
 | Docs: docstring `energy_battery.py` export claim, manual §2.1, NET_TOMORROW_MODEL line | G5 | with Build 2 |
 | R2 zero-fire trip-wire (forecast-missing → NM) | G5 | with Build 2 |
-| RTE re-measure (0.81 measured vs 0.90 const) | G3 | with Build 2 (folded from EC-ARBITRAGE-RTE-REMEASURE-1) |
+| RTE: measured 0.855 ex-standby; per-home setting (0.85) + monthly measure-and-warn | G3 | in Build 2 (operator 12-02: no follow-ons) |
+| R2 margin 1.2 -> 1.4 (174-day replay) + shortfall trip-wire | G1 G3 | live knob set 12-02; default + trip-wire in Build 2 |
 | Nightly counterfactual scoring | G3 G4 | with Build 2 if cheap, else follow-on on parent |
 
 ## Drift checks
