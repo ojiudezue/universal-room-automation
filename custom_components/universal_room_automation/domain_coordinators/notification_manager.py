@@ -4903,7 +4903,12 @@ class NotificationManager:
             return ""
 
         _stripped = raw_text.strip()
-        if NM_UNKNOWN_REPLY_MAX_LEN > 0 and (
+        # Review A A1: while an alert is live (alerting/repeating) a garbled
+        # multi-line ack still gets the help reply, so the sender can retry.
+        _alert_live = self._alert_state in (
+            AlertState.ALERTING, AlertState.REPEATING,
+        )
+        if NM_UNKNOWN_REPLY_MAX_LEN > 0 and not _alert_live and (
             "\n" in _stripped or len(_stripped) > NM_UNKNOWN_REPLY_MAX_LEN
         ):
             # Not a command attempt (another agent's alert, a pasted note):

@@ -200,3 +200,20 @@ def test_friendly_reply_echo_is_dropped():
         ret = run(nm._process_inbound_reply(PERSON, "imessage", sent))
     assert ret == ""
     nm.hass.services.async_call.assert_not_called()
+
+
+@pytest.mark.parametrize("state", [AlertState.ALERTING, AlertState.REPEATING])
+def test_multiline_unknown_during_live_alert_still_gets_reply(state):
+    """Review A A1: a garbled multi-line ack during a live alert is not
+    silently dropped; the sender gets the help reply so they can retry."""
+    clock = Clock()
+    with fixed_clock(clock):
+        nm = make_nm()
+        nm._alert_state = state
+        nm._active_alert_data = {"severity": "CRITICAL", "hazard_type": "smoke",
+                                 "location": "kitchen", "coordinator_id": "safety"}
+        ret = run(nm._process_inbound_reply(PERSON, "imessage", "ack ok\nthanks"))
+    assert ret != ""
+    assert nm.hass.services.async_call.call_count >= 1
+    assert nm._inbound_by_command.get("unknown_suppressed") is None
+    nm.async_acknowledge.assert_not_called()
