@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-01T17:50:20-06:00_ - _Data commit: `3ccc46c281ff`_ - _last_reconciled: 2026-12-01_
+_Generated: 2026-12-01T19:19:28-06:00_ - _Data commit: `115fd6bf5a23`_ - _last_reconciled: 2026-12-01_
 
 
 ## Columns
@@ -12,14 +12,14 @@ _Generated: 2026-12-01T17:50:20-06:00_ - _Data commit: `3ccc46c281ff`_ - _last_r
 | 📥 Inbox | 1 |
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 15 |
-| 📝 Planned | 26 |
-| 🔨 In progress | 7 |
+| 📝 Planned | 25 |
+| 🔨 In progress | 5 |
 | 🔍 Review | 0 |
 | ⏸️ Waiting on operator | 40 |
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 7 |
 | 🅿️ Parked | 155 |
-| ✅ Done | 515 |
+| ✅ Done | 518 |
 
 ## 📥 Inbox (1)
 _raw capture_
@@ -249,7 +249,7 @@ _updated 2026-10-21 22:05_
   - `verified_capabilities`: Per-room MQTT identity already fleet-safe: clientId wall-tablet-<room>, topics home/wallpanel/<room>/{led,sensors,status}; LWT availability; self-registers via MQTT Discovery (no YAML).
   - `orchestrator_assessment`: HIGHEST VALUE IS THE SENSORS, NOT THE CONTROL SURFACE. Per-room lux is a first-class input URA's lighting logic already consumes; a tablet in every room is a lux+temp+humidity fleet arriving for free. That likely beats the quick-action U...
 
-## 📝 Planned (26)
+## 📝 Planned (25)
 _has plan / acceptance_
 
 ### `DASH-ANOMALY-COVERAGE-BADGE-1` - PWA badge shows anomaly severity only: add coverage (e.g. HVAC 3/5 partial) so blind coordinators are visible without reading attributes — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
@@ -561,16 +561,7 @@ _created 2026-11-29 16:00_
   - `arc_cut_v5_108_42`: Ship 2, Tier 3, planned
   - `tier`: 3
 
-### `SUITE-XDIST-PARITY-3FILES-1` - Three test files fail only under xdist, blocking the name-diff switch to parallel (about 25 min to 6 min) — _#22 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **test-infra** - status: **planned**
-_created 2026-11-29 18:30_
-- **Origin:** 2026-11-29 - Operator: make every suite run faster (options 1-3 wanted). infra/suite-runtime measured xdist -n 6/8 loadfile ~170 s vs 444 s serial; failing sets differ.
-- **Why:** Stable xdist-only failures, pass alone and serial: test_music_following_repair.py::test_mf_sensor_listener_removed_on_unload (5), test_person_awareness_read_api_ship2.py (4), test_person_profile.py reload-suppress (2). Others vary per ru...
-- **Next:** Bisect each with the TEST-SUITE-PARALLEL-1 method, fix the leak, then two consecutive develop xdist runs must match serial; then make suite_namediff default to -n 6 --dist loadfile with a --serial escape.
-- **Forensic keys (1):**
-  - `tier`: 1
-
-### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#23 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#22 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
 _updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -587,7 +578,7 @@ _updated 2026-09-29 01:05_
   - `d0_impact_2026_08_17`: D0 probe impact: the gate ("D1 identity accurate") CANNOT be met via faces — face coverage at egress is ~7% even post-suffix-fix. So the identity-based interior-count reinforcement is not viable on current sensing. IF cycle 3 rescopes to...
   - `coverage_ceiling_2026_08_18`: CORRECTION 2026-08-18 (operator): the ~7% figure is NOT a coverage ceiling and must not be cited as one. It came from PROBE_protect_face_egress.md which measured the WRONG camera (front door madrone_g6_entry). Most family entries are via...
 
-### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#24 · WSJF 1.6 · v7 tc4 u2 /e8_
+### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#23 · WSJF 1.6 · v7 tc4 u2 /e8_
 thread: **platform** - status: **planned** - approval: **needs_operator**
 _updated 2026-10-15 02:14_
 - **Origin:** 2026-08-21 - Operator, on the governed-excursion primitive: "Especially the restartability. I almost want to generalize that. Ura is not universally restart safe." Correct, and this session produced four independent instances without loo...
@@ -607,7 +598,7 @@ _updated 2026-10-15 02:14_
   - `SCOPE_DECISION_NO_CARD_SPRAY_2026_08_21`: The audit recommends CHECKLIST + one narrow primitive, and I agree with that shape — the existing persistence mechanisms are diverse because each is fitted to its data shape, and a shared library would flatten correct choices. The real g...
   - `INSTANCE_2026_09_16_TEARDOWN_ONLY_BASELINES`: MEASURED INSTANCE of this card's general rule, found while confirming residual B on HVAC-ANOMALY-BLIND-1 (see its MEASURED_2026_09_16 for the evidence and the method, including the immutable=1 freshness validation). Filed here as an inst...
 
-### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#25 · WSJF 1.5 · v9 tc8 u2 /e13_
+### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#24 · WSJF 1.5 · v9 tc8 u2 /e13_
 thread: **platform** - status: **planned** - approval: **explicit**
 _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
 - **Next:** Epic, open: the next slice (what poisons test_v47x_weather_manager.py in suite order) is the same production-stub shadowing class carried by TEST-SUITE-ORDER-INDEP-PRODSTUBS-1; drive it there. Keep this card as the parent of the test-ord...
@@ -648,7 +639,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
 
-### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#26 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#25 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **planned** - approval: **unreviewed**
 _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -663,25 +654,10 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (7)
+## 🔨 In progress (5)
 _being built_
 
-### `TEST-INTERIOR-TASK-TRACK-FLAKE-1` - Interior vision task-tracking test flakes under full-suite load — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
-thread: **test-hygiene** - status: **in_progress** - approval: **implied**
-_created 2026-11-21 06:55 · updated 2026-12-01 02:16 · initial_
-- **Problem / Solution:**
-  - Problem: test_interior_vision_fixup.py::test_path_task_tracked_until_done failed once in the 11-21 full suite (expected one tracked task, found two: the finished setup task had not yet been removed from the producer task set). It passed ...
-- **Origin:** 2026-11-21 - full-suite run on develop 26576c05a before the 11-21 batch (.claude/suite-out-batch-1121b.txt)
-- **Why:** a flaky gate test costs a re-run and attention at every release
-- **Next:** Builder fixes the assertion (count only unfinished tasks / wait for drop), runs the file 20x; leave in review.
-- **Tags:** tier-1, test-only
-- **Parsimony:** [BUILD] the assertion counts a finished setup task whose done-callback has not run yet
-- **Refs:** quality/tests/test_interior_vision_fixup.py; .claude/suite-out-batch-1121b.txt
-- **Forensic keys (2):**
-  - `sweep_2026_11_21`: NEW: board + BACKLOG grep for the test name and _interior_tasks found nothing; SUITE-ORDER-POLLUTION-1 is closed and presence-specific.
-  - `gate_2026_12_01_overnight`: Validity STILL-REAL: quality/tests/test_interior_vision_fixup.py:517-526 still asserts len(_interior_tasks)==1 right after _log_path_row, before any done-callback can run - order-dependent. Test-only, BUILD. Same overnight builder/worktr...
-
-### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#2 · WSJF 2.5 · v2 tc1 u2 /e2_
+### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#1 · WSJF 2.5 · v2 tc1 u2 /e2_
 thread: **presence** - status: **in_progress** - approval: **implied**
 _created 2026-11-27 02:05 · updated 2026-12-01 02:16 · initial_
 - **Problem / Solution:**
@@ -701,7 +677,7 @@ _created 2026-11-27 02:05 · updated 2026-12-01 02:16 · initial_
   - `evidence_2026_11_27`: notification_log: LOW camera_stream_hold_released recovery rows exist only for study_a_panel (11-17 12:28Z) and staircase_2 (11-21 03:09Z, the Frigate-only one). None for kitchen_panel / up_hallway_panel after 11-17 or 11-20.
   - `gate_2026_12_01_overnight`: FOUR-STEP GATE PASS. (1) Validity STILL-REAL: _hold_paged is a plain dict (domain_coordinators/camera_stream_health.py:143) and _STUCK_SIGNAL_NOTIFIED a module set (domain_coordinators/_stuck_signal_nm.py:53), both RAM-only; recovery nee...
 
-### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
 _created 2026-11-01 · updated 2026-11-05 02:40_
 - **Why:** Already decided in VISION_optimization_coordinator_self_fixing_house.md:157 ('Knowledge, loaded fresh every run': HA concepts; URA_ARCHITECTURE_MAP, HVAC + presence state-of-play, SENSOR_FLEET_CLASSES, DEVICE_TREE; live config snapshot; ...
@@ -711,17 +687,7 @@ _created 2026-11-01 · updated 2026-11-05 02:40_
   - `tier`: 2
   - `eval_round_2026_11_07`: Operator-funded iteration ($50 cap, spent $40.31; worktree agent-a657e58090fb1df32 commits e1b08b13 b0d29379 12ac1780; ITERATIONS_2026_11_07.md, LEDGER_2026_11_07.md, RUBRIC.md). NOT PASSING: Sonnet 5.5 3/15 runs, 0 cases by majority; he...
 
-### `TEST-SUITE-PARALLEL-1` - Full test suite takes 24-33 min single-core; parallel run fails 91 vs 18 from test-order pollution — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **process** - status: **in_progress** - approval: **unreviewed**
-_created 2026-11-10 19:20 · updated 2026-11-11 07:05 · initial_
-- **Why:** Gate runs ~20.6k tests serially on 1 of 8 cores, twice per release (base + candidate), with 67 source-mutation drills (~4 min). Probe 2026-11-10 on develop 9894bc66: serial 33 min / 18 failed; -n 6 --dist loadfile 19 min / 91 failed, 76 ...
-- **Next:** Scope the donors for arrester_operator_immunity + dp_drain_target_value_stamp (bisect with -n 6 --dist loadfile), then switch the release gate to parallel.
-- **Refs:** quality/tests/_markers.py; quality/TEST_SUITE_ACCESS.md; quality/tests/_sysmodules_scope.py
-- **Forensic keys (2):**
-  - `tier`: 1
-  - `residual_2026_11_11`: Merged to develop 4d5385d4 (v5.108.8). Merged-develop parallel run: 11 failed in 3 min, base serial failures all gone, but 11 parallel-only (pass alone 72/72): test_arrester_operator_immunity x6, test_dp_drain_target_value_stamp x5 (file...
-
-### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#5 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#3 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **in_progress**
 _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 - **Why:** 6.0.0 consumers (arrival/departure keyed to person_id, guest gate) need to know what a known person's arrival should DO. Today nothing records which rooms belong to whom or a person's preferences, so person-keyed actions have no target.
@@ -751,22 +717,24 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `EC-WINTER-PREPEAK-DRAIN-WASTE-1` - Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-WINTER-PREPEAK-DRAIN-WASTE-1` - Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **in_progress**
 _created 2026-12-01 06:10 · updated 2026-12-01 18:10_
+- **⏰ Due:** 2026-12-02 05:07
 - **Origin:** 2026-12-01 - Operator asked why SOC was held high. Trace 12-01: 23:57-02:34 CST off-peak drain 40->20% at 4.35c, then attain charged 20->91% from grid 02:34-04:34 for the new winter 05-09 mid-peak (energy_const.py:51-65, first winter day...
 - **Why:** Drained energy displaced 4.35c grid then was re-bought at 4.35c plus ~10% round-trip loss. The drain should stop (hold SOC) when a pre-peak buffer charge is certain, i.e. post-evening-peak SOC left above what the next window needs.
-- **Next:** DO (operator): name a sunny afternoon for the 30-min B0 export test -> then Build 2 (R3b + docs + trip-wire + RTE). Me: validate Build 1 at 12-02 05:00.
-- **Forensic keys (7):**
+- **Next:** Me: validate Build 1 at 12-02 05:07; run B0 at 12-02 12:57; then Build 2 (R3b + docs + trip-wire + RTE).
+- **Forensic keys (8):**
   - `tier`: 3
   - `arc`: docs/planning/ARC_ec_energy_strategy_revision.md
+  - `operator_2026_12_01_b0`: Approved — unattended B0 DTG test 12-02 ~13:00, 30 min, Enphase limit 60, abort SOC<62; script .claude/scratch/b0_dtg_test.py
   - `operator_2026_12_01_arc`: make this a legitimate arc and drive to finish it asap. Not dribble. And put in a drift check every 3 turns to accomplish it. And don't spawn frivolous cards that could be folded in
   - `build1_shipped_2026_12_01`: v5.108.45 R1+R2 deployed; status kept in_progress because the arc (B0, Build 2 R3b, docs, trip-wire, RTE) is open. Live validation due 12-02 05:00.
   - `folded_rte_remeasure`: DEDUPE_2026-12-01 from EC-ARBITRAGE-RTE-REMEASURE-1: re-measure RTE (code 0.90 vs Envoy lifetime 6.49/8.04 MWh ~0.81, energy_const.py:315); every arbitrage decision divides by RTE. Ships with Build 2.
   - `followon_strategy_profile`: DEDUPE_2026-12-01 from EC-STRATEGY-PROFILE-SELECT-1 (operator: 'It should run one algo. But can the algo itself be selected? Diff one may be better for diff homes and their energy system capabilities.'). One engine, strategy chosen per h...
   - `approved_2026_12_01`: Operator approved Tier 3 plan after REV 2 (both plan reviews fixed). Decisions: D-1 winter R2 pre-dawn only; D-2 export floor 20; D-3 no seasonal reserve; D-4 HVAC preheat gate min(50, target-5); D-5 keep RTE 0.90. Added: R3b live-load e...
 
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#5 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -3960,8 +3928,24 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (515)
+## ✅ Done (518)
 _closed, evidence in refs_
+
+### `TEST-INTERIOR-TASK-TRACK-FLAKE-1` - Interior vision task-tracking test flakes under full-suite load — _WSJF 3.5 · v3 tc2 u2 /e2_
+thread: **test-hygiene** - status: **done** - approval: **implied**
+_created 2026-11-21 06:55 · updated 2026-12-02 02:01 · initial_
+- **Problem / Solution:**
+  - Problem: test_interior_vision_fixup.py::test_path_task_tracked_until_done failed once in the 11-21 full suite (expected one tracked task, found two: the finished setup task had not yet been removed from the producer task set). It passed ...
+- **Origin:** 2026-11-21 - full-suite run on develop 26576c05a before the 11-21 batch (.claude/suite-out-batch-1121b.txt)
+- **Why:** a flaky gate test costs a re-run and attention at every release
+- **Next:** Closed. Nothing to do.
+- **Tags:** tier-1, test-only
+- **Parsimony:** [BUILD] the assertion counts a finished setup task whose done-callback has not run yet
+- **Refs:** quality/tests/test_interior_vision_fixup.py; .claude/suite-out-batch-1121b.txt
+- **Forensic keys (3):**
+  - `sweep_2026_11_21`: NEW: board + BACKLOG grep for the test name and _interior_tasks found nothing; SUITE-ORDER-POLLUTION-1 is closed and presence-specific.
+  - `gate_2026_12_01_overnight`: Validity STILL-REAL: quality/tests/test_interior_vision_fixup.py:517-526 still asserts len(_interior_tasks)==1 right after _log_path_row, before any done-callback can run - order-dependent. Test-only, BUILD. Same overnight builder/worktr...
+  - `verified_2026_12_02_overnight`: ALREADY-DONE. develop 082a1c3c6 (TEST-SUITE-PARALLEL-1 xdist parity merge, 12-01 19:08) changed quality/tests/test_interior_vision_fixup.py:525-529 to count only the row task (len(_interior_tasks - prior) == 1), which is exactly this car...
 
 ### `ANTHROPIC-API-USAGE-LIMIT-OC-LLM-1` - The Claude AI Task account hit its API usage limit (locked until 2026-12-01), so every optimizer LLM call fails until then — _WSJF 11.0 · v5 tc4 u2 /e1_
 thread: **optimizer** - status: **done** - approval: **blocked**
@@ -4013,6 +3997,16 @@ _created 2026-11-24 22:27 · updated 2026-12-01 02:01 · initial_
   - `overnight_2026_12_01`: MEASURED 02:00 CST (ssh ha free -m; host up 10 d, Core last started 11-27 ~11:46): used 7301 MB, available 4444 MB (11-30: 4429, 11-29: 3638), swap 803 of 3877 MB (11-30: 841, 11-29: 1919). Flat for two nights, above the 2.5 GB close lin...
   - `disposition_2026_12_01`: CLOSED as restart-cleared (the card's own option B condition met: available stayed above 2.5 GB at the 12-01 re-measure). Default taken under recommend-don't-menu: Tier 1, reversible, nothing changed in the house. Cause of the 11-25 +1.5...
   - `log_read_2026_12_01`: Added after close: HA websocket system_log/list read at 02:05 CST (50 newest unique entries since the 11-30 21:04Z boot) has NO Android 'Connection lost' frontend rejection entry. The tablet reconnect-loop lead is absent this boot (syste...
+
+### `SUITE-XDIST-PARITY-3FILES-1` - Three test files fail only under xdist, blocking the name-diff switch to parallel (about 25 min to 6 min) — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **test-infra** - status: **done**
+_created 2026-11-29 18:30_
+- **Origin:** 2026-11-29 - Operator: make every suite run faster (options 1-3 wanted). infra/suite-runtime measured xdist -n 6/8 loadfile ~170 s vs 444 s serial; failing sets differ.
+- **Why:** Stable xdist-only failures, pass alone and serial: test_music_following_repair.py::test_mf_sensor_listener_removed_on_unload (5), test_person_awareness_read_api_ship2.py (4), test_person_profile.py reload-suppress (2). Others vary per ru...
+- **Next:** Bisect each with the TEST-SUITE-PARALLEL-1 method, fix the leak, then two consecutive develop xdist runs must match serial; then make suite_namediff default to -n 6 --dist loadfile with a --serial escape.
+- **Forensic keys (2):**
+  - `resolved_2026_12_01`: All three files fixed with TEST-SUITE-PARALLEL-1 (merged 12-01).
+  - `tier`: 1
 
 ### `NM-DIGEST-MARK-RACE-1` - mark_digest_delivered marks every undelivered row, including rows queued while the digest was sending, so they never appear in any digest — _WSJF 9.0 · v4 tc3 u2 /e1_
 thread: **notifications** - status: **done**
@@ -5351,6 +5345,18 @@ _created 2026-11-11 12:10 · updated 2026-11-12 02:04_
   - `adjacency`: Swept board for HACS/MARKETPLACE: NEW.
   - `verdict_2026_11_12`: ALREADY-DONE (mostly) + residual folded into the deploy skill. Read 2026-11-12 02:00: HA is 2026.11.1; Marketplace config entry present, .storage has marketplace.* files, no custom_components/hacs. update.universal_room_automation_update...
   - `fix_2026_11_12`: Rewrote .claude/skills/deploy/SKILL.md step 5 to the Marketplace path: ha_manage_hacs update_information -> download version=v<ver> -> ha_get_hacs_info read-back; UI fallback. Memory feedback_verify_hacs_install updated the same way. The...
+
+### `TEST-SUITE-PARALLEL-1` - Full test suite takes 24-33 min single-core; parallel run fails 91 vs 18 from test-order pollution — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **process** - status: **done** - approval: **unreviewed**
+_created 2026-11-10 19:20 · updated 2026-11-11 07:05 · initial_
+- **Why:** Gate runs ~20.6k tests serially on 1 of 8 cores, twice per release (base + candidate), with 67 source-mutation drills (~4 min). Probe 2026-11-10 on develop 9894bc66: serial 33 min / 18 failed; -n 6 --dist loadfile 19 min / 91 failed, 76 ...
+- **Next:** Scope the donors for arrester_operator_immunity + dp_drain_target_value_stamp (bisect with -n 6 --dist loadfile), then switch the release gate to parallel.
+- **Refs:** quality/tests/_markers.py; quality/TEST_SUITE_ACCESS.md; quality/tests/_sysmodules_scope.py
+- **Forensic keys (4):**
+  - `tier`: 1
+  - `residual_2026_12_01_late`: First real gate under xdist (feature/ec-strategy-b2a, 20:50 CST): 8 NEW = dp_drain_target_value_stamp x5 + evse_drain_precedence_b2c2 x2 + occupancy_db_side_fixes x1; all pass alone; immediate full xdist rerun of the same branch 0 failed...
+  - `resolved_2026_12_01`: Merged test/suite-xdist-parity 082a1c3c6: two consecutive -n 6 loadfile runs 0 failures (4m29s/5m07s) vs serial 0 failures 13m16s, same 24047 tests. suite_namediff defaults to parallel (--serial escape). Donor/fix table in merge commit a...
+  - `residual_2026_11_11`: Merged to develop 4d5385d4 (v5.108.8). Merged-develop parallel run: 11 failed in 3 min, base serial failures all gone, but 11 parallel-only (pass alone 72/72): test_arrester_operator_immunity x6, test_dp_drain_target_value_stamp x5 (file...
 
 ### `PERIMETER-FRIGATE-SNAPSHOT-CAPTURE-NEVER-1` - Perimeter alert images never come from Frigate's stored event snapshot (0 of 272 in 7 days; 244 live grabs, 28 no file), so 'empty frame' alerts may be capture timing, not false detections — _WSJF 5.0 · v5 tc3 u2 /e2_
 thread: **security** - status: **done**
