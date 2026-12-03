@@ -9,6 +9,7 @@ meta:
   # entry, and anything older than 7 days is archived (hidden) automatically.
   # fid = "<card-id>@<at>" (the ack button posts it as card_id).
   autonomy_feed:
+  - {"fid": "REVIEW-MERGEPREP@12-03@2026-12-03T02:06:00", "card_id": "REVIEW-MERGEPREP@12-03", "at": "2026-12-03T02:06:00", "outcome": "measured", "headline": "The 3 fixes waiting for your next release (camera 'back again' note after restart, HomeLab/perimeter echo replies, live Presence Diagnostics sensor) still merge cleanly onto develop, and no code has changed under them since their full-suite runs. No new builds tonight: 3 are already waiting for review.", "acknowledged": false}
   - {"fid": "OVERNIGHT-LOG-GAP@12-03@2026-12-03T02:10:00", "card_id": "OVERNIGHT-LOG-GAP@12-03", "at": "2026-12-03T02:10:00", "outcome": "measured", "headline": "Log gap again tonight: the Home Assistant connection tool would not connect, so I read no HA logs. Nothing was closed on a log check, so this is not an all-clear. Everything else came straight from the URA database, HA's history database and its config files.", "acknowledged": false}
   - {"fid": "CENSUS-AWARENESS-SERIES-1@2026-12-03T02:10:00", "card_id": "CENSUS-AWARENESS-SERIES-1", "at": "2026-12-03T02:10:00", "outcome": "done", "headline": "Closed: the vision-vs-camera census history has written at least one row every hour for 80 hours straight, through a restart. Every check on it has now passed live.", "acknowledged": false}
   - {"fid": "EGRESS-DIRECTION-AWARE-IDENTITY-1@2026-12-03T02:10:00", "card_id": "EGRESS-DIRECTION-AWARE-IDENTITY-1", "at": "2026-12-03T02:10:00", "outcome": "done", "headline": "Closed with a leftover: naming a person at the door because their own phone just arrived works. It fired twice (Jaya, 11-29) and was right both times, 5 of 5 right overall. But it fires on only 2 of 516 crossings, so most door notices still say 'Someone'. PICK on the new card EGRESS-ANCHOR-COVERAGE-1.", "acknowledged": false}
@@ -89,6 +90,7 @@ cards:
   - docs/planning/AUDIT_identity_arc_gates_2026_11_26.md
   - custom_components/universal_room_automation/transit_validator.py:3227-3301 (_edge_anchor_gates)
 - id: CAMERA-STREAM-RECOVERY-LOW-MISSING-1
+  mergeprep_2026_12_03_overnight: "Merge-prep 02:06 CST: fix/overnight-1202-camera-latch 3c7fb378c merges onto develop with 0 conflicts (git merge-tree), 33 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still holds. Ship-ready; first slot at the next attended deploy (not deployed overnight)."
   measured_2026_11_27_overnight: "MECHANISM CONFIRMED for the 11-20 outage (read-only: HA recorder home-assistant_v2.db states + homeassistant_start events; URA notification_log). Timeline UTC: all three panels unavailable 22:46:40 -> one HIGH hold-released page each 23:01:41-23:02:06 -> HA restart (homeassistant_start) 11-21 02:27:00 -> panels streaming 03:07:40 -> no LOW. Why: the 'already paged' memory is in RAM only. The recovery note needs both the tracker's _hold_paged entry (camera_stream_health.py:510-514) and the module latch _STUCK_SIGNAL_NOTIFIED in _stuck_signal_nm.py (fire_stuck_signal_recovered returns False without it). A restart in mid-outage clears both, so the camera comes back silently. That covers study_a too (it did get its LOW on 11-17 when no restart intervened, 06:01 page -> 06:28 LOW). The 11-17 kitchen/up_hallway misses could not be checked (recorder keeps ~8 days; first row 11-19). Suspects 2 and 3 (twin-owner suppress, adopted group page) are not needed to explain what was seen; not ruled out. Restarts mid-outage are common here (7 restarts 11-19..11-25)."
   fix_shape: "Persist the hold-paged camera keys in a small HA Store (same pattern as room_entities PAGE_LATCH_STORE_KEY) and re-seed the tracker + latch at boot, so the first tick that sees the camera streaming sends the LOW. Tier 1-2 (new Store writer on a shared NM helper), ~40 lines + tests."
   gate_2026_11_27: "Validity STILL-REAL; config-first: no knob covers it; prior art REUSE the room_entities Store latch pattern; parsimony BUILD-small but value is low (HIGH alert works; only the all-clear is lost); cost-benefit: not tonight - 3 cards already sit in review (WIP cap), so not built overnight."
@@ -96,7 +98,7 @@ cards:
   thread: presence
   status: 'review'
   created: '2026-11-27 02:05'
-  updated: '2026-12-02 02:25'
+  updated: '2026-12-03 02:06'
   refinement_status: 'refined'
   approval: implied
   tier: 1
@@ -22761,6 +22763,7 @@ cards:
   links: {"parent": "TEST-STRATEGY-REARCH-1", "related": ["TEST-SUITE-PARALLEL-1"]}
   next: "Bisect each with the TEST-SUITE-PARALLEL-1 method, fix the leak, then two consecutive develop xdist runs must match serial; then make suite_namediff default to -n 6 --dist loadfile with a --serial escape."
 - id: NM-INBOUND-IGNORE-AGENT-PREFIX-1
+  mergeprep_2026_12_03_overnight: "Merge-prep 02:06 CST: fix/overnight-1202-nm-homelab-prefix 3f1fe04be merges onto develop with 0 conflicts (git merge-tree), 32 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still holds. Ship-ready; first slot at the next attended deploy (not deployed overnight)."
   instance_2026_12_03_overnight: "Cost of waiting, measured (URA DB notification_inbound, read-only, 02:05 CST): since the 11-30 21:05Z restart, 135 HomeLab texts and 28 of NM's own multi-line 'Perimeter Alert - Person Detected' echoes were each answered 'Unknown command' (163 junk replies in ~2.2 days, ~74 a day). This build stops both: the HomeLab prefix and the no-reply rule for multi-line or long texts. First slot at the next attended deploy."
   title: "Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands"
   thread: "nm"
@@ -22768,7 +22771,7 @@ cards:
   shipped_version: v5.108.44
   tier: 1
   created: "2026-11-30 13:00"
-  updated: '2026-12-03 02:10'
+  updated: '2026-12-03 02:06'
   origin: {"date": "2026-11-30", "gist": "Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-term channel may move to Hermes or Tendril's hub."}
   why: "NM's echo rail only knows NM's own sends, so another agent's message reflected back as inbound reaches the command parser (silence/ack/safe word)."
   links: {"related": ["NM-IMESSAGE-OUTBOUND-DEAD-1"]}
@@ -37137,13 +37140,14 @@ cards:
   evidence: "See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic."
   next: "PICK: A (recommended) approve option (a) as a Tier-3 cycle: I write the plan (persist + guarded boot restore, falsifiable invariant \"a restored ledger never differs from what an unbroken run would hold\") for your plan review; or B first run one strict (c) week (at most one restart a day, mornings only) and re-measure F-K on 12-01 -> on A I plan it in an attended session; on B I re-date the check."
 - id: PRESENCE-DIAG-SENSOR-FROZEN-1
+  mergeprep_2026_12_03_overnight: "Merge-prep 02:06 CST: fix/overnight-1202-presence-diag-live 2e3d1a5c1 merges onto develop with 0 conflicts (git merge-tree), 30 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still holds. Ship-ready; first slot at the next attended deploy (not deployed overnight)."
   paged_2026_11_24_overnight: "Paged 02:09 CST in one consolidated quiet notification (notify.madronehapushover, priority -1)."
   title: "The Presence Diagnostics sensor only writes once at boot, so its attributes (veto decision, zone verdicts, path-coverage counters) are hours or days stale"
   thread: "diagnostics"
   status: 'review'
   tier: 1
   created: "2026-11-24 02:08"
-  updated: '2026-12-02 02:25'
+  updated: '2026-12-03 02:06'
   refinement_status: "initial"
   approval: 'implied'
   problem_solution: ["Problem: sensor.ura_presence_coordinator_presence_diagnostics last wrote at boot (11-22 21:48) and never since, so everything on it is a snapshot of the boot moment (right now it says all four people are away). The anomaly-flood release named its counters as the live proof, and they read 0 forever. Its own code comment says it writes on every presence refresh; it does not subscribe to anything. Solution: subscribe it to the presence refresh signal the sibling Presence Anomaly sensor already uses (about 10 lines plus a test)."]

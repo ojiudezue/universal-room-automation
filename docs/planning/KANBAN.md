@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-02T20:11:12-06:00_ - _Data commit: `5af42670b014`_ - _last_reconciled: 2026-12-03_
+_Generated: 2026-12-03T02:05:42-06:00_ - _Data commit: `160a880251b8`_ - _last_reconciled: 2026-12-03_
 
 
 ## Columns
@@ -796,13 +796,14 @@ _under review_
 
 ### `PRESENCE-DIAG-SENSOR-FROZEN-1` - The Presence Diagnostics sensor only writes once at boot, so its attributes (veto decision, zone verdicts, path-coverage counters) are hours or days stale — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **diagnostics** - status: **review** - approval: **implied**
-_created 2026-11-24 02:08 · updated 2026-12-02 02:25 · initial_
+_created 2026-11-24 02:08 · updated 2026-12-03 02:06 · initial_
 - **Problem / Solution:**
   - Problem: sensor.ura_presence_coordinator_presence_diagnostics last wrote at boot (11-22 21:48) and never since, so everything on it is a snapshot of the boot moment (right now it says all four people are away). The anomaly-flood release ...
 - **Origin:** 2026-11-24 - Found while disposing ANOMALY-FLOOD-ROWS-1: last_reported = boot time, counters 0 after 889 moves.
 - **Why:** A diagnostic that silently shows boot-time data is worse than none: it reads as evidence (it nearly passed the anomaly-flood live check).
 - **Next:** Ship at the next attended deploy. Live: the sensor's last_updated advances with presence runs; recorder rows carry no attributes.
-- **Forensic keys (7):**
+- **Forensic keys (8):**
+  - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-presence-diag-live 2e3d1a5c1 merges onto develop with 0 conflicts (git merge-tree), 30 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still hold...
   - `paged_2026_11_24_overnight`: Paged 02:09 CST in one consolidated quiet notification (notify.madronehapushover, priority -1).
   - `tier`: 1
   - `prior_art`: REUSE: SIGNAL_PRESENCE_ENTITIES_UPDATE (signals.py:280, sent per inference cycle at presence.py:9275) and the exact subscribe pattern in PresenceAnomalySensor.async_added_to_hass (sensor.py ~7017-7030). Nothing new needed.
@@ -813,7 +814,7 @@ _created 2026-11-24 02:08 · updated 2026-12-02 02:25 · initial_
 
 ### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#2 · WSJF 2.5 · v2 tc1 u2 /e2_
 thread: **presence** - status: **review** - approval: **implied**
-_created 2026-11-27 02:05 · updated 2026-12-02 02:25 · refined_
+_created 2026-11-27 02:05 · updated 2026-12-03 02:06 · refined_
 - **Problem / Solution:**
   - Problem: when a wall-panel camera dies, URA sends one HIGH alert after 15 minutes (works), and is meant to send a LOW note when the camera comes back. Only study_a got that note once (11-17); kitchen_panel and up_hallway_panel never did,...
 - **Origin:** 2026-11-21 - residual of PANEL-KS-HEALTH-AS-INPUT-1 soak exit, carried on CAMERA-STREAM-DEAD-ZONE-AND-CENSUS-1 until that card closed 11-27
@@ -822,7 +823,8 @@ _created 2026-11-27 02:05 · updated 2026-12-02 02:25 · refined_
 - **Tags:** measure-before-build
 - **Parsimony:** [BUILD if a one-line cause is found; else PARK] Recovery LOW is missing for 2 of 3 panel cameras after real outages.
 - **Refs:** docs/readmes/README_v5.108.22.md
-- **Forensic keys (8):**
+- **Forensic keys (9):**
+  - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-camera-latch 3c7fb378c merges onto develop with 0 conflicts (git merge-tree), 33 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still holds. Shi...
   - `measured_2026_11_27_overnight`: MECHANISM CONFIRMED for the 11-20 outage (read-only: HA recorder home-assistant_v2.db states + homeassistant_start events; URA notification_log). Timeline UTC: all three panels unavailable 22:46:40 -> one HIGH hold-released page each 23:...
   - `fix_shape`: Persist the hold-paged camera keys in a small HA Store (same pattern as room_entities PAGE_LATCH_STORE_KEY) and re-seed the tracker + latch at boot, so the first tick that sees the camera streaming sends the LOW. Tier 1-2 (new Store writ...
   - `gate_2026_11_27`: Validity STILL-REAL; config-first: no knob covers it; prior art REUSE the room_entities Store latch pattern; parsimony BUILD-small but value is low (HIGH alert works; only the all-clear is lost); cost-benefit: not tonight - 3 cards alrea...
@@ -834,11 +836,12 @@ _created 2026-11-27 02:05 · updated 2026-12-02 02:25 · refined_
 
 ### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **nm** - status: **review**
-_created 2026-11-30 13:00 · updated 2026-12-03 02:10 · refined_
+_created 2026-11-30 13:00 · updated 2026-12-03 02:06 · refined_
 - **Origin:** 2026-11-30 - Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-te...
 - **Why:** NM's echo rail only knows NM's own sends, so another agent's message reflected back as inbound reaches the command parser (silence/ack/safe word).
 - **Next:** Ship at the next attended deploy (merge fix/overnight-1202-nm-homelab-prefix, README, deploy.sh --cards). Live check: no notification_inbound rows with HomeLab text get a reply; by_command shows agent_prefix rising and unknown_suppressed...
-- **Forensic keys (6):**
+- **Forensic keys (7):**
+  - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-nm-homelab-prefix 3f1fe04be merges onto develop with 0 conflicts (git merge-tree), 32 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still holds...
   - `instance_2026_12_03_overnight`: Cost of waiting, measured (URA DB notification_inbound, read-only, 02:05 CST): since the 11-30 21:05Z restart, 135 HomeLab texts and 28 of NM's own multi-line 'Perimeter Alert - Person Detected' echoes were each answered 'Unknown command...
   - `tier`: 1
   - `residual_2026_12_02_homelab`: Overnight measurement (URA DB notification_inbound, read-only, 02:1x CST): since the Kuma prefix went live with v5.108.45 (last Kuma row 12-01 18:36Z) the Kuma echoes stopped, but HomeLab agent texts (prefix "🏠 HomeLab:", "🏠 HomeLab ALER...
