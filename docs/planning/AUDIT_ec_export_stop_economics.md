@@ -1,0 +1,153 @@
+# AUDIT — EC export stop economics (REV 6 — Economic export stop, analysis)
+
+2026-12-02. Read-only analysis for the EC energy strategy revision arc
+(`ARC_ec_energy_strategy_revision.md`; plan `PLANNING_ec_energy_strategy_revision.md` REV 3 / REV 5). No production
+code changed. Charter anchors: G2 export more in summer peak "when safe", G3 savings first, C1 no false anchor on the
+core algorithm, C3 peak guarding must hold.
+
+**Operator question.** On the committed summer week the as-built guard (stop = max(reserve, floor, need%), margin
+1.35, recomputed every tick) saved $7.69/week vs $7.57 for the REV 5 fixed daily stop at margin 1.6, despite 21.2 kWh
+of peak import. Is the fixed peak-import allowance (20 kWh/summer = 1.18 kWh/week) a false anchor?
+
+**Short answer.** Yes. The allowance is a false anchor: at PEC's symmetric credit, a peak kWh exported and later
+re-imported costs only delivery + transmission (4.3 c), against 16.2 c earned. Peak import kWh is the wrong thing to
+cap. What needs protecting is evening/outage reserve, robustness to a credit cut, and battery wear. Even so, the
+fixed daily stop at margin 1.6 (REV 5) is still the right thing to ship, because the extra dollars from a
+looser stop are small ($11/summer), they cost a lot of evening reserve, and they disappear under a credit cut. The
+change is to the ACCEPTANCE criterion, not the stop rule. Detail below.
+
+---
+
+## Part 1 — Export / import economics (verified against the tariff)
+
+Source: PEC *Tariff and Business Rules*, effective 2026-10-01,
+https://mypec.com/wp-content/uploads/tariff/Tariff_and_Business_Rules.pdf (§500.1.13 credit table; residential DG
+<50 kW schedule, Note 1), and https://mypec.com/dg-interconnection-rates/.
+
+| # | Assumption in code / harness | Verdict | Evidence |
+|---|---|---|---|
+| a | Export credit = import energy rate in the same TOU period, every hour (`energy_const.py:15-66` `PEC_TOU_RATES`, export_rate == import_rate) | **VERIFIED** (base-power component) | Tariff lists identical charge and credit rates: summer off-peak 0.043481, mid 0.093169, peak 0.161843; shoulder/winter off 0.043481, mid 0.086442. Hours match the repo tuples. "Received Energy will determine the credit for surplus energy ... credited toward TOU Base Power Charges." |
+| b1 | Delivery + transmission are charged on gross imports only; exports get no delivery/transmission credit | **VERIFIED** | Delivery 0.022546 and TCOS 0.020688 $/kWh bill on Delivered Energy only. The credit offsets TOU Base Power Charges only. URA imports-only cost: `energy_tou.py:562-564`, `energy.py:14093-14096`, `energy_billing.py:803`. |
+| b2 | Transmission rate in code | **REFUTED (small)** | `energy_const.py:68-72` `transmission_per_kwh` 0.019930 and the fallback at `energy_tou.py:408-409`. Tariff TCOS is 0.020688. Understates import cost by 0.076 c/kWh (~1.8 % of delivery+TCOS). The replay harness uses `_DELIVERY` 0.0425 vs tariff 0.043234. Immaterial to every ranking below. Worth a Tier-1 card. |
+| b3 | Credit behaves like cash | **PARTLY REFUTED** | Credit offsets base-power charges only (not delivery, TCOS or the $32.50 service charge). Unused credit carries month to month and **expires at calendar-year end** with no cash-out. Netting is per billing cycle on a two-register meter, with credit priced by TOU period. In the replay, June and July credit exceeds that month's base-power charge (as-built: June $106 credit vs $89 base, July $202 vs $179). Aug/Sep (and Oct-Dec) absorb the carryover, so the annual cap does not bind today. It would bind if export grew well beyond these levels. |
+| b4 | Export caps / DG fees | **UNVERIFIABLE (partial)** | No export cap or DG fixed charge in the schedule read. <50 kW residential limit, 12-month commitment. The interconnection fee schedule was not scanned. |
+| c | Billed $ match symmetric credit + delivery on imports | **UNVERIFIABLE** | There is no bill table in the URA DB. `AUDIT_smarthub_bill_actual_2026_10_18.md`: the SmartHub monthly sensor reads 0 since 2026-06-02. `energy_daily` is self-consistent: 2026-07-03..08 implied import ≈ $0.087-0.090/kWh (base + ~0.043 delivery+TCOS), implied export ≈ $0.12-0.14/kWh (period-weighted base only, no delivery credit). That matches the model but is URA's own arithmetic, not a bill. 07-02 (`recorder_backfill`, $0.31 for 100.9 kWh) is a data defect. |
+
+**Economic consequence.** In the peak window a kWh exported earns 16.18 c. If it is later needed and imported at
+peak, it costs 16.18 + 4.32 = 20.51 c. The round trip costs 4.32 c, not 20.5 c. If the kWh is not needed, the
+counterfactual is keeping it for the evening/overnight, worth ≈ off-peak + delivery = 8.67 c. The economically
+correct export threshold is therefore:
+
+`export the next kWh while P(it is needed later in the window) < (credit − v_keep) / (peak + delivery − v_keep)`
+
+That gives P* = (16.18 − 8.67) / (20.51 − 8.67) = **0.635** at today's tariff. At a 75 % credit (12.14 c) it gives
+**0.293**. In other words, today's tariff makes it worth exporting until there is a ~64 % chance of a later shortfall.
+The 1.18 kWh/week cap sits nowhere near that economic boundary.
+
+## Part 2 — Full-summer replay (Jun 1 - Sep 30 2026, 108 replay days = 15.4 weeks)
+
+Method: the real `BatteryStrategy` + `TOURateEngine` at the two git revisions, `git archive`'d into a scratch dir
+(builder worktree untouched). I used the committed replay harness unchanged except for: the span set to the full summer;
+an export-credit factor; per-day stats; and a DTG OFF→ON counter. Fixture: `ec/b2_full_summer.json` (hourly true
+load/solar). Revisions: **as-built** = `eeef55902` (max form, per tick, margin 1.35); **fixed** = `874467657`
+(REV 5: stop = max(floor, reserve + need%), computed once per day and held, no re-arm). The **economic** variant used
+`874467657` with `export_stop_level` swapped for: stop = max(Export floor, reserve + kWh→% of the (1−P*) quantile of
+the trailing-14-day remaining-peak-window net load). That empirical distribution is the forecast-error distribution
+around the 14-day mean forecast. The stop is held daily, like REV 5. "Saved" = current-strategy cost − variant cost
+over the same days (terminal SOC valued). Current strategy: 0 kWh peak import, mean SOC at 20:00 = 69 %, min 13.9 %.
+
+### Today's tariff (credit = 100 % of import energy rate)
+
+| Variant | $ saved / summer | Peak import kWh | Export kWh (DTG) | Worst-day peak import | Days > 1 kWh | Mean SOC 20:00 | Days ending peak at reserve (≤12 %) | DTG ON events |
+|---|---|---|---|---|---|---|---|---|
+| As-built, per tick, 1.35 | **104.57** | 254.1 | 3171 | 7.9 | 76 | — | — | **157** |
+| Fixed daily, 1.4 | 99.30 | 58.7 | 2621 | 5.5 | 17 | — | — | 108 |
+| **Fixed daily, 1.6 (REV 5)** | **92.94** | **29.6** | 2416 | 3.6 | 11 | **24.9** | **21** | 108 |
+| Fixed daily, 1.8 | 83.86 | 15.7 | 2196 | 2.2 | 8 | — | — | 108 |
+| Fixed daily, 2.0 | 73.66 | 5.3 | 1982 | 1.3 | 1 | 34.9 | 7 | 106 |
+| Economic P*=0.635, floor 20 | 103.94 | 195.9 | 3030 | 9.0 | 50 | 13.9 | 64 | 108 |
+| Economic P*=0.635, floor 30 | 104.56 | 169.4 | 2986 | 9.0 | 46 | — | — | 108 |
+| Economic P=0.30, floor 20 | 101.47 | 62.9 | 2689 | 7.2 | 20 | — | — | 108 |
+| Economic P=0.10, floor 20 | 95.67 | 22.1 | 2454 | 5.5 | 8 | 23.8 | 23 | 108 |
+| Economic P=0.02, floor 20 | 84.86 | 13.9 | 2218 | 5.2 | 6 | — | — | 107 |
+
+"Min SOC at 20:00" is 10 % (the Enphase reserve) for **every** export variant and 13.9 % for today's strategy. Below
+the export stop the battery keeps serving the house down to `reserve_soc`. So the Export floor does **not** protect an
+evening/outage reserve; `reserve_soc` does. The columns that discriminate are mean SOC at 20:00 and the count of days
+the peak ends at reserve (blank cells: not instrumented in that run).
+
+### Stress: credit cut to 75 % of the import energy rate (both arms re-priced)
+
+| Variant | $ saved / summer | Peak import kWh |
+|---|---|---|
+| As-built, per tick, 1.35 | **−6.80 (loses money)** | 254.1 |
+| Fixed daily, 1.4 | 10.11 | 58.7 |
+| Fixed daily, 1.6 | 12.00 | 29.6 |
+| Fixed daily, 1.8 | 11.85 | 15.7 |
+| Fixed daily, 2.0 | 10.14 | 5.3 |
+| Economic P*=0.293 (re-derived), floor 20 or 30 | 9.67 | 61.1 |
+| Economic P=0.10, floor 20 | 13.21 | 22.1 |
+
+### What the numbers say
+
+1. **The savings curve has a flat top.** Fixed 1.6 → economic optimum buys $11/summer for +166 kWh peak import and +614
+   kWh battery throughput, i.e. **≈1.8 c per extra kWh cycled**. Step by step: 1.6 → P 0.10 earns 7.2 c/kWh, 0.10 → 0.30
+   earns 2.5 c, 0.30 → 0.635 earns 0.7 c. Any realistic battery wear cost (several c/kWh) erases the last two steps.
+   `PEAK_EXPORT_WEAR_COST_CENTS` defaults to 0 (`energy_const.py:1622`), so the code's wear gate does not see this today.
+2. **The as-built and the economic optimum are not safe** in the charter's sense. On 64 of 108 days, P*=0.635 ends the
+   peak at reserve, against 21 days for fixed 1.6. Mean SOC at 20:00 is 14 % vs 25 %. The as-built also toggles DTG
+   157 times vs 108 (chasing, REV 5).
+3. **Robustness picks the middle.** A 25 % credit cut turns the as-built into a net loss and collapses every variant
+   to $10-13. Fixed 1.6 / 1.8 and P=0.10 stay at the top of that range. Aggressive settings lose the most when the tariff
+   moves.
+4. **Fixed 1.6 is close to the efficient frontier.** The quantile stop at P=0.10 beats fixed 1.6 on total $ (+$2.7)
+   and total import (22 vs 30 kWh). It loses on worst day (5.5 vs 3.6 kWh) and needs a distribution calculation instead
+   of mean × margin. That gain does not pay for the extra ingredient.
+
+## Part 3 — Recommendation
+
+**Is the fixed allowance a false anchor? Yes, as an acceptance criterion.** Peak kWh imported is not a cost or a
+safety quantity at PEC's tariff: its net cost is 4.3 c/kWh of delivery + TCOS. Capping it at 1.18 kWh/week rules out
+dollars the charter (G2/G3) asks for, and C1 forbids exactly that. Replace it with criteria that measure what matters:
+
+- **R-1 money:** summer cost ≤ current (already `test_season_cost_not_worse`).
+- **R-2 robustness:** at an export credit of 75 % of the import energy rate, the revised summer still costs ≤ current.
+  This is a real discriminator: the as-built fails it (−$6.80), fixed 1.6 passes (+$12.00).
+- **R-3 evening reserve:** fraction of summer days ending the peak at reserve ≤ a stated bound (fixed 1.6: 21/108 ≈ 19 %).
+  This is the quantity "safe" should mean. It replaces kWh imported.
+- Keep peak import kWh as a **reported** number, not a gate.
+
+**Stop rule to ship: REV 5 as written (fixed daily stop, sum form, margin 1.6, no re-arm).** It has the fewest
+ingredients: one forecast, one limit write, one ON/OFF a day. It captures 89 % of the as-built dollars (92.94 vs 104.57)
+and the most dollars under the credit-cut stress, with 7× less peak import and a quarter of days ending at reserve
+instead of most. Do **not** ship the economic/quantile stop. Park it with this revival trigger: a measured battery
+wear cost < 1 c/kWh AND B0 showing the export rate and stop latency hold, or a tariff change that moves P* by > 0.2.
+
+**Margin 1.6** stays the default (Advanced option, range 1.0-2.0). It is now an explicit $-vs-evening-reserve dial,
+not an import cap. 1.4 is +$6.4/summer for +29 kWh import and more reserve-ending days. 2.0 is −$19 for a 35 % mean
+evening SOC. **Export floor 20 %** stays: it only matters on low-need days, and floor 30 changed nothing material.
+It is not an outage reserve. If the operator wants SOC held for outages through the evening, that is `reserve_soc` (or
+an evening-reserve knob), a separate decision. Do not raise the Export floor for that purpose.
+
+Small findings to card (no action in this doc):
+- TCOS constant 0.019930 → 0.020688 (`energy_const.py:68-72`, `energy_tou.py:408-409`). Tier 1.
+- `_export_wear_gate_ok` (`energy_battery.py:5837-5856`) uses the import rate as the export credit (the comment says
+  "PEC import = export rate"). That is true today, but it should read `export_rate` from `PEC_TOU_RATES` so a credit cut
+  flows into the gate. Tier 1.
+- Annual credit expiry: watch June/July credit > base charges. If exports grow, a year-end view of carried credit
+  is needed. Not binding today.
+
+**B0 (2026-12-03 13:00) answers that matter for this choice:**
+- **Export power (11.5 kW assumed):** scales every $ figure about proportionally. It does not change the ranking.
+- **Stop latency / overshoot:** one event per day with the fixed stop. Above ~5 min, set `DTG_STOP_OVERSHOOT_PCT`.
+- **Whether the vendor 16:00-19:00 schedule window governs export:** if it does, 19:00-20:00 is self-consumption, the
+  fixed stop is conservative, and $ shrink for all variants.
+- **Whether self-consumption continues below the limit:** irrelevant to the fixed stop. It only matters for reviving the
+  parked per-tick or economic forms.
+- Limit step granularity: round up (already in `874467657`).
+
+**Limits of this analysis.** 15-min ticks; no battery power cap; one summer of load. P* uses trailing-14-day
+climatology (n=14), so the quantile is coarse. The SOC-at-20:00 columns were instrumented on four runs only. Billed-$
+reconciliation was not possible (no bill data since June). Scratch artefacts (not committed):
+`/private/tmp/claude-501/-Users-okosisi-Code-universal-room-automation/b0f1b104-7b3f-48a2-939a-2880b7315b1b/scratchpad/econ6/`
+(`harness_body.py`, `runner_tail.py`, `out_*.jsonl`).
