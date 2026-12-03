@@ -283,3 +283,63 @@ SOC is inside every $ figure above.
   and ÷ RTE 0.85 = 10.20 c if grid-refilled. That is a loss of 0.03 c/kWh at perfect efficiency and 1.56 c/kWh at real
   RTE, before wear. Solar-sourced energy is no better: kept, it avoids an 8.67 c evening/overnight import, which is
   still above the 8.64 c credit. Exporting outside summer peak loses money on every kWh, so off is correct.
+
+---
+
+## REV 6c — per-forecast drain floor (operator follow-up, 2026-12-02)
+
+**Did the earlier replay vary the class per day? Yes, but with perfect foresight.**
+`test_ec_strategy_revision_b2_replay.py:170/172` (at `874467657`) set the Solcast today/tomorrow entities each tick to the
+*actual* fixture solar sum. With `solar_classification_mode="automatic"` (`:134`), `classify_tomorrow_solar` /
+`classify_solar_day` (`energy_battery.py:2789-2818`, `:3055-3082`) classify it per day against
+`SOLAR_MONTHLY_THRESHOLDS` (`energy_const.py:81-94`). So the drain floor (`offpeak_drain_targets` excellent 10 / good 15 /
+moderate 20 / poor 30, `:135`) did vary per day, but from actuals, not from the forecast the live code saw.
+
+**This rerun uses the stored forecast.** URA's own `energy_forecast_log` (`pred_solar_kwh`) only starts 2026-11-03, so it
+cannot cover summer. I used the same Solcast entities the live code reads, from HA long-term statistics:
+`sensor.solcast_pv_forecast_forecast_today` (statistics_meta 26) and `..._forecast_tomorrow` (27), hourly `state`,
+2026-05-17..10-01. Each tick reads the value as of the previous completed hour (no lookahead), and the live classifier
+code runs on it.
+- Coverage: **108/108 days had a stored 20:00 tomorrow forecast. 0 defaulted. 165,888/165,888 tick reads were
+  stored, 0 fell back.**
+- Tomorrow classes at 20:00: excellent 88, good 11, moderate 4, poor 5, very_poor 0. Automatic mode never returns
+  very_poor: `classify_tomorrow_solar` bottoms out at `poor`.
+
+**Does a drain floor above current SOC charge from the grid? No, it only holds** (feature/ec-strategy-b2, read-only).
+The off-peak drain branch: `energy_battery.py:8265` `if soc > drain_target` → drain to the target. Otherwise `:8287`
+`hold_reserve = int(soc)` → `_result(... reserve_level=hold_reserve)`, with `charge_from_grid` left at its default `False`
+(`_result` signature `:8563-8568`). Grid charging comes only from other legs: the R1/R2 pre-window refill floor
+(`_r1_floor`, `:8231-8234`), the inclement tick floor (`:8237`), arbitrage CHARGE on a poor target day, and the
+summer export-day fill (`_export_fill_applies`, `:4172`, `:5578`).
+
+### Results (108 days; "today" re-run with the same stored-forecast classes: cost $731.78, grid top-up 1,939 kWh)
+
+Gates: mean SOC 20:00 ≥ 30 %; evenings ending ≤ 12 % ≤ 11; worst-day peak import ≤ 3 kWh.
+
+| Strategy | $ saved | $ @75 % | Mean SOC 20:00 (gate ≥30) | Evenings ≤12 % (gate ≤11) | Worst-day peak import (gate ≤3) | Throughput kWh | Export evenings → poor next day | Next-day extra grid top-up kWh / $ | SOC 21:00 mean / p10 | SOC 07:00 mean / p10 | Peak import on a non-export day |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Today (no export) | 0 | 0 | 69.0 ✓ | 1 ✓ | 0.76 ✓ | 3549 | — | — | 45.6 / 17.1 | 11.1 / 10.0 | — |
+| **Fixed 1.8** | **85.28** | 13.25 | 29.9 **✗ (by 0.1)** | 11 ✓ | 2.19 ✓ | 3642 | 5 of 108 | 570 / 49.01 | 15.2 / 10.0 | 10.7 / 10.0 | 0 days |
+| **Fixed 2.0** | **74.42** | 10.98 | 34.9 ✓ | 7 ✓ | 1.32 ✓ | 3667 | 4 of 106 | 570 / 49.01 | 18.0 / 10.0 | 10.9 / 10.0 | 1 day |
+| Econ, wear 0 | 105.70 | 11.32 | 13.9 ✗ | 64 ✗ | 9.02 ✗ | 3596 | 5 of 108 | 593 / 50.94 | 10.5 / 10.0 | 10.2 / 10.0 | 0 days |
+| Econ, wear 2 c | 104.35 | 14.89 | 16.4 ✗ | 55 ✗ | 8.38 ✗ | 3598 | 5 of 108 | 589 / 50.62 | 11.0 / 10.0 | 10.3 / 10.0 | 0 days |
+
+How to read the new columns:
+- **Next-day extra grid top-up** = the next day's grid-charge kWh/$ in the export arm minus today's arm, summed over the
+  days after an export evening. It is *identical* for 1.8 and 2.0 (570 kWh), so it is not caused by how deep tonight's
+  export went. It is the export-day fill (operator option A: fill target 100, grid buy bounded by the cap) topping up
+  before the next export day. It is already inside "$ saved", because the replay prices the whole day (REV 6b). The
+  drain floor itself never buys.
+- **Sunrise SOC is unchanged by export.** On the 88 excellent-forecast nights the floor is 10 %, so today's strategy also
+  reaches ~10-11 % by 07:00. Export spends energy that would have been drained overnight anyway. The evening (20:00-21:00)
+  is where the reserve difference lives.
+- **Poor days after export are rare** (4-5 evenings). On those nights the floor is 30 %. The battery holds rather than
+  buys, and the export stop at 1.8/2.0 leaves 30-35 % on average at 20:00.
+- **Non-export-day peak import:** 0-1 day in every variant, so export does not leak peak import into the following day.
+
+**Rubric verdict.**
+- **Fixed 2.0 passes all three gates:** $74.42 (the class-realistic rerun gains about $0.8 over REV 6b).
+- **Fixed 1.8 misses the mean-SOC gate by 0.1 point** (29.9 vs 30) and passes the others, at +$10.86/summer over 2.0.
+- **The economic stop fails all three gates** at either wear setting.
+- If the 30 % gate is a hard line, ship **2.0**. If "about 30 %" is the intent, 1.8 is the dollar-better pass. A
+  margin between 1.8 and 2.0 (e.g. 1.85) would clear the gate. That needs one more run; I did not run it.
