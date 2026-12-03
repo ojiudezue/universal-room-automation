@@ -1741,7 +1741,6 @@ class EnergyCoordinator(BaseCoordinator):
             ("load_shedding_level", self._restore_load_shedding_level),
             ("solar_follow_state", self._restore_solar_follow_state),
             ("bill_forecast_ledger", self._restore_bill_forecast_ledger),
-            ("dtg_armed_day", self._restore_dtg_armed_day),
         ]
 
     # EC-DB-RESTORE-TIMEOUT-1: steps that are safe to re-run after HA has
@@ -12293,7 +12292,10 @@ class EnergyCoordinator(BaseCoordinator):
                     await asyncio.sleep(0.05)
         except TimeoutError:
             _LOGGER.debug("EC stop: decision cycle still in flight; persisting")
-        await self._disarm_dtg_bounded()
+        try:
+            await self._disarm_dtg_bounded()
+        except Exception:  # noqa: BLE001 — never break HA shutdown
+            _LOGGER.warning("DTG disarm at stop failed", exc_info=True)
         try:
             async with asyncio.timeout(EC_STOP_SAVE_TIMEOUT_S):
                 await self._async_persist_state()
@@ -12387,7 +12389,10 @@ class EnergyCoordinator(BaseCoordinator):
         except Exception:  # noqa: BLE001
             _LOGGER.debug("RTE measurer cancel failed", exc_info=True)
         # R3b (F7 every-off-path): unload / EC disable → best-effort DTG OFF.
-        await self._disarm_dtg_bounded()
+        try:
+            await self._disarm_dtg_bounded()
+        except Exception:  # noqa: BLE001 — never break teardown
+            _LOGGER.warning("DTG disarm at teardown failed", exc_info=True)
         # Persist unless the Stage-1 stop job already did (no double-write).
         if not self._stop_persist_done:
             self._stop_persist_done = True
@@ -12868,6 +12873,11 @@ class EnergyCoordinator(BaseCoordinator):
         except Exception:  # noqa: BLE001
             in_peak = False
         if dtg.configured:
+            # B-LOW-1 marker: restored once, lazily, before the first
+            # reconcile (not a boot restore step: one tiny KV read).
+            if not getattr(self, "_dtg_armed_day_loaded", False):
+                self._dtg_armed_day_loaded = True
+                await self._restore_dtg_armed_day()
             await dtg.reconcile(
                 now, capture,
                 observation_mode=bool(getattr(self, "_observation_mode", False)),
@@ -12885,7 +12895,7 @@ class EnergyCoordinator(BaseCoordinator):
         day = getattr(dtg, "armed_day", None)
         if day is None or day == getattr(self, "_dtg_armed_day_saved", None):
             return
-        db = self.hass.data.get(_DOMAIN, {}).get("database")
+        db = getattr(getattr(self, "hass", None), "data", {}).get(_DOMAIN, {}).get("database")
         if db is None:
             return
         from .energy_const import DTG_ARMED_DAY_STATE_KEY
@@ -12898,7 +12908,7 @@ class EnergyCoordinator(BaseCoordinator):
     async def _restore_dtg_armed_day(self) -> None:
         """Boot: restore the "armed by URA" day into the reconciler."""
         dtg = getattr(self, "_dtg", None)
-        db = self.hass.data.get(_DOMAIN, {}).get("database")
+        db = getattr(getattr(self, "hass", None), "data", {}).get(_DOMAIN, {}).get("database")
         if dtg is None or db is None:
             return
         from datetime import date as _date

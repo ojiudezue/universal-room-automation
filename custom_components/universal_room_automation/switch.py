@@ -1499,7 +1499,7 @@ def _ec_switch_factory(
             last_state = await self.async_get_last_state()
             if (
                 last_state is None
-                and self._attr_unique_id == R2_MERGED_SWITCH_UNIQUE_ID
+                and unique_suffix == "buffer_need"  # the merged R1+R2 switch
                 and self.hass.data.get(DOMAIN, {}).pop(
                     R1R2_MERGE_FORCE_OFF_KEY, False)
             ):

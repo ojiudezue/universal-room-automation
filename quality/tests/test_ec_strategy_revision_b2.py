@@ -1807,9 +1807,10 @@ async def test_ha_stop_disarm_bounded_by_timeout(monkeypatch):
     from custom_components.universal_room_automation.domain_coordinators.energy import (
         EnergyCoordinator,
     )
-    _dk = DtgReconciler._limit_step.__globals__["_k"]
-    monkeypatch.setattr(_dk, "DTG_STOP_DISARM_TIMEOUT_S", 0.05)
-    import custom_components.universal_room_automation.domain_coordinators.energy_const as _ek
+    import importlib
+    # The energy_const the coordinator's package resolves at call time.
+    _ek = importlib.import_module(
+        EnergyCoordinator.__module__.rsplit(".", 1)[0] + ".energy_const")
     monkeypatch.setattr(_ek, "DTG_STOP_DISARM_TIMEOUT_S", 0.05)
 
     class _Hang(_RHass):
@@ -1897,7 +1898,12 @@ async def test_disarm_feature_off_respects_operator_arming():
 async def test_reconcile_tick_uses_arm_ahead_probe(monkeypatch):
     """Fix-up B-LOW-3: with DTG_ARM_AHEAD_S 120, a 15:59 tick is inside the
     window for the ON gate and the trip-wire (no outside-peak NM)."""
-    import custom_components.universal_room_automation.domain_coordinators.energy_const as _ek
+    import importlib
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    _ek = importlib.import_module(
+        EnergyCoordinator.__module__.rsplit(".", 1)[0] + ".energy_const")
     monkeypatch.setattr(_ek, "DTG_ARM_AHEAD_S", 120)
     strat, _ = _summer()
     hass = _RHass(sw="on")
@@ -2091,3 +2097,27 @@ async def test_already_on_with_failed_limit_rewrite_stands_down():
     await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
                       in_summer_peak=True)
     assert hass.calls[-1] == ("switch", "turn_off", {"entity_id": _SW})
+
+
+@pytest.mark.asyncio
+async def test_restart_restores_armed_day_before_first_reconcile(monkeypatch):
+    """B-LOW-1 after a restart: URA armed it today (persisted), the feature
+    is now OFF, the switch reads ON → the first tick restores the marker and
+    turns it OFF (an operator's own arming would be left alone)."""
+    from custom_components.universal_room_automation.const import DOMAIN
+
+    class _DB:
+        async def restore_energy_state(self, k):
+            return "2026-07-15" if k == ec_k.DTG_ARMED_DAY_STATE_KEY else None
+
+        async def save_energy_state(self, k, v):
+            return None
+    strat, _ = _summer()
+    strat._peak_export_enabled = False
+    hass = _RHass(sw="on")
+    dtg, _ = _rec(hass)
+    clock = [_JUL15_1700]
+    c = _loop_coord(monkeypatch, strat, dtg, clock)
+    c.hass = SimpleNamespace(data={DOMAIN: {"database": _DB()}})
+    await c._async_decision_cycle()
+    assert hass.calls == [("switch", "turn_off", {"entity_id": _SW})]
