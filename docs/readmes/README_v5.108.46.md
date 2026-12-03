@@ -2,6 +2,8 @@
 
 Plan: `docs/planning/PLANNING_ec_energy_strategy_revision.md` (REV 4 = as built). Arc:
 `docs/planning/ARC_ec_energy_strategy_revision.md` (G2, G3, C2, C3, C4). Tier 3.
+Cards: EC-WINTER-PREPEAK-DRAIN-WASTE-1 (arc parent: winter evening sizing, margin 1.4, trip-wire, switch merge, RTE),
+EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1 (R3b summer peak export).
 
 ## What changed
 
