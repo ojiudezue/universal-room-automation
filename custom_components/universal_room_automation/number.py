@@ -55,6 +55,7 @@ async def async_setup_entry(
     """Set up Universal Room Automation number entities."""
     # v4.2.2: Coordinator Manager entry gets HVAC number entities
     if entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_COORDINATOR_MANAGER:
+        migrate_retire_very_poor_drain(hass, entry)  # REV 4 B
         entities = [
             ZoneEntryDwellNumber(hass, entry),
             # v5.103.20 fix-up 1 (ruling 2): D5 same-room return window.
@@ -73,15 +74,16 @@ async def async_setup_entry(
             OffPeakDrainNumber(hass, entry, "good", 15, 5, 60),
             OffPeakDrainNumber(hass, entry, "moderate", 20, 5, 70),
             OffPeakDrainNumber(hass, entry, "poor", 30, 5, 80),
-            # OFFPEAK-DRAIN-VERYPOOR-SLIDER-1: 5th quality bucket. Default
-            # 30 mirrors `poor`; operator may tune toward 40 by observation.
-            OffPeakDrainNumber(hass, entry, "very_poor", 30, 5, 80),
+            # REV 4 B: the "very_poor" drain Number is retired (very_poor
+            # uses the Poor value); `migrate_retire_very_poor_drain` removes
+            # its registry entry and options key.
             # v4.5.0 D2: Peak buffer target replaces arbitrage_target slider.
             # The arbitrage_trigger slider is removed entirely — the gate is
             # now forecast-class only (no SOC trigger).
             PeakBufferTargetNumber(hass, entry, 80, 30, 95),
             # EC strategy revision b1 (R2): forecast-error cushion on the
             # need-sized winter pre-dawn grid fill (rung 3).
+            BatteryRoundTripEfficiencyNumber(hass, entry),
             BufferNeedMarginNumber(hass, entry),
             # EC storm/blind Stage A D-A5: blind full-hold floor slider
             # (options-read; no coordinator setter).
@@ -1392,14 +1394,12 @@ class OffPeakDrainNumber(NumberEntity):
             CONF_ENERGY_OFFPEAK_DRAIN_GOOD,
             CONF_ENERGY_OFFPEAK_DRAIN_MODERATE,
             CONF_ENERGY_OFFPEAK_DRAIN_POOR,
-            CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
         )
         conf_map = {
             "excellent": CONF_ENERGY_OFFPEAK_DRAIN_EXCELLENT,
             "good": CONF_ENERGY_OFFPEAK_DRAIN_GOOD,
             "moderate": CONF_ENERGY_OFFPEAK_DRAIN_MODERATE,
             "poor": CONF_ENERGY_OFFPEAK_DRAIN_POOR,
-            "very_poor": CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
         }
         config = {**entry.data, **entry.options}
         self._value = config.get(conf_map.get(quality, ""), default)
@@ -1449,14 +1449,12 @@ class OffPeakDrainNumber(NumberEntity):
                 CONF_ENERGY_OFFPEAK_DRAIN_GOOD,
                 CONF_ENERGY_OFFPEAK_DRAIN_MODERATE,
                 CONF_ENERGY_OFFPEAK_DRAIN_POOR,
-                CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
             )
             conf_map = {
                 "excellent": CONF_ENERGY_OFFPEAK_DRAIN_EXCELLENT,
                 "good": CONF_ENERGY_OFFPEAK_DRAIN_GOOD,
                 "moderate": CONF_ENERGY_OFFPEAK_DRAIN_MODERATE,
                 "poor": CONF_ENERGY_OFFPEAK_DRAIN_POOR,
-                "very_poor": CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
             }
             conf_key = conf_map.get(self._quality)
             if conf_key is not None:
@@ -1506,7 +1504,7 @@ class PeakBufferTargetNumber(NumberEntity):
         self.hass = hass
         self._entry = entry
         self._attr_unique_id = f"{DOMAIN}_energy_peak_buffer_target"
-        self._attr_name = "Peak Buffer Target"
+        self._attr_name = "Max Pre-Peak Fill"
         self._attr_native_min_value = min_val
         self._attr_native_max_value = max_val
         self._attr_device_info = DeviceInfo(
@@ -1979,13 +1977,156 @@ class EVBatteryDrainSOCNumber(NumberEntity):
         _LOGGER.info("EV battery drain SOC threshold set to %d%%", int(value))
 
 
+class _ECKnobNumber(NumberEntity):
+    """EC strategy revision build 2 — generic rung-3 knob on the EC
+    device. Same contract as BufferNeedMarginNumber: entry.options is the
+    source of truth (seeded at construction, written back on set), pushed to
+    the EnergyCoordinator setter (deferred-retry on the cross-entry race),
+    reload-suppressed + live-dispatched via `_EC_SETTER_DISPATCH`."""
+
+    _attr_has_entity_name = True
+    _attr_mode = NumberMode.BOX
+    _attr_entity_category = EntityCategory.CONFIG
+    # Subclass parameters.
+    _conf_key: str = ""
+    _default: float = 0.0
+    _min: float = 0.0
+    _max: float = 0.0
+    _setter: str = ""
+    _cast = float
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        from homeassistant.helpers.device_registry import DeviceInfo
+        from .const import VERSION
+        self.hass = hass
+        self._entry = entry
+        self._attr_unique_id = f"{DOMAIN}_{self._conf_key}"
+        self._attr_native_min_value = float(self._min)
+        self._attr_native_max_value = float(self._max)
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, "energy_coordinator")},
+            name="URA: Energy Coordinator",
+            manufacturer="Universal Room Automation",
+            model="Energy Coordinator",
+            sw_version=VERSION,
+        )
+        config = {**entry.data, **entry.options}
+        try:
+            v = float(config.get(self._conf_key, self._default))
+        except (TypeError, ValueError):
+            v = float(self._default)
+        if v != v:
+            v = float(self._default)
+        self._value = self._cast(max(float(self._min), min(float(self._max), v)))
+
+    def _get_energy(self):
+        manager = self.hass.data.get(DOMAIN, {}).get("coordinator_manager")
+        return manager.coordinators.get("energy") if manager else None
+
+    @property
+    def native_value(self):
+        return self._value
+
+    @property
+    def available(self) -> bool:
+        return self._get_energy() is not None
+
+    def _push_to_coordinator(self) -> bool:
+        energy = self._get_energy()
+        if energy is None:
+            return False
+        getattr(energy, self._setter)(self._value)
+        return True
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if not self._push_to_coordinator():
+            from homeassistant.helpers.dispatcher import async_dispatcher_connect
+            from .domain_coordinators.signals import SIGNAL_ENERGY_ENTITIES_UPDATE
+            unsub_holder: list = []
+            unsubbed = [False]
+
+            def _safe_unsub() -> None:
+                if unsubbed[0]:
+                    return
+                if unsub_holder:
+                    unsubbed[0] = True
+                    unsub_holder[0]()
+
+            @callback
+            def _on_energy_tick(*_a, **_kw):
+                if self._push_to_coordinator() and unsub_holder and not unsubbed[0]:
+                    _safe_unsub()
+
+            unsub_holder.append(
+                async_dispatcher_connect(
+                    self.hass, SIGNAL_ENERGY_ENTITIES_UPDATE, _on_energy_tick,
+                )
+            )
+            self.async_on_remove(_safe_unsub)
+
+    async def async_set_native_value(self, value: float) -> None:
+        self._value = self._cast(
+            max(float(self._min), min(float(self._max), float(value)))
+        )
+        self._push_to_coordinator()
+        try:
+            self.hass.config_entries.async_update_entry(
+                self._entry,
+                options={**self._entry.options, self._conf_key: self._value},
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("%s options-writeback failed", self._conf_key,
+                          exc_info=True)
+        self.async_write_ha_state()
+
+
+from .domain_coordinators import energy_const as _ec_k  # noqa: E402
+
+
+class BatteryRoundTripEfficiencyNumber(_ECKnobNumber):
+    """Build 2 (operator 2026-12-02): the home's battery AC round-trip
+    efficiency. ONE value every RTE consumer reads (R2 need sqrt(RTE), the
+    window net-load producer, the R3b wear gate and stop level) through
+    `BatteryStrategy.round_trip_efficiency`. Per-home: a monthly
+    measure-and-warn compares it with the recorder (never auto-sets).
+    Default ARBITRAGE_RTE (0.85, AUDIT_ec_battery_rte_remeasure.md)."""
+    _attr_name = "Battery Efficiency"
+    _attr_icon = "mdi:battery-sync"
+    _attr_native_step = 0.01
+    _conf_key = _ec_k.CONF_ENERGY_BATTERY_RTE
+    _default = _ec_k.ARBITRAGE_RTE
+    _min = _ec_k.MIN_ENERGY_BATTERY_RTE
+    _max = _ec_k.MAX_ENERGY_BATTERY_RTE
+    _setter = "set_battery_rte"
+
+
+VERY_POOR_DRAIN_UNIQUE_ID = f"{DOMAIN}_energy_offpeak_drain_very_poor"
+
+
+def migrate_retire_very_poor_drain(hass, entry) -> None:
+    """REV 4 B migration (idempotent, sync): remove the retired very_poor
+    drain Number from the entity registry. Its options key (the Number's
+    persistence) is dropped in the CM setup before the update listener
+    registers (`__init__._drop_retired_cm_option_keys`), so that write
+    cannot trigger a CM reload. Never raises."""
+    try:
+        from homeassistant.helpers import entity_registry as er
+        reg = er.async_get(hass)
+        eid = reg.async_get_entity_id("number", DOMAIN, VERY_POOR_DRAIN_UNIQUE_ID)
+        if eid is not None:
+            reg.async_remove(eid)
+    except Exception:  # noqa: BLE001
+        _LOGGER.warning("very_poor drain retirement migration failed", exc_info=True)
+
+
 class BufferNeedMarginNumber(NumberEntity):
     """EC strategy revision b1 (R2) — need margin on the EC device.
 
     need = reserve + margin x forecast window net load / (sqrt(RTE) x
     capacity). 1.0 = fill exactly the 14-day mean need; higher = more
     cushion against a forecast miss (mid-peak import). Range 1.0-2.0,
-    default 1.2 (PLANNING_ec_energy_strategy_revision.md §11a, rung 3).
+    default 1.4 (build 2, operator 2026-12-02; was 1.2) (§11a, rung 3).
     entry.options is the source of truth (FillPrioritySOCNumber pattern);
     the key is reload-suppressed and live-dispatched in __init__.
     """
@@ -2008,7 +2149,7 @@ class BufferNeedMarginNumber(NumberEntity):
         self.hass = hass
         self._entry = entry
         self._attr_unique_id = f"{DOMAIN}_energy_buffer_need_margin"
-        self._attr_name = "Overnight Fill Margin"
+        self._attr_name = "Fill Safety Margin"
         self._attr_native_min_value = float(MIN_ENERGY_BUFFER_NEED_MARGIN)
         self._attr_native_max_value = float(MAX_ENERGY_BUFFER_NEED_MARGIN)
         self._attr_device_info = DeviceInfo(

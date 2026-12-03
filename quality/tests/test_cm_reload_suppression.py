@@ -257,7 +257,6 @@ def _load_init_listener_helpers():
         "_CONF_ENERGY_OFFPEAK_DRAIN_GOOD":        "energy_offpeak_drain_good",
         "_CONF_ENERGY_OFFPEAK_DRAIN_MODERATE":    "energy_offpeak_drain_moderate",
         "_CONF_ENERGY_OFFPEAK_DRAIN_POOR":        "energy_offpeak_drain_poor",
-        "_CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR":   "energy_offpeak_drain_very_poor",
         "_CONF_ENERGY_PEAK_BUFFER_TARGET":        "energy_peak_buffer_target",
         "_CONF_ENERGY_ARBITRAGE_CHARGE_LEAD_TIME_MIN": "energy_arbitrage_charge_lead_time_min",
         "_CONF_ENERGY_EV_BATTERY_DRAIN_SOC":      "energy_ev_battery_drain_soc",
@@ -269,6 +268,9 @@ def _load_init_listener_helpers():
         "_CONF_ENERGY_EXCESS_SOLAR_SOC":          "energy_excess_solar_soc",
         # EC strategy revision b1 — R2 need margin Number.
         "_CONF_ENERGY_BUFFER_NEED_MARGIN":        "energy_buffer_need_margin",
+        "_CONF_ENERGY_BATTERY_RTE":               "energy_battery_rte",
+        "_CONF_ENERGY_PEAK_EXPORT_FLOOR":         "energy_peak_export_floor",
+        "_CONF_ENERGY_EXPORT_NEED_MARGIN":        "energy_export_need_margin",
         # Blind-window guard cycle — D4 Emporia-mains backup export sensor.
         "_CONF_ENERGY_MAINS_EXPORT_ENTITY":       "energy_mains_export_entity",
         # LKG wave 1 D2 — solar production upper-envelope nameplate.

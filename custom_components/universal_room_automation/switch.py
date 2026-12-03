@@ -302,6 +302,7 @@ async def async_setup_entry(
         except Exception:
             _LOGGER.debug("v4.7.6 alias migration failed (non-fatal)", exc_info=True)
         _cleanup_solar_banking_orphan(hass)  # v5.7.1 orphan cleanup
+        migrate_r1_r2_switch_merge(hass)  # REV 4 B (before the merged switch restores)
         async_add_entities([
             CoordinatorEnabledSwitch(
                 hass, entry,
@@ -427,8 +428,9 @@ async def async_setup_entry(
             ECExcessSolarSwitch(hass, entry),
             ECArbitrageSwitch(hass, entry),
             # EC strategy revision b1 — R2 / R1 kill switches (default ON).
+            # REV 4 B: R1 + R2 merged into ONE switch ("Smart Battery Fill").
             ECBufferNeedSwitch(hass, entry),
-            ECPrepeakPreserveSwitch(hass, entry),
+            ECPeakExportSwitch(hass, entry),
             ECDrainPrecedenceEnableSwitch(hass, entry),  # Session B1
             # evse-charge-onset Rev 6 D-A — overnight charge-onset enable.
             ECEVChargeOnsetEnabledSwitch(hass, entry),
@@ -1495,6 +1497,17 @@ def _ec_switch_factory(
             self._register_for_restore_accounting()
 
             last_state = await self.async_get_last_state()
+            if (
+                last_state is None
+                and unique_suffix == "buffer_need"  # the merged R1+R2 switch
+                and self.hass.data.get(DOMAIN, {}).pop(
+                    R1R2_MERGE_FORCE_OFF_KEY, False)
+            ):
+                # Fix-up D-LOW-3: R1 was OFF and the merged switch had no
+                # registry entry: either-off -> off.
+                _e = self._get_energy()
+                if _e is not None:
+                    setattr(_e, attr_name, False)
             if last_state is None:
                 # First-time install (no prior RestoreEntity state):
                 # the constructor's `ec.get(...)` seed is the source of
@@ -1709,13 +1722,71 @@ ECArbitrageSwitch = _ec_switch_factory(
 #      (OFF → grid fill to Peak Buffer Target).
 #   R1 "Keep Charge for Planned Refill": no off-peak drain of energy a
 #      scheduled grid refill would replace (OFF → drain to the drain target).
+# REV 4 B (operator 2026-12-02): R1 + R2 merged into ONE switch, "Smart
+# Battery Fill" (unique_id of the former "Size Overnight Grid Fill" kept, so
+# the entity_id is unchanged). `buffer_need_enabled` on EnergyCoordinator sets
+# BOTH strategy flags. The former "Keep Charge for Planned Refill" switch is
+# migrated away by `migrate_r1_r2_switch_merge` (off if either was off).
 ECBufferNeedSwitch = _ec_switch_factory(
     "buffer_need_enabled", "buffer_need",
-    "Size Overnight Grid Fill", "mdi:battery-charging-50", default=True,
+    "Smart Battery Fill", "mdi:battery-charging-50", default=True,
 )
-ECPrepeakPreserveSwitch = _ec_switch_factory(
-    "prepeak_preserve_enabled", "prepeak_preserve",
-    "Keep Charge for Planned Refill", "mdi:battery-lock", default=True,
+R1_PRESERVE_SWITCH_UNIQUE_ID = f"{DOMAIN}_energy_prepeak_preserve"
+R2_MERGED_SWITCH_UNIQUE_ID = f"{DOMAIN}_energy_buffer_need"
+R1R2_MERGE_FORCE_OFF_KEY = "_r1r2_merge_force_off"
+
+
+def migrate_r1_r2_switch_merge(hass) -> None:
+    """REV 4 B migration (idempotent, sync, runs before the switches are
+    added). If the retired R1 switch's last saved state was OFF, the merged
+    switch's saved state is set OFF (so either-off → off); the retired
+    switch's saved state is dropped and its registry entry removed, so
+    nothing lingers. Never raises."""
+    try:
+        from homeassistant.core import State
+        from homeassistant.helpers import entity_registry as er
+        from homeassistant.helpers import restore_state as rs
+        from homeassistant.util import dt as dt_util
+        reg = er.async_get(hass)
+        old = reg.async_get_entity_id("switch", DOMAIN, R1_PRESERVE_SWITCH_UNIQUE_ID)
+        if old is None:
+            return
+        data = rs.async_get(hass)
+        old_st = data.last_states.pop(old, None)
+        new = reg.async_get_entity_id("switch", DOMAIN, R2_MERGED_SWITCH_UNIQUE_ID)
+        if (
+            old_st is not None and getattr(old_st.state, "state", None) == "off"
+            and new is not None
+        ):
+            cur = data.last_states.get(new)
+            attrs = dict(cur.state.attributes) if cur is not None else {}
+            data.last_states[new] = rs.StoredState(
+                State(new, "off", attrs),
+                cur.extra_data if cur is not None else None,
+                cur.last_seen if cur is not None else dt_util.utcnow(),
+            )
+        if (
+            old_st is not None and getattr(old_st.state, "state", None) == "off"
+            and new is None
+        ):
+            # Fix-up D-LOW-3: no merged registry entry yet (no stored state
+            # to rewrite) — the merged switch must still come up OFF.
+            hass.data.setdefault(DOMAIN, {})[R1R2_MERGE_FORCE_OFF_KEY] = True
+        reg.async_remove(old)
+        _LOGGER.info(
+            "Merged '%s' into '%s' (R1+R2 one switch)%s", old, new,
+            " — kept OFF" if old_st is not None
+            and getattr(old_st.state, "state", None) == "off" else "",
+        )
+    except Exception:  # noqa: BLE001
+        _LOGGER.warning("R1/R2 switch merge migration failed", exc_info=True)
+
+# EC strategy revision build 2 (R3b) "Summer Peak Export": rung-3 kill switch,
+# default OFF until the B0 supervised DTG test is a go. OFF = no export plan,
+# the DTG reconciler desires OFF every tick (winter/shoulder: inert anyway).
+ECPeakExportSwitch = _ec_switch_factory(
+    "peak_export_enabled", "peak_export",
+    "Summer Peak Export", "mdi:transmission-tower-export", default=False,
 )
 
 # Session B1 — EVSE Drain-Precedence master kill switch.

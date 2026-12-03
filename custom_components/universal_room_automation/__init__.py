@@ -5467,6 +5467,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 exc_info=True,
             )
 
+        # REV 4 B: drop the retired very_poor drain options key BEFORE the
+        # snapshot seed and the update-listener registration, so the write
+        # neither reaches the listener (no CM reload) nor lingers.
+        _drop_retired_cm_option_keys(hass, entry)
         _seed_cm_last_applied_options(hass, entry)
         entry.async_on_unload(entry.add_update_listener(_async_update_listener))
         _LOGGER.info("Coordinator Manager entry setup complete")
@@ -6924,7 +6928,6 @@ from .domain_coordinators.energy_const import (
     CONF_ENERGY_OFFPEAK_DRAIN_GOOD as _CONF_ENERGY_OFFPEAK_DRAIN_GOOD,
     CONF_ENERGY_OFFPEAK_DRAIN_MODERATE as _CONF_ENERGY_OFFPEAK_DRAIN_MODERATE,
     CONF_ENERGY_OFFPEAK_DRAIN_POOR as _CONF_ENERGY_OFFPEAK_DRAIN_POOR,
-    CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR as _CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
     CONF_ENERGY_PEAK_BUFFER_TARGET as _CONF_ENERGY_PEAK_BUFFER_TARGET,
     CONF_ENERGY_ARBITRAGE_CHARGE_LEAD_TIME_MIN as _CONF_ENERGY_ARBITRAGE_CHARGE_LEAD_TIME_MIN,
     CONF_ENERGY_EV_BATTERY_DRAIN_SOC as _CONF_ENERGY_EV_BATTERY_DRAIN_SOC,
@@ -6934,6 +6937,10 @@ from .domain_coordinators.energy_const import (
     CONF_ENERGY_EVSE_CHARGE_ONSET_ENABLED as _CONF_ENERGY_EVSE_CHARGE_ONSET_ENABLED,
     CONF_ENERGY_FILL_PRIORITY_SOC as _CONF_ENERGY_FILL_PRIORITY_SOC,
     CONF_ENERGY_BUFFER_NEED_MARGIN as _CONF_ENERGY_BUFFER_NEED_MARGIN,
+    # EC strategy revision build 2 — battery round-trip efficiency Number.
+    CONF_ENERGY_BATTERY_RTE as _CONF_ENERGY_BATTERY_RTE,
+    CONF_ENERGY_PEAK_EXPORT_FLOOR as _CONF_ENERGY_PEAK_EXPORT_FLOOR,
+    CONF_ENERGY_EXPORT_NEED_MARGIN as _CONF_ENERGY_EXPORT_NEED_MARGIN,
     CONF_ENERGY_EXCESS_SOLAR_SOC as _CONF_ENERGY_EXCESS_SOLAR_SOC,
     # Blind-window guard cycle — D4 Emporia-mains backup export sensor.
     CONF_ENERGY_MAINS_EXPORT_ENTITY as _CONF_ENERGY_MAINS_EXPORT_ENTITY,
@@ -7412,6 +7419,11 @@ _EC_SETTER_DISPATCH: dict[str, tuple[str, type]] = {
     _CONF_ENERGY_FILL_PRIORITY_SOC:                ("set_fill_priority_soc",          int),
     # EC strategy revision b1 (R2) — need margin, live-dispatched.
     _CONF_ENERGY_BUFFER_NEED_MARGIN:               ("set_buffer_need_margin",         float),
+    # EC strategy revision build 2 — RTE Number, live-dispatched.
+    _CONF_ENERGY_BATTERY_RTE:                      ("set_battery_rte",                float),
+    # REV 4 B — R3b export floor / peak-guard margin (options, Advanced).
+    _CONF_ENERGY_PEAK_EXPORT_FLOOR:                ("set_peak_export_floor",          int),
+    _CONF_ENERGY_EXPORT_NEED_MARGIN:               ("set_export_need_margin",         float),
     _CONF_ENERGY_EXCESS_SOLAR_SOC:                 ("set_excess_solar_soc",           int),
     # Session B1 — EVSE Drain-Precedence Number + Select entities.
     # v5.21.0 fix-up (B-HIGH-1): route DP-enable through the setter so the
@@ -7439,7 +7451,6 @@ _OFFPEAK_DRAIN_QUALITY: dict[str, str] = {
     _CONF_ENERGY_OFFPEAK_DRAIN_GOOD:      "good",
     _CONF_ENERGY_OFFPEAK_DRAIN_MODERATE:  "moderate",
     _CONF_ENERGY_OFFPEAK_DRAIN_POOR:      "poor",
-    _CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR: "very_poor",
 }
 
 # Keys where no live-attr push is needed; the listener just advances the
@@ -7684,12 +7695,15 @@ OPTIONS_RELOAD_SUPPRESS_KEYS: frozenset[str] = frozenset({
     _CONF_ENERGY_OFFPEAK_DRAIN_GOOD,
     _CONF_ENERGY_OFFPEAK_DRAIN_MODERATE,
     _CONF_ENERGY_OFFPEAK_DRAIN_POOR,
-    _CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
     _CONF_ENERGY_PEAK_BUFFER_TARGET,
     _CONF_ENERGY_ARBITRAGE_CHARGE_LEAD_TIME_MIN,
     _CONF_ENERGY_EV_BATTERY_DRAIN_SOC,
     _CONF_ENERGY_FILL_PRIORITY_SOC,
     _CONF_ENERGY_EXCESS_SOLAR_SOC,
+    # EC strategy revision build 2 — the RTE Number writes back here.
+    _CONF_ENERGY_BATTERY_RTE,
+    _CONF_ENERGY_PEAK_EXPORT_FLOOR,
+    _CONF_ENERGY_EXPORT_NEED_MARGIN,
     # EC strategy revision b1 (R2) — the margin Number writes back here.
     _CONF_ENERGY_BUFFER_NEED_MARGIN,
     # evse-charge-onset Rev 6 B-CRIT-2 — both onset knobs are pushed
@@ -8119,6 +8133,24 @@ def _schedule_parent_reload(hass: HomeAssistant) -> None:
                 hass.config_entries.async_reload(ce.entry_id),
             )
         return
+
+
+# REV 4 B (EC strategy revision build 2): options keys of retired settings.
+RETIRED_CM_OPTION_KEYS: tuple[str, ...] = ("energy_offpeak_drain_very_poor",)
+
+
+def _drop_retired_cm_option_keys(hass, entry) -> None:
+    """Remove retired settings' keys from the CM entry options. Idempotent;
+    must run before the update listener is registered. Never raises."""
+    try:
+        opts = dict(entry.options or {})
+        if not any(k in opts for k in RETIRED_CM_OPTION_KEYS):
+            return
+        for k in RETIRED_CM_OPTION_KEYS:
+            opts.pop(k, None)
+        hass.config_entries.async_update_entry(entry, options=opts)
+    except Exception:  # noqa: BLE001
+        _LOGGER.warning("retired CM option key cleanup failed", exc_info=True)
 
 
 def _seed_cm_last_applied_options(hass: HomeAssistant, entry: ConfigEntry) -> None:

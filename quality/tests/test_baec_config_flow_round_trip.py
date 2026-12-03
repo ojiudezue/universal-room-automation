@@ -497,3 +497,33 @@ def test_cm_menu_does_not_reference_coordinator_baec():
     assert '"coordinator_baec",\n' not in src
     # And no active `async_step_coordinator_baec` method.
     assert "async def async_step_coordinator_baec(" not in src
+
+
+# ---------------------------------------------------------------------------
+# EC strategy revision build 2 REV 4 B: Energy step "Advanced (rarely change)"
+# section (export floor / export safety margin) + DTG entity pickers.
+# ---------------------------------------------------------------------------
+
+
+def test_energy_step_flattens_export_advanced_and_dtg_fields():
+    flow = _make_options_flow(options={"energy_envoy_entity": "sensor.envoy"})
+    user_input = {
+        "advanced": {
+            "energy_peak_export_floor": 30,
+            "energy_export_need_margin": 1.6,
+        },
+        "cloud_verification": {
+            "energy_dtg_switch_entity": "switch.dtg",
+            "energy_dtg_day_switch_wed_entity": "switch.dtg_wed",
+        },
+    }
+    with _ha_mocks_injected():
+        result = _run(flow.async_step_coordinator_energy(user_input=user_input))
+    assert result["type"] == "create_entry", result
+    saved = result["data"]
+    assert "advanced" not in saved
+    assert saved["energy_peak_export_floor"] == 30
+    assert saved["energy_export_need_margin"] == 1.6
+    assert saved["energy_dtg_switch_entity"] == "switch.dtg"
+    assert saved["energy_dtg_day_switch_wed_entity"] == "switch.dtg_wed"
+    assert saved["energy_envoy_entity"] == "sensor.envoy"

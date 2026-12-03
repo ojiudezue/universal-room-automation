@@ -26,6 +26,7 @@ from test_ec_strategy_revision_b1 import (  # noqa: F401  (bootstrap + harness)
     _reserve,
     _row,
     _as_local_identity,
+    _pin_arbitrage_rte_090,  # autouse: build-1 oracles derived at RTE 0.90
 )
 from custom_components.universal_room_automation.domain_coordinators.energy_forecast_tomorrow import (  # noqa: E402
     window_net_load_forecast,
@@ -100,16 +101,19 @@ async def test_new_switches_registered_and_default_on():
     added: list = []
     await async_setup_entry(hass, cm_entry, lambda ents, _u=False: added.extend(ents))
     by_uid = {getattr(e, "_attr_unique_id", None): e for e in added}
-    for uid in (
-        "universal_room_automation_energy_buffer_need",
-        "universal_room_automation_energy_prepeak_preserve",
+    # REV 4 B: R1 + R2 are ONE switch ("Smart Battery Fill"); build 2 adds
+    # the R3b "Summer Peak Export" switch, default OFF.
+    assert "universal_room_automation_energy_prepeak_preserve" not in by_uid
+    for uid, default in (
+        ("universal_room_automation_energy_buffer_need", True),
+        ("universal_room_automation_energy_peak_export", False),
     ):
         assert uid in by_uid, uid
         ent = by_uid[uid]
-        assert ent._default is True
+        assert ent._default is default
         # No energy coordinator → the switch reports its default.
         ent.hass = SimpleNamespace(data={})
-        assert ent.is_on is True
+        assert ent.is_on is default
 
 
 # ---------------------------------------------------------------------------

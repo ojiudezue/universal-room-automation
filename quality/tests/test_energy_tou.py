@@ -253,6 +253,8 @@ class TestFromJsonFileFallbacks:
             engine = TOURateEngine._from_parsed_data(data, filepath_str, "tou.json") if data else TOURateEngine()
             assert engine._fixed["service_availability"] == 32.50
             assert engine._fixed["delivery_per_kwh"] == 0.022546
+            # PEC TCOS, tariff effective 2026-10-01 (was 0.019930).
+            assert engine._fixed["transmission_per_kwh"] == 0.020688
 
 
 # ── Period alias normalization ───────────────────────────────────────────────

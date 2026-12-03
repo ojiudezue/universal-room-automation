@@ -3643,6 +3643,59 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
         self._selected_zone_entry_id = None  # v3.3.3: Track zone selected from integration menu
         self._pending_delete_rule_id = None  # v3.12.0 M3: AI rule deletion tracking
 
+    def _energy_export_advanced_fields(self) -> dict:
+        """EC build 2 REV 4 B: the two R3b peak-export options."""
+        from .domain_coordinators.energy_const import (
+            CONF_ENERGY_EXPORT_NEED_MARGIN, CONF_ENERGY_PEAK_EXPORT_FLOOR,
+            MAX_ENERGY_EXPORT_NEED_MARGIN, MAX_ENERGY_PEAK_EXPORT_FLOOR,
+            MIN_ENERGY_EXPORT_NEED_MARGIN, MIN_ENERGY_PEAK_EXPORT_FLOOR,
+            PEAK_EXPORT_FLOOR_PCT, PEAK_EXPORT_NEED_MARGIN,
+        )
+        return {
+            vol.Optional(
+                CONF_ENERGY_PEAK_EXPORT_FLOOR,
+                default=self._get_current(
+                    CONF_ENERGY_PEAK_EXPORT_FLOOR, PEAK_EXPORT_FLOOR_PCT),
+            ): selector.NumberSelector(selector.NumberSelectorConfig(
+                min=MIN_ENERGY_PEAK_EXPORT_FLOOR, max=MAX_ENERGY_PEAK_EXPORT_FLOOR,
+                step=5, unit_of_measurement="%",
+                mode=selector.NumberSelectorMode.SLIDER,
+            )),
+            vol.Optional(
+                CONF_ENERGY_EXPORT_NEED_MARGIN,
+                default=self._get_current(
+                    CONF_ENERGY_EXPORT_NEED_MARGIN, PEAK_EXPORT_NEED_MARGIN),
+            ): selector.NumberSelector(selector.NumberSelectorConfig(
+                min=MIN_ENERGY_EXPORT_NEED_MARGIN, max=MAX_ENERGY_EXPORT_NEED_MARGIN,
+                step=0.05, mode=selector.NumberSelectorMode.BOX,
+            )),
+        }
+
+    def _dtg_entity_schema_fields(self) -> dict:
+        """EC build 2 (R3b): optional entity pickers for the Enphase cloud
+        Discharge-To-Grid schedule (switch, limit, schedule type, save and
+        the seven weekday switches)."""
+        from .domain_coordinators.energy_const import (
+            CONF_ENERGY_DTG_DAY_SWITCH_ENTITIES,
+            CONF_ENERGY_DTG_LIMIT_ENTITY,
+            CONF_ENERGY_DTG_SAVE_ENTITY,
+            CONF_ENERGY_DTG_SCHEDULE_TYPE_ENTITY,
+            CONF_ENERGY_DTG_SWITCH_ENTITY,
+        )
+        domains = [
+            (CONF_ENERGY_DTG_SWITCH_ENTITY, "switch"),
+            (CONF_ENERGY_DTG_LIMIT_ENTITY, "number"),
+            (CONF_ENERGY_DTG_SCHEDULE_TYPE_ENTITY, "select"),
+            (CONF_ENERGY_DTG_SAVE_ENTITY, "button"),
+        ] + [(k, "switch") for k in CONF_ENERGY_DTG_DAY_SWITCH_ENTITIES]
+        out = {}
+        for key, dom in domains:
+            out[vol.Optional(
+                key,
+                description={"suggested_value": self._get_current(key, None)},
+            )] = selector.EntitySelector(selector.EntitySelectorConfig(domain=dom))
+        return out
+
     def _get_current(self, key, default=None):
         """Get current value from options with data fallback."""
         return self._config_entry.options.get(
@@ -5812,6 +5865,11 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             _adv = user_input.pop(INCLEMENT_ADVANCED_SECTION, None)
             if isinstance(_adv, dict):
                 user_input = {**user_input, **_adv}
+            # EC build 2 REV 4 B: the step's collapsed "Advanced (rarely
+            # change)" section (export floor, export safety margin).
+            _eadv = user_input.pop(ADVANCED_SECTION, None)
+            if isinstance(_eadv, dict):
+                user_input = {**user_input, **_eadv}
             # v5.15.x fix-up C-CRIT-1 — flatten the collapsed
             # cloud_verification section back to top-level (mirrors the
             # inclement_advanced pattern). Without this, operator overrides
@@ -5824,6 +5882,9 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             #   - key present with value "" (operator explicitly cleared) →
             #     WriteVerifier treats "" as no oracle configured and
             #     DISABLES that surface (INFO log once).
+            from .domain_coordinators.energy_const import (
+                CONF_ENERGY_DTG_ALL_ENTITY_KEYS as _DTG_ENTITY_KEYS,
+            )
             _cv = user_input.pop("cloud_verification", None)
             if isinstance(_cv, dict):
                 for _k in (
@@ -5832,6 +5893,8 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     CONF_ENERGY_CLOUD_STORAGE_MODE_ORACLE_ENTITY,
                     CONF_ENERGY_CLOUD_BATTERY_SOC_FALLBACK_ENTITY,
                     CONF_ENERGY_CLOUD_LAST_SUCCESS_ENTITY,
+                    # EC strategy revision build 2 (R3b) DTG entities.
+                    *_DTG_ENTITY_KEYS,
                     # EC-DEGRADED-DATA-POLICY-1 D1 stream tier fields.
                     CONF_ENERGY_STREAM_BATTERY_SOC_ENTITY,
                     CONF_ENERGY_STREAM_COWITNESS_ENTITY,
@@ -6031,9 +6094,10 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     # in save-time validation. Slider is a live Number
                     # entity (set_offpeak_drain), but the config-flow field
                     # exists too and can invert the ladder at save time.
+                    # REV 4 B: very_poor uses the Poor value.
                     "very_poor": _mint(
-                        CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
-                        DEFAULT_OFFPEAK_DRAIN_VERY_POOR,
+                        CONF_ENERGY_OFFPEAK_DRAIN_POOR,
+                        DEFAULT_OFFPEAK_DRAIN_POOR,
                     ),
                 }
                 _ladder_result = validate_threshold_ladder(
@@ -6065,8 +6129,9 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     _field_map = {
                         "drain_excellent_below_reserve":
                             CONF_ENERGY_OFFPEAK_DRAIN_EXCELLENT,
+                        # REV 4 B: very_poor mirrors Poor (field retired).
                         "drain_very_poor_below_reserve":
-                            CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
+                            CONF_ENERGY_OFFPEAK_DRAIN_POOR,
                         "drain_ladder_not_monotonic":
                             CONF_ENERGY_OFFPEAK_DRAIN_POOR,
                         "peak_buffer_target_at_or_below_drain_poor":
@@ -6425,6 +6490,10 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             # back to top-level entry.options on submit (mirrors the
             # fan_recheck_advanced pattern) so the coordinator reads the same
             # top-level CONF_INCLEMENT_* keys.
+            # EC build 2 REV 4 B: export floor + export safety margin.
+            vol.Optional(ADVANCED_SECTION): _advanced_section(
+                self._energy_export_advanced_fields(),
+            ),
             vol.Optional(INCLEMENT_ADVANCED_SECTION): section(
                 vol.Schema({
                     vol.Optional(
@@ -6788,18 +6857,8 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     mode=selector.NumberSelectorMode.SLIDER,
                 )
             ),
-            # OFFPEAK-DRAIN-VERYPOOR-SLIDER-1: 5th quality bucket. Default
-            # mirrors `poor` (30); range mirrors `poor` (15-80/5).
-            vol.Optional(
-                CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
-                default=self._get_current(CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR, DEFAULT_OFFPEAK_DRAIN_VERY_POOR),
-            ): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=15, max=80, step=5,
-                    unit_of_measurement="%",
-                    mode=selector.NumberSelectorMode.SLIDER,
-                )
-            ),
+            # REV 4 B (operator 2026-12-02): the separate "very poor" drain
+            # field is retired; very_poor days use the Poor value.
             # v4.5.0 D7: arbitrage gate is forecast-class only (no SOC
             # trigger). The lead-time live-tunable lives on the EC device
             # card (NumberMode.BOX) per the URA mirror pattern — NOT in
@@ -7213,6 +7272,10 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 ): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
                 ),
+                # EC strategy revision build 2 (R3b): Enphase cloud
+                # Discharge-To-Grid schedule entities (no defaults: unset =
+                # summer peak export inert).
+                **self._dtg_entity_schema_fields(),
                 # EC-DEGRADED-DATA-POLICY-1 D1 — optional, NO default (a
                 # second install without a stream degrades to today's
                 # resolver). Tier is also gated by SOC_STREAM_TIER_ENABLED.

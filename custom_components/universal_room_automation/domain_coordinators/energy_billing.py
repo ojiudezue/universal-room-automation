@@ -1110,6 +1110,10 @@ class PeakAvoidanceTracker:
                 "charge_kwh_unsplit": 0.0,
                 "discharge_kwh": discharge_kw * elapsed_h,
                 "battery_served_kwh": 0.0,
+                # EC build 2 (§11b): battery discharge that went to the GRID
+                # (R3b DTG export) — discharge beyond the house's served
+                # share, bounded by the measured export.
+                "battery_exported_kwh": 0.0,
             }
             # A-HIGH-1 (fix-up): mirror CostTracker.accumulate's None-guard.
             # Treating unknown grid flow as 0 would credit real EXPORT as
@@ -1138,6 +1142,12 @@ class PeakAvoidanceTracker:
                 0.0,
                 solar_kw + discharge_kw - charge_kw - export_kw,
             )
+            # Battery-first attribution (as below): the battery's share of
+            # the export is the discharge the house did not take. Set before
+            # the served noise-floor return (an export tick can serve ~0).
+            tick["battery_exported_kwh"] = min(
+                export_kw, max(0.0, discharge_kw - min(served_kw, discharge_kw)),
+            ) * elapsed_h
             if served_kw < PEAK_AVOIDANCE_MIN_SERVED_KW:
                 return tick
 
