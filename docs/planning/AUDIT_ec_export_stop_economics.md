@@ -151,3 +151,79 @@ climatology (n=14), so the quantile is coarse. The SOC-at-20:00 columns were ins
 reconciliation was not possible (no bill data since June). Scratch artefacts (not committed):
 `/private/tmp/claude-501/-Users-okosisi-Code-universal-room-automation/b0f1b104-7b3f-48a2-939a-2880b7315b1b/scratchpad/econ6/`
 (`harness_body.py`, `runner_tail.py`, `out_*.jsonl`).
+
+---
+
+## REV 6a — Adaptive economic stop with a wear term (operator follow-up, 2026-12-02)
+
+Operator lean: an economic stop "changes nothing while staying savings optimized" if rates change. Test: the
+break-even shortfall probability is **recomputed from the rates in force**:
+`P* = (credit − v_keep − wear) / (peak + delivery − v_keep)`, with peak 16.18 c, delivery+TCOS 4.32 c (tariff),
+v_keep 8.67 c, credit 100 % or 75 % of the peak rate. Wear is charged per extra exported kWh. Same harness, fixture
+and revision (`874467657`), stop held daily, Export floor 20, full summer of 108 days. "$ saved" is before wear. The
+"net @2c" column subtracts 2 c × DTG export kWh, so variants compare on equal wear accounting.
+
+| Credit | Variant | P* | $ saved | Net @2c wear | Peak import kWh | Worst day | Days ending peak at reserve | Mean SOC 20:00 | DTG ON / day |
+|---|---|---|---|---|---|---|---|---|---|
+| 100 % | Fixed 1.6 | — | 92.94 | 44.6 | 29.6 | 3.6 | 21 | 24.9 | 1.0 |
+| 100 % | Fixed 1.8 | — | 83.86 | 39.9 | 15.7 | 2.2 | 11 | 29.9 | 1.0 |
+| 100 % | Econ, wear 0 | 0.635 | 103.94 | 43.3 | 195.9 | 9.0 | 64 | 13.9 | 1.0 |
+| 100 % | Econ, wear 1 c | 0.550 | 103.54 | 44.6 | 159.2 | 8.4 | 59 | 15.1 | 1.0 |
+| 100 % | Econ, wear 2 c | 0.466 | 102.60 | 45.3 | 132.2 | 8.4 | 55 | 16.4 | 1.0 |
+| 100 % | Econ, wear 3 c | 0.381 | 101.97 | 46.3 | 101.9 | 8.4 | 45 | 17.6 | 1.0 |
+| 75 % | Fixed 1.6 | — | 12.00 | −36.3 | 29.6 | 3.6 | 21 | 24.9 | 1.0 |
+| 75 % | Fixed 1.8 | — | 11.85 | −32.1 | 15.7 | 2.2 | 11 | 29.9 | 1.0 |
+| 75 % | Econ, wear 0 | 0.293 | 9.67 | −44.0 | 61.1 | 7.2 | 37 | 19.2 | 1.0 |
+| 75 % | Econ, wear 1 c | 0.208 | 11.58 | −40.3 | 41.1 | 6.1 | 33 | 20.8 | 1.0 |
+| 75 % | Econ, wear 2 c | 0.124 | 13.35 | −36.6 | 24.5 | 5.5 | 25 | 22.9 | 1.0 |
+| 75 % | Econ, wear 3 c | 0.039 | 12.37 | −33.1 | 15.3 | 5.5 | 12 | 28.0 | 1.0 |
+
+**Estimator robustness (wear 0; trailing window length):**
+
+| Credit | 7 days | 14 days | 28 days |
+|---|---|---|---|
+| 100 % ($ / peak import kWh / days at reserve) | 103.89 / 164 / 65 | 103.94 / 196 / 64 | 103.27 / 226 / 68 |
+| 75 % | 9.12 / 66 / 37 | 9.67 / 61 / 37 | 8.96 / 72 / 42 |
+
+The dollars barely move with window length (±$0.7). Peak import moves ±30 %. With n=7-28 samples, the tail quantile
+behind P* ≤ 0.1 is set by the one or two worst days in the window (at n=14 and P=0.04, it is the max). The estimate is
+coarse but self-limiting, because the floor and reserve bound the downside.
+
+**Wear anchor.** The Enphase IQ Battery 5P datasheet gives "Limited warranty >60% capacity, up to 15 years or 6,000
+cycles" (datasheet:
+https://signaturesolar.com/content/documents/Enphase/Battery/IQ%20Battery-5P-DSH-00010-2.0-EN-US-2023-07-26%20(1).pdf;
+also https://www.solarpowerworldonline.com/2023/05/enphase-launches-new-residential-lfp-battery-15-year-warranty/).
+That is VERIFIED as a cycle/term figure. No MWh throughput figure was found; that is UNVERIFIED. Read as economics, 15
+years × 365 = 5,475 cycles, which is under 6,000. At ≤ ~1 full cycle/day the warranty ends on the calendar, not on
+cycles, so the warranty-implied marginal wear of extra export is ≈ 0 c/kWh. Real LFP fade from extra cycling is not
+zero, but I could not verify a per-kWh figure. The installed cost per 5P is also UNVERIFIED. So **0-1 c/kWh is
+defensible, and 2-3 c is conservative.**
+
+**What the rerun shows.**
+1. **Adaptation works in direction but not in amount.** At a 75 % credit the recomputed rule (P* 0.29) earns $9.67, less
+   than fixed 1.6 ($12.00), which changes nothing. The rule's own model (v_keep = off-peak + delivery, a 14-day climatology
+   quantile) is not accurate enough for its "optimum" to beat a fixed margin. The rule adapts to the rate, but its
+   inputs are the error. It beats fixed 1.6 at 75 % only with a 2-3 c wear term, and that is a fitted knob, not an
+   economic truth.
+2. **At today's rates the economic rule earns about $9-11/summer more** (102-104 vs 92.94). It pays for that with 3-6× the peak import,
+   a worst day of 8-9 kWh vs 3.6, and 45-64 days ending peak at reserve vs 21. On equal 2 c wear accounting the two are
+   tied (45.3 vs 44.6).
+3. **Toggles are not a differentiator.** Every daily-held form is 1.0 ON/day. Only the per-tick as-built was 1.45/day.
+
+**Verdict.** The adaptive economic rule with a wear term is **not** the better single design.
+- It does not "change nothing": its correctness depends on two new assumptions the operator would own, v_keep and the
+  wear c/kWh.
+- At the stressed rate it underperforms the fixed stop unless the wear knob is tuned.
+- It roughly triples the days the house enters the evening at reserve.
+- Complexity and risk: a per-day empirical quantile over a trailing window, with a tail estimate from ≤28 samples; two
+  new knobs (wear, v_keep); a rate read at decision time, which is a new cross-module dependency on the TOU table's
+  export rate; and a rare-fire tail behaviour (a worst day of 8-9 kWh) that is hard to observe organically. The fixed
+  stop has one knob and one forecast.
+
+The fixed 1.6-1.8 daily stop is already rate-robust in the replay ($12 at 75 %, the top of the range). The cheap way
+to get the adaptation the operator wants is to have the **plan gate read the export rate**. `_export_wear_gate_ok` (and
+any future export-credit check) should read `export_rate` from `PEC_TOU_RATES`, so that a credit cut below the refill
+cost plus wear switches export off altogether. That is one line, and it covers the dangerous case (the as-built loses
+money at 75 %); the economic stop only fine-tunes it. Recommendation unchanged: ship REV 5 (fixed daily, 1.6), card the
+export-rate read, and park the economic stop with its revival trigger (verified wear < 1 c/kWh and a v_keep measured
+from data).
