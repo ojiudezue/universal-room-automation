@@ -35,6 +35,17 @@ import pytest
 # Stub heavy HA deps BEFORE any integration import (mirrors the pattern in
 # test_v4_6_9_security_aggregator.py).
 # ---------------------------------------------------------------------------
+# SUITE-XDIST-PARITY: the block below writes stubs onto REAL HA modules when
+# they are already loaded (event.async_call_later -> a fake that needs
+# hass._pending_calls), which broke test_runtime_smoke's real-hass HVAC setup
+# when it ran later in the same process. import_scope(attrs=True) puts
+# sys.modules and those attributes back after the imports; the module fixture
+# re-installs them while this file's own tests run.
+from _d7_isolation import import_scope as _import_scope, reinstall as _reinstall  # noqa: E402
+
+_IMPORT_SCOPE = _import_scope(attrs=True)
+_INSTALLED = _IMPORT_SCOPE.__enter__()
+
 _HA_STUBS: dict = {
     "homeassistant": MagicMock(),
     "homeassistant.core": MagicMock(),
@@ -133,6 +144,13 @@ from custom_components.universal_room_automation.domain_coordinators.base import
     Intent,
     Severity,
 )
+
+_IMPORT_SCOPE.__exit__(None, None, None)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _rung2a_scoped_stubs():
+    yield from _reinstall(_INSTALLED)
 
 
 # ---------------------------------------------------------------------------

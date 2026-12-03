@@ -1,6 +1,6 @@
 """Sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.45
+# Universal Room Automation vv5.108.46
 # Build: 2026-01-04
 # File: sensor.py
 # v3.3.1.3: Fixed PersonLikelyNextRoomSensor/PersonCurrentPathSensor __init__ signature
@@ -337,6 +337,9 @@ async def async_setup_entry(
             EVChargeOnsetL1OverHoldSecondsSensor(hass, entry),
             EnergyTOUSeasonSensor(hass, entry),
             EnergyBatteryStrategySensor(hass, entry),
+            # Build 2 REV 4 D: read-only companion of the Battery
+            # Efficiency Number (monthly measured value).
+            EnergyBatteryEfficiencyMeasuredSensor(hass, entry),
             # Session B1 — EVSE drain-precedence state machine observability.
             EnergyDrainPrecedenceStateSensor(hass, entry),
             # v5.5.1 D6: dedicated inclement-weather observability entity
@@ -10042,6 +10045,65 @@ class EnergyTOUSeasonSensor(AggregationEntity, SensorEntity):
         if energy is None:
             return "unknown"
         return energy.tou_season
+
+
+class EnergyBatteryEfficiencyMeasuredSensor(AggregationEntity, SensorEntity):
+    """Build 2 REV 4 D: the monthly measured battery round-trip efficiency
+    (energy_rte_measure.RteMeasurer; never sets the Number). State = the
+    measured value (None until a 20+ day measurement exists). Status
+    ok / watch (> 0.02 off the setting) / drifted (> 0.03; NM once a month)
+    drives the icon via the dynamic ``icon`` property: the status is an
+    attribute, so state-keyed icon translations cannot express it.
+    EntityCategory.DIAGNOSTIC: HA rejects CONFIG on sensors
+    (sensor/__init__.py async_internal_added_to_hass raises)."""
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        super().__init__(hass, entry)
+        self._attr_unique_id = f"{DOMAIN}_energy_battery_efficiency_measured"
+        self._attr_name = "Battery Efficiency Measured"
+        self._attr_device_info = _energy_device_info()
+
+    def _battery(self):
+        manager = self.hass.data.get(DOMAIN, {}).get("coordinator_manager")
+        energy = manager.coordinators.get("energy") if manager else None
+        return getattr(energy, "_battery", None) if energy else None
+
+    def _view(self) -> dict:
+        from .domain_coordinators.energy_rte_measure import rte_status
+        b = self._battery()
+        if b is None:
+            return {}
+        m = dict(getattr(b, "_rte_measured", {}) or {})
+        measured = m.get("battery_rte_measured")
+        setting = b.round_trip_efficiency
+        return {
+            "measured": measured,
+            "setting": setting,
+            "drift": None if measured is None else round(float(measured) - setting, 3),
+            "measured_days": m.get("battery_rte_measured_days"),
+            "measured_at": m.get("battery_rte_measured_at"),
+            "status": rte_status(measured, setting),
+        }
+
+    @property
+    def native_value(self):
+        return self._view().get("measured")
+
+    @property
+    def icon(self) -> str:
+        from .domain_coordinators.energy_rte_measure import (
+            RTE_STATUS_ICON_UNKNOWN, RTE_STATUS_ICONS,
+        )
+        return RTE_STATUS_ICONS.get(self._view().get("status"), RTE_STATUS_ICON_UNKNOWN)
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        v = self._view()
+        v.pop("measured", None)
+        return v
 
 
 class EnergyBatteryStrategySensor(AggregationEntity, SensorEntity):

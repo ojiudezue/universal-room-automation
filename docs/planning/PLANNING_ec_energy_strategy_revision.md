@@ -78,6 +78,235 @@ Plan reviewers should treat §0 as incomplete on those two points.
   high-rate windows lower reserve so the battery covers load; inclement floors compose by max().
 
 
+## REV 5 — Peak guard fix (diagnosis), 2026-12-02. Supersedes REV 3/REV 4 stop-level form and margin
+
+Scope: why `test_summer_peak_import_within_allowance` fails (21.2 kWh peak import on the committed summer week vs
+0 today; allowance 1.18 kWh/week) and the simplest guard that passes. Charter G2 ("export ... when safe ... battery
+threshold + exports will still cover peak") and C3 (peak guarding must hold). No production code changed.
+
+**Method.** A throwaway copy of the replay harness (same fixture, REAL `BatteryStrategy` + `TOURateEngine`, 15-min
+ticks, `export_stop_level` swapped per variant; probe kept out of the repo) logged every summer `peak` tick and
+attributed each imported kWh:
+- *stop-tick truncation*: the DTG tick on which SOC reaches the stop. The harness holds the battery at the stop for the
+  whole 15 minutes and imports the house load (`out = min(avail, net + export)`).
+- *reserve counted as usable*: export ended at a stop that, read as absolute SOC, protected more kWh than the battery
+  can deliver above reserve 10.
+- *forecast under actual*: protected kWh (forecast × margin, reserve excluded) < actual remaining peak load.
+- Not attributable to export: the current arm imports 0 kWh at peak on this week, so nothing is. The harness has no
+  battery power cap, so load spikes above max discharge cannot appear (0). Solar drop-off is inside the net-load
+  forecast and lands in "forecast under actual"; separating it would need intra-hour data the fixture lacks.
+
+### Causes (as-built: literal max, margin 1.35, per-tick stop, live-load term)
+
+| Cause | kWh / week | Real or artefact |
+|---|---|---|
+| Reserve counted as usable (`stop = max(reserve, floor, need%)`; need% is from 0 %, but only SOC above reserve 10 serves load, so 4 kWh of the "protected" need is unreachable; floor 20 hides it until need% > 20) | **16.5** | Real design error |
+| Forecast under actual (14-day mean × 1.35 < that day's 18-20 load) | 3.5 | Real |
+| Stop-tick truncation | 1.2 | Mostly harness granularity; see B0 |
+| Load spike above discharge power, solar drop-off (separate), current-arm import | 0 | Not modelled / none |
+| **Total** | **21.2** | |
+
+Example (07-22): last export tick 18:00, stop 25 %, forecast 6.8 kWh × 1.35 = 9.2 kWh protected, but 25 % − 10 % =
+5.5 kWh usable; actual remaining load 10.8 kWh → 19:15-19:45 imports.
+
+### Why the sum-form margin sweep is non-monotone
+
+Two components move in opposite directions as the margin rises. Probe, sum-form per-tick stop, live term on:
+
+| Margin | Forecast-under kWh | Truncation kWh | Total | Same, battery covers load below the stop |
+|---|---|---|---|---|
+| 1.2 | 6.1 | 1.9 | 7.9 | 7.2 |
+| 1.35 | 5.6 | 1.7 | 7.3 | 5.6 |
+| 1.5 | 1.7 | 1.6 | 3.3 | 1.7 |
+| 1.6 | 0.7 | 6.9 | 7.6 | 0.7 |
+| 1.8 | 0 | 10.0 | 10.0 | 0 |
+| 2.0 | 0 | 7.6 | 7.6 | 0 |
+
+The per-tick stop is pro-rated by time left, so it slides down 3-5 %/tick through 18:00-20:00. Each tick SOC is again
+above stop + 1, DTG re-arms, the battery drains to the new stop within the tick, and the harness imports the rest of
+that tick's 4-9 kW load ("chasing"). A higher margin keeps the stop higher, so the crossing happens later, in the
+heaviest-load hours, on more ticks. With the battery allowed to cover load below the stop the column is monotone
+(last column). The builder's numbers (12.3 / 2.3 / 6.8) differ from mine because his sum variant differed in detail;
+the mechanism is the same. Chasing is real in production too: the DTG switch toggles and the limit is rewritten
+(`energy_dtg.py` deadband 2 %) many times per window, and each toggle carries the real stop latency.
+
+### Options (summer replay week; savings vs current strategy; export kWh)
+
+| Guard | Peak import kWh | Savings $/wk | Export kWh | Meets 1.18? |
+|---|---|---|---|---|
+| As built (max, 1.35, per tick) | 21.2 | 7.69 | 258 | no |
+| max, 2.0, per tick | 6.0 (3.4 if battery covers below stop) | 8.21-8.33 | 239 | no |
+| sum, 1.5, per tick | 3.3 (1.7) | 8.25 (8.34) | 233 | no |
+| sum, 1.6, per tick | 7.6 (**0.7**) | 7.82 (**8.27**) | 229 | only if B0 shows the battery keeps covering load below the limit |
+| sum, 1.6, per tick + no re-arm after first stop | 0.7 | 7.32 | 209 | yes, either B0 outcome |
+| **sum, 1.6, stop fixed at the first peak tick of the day** | **0.7** | **7.57** | 212 | **yes, either B0 outcome** |
+| sum, 1.8, fixed | 0 (0.3 truncation) | 7.01 | 199 | yes |
+| sum, 1.5, fixed | 1.6 | 7.76 | 218 | no |
+
+The live-load term changes nothing once the stop is fixed (identical rows with it on or off): at 16:00 the live net is
+usually negative (solar).
+
+### Chosen guard (fewest ingredients)
+
+1. **Stop = max(floor, reserve + remaining-need %)**, with remaining-need kWh = forecast × margin converted at
+   √RTE × capacity. Inclement tick floor stays inside the max. This fixes the 16.5 kWh design error.
+2. **Stop computed once per day**, at the first summer-peak tick where it resolves, and held for the rest of the
+   window: one limit write, one ON, one OFF per day; no re-arm after SOC reaches the stop. It removes chasing and the
+   limit-rewrite churn, and it makes the result independent of how the battery behaves below the limit (B0).
+   Restart mid-window: recompute from the remaining window (pro-rated). That is the correct need at that moment; no
+   new persistence.
+3. **Margin default 1.6** (`energy_export_need_margin`, Advanced options, range 1.0-2.0 unchanged).  *Superseded as built: 1.8, provisional (see "As built" below).*
+4. **Drop the live-load term** (no measured effect with a fixed stop). `test_export_stops_on_live_load_spike` is
+   replaced by a fixed-stop test (stop unchanged by a later tick's live load; no re-arm after reaching it).
+
+Result on the replay: **0.69 kWh/week peak import (allowance 1.18), $7.57/week saved (98 % of as-built $7.69,
+~$129/summer), 212 kWh exported.** The xfail marker comes off.
+
+Honest limits: margin 1.6 is fitted to one summer week, and 1.5 fails (1.6 kWh). Use the full-summer `ec/guard.py`
+replay with the fixed-stop sum form to confirm 1.6 holds ≤ 20 kWh/summer before enabling. If it does not, 1.8 is the
+next step (0-0.3 kWh/week, $7.01). The live first-summer criterion (REV 3) is unchanged.
+
+Parked, with revival trigger: **per-tick sum-form at 1.6** earns ~$0.70/week (~$12/summer) more, but only if B0 shows
+the battery keeps covering house load after export stops at the limit and the stop latency is short. Revisit only with
+that B0 result and a measured toggle count per window.
+
+### As built (2026-12-02, continuation): margin 1.8, PROVISIONAL (superseded by REV 6 Decision: 2.0)
+
+**Status: the margin and the stop rule are PROVISIONAL pending the economic-stop analysis
+(`docs/planning/AUDIT_ec_export_stop_economics.md`).** The operator observed the as-built guard saved more than the
+fixed stop despite its peak imports; that analysis decides between this fixed-allowance stop and an economic stop.
+Summer Peak Export stays default OFF until it lands.
+
+- Full-summer replay of the fixed-stop sum form: **margin 1.6 → 29.6 kWh peak import (fails the 18.15 kWh/summer
+  allowance); 1.8 → 15.7 kWh (passes).** Default `PEAK_EXPORT_NEED_MARGIN` set to **1.8** (range 1.0-2.0 unchanged).
+- The whole stop rule lives in ONE function, `BatteryStrategy.export_stop_level`
+  (`energy_battery.py:5917`); `dtg_desired` only holds its first resolved value per day and applies no-re-arm. A
+  different rule replaces that one function.
+- Rung-1 B0 constants: `DTG_STOP_OVERSHOOT_PCT` (0, added to reserve + need) and `DTG_LIMIT_STEP_PCT_FALLBACK` (1; the
+  limit is rounded UP to the limit entity's `step` attribute, this when none) in `energy_const.py`.
+- Live-load term removed; `test_export_stops_on_live_load_spike` replaced by `test_stop_fixed_for_the_day_and_no_rearm`.
+
+### REV 6 — Decision (operator, 2026-12-02)
+
+Stop rule: REV 5 fixed daily stop (kept). **Margin default 2.0** (`PEAK_EXPORT_NEED_MARGIN`, one line; Advanced option
+default and help text "Default 2.0"); no longer provisional. **The REV 6 rubric replaces C3's peak-import bound.**
+Acceptance on the summer replay at the default margin:
+- season cost not worse than today at 100 % AND at 75 % export credit;
+- mean SOC at 20:00 ≥ 30 %;
+- evenings ending ≤ 12 % at 20:00 on ≤ 10 % of summer peak days (the 7-day fixture cannot express 10 %: ≤ 1 of 7);
+- worst-day peak import ≤ 3 kWh.
+Peak import kWh is reported only.
+
+On the committed 7-day fixture at 2.0 (end-of-peak SOC): cost gates pass; 0/7 evenings at reserve; worst day 0.00
+kWh; mean SOC at 20:00 = 32.1 % → the 7-day week is a smoke only; the full summer is the authority (below)
+(full-summer audit figure 34.9 %). Folded in: TCOS 0.020688 (tariff 2026-10-01) and the wear gate on the export rate.
+
+**Full-summer authority (108 days, `fixtures/b2_full_summer.json`, margin 2.0; audit REV 6d):** saved $77.18 vs
+current at 100 % export credit and $17.06 at 75 % (both pass); worst-day peak import 1.41 kWh (pass, ≤ 3); end-of-peak
+SOC (20:00, start of the 20:00 tick) mean **34.8 %** (pass, ≥ 30) with **7** evenings ≤ 12 % (pass, ≤ 10 of 108);
+total peak import 5.73 kWh (reported). The earlier 29.4 % / 17 reading was the 20:15 SOC (captured after the 20:00
+tick's physics); it is kept as info in the gate's message. The 7-day week tests are a fast smoke (week: mean 32.1 %,
+0 evenings at reserve, worst day 0.00 kWh).
+
+### B0 (2026-12-03 13:00 CST) answers that matter
+
+| B0 answer | Effect on this choice |
+|---|---|
+| Does the schedule limit or `reserve_soc` stop the export (`DTG_LIMIT_GOVERNS_STOP`)? Below the limit, does self-consumption continue? | Fixed stop: no effect (rows identical either way). Per-tick option: decides 0.7 vs 7.6 kWh. Only a "limit stops export, self-consumption continues" result reopens the parked option |
+| Stop latency (limit reached → export ends; switch OFF → export ends) | Fixed stop: one event/day, overshoot ≈ 11.5 kW × latency (2 min ≈ 0.4 kWh, 1 % SOC) eats margin, not the allowance. If latency > ~5 min, add the overshoot to the stop. Per-tick: multiplied by the toggle count |
+| Limit granularity (whole %, step size) | Fixed stop: round the stop up to the step. One write per day |
+| Does DTG export beyond house load at ~11.5 kW, or less? | Changes $ and when the stop is reached, not the guard form. A lower rate means less export, fewer stop events, lower import |
+| Does the vendor 16:00-19:00 schedule window govern export? | If so, export ends 19:00 and the 19:00-20:00 hour is self-consumption: the fixed stop is conservative there; add the time write (REV 4) |
+
+## REV 4 — Build 2 as built (2026-12-02); supersedes REV 3 where they differ
+
+Operator directions received during Build 2 (via the coordinator, 2026-12-02):
+
+| # | Direction | Effect |
+|---|---|---|
+| D-5' | **Overrides D-5.** RTE re-valued on measured evidence (`AUDIT_ec_battery_rte_remeasure.md`, 0.855 ex-standby). `ARBITRAGE_RTE` 0.90 → **0.85**, and RTE becomes a per-home rung-3 Number "Battery Round-Trip Efficiency" (0.70-0.98, default 0.85). Every consumer reads `BatteryStrategy.round_trip_efficiency` (AST lint) | R2 need, both window producers, R3b wear gate and stop level |
+| D-6 | Monthly RTE measure-and-warn (recorder long-term statistics, registry-resolved Envoy counters, standby excluded); never auto-sets; one low NM/month when \|measured − setting\| > 0.03 | `energy_rte_measure.py` |
+| D-7 | R2 margin default 1.2 → **1.4** (replay of the R2 producer over 174 days: actual/forecast p90 1.36, p95 1.40) | `DEFAULT_ENERGY_BUFFER_NEED_MARGIN` |
+| D-8 | R2 shortfall trip-wire: SOC at the reserve floor with grid import inside an R2-sized window → `buffer_need_last_shortfall` + one low NM per window. No margin auto-tuning (parked: revisit if > ~2/month at 1.4) | `_buffer_need_shortfall_tick` |
+| D-9 | Parsimony: only two new operator entities (R3b kill switch, RTE Number). §11a's `energy_peak_export_floor`, `energy_export_need_margin`, `energy_summer_buffer_target`, `energy_wear_cost_per_kwh` ship as **rung-1 constants** (`PEAK_EXPORT_FLOOR_PCT` 20, `PEAK_EXPORT_NEED_MARGIN` 1.35 (REV 5: 1.8, provisional), `SUMMER_EXPORT_FILL_TARGET_PCT` 100, `PEAK_EXPORT_WEAR_COST_CENTS` 0) | — |
+
+| D-10 | **Reverses D-1.** R2 also sizes the winter 17:00-21:00 evening fill (same producer, seam, cap, fail-closed, dead-band, margin; inclement floors still dominate). `BUFFER_NEED_PREDAWN_LATEST_START_HOUR` 11 → 23 (no start-hour limit; 11 restores pre-dawn only). Shoulder/summer unchanged (`BUFFER_NEED_SEASONS` = winter). Shortfall trip-wire covers both windows | — |
+| D-11 | R1 + R2 merged into ONE switch "Smart Battery Fill" (unique_id of the former R2 switch kept; migration: either old switch off → off; the R1 switch's saved state and registry entry removed) | `migrate_r1_r2_switch_merge` |
+| D-12 | Off-peak drain "very poor" tier retired: very_poor nights use the Poor value; the Number's registry entry and options key are removed; the options-flow field is gone | `migrate_retire_very_poor_drain` |
+| D-13 | Labels: "Smart Battery Fill", "Fill Safety Margin", "Max Pre-Peak Fill" (entity_id unchanged), "Summer Peak Export", "Battery Efficiency" | — |
+| D-14 | Read-only sensor "Battery Efficiency Measured" (state = monthly measured RTE; attrs setting, drift, measured_days, measured_at, status ok / watch > 0.02 / drifted > 0.03; icon by status). EntityCategory.DIAGNOSTIC: HA rejects CONFIG on sensors (`homeassistant/components/sensor/__init__.py:284-287`, installed package) | — |
+
+**Fix-up round (2026-12-02):**
+- **Savings RTE:** `EnergyCoordinator._ARBITRAGE_RTE` now reads the same accessor (one number everywhere). Savings rows
+  store their computed $ and the RTE at write time (`save_arbitrage_cycle`), so past rows are not re-valued.
+- **§11b export savings BUILT:** the per-tick integrator splits `battery_exported_kwh` (discharge the house did not take,
+  bounded by export); each displaced-window tick books a separate discharge row at the export rate
+  (`basis_source "<source>:export"`). Test `test_savings_counts_peak_export`.
+- **F4 load-shed trip-wire BUILT:** a load-shed activation on a day DTG ran → one low NM per ISO week. Reachable only with
+  Summer Peak Export ON (default OFF); kept because it is the plan's discharge for the floor-20 choice.
+- **Replay acceptance BUILT** (`test_ec_strategy_revision_b2_replay.py`): season cost not worse (all three seasons PASS
+  with R3b in the summer arm; summer −$8.4/week), export happens in summer, inert in shoulder/winter.
+  **`test_summer_peak_import_within_allowance` FAILS (marked strict xfail, BLOCKING):** revised summer peak import 21.3 kWh
+  on the replay week vs 0 current; allowance 1.18 kWh/week. Probe (same harness): literal-max stop m1.35 21.3, m1.6 13.1,
+  m2.0 6.0; sum-form stop (reserve + need) m1.35 12.3, m1.6 2.3, m2.0 6.8. The peak guard as specified does not meet its
+  own acceptance on this fixture. Needs a planner/operator decision (stop-level form and margin) before R3b is enabled.
+- **HVAC pre-heat gate (D-4) under REV 4 evening sizing:** the gate is `min(50, target − 5)`. A typical evening target
+  (~60-64) leaves the gate at 50, identical to today (cap 90 → 50). A small evening need lowers it (4 kWh → target 26 →
+  gate 21), so `pre_heat` is published at SOC levels where today read `normal`. Per the HVAC state-of-play (2026-12-01
+  entry) the EC `pre_heat` mode drives no thermostat write; effects are an exit-timer reschedule, `_energy_offset`
+  (diagnostic) and the comfort-violation-risk sensor. Pinned by `test_preheat_gate_evening_window`; HVAC doc updated.
+- Retired `very_poor` keys removed from the options dispatch and the no-reload list; its options key is dropped in CM
+  setup before the update listener registers (`_drop_retired_cm_option_keys`), so the cleanup cannot trigger a reload.
+
+**Operator decisions 2026-12-02 (fix-up round 2):**
+- **A — summer fill option A:** on an export day (`export_planned_today`) the off-peak fill target is the summer export
+  target **100 regardless of Max Pre-Peak Fill** (supersedes the F12-L2 min(cap, 100) reading); every GRID buy that day
+  stops at the cap (`_result` chokepoint, `_tick_export_grid_cap`, entry-reset per tick; None on every other tick =
+  byte-identical). Cap 90: grid fills to 90, solar to 100. Tests `test_fill_target_is_min_cap_summer`,
+  `test_export_day_sets_grid_cap`, `test_grid_buy_stops_at_cap_on_export_day` (cap 90 extreme), `test_grid_cap_inert_off_export_day`.
+- **B — export floor (20) and export safety margin (1.35 then; 2.0 per REV 6)** are Energy options in the step's collapsed "Advanced (rarely
+  change)" section (`energy_peak_export_floor` 10-60, `energy_export_need_margin` 1.0-2.0); no entity; live-dispatched
+  via `_EC_SETTER_DISPATCH` and in the no-reload list.
+- **C — attribute audit, `sensor.ura_energy_coordinator_battery_strategy`** (consumers grepped: repo code + tests;
+  `/config/.storage/lovelace.ura_v8` via read-only ssh; `~/Code/ura-dashboard-pwa`; HA automations/templates — none
+  reference these attrs; the HA config Samba mount was not mounted, ssh used):
+
+| Attribute | Accurate after Build 1+2? | Consumers | Action |
+|---|---|---|---|
+| `peak_buffer_target` | yes: the effective target the last tick acted on (cap at boot) | ura_v8 (subtitle "peak buffer N%") | keep |
+| `arbitrage_target` | duplicate of `peak_buffer_target` (legacy alias) | **ura_v8 card value** | keep (dashboard plan should move to `peak_buffer_target`, then cut) |
+| `peak_buffer_target_operator` | yes (raw cap) | none | keep |
+| `effective_peak_buffer_target` | duplicate of `peak_buffer_target` (None at boot) | tests only | **CUT** |
+| `window_forecast_source`, `buffer_need_pct`, `window_net_load_forecast_kwh/_days` | yes (`buffer_need_pct` is None by design unless the window was need-sized) | none | keep |
+| `buffer_need_enabled` | yes (now the ONE "Smart Battery Fill" switch) | none | keep |
+| `prepeak_preserve_enabled` | duplicate of `buffer_need_enabled` since the merge | tests only | **CUT** |
+| `prepeak_preserve_floor` | yes (R1 latch floor) | none | keep |
+| `buffer_need_margin`, `buffer_need_sized_evaluations_tonight`, `buffer_need_last_night`, `buffer_need_last_shortfall` | yes | none | keep |
+| `battery_rte_setting`, `battery_rte_measured`, `_measured_at`, `_measured_days` | duplicated by the Battery Efficiency Number / Battery Efficiency Measured sensor | tests only | **CUT** |
+| `peak_export_planned`, `peak_export_reason`, `dtg_desired`, `dtg_stop_level`, `dtg_reason` | yes | none | keep |
+| `drain_targets`, `drain_targets_effective` | listed `very_poor` as its own tier (retired; = Poor) | tests only | **very_poor key CUT** from both |
+
+Dashboard items for the ura_v8 plan: card value reads `arbitrage_target` (move to `peak_buffer_target`); the tile for
+`number.ura_energy_coordinator_off_peak_drain_very_poor` ("Night drain · very poor") points at the removed Number;
+`number.ura_energy_coordinator_peak_buffer_target` tile name "Peak Buffer Target" overrides the new label "Max Pre-Peak
+Fill". New: switch Summer Peak Export, Number Battery Efficiency, sensor Battery Efficiency Measured. The ura_v8 plan
+(`PLANNING_ec_strategy_dashboard_ura_v8.md`) is not on this branch's base, so its appendix is handed to the
+coordinator rather than written here.
+
+As-built decisions on ambiguous REV 2/3 text (flagged for review):
+- **F12-L2 — SUPERSEDED by operator option A (2026-12-02, above):** the export-day SOLAR fill goes to 100 regardless
+  of Max Pre-Peak Fill; the cap bounds only GRID buys (stopped one decision tick of max-rate charge early, review fix-up
+  D-LOW-2). The earlier `min(peak_buffer_target, 100)` reading is no longer built.
+- **Stop level:** SUPERSEDED by REV 5 (sum form `reserve + need %`, fixed daily stop) and REV 6 (margin 2.0).
+- **Remaining need** = per-hour 14-day means of the remaining peak hours (current hour pro-rated) × margin, vs live
+  net load × remaining hours. Forecast missing / live load unknown → export OFF (fail closed).
+- **"B0 passed (option stored)"** leg = the DTG entities are configured (options flow) + the leg is healthy.
+- **Write-verify 4th surface NOT built:** the reconciler is level-triggered read-then-write every cycle (its own retry
+  ladder), with a 3-mismatch per-day unhealthy latch + NM. `WriteVerifier`'s witness/oracle machinery is reserve-shaped.
+- **Schedule start/end time not written:** the reconciler disarms at 20:00 (level-triggered). If B0 shows the vendor
+  16:00-19:00 window governs export, add a time write.
+- B0-dependent assumptions are isolated as rung-1 constants in `energy_const.py` (`DTG_*`).
+
 ## REV 3 — operator approval record + peak-guard (2026-12-01)
 
 ### Decisions (operator, 2026-12-01)

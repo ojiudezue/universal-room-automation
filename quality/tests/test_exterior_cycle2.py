@@ -369,6 +369,10 @@ def test_vehicle_in_flight_guard_dedups_fused_edges():
     hass, nm = _make_hass(house_state="away", snapshot_offset_s=5)
     mgr = _run(_pa_mod._setup_mgr(hass))
     _install_time(mgr, 2)
+    # xdist parity: _scheduled is module-level; an earlier test in this file
+    # can leave entries behind (seen: a hold _release + a dispatch), which
+    # made the count 3 depending on what ran before. Count only this test's.
+    _pa_mod._scheduled.clear()
     _run(mgr._async_handle_vehicle_trigger(
         "binary_sensor.front_yard_vehicle_detected"
     ))

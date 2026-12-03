@@ -330,6 +330,14 @@ ARB_LADDER_DEFAULT_BATTERY_KWH = _BATTERY_TOTAL_CAPACITY_KWH_FALLBACK
 
 _LOGGER = logging.getLogger(__name__)
 
+# R2 zero-fire trip-wire (build 2 part A): `window_forecast_source` values
+# that mean "the buffer-need forecast was unavailable". A classification
+# set, not a tunable (rung 1). `forecast_other_window` is NOT included: the
+# brief names exactly these three.
+BUFFER_NEED_TRIPWIRE_SOURCES: frozenset[str] = frozenset({
+    "forecast_missing", "forecast_insufficient_history", "forecast_stale",
+})
+
 
 def _coerce_int_or_default(value: Any, default: int) -> int:
     """int(value) with a default fallback on malformed (non-numeric) input.
@@ -802,6 +810,68 @@ class BatteryStrategy:
         # D-LOW-4 dead-band: (window boundary, held need) for the current
         # target window.
         self._buffer_need_held: tuple[Any, int] | None = None
+        # R2 fire check / zero-fire trip-wire (`_tally_buffer_need_night`):
+        # the open night's tally, the last closed night's summary (status
+        # attrs) and the queue EnergyCoordinator drains into NM.
+        self._r2_night: dict[str, Any] | None = None
+        self._r2_last_night: dict[str, Any] | None = None
+        self._r2_tripwire_pending: list[dict[str, Any]] = []
+        # Build 2 (operator 2026-12-02) R2 shortfall trip-wire: the open
+        # watch for the last R2-sized window, the last closed shortfall
+        # (status attr) and the NM queue EnergyCoordinator drains.
+        self._r2_shortfall_watch: dict[str, Any] | None = None
+        self._r2_last_shortfall: dict[str, Any] | None = None
+        self._r2_shortfall_pending: list[dict[str, Any]] = []
+
+        # EC strategy revision build 2: battery round-trip efficiency, read
+        # ONLY through `round_trip_efficiency` (AST lint
+        # test_ec_strategy_revision_b2.py::test_rte_read_only_via_accessor).
+        # Rung 3 Number "Battery Round-Trip Efficiency"; ARBITRAGE_RTE is
+        # the fallback default.
+        self._rte: float = float(ARBITRAGE_RTE)
+        # Monthly measure-and-warn result (energy_rte_measure.RteMeasurer).
+        self._rte_measured: dict[str, Any] = {
+            "battery_rte_measured": None,
+            "battery_rte_measured_at": None,
+            "battery_rte_measured_days": None,
+        }
+        # EC strategy revision build 2 — R3b summer peak export (DTG). The
+        # enable is the rung-3 switch; the rest are rung-1 constants
+        # (operator parsimony ruling 2026-12-02), held as attributes so a
+        # test or a future promotion reads one place.
+        from .energy_const import (
+            DEFAULT_ENERGY_PEAK_EXPORT_ENABLED as _D_PXE,
+            PEAK_EXPORT_FLOOR_PCT as _PXF,
+            PEAK_EXPORT_NEED_MARGIN as _EXM,
+            SUMMER_EXPORT_FILL_TARGET_PCT as _SBT,
+            PEAK_EXPORT_WEAR_COST_CENTS as _WEAR,
+        )
+        self._peak_export_enabled: bool = bool(_D_PXE)
+        self._peak_export_floor: int = int(_PXF)
+        self._export_need_margin: float = float(_EXM)
+        self._summer_buffer_target: int = int(_SBT)
+        self._wear_cost_cents: float = float(_WEAR)
+        # Pushed by EnergyCoordinator from the DTG reconciler: entities
+        # configured, and the write leg healthy (last reconcile confirmed).
+        self._dtg_configured: bool = False
+        self._dtg_leg_healthy: bool = False
+        # Summer peak hourly net-load forecast (EC forecast task):
+        # {"date": date, "hourly": {hour: kWh}, "days": int, "computed_at"}.
+        self._peak_export_forecast: dict[str, Any] | None = None
+        # Per-tick captures (ENTRY-RESET at the top of determine_mode; set
+        # only on the sighted path). `_tick_export_planned` is THE one
+        # export_planned_today predicate (fill seam + DTG reconciler);
+        # `_tick_dtg_desired` = (desired_on, stop_level, reason).
+        self._tick_export_planned: bool = False
+        self._tick_export_grid_cap: int | None = None
+        self._tick_export_reason: str = "no_decision"
+        self._tick_dtg_desired: tuple[bool, int | None, str] = (
+            False, None, "no_decision",
+        )
+        # REV 5: the day's held stop (date, stop) and the day the stop was
+        # reached (no re-arm). RAM only by design.
+        self._export_stop_held: tuple[Any, int] | None = None
+        self._export_stop_reached_day: Any = None
 
         # dp-drain-target-value-stamp — cross-tick VALUE STAMP consumed by
         # EnergyCoordinator DP tick. Stamped only inside determine_mode's
@@ -4097,6 +4167,10 @@ class BatteryStrategy:
         Idempotent within a chunk: the caller (`_get_arbitrage_phase`)
         only invokes this once per chunk via `_chunk_recheck_done`.
         """
+        # R3b: an export-planned summer fill is not a poor-day bet; the
+        # class re-check must not abort it (F3).
+        if self._export_fill_applies(now, "off_peak"):
+            return True
         target_class, target_offset = self._resolve_target_day(now)
         if target_class in ("poor", "very_poor"):
             return True
@@ -4608,6 +4682,11 @@ class BatteryStrategy:
             self._arb_last_gate_outcome = "disabled"
             return False
         forecast_gate_open = self._forecast_gate_open(now, target_day_class)
+        # R3b (REV 2 F3 / R1-H2): with export planned the gate opens on every
+        # summer day; the rung classifier (against the export target) still
+        # closes it on days solar alone fills.
+        if not forecast_gate_open and self._export_fill_applies(now, "off_peak"):
+            forecast_gate_open = True
         if not forecast_gate_open:
             # Forecast gate closed entirely → reset latches + clear intent.
             # The v5.3.8 attain branch on the post-gate fallback path is
@@ -5490,6 +5569,14 @@ class BatteryStrategy:
         `effective_peak_buffer_target`. Never raises on forecast problems
         (fail closed to the cap); `_drain_target_for` is NOT guarded —
         decision paths observe its raise (same as every drain consumer)."""
+        # R3b fill (REV 2 F3; REV 4 operator option A 2026-12-02): off-peak
+        # only, and only while THIS tick's export_planned_today holds for a
+        # summer target window. The SOLAR fill target is the summer export
+        # target (100) regardless of Max Pre-Peak Fill; any GRID buy is still
+        # bounded by the cap at the `_result` chokepoint
+        # (`_tick_export_grid_cap`).
+        if self._export_fill_applies(now, tou_period):
+            return (int(self._summer_buffer_target), "export_fill", None)
         if not self._buffer_need_enabled:
             return (cap, "disabled", None)
         win = self.buffer_need_window(now, tou_period)
@@ -5516,7 +5603,7 @@ class BatteryStrategy:
         need_pct = (
             float(self.reserve_soc)
             + float(self._buffer_need_margin) * max(0.0, float(kwh))
-            / (math.sqrt(float(ARBITRAGE_RTE)) * capacity) * 100.0
+            / (math.sqrt(self.round_trip_efficiency) * capacity) * 100.0
         )
         need = int(math.ceil(need_pct))
         # D-LOW-4: within one target window a forecast refresh that moves
@@ -5560,6 +5647,19 @@ class BatteryStrategy:
         return self._resolve_buffer_need(now, tou_period, int(cap))[0]
 
     @property
+    def round_trip_efficiency(self) -> float:
+        """THE battery RTE every consumer reads (build 2). Per-home rung-3
+        Number; falls back to ARBITRAGE_RTE when unset/invalid."""
+        v = getattr(self, "_rte", None)
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            return float(ARBITRAGE_RTE)
+        if not (0.0 < v <= 1.0):
+            return float(ARBITRAGE_RTE)
+        return v
+
+    @property
     def peak_buffer_target_operator(self) -> int | None:
         """Raw operator value (display + validators)."""
         return self._peak_buffer_target
@@ -5587,9 +5687,343 @@ class BatteryStrategy:
         self._tick_effective_buffer_target = eff
         self._buffer_need_source = source
         self._buffer_need_value = need
+        self._tally_buffer_need_night(now, tou_period, source)
         return eff
 
+    def _tally_buffer_need_night(
+        self, now: datetime, tou_period: str, source: str,
+    ) -> None:
+        """R2 fire check + zero-fire trip-wire (build 2 part A; plan F6).
+
+        Tallies each decision-path evaluation against the winter pre-dawn
+        window R2 would size (keyed by the window START). At the first
+        evaluation at/after that start the night closes: a summary goes to
+        ``_r2_last_night`` (status attrs), and if the LAST evaluation before
+        the start had an unavailable forecast (`BUFFER_NEED_TRIPWIRE_SOURCES`)
+        while the "Size Overnight Grid Fill" switch is ON, ONE summary is
+        queued on ``_r2_tripwire_pending`` for EnergyCoordinator to drain
+        into an NM notice (`_buffer_need_tripwire_tick`). A queue, not a
+        per-tick stamp, so a re-run of determine_mode cannot erase it.
+        One close per window start → at most one notice per night. Restart
+        mid-night: the tally restarts (no notice for the pre-restart part);
+        restart after the start: nothing to close. Never raises.
+        """
+        try:
+            night = self._r2_night
+            if night is not None and now >= night["start"]:
+                alert = (
+                    night["last_source"] in BUFFER_NEED_TRIPWIRE_SOURCES
+                    and self._buffer_need_enabled
+                )
+                summary = {
+                    "window_start": night["start"].isoformat(),
+                    "sized_evaluations": night["sized"],
+                    "unavailable_evaluations": night["unavailable"],
+                    "last_source": night["last_source"],
+                    "alerted": alert,
+                }
+                self._r2_last_night = summary
+                # Build 2 shortfall trip-wire: R2 actually sized this window
+                # (last evaluation before the start was a need-sized one) ->
+                # watch the window for a reserve-floor grid import.
+                if night["last_source"] == "need" and night.get("end"):
+                    self._r2_shortfall_watch = {
+                        "start": night["start"], "end": night["end"],
+                        "need": night.get("last_need"),
+                        "kwh": 0.0, "last_ts": None, "floor_ticks": 0,
+                    }
+                if alert:
+                    self._r2_tripwire_pending.append(summary)
+                    del self._r2_tripwire_pending[:-8]
+                night = self._r2_night = None
+            win = self.buffer_need_window(now, tou_period)
+            if win is None:
+                return
+            if night is None or night["start"] != win[0]:
+                night = self._r2_night = {
+                    "start": win[0], "end": win[1], "sized": 0, "unavailable": 0,
+                    "last_source": None,
+                }
+            if source == "need":
+                night["sized"] += 1
+                # Fix-up A-LOW-3: the need sized at THIS tally (the last
+                # pre-window value), not whatever is current at close time.
+                night["last_need"] = self._buffer_need_value
+            elif source in BUFFER_NEED_TRIPWIRE_SOURCES:
+                night["unavailable"] += 1
+            night["last_source"] = source
+        except Exception:  # noqa: BLE001 — diagnostics never break a decision
+            _LOGGER.debug("buffer-need night tally failed", exc_info=True)
+
     # ── EC strategy revision build 1 — R1 pre-peak preserve (per-night latch)
+    def _buffer_need_shortfall_tick(self, now: datetime, soc: float | None) -> None:
+        """R2 shortfall trip-wire (build 2, operator 2026-12-02).
+
+        Inside the watched R2-sized window: when SOC sits at the reserve
+        floor (<= reserve + BUFFER_NEED_SHORTFALL_SOC_TOL_PCT) and the
+        non-battery grid import exceeds BUFFER_NEED_SHORTFALL_IMPORT_KW, the
+        import over the step since the previous tick (capped at
+        BUFFER_NEED_SHORTFALL_MAX_DT_S) accrues as shortfall kWh. At the
+        first tick at/after the window end the watch closes; a non-zero
+        shortfall is stamped on ``_r2_last_shortfall`` (status attr
+        ``buffer_need_last_shortfall``) and queued ONCE on
+        ``_r2_shortfall_pending`` (drained into one low-severity NM by
+        EnergyCoordinator, same path as the zero-fire notice). No margin
+        auto-tuning. Never raises."""
+        from . import energy_const as _k
+        try:
+            w = self._r2_shortfall_watch
+            if w is None:
+                return
+            if now >= w["end"]:
+                if w["kwh"] > 0.0:
+                    summary = {
+                        "window_start": w["start"].isoformat(),
+                        "window_end": w["end"].isoformat(),
+                        "sized_need_pct": w.get("need"),
+                        "shortfall_kwh": round(float(w["kwh"]), 2),
+                        "floor_ticks": w["floor_ticks"],
+                    }
+                    self._r2_last_shortfall = summary
+                    self._r2_shortfall_pending.append(summary)
+                    del self._r2_shortfall_pending[:-8]
+                self._r2_shortfall_watch = None
+                return
+            if now < w["start"]:
+                return
+            last = w["last_ts"]
+            w["last_ts"] = now
+            if soc is None or last is None:
+                return
+            if float(soc) > float(self.reserve_soc) + _k.BUFFER_NEED_SHORTFALL_SOC_TOL_PCT:
+                return
+            snap = self._effective_import_kw()
+            if snap is None or snap[0] <= _k.BUFFER_NEED_SHORTFALL_IMPORT_KW:
+                return
+            dt_s = min(
+                max(0.0, (now - last).total_seconds()),
+                float(_k.BUFFER_NEED_SHORTFALL_MAX_DT_S),
+            )
+            w["kwh"] += float(snap[0]) * dt_s / 3600.0
+            w["floor_ticks"] += 1
+        except Exception:  # noqa: BLE001 — diagnostics never break a decision
+            _LOGGER.debug("buffer-need shortfall tick failed", exc_info=True)
+
+    # ── EC strategy revision build 2 — R3b summer peak export (DTG) ──
+    # PLANNING_ec_energy_strategy_revision.md REV 3 peak-guard, REV 2 F3/F7.
+    # Falsifiable invariant (I-3, restated): the DTG switch is desired ON
+    # only inside a summer `peak` hour (season of THAT hour), with this
+    # tick's export_planned_today True, trusted SOC, and SOC above the
+    # stop level + 1, where stop = max(reserve, export floor, inclement tick
+    # floor, remaining-need %). Every other tick desires OFF.
+
+    def _summer_peak_hours_left_today(self, now: datetime) -> list[datetime]:
+        """Hour starts (local) of today's remaining summer `peak` hours,
+        the current hour included. Season and period come from each HOUR
+        (I-4), never from a caller's season argument."""
+        if self._tou is None:
+            return []
+        out: list[datetime] = []
+        h = now.replace(minute=0, second=0, microsecond=0)
+        day = h.date()
+        for _ in range(25):
+            if h.date() != day:
+                break
+            if (
+                self._tou.get_season(h) == "summer"
+                and self._tou.get_current_period(h) == "peak"
+            ):
+                out.append(h)
+            h = h + timedelta(hours=1)
+        return out
+
+    def _export_wear_gate_ok(self, now: datetime) -> bool:
+        """Wear gate (§6, §11a): the peak EXPORT credit minus the off-peak
+        refill cost (import + delivery + transmission, / RTE) must exceed the
+        operator wear cost (cents/kWh). Reads the export rate (not the import
+        rate) so a credit cut reaches the gate. False when no peak hour is
+        left."""
+        from .energy_const import PEC_FIXED_CHARGES
+        hours = self._summer_peak_hours_left_today(now)
+        if not hours:
+            return False
+        peak_rate = float(self._tou.get_export_rate(hours[0]))
+        day0 = hours[0].replace(hour=0)
+        offpeak = min(
+            float(self._tou.get_current_rate(day0 + timedelta(hours=i)))
+            for i in range(24)
+        )
+        refill = (
+            offpeak + float(PEC_FIXED_CHARGES["delivery_per_kwh"])
+            + float(PEC_FIXED_CHARGES["transmission_per_kwh"])
+        ) / self.round_trip_efficiency
+        return (peak_rate - refill) * 100.0 > float(self._wear_cost_cents)
+
+    def _evaluate_export_plan(
+        self, now: datetime, soc: float | None, decision: Any,
+    ) -> tuple[bool, str]:
+        """THE export_planned_today predicate (REV 2 F3). (planned, reason);
+        the first failing leg names the reason."""
+        if not self._peak_export_enabled:
+            return (False, "disabled")
+        if not self._dtg_configured:
+            return (False, "dtg_not_configured")
+        if not self._dtg_leg_healthy:
+            return (False, "dtg_leg_unhealthy")
+        if not self._summer_peak_hours_left_today(now):
+            return (False, "no_summer_peak_today")
+        if (
+            getattr(decision, "hold_depth", "allow_discharge") != "allow_discharge"
+            or getattr(decision, "tier", "none") in ("warn", "watch")
+            or getattr(decision, "preonset_target", None) is not None
+            or bool(getattr(decision, "grid_precharge", False))
+        ):
+            return (False, "inclement")
+        if soc is None or not soc_tier_trusted(self._tick_soc_source):
+            return (False, "soc_untrusted")
+        if not self._export_wear_gate_ok(now):
+            return (False, "wear_gate")
+        return (True, "planned")
+
+    def _export_grid_cap(self) -> int | None:
+        """REV 4 A: the GRID-buy bound on an export day = the operator CAP
+        (Max Pre-Peak Fill), raw by design (raw-read allowlist)."""
+        cap = self._peak_buffer_target
+        return None if cap is None else int(cap)
+
+    def _export_fill_applies(self, now: datetime, tou_period: str) -> bool:
+        """R3b fill-to-summer-target: off-peak only, this tick's plan True,
+        and the attain target window's OWN season is summer (I-4: Sep 30
+        night -> Oct 1 window is shoulder -> no fill)."""
+        if tou_period != "off_peak" or not self._tick_export_planned:
+            return False
+        if self._tou is None:
+            return False
+        boundary, _p, _m = self._attain_target_boundary(now, "off_peak")
+        if boundary is None:
+            return False
+        return self._tou.get_season(boundary) == "summer"
+
+    def set_peak_export_forecast(
+        self, day: Any, hourly: dict[int, float] | None, days: int,
+        computed_at: datetime,
+    ) -> None:
+        """Push the summer peak hourly net-load forecast (EC forecast task).
+        ``hourly`` None or ``days`` < FORECAST_PERIOD_MIX_MIN_DAYS -> the
+        stop level is unresolvable and the reconciler desires OFF."""
+        self._peak_export_forecast = {
+            "date": day,
+            "hourly": dict(hourly) if hourly else None,
+            "days": int(days or 0),
+            "computed_at": computed_at,
+        }
+
+    def export_stop_level(self, now: datetime) -> tuple[int | None, str]:
+        """Peak-guard stop level (REV 5): max(export floor, inclement tick
+        floor, reserve + need% + overshoot), need% = the remaining peak
+        hours' 14-day mean net load x margin over the USABLE battery
+        (sqrt(RTE) x capacity; the reserve is not usable). The current hour
+        is pro-rated by the minutes left. (None, reason) = unresolvable ->
+        caller desires OFF. No live-load term (REV 5: no measured effect
+        with a fixed daily stop)."""
+        from . import energy_const as _k
+        from .energy_const import FORECAST_PERIOD_MIX_MIN_DAYS
+        hours = self._summer_peak_hours_left_today(now)
+        if not hours:
+            return (None, "no_peak_left")
+        fc = self._peak_export_forecast
+        if (
+            fc is None or fc.get("hourly") is None
+            or fc.get("date") != now.date()
+            or int(fc.get("days") or 0) < FORECAST_PERIOD_MIX_MIN_DAYS
+        ):
+            return (None, "export_forecast_missing")
+        try:
+            age_s = (now - fc["computed_at"]).total_seconds()
+        except Exception:  # noqa: BLE001
+            return (None, "export_forecast_stale")
+        if abs(age_s) > BUFFER_NEED_FORECAST_MAX_AGE_S:
+            return (None, "export_forecast_stale")
+        hourly = fc["hourly"]
+        fc_kwh = 0.0
+        for h in hours:
+            if h.hour not in hourly:
+                return (None, "export_forecast_missing")
+            frac = 1.0
+            if h <= now:
+                frac = max(
+                    0.0,
+                    (h + timedelta(hours=1) - now).total_seconds() / 3600.0,
+                )
+            fc_kwh += max(0.0, float(hourly[h.hour])) * frac
+        capacity = self._battery_capacity_kwh()
+        if capacity is None or capacity <= 0:
+            capacity = float(BATTERY_CAPACITY_KWH)
+        need_pct = int(math.ceil(
+            fc_kwh * float(self._export_need_margin)
+            / (math.sqrt(self.round_trip_efficiency) * capacity) * 100.0
+        ))
+        stop = max(
+            self._export_stop_live_floors(),
+            int(self.reserve_soc) + need_pct + int(_k.DTG_STOP_OVERSHOOT_PCT),
+        )
+        return (min(100, stop), "ok")
+
+    def _export_stop_live_floors(self) -> int:
+        """The stop's floor terms read LIVE each tick: export floor,
+        reserve, inclement/tick reserve floor. Part of export_stop_level's
+        rule; dtg_desired re-applies it to the held stop (fix-up D-MED-2: a
+        floor raised mid-window raises the stop, never ignored)."""
+        tick_floor = getattr(self, "_tick_reserve_floor", None)
+        return max(
+            int(self._peak_export_floor),
+            int(self.reserve_soc),
+            int(tick_floor or 0),
+        )
+
+    def dtg_desired(
+        self, now: datetime, planned: bool, soc: float | None,
+    ) -> tuple[bool, int | None, str]:
+        """(desired_on, stop_level, reason) for the DTG reconciler (F7).
+
+        REV 5: the stop is computed ONCE per local day, at the first summer
+        peak tick where it resolves, and HELD for the rest of the window
+        (one limit write, one ON, one OFF). Once SOC reaches the stop the
+        day is done: no re-arm. RAM only: after a restart mid-window the
+        stop is recomputed from the remaining window (the correct need at
+        that moment)."""
+        from . import energy_const as _k
+        if not planned:
+            return (False, None, "not_planned")
+        if self._tou is None:
+            return (False, None, "no_tou")
+        probe = now + timedelta(seconds=max(0, int(_k.DTG_ARM_AHEAD_S)))
+        in_window = False
+        for t in (now, probe):
+            if (
+                self._tou.get_season(t) == "summer"
+                and self._tou.get_current_period(t) == "peak"
+            ):
+                in_window = True
+        if not in_window:
+            return (False, None, "outside_summer_peak")
+        today = now.date()
+        held = getattr(self, "_export_stop_held", None)
+        if held is not None and held[0] == today:
+            stop = min(100, max(int(held[1]), self._export_stop_live_floors()))
+        else:
+            stop, why = self.export_stop_level(now)
+            if stop is None:
+                return (False, None, why)
+            self._export_stop_held = (today, stop)
+            self._export_stop_reached_day = None
+        if getattr(self, "_export_stop_reached_day", None) == today:
+            return (False, stop, "stop_reached_today")
+        if soc is None or float(soc) <= stop + 1:
+            self._export_stop_reached_day = today
+            return (False, stop, "at_stop_level")
+        return (True, stop, "export")
+
     def _decide_prepeak_preserve(
         self, soc: float | None, now: datetime, target: int | None,
         target_day_class: str | None = None,
@@ -6806,8 +7240,14 @@ class BatteryStrategy:
         """Determine optimal battery mode based on TOU period and conditions.
 
         Uses self_consumption mode exclusively with reserve level as primary control.
-        See ENPHASE_CONTROL_CODICIL.md for rationale — Enphase does not support
-        direct battery-to-grid export; savings mode gives up HA control.
+        In self_consumption the battery covers house load only; URA does not
+        export battery energy to the grid today. Enphase DOES expose a cloud
+        Discharge-To-Grid schedule
+        (`switch.battery_wall_iq_battery_hacs_discharge_to_grid_schedule`),
+        which URA does not yet use (R3b in
+        PLANNING_ec_energy_strategy_revision.md, gated on the B0 supervised
+        test). Savings mode is not used: it replaces URA's algorithm with
+        Enphase's.
 
         Season matters: shoulder/winter have no peak period, so mid-peak IS the
         highest-rate window.  Battery should discharge during mid-peak in those
@@ -6860,6 +7300,14 @@ class BatteryStrategy:
         # WAIT floor and the drain fallback read is per-tick; set only in
         # the off_peak branch below (peak/mid_peak/storm never preserve).
         self._tick_r1_floor = None
+        # EC strategy revision build 2 (R3b) ENTRY-RESET: export plan and
+        # DTG desire are per-tick. Every early return (grid disconnect,
+        # fully blind, storm, inclement holds) leaves them False → the
+        # reconciler disarms (I-3 fail-safe = OFF).
+        self._tick_export_planned = False
+        self._tick_export_reason = "no_decision"
+        self._tick_dtg_desired = (False, None, "no_decision")
+        self._tick_export_grid_cap = None
         from homeassistant.util import dt as dt_util
         if now is None:
             now = dt_util.now()
@@ -7371,6 +7819,29 @@ class BatteryStrategy:
         # this is byte-identical to a clear tick.
         effective_reserve = max(self.reserve_soc, decision.reserve_floor)
 
+        # EC strategy revision build 2 (R3b): THE export_planned_today
+        # predicate + the DTG desire, captured once here (sighted path,
+        # partial_hold / allow_discharge) and read verbatim by the fill seam
+        # and EnergyCoordinator's reconciler. Never raises (False = OFF).
+        try:
+            self._tick_export_planned, self._tick_export_reason = (
+                self._evaluate_export_plan(now, soc, decision)
+            )
+            self._tick_dtg_desired = self.dtg_desired(
+                now, self._tick_export_planned, soc,
+            )
+            # REV 4 A: on an export day the cap bounds every GRID buy.
+            if self._tick_export_planned:
+                self._tick_export_grid_cap = self._export_grid_cap()
+        except Exception:  # noqa: BLE001 — export is never load-bearing
+            _LOGGER.warning("R3b export plan evaluation failed", exc_info=True)
+            self._tick_export_planned = False
+            self._tick_export_reason = "error"
+            self._tick_dtg_desired = (False, None, "error")
+            self._tick_export_grid_cap = None
+        # Build 2 R2 shortfall trip-wire (sighted ticks, every period).
+        self._buffer_need_shortfall_tick(now, soc)
+
         # Review B-L2 / A-L5: stamp the display target on EVERY sighted tick
         # (peak / mid_peak too), not only off_peak. Display-only here, so a
         # raise cannot take down the decision; the off_peak branch re-stamps
@@ -7384,6 +7855,18 @@ class BatteryStrategy:
         # Peak period — battery covers home load, solar exports
         # Strategy 3 from codicil: self_consumption + low reserve
         if tou_period == "peak":
+            # R3b (B0 assumption DTG_LIMIT_GOVERNS_STOP): when reserve_soc
+            # (not the schedule limit) stops a DTG export, raise the peak
+            # reserve to the stop level while DTG is desired ON.
+            from . import energy_const as _k_dtg
+            if (
+                not _k_dtg.DTG_LIMIT_GOVERNS_STOP
+                and self._tick_dtg_desired[0]
+                and self._tick_dtg_desired[1] is not None
+            ):
+                effective_reserve = max(
+                    effective_reserve, int(self._tick_dtg_desired[1]),
+                )
             if soc is not None and soc > effective_reserve:
                 return self._result(
                     BATTERY_MODE_SELF_CONSUMPTION,
@@ -8137,6 +8620,33 @@ class BatteryStrategy:
             charge_from_grid = False
             reason = f"{reason} (grid charge withheld: cloud-only battery reading)"
             self._grid_charge_withheld_untrusted = True
+        # EC build 2 REV 4 A (operator option A): on an export day the fill
+        # target is 100 for SOLAR, but a GRID buy stops at Max Pre-Peak Fill
+        # (the cap). Per-tick value, entry-reset in determine_mode; None on
+        # every non-export tick → byte-identical.
+        _xcap = getattr(self, "_tick_export_grid_cap", None)
+        if charge_from_grid and _xcap is not None:
+            _soc_x = self.battery_soc
+            # Fix-up D-LOW-2: stop one decision tick of max-rate charge
+            # early so the next tick's stand-down cannot overshoot the cap.
+            # Tick = the EC's configured decision interval (pushed by
+            # EnergyCoordinator), else DEFAULT_DECISION_INTERVAL_MINUTES.
+            from .energy_const import (
+                BATTERY_MAX_CHARGE_KW as _MAXKW,
+                DEFAULT_DECISION_INTERVAL_MINUTES as _TICKM,
+            )
+            _capk = self._battery_capacity_kwh() or float(BATTERY_CAPACITY_KWH)
+            _tickm = getattr(self, "_decision_interval_min", None) or _TICKM
+            _tick_pct = (
+                float(_MAXKW) * float(_tickm) / 60.0 / float(_capk) * 100.0
+                if _capk > 0 else 0.0
+            )
+            if _soc_x is not None and float(_soc_x) >= float(_xcap) - _tick_pct:
+                charge_from_grid = False
+                reason = (
+                    f"{reason} (grid fill stops at the {_xcap}% cap; "
+                    "solar fills to the export target)"
+                )
         actions: list[dict[str, Any]] = []
 
         # H1 (2026-07-13): all three surfaces use role="write" so the
@@ -8875,7 +9385,9 @@ class BatteryStrategy:
             "arbitrage_target": self._display_buffer_target(),
             "peak_buffer_target": self._display_buffer_target(),
             "peak_buffer_target_operator": self.peak_buffer_target_operator,
-            "effective_peak_buffer_target": self._tick_effective_buffer_target,
+            # REV 4 C attribute audit: `effective_peak_buffer_target` CUT
+            # (duplicate of `peak_buffer_target`, which already shows the
+            # effective value; no consumer outside tests).
             "window_forecast_source": self._buffer_need_source,
             "buffer_need_pct": self._buffer_need_value,
             "window_net_load_forecast_kwh": (
@@ -8888,7 +9400,23 @@ class BatteryStrategy:
             ),
             "buffer_need_enabled": self._buffer_need_enabled,
             "buffer_need_margin": self._buffer_need_margin,
-            "prepeak_preserve_enabled": self._prepeak_preserve_enabled,
+            # R2 fire check: evaluations that sized (source == need) for
+            # tonight's pre-dawn window, and last night's closed summary.
+            "buffer_need_sized_evaluations_tonight": (
+                self._r2_night["sized"] if self._r2_night else 0
+            ),
+            "buffer_need_last_night": self._r2_last_night,
+            # Build 2: R2 shortfall trip-wire + R3b export diagnostics.
+            "buffer_need_last_shortfall": self._r2_last_shortfall,
+            # REV 4 C: RTE setting / measurement live on the "Battery
+            # Efficiency" Number and "Battery Efficiency Measured" sensor.
+            "peak_export_planned": self._tick_export_planned,
+            "peak_export_reason": self._tick_export_reason,
+            "dtg_desired": self._tick_dtg_desired[0],
+            "dtg_stop_level": self._tick_dtg_desired[1],
+            "dtg_reason": self._tick_dtg_desired[2],
+            # REV 4 C: `prepeak_preserve_enabled` CUT — R1 and R2 are one
+            # switch ("Smart Battery Fill" = `buffer_need_enabled`).
             "prepeak_preserve_floor": (
                 self._r1_latch.get("floor") if self._r1_latch else None
             ),
@@ -8945,10 +9473,16 @@ class BatteryStrategy:
                 "d2_kwh": self.solcast_day_3,
                 "horizon_enabled": self._multi_day_horizon_enabled,
             },
-            "drain_targets": dict(self._drain_targets),
+            # REV 4 C: the retired very_poor tier (= Poor) is not shown.
+            "drain_targets": {
+                k: v for k, v in self._drain_targets.items() if k != "very_poor"
+            },
             # EC-SOC-LADDER-FULL-WIRING-1: what the strategy actually acts
             # on (== drain_targets on a valid ladder).
-            "drain_targets_effective": self._effective_drain_targets(),
+            "drain_targets_effective": {
+                k: v for k, v in self._effective_drain_targets().items()
+                if k != "very_poor"
+            },
             # EV charge-start dead-band fix D5: expose tonight's applicable
             # drain target and the effective release floor threaded into
             # both EV and plug drain-release gates. `drain_targets` above

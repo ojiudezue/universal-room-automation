@@ -49,18 +49,16 @@ class _ECFixture:
         return None
 
 
-def test_set_offpeak_drain_accepts_very_poor_and_updates_drain_target():
+def test_set_offpeak_drain_very_poor_retired_poor_drives_both():
+    """REV 4 B (operator 2026-12-02): the very_poor tier is retired. A
+    (stale) very_poor write is ignored; a Poor write lands on both slots so
+    very_poor nights use the Poor value."""
     fx = _ECFixture()
-
-    # Drive the REAL production method body (unbound-method invocation so we
-    # exercise the exact code path any live caller would hit).
     EnergyCoordinator.set_offpeak_drain(fx, "very_poor", 17)
-
-    assert fx._battery._drain_targets["very_poor"] == 17, (
-        "set_offpeak_drain('very_poor', ...) must land in _drain_targets — "
-        "if the validator rejects 'very_poor' the slot stays at its seeded "
-        "value and DP has no runtime knob for very-poor forecast nights."
-    )
+    assert fx._battery._drain_targets["very_poor"] == 55
+    EnergyCoordinator.set_offpeak_drain(fx, "poor", 35)
+    assert fx._battery._drain_targets["poor"] == 35
+    assert fx._battery._drain_targets["very_poor"] == 35
 
 
 def test_set_offpeak_drain_still_rejects_unknown_quality():

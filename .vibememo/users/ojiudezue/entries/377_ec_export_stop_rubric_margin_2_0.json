@@ -1,0 +1,18 @@
+{
+  "format_version": "2.1",
+  "entry_id": "377",
+  "author": "ojiudezue",
+  "session_id": "claude_20261202_ec_arc_build2",
+  "timestamp": "2026-12-03T05:00:00Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "Summer export stop: fixed daily stop at margin 2.0 chosen by an operator rubric; the kWh peak-import bound and the economic stop both rejected",
+  "summary": "Build 2's summer peak export (DTG) first failed its own peak-import acceptance (21 kWh/week vs 1.18). Diagnosis: the stop counted the 10% reserve as usable. REV 5 made it a once-a-day held stop = reserve + need x margin. The operator then noticed the as-built version saved MORE despite peak imports, which exposed the 1.18 kWh/week bound as a false anchor: under PEC's symmetric TOU credit (verified in the 2026-10-01 tariff) a re-bought peak kWh costs only delivery+TCOS (~4.3c). The real stakes are rate-change risk, evening outage cover, and tail days. The operator approved a rubric instead (cost not worse at 100% and 75% export credit, mean SOC at 20:00 >= 30%, <= 1 in 10 evenings at the floor, worst-day peak import <= 3 kWh), maximising dollars inside it. Margin 2.0 is the only option that passes ($74/summer, 35% at 20:00).",
+  "why": "The economic stop (export while marginal credit > expected rebuy cost) earns ~$104/summer and adapts to rates, which the operator found attractive, but it ends a median evening at the 10% reserve (14% mean at 20:00, 55-64 floor evenings, 8-9 kWh worst days) and under a 75% credit it under-performed the fixed stop because its rebuy-value and short-window quantile assumptions are weak. The adaptivity the operator wanted is captured more cheaply by making the wear/export gate read the EXPORT rate, so a credit cut that makes export unprofitable shuts it off. Per-day forecast drain floors were checked and do not change the picture (88/108 summer nights are 'excellent' -> 10% floor anyway; a floor above SOC only holds, never buys). Shoulder and winter export are correctly off: mid-peak 8.64c credit vs ~8.67c rebuy before losses.",
+  "implications": "C3 in the arc charter is rewritten to the rubric (operator-approved). Export safety margin default 2.0 lives in Energy options > Advanced (rarely change). Peak import is reported, not gated. The one-shot scoring report replaces recurring nightly scoring (operator confirmed). Tier-3 reviews A/B/D then found the reconciler flapping DTG on its own write (CRIT), a teardown re-arm race (HIGH) and several limit/arm-order leaks; none were live because Summer Peak Export ships OFF. Multi-tick coordinator+reconciler tests are now required for any closed-loop actuator.",
+  "revisit_trigger": "PEC's 2027-03-01 change (credits against the whole bill, per PEC notice; unverified) or any export credit below import rate; a summer where mean SOC at 20:00 falls under 30% at margin 2.0; B0 showing DTG stop latency > 5 min or the vendor 16-19 window governing.",
+  "refs": {
+    "cards": ["EC-WINTER-PREPEAK-DRAIN-WASTE-1", "EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1"],
+    "docs": ["docs/planning/AUDIT_ec_export_stop_economics.md", "docs/planning/ARC_ec_energy_strategy_revision.md", "docs/planning/PLANNING_ec_energy_strategy_revision.md", "docs/reports/ec_strategy_scoring_v1_2026-12-02.html"]
+  }
+}

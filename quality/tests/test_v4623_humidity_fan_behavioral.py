@@ -38,6 +38,19 @@ def _mock_module(name: str, **attrs) -> types.ModuleType:
     return mod
 
 
+# SUITE-XDIST-PARITY: scope every stub + attribute write below to this file.
+# The loop further down setattr()s stubs onto REAL HA modules that already
+# exist (e.g. DataUpdateCoordinator = MagicMock on the real
+# helpers.update_coordinator), which turned every URA coordinator class
+# imported later in the same process into a MagicMock subclass
+# (test_person_awareness_read_api_ship2 under xdist). import_scope(attrs=True)
+# puts sys.modules and those attributes back at the end of the import block;
+# the module fixture re-installs them while this file's tests run.
+from _d7_isolation import import_scope as _import_scope, reinstall as _reinstall  # noqa: E402
+
+_IMPORT_SCOPE = _import_scope(attrs=True)
+_INSTALLED = _IMPORT_SCOPE.__enter__()
+
 _identity = lambda fn: fn  # noqa: E731
 _mock_cls = MagicMock
 
@@ -198,6 +211,13 @@ _automation_mod.SERVICE_TURN_ON = "turn_on"
 _automation_mod.SERVICE_TURN_OFF = "turn_off"
 _automation_mod.STATE_ON = "on"
 _automation_mod.STATE_OFF = "off"
+
+_IMPORT_SCOPE.__exit__(None, None, None)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _humidity_fan_scoped_stubs():
+    yield from _reinstall(_INSTALLED)
 
 
 # ---------------------------------------------------------------------------

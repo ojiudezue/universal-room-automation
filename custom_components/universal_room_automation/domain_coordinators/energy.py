@@ -283,7 +283,9 @@ class EnergyCoordinator(BaseCoordinator):
             # Slider default mirrors `poor` (30). The Number entity feeds
             # this key via entry.options; strategy consumer already accepts
             # `very_poor` (energy_battery.py:470, energy.py:8866).
-            "very_poor": ec.get(CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR, DEFAULT_OFFPEAK_DRAIN_VERY_POOR),
+            # REV 4 B (operator 2026-12-02): the very_poor tier is retired;
+            # very_poor days use the Poor value (the class still exists).
+            "very_poor": ec.get(CONF_ENERGY_OFFPEAK_DRAIN_POOR, DEFAULT_OFFPEAK_DRAIN_POOR),
         }
 
         # v4.5.0 D1/D2: peak_buffer_target is the new live-tunable; falls
@@ -356,11 +358,54 @@ class EnergyCoordinator(BaseCoordinator):
                 ec.get(CONF_ENERGY_STREAM_BATTERY_SOC_MAX_AGE_S)
             ),
         )
+        # EC B2 fix-up (D-LOW-2): the export-day grid-cap margin is one
+        # CONFIGURED decision tick of max-rate charge.
+        self._battery._decision_interval_min = int(self._decision_interval)
         # EC strategy revision b1 (R2): seed the need margin from options
         # (rung 3 Number persists to entry.options). The two kill switches
         # are RestoreEntity switches (default ON) — no option seed.
         from .energy_const import CONF_ENERGY_BUFFER_NEED_MARGIN
         self.set_buffer_need_margin(ec.get(CONF_ENERGY_BUFFER_NEED_MARGIN))
+        # EC strategy revision build 2: the battery RTE Number seed (rung 3,
+        # per home) and the ONE R3b DTG reconciler (entities from the
+        # cloud_verification section). The R3b export enable is a
+        # RestoreEntity switch (default OFF); every other R3b number is a
+        # rung-1 constant (operator parsimony ruling 2026-12-02).
+        from .energy_const import (
+            CONF_ENERGY_BATTERY_RTE,
+            CONF_ENERGY_DTG_ALL_ENTITY_KEYS,
+        )
+        self.set_battery_rte(ec.get(CONF_ENERGY_BATTERY_RTE))
+        # REV 4 B: export floor + peak-guard margin (options, Advanced).
+        from .energy_const import (
+            CONF_ENERGY_EXPORT_NEED_MARGIN, CONF_ENERGY_PEAK_EXPORT_FLOOR,
+        )
+        self.set_peak_export_floor(ec.get(CONF_ENERGY_PEAK_EXPORT_FLOOR))
+        self.set_export_need_margin(ec.get(CONF_ENERGY_EXPORT_NEED_MARGIN))
+        from .energy_dtg import DtgReconciler
+        self._dtg = DtgReconciler(
+            self.hass,
+            {k: ec.get(k) for k in CONF_ENERGY_DTG_ALL_ENTITY_KEYS},
+            notify=lambda t, m, sev: self._send_nm_alert(
+                title=t, message=m, severity=sev,
+            ),
+        )
+        self._dtg_tick_capture = (False, None, "no_decision")
+        # Build 2: monthly battery RTE measure-and-warn (never auto-sets).
+        from homeassistant.util import dt as _dt_rte
+        from .energy_rte_measure import RteMeasurer
+        try:
+            _soc_eid = self._battery._get_entity("battery_soc")
+        except Exception:  # noqa: BLE001
+            _soc_eid = None
+        self._rte_measurer = RteMeasurer(
+            self.hass, self._battery,
+            notify=lambda t, m, sev: self._send_nm_alert(
+                title=t, message=m, severity=sev,
+            ),
+            soc_entity_id=_soc_eid,
+            created_at=_dt_rte.now(),
+        )
         # v5.15.x D1 — Envoy write-verification tripwire. Read-only
         # (invariant W-6). Back-reference on the strategy so
         # get_status() surfaces verifier attrs.
@@ -4159,7 +4204,19 @@ class EnergyCoordinator(BaseCoordinator):
     # Round-trip efficiency assumption for Enphase IQ batteries.
     # Used to discount nominal savings since not all kWh imported at off-peak
     # is recoverable at peak (charge/discharge losses).
-    _ARBITRAGE_RTE: float = 0.90
+    # EC strategy revision build 2 fix-up 1: ONE number everywhere — the
+    # per-home "Battery Efficiency" Number via the strategy accessor (was a
+    # fixed 0.90 here). Savings rows store their computed $ and the RTE used
+    # at write time (`_maybe_log_arbitrage_savings` / `_apply_arbitrage_tick`
+    # → database rows), so past rows are not re-valued.
+    @property
+    def _ARBITRAGE_RTE(self) -> float:
+        battery = getattr(self, "_battery", None)
+        try:
+            return float(battery.round_trip_efficiency)
+        except Exception:  # noqa: BLE001 — no strategy (tests/boot) → default
+            from .energy_const import ARBITRAGE_RTE
+            return float(ARBITRAGE_RTE)
 
     def _get_battery_capacity_kwh(self) -> float:
         """Best-effort battery capacity in kWh.
@@ -4629,6 +4686,7 @@ class EnergyCoordinator(BaseCoordinator):
         unsplit_kwh = tick.get("charge_kwh_unsplit", 0.0)
         discharge_kwh = tick.get("discharge_kwh", 0.0)
         served_kwh = tick.get("battery_served_kwh", 0.0)
+        exported_kwh = tick.get("battery_exported_kwh", 0.0)
 
         if grid_kwh > 0:
             inv.add(grid_kwh, float(self._tou.get_effective_import_rate(now)))
@@ -4638,6 +4696,36 @@ class EnergyCoordinator(BaseCoordinator):
             inv.add(unsplit_kwh, offpeak)
 
         row: dict[str, Any] | None = None
+        export_row: dict[str, Any] | None = None
+        # EC build 2 (§11b): battery-to-grid kWh (R3b DTG) earn the EXPORT
+        # rate of the moment against the same inventory basis / RTE, booked
+        # as their own discharge row (basis_source "<source>:export").
+        # Fix-up B-MED-4: only when THIS tick's DTG desire was ON (a skewed
+        # sensor read with export off books nothing), positive rows only.
+        _cap = getattr(self, "_dtg_tick_capture", None) or (False,)
+        if (
+            above_bottom_rate(self._tou, season, period) and exported_kwh > 0
+            and bool(_cap[0])
+        ):
+            if ARBITRAGE_COST_BASIS_MODE == "inventory":
+                x_basis = inv.avg_basis(ARBITRAGE_INVENTORY_MIN_KWH)
+                x_source = "inventory"
+                if x_basis is None:
+                    x_basis, x_source = offpeak, "empty_fallback"
+            else:
+                x_basis, x_source = offpeak, "offpeak_effective"
+            x_rate = float(self._tou.get_export_rate(now))
+            x_sav = discharge_savings_usd(
+                exported_kwh, x_rate, x_basis, self._ARBITRAGE_RTE,
+            )
+            if x_sav > 0:
+                export_row = {
+                    "kwh_discharged": exported_kwh,
+                    "off_peak_rate": x_basis,
+                    "displaced_rate": x_rate,
+                    "savings": x_sav,
+                    "basis_source": f"{x_source}:export",
+                }
         # EC leftovers D4: displaced = the passed period above the bottom rate.
         if above_bottom_rate(self._tou, season, period) and served_kwh > 0:
             if ARBITRAGE_COST_BASIS_MODE == "inventory":
@@ -4675,26 +4763,28 @@ class EnergyCoordinator(BaseCoordinator):
             ):
                 await self._save_arbitrage_inventory()
 
-        if row is None:
+        rows = [r for r in (row, export_row) if r is not None]
+        if not rows:
             return
         database = self.hass.data.get(_DOMAIN, {}).get("database")
         if database is None:
             return
         from homeassistant.util import dt as _dtu
-        await database.save_arbitrage_cycle(
-            timestamp=_dtu.as_utc(now).isoformat(),
-            soc_before=None,
-            soc_after=None,
-            kwh_charged=0.0,
-            off_peak_rate=row["off_peak_rate"],
-            displaced_rate=row["displaced_rate"],
-            round_trip_efficiency=self._ARBITRAGE_RTE,
-            savings=row["savings"],
-            season=season,
-            accrual="discharge",
-            kwh_discharged=row["kwh_discharged"],
-            basis_source=row["basis_source"],
-        )
+        for r in rows:
+            await database.save_arbitrage_cycle(
+                timestamp=_dtu.as_utc(now).isoformat(),
+                soc_before=None,
+                soc_after=None,
+                kwh_charged=0.0,
+                off_peak_rate=r["off_peak_rate"],
+                displaced_rate=r["displaced_rate"],
+                round_trip_efficiency=self._ARBITRAGE_RTE,
+                savings=r["savings"],
+                season=season,
+                accrual="discharge",
+                kwh_discharged=r["kwh_discharged"],
+                basis_source=r["basis_source"],
+            )
 
     @property
     def peak_avoidance_status(self) -> dict[str, Any]:
@@ -7098,9 +7188,26 @@ class EnergyCoordinator(BaseCoordinator):
             self._push_bill_forecast_inputs()
         except Exception:  # noqa: BLE001
             _LOGGER.debug("bill forecast input push failed", exc_info=True)
+        # R3b ENTRY-RESET: a body that raises before the capture reconciles
+        # toward OFF (I-3 fail-safe).
+        self._dtg_tick_capture = (False, None, "no_decision")
         try:
             await self._decision_cycle_body()
         finally:
+            # R3b: the ONE DTG reconcile per cycle, on every exit path of
+            # the body (normal, early return, exception).
+            try:
+                await self._dtg_reconcile_tick()
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning("DTG reconcile tick failed", exc_info=True)
+            # Build 2: schedule (never await) the monthly RTE measurement.
+            try:
+                _rm = getattr(self, "_rte_measurer", None)
+                if _rm is not None:
+                    from homeassistant.util import dt as _dt_rm
+                    _rm.maybe_schedule(_dt_rm.now())
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("RTE measure scheduling failed", exc_info=True)
             self._cycle_in_flight = False
             # EC-BILL-UTILITY-DIVERGENCE-FROM-STATS-1 (Rev 2 H1): SCHEDULE the
             # hourly utility-statistics refresh as a tracked background task.
@@ -7180,6 +7287,12 @@ class EnergyCoordinator(BaseCoordinator):
                 tou_transition_into=new_period,
                 ev_load_w=ev_load_w,
             )
+            # EC strategy revision build 2 (R3b): CAPTURE this tick's DTG
+            # desire (the one export_planned_today predicate + stop level)
+            # BEFORE the first await; reconciled in the cycle's finally.
+            self._dtg_tick_capture = tuple(getattr(
+                self._battery, "_tick_dtg_desired", (False, None, "none"),
+            ))
             # EC-DEGRADED-DATA-POLICY-1 D2a — CAPTURE the SOC-trust verdict
             # THIS tick's determine_mode produced, BEFORE the first await
             # below (plan review #2 R2-1: `_evaluate_battery` re-runs
@@ -7228,6 +7341,9 @@ class EnergyCoordinator(BaseCoordinator):
             # placement contract (sync, before the first await).
             self._storm_guard_tick()
             self._grid_buy_notify_tick()
+            # EC strategy revision b2a: R2 zero-fire trip-wire (drains the
+            # battery's queue; one NM per night). Same placement contract.
+            self._buffer_need_tripwire_tick()
 
             # v4.3.0 D4: Arbitrage cycle accounting — fire-and-forget DB write.
             # When arbitrage_active and SOC has risen since the previous cycle,
@@ -8943,6 +9059,12 @@ class EnergyCoordinator(BaseCoordinator):
             # after BUFFER_NEED_FORECAST_MAX_AGE_S → cap).
             _LOGGER.warning("buffer-need window forecast refresh failed",
                             exc_info=True)
+        try:
+            await self._refresh_peak_export_forecast(now)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 — fail closed: stop level None → OFF
+            _LOGGER.warning("peak export forecast refresh failed", exc_info=True)
 
     async def _prime_buffer_need_forecast(self, now) -> None:
         """EC strategy revision b1 (review B-M1 / D-LOW-1): compute the R2
@@ -8979,7 +9101,6 @@ class EnergyCoordinator(BaseCoordinator):
         from datetime import timedelta as _td
         from homeassistant.util import dt as _dtu
         from .energy_const import (
-            ARBITRAGE_RTE,
             BATTERY_CAPACITY_KWH,
             BUFFER_NEED_FORECAST_REFRESH_S,
             FORECAST_PERIOD_MIX_DAYS,
@@ -9010,7 +9131,7 @@ class EnergyCoordinator(BaseCoordinator):
         kwh, days = window_net_load_forecast(
             rows, start_hour=start.hour, end_hour=end.hour, today=today,
             days=FORECAST_PERIOD_MIX_DAYS, min_days=FORECAST_PERIOD_MIX_MIN_DAYS,
-            capacity_kwh=capacity, rte=ARBITRAGE_RTE,
+            capacity_kwh=capacity, rte=self._battery.round_trip_efficiency,
         )
         self._battery.set_window_net_load_forecast(key, kwh, days, now)
         self._buffer_need_forecast_last = (key, now)
@@ -10695,6 +10816,83 @@ class EnergyCoordinator(BaseCoordinator):
         except Exception:  # noqa: BLE001
             _LOGGER.debug("storm guard anomaly failed", exc_info=True)
 
+    def _buffer_need_tripwire_tick(self) -> None:
+        """R2 zero-fire trip-wire (EC strategy revision build 2 part A).
+
+        Drains the battery's ``_r2_tripwire_pending`` queue (filled by
+        `BatteryStrategy._tally_buffer_need_night` when a winter pre-dawn
+        window starts with the buffer-need forecast unavailable while the
+        "Smart Battery Fill" switch is ON). Each entry → ONE NM notice
+        via `_send_nm_alert` (same channel as the storm-guard / grid-buy
+        notices). Deduped by window start, so one notice per night. Never
+        raises."""
+        self._buffer_need_shortfall_notice_tick()
+        try:
+            battery = getattr(self, "_battery", None)
+            if battery is None:
+                return
+            pending = list(getattr(battery, "_r2_tripwire_pending", ()) or ())
+            if not pending:
+                return
+            battery._r2_tripwire_pending = []  # noqa: SLF001
+            notified = self.__dict__.setdefault("_r2_tripwire_notified", set())
+            for summary in pending:
+                key = summary.get("window_start")
+                if key in notified:
+                    continue
+                if len(notified) > 64:
+                    notified.clear()
+                notified.add(key)
+                self.hass.async_create_task(self._send_nm_alert(
+                    title="Overnight grid fill not sized",
+                    message=(
+                        "The overnight battery fill could not be sized for "
+                        f"the window starting {key}: the load forecast was "
+                        f"unavailable ({summary.get('last_source')}), so the "
+                        "battery filled to the full buffer target. Sized "
+                        f"evaluations tonight: "
+                        f"{summary.get('sized_evaluations')}."
+                    ),
+                    severity="low",
+                ))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("buffer need trip-wire tick failed", exc_info=True)
+
+    def _buffer_need_shortfall_notice_tick(self) -> None:
+        """Build 2 (operator 2026-12-02): R2 shortfall notice. Drains the
+        battery's ``_r2_shortfall_pending`` into ONE low NM per window (same
+        channel as the zero-fire notice). Called first by
+        `_buffer_need_tripwire_tick`. Never raises."""
+        try:
+            battery = getattr(self, "_battery", None)
+            pending = list(getattr(battery, "_r2_shortfall_pending", ()) or ())
+            if not pending:
+                return
+            battery._r2_shortfall_pending = []  # noqa: SLF001
+            notified = self.__dict__.setdefault("_r2_shortfall_notified", set())
+            for summary in pending:
+                key = summary.get("window_start")
+                if key in notified:
+                    continue
+                if len(notified) > 64:
+                    notified.clear()
+                notified.add(key)
+                self.hass.async_create_task(self._send_nm_alert(
+                    title="Overnight grid fill fell short",
+                    message=(
+                        f"The sized overnight fill (target "
+                        f"{summary.get('sized_need_pct')}%) ran out in the "
+                        f"window starting {key}: the battery sat at its "
+                        f"reserve while about {summary.get('shortfall_kwh')} "
+                        "kWh came from the grid at the mid-peak rate. If "
+                        "this repeats (~2 a month), raise Overnight Fill "
+                        "Margin."
+                    ),
+                    severity="low",
+                ))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("buffer need shortfall tick failed", exc_info=True)
+
     def _grid_buy_notify_tick(self) -> None:
         """Observability ("just enough"): ONE NM (severity low) per inclement
         grid-buy episode start, keyed (leg, alert ID) from the battery's
@@ -12098,6 +12296,10 @@ class EnergyCoordinator(BaseCoordinator):
         except TimeoutError:
             _LOGGER.debug("EC stop: decision cycle still in flight; persisting")
         try:
+            await self._disarm_dtg_bounded()
+        except Exception:  # noqa: BLE001 — never break HA shutdown
+            _LOGGER.warning("DTG disarm at stop failed", exc_info=True)
+        try:
             async with asyncio.timeout(EC_STOP_SAVE_TIMEOUT_S):
                 await self._async_persist_state()
         except TimeoutError:
@@ -12183,6 +12385,17 @@ class EnergyCoordinator(BaseCoordinator):
         # Helper sets _utility_stats_closed first (EC-BILL B-L3) and cancels
         # every timer before any await below.
         self._cancel_actuation_timers()
+        try:
+            _rm = getattr(self, "_rte_measurer", None)
+            if _rm is not None:
+                _rm.cancel()
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("RTE measurer cancel failed", exc_info=True)
+        # R3b (F7 every-off-path): unload / EC disable → best-effort DTG OFF.
+        try:
+            await self._disarm_dtg_bounded()
+        except Exception:  # noqa: BLE001 — never break teardown
+            _LOGGER.warning("DTG disarm at teardown failed", exc_info=True)
         # Persist unless the Stage-1 stop job already did (no double-write).
         if not self._stop_persist_done:
             self._stop_persist_done = True
@@ -12459,11 +12672,15 @@ class EnergyCoordinator(BaseCoordinator):
 
     def set_offpeak_drain(self, quality: str, value: int) -> None:
         """Update a single off-peak drain target at runtime."""
-        valid = {"excellent", "good", "moderate", "poor", "very_poor"}
+        # REV 4 B: "very_poor" is retired (follows Poor); a stale options
+        # dispatch for it is rejected here like any unknown quality.
+        valid = {"excellent", "good", "moderate", "poor"}
         if quality not in valid:
             _LOGGER.warning("Invalid drain quality '%s' — must be one of %s", quality, valid)
             return
         self._battery._drain_targets[quality] = value
+        if quality == "poor":
+            self._battery._drain_targets["very_poor"] = value
         _LOGGER.info("Off-peak drain %s set to %d%%", quality, value)
         self._check_threshold_ladder()
 
@@ -12521,12 +12738,16 @@ class EnergyCoordinator(BaseCoordinator):
     # ── EC strategy revision b1 knobs (rung 3) ──────────────────────────
     @property
     def buffer_need_enabled(self) -> bool:
-        """R2 kill switch (switch entity attr). OFF = cap everywhere."""
+        """"Smart Battery Fill" (REV 4 B: R1 + R2 in ONE switch). OFF = cap
+        everywhere AND drain as before."""
         return self._battery._buffer_need_enabled
 
     @buffer_need_enabled.setter
     def buffer_need_enabled(self, value: bool) -> None:
         self._battery._buffer_need_enabled = bool(value)
+        # REV 4 B: the same switch drives R1 (no off-peak drain of energy a
+        # scheduled refill replaces).
+        self.prepeak_preserve_enabled = bool(value)
 
     @property
     def prepeak_preserve_enabled(self) -> bool:
@@ -12560,6 +12781,252 @@ class EnergyCoordinator(BaseCoordinator):
         v = max(float(MIN_ENERGY_BUFFER_NEED_MARGIN),
                 min(float(MAX_ENERGY_BUFFER_NEED_MARGIN), v))
         self._battery._buffer_need_margin = v
+
+    # ── EC strategy revision build 2 — R3b knobs (rung 3) ──
+    @property
+    def peak_export_enabled(self) -> bool:
+        """Kill switch "Summer Peak Export" (default OFF until B0 = go)."""
+        return self._battery._peak_export_enabled
+
+    @peak_export_enabled.setter
+    def peak_export_enabled(self, value: bool) -> None:
+        self._battery._peak_export_enabled = bool(value)
+
+    @staticmethod
+    def _clamp_opt(value, default, lo, hi, cast=float):
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            v = float(default)
+        if v != v:  # NaN
+            v = float(default)
+        return cast(max(float(lo), min(float(hi), v)))
+
+    def set_peak_export_floor(self, value) -> None:
+        """R3b export floor (options, Advanced); junk/None → default 20."""
+        from .energy_const import (
+            MAX_ENERGY_PEAK_EXPORT_FLOOR, MIN_ENERGY_PEAK_EXPORT_FLOOR,
+            PEAK_EXPORT_FLOOR_PCT,
+        )
+        self._battery._peak_export_floor = self._clamp_opt(
+            value, PEAK_EXPORT_FLOOR_PCT, MIN_ENERGY_PEAK_EXPORT_FLOOR,
+            MAX_ENERGY_PEAK_EXPORT_FLOOR, int,
+        )
+
+    def set_export_need_margin(self, value) -> None:
+        """R3b peak-guard margin (options, Advanced); junk/None → the
+        PEAK_EXPORT_NEED_MARGIN default."""
+        from .energy_const import (
+            MAX_ENERGY_EXPORT_NEED_MARGIN, MIN_ENERGY_EXPORT_NEED_MARGIN,
+            PEAK_EXPORT_NEED_MARGIN,
+        )
+        self._battery._export_need_margin = self._clamp_opt(
+            value, PEAK_EXPORT_NEED_MARGIN, MIN_ENERGY_EXPORT_NEED_MARGIN,
+            MAX_ENERGY_EXPORT_NEED_MARGIN,
+        )
+
+    def set_battery_rte(self, value) -> None:
+        """Battery round-trip efficiency (rung 3 Number), clamped to
+        [MIN, MAX]; junk/None/NaN → ARBITRAGE_RTE (the fallback default)."""
+        from .energy_const import (
+            ARBITRAGE_RTE, MAX_ENERGY_BATTERY_RTE, MIN_ENERGY_BATTERY_RTE,
+        )
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            v = float(ARBITRAGE_RTE)
+        if v != v:
+            v = float(ARBITRAGE_RTE)
+        self._battery._rte = max(float(MIN_ENERGY_BATTERY_RTE),
+                                 min(float(MAX_ENERGY_BATTERY_RTE), v))
+
+    async def _dtg_reconcile_tick(self) -> None:
+        """R3b: the ONE DTG reconcile per decision cycle (called from the
+        cycle's ``finally``). Reads the capture taken right after
+        determine_mode (entry-reset to OFF at cycle start), then pushes the
+        leg's configured/healthy state back to the strategy for the next
+        tick's export_planned_today. Inert (no service call, no state read
+        beyond the configured switch) when the DTG switch is not
+        configured. Never raises."""
+        from homeassistant.util import dt as dt_util
+        dtg = getattr(self, "_dtg", None)
+        battery = getattr(self, "_battery", None)
+        if dtg is None or battery is None:
+            return
+        now = dt_util.now()
+        capture = getattr(self, "_dtg_tick_capture", None) or (False, None, "none")
+        # Fix-up D-HIGH-2 / B-MED-1: a stopping / torn-down EC never arms.
+        if (
+            getattr(self, "_ec_stopping", False) is True
+            or getattr(dtg, "closed", False) is True
+        ):
+            capture = (False, None, "stopping")
+        # Fix-up B-LOW-3: the same now / now + DTG_ARM_AHEAD_S probe as
+        # BatteryStrategy.dtg_desired, for both the ON gate and the trip-wire.
+        from .energy_const import DTG_ARM_AHEAD_S
+        from datetime import timedelta as _td
+        in_peak = False
+        try:
+            for _t in (now, now + _td(seconds=max(0, int(DTG_ARM_AHEAD_S)))):
+                if (
+                    self._tou.get_season(_t) == "summer"
+                    and self._tou.get_current_period(_t) == "peak"
+                ):
+                    in_peak = True
+        except Exception:  # noqa: BLE001
+            in_peak = False
+        if dtg.configured:
+            # B-LOW-1 marker: restored once, lazily, before the first
+            # reconcile (not a boot restore step: one tiny KV read).
+            if not getattr(self, "_dtg_armed_day_loaded", False):
+                self._dtg_armed_day_loaded = True
+                await self._restore_dtg_armed_day()
+            await dtg.reconcile(
+                now, capture,
+                observation_mode=bool(getattr(self, "_observation_mode", False)),
+                in_summer_peak=in_peak,
+                feature_enabled=bool(
+                    getattr(battery, "_peak_export_enabled", False)),
+            )
+            await self._save_dtg_armed_day(dtg)
+        battery._dtg_configured = dtg.configured  # noqa: SLF001
+        battery._dtg_leg_healthy = dtg.healthy(now.date())  # noqa: SLF001
+        self._export_load_shed_tripwire(now, capture)
+
+    async def _save_dtg_armed_day(self, dtg) -> None:
+        """Persist the "armed by URA" day on change only (one write/day)."""
+        day = getattr(dtg, "armed_day", None)
+        if day is None or day == getattr(self, "_dtg_armed_day_saved", None):
+            return
+        db = getattr(getattr(self, "hass", None), "data", {}).get(_DOMAIN, {}).get("database")
+        if db is None:
+            return
+        from .energy_const import DTG_ARMED_DAY_STATE_KEY
+        try:
+            await db.save_energy_state(DTG_ARMED_DAY_STATE_KEY, day.isoformat())
+            self._dtg_armed_day_saved = day
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("DTG armed-day save failed", exc_info=True)
+
+    async def _restore_dtg_armed_day(self) -> None:
+        """Boot: restore the "armed by URA" day into the reconciler."""
+        dtg = getattr(self, "_dtg", None)
+        db = getattr(getattr(self, "hass", None), "data", {}).get(_DOMAIN, {}).get("database")
+        if dtg is None or db is None:
+            return
+        from datetime import date as _date
+        from .energy_const import DTG_ARMED_DAY_STATE_KEY
+        try:
+            raw = await db.restore_energy_state(DTG_ARMED_DAY_STATE_KEY)
+            if raw:
+                dtg.armed_day = _date.fromisoformat(str(raw).strip())
+                self._dtg_armed_day_saved = dtg.armed_day
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("DTG armed-day restore failed", exc_info=True)
+
+    async def _disarm_dtg_bounded(self) -> None:
+        """Fix-up B-MED-2: HA stop is an off path. Bounded; never raises."""
+        dtg = getattr(self, "_dtg", None)
+        if dtg is None:
+            return
+        from homeassistant.util import dt as dt_util
+        from .energy_const import DTG_STOP_DISARM_TIMEOUT_S
+        battery = getattr(self, "_battery", None)
+        try:
+            async with asyncio.timeout(DTG_STOP_DISARM_TIMEOUT_S):
+                await dtg.async_disarm(
+                    dt_util.now(),
+                    feature_enabled=bool(
+                        getattr(battery, "_peak_export_enabled", False)),
+                )
+        except TimeoutError:
+            _LOGGER.warning("DTG disarm at stop timed out")
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("DTG disarm at stop failed", exc_info=True)
+
+    def _export_load_shed_tripwire(self, now, capture) -> None:
+        """Plan F4 trip-wire: a load-shed ACTIVATION (rising edge) on a day
+        the DTG export ran is counted; one low NM per rolling 7 days with > 0
+        (then raise the export floor, rung-1 PEAK_EXPORT_FLOOR_PCT). RAM-only:
+        a restart restarts the week's count. Inert while export never runs
+        (Summer Peak Export OFF / outside summer). Never raises."""
+        try:
+            st = self.__dict__.setdefault("_export_shed", {
+                "export_days": set(), "events": [], "prev_active": False,
+                "last_notified": None,
+            })
+            today = now.date()
+            if capture and capture[0]:
+                st["export_days"].add(today)
+            active = bool(self.load_shedding_active)
+            if active and not st["prev_active"] and today in st["export_days"]:
+                st["events"].append(today)
+            st["prev_active"] = active
+            st["events"] = [d for d in st["events"] if (today - d).days < 7]
+            st["export_days"] = {d for d in st["export_days"] if (today - d).days < 7}
+            # Fix-up B-LOW-2: dedup over a rolling 7 days, not the ISO week.
+            last = st.get("last_notified")
+            if st["events"] and (last is None or (today - last).days >= 7):
+                st["last_notified"] = today
+                self.hass.async_create_task(self._send_nm_alert(
+                    title="Load shedding on battery export days",
+                    message=(
+                        f"Load shedding started {len(st['events'])} time(s) "
+                        "this week on days the battery exported at peak. "
+                        "Consider a higher export floor."
+                    ),
+                    severity="low",
+                ))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("export load-shed trip-wire failed", exc_info=True)
+
+    async def _refresh_peak_export_forecast(self, now) -> None:
+        """R3b peak-guard producer: per-hour mean true net load of today's
+        summer peak hours over the previous FORECAST_PERIOD_MIX_DAYS days
+        (same producer as R2, one-hour windows). Runs only while the export
+        switch is ON and today has a summer peak hour (winter/shoulder: no DB
+        read — byte-identical). Once per local day per success."""
+        from datetime import timedelta as _td
+        from homeassistant.util import dt as _dtu
+        from .energy_const import (
+            BATTERY_CAPACITY_KWH,
+            FORECAST_PERIOD_MIX_DAYS, FORECAST_PERIOD_MIX_MIN_DAYS,
+        )
+        from .energy_forecast_tomorrow import (
+            local_day_bounds_utc_naive, window_net_load_forecast,
+        )
+        battery = self._battery
+        if not battery._peak_export_enabled:
+            return
+        hours = battery._summer_peak_hours_left_today(now)
+        if not hours:
+            return
+        today = _dtu.as_local(now).date()
+        fc = battery._peak_export_forecast
+        if fc is not None and fc.get("date") == today and fc.get("hourly"):
+            return
+        database = self.hass.data.get(_DOMAIN, {}).get("database")
+        if database is None:
+            return
+        since, _ = local_day_bounds_utc_naive(today - _td(days=FORECAST_PERIOD_MIX_DAYS))
+        rows = list(await database.get_energy_history_window_rows(since))
+        capacity = battery._battery_capacity_kwh() or float(BATTERY_CAPACITY_KWH)
+        hourly: dict[int, float] = {}
+        min_days = None
+        for h in sorted({x.hour for x in hours}):
+            kwh, days = window_net_load_forecast(
+                rows, start_hour=h, end_hour=h + 1, today=today,
+                days=FORECAST_PERIOD_MIX_DAYS, min_days=FORECAST_PERIOD_MIX_MIN_DAYS,
+                capacity_kwh=capacity, rte=battery.round_trip_efficiency,
+            )
+            min_days = days if min_days is None else min(min_days, days)
+            if kwh is None:
+                hourly = {}
+                break
+            hourly[h] = float(kwh)
+        battery.set_peak_export_forecast(today, hourly or None, min_days or 0, now)
+        _LOGGER.info("Peak export (R3b) hourly net-load forecast %s over %s day(s)",
+                     hourly or None, min_days)
 
     def set_peak_buffer_target(self, value: int) -> None:
         """v4.5.0 D2: Update the peak buffer SOC target at runtime."""

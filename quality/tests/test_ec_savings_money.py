@@ -41,6 +41,16 @@ from custom_components.universal_room_automation.domain_coordinators.energy_tou 
     TOURateEngine,
 )
 
+
+@pytest.fixture(autouse=True)
+def _pin_savings_rte_090(monkeypatch):
+    """Oracles in this file were hand-derived at RTE 0.9 (the old fixed
+    class attribute). Build 2 fix-up 1 made `_ARBITRAGE_RTE` follow the
+    per-home Battery Efficiency Number (default 0.85); that routing is pinned
+    in test_ec_strategy_revision_b2.py::test_savings_rte_follows_setting.
+    Pinned deliberately here so the savings arithmetic keeps its basis."""
+    monkeypatch.setattr(EnergyCoordinator, "_ARBITRAGE_RTE", 0.9)
+
 # ---------------------------------------------------------------------------
 # Literal rate fixture (shoulder-shaped). Effective = base + 0.022546 +
 # 0.019930 = base + 0.042476.
@@ -611,10 +621,29 @@ async def test_arbitrage_cycles_migration_adds_columns(tmp_path):
     assert await db2.initialize()
 
 
+def _local_afternoon_yesterday(db_cls):
+    """15:00 local (in the offset production's day split uses) one day ago.
+
+    xdist parity: anchoring rows on ``dt_util.utcnow()`` let them straddle
+    local midnight when the run started near it, or when a sibling left the
+    collection-time ``dt_util`` clock frozen near midnight; the cycle count
+    (distinct local days) then read one day too many. Rows within -6 h of
+    this anchor all share one local day, and it is inside every 7-day
+    window production measures from its own clock."""
+    off_s = int(db_cls._local_day_modifier().split()[0])
+    real_now = datetime.now(timezone.utc)
+    local = (real_now + timedelta(seconds=off_s)).replace(
+        hour=15, minute=0, second=0, microsecond=0)
+    return local - timedelta(seconds=off_s) - timedelta(days=1)
+
+
 @pytest.mark.asyncio
 async def test_arbitrage_readers_discharge_rows(tmp_path):
     """F4: today/cycle `kwh_discharged`; last_cycle + pace filter."""
-    now = dt_util.utcnow()
+    from custom_components.universal_room_automation.database import (
+        UniversalRoomDatabase,
+    )
+    now = _local_afternoon_yesterday(UniversalRoomDatabase)
     legacy_ts = (now - timedelta(hours=2)).isoformat()
     db = await _real_db(
         tmp_path, _LEGACY_DDL,
@@ -874,11 +903,18 @@ def test_inventory_unknown_soc_defers_seed_and_save():
 @pytest.mark.asyncio
 async def test_arbitrage_cycles_count_distinct_local_days(tmp_path):
     """A1/B3: 3 discharge rows over 2 local days -> cycles 2, rows 3
-    (since + total)."""
-    now = dt_util.utcnow()
+    (since + total).
+
+    xdist parity: the two same-day rows are pinned to LOCAL NOON (in the
+    offset production's day split uses) three days ago. Built from wall-clock
+    ``now - 3d`` they straddled local midnight whenever the run started in
+    the last 5 minutes before it (or under a clock another file left frozen
+    near midnight) and the oracle saw 3 days."""
+    now = datetime.now(timezone.utc)
     db = await _real_db(tmp_path)
+    day3 = _local_afternoon_yesterday(type(db)) - timedelta(days=2)
     try:
-        for ts in (now - timedelta(days=3), now - timedelta(days=3, minutes=-5),
+        for ts in (day3, day3 + timedelta(minutes=5),
                    now - timedelta(minutes=10)):
             await db.save_arbitrage_cycle(
                 timestamp=ts.isoformat(), soc_before=None, soc_after=None,
@@ -1243,3 +1279,85 @@ def test_rc_sensor_discharge_attrs_wired():
     assert today["last_cycle_basis_source"] == "inventory"
     assert today["last_cycle_kwh_discharged"] == 0.3
     assert cyc["kwh_discharged_this_cycle"] == 0.9
+
+
+# ---------------------------------------------------------------------------
+# EC strategy revision build 2 fix-up 2 (§11b): battery-to-grid export kWh
+# ---------------------------------------------------------------------------
+
+
+def test_savings_counts_peak_export():
+    """Export rate 0.161843 (peak-like) in the displaced window. Grid-only
+    inventory 10 kWh @ effective 0.085957. Tick: discharge 2.0 kWh, served
+    0.5, exported 1.5. Rows: served 0.5 x (0.128918 - 0.085957/0.9) =
+    0.5 x 0.033411 = 0.0167055; export 1.5 x (0.161843 - 0.085957/0.9) =
+    1.5 x 0.066335 = 0.0995025 (basis_source 'inventory:export')."""
+    db = _FakeDB()
+    c = _mk_ec(db=db, soc=100.0, cap=40.0, inventory=ArbitrageInventory(),
+               tou=_engine(export=0.161843))
+    c._dtg_tick_capture = (True, 43, "export")   # this tick's DTG desire ON
+    _run(c._apply_arbitrage_tick(
+        _tick(charge_kwh_grid=10.0), "off_peak", "shoulder", _OFF,
+    ))
+    _run(c._apply_arbitrage_tick(
+        _tick(discharge_kwh=2.0, battery_served_kwh=0.5, battery_exported_kwh=1.5),
+        "mid_peak", "shoulder", _MID,
+    ))
+    by_src = {r["basis_source"]: r for r in db.rows}
+    assert set(by_src) == {"inventory", "inventory:export"}
+    assert by_src["inventory"]["savings"] == pytest.approx(0.0167055, abs=1e-6)
+    x = by_src["inventory:export"]
+    assert x["savings"] == pytest.approx(0.0995025, abs=1e-6)
+    assert x["kwh_discharged"] == pytest.approx(1.5)
+    assert x["displaced_rate"] == pytest.approx(0.161843)
+    assert x["accrual"] == "discharge"
+
+
+def test_export_not_credited_off_peak():
+    db = _FakeDB()
+    c = _mk_ec(db=db, soc=100.0, cap=40.0, inventory=ArbitrageInventory(),
+               tou=_engine(export=0.161843))
+    _run(c._apply_arbitrage_tick(_tick(charge_kwh_grid=10.0), "off_peak", "shoulder", _OFF))
+    _run(c._apply_arbitrage_tick(
+        _tick(discharge_kwh=1.5, battery_exported_kwh=1.5), "off_peak", "shoulder", _OFF,
+    ))
+    assert db.rows == []
+
+
+def test_tracker_splits_battery_export():
+    """PeakAvoidanceTracker tick: discharge 6 kW, solar 0, net -4 kW (export
+    4) → served = 0 + 6 - 0 - 4 = 2 kW (battery-first), battery export =
+    min(4, 6 - 2) = 4 kW; over 5 min: 0.3333 kWh export, 0.1667 served."""
+    t = PeakAvoidanceTracker(MagicMock())
+    t0 = datetime(2026, 7, 15, 22, 0, tzinfo=timezone.utc)
+    t.accumulate(solar_kw=0.0, battery_power_kw=-6.0, net_import_kw=-4.0,
+                 effective_rate=0.16, period="peak", now=t0)
+    tick = t.accumulate(solar_kw=0.0, battery_power_kw=-6.0, net_import_kw=-4.0,
+                        effective_rate=0.16, period="peak",
+                        now=t0 + timedelta(minutes=5))
+    assert tick["battery_exported_kwh"] == pytest.approx(4 * 5 / 60)
+    assert tick["battery_served_kwh"] == pytest.approx(2 * 5 / 60)
+
+
+@pytest.mark.parametrize("capture,export_rate", [
+    ((False, None, "not_planned"), 0.161843),   # DTG desire OFF: skewed read
+    ((True, 43, "export"), 0.05),               # desire ON but a losing row
+])
+def test_export_row_only_when_dtg_on_and_positive(capture, export_rate):
+    """Fix-up B-MED-4. Winter-like skewed read: mid_peak, discharge 2.0,
+    served 1.8, exported 0.2 kWh. (a) this tick's DTG desire OFF → no
+    ':export' row; (b) desire ON but export 0.05 < basis 0.085957/0.9 =
+    0.09551 → negative → no row. The served row is unaffected."""
+    db = _FakeDB()
+    c = _mk_ec(db=db, soc=100.0, cap=40.0, inventory=ArbitrageInventory(),
+               tou=_engine(export=export_rate))
+    c._dtg_tick_capture = capture
+    _run(c._apply_arbitrage_tick(
+        _tick(charge_kwh_grid=10.0), "off_peak", "shoulder", _OFF,
+    ))
+    _run(c._apply_arbitrage_tick(
+        _tick(discharge_kwh=2.0, battery_served_kwh=1.8, battery_exported_kwh=0.2),
+        "mid_peak", "shoulder", _MID,
+    ))
+    assert not any(r["basis_source"].endswith(":export") for r in db.rows)
+    assert any(r["basis_source"] == "inventory" for r in db.rows)

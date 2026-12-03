@@ -1177,7 +1177,11 @@ async def test_burst_never_displaces_resolved_vision_call(vrig):
     got = {r["src"]: r["outcome"] for r in primary_rows(vrig)}
     assert len(resolved) == 6
     assert {got[k] for k in resolved} == {"ok"}
-    assert {got[k] for k in amb} <= {"ok", "skipped_reserved"}
+    # Ambiguous ones may also see skipped_busy: whether the previous
+    # ambiguous call (0.05 s fake LLM) is still in flight depends on
+    # scheduler latency (seen under xdist -n 6 load). The invariant under
+    # test is the resolved line above + the in-flight bound below.
+    assert {got[k] for k in amb} <= {"ok", "skipped_reserved", "skipped_busy"}
     assert vrig.llm.max_inflight <= 2
 
 

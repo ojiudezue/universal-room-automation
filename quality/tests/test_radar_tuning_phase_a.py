@@ -50,15 +50,36 @@ def _install_ha_stubs(monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
 
     reg.async_get = _async_get_entity
 
-    monkeypatch.setattr(er, "async_get", lambda _hass: reg, raising=False)
-    monkeypatch.setattr(
-        er, "async_entries_for_device",
-        lambda _r, device_id, include_disabled_entities=False: (
-            reg.entries_for_device_map.get(device_id, [])
-        ),
-        raising=False,
-    )
+    # xdist parity: a sibling can leave sys.modules and the parent-package
+    # attribute pointing at DIFFERENT registry modules; patch every one.
+    _ers = {id(m): m for m in (
+        er, sys.modules.get("homeassistant.helpers.entity_registry"),
+    ) if m is not None}
+    for _er in _ers.values():
+        monkeypatch.setattr(_er, "async_get", lambda _hass: reg, raising=False)
+        monkeypatch.setattr(
+            _er, "async_entries_for_device",
+            lambda _r, device_id, include_disabled_entities=False: (
+                reg.entries_for_device_map.get(device_id, [])
+            ),
+            raising=False,
+        )
     return reg
+
+
+_PKG = "custom_components.universal_room_automation"
+
+
+def _patch_family(monkeypatch, fv, fn):
+    """Pin ``resolve_sensor_family`` on every fan_veto object production can
+    reach. radar_tuning does ``from .. import fan_veto`` (the PACKAGE
+    ATTRIBUTE); the test's ``import ... as fv`` can bind a different copy
+    when a sibling file re-imported fan_veto (xdist parity, 6 victims)."""
+    pkg = sys.modules.get(_PKG)
+    for m in {id(x): x for x in (fv, sys.modules.get(f"{_PKG}.fan_veto"),
+                                 getattr(pkg, "fan_veto", None))
+              if x is not None}.values():
+        monkeypatch.setattr(m, "resolve_sensor_family", fn, raising=False)
 
 
 def _import_radar_tuning():
@@ -137,7 +158,7 @@ def test_resolve_returns_four_fields_for_zk(monkeypatch):
         rt.resolve_zk_zx_tuning_entities,  # keep real
     )
     import custom_components.universal_room_automation.fan_veto as fv  # type: ignore
-    monkeypatch.setattr(fv, "resolve_sensor_family", lambda _h, _e: "zigbee_zk_zx")
+    _patch_family(monkeypatch, fv, lambda _h, _e: "zigbee_zk_zx")
 
     out = rt.resolve_zk_zx_tuning_entities(_FakeHass(), bs)
     assert out is not None
@@ -153,7 +174,7 @@ def test_resolve_returns_none_for_zv(monkeypatch):
     _install_ha_stubs(monkeypatch)
     rt = _import_radar_tuning()
     import custom_components.universal_room_automation.fan_veto as fv
-    monkeypatch.setattr(fv, "resolve_sensor_family", lambda _h, _e: "zigbee_zv")
+    _patch_family(monkeypatch, fv, lambda _h, _e: "zigbee_zv")
 
     assert rt.resolve_zk_zx_tuning_entities(_FakeHass(), "binary_sensor.zv") is None
 
@@ -165,9 +186,7 @@ def test_resolve_returns_none_for_ld2410_and_generic(monkeypatch):
     import custom_components.universal_room_automation.fan_veto as fv
 
     for fam in ("ld24xx", "generic_radar", "unknown", "pir"):
-        monkeypatch.setattr(
-            fv, "resolve_sensor_family", lambda _h, _e, fam=fam: fam,
-        )
+        _patch_family(monkeypatch, fv, lambda _h, _e, fam=fam: fam)
         assert (
             rt.resolve_zk_zx_tuning_entities(_FakeHass(), "binary_sensor.x")
             is None
@@ -179,7 +198,7 @@ def test_resolve_handles_renamed_entity_id(monkeypatch):
     reg = _install_ha_stubs(monkeypatch)
     rt = _import_radar_tuning()
     import custom_components.universal_room_automation.fan_veto as fv
-    monkeypatch.setattr(fv, "resolve_sensor_family", lambda _h, _e: "zigbee_zk_zx")
+    _patch_family(monkeypatch, fv, lambda _h, _e: "zigbee_zk_zx")
 
     bs = "binary_sensor.studya_occupancy"
     dev = "dev_studya"
@@ -251,7 +270,7 @@ def _setup_zk_device(monkeypatch, reg):
         )
     ]
     import custom_components.universal_room_automation.fan_veto as fv
-    monkeypatch.setattr(fv, "resolve_sensor_family", lambda _h, _e: "zigbee_zk_zx")
+    _patch_family(monkeypatch, fv, lambda _h, _e: "zigbee_zk_zx")
     return bs
 
 
@@ -344,7 +363,7 @@ def test_non_zk_zx_binary_sensor_skipped(monkeypatch):
         _make_registry_entry("number.zv_motion_detection_sensitivity", "dev_zv"),
     ]
     import custom_components.universal_room_automation.fan_veto as fv
-    monkeypatch.setattr(fv, "resolve_sensor_family", lambda _h, _e: "zigbee_zv")
+    _patch_family(monkeypatch, fv, lambda _h, _e: "zigbee_zv")
     hass = _FakeHass()
     sent = asyncio.run(rt.async_send_radar_settings(
         hass, previous_settings={},

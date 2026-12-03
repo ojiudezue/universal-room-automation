@@ -1641,6 +1641,25 @@ async def test_cycle_body_runs_grid_buy_notify():
 
 
 @pytest.mark.asyncio
+async def test_cycle_body_runs_buffer_need_tripwire():
+    """EC strategy revision b2a: the REAL `_decision_cycle_body` drains the
+    battery's R2 trip-wire queue into ONE NM (call-site anchor)."""
+    db = _FakeDB()
+    hass = _Hass(db)
+    summary = {"window_start": "2026-12-02T05:00:00", "sized_evaluations": 0,
+               "unavailable_evaluations": 12, "last_source": "forecast_missing",
+               "alerted": True}
+    c, b = _stage_b_setup(hass, _r2_tripwire_pending=[dict(summary)])
+    await _stage_b_body(c, hass)
+    assert [n["title"] for n in c._nm] == ["Overnight grid fill not sized"]
+    assert c._nm[0]["severity"] == "low"
+    assert b._r2_tripwire_pending == []
+    b._r2_tripwire_pending = [dict(summary)]   # same night re-queued → deduped
+    await _stage_b_body(c, hass)
+    assert len(c._nm) == 1
+
+
+@pytest.mark.asyncio
 async def test_async_setup_arms_outage_ledger():
     """async_setup arms the outage ledger (D-L2(i) call-site anchor). The
     retired legacy threat-list repair check it used to anchor too was
@@ -1695,3 +1714,66 @@ async def test_async_setup_arms_outage_ledger():
         E.async_dispatcher_connect = orig_conn
     assert armed == [True]
     assert not hasattr(c, "_check_legacy_threat_list")
+
+
+
+# EC strategy revision build 2 (test_ec_strategy_revision_b2.py companions:
+# call-site anchors through the REAL `_decision_cycle_body`).
+@pytest.mark.asyncio
+async def test_cycle_body_sends_shortfall_notice_once():
+    """The body drains the R2 shortfall queue into ONE low NM; the same
+    window re-queued is deduped."""
+    hass = _Hass(_FakeDB())
+    summary = {"window_start": "2026-12-02T05:00:00", "shortfall_kwh": 1.2,
+               "sized_need_pct": 41, "window_end": "x", "floor_ticks": 3}
+    c, b = _stage_b_setup(hass, _r2_shortfall_pending=[dict(summary)],
+                          _r2_tripwire_pending=[])
+    await _stage_b_body(c, hass)
+    assert [n["title"] for n in c._nm] == ["Overnight grid fill fell short"]
+    assert c._nm[0]["severity"] == "low"
+    b._r2_shortfall_pending = [dict(summary)]
+    await _stage_b_body(c, hass)
+    assert len(c._nm) == 1
+
+
+@pytest.mark.asyncio
+async def test_cycle_body_captures_dtg_desired():
+    """The body captures the strategy's per-tick DTG desire right after
+    determine_mode (read by the cycle's finally reconcile)."""
+    hass = _Hass(_FakeDB())
+    c, b = _stage_b_setup(hass, _tick_dtg_desired=(True, 22, "export"),
+                          _r2_tripwire_pending=[])
+    await _stage_b_body(c, hass)
+    assert c._dtg_tick_capture == (True, 22, "export")
+
+
+# ===========================================================================
+# EC strategy revision build 2, Review C fix-up findings 7 + 8: the REAL
+# EnergyCoordinator constructor seeds the options-backed R3b/RTE settings
+# and pushes the configured decision interval onto the strategy.
+# ===========================================================================
+
+
+def _b2_ec(entity_config, decision_interval=10):
+    hass = MagicMock()
+    hass.data = {DOMAIN: {}}
+    hass.config_entries.async_entries = lambda *_a, **_k: []
+    return EnergyCoordinator(
+        hass=hass, reserve_soc=20, decision_interval=decision_interval,
+        entity_config=entity_config, tou_engine=MagicMock(name="tou_engine"),
+    )
+
+
+def test_b2_init_seeds_rte_floor_margin_from_options():
+    """Finding 7: options 0.9 / 35 / 1.5 reach the strategy at construction
+    (defaults would be 0.85 / 20 / 2.0)."""
+    c = _b2_ec({"energy_battery_rte": 0.9, "energy_peak_export_floor": 35,
+                "energy_export_need_margin": 1.5})
+    b = c._battery
+    assert (b.round_trip_efficiency, b._peak_export_floor,
+            b._export_need_margin) == (0.9, 35, 1.5)
+
+
+def test_b2_init_pushes_decision_interval():
+    """Finding 8: a 7-minute configured interval lands on the strategy."""
+    assert _b2_ec({}, decision_interval=7)._battery._decision_interval_min == 7

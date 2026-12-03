@@ -74,6 +74,11 @@ _CLASS_KWH = {
 }
 
 
+
+def _shown(d):
+    """REV 4 C: the status attrs no longer show the retired very_poor tier."""
+    return {k: v for k, v in d.items() if k != "very_poor"}
+
 def _make(reserve, drains, *, soc=95.0, cls="excellent", season="summer",
           inclement_floor=50):
     hass = MockHass()
@@ -241,8 +246,8 @@ def test_release_floor_pool_path_uses_effective():
 def test_status_exposes_raw_and_effective():
     strat = _make(20, _drains(5, 5, 5, 5, 5, 40))
     st = strat.get_status()
-    assert st["drain_targets"] == _drains(5, 5, 5, 5, 5, 40)
-    assert st["drain_targets_effective"] == _drains(20, 20, 20, 20, 20, 40)
+    assert st["drain_targets"] == _shown(_drains(5, 5, 5, 5, 5, 40))
+    assert st["drain_targets_effective"] == _shown(_drains(20, 20, 20, 20, 20, 40))
 
 
 def test_identity_on_live_ladder():
@@ -250,7 +255,7 @@ def test_identity_on_live_ladder():
     raw = _drains(10, 15, 20, 30, 30, 40)
     strat = _make(10, raw)
     assert strat._effective_drain_targets() == raw
-    assert strat.get_status()["drain_targets_effective"] == raw
+    assert strat.get_status()["drain_targets_effective"] == _shown(raw)
 
 
 # ---------------------------------------------------------------------------
@@ -322,7 +327,7 @@ def test_config_extreme_matrix(season, case, reserve, raw, expected,
     assert strat._offpeak_drain_branch_target == expected[cls]
     # raw preserved (I-2 precondition) + status shape
     assert strat._drain_targets == raw
-    assert strat.get_status()["drain_targets_effective"] == expected
+    assert strat.get_status()["drain_targets_effective"] == _shown(expected)
     # I-2: anomaly still fires on the raw inversion (or not, on valid ladders)
     ec = _make_ec(strat)
     ec._check_threshold_ladder()

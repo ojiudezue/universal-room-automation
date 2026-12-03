@@ -590,7 +590,8 @@ def test_period_literal_sites_pinned():
     # Independent hand count (plan §D4.2 regenerated after migration).
     # (+2 for energy_tou._RATE_ORDER, Review A LOW-1; keys class-qualified,
     # Review B LOW, so the three energy_pool determine_* no longer merge.)
-    assert sum(pin.values()) == 52 and len(pin) == 31
+    # +3 EC strategy revision build 2 (R3b summer-peak window sites).
+    assert sum(pin.values()) == 55 and len(pin) == 34
 
 
 def test_period_literal_pin_ignores_docstrings():
