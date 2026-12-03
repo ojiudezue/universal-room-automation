@@ -8629,13 +8629,16 @@ class BatteryStrategy:
             _soc_x = self.battery_soc
             # Fix-up D-LOW-2: stop one decision tick of max-rate charge
             # early so the next tick's stand-down cannot overshoot the cap.
+            # Tick = the EC's configured decision interval (pushed by
+            # EnergyCoordinator), else DEFAULT_DECISION_INTERVAL_MINUTES.
             from .energy_const import (
                 BATTERY_MAX_CHARGE_KW as _MAXKW,
                 DEFAULT_DECISION_INTERVAL_MINUTES as _TICKM,
             )
             _capk = self._battery_capacity_kwh() or float(BATTERY_CAPACITY_KWH)
+            _tickm = getattr(self, "_decision_interval_min", None) or _TICKM
             _tick_pct = (
-                float(_MAXKW) * float(_TICKM) / 60.0 / float(_capk) * 100.0
+                float(_MAXKW) * float(_tickm) / 60.0 / float(_capk) * 100.0
                 if _capk > 0 else 0.0
             )
             if _soc_x is not None and float(_soc_x) >= float(_xcap) - _tick_pct:

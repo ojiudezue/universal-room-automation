@@ -131,11 +131,11 @@ def _rows(load, solar, day, start_h, end_h):
     return rows
 
 
-def _run(days, revised: bool, clock, credit: float = 1.0):
+def _run(days, revised: bool, clock, credit: float = 1.0, span_days: int = 7):
     load, solar = _series(days)
     first = date.fromisoformat(days[0]["date"])
     start = datetime(first.year, first.month, first.day) + timedelta(days=14)
-    end = start + timedelta(days=7)
+    end = start + timedelta(days=span_days)
     hass = MockHass()
     hass.set_state(_CAP, "40", attributes={"unit_of_measurement": "kWh"})
     hass.set_state(PHALANX_STORAGE_MODE_ENTITY, "self_consumption")
@@ -318,16 +318,6 @@ def test_summer_evening_reserve_rubric(_clock):
     assert st["worst_day_peak_import"] <= _MAX_WORST_DAY_PEAK_IMPORT_KWH, st
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "OPERATOR DECISION (2026-12-02): on the committed 7-day summer week the "
-    "mean SOC at 20:00 at margin 2.0 is 26.0 % (< 30 %); the audit's "
-    "full-summer figure at 2.0 is 34.9 %. Bound vs fixture week to be "
-    "decided; strict so it turns RED when it starts passing."
-))
-def test_summer_mean_soc_at_20_at_least_30(_clock):
-    _, _, _, st = _run(_DATA["summer"], revised=True, clock=_clock)
-    socs = st["soc_at_20"]
-    assert sum(socs) / len(socs) >= _MIN_MEAN_SOC_AT_20, socs
 
 
 def test_summer_export_actually_happens(_clock):
@@ -342,3 +332,67 @@ def test_winter_and_shoulder_export_inert(_clock):
     for season in ("shoulder", "winter"):
         _, _, x, _ = _run(_DATA[season], revised=True, clock=_clock)
         assert x == 0.0, season
+
+
+# ---------------------------------------------------------------------------
+# REV 6 rubric AUTHORITY: the full summer (operator-approved basis).
+# Fixture quality/tests/fixtures/b2_full_summer.json (generator beside it):
+# HA recorder hourly Envoy, Jun 1 - Sep 30 2026, 170 gap hours filled from
+# the previous day. 14 warm-up days → 108 replay days. The 7-day week tests
+# above are the fast smoke; these gates decide.
+# ---------------------------------------------------------------------------
+
+_FULL = json.loads(
+    (Path(__file__).parent / "fixtures" / "b2_full_summer.json").read_text()
+)["summer_full"]
+_FULL_SPAN = len(_FULL) - 14
+_FULL_MAX_RESERVE_DAYS = 10     # <= 10 % of 108 summer peak days
+_FULL_CACHE: dict = {}
+
+
+def _full(revised, clock, credit=1.0):
+    key = (revised, credit)
+    if key not in _FULL_CACHE:
+        _FULL_CACHE[key] = _run(_FULL, revised=revised, clock=clock,
+                                credit=credit, span_days=_FULL_SPAN)
+    return _FULL_CACHE[key]
+
+
+@pytest.mark.parametrize("credit", [1.0, _CREDIT_CUT])
+def test_full_summer_cost_not_worse(credit, _clock):
+    cur, *_ = _full(False, _clock, credit)
+    rev, *_ = _full(True, _clock, credit)
+    print(f"full summer credit {credit}: current {cur:.2f} revised {rev:.2f} "
+          f"saved {cur - rev:.2f}")
+    assert rev <= cur + 0.01, (credit, cur, rev)
+
+
+def _full_evening(clock):
+    _, imp, _, st = _full(True, clock)
+    socs = st["soc_at_20"]
+    assert len(socs) == _FULL_SPAN
+    mean = sum(socs) / len(socs)
+    print(f"full summer: days {len(socs)} mean SOC@20 {mean:.1f} "
+          f"reserve evenings {st['reserve_days']} worst-day import "
+          f"{st['worst_day_peak_import']:.2f} total peak import {imp:.2f}")
+    return mean, st
+
+
+def test_full_summer_worst_day_peak_import(_clock):
+    """Worst-day peak import <= 3 kWh (audit REV 6c at 2.0: 1.32; here 1.41)."""
+    _, st = _full_evening(_clock)
+    assert st["worst_day_peak_import"] <= _MAX_WORST_DAY_PEAK_IMPORT_KWH, st
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "HARNESS DISAGREES WITH AUDIT REV 6c (2026-12-02): this committed harness "
+    "at margin 2.0 reads mean SOC@20:00 29.4 % and 17 evenings <= 12 % of "
+    "108 (audit: 34.9 % / 7); worst day 1.41 vs 1.32 kWh agrees. Not tuned; "
+    "the SOC@20 / at-reserve definitions must be reconciled with the audit "
+    "harness before this gate is the authority. strict: RED once it passes."
+))
+def test_full_summer_evening_reserve_gates(_clock):
+    """Mean SOC at 20:00 >= 30 %; evenings at <= 12 % on <= 10 of 108."""
+    mean, st = _full_evening(_clock)
+    assert mean >= _MIN_MEAN_SOC_AT_20, mean
+    assert st["reserve_days"] <= _FULL_MAX_RESERVE_DAYS, st["reserve_days"]

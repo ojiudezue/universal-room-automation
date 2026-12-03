@@ -2121,3 +2121,20 @@ async def test_restart_restores_armed_day_before_first_reconcile(monkeypatch):
     c.hass = SimpleNamespace(data={DOMAIN: {"database": _DB()}})
     await c._async_decision_cycle()
     assert hass.calls == [("switch", "turn_off", {"entity_id": _SW})]
+
+
+def test_grid_cap_margin_uses_configured_decision_interval():
+    """D-LOW-2: a 10-min configured interval doubles the margin:
+    30.72 x 10 / 60 = 5.12 kWh / 40 = 12.8 % → cap 90 stops at 77.2, so
+    SOC 78 no longer buys (it would at the 5-min default, stop 83.6)."""
+    strat, _ = _summer(soc=78.0, cap=90)
+    strat._tick_soc_source = "envoy"
+    strat._tick_export_grid_cap = 90
+    strat._decision_interval_min = 10
+    r = strat._result("self_consumption", "fill", "self_consumption",
+                      charge_from_grid=True, reserve_level=100)
+    assert bool(r.get("charge_from_grid")) is False
+    strat._decision_interval_min = None
+    r = strat._result("self_consumption", "fill", "self_consumption",
+                      charge_from_grid=True, reserve_level=100)
+    assert bool(r.get("charge_from_grid")) is True

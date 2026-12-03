@@ -358,6 +358,9 @@ class EnergyCoordinator(BaseCoordinator):
                 ec.get(CONF_ENERGY_STREAM_BATTERY_SOC_MAX_AGE_S)
             ),
         )
+        # EC B2 fix-up (D-LOW-2): the export-day grid-cap margin is one
+        # CONFIGURED decision tick of max-rate charge.
+        self._battery._decision_interval_min = int(self._decision_interval)
         # EC strategy revision b1 (R2): seed the need margin from options
         # (rung 3 Number persists to entry.options). The two kill switches
         # are RestoreEntity switches (default ON) — no option seed.
