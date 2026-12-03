@@ -22776,7 +22776,7 @@ cards:
 - id: EV-BATTERY-SOC-SETTINGS-NAMES-1
   title: "EV home-battery settings (80/85/95): names that read right + help text so 85 and 95 aren't read as a pair (option A of the audit)"
   thread: "energy"
-  status: waiting_operator
+  status: planned
   tier: 1
   created: "2026-12-02 19:30"
   updated: "2026-12-02 19:30"
@@ -22789,7 +22789,9 @@ cards:
   operator_2026_12_02_eval: "Automatic name scoring ... Do else Park the EV sensor name card. Not satisfied"
   name_eval_run_2026_12_02: "Blind reader (no context) predicted behaviour for 21 names. Correct+unambiguous: 85 Solar Home First (only one that conveys the sunny-day condition), Home Battery First, Home Before Car; 80 Protect Home Battery (conf 4), Car Drain Limit; 95 Surplus To Car, Spill To Car, Car Uses Surplus. Misread: Never Drain Below / Home Battery Floor / Keep For Home (read as a floor on all use), Car Charges Above (read as only-above). Pair confusion: current Pause/Resume names (flagged clearest confusing pair); Car Stops Below + Car Starts At read as a stop/start pair, so the all-'Car' set fails. Winner set: Solar Home First 85 / Protect Home Battery 80 / Surplus To Car 95."
   name_eval_round2_3_2026_12_02: "Round 2 (3 readers, operator set): EV: Battery Solar Preference 85 conf 1.7, EV: Battery Drain Limit 80 2.3, EV: Solar Surplus Level 95 2.0 (1/3 correct); current Resume EV at 95 read confidently WRONG (4.0, 0/3). Round 3 (3 readers, 95 only, operator's 'Spill To Car After'): Spill To Car After 3.3 avg, read correctly by 2-3/3 (clearest of six); Spill To Car 2.7; Full Battery Spill / EV: Full Battery Solar misread (no destination / car's own battery). Residual ambiguity in all: 'battery' doesn't say home. Best set: Solar Home First 85 (weakest, ~2.0) / EV: Protect Home Battery 80 (~2.7) / Spill To Car After 95 (~3.3)."
-  next: "APPROVE: Solar Home First / EV: Protect Home Battery / Spill To Car After (help text names the home battery + sunny-day condition), or park -> Tier 1 build: names + help text, which-rule-acted attribute, zero-fire trip-wire."
+  name_eval_round4_2026_12_02: "Operator set R4: EV: Pause Until Battery 85 (3.0, 3/3), EV: Battery Drain Floor 80 (2.7), Spill to EV After 95 (3.7, 3/3) - best or tied on every rule. Residual: 'battery' not said to be home; 80/85 read as a stop/restart pair by 2 readers (partly true: 80 rule releases at 85)."
+  operator_2026_12_02_names_approved: "Approved"
+  next: "Me, after the energy arc closes: Tier 1 build - names EV: Pause Until Battery / EV: Battery Drain Floor / Spill to EV After; help text opens 'Home battery...'; which-rule-acted attribute; zero-fire trip-wire for the 95 rule."
   links: {"related": ["EC-WINTER-PREPEAK-DRAIN-WASTE-1"], "audit": "docs/planning/AUDIT_ev_battery_soc_settings.md"}
 - id: EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1
   arc_cut_v5_108_45: "NOT cut - Build 2 of the same arc, next after the B0 export test"
