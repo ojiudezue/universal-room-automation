@@ -197,16 +197,16 @@ Acceptance on the summer replay at the default margin:
 - worst-day peak import ≤ 3 kWh.
 Peak import kWh is reported only.
 
-On the committed 7-day fixture at 2.0: cost gates pass; 1/7 evenings at reserve; worst day 0.00 kWh; **mean SOC at
-20:00 = 26.0 % (fails 30 %)** → the 7-day week is a smoke only; the full summer is the authority (below)
+On the committed 7-day fixture at 2.0 (end-of-peak SOC): cost gates pass; 0/7 evenings at reserve; worst day 0.00
+kWh; mean SOC at 20:00 = 32.1 % → the 7-day week is a smoke only; the full summer is the authority (below)
 (full-summer audit figure 34.9 %). Folded in: TCOS 0.020688 (tariff 2026-10-01) and the wear gate on the export rate.
 
-**Full-summer authority (108 days, `fixtures/b2_full_summer.json`, margin 2.0):** saved $77.18 vs current at 100 %
-credit and $17.06 at 75 % (both gates pass); worst-day peak import 1.41 kWh (pass, ≤ 3); total peak import 5.73 kWh
-(reported). Mean SOC at 20:00 **29.4 %** and **17** evenings ≤ 12 % (bounds 30 % / 10): `test_full_summer_evening_reserve_gates`
-is xfail(strict) because this harness disagrees with the audit's REV 6c numbers (34.9 % / 7). The same harness reads
-the CURRENT strategy at 63.3 % mean / min 10.0 % vs the audit's 69 % / 13.9 %, so the difference is in the harness
-definitions, not the guard. Not tuned; to reconcile.
+**Full-summer authority (108 days, `fixtures/b2_full_summer.json`, margin 2.0; audit REV 6d):** saved $77.18 vs
+current at 100 % export credit and $17.06 at 75 % (both pass); worst-day peak import 1.41 kWh (pass, ≤ 3); end-of-peak
+SOC (20:00, start of the 20:00 tick) mean **34.8 %** (pass, ≥ 30) with **7** evenings ≤ 12 % (pass, ≤ 10 of 108);
+total peak import 5.73 kWh (reported). The earlier 29.4 % / 17 reading was the 20:15 SOC (captured after the 20:00
+tick's physics); it is kept as info in the gate's message. The 7-day week tests are a fast smoke (week: mean 32.1 %,
+0 evenings at reserve, worst day 0.00 kWh).
 
 ### B0 (2026-12-03 13:00 CST) answers that matter
 

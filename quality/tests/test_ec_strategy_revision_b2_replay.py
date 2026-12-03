@@ -175,7 +175,8 @@ def _run(days, revised: bool, clock, credit: float = 1.0, span_days: int = 7):
     exported = 0.0
     last_period = None
     fc_day = None
-    soc_at_20 = []
+    end_of_peak_soc = []
+    soc_at_2015 = []
     day_peak_import: dict = {}
     t = start
     while t < end:
@@ -227,6 +228,12 @@ def _run(days, revised: bool, clock, credit: float = 1.0, span_days: int = 7):
         cfg = bool(r.get("charge_from_grid"))
         dtg_on, stop = strat._tick_dtg_desired[0], strat._tick_dtg_desired[1]
 
+        # END-OF-PEAK SOC (operator rubric, audit REV 6d): SOC at 20:00 =
+        # the START of the 20:00 tick, captured BEFORE this tick's physics.
+        if (t.hour == 20 and t.minute == 0
+                and tou.get_season(t) == "summer"
+                and tou.get_current_period(t - timedelta(minutes=15)) == "peak"):
+            end_of_peak_soc.append(e / _CAP_KWH * 100.0)
         net = net_kw * _DT_H
         imp = exp = 0.0
         if cfg:
@@ -262,7 +269,8 @@ def _run(days, revised: bool, clock, credit: float = 1.0, span_days: int = 7):
         if (t.hour == 20 and t.minute == 0
                 and tou.get_season(t) == "summer"
                 and tou.get_current_period(t - timedelta(minutes=15)) == "peak"):
-            soc_at_20.append(e / _CAP_KWH * 100.0)
+            # 20:15 reading (after the 20:00 tick's physics): info only.
+            soc_at_2015.append(e / _CAP_KWH * 100.0)
         rate = tou.get_current_rate(t)
         cost += imp * (rate + _DELIVERY) - exp * rate * credit
         if period == "peak":
@@ -271,9 +279,12 @@ def _run(days, revised: bool, clock, credit: float = 1.0, span_days: int = 7):
         t += timedelta(minutes=15)
     cost -= e * _ETA_D * _TERMINAL_VALUE
     return cost, peak_import, exported, {
-        "soc_at_20": soc_at_20,
+        "end_of_peak_soc": end_of_peak_soc,
+        "soc_at_2015": soc_at_2015,
         "reserve_days": sum(
-            1 for x in soc_at_20 if x <= 10 + _AT_RESERVE_SLACK_PCT),
+            1 for x in end_of_peak_soc if x <= 10 + _AT_RESERVE_SLACK_PCT),
+        "reserve_days_2015": sum(
+            1 for x in soc_at_2015 if x <= 10 + _AT_RESERVE_SLACK_PCT),
         "worst_day_peak_import": max(day_peak_import.values(), default=0.0),
     }
 
@@ -309,7 +320,7 @@ def test_summer_evening_reserve_rubric(_clock):
     (mean SOC >= 30 % is its own test below): evenings ending <= 12 % at 20:00 <= 1 of 7
     (the fixture translation of <= 10 %), worst-day peak import <= 3 kWh."""
     _, _, _, st = _run(_DATA["summer"], revised=True, clock=_clock)
-    socs = st["soc_at_20"]
+    socs = st["end_of_peak_soc"]
     assert len(socs) == 7, socs
     mean = sum(socs) / len(socs)
     print(f"summer 20:00 SOC mean {mean:.1f} reserve-days {st['reserve_days']}"
@@ -369,7 +380,7 @@ def test_full_summer_cost_not_worse(credit, _clock):
 
 def _full_evening(clock):
     _, imp, _, st = _full(True, clock)
-    socs = st["soc_at_20"]
+    socs = st["end_of_peak_soc"]
     assert len(socs) == _FULL_SPAN
     mean = sum(socs) / len(socs)
     print(f"full summer: days {len(socs)} mean SOC@20 {mean:.1f} "
@@ -379,20 +390,17 @@ def _full_evening(clock):
 
 
 def test_full_summer_worst_day_peak_import(_clock):
-    """Worst-day peak import <= 3 kWh (audit REV 6c at 2.0: 1.32; here 1.41)."""
+    """Worst-day peak import <= 3 kWh (1.41 kWh at 2.0 on this revision)."""
     _, st = _full_evening(_clock)
     assert st["worst_day_peak_import"] <= _MAX_WORST_DAY_PEAK_IMPORT_KWH, st
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "HARNESS DISAGREES WITH AUDIT REV 6c (2026-12-02): this committed harness "
-    "at margin 2.0 reads mean SOC@20:00 29.4 % and 17 evenings <= 12 % of "
-    "108 (audit: 34.9 % / 7); worst day 1.41 vs 1.32 kWh agrees. Not tuned; "
-    "the SOC@20 / at-reserve definitions must be reconciled with the audit "
-    "harness before this gate is the authority. strict: RED once it passes."
-))
 def test_full_summer_evening_reserve_gates(_clock):
     """Mean SOC at 20:00 >= 30 %; evenings at <= 12 % on <= 10 of 108."""
     mean, st = _full_evening(_clock)
-    assert mean >= _MIN_MEAN_SOC_AT_20, mean
-    assert st["reserve_days"] <= _FULL_MAX_RESERVE_DAYS, st["reserve_days"]
+    s15 = st["soc_at_2015"]
+    info = (f"end-of-peak mean {mean:.1f} %, {st['reserve_days']} evenings; "
+            f"info 20:15: mean {sum(s15) / len(s15):.1f} %, "
+            f"{st['reserve_days_2015']} evenings")
+    assert mean >= _MIN_MEAN_SOC_AT_20, info
+    assert st["reserve_days"] <= _FULL_MAX_RESERVE_DAYS, info

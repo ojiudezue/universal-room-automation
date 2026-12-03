@@ -47,14 +47,14 @@ Plan: `docs/planning/PLANNING_ec_energy_strategy_revision.md` (REV 4 = as built)
 summer replay: season cost not worse than today at 100 % AND at 75 % export credit
 (`test_season_cost_not_worse`, `test_summer_cost_not_worse_at_75pct_credit`); evenings ending ≤ 12 % at 20:00 on
 ≤ 10 % of peak days and worst-day peak import ≤ 3 kWh (`test_summer_evening_reserve_rubric`; the 7-day fixture cannot
-express 10 %, so it asserts ≤ 1 of 7: observed 1/7, worst day 0.00 kWh); mean SOC at 20:00 ≥ 30 % is judged on the full summer (below). Peak import kWh is reported only (`test_summer_peak_import_reported`, 0.00 kWh on the week).
+express 10 %, so it asserts ≤ 1 of 7: observed 0/7, worst day 0.00 kWh); mean SOC at 20:00 ≥ 30 % is judged on the full summer (below). Peak import kWh is reported only (`test_summer_peak_import_reported`, 0.00 kWh on the week).
 
-**Full-summer authority (108 days, `fixtures/b2_full_summer.json`, margin 2.0):** saved $77.18 vs current at 100 %
-credit and $17.06 at 75 % (both gates pass); worst-day peak import 1.41 kWh (pass, ≤ 3); total peak import 5.73 kWh
-(reported). Mean SOC at 20:00 **29.4 %** and **17** evenings ≤ 12 % (bounds 30 % / 10): `test_full_summer_evening_reserve_gates`
-is xfail(strict) because this harness disagrees with the audit's REV 6c numbers (34.9 % / 7). The same harness reads
-the CURRENT strategy at 63.3 % mean / min 10.0 % vs the audit's 69 % / 13.9 %, so the difference is in the harness
-definitions, not the guard. Not tuned; to reconcile.
+**Full-summer authority (108 days, `fixtures/b2_full_summer.json`, margin 2.0; audit REV 6d):** saved $77.18 vs
+current at 100 % export credit and $17.06 at 75 % (both pass); worst-day peak import 1.41 kWh (pass, ≤ 3); end-of-peak
+SOC (20:00, start of the 20:00 tick) mean **34.8 %** (pass, ≥ 30) with **7** evenings ≤ 12 % (pass, ≤ 10 of 108);
+total peak import 5.73 kWh (reported). The earlier 29.4 % / 17 reading was the 20:15 SOC (captured after the 20:00
+tick's physics); it is kept as info in the gate's message. The 7-day week tests are a fast smoke (week: mean 32.1 %,
+0 evenings at reserve, worst day 0.00 kWh).
 
 11. **Transmission (TCOS) 0.019930 → 0.020688 $/kWh** per the PEC tariff effective 2026-10-01
     (https://mypec.com/wp-content/uploads/tariff/Tariff_and_Business_Rules.pdf), in `PEC_FIXED_CHARGES` and the rate-file
