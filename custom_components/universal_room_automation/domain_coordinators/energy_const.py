@@ -1613,7 +1613,7 @@ PEAK_EXPORT_FLOOR_PCT: Final[int] = 20          # default
 MIN_ENERGY_PEAK_EXPORT_FLOOR: Final[int] = 10
 MAX_ENERGY_PEAK_EXPORT_FLOOR: Final[int] = 60
 CONF_ENERGY_EXPORT_NEED_MARGIN: Final = "energy_export_need_margin"
-PEAK_EXPORT_NEED_MARGIN: Final[float] = 1.8     # default (REV 5: full-summer replay; was 1.35)
+PEAK_EXPORT_NEED_MARGIN: Final[float] = 2.0     # default (REV 6, operator 2026-12-02; was 1.35)
 MIN_ENERGY_EXPORT_NEED_MARGIN: Final[float] = 1.0
 MAX_ENERGY_EXPORT_NEED_MARGIN: Final[float] = 2.0
 # Summer fill target on export days; effective = min(peak_buffer_target,
@@ -1662,6 +1662,15 @@ DTG_MISMATCH_TICKS_UNHEALTHY: Final[int] = 3
 # the stop level moves by at least this many points (churn bound on the
 # cloud API).
 DTG_LIMIT_REWRITE_DEADBAND_PCT: Final[int] = 2
+# Rung 1 (fix-up B-MED-3): one DTG reconcile (up to ~11 blocking cloud
+# calls) is bounded by this many seconds so a slow Enphase cloud never
+# stalls the EC tick; a timeout counts as an unconfirmed tick (feeds the
+# DTG_MISMATCH_TICKS_UNHEALTHY latch).
+DTG_RECONCILE_TIMEOUT_S: Final[float] = 20.0
+# Rung 1 (fix-up B-MED-2): bound on the HA-stop DTG disarm.
+DTG_STOP_DISARM_TIMEOUT_S: Final[float] = 5.0
+# energy_state key: the local day URA last armed the DTG switch (B-LOW-1).
+DTG_ARMED_DAY_STATE_KEY: Final = "dtg_armed_by_ura_day"
 # Rung 1, B0-dependent (REV 5): stop-latency overshoot allowance added to the
 # daily stop (SOC points the battery overshoots between reaching the limit and
 # export ending; ~1 % at 11.5 kW x 2 min). 0 until B0 measures the latency.

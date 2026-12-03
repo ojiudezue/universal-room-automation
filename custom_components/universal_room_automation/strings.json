@@ -1250,7 +1250,7 @@
               "energy_soc_divergence_dwell_min": "How long the disagreement must persist before alerting — filters one-off blips.",
               "energy_cloud_lag_alert_s": "Warn when the battery cloud's settings lag this far behind what we wrote. Set to 0 to disable the alert (delay still shown on the sensor).",
               "energy_cloud_last_success_entity": "Timestamp sensor showing when the battery cloud last refreshed successfully. Used to judge whether cloud read-backs are fresh. Leave blank if your battery cloud integration has no such sensor.",
-              "energy_dtg_switch_entity": "Enphase cloud Discharge-To-Grid schedule switch. URA arms it only inside a summer 16:00-20:00 peak with Summer Peak Export on. Leave blank to keep peak export off.",
+              "energy_dtg_switch_entity": "Enphase cloud Discharge-To-Grid schedule switch. URA arms it only inside a summer 16:00-20:00 peak with Summer Peak Export on. With Summer Peak Export off, URA leaves the schedule alone (it only turns it off if URA armed it today). Leave blank to keep peak export off.",
               "energy_dtg_limit_entity": "Number that sets the schedule's stop level (%). URA writes the peak-guard stop level here before arming.",
               "energy_dtg_schedule_type_entity": "Select that chooses which Enphase schedule the limit edits; URA picks Discharge To Grid before writing the limit.",
               "energy_dtg_save_entity": "Button that saves a schedule edit to the Enphase cloud.",
@@ -1300,7 +1300,7 @@
             },
             "data_description": {
               "energy_peak_export_floor": "Summer peak export never takes the battery below this charge level. Default 20%.",
-              "energy_export_need_margin": "Extra battery kept back for the rest of the peak, as a multiple of the forecast load. Default 1.8."
+              "energy_export_need_margin": "Extra battery kept back for the rest of the peak, as a multiple of the forecast load. Default 2.0."
             }
           }
         },

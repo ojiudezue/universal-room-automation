@@ -5729,7 +5729,7 @@ class BatteryStrategy:
                 if night["last_source"] == "need" and night.get("end"):
                     self._r2_shortfall_watch = {
                         "start": night["start"], "end": night["end"],
-                        "need": self._buffer_need_value,
+                        "need": night.get("last_need"),
                         "kwh": 0.0, "last_ts": None, "floor_ticks": 0,
                     }
                 if alert:
@@ -5746,6 +5746,9 @@ class BatteryStrategy:
                 }
             if source == "need":
                 night["sized"] += 1
+                # Fix-up A-LOW-3: the need sized at THIS tally (the last
+                # pre-window value), not whatever is current at close time.
+                night["last_need"] = self._buffer_need_value
             elif source in BUFFER_NEED_TRIPWIRE_SOURCES:
                 night["unavailable"] += 1
             night["last_source"] = source
@@ -5960,13 +5963,23 @@ class BatteryStrategy:
             fc_kwh * float(self._export_need_margin)
             / (math.sqrt(self.round_trip_efficiency) * capacity) * 100.0
         ))
-        tick_floor = getattr(self, "_tick_reserve_floor", None)
         stop = max(
-            int(self._peak_export_floor),
-            int(tick_floor or 0),
+            self._export_stop_live_floors(),
             int(self.reserve_soc) + need_pct + int(_k.DTG_STOP_OVERSHOOT_PCT),
         )
         return (min(100, stop), "ok")
+
+    def _export_stop_live_floors(self) -> int:
+        """The stop's floor terms read LIVE each tick: export floor,
+        reserve, inclement/tick reserve floor. Part of export_stop_level's
+        rule; dtg_desired re-applies it to the held stop (fix-up D-MED-2: a
+        floor raised mid-window raises the stop, never ignored)."""
+        tick_floor = getattr(self, "_tick_reserve_floor", None)
+        return max(
+            int(self._peak_export_floor),
+            int(self.reserve_soc),
+            int(tick_floor or 0),
+        )
 
     def dtg_desired(
         self, now: datetime, planned: bool, soc: float | None,
@@ -5997,7 +6010,7 @@ class BatteryStrategy:
         today = now.date()
         held = getattr(self, "_export_stop_held", None)
         if held is not None and held[0] == today:
-            stop = held[1]
+            stop = min(100, max(int(held[1]), self._export_stop_live_floors()))
         else:
             stop, why = self.export_stop_level(now)
             if stop is None:
@@ -8614,7 +8627,18 @@ class BatteryStrategy:
         _xcap = getattr(self, "_tick_export_grid_cap", None)
         if charge_from_grid and _xcap is not None:
             _soc_x = self.battery_soc
-            if _soc_x is not None and float(_soc_x) >= float(_xcap):
+            # Fix-up D-LOW-2: stop one decision tick of max-rate charge
+            # early so the next tick's stand-down cannot overshoot the cap.
+            from .energy_const import (
+                BATTERY_MAX_CHARGE_KW as _MAXKW,
+                DEFAULT_DECISION_INTERVAL_MINUTES as _TICKM,
+            )
+            _capk = self._battery_capacity_kwh() or float(BATTERY_CAPACITY_KWH)
+            _tick_pct = (
+                float(_MAXKW) * float(_TICKM) / 60.0 / float(_capk) * 100.0
+                if _capk > 0 else 0.0
+            )
+            if _soc_x is not None and float(_soc_x) >= float(_xcap) - _tick_pct:
                 charge_from_grid = False
                 reason = (
                     f"{reason} (grid fill stops at the {_xcap}% cap; "

@@ -170,7 +170,7 @@ Parked, with revival trigger: **per-tick sum-form at 1.6** earns ~$0.70/week (~$
 the battery keeps covering house load after export stops at the limit and the stop latency is short. Revisit only with
 that B0 result and a measured toggle count per window.
 
-### As built (2026-12-02, continuation): margin 1.8, PROVISIONAL
+### As built (2026-12-02, continuation): margin 1.8, PROVISIONAL (superseded by REV 6 Decision: 2.0)
 
 **Status: the margin and the stop rule are PROVISIONAL pending the economic-stop analysis
 (`docs/planning/AUDIT_ec_export_stop_economics.md`).** The operator observed the as-built guard saved more than the
@@ -186,13 +186,20 @@ Summer Peak Export stays default OFF until it lands.
   limit is rounded UP to the limit entity's `step` attribute, this when none) in `energy_const.py`.
 - Live-load term removed; `test_export_stops_on_live_load_spike` replaced by `test_stop_fixed_for_the_day_and_no_rearm`.
 
-### REV 6 acceptance (economic analysis, `AUDIT_ec_export_stop_economics.md`)
+### REV 6 — Decision (operator, 2026-12-02)
 
-Stop rule kept (REV 5 fixed daily stop). The 1.18 kWh/week peak-import allowance is retired as a gate (false anchor at
-PEC's symmetric credit); peak import is reported. Gates: R-1 season cost not worse; R-2 summer cost not worse at export
-credit = 75 % of import; R-3 days ending the peak at reserve (SOC ≤ reserve + 2 at 20:00) ≤ 25 % at the default
-margin. R-3 is xfail on the committed 7-day week at both 1.6 (4/7) and 1.8 (2/7): operator decision (bound, fixture or
-margin). Folded in: TCOS 0.020688 (tariff 2026-10-01) and wear gate on the export rate.
+Stop rule: REV 5 fixed daily stop (kept). **Margin default 2.0** (`PEAK_EXPORT_NEED_MARGIN`, one line; Advanced option
+default and help text "Default 2.0"); no longer provisional. **The REV 6 rubric replaces C3's peak-import bound.**
+Acceptance on the summer replay at the default margin:
+- season cost not worse than today at 100 % AND at 75 % export credit;
+- mean SOC at 20:00 ≥ 30 %;
+- evenings ending ≤ 12 % at 20:00 on ≤ 10 % of summer peak days (the 7-day fixture cannot express 10 %: ≤ 1 of 7);
+- worst-day peak import ≤ 3 kWh.
+Peak import kWh is reported only.
+
+On the committed 7-day fixture at 2.0: cost gates pass; 1/7 evenings at reserve; worst day 0.00 kWh; **mean SOC at
+20:00 = 26.0 % (fails 30 %)** → `test_summer_mean_soc_at_20_at_least_30` is xfail(strict) pending the operator
+(full-summer audit figure 34.9 %). Folded in: TCOS 0.020688 (tariff 2026-10-01) and the wear gate on the export rate.
 
 ### B0 (2026-12-03 13:00 CST) answers that matter
 
@@ -250,7 +257,7 @@ Operator directions received during Build 2 (via the coordinator, 2026-12-02):
   stops at the cap (`_result` chokepoint, `_tick_export_grid_cap`, entry-reset per tick; None on every other tick =
   byte-identical). Cap 90: grid fills to 90, solar to 100. Tests `test_fill_target_is_min_cap_summer`,
   `test_export_day_sets_grid_cap`, `test_grid_buy_stops_at_cap_on_export_day` (cap 90 extreme), `test_grid_cap_inert_off_export_day`.
-- **B — export floor (20) and export safety margin (1.35)** are Energy options in the step's collapsed "Advanced (rarely
+- **B — export floor (20) and export safety margin (1.35 then; 2.0 per REV 6)** are Energy options in the step's collapsed "Advanced (rarely
   change)" section (`energy_peak_export_floor` 10-60, `energy_export_need_margin` 1.0-2.0); no entity; live-dispatched
   via `_EC_SETTER_DISPATCH` and in the no-reload list.
 - **C — attribute audit, `sensor.ura_energy_coordinator_battery_strategy`** (consumers grepped: repo code + tests;
@@ -280,11 +287,10 @@ Fill". New: switch Summer Peak Export, Number Battery Efficiency, sensor Battery
 coordinator rather than written here.
 
 As-built decisions on ambiguous REV 2/3 text (flagged for review):
-- **F12-L2 read literally:** export fill target = `min(peak_buffer_target, 100)`. With the live cap 90 the summer fill
-  reaches 90, not 100, unless the operator raises the cap. §11a's "100 when export is ON" contradicts L2; L2 (REV 2)
-  supersedes §11a, so L2 was built. Decide before summer.
-- **Stop level = literal max()** of reserve, floor, inclement tick floor and remaining-need % (not reserve + need),
-  as REV 3 and I-3 state and as the margin 1.35 was calibrated in `ec/guard.py`.
+- **F12-L2 — SUPERSEDED by operator option A (2026-12-02, above):** the export-day SOLAR fill goes to 100 regardless
+  of Max Pre-Peak Fill; the cap bounds only GRID buys (stopped one decision tick of max-rate charge early, review fix-up
+  D-LOW-2). The earlier `min(peak_buffer_target, 100)` reading is no longer built.
+- **Stop level:** SUPERSEDED by REV 5 (sum form `reserve + need %`, fixed daily stop) and REV 6 (margin 2.0).
 - **Remaining need** = per-hour 14-day means of the remaining peak hours (current hour pro-rated) × margin, vs live
   net load × remaining hours. Forecast missing / live load unknown → export OFF (fail closed).
 - **"B0 passed (option stored)"** leg = the DTG entities are configured (options flow) + the leg is healthy.

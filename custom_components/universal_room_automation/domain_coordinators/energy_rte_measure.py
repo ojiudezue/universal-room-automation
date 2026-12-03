@@ -287,6 +287,9 @@ class RteMeasurer:
                 and self._notify is not None
             ):
                 self._last_warn_month = month
+                # Fix-up A-LOW-5: persist before notifying, so a raising
+                # notify cannot lose the result / warn month.
+                await self._save()
                 await self._notify(
                     "Battery round-trip efficiency differs from the setting",
                     f"Measured {rte:.2f} over the last {days:.0f} days "
@@ -294,7 +297,8 @@ class RteMeasurer:
                     "Consider updating Battery Round-Trip Efficiency.",
                     "low",
                 )
-            await self._save()
+            else:
+                await self._save()
         except Exception:  # noqa: BLE001
             _LOGGER.warning("RTE measure failed", exc_info=True)
         return self._battery._rte_measured

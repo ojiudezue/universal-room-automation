@@ -9,14 +9,15 @@ PLANNING_ec_energy_strategy_revision.md REV 3 "Peak-guard acceptance" and
     (AUDIT_ec_export_stop_economics.md): with the export credit cut to 75 %
     of the import energy rate on BOTH arms, the revised summer still costs no
     more than the current strategy (the as-built per-tick guard fails this).
-  * test_summer_peak_ends_at_reserve_bounded — R-3 evening reserve: at the
-    default margin, at most 25 % of summer peak days end the peak (20:00)
-    at reserve (SOC <= reserve + 2).
+  * test_summer_evening_reserve_rubric — REV 6 (operator 2026-12-02) at
+    the default margin 2.0: mean SOC at 20:00 >= 30 %; evenings ending
+    <= 12 % at 20:00 on <= 1 of 7 days (fixture form of <= 10 %); worst-day
+    peak import <= 3 kWh.
   * test_summer_peak_import_reported — peak-hour grid import is REPORTED
     (record_property), not gated: the old 1.18 kWh/week allowance was a
-    false anchor (audit Part 3). Margin default (1.6 vs 1.8) is the
-    operator's dollars-vs-evening-reserve dial: one line,
-    `PEAK_EXPORT_NEED_MARGIN` in energy_const.py; these tests read it.
+    false anchor (audit Part 3). Margin default 2.0 (operator 2026-12-02):
+    one line, `PEAK_EXPORT_NEED_MARGIN` in energy_const.py; these tests read
+    it.
   * test_summer_export_actually_happens — discriminating: R3b exports and
     saves money on the summer week (a neutered R3b passes the first two).
 
@@ -84,7 +85,12 @@ _DT_H = 0.25
 _TERMINAL_VALUE = 0.0435 + 0.0425
 _CREDIT_CUT = 0.75            # R-2 stress: export credit / import rate
 _AT_RESERVE_SLACK_PCT = 2     # "ended the peak at reserve" = SOC <= reserve + 2
-_MAX_RESERVE_DAY_FRACTION = 0.25
+# REV 6 rubric (operator 2026-12-02). Full-summer bound: <= 10 % of peak days
+# end at reserve. The committed fixture is ONE 7-day week, where 10 % (0.7
+# days) cannot be expressed: the honest fixture translation is <= 1 of 7.
+_MAX_RESERVE_DAYS_OF_7 = 1
+_MIN_MEAN_SOC_AT_20 = 30.0
+_MAX_WORST_DAY_PEAK_IMPORT_KWH = 3.0
 
 
 @pytest.fixture(autouse=True)
@@ -169,8 +175,8 @@ def _run(days, revised: bool, clock, credit: float = 1.0):
     exported = 0.0
     last_period = None
     fc_day = None
-    peak_days = 0
-    reserve_days = 0
+    soc_at_20 = []
+    day_peak_import: dict = {}
     t = start
     while t < end:
         clock["now"] = t
@@ -256,16 +262,20 @@ def _run(days, revised: bool, clock, credit: float = 1.0):
         if (t.hour == 20 and t.minute == 0
                 and tou.get_season(t) == "summer"
                 and tou.get_current_period(t - timedelta(minutes=15)) == "peak"):
-            peak_days += 1
-            if e / _CAP_KWH * 100.0 <= 10 + _AT_RESERVE_SLACK_PCT:
-                reserve_days += 1
+            soc_at_20.append(e / _CAP_KWH * 100.0)
         rate = tou.get_current_rate(t)
         cost += imp * (rate + _DELIVERY) - exp * rate * credit
         if period == "peak":
             peak_import += imp
+            day_peak_import[t.date()] = day_peak_import.get(t.date(), 0.0) + imp
         t += timedelta(minutes=15)
     cost -= e * _ETA_D * _TERMINAL_VALUE
-    return cost, peak_import, exported, (reserve_days, peak_days)
+    return cost, peak_import, exported, {
+        "soc_at_20": soc_at_20,
+        "reserve_days": sum(
+            1 for x in soc_at_20 if x <= 10 + _AT_RESERVE_SLACK_PCT),
+        "worst_day_peak_import": max(day_peak_import.values(), default=0.0),
+    }
 
 
 _DATA = json.loads(_FIX.read_text())
@@ -294,18 +304,30 @@ def test_summer_cost_not_worse_at_75pct_credit(_clock):
     assert rev_cost <= cur_cost + 0.01, (cur_cost, rev_cost)
 
 
+def test_summer_evening_reserve_rubric(_clock):
+    """REV 6 rubric at the default margin (2.0) on the 7 summer peak days
+    (mean SOC >= 30 % is its own test below): evenings ending <= 12 % at 20:00 <= 1 of 7
+    (the fixture translation of <= 10 %), worst-day peak import <= 3 kWh."""
+    _, _, _, st = _run(_DATA["summer"], revised=True, clock=_clock)
+    socs = st["soc_at_20"]
+    assert len(socs) == 7, socs
+    mean = sum(socs) / len(socs)
+    print(f"summer 20:00 SOC mean {mean:.1f} reserve-days {st['reserve_days']}"
+          f" worst-day import {st['worst_day_peak_import']:.2f}")
+    assert st["reserve_days"] <= _MAX_RESERVE_DAYS_OF_7, socs
+    assert st["worst_day_peak_import"] <= _MAX_WORST_DAY_PEAK_IMPORT_KWH, st
+
+
 @pytest.mark.xfail(strict=True, reason=(
-    "OPERATOR DECISION (2026-12-02): on the committed summer WEEK the peak "
-    "ends at reserve (SOC<=12 at 20:00) on 4/7 days at margin 1.6, 2/7 at "
-    "1.8, 1/7 at 2.0 (current strategy 0/7); the 25 % bound (<=1.75 days) "
-    "fails at both candidate defaults. The audit's full-summer figure is "
-    "21/108 = 19 % at 1.6. Bound, fixture or margin to be decided; strict "
-    "so it turns RED when it starts passing."
+    "OPERATOR DECISION (2026-12-02): on the committed 7-day summer week the "
+    "mean SOC at 20:00 at margin 2.0 is 26.0 % (< 30 %); the audit's "
+    "full-summer figure at 2.0 is 34.9 %. Bound vs fixture week to be "
+    "decided; strict so it turns RED when it starts passing."
 ))
-def test_summer_peak_ends_at_reserve_bounded(_clock):
-    _, _, _, (at_res, days) = _run(_DATA["summer"], revised=True, clock=_clock)
-    assert days == 7, days
-    assert at_res <= _MAX_RESERVE_DAY_FRACTION * days, (at_res, days)
+def test_summer_mean_soc_at_20_at_least_30(_clock):
+    _, _, _, st = _run(_DATA["summer"], revised=True, clock=_clock)
+    socs = st["soc_at_20"]
+    assert sum(socs) / len(socs) >= _MIN_MEAN_SOC_AT_20, socs
 
 
 def test_summer_export_actually_happens(_clock):

@@ -207,6 +207,7 @@ def _make(imp=IMP, exp=EXP, db=None, cycle_day=23, query=None, recorder=True):
     s._utility_stats_refreshed_at = None
     s._enabled = True
     s._cycle_in_flight = False
+    _bind(s, "_disarm_dtg_bounded")   # EC B2 fix-up: teardown DTG disarm
     s._tou_boundary_unsub = object()  # suppress re-arm in finally
     # EC-SHUTDOWN-SAVE-AFTER-WRITER-CLOSED-1: teardown reads these.
     s._stop_save_unsub = None

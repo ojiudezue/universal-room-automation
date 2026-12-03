@@ -1741,6 +1741,7 @@ class EnergyCoordinator(BaseCoordinator):
             ("load_shedding_level", self._restore_load_shedding_level),
             ("solar_follow_state", self._restore_solar_follow_state),
             ("bill_forecast_ledger", self._restore_bill_forecast_ledger),
+            ("dtg_armed_day", self._restore_dtg_armed_day),
         ]
 
     # EC-DB-RESTORE-TIMEOUT-1: steps that are safe to re-run after HA has
@@ -4697,7 +4698,13 @@ class EnergyCoordinator(BaseCoordinator):
         # EC build 2 (§11b): battery-to-grid kWh (R3b DTG) earn the EXPORT
         # rate of the moment against the same inventory basis / RTE, booked
         # as their own discharge row (basis_source "<source>:export").
-        if above_bottom_rate(self._tou, season, period) and exported_kwh > 0:
+        # Fix-up B-MED-4: only when THIS tick's DTG desire was ON (a skewed
+        # sensor read with export off books nothing), positive rows only.
+        _cap = getattr(self, "_dtg_tick_capture", None) or (False,)
+        if (
+            above_bottom_rate(self._tou, season, period) and exported_kwh > 0
+            and bool(_cap[0])
+        ):
             if ARBITRAGE_COST_BASIS_MODE == "inventory":
                 x_basis = inv.avg_basis(ARBITRAGE_INVENTORY_MIN_KWH)
                 x_source = "inventory"
@@ -4709,7 +4716,7 @@ class EnergyCoordinator(BaseCoordinator):
             x_sav = discharge_savings_usd(
                 exported_kwh, x_rate, x_basis, self._ARBITRAGE_RTE,
             )
-            if x_sav != 0:
+            if x_sav > 0:
                 export_row = {
                     "kwh_discharged": exported_kwh,
                     "off_peak_rate": x_basis,
@@ -12286,6 +12293,7 @@ class EnergyCoordinator(BaseCoordinator):
                     await asyncio.sleep(0.05)
         except TimeoutError:
             _LOGGER.debug("EC stop: decision cycle still in flight; persisting")
+        await self._disarm_dtg_bounded()
         try:
             async with asyncio.timeout(EC_STOP_SAVE_TIMEOUT_S):
                 await self._async_persist_state()
@@ -12379,12 +12387,7 @@ class EnergyCoordinator(BaseCoordinator):
         except Exception:  # noqa: BLE001
             _LOGGER.debug("RTE measurer cancel failed", exc_info=True)
         # R3b (F7 every-off-path): unload / EC disable → best-effort DTG OFF.
-        try:
-            _dtg = getattr(self, "_dtg", None)
-            if _dtg is not None:
-                await _dtg.async_disarm()
-        except Exception:  # noqa: BLE001
-            _LOGGER.warning("DTG disarm at teardown failed", exc_info=True)
+        await self._disarm_dtg_bounded()
         # Persist unless the Stage-1 stop job already did (no double-write).
         if not self._stop_persist_done:
             self._stop_persist_done = True
@@ -12803,7 +12806,8 @@ class EnergyCoordinator(BaseCoordinator):
         )
 
     def set_export_need_margin(self, value) -> None:
-        """R3b peak-guard margin (options, Advanced); junk/None → 1.35."""
+        """R3b peak-guard margin (options, Advanced); junk/None → the
+        PEAK_EXPORT_NEED_MARGIN default."""
         from .energy_const import (
             MAX_ENERGY_EXPORT_NEED_MARGIN, MIN_ENERGY_EXPORT_NEED_MARGIN,
             PEAK_EXPORT_NEED_MARGIN,
@@ -12843,11 +12847,24 @@ class EnergyCoordinator(BaseCoordinator):
             return
         now = dt_util.now()
         capture = getattr(self, "_dtg_tick_capture", None) or (False, None, "none")
+        # Fix-up D-HIGH-2 / B-MED-1: a stopping / torn-down EC never arms.
+        if (
+            getattr(self, "_ec_stopping", False) is True
+            or getattr(dtg, "closed", False) is True
+        ):
+            capture = (False, None, "stopping")
+        # Fix-up B-LOW-3: the same now / now + DTG_ARM_AHEAD_S probe as
+        # BatteryStrategy.dtg_desired, for both the ON gate and the trip-wire.
+        from .energy_const import DTG_ARM_AHEAD_S
+        from datetime import timedelta as _td
+        in_peak = False
         try:
-            in_peak = (
-                self._tou.get_season(now) == "summer"
-                and self._tou.get_current_period(now) == "peak"
-            )
+            for _t in (now, now + _td(seconds=max(0, int(DTG_ARM_AHEAD_S)))):
+                if (
+                    self._tou.get_season(_t) == "summer"
+                    and self._tou.get_current_period(_t) == "peak"
+                ):
+                    in_peak = True
         except Exception:  # noqa: BLE001
             in_peak = False
         if dtg.configured:
@@ -12855,21 +12872,75 @@ class EnergyCoordinator(BaseCoordinator):
                 now, capture,
                 observation_mode=bool(getattr(self, "_observation_mode", False)),
                 in_summer_peak=in_peak,
+                feature_enabled=bool(
+                    getattr(battery, "_peak_export_enabled", False)),
             )
+            await self._save_dtg_armed_day(dtg)
         battery._dtg_configured = dtg.configured  # noqa: SLF001
         battery._dtg_leg_healthy = dtg.healthy(now.date())  # noqa: SLF001
         self._export_load_shed_tripwire(now, capture)
 
+    async def _save_dtg_armed_day(self, dtg) -> None:
+        """Persist the "armed by URA" day on change only (one write/day)."""
+        day = getattr(dtg, "armed_day", None)
+        if day is None or day == getattr(self, "_dtg_armed_day_saved", None):
+            return
+        db = self.hass.data.get(_DOMAIN, {}).get("database")
+        if db is None:
+            return
+        from .energy_const import DTG_ARMED_DAY_STATE_KEY
+        try:
+            await db.save_energy_state(DTG_ARMED_DAY_STATE_KEY, day.isoformat())
+            self._dtg_armed_day_saved = day
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("DTG armed-day save failed", exc_info=True)
+
+    async def _restore_dtg_armed_day(self) -> None:
+        """Boot: restore the "armed by URA" day into the reconciler."""
+        dtg = getattr(self, "_dtg", None)
+        db = self.hass.data.get(_DOMAIN, {}).get("database")
+        if dtg is None or db is None:
+            return
+        from datetime import date as _date
+        from .energy_const import DTG_ARMED_DAY_STATE_KEY
+        try:
+            raw = await db.restore_energy_state(DTG_ARMED_DAY_STATE_KEY)
+            if raw:
+                dtg.armed_day = _date.fromisoformat(str(raw).strip())
+                self._dtg_armed_day_saved = dtg.armed_day
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("DTG armed-day restore failed", exc_info=True)
+
+    async def _disarm_dtg_bounded(self) -> None:
+        """Fix-up B-MED-2: HA stop is an off path. Bounded; never raises."""
+        dtg = getattr(self, "_dtg", None)
+        if dtg is None:
+            return
+        from homeassistant.util import dt as dt_util
+        from .energy_const import DTG_STOP_DISARM_TIMEOUT_S
+        battery = getattr(self, "_battery", None)
+        try:
+            async with asyncio.timeout(DTG_STOP_DISARM_TIMEOUT_S):
+                await dtg.async_disarm(
+                    dt_util.now(),
+                    feature_enabled=bool(
+                        getattr(battery, "_peak_export_enabled", False)),
+                )
+        except TimeoutError:
+            _LOGGER.warning("DTG disarm at stop timed out")
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("DTG disarm at stop failed", exc_info=True)
+
     def _export_load_shed_tripwire(self, now, capture) -> None:
         """Plan F4 trip-wire: a load-shed ACTIVATION (rising edge) on a day
-        the DTG export ran is counted; one low NM per ISO week with > 0
+        the DTG export ran is counted; one low NM per rolling 7 days with > 0
         (then raise the export floor, rung-1 PEAK_EXPORT_FLOOR_PCT). RAM-only:
         a restart restarts the week's count. Inert while export never runs
         (Summer Peak Export OFF / outside summer). Never raises."""
         try:
             st = self.__dict__.setdefault("_export_shed", {
                 "export_days": set(), "events": [], "prev_active": False,
-                "notified_weeks": set(),
+                "last_notified": None,
             })
             today = now.date()
             if capture and capture[0]:
@@ -12878,11 +12949,12 @@ class EnergyCoordinator(BaseCoordinator):
             if active and not st["prev_active"] and today in st["export_days"]:
                 st["events"].append(today)
             st["prev_active"] = active
-            week = today.isocalendar()[:2]
             st["events"] = [d for d in st["events"] if (today - d).days < 7]
             st["export_days"] = {d for d in st["export_days"] if (today - d).days < 7}
-            if st["events"] and week not in st["notified_weeks"]:
-                st["notified_weeks"].add(week)
+            # Fix-up B-LOW-2: dedup over a rolling 7 days, not the ISO week.
+            last = st.get("last_notified")
+            if st["events"] and (last is None or (today - last).days >= 7):
+                st["last_notified"] = today
                 self.hass.async_create_task(self._send_nm_alert(
                     title="Load shedding on battery export days",
                     message=(

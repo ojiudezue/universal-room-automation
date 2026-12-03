@@ -26,7 +26,9 @@ the entity registry; no entity id is built or guessed here.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+import math
 from datetime import date, datetime
 from typing import Any, Awaitable, Callable
 
@@ -57,8 +59,14 @@ class DtgReconciler:
         self._notify = notify
         self._mismatch_ticks = 0
         self._unhealthy_day: date | None = None
-        self._last_observed_match = False
         self._last_limit_written: int | None = None
+        # Fix-up (B-LOW-1, A-MED-2, B-MED-2): the local day URA itself
+        # last wrote the switch ON (persisted by the coordinator).
+        self.armed_day: date | None = None
+        # Fix-up (D-HIGH-2 / B-MED-1): set BEFORE the teardown disarm; a
+        # closed reconciler never writes ON again.
+        self.closed = False
+        self._in_flight = False
         self._days_armed_for: date | None = None
         self._outside_alert_day: date | None = None
         self._unhealthy_alert_day: date | None = None
@@ -85,11 +93,26 @@ class DtgReconciler:
         return self._eid(_k.CONF_ENERGY_DTG_SWITCH_ENTITY) is not None
 
     def healthy(self, today: date) -> bool:
+        """The leg is NOT FAILING (fix-up A-CRIT-1): configured, not latched
+        unhealthy today, and fewer than DTG_MISMATCH_TICKS_UNHEALTHY
+        consecutive unconfirmed writes. A tick that just wrote is not a
+        failure (the old "last tick matched" rule fed back into the plan and
+        flapped the switch every ~3 ticks)."""
         return (
             self.configured
             and self._unhealthy_day != today
-            and self._last_observed_match
+            and self._mismatch_ticks < _k.DTG_MISMATCH_TICKS_UNHEALTHY
         )
+
+    def _count_failure(self, today: date) -> bool:
+        """One more unconfirmed tick; True when this tick latches unhealthy."""
+        self._mismatch_ticks += 1
+        if self._mismatch_ticks >= _k.DTG_MISMATCH_TICKS_UNHEALTHY:
+            self._unhealthy_day = today
+            if self._unhealthy_alert_day != today:
+                self._unhealthy_alert_day = today
+                return True
+        return False
 
     def _observe(self, eid: str) -> bool | None:
         st = self.hass.states.get(eid)
@@ -130,51 +153,84 @@ class DtgReconciler:
             step = float(_k.DTG_LIMIT_STEP_PCT_FALLBACK)
         return step
 
-    async def _prepare_arm(self, now: datetime, stop_level: int) -> None:
+    def _live_limit(self, eid: str) -> float | None:
+        """The limit entity's live value (fix-up D-MED-4), or None."""
+        st = self.hass.states.get(eid)
+        try:
+            return float(st.state) if st is not None else None
+        except (TypeError, ValueError):
+            return None
+
+    async def _prepare_arm(self, now: datetime, stop_level: int) -> bool:
         """Limit before arm (F7 R2-H1) + today-only weekday arming (R2-H3a).
-        REV 5: the stop is rounded UP to the limit's step (never below)."""
-        import math
+        REV 5: the stop is rounded UP to the limit's step (never below).
+        Returns True only when every required write succeeded (fix-up
+        D-MED-3): the caller writes ON only then; a failure is retried next
+        tick and `_last_limit_written` is not recorded.
+
+        Limit rewrite rule (fix-ups D-MED-2/D-MED-4/D-LOW-1): written when the
+        LIVE limit reads unknown or below the stop, or the stop moved by >=
+        DTG_LIMIT_REWRITE_DEADBAND_PCT from the last write. The deadband only
+        suppresses a rewrite when the live limit is already at/above the
+        stop, so a limit below the stop is never accepted."""
         edited = False
+        ok = True
         limit = self._eid(_k.CONF_ENERGY_DTG_LIMIT_ENTITY)
         if limit is not None:
             step = self._limit_step(limit)
             stop_level = int(math.ceil(float(stop_level) / step) * step)
-        if limit is not None and (
-            self._last_limit_written is None
-            or abs(int(stop_level) - self._last_limit_written)
-            >= _k.DTG_LIMIT_REWRITE_DEADBAND_PCT
-        ):
-            sel = self._eid(_k.CONF_ENERGY_DTG_SCHEDULE_TYPE_ENTITY)
-            if sel is not None:
-                await self._call("select", "select_option", {
-                    "entity_id": sel, "option": _k.DTG_SCHEDULE_TYPE_OPTION,
-                })
-            if await self._call("number", "set_value", {
-                "entity_id": limit, "value": int(stop_level),
-            }):
-                self._last_limit_written = int(stop_level)
-                edited = True
+            live = self._live_limit(limit)
+            if (
+                live is None or live < stop_level
+                or self._last_limit_written is None
+                or abs(int(stop_level) - self._last_limit_written)
+                >= _k.DTG_LIMIT_REWRITE_DEADBAND_PCT
+            ):
+                self._last_limit_written = None
+                sel = self._eid(_k.CONF_ENERGY_DTG_SCHEDULE_TYPE_ENTITY)
+                if sel is not None:
+                    ok = await self._call("select", "select_option", {
+                        "entity_id": sel, "option": _k.DTG_SCHEDULE_TYPE_OPTION,
+                    }) and ok
+                if ok and await self._call("number", "set_value", {
+                    "entity_id": limit, "value": int(stop_level),
+                }):
+                    edited = True
+                    pending_limit = int(stop_level)
+                else:
+                    ok = False
+                    pending_limit = None
+            else:
+                pending_limit = None
+        else:
+            pending_limit = None
         today = now.date()
-        if self._days_armed_for != today:
+        if ok and self._days_armed_for != today:
             wd = now.weekday()
-            ok = True
+            days_ok = True
             for i, key in enumerate(_k.CONF_ENERGY_DTG_DAY_SWITCH_ENTITIES):
                 eid = self._eid(key)
                 if eid is None:
                     continue
                 want = i == wd
                 if self._observe(eid) is not want:
-                    ok = await self._call(
+                    days_ok = await self._call(
                         "switch", "turn_on" if want else "turn_off",
                         {"entity_id": eid},
-                    ) and ok
+                    ) and days_ok
                     edited = True
-            if ok:
+            if days_ok:
                 self._days_armed_for = today
-        if edited and _k.DTG_PRESS_SAVE_AFTER_EDIT:
+            ok = ok and days_ok
+        if ok and edited and _k.DTG_PRESS_SAVE_AFTER_EDIT:
             save = self._eid(_k.CONF_ENERGY_DTG_SAVE_ENTITY)
             if save is not None:
-                await self._call("button", "press", {"entity_id": save})
+                if not await self._call("button", "press", {"entity_id": save}):
+                    ok = False
+                    self._days_armed_for = None
+        if ok and pending_limit is not None:
+            self._last_limit_written = pending_limit
+        return ok
 
     async def reconcile(
         self,
@@ -183,76 +239,143 @@ class DtgReconciler:
         *,
         observation_mode: bool,
         in_summer_peak: bool,
+        feature_enabled: bool = True,
     ) -> dict[str, Any]:
-        """One level-triggered reconcile. Never raises."""
+        """One level-triggered reconcile. Never raises; bounded by
+        DTG_RECONCILE_TIMEOUT_S (fix-up B-MED-3: a hung cloud call never
+        blocks the EC tick; a timeout counts as an unconfirmed tick)."""
+        self._in_flight = True
         try:
-            return await self._reconcile(
-                now, desired, observation_mode=observation_mode,
-                in_summer_peak=in_summer_peak,
-            )
+            async with asyncio.timeout(_k.DTG_RECONCILE_TIMEOUT_S):
+                return await self._reconcile(
+                    now, desired, observation_mode=observation_mode,
+                    in_summer_peak=in_summer_peak,
+                    feature_enabled=feature_enabled,
+                )
+        except TimeoutError:
+            _LOGGER.warning("DTG reconcile timed out after %ss",
+                            _k.DTG_RECONCILE_TIMEOUT_S)
+            if self._count_failure(now.date()):
+                await self._alert_unhealthy(False)
+            self.last_outcome = {"action": "timeout"}
+            return self.last_outcome
         except Exception:  # noqa: BLE001
             _LOGGER.warning("DTG reconcile failed", exc_info=True)
-            self._last_observed_match = False
+            self._count_failure(now.date())
             self.last_outcome = {"action": "error"}
             return self.last_outcome
+        finally:
+            self._in_flight = False
+
+    async def _alert_unhealthy(self, want_on: bool) -> None:
+        await self._safe_notify(
+            "Battery export schedule not responding",
+            f"The Discharge-To-Grid switch did not reach "
+            f"{'ON' if want_on else 'OFF'} after "
+            f"{self._mismatch_ticks} attempts. Peak export is off "
+            "for the rest of today; OFF is retried every cycle.",
+            "high" if not want_on else "low",
+        )
 
     async def _reconcile(
         self, now, desired, *, observation_mode, in_summer_peak,
+        feature_enabled=True,
     ) -> dict[str, Any]:
         sw = self._eid(_k.CONF_ENERGY_DTG_SWITCH_ENTITY)
         if sw is None:
-            self._last_observed_match = False
             self.last_outcome = {"action": "unconfigured"}
             return self.last_outcome
-        want_on = bool(desired[0]) and not observation_mode
+        today = now.date()
+        # Fix-up B-LOW-1: with Summer Peak Export OFF the schedule is the
+        # operator's (Enphase app) unless URA armed it today: hands off.
+        if not feature_enabled and self.armed_day != today:
+            self._mismatch_ticks = 0
+            self.last_outcome = {"action": "hands_off"}
+            return self.last_outcome
+        # Fix-up D-MED-1 / D-HIGH-2: ON needs the tick's desire AND a summer
+        # peak (evaluated now, with the arm-ahead probe) AND live mode AND
+        # an open reconciler.
+        want_on = (
+            bool(desired[0]) and bool(in_summer_peak)
+            and not observation_mode and not self.closed
+        )
         stop = desired[1]
         observed = self._observe(sw)
-        today = now.date()
-        # Trip-wire: the LIVE switch ON outside a summer peak hour.
-        if observed is True and not in_summer_peak and self._outside_alert_day != today:
+        # Trip-wire: the LIVE switch ON outside a summer peak hour. Fix-up
+        # A-MED-2: when URA armed it today, the first post-window OFF is
+        # expected; alert only if that OFF write fails (below).
+        expected_off = self.armed_day == today
+        if (
+            observed is True and not in_summer_peak and not expected_off
+            and self._outside_alert_day != today
+        ):
             self._outside_alert_day = today
-            await self._safe_notify(
-                "Battery export schedule armed outside peak",
-                "The Enphase Discharge-To-Grid schedule switch reads ON "
-                "outside a summer 16:00-20:00 peak hour. URA is turning it "
-                "off.",
-                "high",
-            )
+            await self._alert_outside()
         if want_on and stop is not None:
-            await self._prepare_arm(now, int(stop))
+            if not await self._prepare_arm(now, int(stop)):
+                # D-MED-3: never arm on an unconfirmed limit/schedule edit.
+                # Already ON with a limit below the stop: stand down.
+                if observed is True:
+                    await self._call("switch", "turn_off", {"entity_id": sw})
+                latched = self._count_failure(today)
+                if latched:
+                    await self._alert_unhealthy(True)
+                self.last_outcome = {"action": "arm_prep_failed",
+                                     "observed": observed}
+                return self.last_outcome
         if observed is want_on:
             self._mismatch_ticks = 0
-            self._last_observed_match = True
             self.last_outcome = {"action": "none", "state": observed}
             return self.last_outcome
-        self._last_observed_match = False
-        self._mismatch_ticks += 1
         ok = await self._call(
             "switch", "turn_on" if want_on else "turn_off", {"entity_id": sw},
         )
-        if self._mismatch_ticks >= _k.DTG_MISMATCH_TICKS_UNHEALTHY:
-            self._unhealthy_day = today
-            if self._unhealthy_alert_day != today:
-                self._unhealthy_alert_day = today
-                await self._safe_notify(
-                    "Battery export schedule not responding",
-                    f"The Discharge-To-Grid switch did not reach "
-                    f"{'ON' if want_on else 'OFF'} after "
-                    f"{self._mismatch_ticks} attempts. Peak export is off "
-                    "for the rest of today; OFF is retried every cycle.",
-                    "high" if not want_on else "low",
-                )
+        if want_on and ok:
+            if self.closed:
+                # D-HIGH-2: torn down while the ON write was in flight.
+                await self._call("switch", "turn_off", {"entity_id": sw})
+            else:
+                self.armed_day = today
+        if (
+            not want_on and not ok and observed is True and not in_summer_peak
+            and expected_off and self._outside_alert_day != today
+        ):
+            self._outside_alert_day = today
+            await self._alert_outside()
+        if self._count_failure(today):
+            await self._alert_unhealthy(want_on)
         self.last_outcome = {
             "action": "turn_on" if want_on else "turn_off",
             "ok": ok, "observed": observed, "reason": desired[2],
         }
         return self.last_outcome
 
-    async def async_disarm(self) -> None:
-        """Best-effort OFF on unload / EC teardown (F7 every-off-path)."""
+    async def _alert_outside(self) -> None:
+        await self._safe_notify(
+            "Battery export schedule armed outside peak",
+            "The Enphase Discharge-To-Grid schedule switch reads ON "
+            "outside a summer 16:00-20:00 peak hour. URA is turning it "
+            "off.",
+            "high",
+        )
+
+    async def async_disarm(
+        self, now: datetime | None = None, *, feature_enabled: bool = True,
+    ) -> None:
+        """Best-effort OFF on unload / EC teardown / HA stop (F7 every-off-
+        path). Sets `closed` FIRST (fix-up D-HIGH-2): no later reconcile can
+        write ON, and an ON write already in flight is undone by its own
+        reconcile. Writes OFF when a reconcile is in flight, when URA armed
+        it today, or when the feature is ON and the switch is not read OFF
+        (B-LOW-1: an operator's own arming with the feature OFF is left)."""
+        self.closed = True
         sw = self._eid(_k.CONF_ENERGY_DTG_SWITCH_ENTITY)
         if sw is None:
             return
-        if self._observe(sw) is False:
+        today = now.date() if now is not None else None
+        ours = today is not None and self.armed_day == today
+        if not (self._in_flight or ours or (
+            feature_enabled and self._observe(sw) is not False
+        )):
             return
         await self._call("switch", "turn_off", {"entity_id": sw})

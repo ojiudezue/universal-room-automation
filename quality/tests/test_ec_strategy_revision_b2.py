@@ -307,57 +307,73 @@ def test_recheck_passes_when_export_planned():
 
 
 def test_dtg_desired_on_in_peak():
-    """REV 5 sum form, margin 1.8. 17:00: hours 17,18,19 (frac 1 each),
-    forecast 2.0 each → 6.0 kWh. need% = ceil(6.0 x 1.8 / 36.878 x 100) =
-    ceil(29.29) = 30. stop = max(floor 20, reserve 10 + 30) = 40. SOC 80 >
-    41 → ON."""
+    """REV 6 sum form, margin 2.0. 17:00: hours 17,18,19 (frac 1 each),
+    forecast 2.0 each → 6.0 kWh. need% = ceil(6.0 x 2.0 / 36.878 x 100) =
+    ceil(32.54) = 33. stop = max(floor 20, reserve 10 + 33) = 43. SOC 80 >
+    44 → ON."""
     strat, _ = _summer()
     strat.determine_mode("peak", "summer", now=_JUL15_1700)
-    assert strat._tick_dtg_desired == (True, 40, "export")
+    assert strat._tick_dtg_desired == (True, 43, "export")
     st = strat.get_status()
-    assert (st["dtg_desired"], st["dtg_stop_level"]) == (True, 40)
+    assert (st["dtg_desired"], st["dtg_stop_level"]) == (True, 43)
 
 
 def test_stop_fixed_for_the_day_and_no_rearm():
-    """REV 5: the stop computed at 17:00 (40) is HELD: a later tick with a
-    much larger forecast (5 kWh/h → would be 10 + ceil(10 x 1.8 / 36.878 x
-    100) = 10 + 49 = 59) still uses 40. Reaching the stop ends the day: a
-    later SOC 60 does not re-arm. The next day recomputes."""
+    """The stop computed at 17:00 (43) is HELD: a later tick with a much
+    larger forecast (5 kWh/h → would be 10 + ceil(10 x 2.0 / 36.878 x 100)
+    = 10 + 55 = 65) still uses 43. Reaching the stop ends the day: a later
+    SOC 60 does not re-arm. The next day recomputes."""
     strat, _ = _summer()
-    assert strat.dtg_desired(_JUL15_1700, True, 80.0) == (True, 40, "export")
+    assert strat.dtg_desired(_JUL15_1700, True, 80.0) == (True, 43, "export")
     t18 = datetime(2026, 7, 15, 18, 0)
     strat.set_peak_export_forecast(_DAY, {16: 5.0, 17: 5.0, 18: 5.0, 19: 5.0}, 14, t18)
-    assert strat.dtg_desired(t18, True, 70.0) == (True, 40, "export")
-    assert strat.dtg_desired(t18, True, 41.0) == (False, 40, "at_stop_level")
+    assert strat.dtg_desired(t18, True, 70.0) == (True, 43, "export")
+    assert strat.dtg_desired(t18, True, 44.0) == (False, 43, "at_stop_level")
     t1830 = datetime(2026, 7, 15, 18, 30)
-    assert strat.dtg_desired(t1830, True, 60.0) == (False, 40, "stop_reached_today")
+    assert strat.dtg_desired(t1830, True, 60.0) == (False, 43, "stop_reached_today")
     t16 = datetime(2026, 7, 16, 17, 0)
     strat.set_peak_export_forecast(date(2026, 7, 16), dict(_HOURLY), 14, t16)
-    assert strat.dtg_desired(t16, True, 80.0) == (True, 40, "export")
+    assert strat.dtg_desired(t16, True, 80.0) == (True, 43, "export")
+
+
+@pytest.mark.parametrize("attr,value,expect", [
+    ("_peak_export_floor", 55, 55),     # export floor raised mid-window
+    ("_tick_reserve_floor", 50, 50),    # inclement floor raised mid-window
+    ("reserve_soc", 47, 47),            # reserve raised mid-window
+    ("_peak_export_floor", 30, 43),     # below the held stop: held wins
+])
+def test_held_stop_respects_floors_raised_in_window(attr, value, expect):
+    """Fix-up D-MED-2: held 43 at 17:00; a floor raised at 18:00 raises the
+    effective stop to that floor (never below the held 43)."""
+    strat, _ = _summer()
+    assert strat.dtg_desired(_JUL15_1700, True, 80.0) == (True, 43, "export")
+    setattr(strat, attr, value)
+    t18 = datetime(2026, 7, 15, 18, 0)
+    assert strat.dtg_desired(t18, True, 80.0) == (True, expect, "export")
 
 
 def test_stop_recomputed_from_remaining_window_after_restart():
     """A fresh strategy (restart) at 18:30: 18 counts 0.5 → 1.0 + 2.0 =
-    3.0 kWh → ceil(3.0 x 1.8 / 36.878 x 100) = ceil(14.64) = 15 → stop
-    max(20, 10 + 15) = 25 (no persistence)."""
+    3.0 kWh → ceil(3.0 x 2.0 / 36.878 x 100) = ceil(16.27) = 17 → stop
+    max(20, 10 + 17) = 27 (no persistence)."""
     strat, _ = _summer()
     t = datetime(2026, 7, 15, 18, 30)
-    assert strat.dtg_desired(t, True, 80.0) == (True, 25, "export")
+    assert strat.dtg_desired(t, True, 80.0) == (True, 27, "export")
 
 
 def test_stop_level_current_hour_prorated():
-    """17:30: 17 counts 0.5 → 1 + 2 + 2 = 5 kWh → ceil(5 x 1.8 / 36.878 x
-    100) = ceil(24.40) = 25 → stop 10 + 25 = 35 (floor 10)."""
+    """17:30: 17 counts 0.5 → 1 + 2 + 2 = 5 kWh → ceil(5 x 2.0 / 36.878 x
+    100) = ceil(27.12) = 28 → stop 10 + 28 = 38 (floor 10)."""
     strat, _ = _summer()
     strat._peak_export_floor = 10
-    assert strat.export_stop_level(datetime(2026, 7, 15, 17, 30)) == (35, "ok")
+    assert strat.export_stop_level(datetime(2026, 7, 15, 17, 30)) == (38, "ok")
 
 
 @pytest.mark.parametrize("reserve,floor,tick_floor,expect", [
-    (10, 60, None, 60),   # floor extreme wins over reserve + need 40
-    (30, 10, None, 60),   # reserve is NOT usable: 30 + 30
-    (10, 10, 50, 50),     # inclement tick floor wins over 40
-    (10, 10, None, 40),   # reserve + need wins
+    (10, 60, None, 60),   # floor extreme wins over reserve + need 43
+    (30, 10, None, 63),   # reserve is NOT usable: 30 + 33
+    (10, 10, 50, 50),     # inclement tick floor wins over 43
+    (10, 10, None, 43),   # reserve + need wins
 ])
 def test_stop_level_config_extremes(reserve, floor, tick_floor, expect):
     strat, _ = _summer()
@@ -368,7 +384,7 @@ def test_stop_level_config_extremes(reserve, floor, tick_floor, expect):
 
 
 def test_stop_overshoot_allowance(monkeypatch):
-    """Rung-1 DTG_STOP_OVERSHOOT_PCT is added to reserve + need: 2 → 42."""
+    """Rung-1 DTG_STOP_OVERSHOOT_PCT is added to reserve + need: 2 → 45."""
     import importlib
     from custom_components.universal_room_automation.domain_coordinators.energy_battery import (
         BatteryStrategy,
@@ -377,12 +393,12 @@ def test_stop_overshoot_allowance(monkeypatch):
         BatteryStrategy.__module__.rsplit(".", 1)[0] + ".energy_const")
     monkeypatch.setattr(_live_k, "DTG_STOP_OVERSHOOT_PCT", 2)
     strat, _ = _summer()
-    assert strat.export_stop_level(_JUL15_1700) == (42, "ok")
+    assert strat.export_stop_level(_JUL15_1700) == (45, "ok")
 
 
 @pytest.mark.parametrize("soc,expect", [
-    (41.0, (False, 40, "at_stop_level")),   # stop + 1
-    (42.0, (True, 40, "export")),
+    (44.0, (False, 43, "at_stop_level")),   # stop + 1
+    (45.0, (True, 43, "export")),
 ])
 def test_soc_just_above_stop_boundary(soc, expect):
     strat, _ = _summer()
@@ -449,8 +465,8 @@ def test_winter_inert_no_export_state():
 
 
 def test_peak_reserve_raised_when_reserve_governs(monkeypatch):
-    """B0 knob DTG_LIMIT_GOVERNS_STOP False → peak reserve = stop 40
-    (REV 5: 10 + ceil(6.0 x 1.8 / 36.878 x 100) = 10 + 30)."""
+    """B0 knob DTG_LIMIT_GOVERNS_STOP False → peak reserve = stop 43
+    (10 + ceil(6.0 x 2.0 / 36.878 x 100) = 10 + 33)."""
     strat, _ = _summer()
     res = strat.determine_mode("peak", "summer", now=_JUL15_1700)
     assert _reserve(res) in (None, 10)
@@ -466,7 +482,7 @@ def test_peak_reserve_raised_when_reserve_governs(monkeypatch):
     monkeypatch.setattr(ec_k, "DTG_LIMIT_GOVERNS_STOP", False)
     strat2, _ = _summer()
     res2 = strat2.determine_mode("peak", "summer", now=_JUL15_1700)
-    assert _reserve(res2) == 40
+    assert _reserve(res2) == 43
 
 
 # ===========================================================================
@@ -498,6 +514,8 @@ class _RHass:
         eid = data["entity_id"]
         if self.land and domain == "switch":
             self._st[eid].state = "on" if service == "turn_on" else "off"
+        if self.land and domain == "number":
+            self._st[eid].state = str(data["value"])
 
 
 def _rec(hass, cfg=None, notes=None):
@@ -551,7 +569,9 @@ async def test_dtg_limit_written_before_arm_and_weekday_only():
 
 @pytest.mark.asyncio
 async def test_dtg_limit_rewrite_deadband():
-    """Stop moves 22 → 23 (< 2): no rewrite; 22 → 24: rewrite."""
+    """Fix-up D-LOW-1: a limit below the stop is never accepted (22 → 23
+    rewrites); the deadband only suppresses a LOWER stop within 2 points
+    (23 → 22: no write; 23 → 21: rewrite)."""
     hass = _RHass(sw="off")
     r, _ = _rec(hass)
     await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
@@ -559,10 +579,78 @@ async def test_dtg_limit_rewrite_deadband():
     hass.calls.clear()
     await r.reconcile(_JUL15_1700, (True, 23, "e"), observation_mode=False,
                       in_summer_peak=True)
-    assert hass.calls == []
-    await r.reconcile(_JUL15_1700, (True, 24, "e"), observation_mode=False,
+    assert ("number", "set_value", {"entity_id": _LIM, "value": 23}) in hass.calls
+    hass.calls.clear()
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
                       in_summer_peak=True)
-    assert ("number", "set_value", {"entity_id": _LIM, "value": 24}) in hass.calls
+    assert hass.calls == []
+    await r.reconcile(_JUL15_1700, (True, 21, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert ("number", "set_value", {"entity_id": _LIM, "value": 21}) in hass.calls
+
+
+@pytest.mark.asyncio
+async def test_dtg_limit_rewritten_when_live_limit_below_stop():
+    """Fix-up D-MED-4: the in-memory last write says 22, but the LIVE limit
+    reads 15 (changed in the Enphase app) → rewrite 22."""
+    hass = _RHass(sw="off")
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    hass._st[_LIM].state = "15"
+    hass.calls.clear()
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert ("number", "set_value", {"entity_id": _LIM, "value": 22}) in hass.calls
+
+
+class _FailHass(_RHass):
+    def __init__(self, fail, **kw):
+        super().__init__(**kw)
+        self.fail = fail
+
+    async def _call(self, domain, service, data, blocking=False):
+        if (domain, service) == self.fail:
+            self.calls.append((domain, service, dict(data)))
+            raise RuntimeError("cloud")
+        return await super()._call(domain, service, data, blocking)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fail", [
+    ("number", "set_value"), ("select", "select_option"), ("button", "press"),
+])
+async def test_dtg_no_arm_when_limit_or_schedule_write_fails(fail):
+    """Fix-up D-MED-3: no ON write unless select + limit + save succeeded;
+    the limit is not recorded, so the next tick retries it."""
+    hass = _FailHass(fail, sw="off")
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert ("switch", "turn_on", {"entity_id": _SW}) not in hass.calls
+    assert r._last_limit_written is None
+    hass.fail = None
+    hass.calls.clear()
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert ("number", "set_value", {"entity_id": _LIM, "value": 22}) in hass.calls
+    assert hass.calls[-1] == ("switch", "turn_on", {"entity_id": _SW})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("obs,peak,desire,expect_on", [
+    (False, True, True, True),
+    (True, True, True, False),     # observation mode
+    (False, False, True, False),   # outside the summer peak at reconcile time
+    (False, True, False, False),   # tick desire OFF
+])
+async def test_dtg_want_on_conjuncts(obs, peak, desire, expect_on):
+    """Fix-up D-MED-1: ON = desire AND in_summer_peak AND not observation."""
+    hass = _RHass(sw="off")
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (desire, 22, "e"), observation_mode=obs,
+                      in_summer_peak=peak)
+    assert (("switch", "turn_on", {"entity_id": _SW}) in hass.calls) is expect_on
 
 
 @pytest.mark.asyncio
@@ -808,15 +896,14 @@ async def test_forecast_tick_calls_peak_export_producer():
 
 def test_r3b_defaults_and_kill_switch_route():
     """Parsimony ruling: only the enable is an entity; the rest are rung-1
-    constants seeded on the strategy (D-2 floor 20, margin 1.8 provisional
-    REV 5, summer fill 100, wear 0)."""
+    constants seeded on the strategy (D-2 floor 20, margin 2.0 (REV 6), summer fill 100, wear 0)."""
     from custom_components.universal_room_automation.domain_coordinators.energy import (
         EnergyCoordinator,
     )
     fresh, _ = _make()
     assert (fresh._peak_export_enabled, fresh._peak_export_floor,
             fresh._export_need_margin, fresh._summer_buffer_target,
-            fresh._wear_cost_cents) == (False, 20, 1.8, 100, 0.0)
+            fresh._wear_cost_cents) == (False, 20, 2.0, 100, 0.0)
     ec = EnergyCoordinator.__new__(EnergyCoordinator)
     ec._battery = fresh
     ec.peak_export_enabled = True
@@ -865,13 +952,13 @@ def test_export_wear_gate_reads_export_rate(wear, expect):
 
 
 def test_rte_setting_drives_stop_level_and_wear_gate():
-    """RTE 0.75 (sqrt 0.866025): stop = 10 + ceil(6.0 x 1.8 / (0.866025 x
-    40) x 100) = 10 + ceil(31.18) = 42 (vs 40 at 0.85). RTE 0.81 wear
+    """RTE 0.75 (sqrt 0.866025): stop = 10 + ceil(6.0 x 2.0 / (0.866025 x
+    40) x 100) = 10 + ceil(34.64) = 45 (vs 43 at 0.85). RTE 0.81 wear
     spread = 16.1843 - 8.6715/0.81 = 16.1843 - 10.7056 = 5.4787 → wear 5.6
     blocks (at 0.85 it passes, spread 5.98)."""
     strat, _ = _summer()
     strat._rte = 0.75
-    assert strat.export_stop_level(_JUL15_1700) == (42, "ok")
+    assert strat.export_stop_level(_JUL15_1700) == (45, "ok")
     strat._rte = 0.81
     strat._wear_cost_cents = 5.6
     assert strat._export_wear_gate_ok(_JUL15_1700) is False
@@ -1181,13 +1268,16 @@ def test_shortfall_covers_evening_window():
 # ===========================================================================
 
 
-def _merge_env(monkeypatch, old_state, new_state="on", old_exists=True):
+def _merge_env(monkeypatch, old_state, new_state="on", old_exists=True,
+               new_exists=True, hass=None):
     from homeassistant.core import State
     from homeassistant.helpers import entity_registry as er
     from homeassistant.helpers import restore_state as rs
     from custom_components.universal_room_automation import switch as sw
     removed = []
     ids = {sw.R2_MERGED_SWITCH_UNIQUE_ID: "switch.ura_smart_battery_fill"}
+    if not new_exists:
+        ids = {}
     if old_exists:
         ids[sw.R1_PRESERVE_SWITCH_UNIQUE_ID] = "switch.ura_keep_charge"
     reg = SimpleNamespace(
@@ -1204,7 +1294,7 @@ def _merge_env(monkeypatch, old_state, new_state="on", old_exists=True):
     data = SimpleNamespace(last_states=last)
     monkeypatch.setattr(er, "async_get", lambda hass: reg)
     monkeypatch.setattr(rs, "async_get", lambda hass: data)
-    sw.migrate_r1_r2_switch_merge(None)
+    sw.migrate_r1_r2_switch_merge(hass)
     return last, removed
 
 
@@ -1487,10 +1577,14 @@ def test_export_day_sets_grid_cap(cap, planned, expect):
 
 
 @pytest.mark.parametrize("cap,soc,cfg", [
-    (90, 89.0, True),    # below the cap: the grid buy proceeds
-    (90, 90.0, False),   # at the cap: grid stops (solar keeps filling)
+    # Fix-up D-LOW-2: stop one tick of max-rate charge early:
+    # 30.72 kW x 5 min / 60 = 2.56 kWh / 40 kWh = 6.4 % → cap 90 stops at
+    # 83.6, cap 100 at 93.6.
+    (90, 83.0, True),    # below cap - tick: the grid buy proceeds
+    (90, 84.0, False),   # within one tick of the cap: grid stops
     (90, 95.0, False),   # cap=90 extreme: target 100 never buys past 90
-    (100, 95.0, True),
+    (100, 93.0, True),
+    (100, 94.0, False),
 ])
 def test_grid_buy_stops_at_cap_on_export_day(cap, soc, cfg):
     strat, hass = _summer(soc=soc, cap=cap)
@@ -1512,11 +1606,11 @@ def test_grid_cap_inert_off_export_day():
 
 @pytest.mark.parametrize("floor_in,floor_out,m_in,m_out", [
     (30, 30, 1.6, 1.6), (5, 10, 0.5, 1.0), (99, 60, 3.0, 2.0),
-    (None, 20, None, 1.8), ("junk", 20, float("nan"), 1.8),
+    (None, 20, None, 2.0), ("junk", 20, float("nan"), 2.0),
 ])
 def test_export_option_setters_clamp(floor_in, floor_out, m_in, m_out):
     """REV 4 B: export floor 10-60 (default 20), safety margin 1.0-2.0
-    (default 1.8, provisional REV 5), from the Energy options' Advanced section."""
+    (default 2.0, REV 6), from the Energy options' Advanced section."""
     from custom_components.universal_room_automation.domain_coordinators.energy import (
         EnergyCoordinator,
     )
@@ -1555,3 +1649,445 @@ def test_status_attr_audit_cuts():
     for kept in ("peak_buffer_target", "arbitrage_target", "peak_buffer_target_operator",
                  "buffer_need_enabled", "prepeak_preserve_floor"):
         assert kept in st, kept
+
+
+# ===========================================================================
+# Tier-3 review fix-up (A/B/D): DTG reconciler lifecycle + health
+# ===========================================================================
+
+
+def _loop_coord(monkeypatch, strat, dtg, clock):
+    """A REAL EnergyCoordinator decision cycle (`_async_decision_cycle` →
+    finally → REAL `_dtg_reconcile_tick` → REAL DtgReconciler) around the
+    REAL BatteryStrategy. The body stub does exactly the production body's
+    determine_mode + capture (anchored separately in test_ec_outage_ledger
+    `test_cycle_body_captures_dtg_desired`)."""
+    from homeassistant.util import dt as dt_util
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    from custom_components.universal_room_automation.domain_coordinators.energy_tou import (
+        TOURateEngine,
+    )
+    monkeypatch.setattr(dt_util, "now", lambda *a, **k: clock[0], raising=False)
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c.hass = SimpleNamespace(data={})
+    c._enabled = True
+    c._ec_stopping = False
+    c._cycle_in_flight = False
+    c._push_bill_forecast_inputs = lambda: None
+    c._maybe_schedule_utility_refresh = lambda: None
+    c._maybe_schedule_forecast_refresh = lambda: None
+    c._tou_boundary_unsub = object()
+    c._tou = TOURateEngine()
+    c._battery = strat
+    c._dtg = dtg
+    c._observation_mode = False
+
+    async def _body():
+        strat.determine_mode("peak", "summer", now=clock[0])
+        c._dtg_tick_capture = tuple(strat._tick_dtg_desired)
+    c._decision_cycle_body = _body
+    return c
+
+
+@pytest.mark.asyncio
+async def test_dtg_loop_steady_on_until_stop_then_one_off(monkeypatch):
+    """Fix-up A-CRIT-1 / B-HIGH-1 / D-HIGH-1: 5-min ticks from 17:00, SOC
+    falls 3 points a tick from 80 (stop 43; OFF once SOC <= 44, i.e. 80 - 3 x
+    12 = 44 at tick 12). The switch follows the service calls. Expect one ON
+    at tick 0, no switch writes until tick 12, one OFF, then nothing."""
+    from test_ec_strategy_revision_b1 import _SOC
+    strat, mh = _summer()
+    hass = _RHass(sw="off")
+    dtg, _ = _rec(hass)
+    strat._dtg_leg_healthy = dtg.healthy(_DAY)
+    clock = [_JUL15_1700]
+    c = _loop_coord(monkeypatch, strat, dtg, clock)
+    sw_calls = []
+    for i in range(18):
+        clock[0] = _JUL15_1700 + timedelta(minutes=5 * i)
+        mh.set_state(_SOC, str(80.0 - 3 * i))
+        n = len(hass.calls)
+        await c._async_decision_cycle()
+        sw_calls += [(i, x[1]) for x in hass.calls[n:]
+                     if x[0] == "switch" and x[2]["entity_id"] == _SW]
+    assert sw_calls == [(0, "turn_on"), (12, "turn_off")]
+
+
+@pytest.mark.asyncio
+async def test_dtg_healthy_means_not_failing():
+    """Fix-up A-CRIT-1: a tick that just wrote is still healthy; only the
+    N-th consecutive unconfirmed tick makes it unhealthy."""
+    hass = _RHass(sw="off", land=False)
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert r.healthy(_DAY) is True       # 1 unconfirmed
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert r.healthy(_DAY) is True       # 2
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert r.healthy(_DAY) is False      # 3 = DTG_MISMATCH_TICKS_UNHEALTHY
+
+
+@pytest.mark.asyncio
+async def test_dtg_teardown_during_suspended_cycle_never_rearms(monkeypatch):
+    """Fix-up D-HIGH-2 / B-MED-1: a cycle is suspended inside its ON write;
+    teardown disarms meanwhile; when the write lands the reconciler turns it
+    straight back OFF, and the cycle's later ticks never write ON."""
+    import asyncio
+    strat, _ = _summer()
+    gate = asyncio.Event()
+
+    class _SlowHass(_RHass):
+        async def _call(self, domain, service, data, blocking=False):
+            if (domain, service) == ("switch", "turn_on"):
+                await gate.wait()
+            return await super()._call(domain, service, data, blocking)
+    hass = _SlowHass(sw="off")
+    dtg, _ = _rec(hass)
+    clock = [_JUL15_1700]
+    c = _loop_coord(monkeypatch, strat, dtg, clock)
+    task = asyncio.ensure_future(c._async_decision_cycle())
+    for _ in range(20):
+        await asyncio.sleep(0)
+    assert dtg._in_flight is True
+    await dtg.async_disarm(_JUL15_1700)       # teardown while suspended
+    gate.set()
+    await task
+    assert hass._st[_SW].state == "off"
+    assert hass.calls[-1] == ("switch", "turn_off", {"entity_id": _SW})
+    n = len(hass.calls)
+    await c._async_decision_cycle()            # a late tick
+    assert ("switch", "turn_on", {"entity_id": _SW}) not in hass.calls[n:]
+
+
+@pytest.mark.asyncio
+async def test_reconcile_tick_forces_off_when_stopping(monkeypatch):
+    """Fix-up D-HIGH-2: `_ec_stopping` forces the capture OFF."""
+    strat, _ = _summer()
+    hass = _RHass(sw="on")
+    dtg, _ = _rec(hass)
+    clock = [_JUL15_1700]
+    c = _loop_coord(monkeypatch, strat, dtg, clock)
+    c._ec_stopping = True
+    c._dtg_tick_capture = (True, 43, "export")
+    await c._dtg_reconcile_tick()
+    assert hass.calls == [("switch", "turn_off", {"entity_id": _SW})]
+
+
+@pytest.mark.asyncio
+async def test_ha_stop_job_disarms_dtg(monkeypatch):
+    """Fix-up B-MED-2: the Stage-1 stop job disarms (bounded)."""
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._stop_persist_done = False
+    c._cancel_actuation_timers = lambda: None
+    c._cycle_in_flight = False
+
+    async def _persist():
+        return None
+    c._async_persist_state = _persist
+    c._battery = SimpleNamespace(_peak_export_enabled=True)
+    hass = _RHass(sw="on")
+    c._dtg, _ = _rec(hass)
+    await c._async_persist_on_stop()
+    assert hass.calls == [("switch", "turn_off", {"entity_id": _SW})]
+    assert c._dtg.closed is True
+
+
+@pytest.mark.asyncio
+async def test_ha_stop_disarm_bounded_by_timeout(monkeypatch):
+    """A hung cloud call cannot hold HA shutdown past the bound."""
+    import asyncio
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    _dk = DtgReconciler._limit_step.__globals__["_k"]
+    monkeypatch.setattr(_dk, "DTG_STOP_DISARM_TIMEOUT_S", 0.05)
+    import custom_components.universal_room_automation.domain_coordinators.energy_const as _ek
+    monkeypatch.setattr(_ek, "DTG_STOP_DISARM_TIMEOUT_S", 0.05)
+
+    class _Hang(_RHass):
+        async def _call(self, *a, **k):
+            await asyncio.sleep(3600)
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._battery = SimpleNamespace(_peak_export_enabled=True)
+    c._dtg, _ = _rec(_Hang(sw="on"))
+    await asyncio.wait_for(c._disarm_dtg_bounded(), 2.0)
+
+
+@pytest.mark.asyncio
+async def test_dtg_reconcile_timeout_counts_as_failure(monkeypatch):
+    """Fix-up B-MED-3: a hanging service never blocks past
+    DTG_RECONCILE_TIMEOUT_S; each timeout is an unconfirmed tick, the 3rd
+    latches the leg unhealthy."""
+    import asyncio
+    _dk = DtgReconciler._limit_step.__globals__["_k"]
+    monkeypatch.setattr(_dk, "DTG_RECONCILE_TIMEOUT_S", 0.05)
+
+    class _Hang(_RHass):
+        async def _call(self, *a, **k):
+            await asyncio.sleep(3600)
+    r, notes = _rec(_Hang(sw="off"))
+    for _ in range(3):
+        out = await asyncio.wait_for(r.reconcile(
+            _JUL15_1700, (True, 22, "e"), observation_mode=False,
+            in_summer_peak=True), 2.0)
+        assert out["action"] == "timeout"
+    assert r.healthy(_DAY) is False
+    assert r._in_flight is False
+
+
+@pytest.mark.asyncio
+async def test_no_outside_peak_alert_on_expected_post_window_off():
+    """Fix-up A-MED-2: URA armed it today → the 20:00 OFF is expected, no
+    high NM; if that OFF write FAILS the alert fires."""
+    hass = _RHass(sw="off")
+    r, notes = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    t20 = datetime(2026, 7, 15, 20, 0)
+    await r.reconcile(t20, (False, None, "x"), observation_mode=False,
+                      in_summer_peak=False)
+    assert notes == []
+    assert hass._st[_SW].state == "off"
+    # failure variant
+    hass2 = _FailHass(("switch", "turn_off"), sw="off")
+    r2, notes2 = _rec(hass2)
+    await r2.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                       in_summer_peak=True)
+    await r2.reconcile(t20, (False, None, "x"), observation_mode=False,
+                       in_summer_peak=False)
+    assert notes2 == [("Battery export schedule armed outside peak", "high")]
+
+
+@pytest.mark.asyncio
+async def test_feature_off_leaves_operator_arming_alone():
+    """Fix-up B-LOW-1: Summer Peak Export OFF and URA did not arm it today
+    → no read-driven write; URA-armed today → OFF."""
+    hass = _RHass(sw="on")
+    r, notes = _rec(hass)
+    await r.reconcile(_JUL15_1700, (False, None, "x"), observation_mode=False,
+                      in_summer_peak=True, feature_enabled=False)
+    assert hass.calls == [] and notes == []
+    r.armed_day = _DAY
+    await r.reconcile(_JUL15_1700, (False, None, "x"), observation_mode=False,
+                      in_summer_peak=True, feature_enabled=False)
+    assert hass.calls == [("switch", "turn_off", {"entity_id": _SW})]
+
+
+@pytest.mark.asyncio
+async def test_disarm_feature_off_respects_operator_arming():
+    hass = _RHass(sw="on")
+    r, _ = _rec(hass)
+    await r.async_disarm(_JUL15_1700, feature_enabled=False)
+    assert hass.calls == []
+    r2, _ = _rec(hass)
+    r2.armed_day = _DAY
+    await r2.async_disarm(_JUL15_1700, feature_enabled=False)
+    assert hass.calls == [("switch", "turn_off", {"entity_id": _SW})]
+
+
+@pytest.mark.asyncio
+async def test_reconcile_tick_uses_arm_ahead_probe(monkeypatch):
+    """Fix-up B-LOW-3: with DTG_ARM_AHEAD_S 120, a 15:59 tick is inside the
+    window for the ON gate and the trip-wire (no outside-peak NM)."""
+    import custom_components.universal_room_automation.domain_coordinators.energy_const as _ek
+    monkeypatch.setattr(_ek, "DTG_ARM_AHEAD_S", 120)
+    strat, _ = _summer()
+    hass = _RHass(sw="on")
+    dtg, notes = _rec(hass)
+    clock = [datetime(2026, 7, 15, 15, 59)]
+    c = _loop_coord(monkeypatch, strat, dtg, clock)
+    c._dtg_tick_capture = (True, 43, "export")
+    await c._dtg_reconcile_tick()
+    assert notes == []
+    assert ("switch", "turn_off", {"entity_id": _SW}) not in hass.calls
+
+
+@pytest.mark.asyncio
+async def test_dtg_armed_day_persisted_and_restored():
+    """B-LOW-1 marker: saved once on change, restored at boot."""
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    from custom_components.universal_room_automation.const import DOMAIN
+    store = {}
+
+    class _DB:
+        async def save_energy_state(self, k, v):
+            store[k] = v
+
+        async def restore_energy_state(self, k):
+            return store.get(k)
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c.hass = SimpleNamespace(data={DOMAIN: {"database": _DB()}})
+    c._dtg = SimpleNamespace(armed_day=_DAY)
+    await c._save_dtg_armed_day(c._dtg)
+    assert store == {ec_k.DTG_ARMED_DAY_STATE_KEY: "2026-07-15"}
+    c2 = EnergyCoordinator.__new__(EnergyCoordinator)
+    c2.hass = c.hass
+    c2._dtg = SimpleNamespace(armed_day=None)
+    await c2._restore_dtg_armed_day()
+    assert c2._dtg.armed_day == _DAY
+
+
+def test_load_shed_tripwire_dedups_rolling_7_days():
+    """Fix-up B-LOW-2: an event on Sunday 07-19 notifies once; Monday 07-20
+    (new ISO week) does not notify again; 7 days later it may."""
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    sent = []
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c.hass = SimpleNamespace(async_create_task=lambda co: (sent.append(1), co.close()))
+
+    async def _nm(**kw):
+        return None
+    c._send_nm_alert = _nm
+    shed = {"on": False}
+    type(c)  # noqa: B018
+    c.__dict__["_ls_override"] = shed
+    import custom_components.universal_room_automation.domain_coordinators.energy as em
+    orig = em.EnergyCoordinator.load_shedding_active
+    try:
+        em.EnergyCoordinator.load_shedding_active = property(
+            lambda self: self.__dict__["_ls_override"]["on"])
+        sun = datetime(2026, 7, 19, 17, 0)
+        c._export_load_shed_tripwire(sun, (True, 43, "export"))
+        shed["on"] = True
+        c._export_load_shed_tripwire(sun, (True, 43, "export"))
+        assert len(sent) == 1
+        shed["on"] = False
+        mon = datetime(2026, 7, 20, 17, 0)
+        c._export_load_shed_tripwire(mon, (True, 43, "export"))
+        shed["on"] = True
+        c._export_load_shed_tripwire(mon, (True, 43, "export"))
+        assert len(sent) == 1
+    finally:
+        em.EnergyCoordinator.load_shedding_active = orig
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("old,expect", [("off", False), ("on", True)])
+async def test_switch_merge_merged_entry_missing_comes_up_off(
+    monkeypatch, old, expect,
+):
+    """Fix-up D-LOW-3: R1 saved OFF and NO merged registry entry (no stored
+    state to rewrite) → the merged switch's first add sets the flag OFF."""
+    from custom_components.universal_room_automation import switch as sw
+    from custom_components.universal_room_automation.const import DOMAIN
+    energy = SimpleNamespace(
+        buffer_need_enabled=True,
+        register_sub_switch_for_restore_accounting=lambda s: None,
+        notify_sub_switch_restore_complete=lambda: None,
+    )
+    hass = SimpleNamespace(data={DOMAIN: {"coordinator_manager": SimpleNamespace(
+        coordinators={"energy": energy})}})
+    _merge_env(monkeypatch, old, new_exists=False, hass=hass)
+    ent = sw.ECBufferNeedSwitch(hass, SimpleNamespace(data={}, options={}))
+
+    async def _none():
+        return None
+
+    async def _noop(self):
+        return None
+    monkeypatch.setattr(ent, "async_get_last_state", _none)
+    monkeypatch.setattr(ent, "async_on_remove", lambda f: None)
+    import homeassistant.helpers.dispatcher as disp
+    monkeypatch.setattr(disp, "async_dispatcher_connect", lambda *a, **k: (lambda: None))
+    monkeypatch.setattr(sw.RestoreEntity, "async_added_to_hass", _noop, raising=False)
+    await ent.async_added_to_hass()
+    assert energy.buffer_need_enabled is expect
+
+
+def test_shortfall_watch_need_is_tallied_value_not_close_time():
+    """Fix-up A-LOW-3: the watch stamps the need sized at the last
+    pre-window tally (36), not the value current at close time (99)."""
+    strat, _ = _make()
+    t = datetime(2026, 12, 1, 21, 0)
+    win = strat.buffer_need_window(t, "off_peak")
+    assert win is not None
+    strat._buffer_need_value = 36
+    strat._tally_buffer_need_night(t, "off_peak", "need")
+    strat._buffer_need_value = 99
+    strat._tally_buffer_need_night(win[0], "off_peak", "cap_window")
+    assert strat._r2_shortfall_watch["need"] == 36
+
+
+@pytest.mark.asyncio
+async def test_measurer_saves_before_notify(monkeypatch):
+    """Fix-up A-LOW-5: a raising notify cannot lose the result."""
+    m, strat, _ = _measurer(monkeypatch)
+    saved = []
+
+    async def _save():
+        saved.append(m._last_warn_month)
+    m._save = _save
+
+    async def _boom(t, msg, s):
+        raise RuntimeError("nm down")
+    m._notify = _boom
+    await m.async_run(datetime(2026, 12, 2, 0, 0))
+    assert saved == ["2026-12"]
+
+
+@pytest.mark.asyncio
+async def test_closed_reconciler_never_writes_on():
+    """Fix-up D-HIGH-2: after disarm, a reconcile with desire ON (e.g. a
+    capture taken before teardown) writes nothing ON."""
+    hass = _RHass(sw="off")
+    r, _ = _rec(hass)
+    await r.async_disarm(_JUL15_1700)
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert ("switch", "turn_on", {"entity_id": _SW}) not in hass.calls
+
+
+@pytest.mark.asyncio
+async def test_select_failure_blocks_limit_write_and_latches_after_three():
+    """Fix-up D-MED-3: a failed schedule-type select means no limit write;
+    three failed arm preparations latch the leg unhealthy."""
+    hass = _FailHass(("select", "select_option"), sw="off")
+    r, _ = _rec(hass)
+    for i in range(3):
+        await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                          in_summer_peak=True)
+        assert r.healthy(_DAY) is (i < 2)
+    assert not any(c[0] == "number" for c in hass.calls)
+
+
+@pytest.mark.asyncio
+async def test_reconcile_tick_persists_armed_day(monkeypatch):
+    """The cycle's reconcile tick saves the armed-by-URA day after an ON."""
+    from custom_components.universal_room_automation.const import DOMAIN
+    store = {}
+
+    class _DB:
+        async def save_energy_state(self, k, v):
+            store[k] = v
+    strat, _ = _summer()
+    hass = _RHass(sw="off")
+    dtg, _ = _rec(hass)
+    clock = [_JUL15_1700]
+    c = _loop_coord(monkeypatch, strat, dtg, clock)
+    c.hass = SimpleNamespace(data={DOMAIN: {"database": _DB()}})
+    await c._async_decision_cycle()
+    assert store == {ec_k.DTG_ARMED_DAY_STATE_KEY: "2026-07-15"}
+
+
+@pytest.mark.asyncio
+async def test_already_on_with_failed_limit_rewrite_stands_down():
+    """Fix-up D-MED-3: switch already ON, live limit 15 below the stop 22
+    and the rewrite fails → OFF (never export below the stop)."""
+    hass = _FailHass(("number", "set_value"), sw="on")
+    hass._st[_LIM].state = "15"
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert hass.calls[-1] == ("switch", "turn_off", {"entity_id": _SW})

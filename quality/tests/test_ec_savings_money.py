@@ -1295,6 +1295,7 @@ def test_savings_counts_peak_export():
     db = _FakeDB()
     c = _mk_ec(db=db, soc=100.0, cap=40.0, inventory=ArbitrageInventory(),
                tou=_engine(export=0.161843))
+    c._dtg_tick_capture = (True, 43, "export")   # this tick's DTG desire ON
     _run(c._apply_arbitrage_tick(
         _tick(charge_kwh_grid=10.0), "off_peak", "shoulder", _OFF,
     ))
@@ -1336,3 +1337,27 @@ def test_tracker_splits_battery_export():
                         now=t0 + timedelta(minutes=5))
     assert tick["battery_exported_kwh"] == pytest.approx(4 * 5 / 60)
     assert tick["battery_served_kwh"] == pytest.approx(2 * 5 / 60)
+
+
+@pytest.mark.parametrize("capture,export_rate", [
+    ((False, None, "not_planned"), 0.161843),   # DTG desire OFF: skewed read
+    ((True, 43, "export"), 0.05),               # desire ON but a losing row
+])
+def test_export_row_only_when_dtg_on_and_positive(capture, export_rate):
+    """Fix-up B-MED-4. Winter-like skewed read: mid_peak, discharge 2.0,
+    served 1.8, exported 0.2 kWh. (a) this tick's DTG desire OFF → no
+    ':export' row; (b) desire ON but export 0.05 < basis 0.085957/0.9 =
+    0.09551 → negative → no row. The served row is unaffected."""
+    db = _FakeDB()
+    c = _mk_ec(db=db, soc=100.0, cap=40.0, inventory=ArbitrageInventory(),
+               tou=_engine(export=export_rate))
+    c._dtg_tick_capture = capture
+    _run(c._apply_arbitrage_tick(
+        _tick(charge_kwh_grid=10.0), "off_peak", "shoulder", _OFF,
+    ))
+    _run(c._apply_arbitrage_tick(
+        _tick(discharge_kwh=2.0, battery_served_kwh=1.8, battery_exported_kwh=0.2),
+        "mid_peak", "shoulder", _MID,
+    ))
+    assert not any(r["basis_source"].endswith(":export") for r in db.rows)
+    assert any(r["basis_source"] == "inventory" for r in db.rows)

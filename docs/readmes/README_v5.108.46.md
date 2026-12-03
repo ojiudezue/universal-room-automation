@@ -10,15 +10,16 @@ Plan: `docs/planning/PLANNING_ec_energy_strategy_revision.md` (REV 4 = as built)
    trusted SOC, wear gate). When it holds, the summer off-peak fill opens on every summer day toward
    `min(peak_buffer_target, 100)` (mid-peak continuation never reads it), and inside 16:00-20:00 the ONE DTG reconciler
    arms the Enphase cloud Discharge-To-Grid schedule down to the peak-guard stop level:
-   `max(export floor 20, inclement floor, reserve + remaining need %)`, remaining need % = the remaining window's
-   14-day hourly forecast × margin over the usable battery (√RTE × capacity). The stop is computed once per day and
-   held (one limit write, rounded up to the limit's step); no re-arm after SOC reaches it; a restart recomputes from
-   the remaining window. **Margin 1.8 and this stop rule are PROVISIONAL pending the economic-stop analysis
-   (`docs/planning/AUDIT_ec_export_stop_economics.md`).** Full-summer replay: margin 1.6 → 29.6 kWh peak import
-   (fails the 18.15 kWh allowance), 1.8 → 15.7 kWh (passes). Every other tick, every early return, a cycle exception,
-   observation mode and unload
-   drive it OFF. Only today's weekday switch is armed. Trip-wires: schedule found ON outside a summer peak hour (high
-   NM, once/day); 3 failed reconciles (NM, leg unhealthy for the day).
+   `max(export floor 20, inclement floor, reserve, reserve + remaining need %)`, remaining need % = the remaining
+   window's 14-day hourly forecast × margin over the usable battery (√RTE × capacity). The stop is computed once per
+   day and held (floors raised in-window still raise it; the limit is rounded up to its step and re-read live); no
+   re-arm after SOC reaches it; a restart recomputes from the remaining window. **Margin default 2.0 (operator
+   2026-12-02, decided).** Full-summer replay (`AUDIT_ec_export_stop_economics.md`): 2.0 saves $73.66/summer at 5.3 kWh
+   peak import, mean 20:00 SOC 34.9 %, 7 of 108 days ending at reserve. Every other tick, every early return, a cycle
+   exception, observation mode, HA stop and unload drive it OFF; with Summer Peak Export OFF, URA leaves an operator's
+   own DTG arming alone unless URA armed it today. Only today's weekday switch is armed. Trip-wires: schedule found ON outside a summer peak hour (high
+   NM, once/day; not on the expected post-window OFF); 3 unconfirmed reconciles incl. timeouts (NM, leg unhealthy for
+   the day).
 2. **Battery Round-Trip Efficiency** becomes a per-home Number (default 0.85, was a 0.90 constant) read by every
    consumer through one accessor; a monthly measure-and-warn compares it with the Envoy counters (no auto-set).
 3. **Overnight Fill Margin default 1.2 → 1.4.** Replay of the R2 producer over energy_history since 2026-06-08 (174 days):
@@ -37,19 +38,18 @@ Plan: `docs/planning/PLANNING_ec_energy_strategy_revision.md` (REV 4 = as built)
    (`basis_source` ending `:export`).
 9. **Summer fill (operator option A):** on export days the battery fills to 100 from solar regardless of Max Pre-Peak
    Fill; grid charging still stops at Max Pre-Peak Fill.
-10. **Export floor and Export safety margin** are Energy options (collapsed "Advanced (rarely change)" section), no
+10. **Export floor and Export safety margin** (default from `PEAK_EXPORT_NEED_MARGIN`, 2.0) are Energy options (collapsed "Advanced (rarely change)" section), no
     entities. Strategy-sensor attributes cut as stale/duplicate: `effective_peak_buffer_target`,
     `prepeak_preserve_enabled`, `battery_rte_*`, and the `very_poor` key in `drain_targets` / `drain_targets_effective`.
-8. **Load-shed trip-wire:** one low NM per week if load shedding starts on a day the battery exported.
+8. **Load-shed trip-wire:** one low NM per rolling 7 days if load shedding starts on a day the battery exported.
 
-**Acceptance (REV 6, `AUDIT_ec_export_stop_economics.md`):** the fixed peak-import allowance was a false anchor and is
-no longer a gate; peak import is REPORTED (`test_summer_peak_import_reported`; committed summer week: 0.00 kWh at 1.8,
-0.69 at 1.6). Gates: season cost not worse (all seasons), summer cost not worse at an export credit of 75 % of the
-import rate (`test_summer_cost_not_worse_at_75pct_credit`), and days the peak ends at reserve ≤ 25 %
-(`test_summer_peak_ends_at_reserve_bounded`, **xfail pending operator decision**: on the 7-day fixture 4/7 days at 1.6,
-2/7 at 1.8, 1/7 at 2.0; full summer 21/108 = 19 % at 1.6). The stop rule (REV 5 fixed daily stop) is kept. Margin
-1.6 vs 1.8 stays the operator's dollars-vs-evening-reserve call: one line, `PEAK_EXPORT_NEED_MARGIN` in
-`energy_const.py` (1.8 today, provisional).
+**Acceptance (REV 6 rubric, operator 2026-12-02; replaces C3's peak-import bound):** at the default margin 2.0 on the
+summer replay: season cost not worse than today at 100 % AND at 75 % export credit
+(`test_season_cost_not_worse`, `test_summer_cost_not_worse_at_75pct_credit`); evenings ending ≤ 12 % at 20:00 on
+≤ 10 % of peak days and worst-day peak import ≤ 3 kWh (`test_summer_evening_reserve_rubric`; the 7-day fixture cannot
+express 10 %, so it asserts ≤ 1 of 7: observed 1/7, worst day 0.00 kWh); mean SOC at 20:00 ≥ 30 %
+(`test_summer_mean_soc_at_20_at_least_30`, **xfail strict, operator decision**: the fixture week reads 26.0 %, the
+full summer 34.9 %). Peak import kWh is reported only (`test_summer_peak_import_reported`, 0.00 kWh on the week).
 
 11. **Transmission (TCOS) 0.019930 → 0.020688 $/kWh** per the PEC tariff effective 2026-10-01
     (https://mypec.com/wp-content/uploads/tariff/Tariff_and_Business_Rules.pdf), in `PEC_FIXED_CHARGES` and the rate-file
@@ -83,11 +83,11 @@ weekday switches). Unset = R3b inert.
 |---|---|---|
 | **Winter: R3b inert, no DTG writes.** `peak_export_planned` false (`no_summer_peak_today` / `disabled`), `dtg_desired` false; no `switch`/`number`/`button` call to any DTG entity in the log | now | strategy sensor attrs + log grep `DTG` |
 | DTG switch stays `off` | now | `switch.battery_wall_iq_battery_hacs_discharge_to_grid_schedule` |
-| `battery_rte_setting` = 0.85 (or the knob value); after the 15-min startup delay `battery_rte_measured` is a number near 0.80-0.86 with `battery_rte_measured_days` ≥ 20, or None if the counters cannot be resolved | now | strategy sensor attrs |
+| Number "Battery Efficiency" = 0.85 (or the knob value); after the 15-min startup delay sensor **"Battery Efficiency Measured"** reads a number near 0.80-0.86 with `measured_days` ≥ 20 and a status attr, or unknown if the counters cannot be resolved | now | Battery Efficiency Measured sensor |
 | R2 need uses margin 1.4 and RTE 0.85: winter `buffer_need_pct` ≈ 10 + 1.4 × kWh / (0.922 × 40) × 100 | first winter night | attrs |
 | Shortfall attr `buffer_need_last_shortfall` null unless a morning ran short; NM only then | each winter morning | attrs / NM |
 | Summer (after B0 = go, switch ON): peak shows negative net with battery output > load; 20:00 SOC ≈ stop level; trip-wires silent | first summer | recorder |
-| Peak guard: weekly peak-hour grid import ≤ the 2026 week-of-year baseline + 1.5 kWh/week; two misses → card | first summer | recorder |
+| Peak guard (REV 6 rubric, not a kWh cap): summer cost not worse than the prior strategy; evenings at reserve ≤ 10 % of peak days; worst-day peak import ≤ 3 kWh | first summer | recorder / DB |
 
 RTE measurer replay: no offline fixture of the live counters is committed; the method is pinned on a hand-derived
 synthetic fixture (`test_measure_rte_hand_derived`, 0.811). The live value is a live-validation criterion above

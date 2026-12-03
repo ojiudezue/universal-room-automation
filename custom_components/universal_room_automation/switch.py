@@ -1497,6 +1497,17 @@ def _ec_switch_factory(
             self._register_for_restore_accounting()
 
             last_state = await self.async_get_last_state()
+            if (
+                last_state is None
+                and self._attr_unique_id == R2_MERGED_SWITCH_UNIQUE_ID
+                and self.hass.data.get(DOMAIN, {}).pop(
+                    R1R2_MERGE_FORCE_OFF_KEY, False)
+            ):
+                # Fix-up D-LOW-3: R1 was OFF and the merged switch had no
+                # registry entry: either-off -> off.
+                _e = self._get_energy()
+                if _e is not None:
+                    setattr(_e, attr_name, False)
             if last_state is None:
                 # First-time install (no prior RestoreEntity state):
                 # the constructor's `ec.get(...)` seed is the source of
@@ -1722,6 +1733,7 @@ ECBufferNeedSwitch = _ec_switch_factory(
 )
 R1_PRESERVE_SWITCH_UNIQUE_ID = f"{DOMAIN}_energy_prepeak_preserve"
 R2_MERGED_SWITCH_UNIQUE_ID = f"{DOMAIN}_energy_buffer_need"
+R1R2_MERGE_FORCE_OFF_KEY = "_r1r2_merge_force_off"
 
 
 def migrate_r1_r2_switch_merge(hass) -> None:
@@ -1753,6 +1765,13 @@ def migrate_r1_r2_switch_merge(hass) -> None:
                 cur.extra_data if cur is not None else None,
                 cur.last_seen if cur is not None else dt_util.utcnow(),
             )
+        if (
+            old_st is not None and getattr(old_st.state, "state", None) == "off"
+            and new is None
+        ):
+            # Fix-up D-LOW-3: no merged registry entry yet (no stored state
+            # to rewrite) — the merged switch must still come up OFF.
+            hass.data.setdefault(DOMAIN, {})[R1R2_MERGE_FORCE_OFF_KEY] = True
         reg.async_remove(old)
         _LOGGER.info(
             "Merged '%s' into '%s' (R1+R2 one switch)%s", old, new,

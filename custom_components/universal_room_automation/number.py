@@ -1394,14 +1394,12 @@ class OffPeakDrainNumber(NumberEntity):
             CONF_ENERGY_OFFPEAK_DRAIN_GOOD,
             CONF_ENERGY_OFFPEAK_DRAIN_MODERATE,
             CONF_ENERGY_OFFPEAK_DRAIN_POOR,
-            CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
         )
         conf_map = {
             "excellent": CONF_ENERGY_OFFPEAK_DRAIN_EXCELLENT,
             "good": CONF_ENERGY_OFFPEAK_DRAIN_GOOD,
             "moderate": CONF_ENERGY_OFFPEAK_DRAIN_MODERATE,
             "poor": CONF_ENERGY_OFFPEAK_DRAIN_POOR,
-            "very_poor": CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
         }
         config = {**entry.data, **entry.options}
         self._value = config.get(conf_map.get(quality, ""), default)
@@ -1451,14 +1449,12 @@ class OffPeakDrainNumber(NumberEntity):
                 CONF_ENERGY_OFFPEAK_DRAIN_GOOD,
                 CONF_ENERGY_OFFPEAK_DRAIN_MODERATE,
                 CONF_ENERGY_OFFPEAK_DRAIN_POOR,
-                CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
             )
             conf_map = {
                 "excellent": CONF_ENERGY_OFFPEAK_DRAIN_EXCELLENT,
                 "good": CONF_ENERGY_OFFPEAK_DRAIN_GOOD,
                 "moderate": CONF_ENERGY_OFFPEAK_DRAIN_MODERATE,
                 "poor": CONF_ENERGY_OFFPEAK_DRAIN_POOR,
-                "very_poor": CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
             }
             conf_key = conf_map.get(self._quality)
             if conf_key is not None:

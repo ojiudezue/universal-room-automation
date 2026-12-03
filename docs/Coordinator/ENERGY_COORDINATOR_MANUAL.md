@@ -50,36 +50,65 @@ MID_PEAK moderate / PEAK expensive (4–8pm). The EC's default posture:
 - **Mid-peak (summer):** freeze battery at whatever SOC it's at when
   the boundary hits — this locks in solar gains earned during off-peak
   so they survive to peak. (Confirmed operator understanding 2026-07-16.)
-- **Peak:** discharge the battery to cover home load. Only SOLAR surplus
-  exports at peak. The peak branch lowers the reserve in self_consumption,
-  which covers house load and nothing more, so URA does **not** export
-  battery energy to the grid today. Enphase exposes a cloud
-  Discharge-To-Grid schedule
-  (`switch.battery_wall_iq_battery_hacs_discharge_to_grid_schedule`) that
-  URA does not yet use; summer-peak battery export (R3b) is planned in
-  `docs/planning/PLANNING_ec_energy_strategy_revision.md` and gated on a
-  supervised export test (B0). (Corrected 2026-12-01: this line used to
-  say peak exports battery credits.)
-- **Overnight (R1 + R2, shipped v5.108.45):**
-  - **R1 "Keep Charge for Planned Refill"** (switch, default ON): while a grid
-    refill is scheduled before the next high-rate window, off-peak does
-    not drain energy the refill would replace. The floor is
+- **Peak:** discharge the battery to cover home load (the peak branch lowers
+  the reserve in self_consumption). With **Summer Peak Export** OFF (the
+  default) only solar surplus exports; the battery covers the house and
+  nothing more.
+- **Summer peak battery export (R3b, Build 2, ships OFF).** Switch
+  "Summer Peak Export" (default OFF, kill switch). When ON, the Enphase cloud
+  Discharge-To-Grid (DTG) entities are configured and the leg is healthy, a
+  summer peak hour is left today, there is no inclement hold/watch, SOC is
+  trusted and the wear gate passes (peak EXPORT credit minus the off-peak
+  refill cost / RTE > wear cost), the day is an export day:
+  - the summer off-peak fill targets 100 % from solar; any GRID buy still
+    stops at Max Pre-Peak Fill, one decision tick of max-rate charge early
+    so the next tick's stand-down cannot overshoot the cap;
+  - in 16:00-20:00 the ONE DTG reconciler arms the schedule down to the
+    **stop level** = max(Export floor, inclement floor, reserve, reserve +
+    need %), need % = remaining-window 14-day forecast × Export safety
+    margin over the usable battery (√RTE × capacity). The stop is computed
+    once per day at the first peak tick and **held** (floors raised during
+    the window still raise it); the limit is written before arming, rounded
+    up to the limit entity's step, and re-read live every tick (rewritten
+    if it reads below the stop). Once SOC reaches the stop the day is done:
+    no re-arm. A restart recomputes from the remaining window.
+  - Margin default **2.0** (operator 2026-12-02; Advanced option, 1.0-2.0).
+    Acceptance is the REV 6 rubric (cost not worse at 100 % and 75 % export
+    credit, evening SOC, worst-day peak import), not a peak-import cap.
+  - Reconciler rules: ON only with this tick's desire AND a summer peak AND
+    live mode; every other tick, cycle exception, observation mode, HA stop
+    and unload drive it OFF. Health = "not failing" (3 consecutive
+    unconfirmed ticks, incl. timeouts, latch the leg unhealthy for the day,
+    one NM). Each reconcile is bounded (`DTG_RECONCILE_TIMEOUT_S`). With the
+    switch OFF, URA leaves an operator's own DTG arming alone unless URA
+    armed it today. Trip-wires: switch ON outside a summer peak hour (high
+    NM, once/day; not on the expected post-window OFF); load shedding on
+    an export day (one low NM per rolling 7 days).
+- **Overnight (Smart Battery Fill = R1 + R2, one switch since Build 2):**
+  - **"Smart Battery Fill"** (switch, default ON; replaces "Keep Charge for
+    Planned Refill" + "Size Overnight Grid Fill"; either-off migrates OFF).
+  - **R1 part:** while a grid refill is scheduled before the next high-rate
+    window, off-peak does not drain energy the refill would replace. Floor
     `min(SOC at latch, target)`, latched once per night.
-  - **R2 "Size Overnight Grid Fill"** (switch, default ON; margin Number
-    `buffer_need_margin` 1.2): for the **winter pre-dawn** window only
-    (05-09), the grid fill target is `reserve + margin × forecast window
-    net load / (√η × capacity)`, clamped to [drain floor, operator cap].
-    Every other window keeps the operator cap (`peak_buffer_target`). The
-    forecast is the 14-day same-window mean of true net load; missing,
-    stale or < 3 days → the cap (fail closed). Status attrs:
-    `effective_peak_buffer_target`, `peak_buffer_target_operator`,
-    `window_forecast_source`, `buffer_need_pct`,
-    `buffer_need_sized_evaluations_tonight`, `buffer_need_last_night`.
-  - **R2 trip-wire:** if the forecast is still unavailable
-    (`forecast_missing` / `forecast_insufficient_history` /
-    `forecast_stale`) at the last evaluation before a winter pre-dawn
-    window starts, with the R2 switch ON, ONE low-severity NM notice
-    "Overnight grid fill not sized" is sent for that night.
+  - **R2 part** ("Fill Safety Margin" Number, default **1.4**): for the
+    **winter pre-dawn (05-09) AND evening (17-21)** windows the grid fill
+    target is `reserve + margin × forecast window net load / (√RTE ×
+    capacity)`, clamped to [drain floor, Max Pre-Peak Fill]. Other windows
+    keep the cap. The forecast is the 14-day same-window mean of true net
+    load; missing, stale or < 3 days → the cap (fail closed).
+  - **R2 trip-wires:** forecast unavailable at the last evaluation before a
+    window (one low NM per night), and a shortfall watch (SOC at the reserve
+    floor with grid import inside a sized window → `buffer_need_last_shortfall`
+    + one low NM).
+- **Battery Efficiency** (Number "Battery Efficiency", default 0.85, range
+  0.70-0.98): the one RTE every consumer reads (R2 need, export stop, wear
+  gate, savings). Sensor **"Battery Efficiency Measured"** (diagnostic)
+  shows the monthly measured value from the Envoy counters (standby
+  excluded) with status ok / watch (> 0.02) / drifted (> 0.03); a drift
+  sends one low NM a month. It never sets the Number.
+- Status attributes culled in Build 2 (stale/duplicate):
+  `effective_peak_buffer_target`, `prepeak_preserve_enabled`,
+  `battery_rte_*`, and the `very_poor` key in the drain-target maps.
 
 ### 2.2 Solar day classification (drives everything else)
 
@@ -338,7 +367,7 @@ turning it should require code review.
 | `number.ura_energy_coordinator_arbitrage_charge_lead_time_min` | 180 min | How many minutes before peak the grid-charge chunk starts. Recently tuned 360 → 180 organically (v5.17.1 planning notes). Pure knob turn, zero code. |
 | `number.ura_energy_coordinator_excess_solar_soc` | 95% | SOC at which surplus solar routes to L2 EVSEs before exporting. |
 | `number.ura_energy_coordinator_fill_priority_soc` | (< excess) | Companion pause-until threshold; must be below `excess_solar_soc`. |
-| Battery drain targets per solar class | (per-class) | Per-class Numbers set how low the EC will allow the battery to drift off-peak on `excellent / good / moderate / poor / very_poor` days. Legitimate operator tuning based on observation. |
+| Battery drain targets per solar class | (per-class) | Per-class Numbers set how low the EC will allow the battery to drift off-peak on `excellent / good / moderate / poor` days. The `very_poor` Number is retired (Build 2): very-poor nights use the Poor value. |
 | `switch.ura_energy_coordinator_battery_aware_ev_charging` | ON (since 2026-07-17) | BAEC master switch. OFF = shadow mode (observability only). Mirrors the options-flow toggle live, both directions. |
 | `number.ura_energy_coordinator_dp_must_start_by_min_past_midnight` ("Latest charge start") | 180 (03:00) | Car charging always begins by this time regardless of battery drain progress. The only BAEC number left on the device page — the 4 advanced ones (Decision delay, Charging time buffer, Typical charge needed A/B) plus Overnight house load estimate are registry-disabled (re-enable in UI) and live in the options flow instead. |
 
@@ -469,7 +498,7 @@ caches a rate, so a tariff edit applies on the next tick.
 
 **Saved today (v5.103.98, live after restart).**
 - Accrues at DISCHARGE, in mid-peak and peak only. Off-peak discharge earns $0.
-- Per tick: `served_kWh × (effective import rate now − basis / RTE)`, RTE = 0.90
+- Per tick: `served_kWh × (effective import rate now − basis / RTE)`, RTE = the "Battery Efficiency" Number (default 0.85; was a fixed 0.90 before Build 2). Rows store the RTE at write time. Battery-to-grid export at peak books its own row (`basis_source` ending `:export`), only on ticks where the DTG was desired ON and only when positive
   (`energy.py:4136`, `discharge_savings_usd` in `energy_billing.py`). `served_kWh` = battery
   discharge that served house load (not export).
 - **Basis = B2 cost inventory** (`ArbitrageInventory`, `energy_billing.py:888`; applied in
@@ -772,9 +801,9 @@ Tuning one does not move the other.
 - **D2 divergence detection:** set "Battery level disagreement alert"
   to 0 in the cloud-verification section (detection off, attr cleared);
   "Cloud update delay alert" 0 = alert off, delay still displayed.
-- **Poor-night WAIT floor:** set the poor and very_poor drain sliders
-  (`number.ura_energy_coordinator_off_peak_drain_poor` / `_very_poor`) equal
-  to `reserve_soc`. Arbitrage WAIT then parks exactly as before the
+- **Poor-night WAIT floor:** set the poor drain slider
+  (`number.ura_energy_coordinator_off_peak_drain_poor`; very-poor nights use
+  it too since Build 2) equal to `reserve_soc`. Arbitrage WAIT then parks exactly as before the
   2026-10-03 change (at `reserve_soc`, never below it).
 - Disable the at-boundary tick: set `TOU_BOUNDARY_TICK_DELAY_S < 0`
   in `energy_const.py`.
@@ -809,6 +838,7 @@ Tuning one does not move the other.
 | (unreleased — EC daylight horizon + poor-night floor) | Rung projections extrapolate the observed rate only in daylight (no night rung-1 EV pause/resume loop, 10-01 incident). Arbitrage WAIT holds the poor/very_poor drain floor (park only, no grid charge); drain sliders = `reserve_soc` restore the old WAIT. Plan: `PLANNING_ec_daylight_horizon_and_poor_night_floor.md`. |
 | v5.108.45 | EC strategy revision build 1: R1 "Keep Charge for Planned Refill" (no off-peak drain of energy a grid refill replaces, per-night latch) and R2 "Size Overnight Grid Fill" (winter pre-dawn need-sized fill, fail closed to the cap) behind one effective-buffer-target seam; HVAC pre-heat gate tracks the effective target. See §2.1. |
 | (build 2 part A, unreleased) | R2 zero-fire trip-wire (one NM per winter night the fill could not be sized) + fire-check attrs `buffer_need_sized_evaluations_tonight` / `buffer_need_last_night`; manual §2.1 corrected (no battery export today) and `NET_TOMORROW_MODEL` line corrected. |
+| v5.108.46 (EC strategy Build 2) | Summer Peak Export (R3b, ships OFF): DTG reconciler + fixed daily stop, margin 2.0, REV 6 acceptance rubric. Smart Battery Fill (R1+R2 one switch), R2 evening window, Fill Safety Margin 1.4, R2 shortfall trip-wire. Battery Efficiency Number (0.85) + Measured sensor. very_poor drain tier retired. TCOS 0.020688 (PEC tariff 2026-10-01). See §2.1. |
 
 ## Charge-onset & the turn-on surface (v3 funnel — SHIP DORMANT)
 
