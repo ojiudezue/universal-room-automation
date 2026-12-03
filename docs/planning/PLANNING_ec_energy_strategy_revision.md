@@ -155,7 +155,7 @@ usually negative (solar).
    limit-rewrite churn, and it makes the result independent of how the battery behaves below the limit (B0).
    Restart mid-window: recompute from the remaining window (pro-rated). That is the correct need at that moment; no
    new persistence.
-3. **Margin default 1.6** (`energy_export_need_margin`, Advanced options, range 1.0-2.0 unchanged).
+3. **Margin default 1.6** (`energy_export_need_margin`, Advanced options, range 1.0-2.0 unchanged).  *Superseded as built: 1.8, provisional (see "As built" below).*
 4. **Drop the live-load term** (no measured effect with a fixed stop). `test_export_stops_on_live_load_spike` is
    replaced by a fixed-stop test (stop unchanged by a later tick's live load; no re-arm after reaching it).
 
@@ -169,6 +169,22 @@ next step (0-0.3 kWh/week, $7.01). The live first-summer criterion (REV 3) is un
 Parked, with revival trigger: **per-tick sum-form at 1.6** earns ~$0.70/week (~$12/summer) more, but only if B0 shows
 the battery keeps covering house load after export stops at the limit and the stop latency is short. Revisit only with
 that B0 result and a measured toggle count per window.
+
+### As built (2026-12-02, continuation): margin 1.8, PROVISIONAL
+
+**Status: the margin and the stop rule are PROVISIONAL pending the economic-stop analysis
+(`docs/planning/AUDIT_ec_export_stop_economics.md`).** The operator observed the as-built guard saved more than the
+fixed stop despite its peak imports; that analysis decides between this fixed-allowance stop and an economic stop.
+Summer Peak Export stays default OFF until it lands.
+
+- Full-summer replay of the fixed-stop sum form: **margin 1.6 → 29.6 kWh peak import (fails the 18.15 kWh/summer
+  allowance); 1.8 → 15.7 kWh (passes).** Default `PEAK_EXPORT_NEED_MARGIN` set to **1.8** (range 1.0-2.0 unchanged).
+- The whole stop rule lives in ONE function, `BatteryStrategy.export_stop_level`
+  (`energy_battery.py:5917`); `dtg_desired` only holds its first resolved value per day and applies no-re-arm. A
+  different rule replaces that one function.
+- Rung-1 B0 constants: `DTG_STOP_OVERSHOOT_PCT` (0, added to reserve + need) and `DTG_LIMIT_STEP_PCT_FALLBACK` (1; the
+  limit is rounded UP to the limit entity's `step` attribute, this when none) in `energy_const.py`.
+- Live-load term removed; `test_export_stops_on_live_load_spike` replaced by `test_stop_fixed_for_the_day_and_no_rearm`.
 
 ### B0 (2026-12-03 13:00 CST) answers that matter
 
@@ -190,7 +206,7 @@ Operator directions received during Build 2 (via the coordinator, 2026-12-02):
 | D-6 | Monthly RTE measure-and-warn (recorder long-term statistics, registry-resolved Envoy counters, standby excluded); never auto-sets; one low NM/month when \|measured − setting\| > 0.03 | `energy_rte_measure.py` |
 | D-7 | R2 margin default 1.2 → **1.4** (replay of the R2 producer over 174 days: actual/forecast p90 1.36, p95 1.40) | `DEFAULT_ENERGY_BUFFER_NEED_MARGIN` |
 | D-8 | R2 shortfall trip-wire: SOC at the reserve floor with grid import inside an R2-sized window → `buffer_need_last_shortfall` + one low NM per window. No margin auto-tuning (parked: revisit if > ~2/month at 1.4) | `_buffer_need_shortfall_tick` |
-| D-9 | Parsimony: only two new operator entities (R3b kill switch, RTE Number). §11a's `energy_peak_export_floor`, `energy_export_need_margin`, `energy_summer_buffer_target`, `energy_wear_cost_per_kwh` ship as **rung-1 constants** (`PEAK_EXPORT_FLOOR_PCT` 20, `PEAK_EXPORT_NEED_MARGIN` 1.35, `SUMMER_EXPORT_FILL_TARGET_PCT` 100, `PEAK_EXPORT_WEAR_COST_CENTS` 0) | — |
+| D-9 | Parsimony: only two new operator entities (R3b kill switch, RTE Number). §11a's `energy_peak_export_floor`, `energy_export_need_margin`, `energy_summer_buffer_target`, `energy_wear_cost_per_kwh` ship as **rung-1 constants** (`PEAK_EXPORT_FLOOR_PCT` 20, `PEAK_EXPORT_NEED_MARGIN` 1.35 (REV 5: 1.8, provisional), `SUMMER_EXPORT_FILL_TARGET_PCT` 100, `PEAK_EXPORT_WEAR_COST_CENTS` 0) | — |
 
 | D-10 | **Reverses D-1.** R2 also sizes the winter 17:00-21:00 evening fill (same producer, seam, cap, fail-closed, dead-band, margin; inclement floors still dominate). `BUFFER_NEED_PREDAWN_LATEST_START_HOUR` 11 → 23 (no start-hour limit; 11 restores pre-dawn only). Shoulder/summer unchanged (`BUFFER_NEED_SEASONS` = winter). Shortfall trip-wire covers both windows | — |
 | D-11 | R1 + R2 merged into ONE switch "Smart Battery Fill" (unique_id of the former R2 switch kept; migration: either old switch off → off; the R1 switch's saved state and registry entry removed) | `migrate_r1_r2_switch_merge` |

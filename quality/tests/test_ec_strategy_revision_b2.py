@@ -305,47 +305,57 @@ def test_recheck_passes_when_export_planned():
 
 
 def test_dtg_desired_on_in_peak():
-    """17:00: hours 17,18,19 (frac 1 each). fc 6.0 x 1.35 = 8.1; live 2.0 x
-    3 = 6.0 → rem 8.1 → ceil(8.1/36.878*100) = ceil(21.96) = 22. stop =
-    max(10, 20, 0, 22) = 22; SOC 80 > 23 → ON."""
+    """REV 5 sum form, margin 1.8. 17:00: hours 17,18,19 (frac 1 each),
+    forecast 2.0 each → 6.0 kWh. need% = ceil(6.0 x 1.8 / 36.878 x 100) =
+    ceil(29.29) = 30. stop = max(floor 20, reserve 10 + 30) = 40. SOC 80 >
+    41 → ON."""
     strat, _ = _summer()
     strat.determine_mode("peak", "summer", now=_JUL15_1700)
-    assert strat._tick_dtg_desired == (True, 22, "export")
+    assert strat._tick_dtg_desired == (True, 40, "export")
     st = strat.get_status()
-    assert (st["dtg_desired"], st["dtg_stop_level"]) == (True, 22)
+    assert (st["dtg_desired"], st["dtg_stop_level"]) == (True, 40)
 
 
-def test_export_stops_on_live_load_spike():
-    """Plan-named. Margin 1.0, forecast rem 2+1+1 = 4 kWh → alone
-    ceil(4/36.878*100) = 11 → stop 20 → SOC 45 would export. Live net 6 kW
-    (net 6000, battery 0) x 3 h = 18 kWh → ceil(48.81) = 49 → SOC 45 <= 50 →
-    OFF this tick."""
-    strat, _ = _summer(soc=45.0, hourly={16: 0.0, 17: 2.0, 18: 1.0, 19: 1.0},
-                       net_w="6000", batt_w="0")
-    strat._export_need_margin = 1.0
-    strat.determine_mode("peak", "summer", now=_JUL15_1700)
-    assert strat._tick_dtg_desired == (False, 49, "at_stop_level")
-    # Same tick without the spike exports (discriminator).
-    strat2, _ = _summer(soc=45.0, hourly={16: 0.0, 17: 2.0, 18: 1.0, 19: 1.0},
-                        net_w="0", batt_w="0")
-    strat2._export_need_margin = 1.0
-    strat2.determine_mode("peak", "summer", now=_JUL15_1700)
-    assert strat2._tick_dtg_desired == (True, 20, "export")
+def test_stop_fixed_for_the_day_and_no_rearm():
+    """REV 5: the stop computed at 17:00 (40) is HELD: a later tick with a
+    much larger forecast (5 kWh/h → would be 10 + ceil(10 x 1.8 / 36.878 x
+    100) = 10 + 49 = 59) still uses 40. Reaching the stop ends the day: a
+    later SOC 60 does not re-arm. The next day recomputes."""
+    strat, _ = _summer()
+    assert strat.dtg_desired(_JUL15_1700, True, 80.0) == (True, 40, "export")
+    t18 = datetime(2026, 7, 15, 18, 0)
+    strat.set_peak_export_forecast(_DAY, {16: 5.0, 17: 5.0, 18: 5.0, 19: 5.0}, 14, t18)
+    assert strat.dtg_desired(t18, True, 70.0) == (True, 40, "export")
+    assert strat.dtg_desired(t18, True, 41.0) == (False, 40, "at_stop_level")
+    t1830 = datetime(2026, 7, 15, 18, 30)
+    assert strat.dtg_desired(t1830, True, 60.0) == (False, 40, "stop_reached_today")
+    t16 = datetime(2026, 7, 16, 17, 0)
+    strat.set_peak_export_forecast(date(2026, 7, 16), dict(_HOURLY), 14, t16)
+    assert strat.dtg_desired(t16, True, 80.0) == (True, 40, "export")
+
+
+def test_stop_recomputed_from_remaining_window_after_restart():
+    """A fresh strategy (restart) at 18:30: 18 counts 0.5 → 1.0 + 2.0 =
+    3.0 kWh → ceil(3.0 x 1.8 / 36.878 x 100) = ceil(14.64) = 15 → stop
+    max(20, 10 + 15) = 25 (no persistence)."""
+    strat, _ = _summer()
+    t = datetime(2026, 7, 15, 18, 30)
+    assert strat.dtg_desired(t, True, 80.0) == (True, 25, "export")
 
 
 def test_stop_level_current_hour_prorated():
-    """17:30: 17 counts 0.5 → fc (1 + 2 + 2) x 1.35 = 6.75; live 2 x 2.5 =
-    5 → ceil(6.75/36.878*100) = ceil(18.30) = 19 → floor 20 wins."""
+    """17:30: 17 counts 0.5 → 1 + 2 + 2 = 5 kWh → ceil(5 x 1.8 / 36.878 x
+    100) = ceil(24.40) = 25 → stop 10 + 25 = 35 (floor 10)."""
     strat, _ = _summer()
     strat._peak_export_floor = 10
-    assert strat.export_stop_level(datetime(2026, 7, 15, 17, 30)) == (19, "ok")
+    assert strat.export_stop_level(datetime(2026, 7, 15, 17, 30)) == (35, "ok")
 
 
 @pytest.mark.parametrize("reserve,floor,tick_floor,expect", [
-    (10, 60, None, 60),   # floor extreme wins over rem 22
-    (30, 10, None, 30),   # inversion: reserve above floor
-    (10, 10, 50, 50),     # inclement tick floor wins
-    (10, 10, None, 22),   # rem need wins
+    (10, 60, None, 60),   # floor extreme wins over reserve + need 40
+    (30, 10, None, 60),   # reserve is NOT usable: 30 + 30
+    (10, 10, 50, 50),     # inclement tick floor wins over 40
+    (10, 10, None, 40),   # reserve + need wins
 ])
 def test_stop_level_config_extremes(reserve, floor, tick_floor, expect):
     strat, _ = _summer()
@@ -355,20 +365,34 @@ def test_stop_level_config_extremes(reserve, floor, tick_floor, expect):
     assert strat.export_stop_level(_JUL15_1700) == (expect, "ok")
 
 
-def test_soc_just_above_stop_boundary():
-    """stop 22: SOC 23 (= stop + 1) → OFF; 24 → ON."""
+def test_stop_overshoot_allowance(monkeypatch):
+    """Rung-1 DTG_STOP_OVERSHOOT_PCT is added to reserve + need: 2 → 42."""
+    import importlib
+    from custom_components.universal_room_automation.domain_coordinators.energy_battery import (
+        BatteryStrategy,
+    )
+    _live_k = importlib.import_module(
+        BatteryStrategy.__module__.rsplit(".", 1)[0] + ".energy_const")
+    monkeypatch.setattr(_live_k, "DTG_STOP_OVERSHOOT_PCT", 2)
     strat, _ = _summer()
-    assert strat.dtg_desired(_JUL15_1700, True, 23.0) == (False, 22, "at_stop_level")
-    assert strat.dtg_desired(_JUL15_1700, True, 24.0) == (True, 22, "export")
+    assert strat.export_stop_level(_JUL15_1700) == (42, "ok")
 
 
-@pytest.mark.parametrize("hourly,batt,why", [
-    (None, "7000", "export_forecast_missing"),
-    ({16: 2.0, 17: 2.0}, "7000", "export_forecast_missing"),   # hour 18 missing
-    (_HOURLY, "unavailable", "live_load_unknown"),
+@pytest.mark.parametrize("soc,expect", [
+    (41.0, (False, 40, "at_stop_level")),   # stop + 1
+    (42.0, (True, 40, "export")),
 ])
-def test_dtg_off_when_guard_inputs_missing(hourly, batt, why):
-    strat, _ = _summer(hourly=hourly, batt_w=batt)
+def test_soc_just_above_stop_boundary(soc, expect):
+    strat, _ = _summer()
+    assert strat.dtg_desired(_JUL15_1700, True, soc) == expect
+
+
+@pytest.mark.parametrize("hourly,why", [
+    (None, "export_forecast_missing"),
+    ({16: 2.0, 17: 2.0}, "export_forecast_missing"),   # hour 18 missing
+])
+def test_dtg_off_when_guard_inputs_missing(hourly, why):
+    strat, _ = _summer(hourly=hourly)
     strat.determine_mode("peak", "summer", now=_JUL15_1700)
     assert strat._tick_dtg_desired == (False, None, why)
 
@@ -423,7 +447,8 @@ def test_winter_inert_no_export_state():
 
 
 def test_peak_reserve_raised_when_reserve_governs(monkeypatch):
-    """B0 knob DTG_LIMIT_GOVERNS_STOP False → peak reserve = stop 22."""
+    """B0 knob DTG_LIMIT_GOVERNS_STOP False → peak reserve = stop 40
+    (REV 5: 10 + ceil(6.0 x 1.8 / 36.878 x 100) = 10 + 30)."""
     strat, _ = _summer()
     res = strat.determine_mode("peak", "summer", now=_JUL15_1700)
     assert _reserve(res) in (None, 10)
@@ -439,7 +464,7 @@ def test_peak_reserve_raised_when_reserve_governs(monkeypatch):
     monkeypatch.setattr(ec_k, "DTG_LIMIT_GOVERNS_STOP", False)
     strat2, _ = _summer()
     res2 = strat2.determine_mode("peak", "summer", now=_JUL15_1700)
-    assert _reserve(res2) == 22
+    assert _reserve(res2) == 40
 
 
 # ===========================================================================
@@ -535,6 +560,39 @@ async def test_dtg_limit_rewrite_deadband():
     assert hass.calls == []
     await r.reconcile(_JUL15_1700, (True, 24, "e"), observation_mode=False,
                       in_summer_peak=True)
+    assert ("number", "set_value", {"entity_id": _LIM, "value": 24}) in hass.calls
+
+
+@pytest.mark.asyncio
+async def test_dtg_limit_rounded_up_to_entity_step():
+    """REV 5: entity step 5 → stop 22 written as 25 (rounded UP, never
+    below the stop); stop 25 stays 25."""
+    hass = _RHass(sw="off")
+    hass._st[_LIM] = SimpleNamespace(state="0", attributes={"step": 5})
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "export"),
+                      observation_mode=False, in_summer_peak=True)
+    assert ("number", "set_value", {"entity_id": _LIM, "value": 25}) in hass.calls
+    hass2 = _RHass(sw="off")
+    hass2._st[_LIM] = SimpleNamespace(state="0", attributes={"step": 5})
+    r2, _ = _rec(hass2)
+    await r2.reconcile(_JUL15_1700, (True, 25, "export"),
+                       observation_mode=False, in_summer_peak=True)
+    assert ("number", "set_value", {"entity_id": _LIM, "value": 25}) in hass2.calls
+
+
+@pytest.mark.asyncio
+async def test_dtg_limit_step_fallback_when_entity_has_none(monkeypatch):
+    """No `step` attribute → DTG_LIMIT_STEP_PCT_FALLBACK (patched to 4):
+    stop 22 → 24."""
+    import importlib
+    _dk = importlib.import_module(
+        DtgReconciler.__module__.rsplit(".", 1)[0] + ".energy_const")
+    monkeypatch.setattr(_dk, "DTG_LIMIT_STEP_PCT_FALLBACK", 4)
+    hass = _RHass(sw="off")
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "export"),
+                      observation_mode=False, in_summer_peak=True)
     assert ("number", "set_value", {"entity_id": _LIM, "value": 24}) in hass.calls
 
 
@@ -748,15 +806,15 @@ async def test_forecast_tick_calls_peak_export_producer():
 
 def test_r3b_defaults_and_kill_switch_route():
     """Parsimony ruling: only the enable is an entity; the rest are rung-1
-    constants seeded on the strategy (D-2 floor 20, margin 1.35, summer
-    fill 100, wear 0)."""
+    constants seeded on the strategy (D-2 floor 20, margin 1.8 provisional
+    REV 5, summer fill 100, wear 0)."""
     from custom_components.universal_room_automation.domain_coordinators.energy import (
         EnergyCoordinator,
     )
     fresh, _ = _make()
     assert (fresh._peak_export_enabled, fresh._peak_export_floor,
             fresh._export_need_margin, fresh._summer_buffer_target,
-            fresh._wear_cost_cents) == (False, 20, 1.35, 100, 0.0)
+            fresh._wear_cost_cents) == (False, 20, 1.8, 100, 0.0)
     ec = EnergyCoordinator.__new__(EnergyCoordinator)
     ec._battery = fresh
     ec.peak_export_enabled = True
@@ -793,12 +851,13 @@ def test_rte_setting_drives_need():
 
 
 def test_rte_setting_drives_stop_level_and_wear_gate():
-    """RTE 0.81: stop rem = ceil(8.1/(0.9*40)*100) = ceil(22.5) = 23 (vs 22
-    at 0.85). Wear spread = 16.1843 - 8.5957/0.81 = 16.1843 - 10.6120 =
+    """RTE 0.75 (sqrt 0.866025): stop = 10 + ceil(6.0 x 1.8 / (0.866025 x
+    40) x 100) = 10 + ceil(31.18) = 42 (vs 40 at 0.85). RTE 0.81 Wear spread = 16.1843 - 8.5957/0.81 = 16.1843 - 10.6120 =
     5.5723 → wear 5.6 blocks (at 0.85 it passes, spread 6.07)."""
     strat, _ = _summer()
+    strat._rte = 0.75
+    assert strat.export_stop_level(_JUL15_1700) == (42, "ok")
     strat._rte = 0.81
-    assert strat.export_stop_level(_JUL15_1700) == (23, "ok")
     strat._wear_cost_cents = 5.6
     assert strat._export_wear_gate_ok(_JUL15_1700) is False
     strat._rte = 0.85
@@ -1438,11 +1497,11 @@ def test_grid_cap_inert_off_export_day():
 
 @pytest.mark.parametrize("floor_in,floor_out,m_in,m_out", [
     (30, 30, 1.6, 1.6), (5, 10, 0.5, 1.0), (99, 60, 3.0, 2.0),
-    (None, 20, None, 1.35), ("junk", 20, float("nan"), 1.35),
+    (None, 20, None, 1.8), ("junk", 20, float("nan"), 1.8),
 ])
 def test_export_option_setters_clamp(floor_in, floor_out, m_in, m_out):
     """REV 4 B: export floor 10-60 (default 20), safety margin 1.0-2.0
-    (default 1.35), from the Energy options' Advanced section."""
+    (default 1.8, provisional REV 5), from the Energy options' Advanced section."""
     from custom_components.universal_room_automation.domain_coordinators.energy import (
         EnergyCoordinator,
     )

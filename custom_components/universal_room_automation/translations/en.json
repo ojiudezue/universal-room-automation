@@ -1300,7 +1300,7 @@
             },
             "data_description": {
               "energy_peak_export_floor": "Summer peak export never takes the battery below this charge level. Default 20%.",
-              "energy_export_need_margin": "Extra battery kept back for the rest of the peak, as a multiple of the forecast load. Default 1.35."
+              "energy_export_need_margin": "Extra battery kept back for the rest of the peak, as a multiple of the forecast load. Default 1.8."
             }
           }
         },

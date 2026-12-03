@@ -10,8 +10,13 @@ Plan: `docs/planning/PLANNING_ec_energy_strategy_revision.md` (REV 4 = as built)
    trusted SOC, wear gate). When it holds, the summer off-peak fill opens on every summer day toward
    `min(peak_buffer_target, 100)` (mid-peak continuation never reads it), and inside 16:00-20:00 the ONE DTG reconciler
    arms the Enphase cloud Discharge-To-Grid schedule down to the peak-guard stop level:
-   `max(reserve, 20, inclement floor, remaining need)`, remaining need = max(14-day hourly forecast × 1.35, live net
-   load × remaining hours). Every other tick, every early return, a cycle exception, observation mode and unload
+   `max(export floor 20, inclement floor, reserve + remaining need %)`, remaining need % = the remaining window's
+   14-day hourly forecast × margin over the usable battery (√RTE × capacity). The stop is computed once per day and
+   held (one limit write, rounded up to the limit's step); no re-arm after SOC reaches it; a restart recomputes from
+   the remaining window. **Margin 1.8 and this stop rule are PROVISIONAL pending the economic-stop analysis
+   (`docs/planning/AUDIT_ec_export_stop_economics.md`).** Full-summer replay: margin 1.6 → 29.6 kWh peak import
+   (fails the 18.15 kWh allowance), 1.8 → 15.7 kWh (passes). Every other tick, every early return, a cycle exception,
+   observation mode and unload
    drive it OFF. Only today's weekday switch is armed. Trip-wires: schedule found ON outside a summer peak hour (high
    NM, once/day); 3 failed reconciles (NM, leg unhealthy for the day).
 2. **Battery Round-Trip Efficiency** becomes a per-home Number (default 0.85, was a 0.90 constant) read by every
@@ -37,8 +42,9 @@ Plan: `docs/planning/PLANNING_ec_energy_strategy_revision.md` (REV 4 = as built)
     `prepeak_preserve_enabled`, `battery_rte_*`, and the `very_poor` key in `drain_targets` / `drain_targets_effective`.
 8. **Load-shed trip-wire:** one low NM per week if load shedding starts on a day the battery exported.
 
-**BLOCKING before Summer Peak Export is turned on:** the replay acceptance `test_summer_peak_import_within_allowance`
-fails on the committed summer week (21.3 kWh peak import vs 0; allowance 1.18/week). See plan REV 4 fix-up round.
+**Before Summer Peak Export is turned on:** the replay acceptance `test_summer_peak_import_within_allowance` now
+passes on the committed summer week (plan REV 5 guard), but the stop rule and margin are provisional until the
+economic-stop analysis decides between this fixed allowance and an economic stop.
 
 ## Entities: added / removed / renamed (net vs before the arc)
 

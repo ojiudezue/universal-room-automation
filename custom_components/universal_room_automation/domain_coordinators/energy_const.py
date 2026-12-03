@@ -1611,7 +1611,7 @@ PEAK_EXPORT_FLOOR_PCT: Final[int] = 20          # default
 MIN_ENERGY_PEAK_EXPORT_FLOOR: Final[int] = 10
 MAX_ENERGY_PEAK_EXPORT_FLOOR: Final[int] = 60
 CONF_ENERGY_EXPORT_NEED_MARGIN: Final = "energy_export_need_margin"
-PEAK_EXPORT_NEED_MARGIN: Final[float] = 1.35    # default (REV 3)
+PEAK_EXPORT_NEED_MARGIN: Final[float] = 1.8     # default (REV 5: full-summer replay; was 1.35)
 MIN_ENERGY_EXPORT_NEED_MARGIN: Final[float] = 1.0
 MAX_ENERGY_EXPORT_NEED_MARGIN: Final[float] = 2.0
 # Summer fill target on export days; effective = min(peak_buffer_target,
@@ -1660,6 +1660,13 @@ DTG_MISMATCH_TICKS_UNHEALTHY: Final[int] = 3
 # the stop level moves by at least this many points (churn bound on the
 # cloud API).
 DTG_LIMIT_REWRITE_DEADBAND_PCT: Final[int] = 2
+# Rung 1, B0-dependent (REV 5): stop-latency overshoot allowance added to the
+# daily stop (SOC points the battery overshoots between reaching the limit and
+# export ending; ~1 % at 11.5 kW x 2 min). 0 until B0 measures the latency.
+DTG_STOP_OVERSHOOT_PCT: Final[int] = 0
+# Rung 1, B0-dependent: the limit is rounded UP to the limit entity's `step`
+# attribute; this is the fallback when the entity publishes none.
+DTG_LIMIT_STEP_PCT_FALLBACK: Final[int] = 1
 
 # HVAC energy pre-heat SOC gate (operator decision D-4, REV 3): the
 # `pre_heat` constraint requires soc > min(PREHEAT_SOC_GATE_MAX_PCT,

@@ -259,14 +259,6 @@ def test_season_cost_not_worse(season, _clock):
     assert rev_cost <= cur_cost + 0.01, (season, cur_cost, rev_cost)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "BLOCKING Tier-3 finding (build 2 fix-up, 2026-12-02): on the committed "
-    "summer week the as-built peak guard (stop = literal max(reserve, floor, "
-    "inclement, need%), margin 1.35) imports 21.3 kWh at peak vs 0 current; "
-    "allowance 1.18/week. Probe: sum-form stop (reserve + need) m1.35 12.3, "
-    "m1.6 2.3; max-form m1.6 13.1, m2.0 6.0. Planner/operator decision; "
-    "R3b ships OFF. strict: turns RED once fixed so this marker is removed."
-))
 def test_summer_peak_import_within_allowance(_clock):
     _, cur_imp, _ = _run(_DATA["summer"], revised=False, clock=_clock)
     _, rev_imp, _ = _run(_DATA["summer"], revised=True, clock=_clock)

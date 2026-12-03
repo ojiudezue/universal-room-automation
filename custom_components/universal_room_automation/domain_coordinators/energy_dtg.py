@@ -119,10 +119,26 @@ class DtgReconciler:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("DTG notify failed", exc_info=True)
 
+    def _limit_step(self, eid: str) -> float:
+        """The limit entity's `step` attribute, else the rung-1 fallback."""
+        try:
+            st = self.hass.states.get(eid)
+            step = float(st.attributes.get("step")) if st is not None else 0.0
+        except Exception:  # noqa: BLE001
+            step = 0.0
+        if not step or step <= 0:
+            step = float(_k.DTG_LIMIT_STEP_PCT_FALLBACK)
+        return step
+
     async def _prepare_arm(self, now: datetime, stop_level: int) -> None:
-        """Limit before arm (F7 R2-H1) + today-only weekday arming (R2-H3a)."""
+        """Limit before arm (F7 R2-H1) + today-only weekday arming (R2-H3a).
+        REV 5: the stop is rounded UP to the limit's step (never below)."""
+        import math
         edited = False
         limit = self._eid(_k.CONF_ENERGY_DTG_LIMIT_ENTITY)
+        if limit is not None:
+            step = self._limit_step(limit)
+            stop_level = int(math.ceil(float(stop_level) / step) * step)
         if limit is not None and (
             self._last_limit_written is None
             or abs(int(stop_level) - self._last_limit_written)

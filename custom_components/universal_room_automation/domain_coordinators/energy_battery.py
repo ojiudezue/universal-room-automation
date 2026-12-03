@@ -868,6 +868,10 @@ class BatteryStrategy:
         self._tick_dtg_desired: tuple[bool, int | None, str] = (
             False, None, "no_decision",
         )
+        # REV 5: the day's held stop (date, stop) and the day the stop was
+        # reached (no re-arm). RAM only by design.
+        self._export_stop_held: tuple[Any, int] | None = None
+        self._export_stop_reached_day: Any = None
 
         # dp-drain-target-value-stamp — cross-tick VALUE STAMP consumed by
         # EnergyCoordinator DP tick. Stamped only inside determine_mode's
@@ -5910,24 +5914,15 @@ class BatteryStrategy:
             "computed_at": computed_at,
         }
 
-    def _live_net_load_kw(self) -> float | None:
-        """Live net load (house load minus solar), kW: grid net plus the
-        battery's discharge (battery_power_w is negative while
-        discharging). None when either reading is missing: while exporting
-        the grid net alone understates the load (fail closed)."""
-        net_w = self.net_power_w
-        batt_w = self.battery_power_w
-        if net_w is None or batt_w is None:
-            return None
-        return (float(net_w) - float(batt_w)) / 1000.0
-
     def export_stop_level(self, now: datetime) -> tuple[int | None, str]:
-        """Peak-guard stop level (REV 3): max(reserve, export floor,
-        inclement tick floor, remaining-need %), with remaining-need kWh =
-        max(sum of the remaining peak hours' 14-day mean net load x margin,
-        live net load x remaining peak hours). The current hour is
-        pro-rated by the minutes left. (None, reason) = unresolvable ->
-        caller desires OFF."""
+        """Peak-guard stop level (REV 5): max(export floor, inclement tick
+        floor, reserve + need% + overshoot), need% = the remaining peak
+        hours' 14-day mean net load x margin over the USABLE battery
+        (sqrt(RTE) x capacity; the reserve is not usable). The current hour
+        is pro-rated by the minutes left. (None, reason) = unresolvable ->
+        caller desires OFF. No live-load term (REV 5: no measured effect
+        with a fixed daily stop)."""
+        from . import energy_const as _k
         from .energy_const import FORECAST_PERIOD_MIX_MIN_DAYS
         hours = self._summer_peak_hours_left_today(now)
         if not hours:
@@ -5947,7 +5942,6 @@ class BatteryStrategy:
             return (None, "export_forecast_stale")
         hourly = fc["hourly"]
         fc_kwh = 0.0
-        rem_h = 0.0
         for h in hours:
             if h.hour not in hourly:
                 return (None, "export_forecast_missing")
@@ -5958,31 +5952,32 @@ class BatteryStrategy:
                     (h + timedelta(hours=1) - now).total_seconds() / 3600.0,
                 )
             fc_kwh += max(0.0, float(hourly[h.hour])) * frac
-            rem_h += frac
-        live = self._live_net_load_kw()
-        if live is None:
-            return (None, "live_load_unknown")
-        rem_kwh = max(
-            fc_kwh * float(self._export_need_margin),
-            max(0.0, live) * rem_h,
-        )
         capacity = self._battery_capacity_kwh()
         if capacity is None or capacity <= 0:
             capacity = float(BATTERY_CAPACITY_KWH)
-        rem_pct = int(math.ceil(
-            rem_kwh / (math.sqrt(self.round_trip_efficiency) * capacity) * 100.0
+        need_pct = int(math.ceil(
+            fc_kwh * float(self._export_need_margin)
+            / (math.sqrt(self.round_trip_efficiency) * capacity) * 100.0
         ))
         tick_floor = getattr(self, "_tick_reserve_floor", None)
         stop = max(
-            int(self.reserve_soc), int(self._peak_export_floor),
-            int(tick_floor or 0), rem_pct,
+            int(self._peak_export_floor),
+            int(tick_floor or 0),
+            int(self.reserve_soc) + need_pct + int(_k.DTG_STOP_OVERSHOOT_PCT),
         )
         return (min(100, stop), "ok")
 
     def dtg_desired(
         self, now: datetime, planned: bool, soc: float | None,
     ) -> tuple[bool, int | None, str]:
-        """(desired_on, stop_level, reason) for the DTG reconciler (F7)."""
+        """(desired_on, stop_level, reason) for the DTG reconciler (F7).
+
+        REV 5: the stop is computed ONCE per local day, at the first summer
+        peak tick where it resolves, and HELD for the rest of the window
+        (one limit write, one ON, one OFF). Once SOC reaches the stop the
+        day is done: no re-arm. RAM only: after a restart mid-window the
+        stop is recomputed from the remaining window (the correct need at
+        that moment)."""
         from . import energy_const as _k
         if not planned:
             return (False, None, "not_planned")
@@ -5998,10 +5993,20 @@ class BatteryStrategy:
                 in_window = True
         if not in_window:
             return (False, None, "outside_summer_peak")
-        stop, why = self.export_stop_level(now)
-        if stop is None:
-            return (False, None, why)
+        today = now.date()
+        held = getattr(self, "_export_stop_held", None)
+        if held is not None and held[0] == today:
+            stop = held[1]
+        else:
+            stop, why = self.export_stop_level(now)
+            if stop is None:
+                return (False, None, why)
+            self._export_stop_held = (today, stop)
+            self._export_stop_reached_day = None
+        if getattr(self, "_export_stop_reached_day", None) == today:
+            return (False, stop, "stop_reached_today")
         if soc is None or float(soc) <= stop + 1:
+            self._export_stop_reached_day = today
             return (False, stop, "at_stop_level")
         return (True, stop, "export")
 
