@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-02T17:39:17-06:00_ - _Data commit: `5206c0037b88`_ - _last_reconciled: 2026-12-01_
+_Generated: 2026-12-02T18:00:29-06:00_ - _Data commit: `57b631eaf60d`_ - _last_reconciled: 2026-12-01_
 
 
 ## Columns
@@ -697,7 +697,7 @@ _created 2026-12-01 06:10 · updated 2026-12-01 18:10_
 - **Origin:** 2026-12-01 - Operator asked why SOC was held high. Trace 12-01: 23:57-02:34 CST off-peak drain 40->20% at 4.35c, then attain charged 20->91% from grid 02:34-04:34 for the new winter 05-09 mid-peak (energy_const.py:51-65, first winter day...
 - **Why:** Drained energy displaced 4.35c grid then was re-bought at 4.35c plus ~10% round-trip loss. The drain should stop (hold SOC) when a pre-peak buffer charge is certain, i.e. post-evening-peak SOC left above what the next window needs.
 - **Next:** Me: Build 2 (R3b + part A + RTE 0.85) building on feature/ec-strategy-b2; B0 auto-runs 12-03 13:00 -> analyse /home/okosisi/b0_dtg_test_log.json, adjust B0-dependent constants, Tier 3 reviews (A-D + G), operator checkpoint, deploy.
-- **Forensic keys (21):**
+- **Forensic keys (23):**
   - `tier`: 3
   - `arc`: docs/planning/ARC_ec_energy_strategy_revision.md
   - `operator_2026_12_01_b0`: Approved — unattended B0 DTG test 12-02 ~13:00, 30 min, Enphase limit 60, abort SOC<62; script .claude/scratch/b0_dtg_test.py
@@ -714,6 +714,8 @@ _created 2026-12-01 06:10 · updated 2026-12-01 18:10_
   - `rte_in_build2_2026_12_02`: RTE becomes a per-home Number (default 0.85) behind one accessor + monthly measure-and-warn from Envoy lifetime counters (no auto-set; counter glitches). Both in Build 2, not a follow-on.
   - `operator_2026_12_02_scope`: Yes do [evening sizing]. Approved [merge R1/R2 switches, drop Very Poor tier]. Make sure labels follow our simplicity guidelines. [EV SOC settings] Do a check. I'd like an analysis and option. Nightly scoring run. I want one more done wi...
   - `build2_scope_2026_12_02`: Build 2 now = R3b export + part A trip-wire + R2 evening window (REV 4, reverses D-1) + margin default 1.4 + shortfall trip-wire + one merged switch + drop Very Poor drain + labels <=3 words + Battery Efficiency number with read-only mea...
+  - `operator_2026_12_02_dashboard`: We have to plan for updates to the URA-8 dashboard from this cycle. All matching the style and improving it where possible. I'd forgotten
+  - `dashboard_in_arc_2026_12_02`: Folded into Build 2 (no new card): ura-v8 plan (breakage inventory for removed/merged entities, fill-plan + window-outcome + Battery Efficiency pair with colour + summer export cards, settings labels), backup then edit right after the Bu...
   - `operator_2026_12_02_b0_rerun`: Yes (to: rerun B0 12-03 ~13:00, 30 min, Enphase limit 60, abort SOC<62)
   - `operator_2026_12_02_go`: Ready to keep going to finish the arc? Got all measurements in place. I believe I have approved
   - `b0_rescheduled_2026_12_02`: Operator's 12-02 Enphase screenshot (SOC up to ~91% around 15:00) was NOT B0: recorder shows the DTG switch off all afternoon; reserve 20->90 at 14:50 CST, ~12 kW grid import 14:50-15:30, the evening-peak pre-charge. B0 now runs on the H...

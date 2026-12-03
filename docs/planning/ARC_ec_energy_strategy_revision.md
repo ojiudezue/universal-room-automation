@@ -40,6 +40,7 @@ Strategy selection per home (portability) — folded onto the parent as `followo
 | R2 zero-fire trip-wire (forecast-missing → NM) | G5 | with Build 2 |
 | RTE: measured 0.855 ex-standby; per-home setting (0.85) + monthly measure-and-warn | G3 | in Build 2 (operator 12-02: no follow-ons) |
 | R2 margin 1.2 -> 1.4 (174-day replay) + shortfall trip-wire | G1 G3 | live knob set 12-02; default + trip-wire in Build 2 |
+| ura-v8 dashboard: fix cards on removed/merged entities + strategy/efficiency/export cards | G5 | with Build 2 (operator 12-02) |
 | Nightly counterfactual scoring | G3 G4 | with Build 2 if cheap, else follow-on on parent |
 
 ## Drift checks
