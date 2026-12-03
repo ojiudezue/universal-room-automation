@@ -22786,7 +22786,9 @@ cards:
   sweep: "ADJACENT to EC-WINTER-PREPEAK-DRAIN-WASTE-1 (same label pass, different domain: EV logic, outside the arc charter) -> own card, not folded."
   name_options: "Name reads with its value, e.g. 'Car Waits Until 85%'. 85: Car Waits Until / Home Battery First / Solar Fills Home. 80: Car Stops Below / Protect Home Battery / Car Drain Limit. 95: Surplus To Car / Car Gets Extra / Spill To Car."
   name_eval: "Proposed rubric (scriptable + LLM judge): <=3 words; no denylist jargon; reads as a sentence with its value and unit; says who acts (car/home); no two names read as a pair; a fresh reader given only name+value predicts the behaviour (judge scores against the audit's plain description)."
-  next: "PICK: one name per setting (or approve the name-eval rubric) -> I fix names + help text, add which-rule-acted attribute + zero-fire trip-wire, Tier 1 build."
+  operator_2026_12_02_eval: "Automatic name scoring ... Do else Park the EV sensor name card. Not satisfied"
+  name_eval_run_2026_12_02: "Blind reader (no context) predicted behaviour for 21 names. Correct+unambiguous: 85 Solar Home First (only one that conveys the sunny-day condition), Home Battery First, Home Before Car; 80 Protect Home Battery (conf 4), Car Drain Limit; 95 Surplus To Car, Spill To Car, Car Uses Surplus. Misread: Never Drain Below / Home Battery Floor / Keep For Home (read as a floor on all use), Car Charges Above (read as only-above). Pair confusion: current Pause/Resume names (flagged clearest confusing pair); Car Stops Below + Car Starts At read as a stop/start pair, so the all-'Car' set fails. Winner set: Solar Home First 85 / Protect Home Battery 80 / Surplus To Car 95."
+  next: "APPROVE: Solar Home First / Protect Home Battery / Surplus To Car (or park) -> Tier 1 build: names + help text, which-rule-acted attribute, zero-fire trip-wire."
   links: {"related": ["EC-WINTER-PREPEAK-DRAIN-WASTE-1"], "audit": "docs/planning/AUDIT_ev_battery_soc_settings.md"}
 - id: EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1
   arc_cut_v5_108_45: "NOT cut - Build 2 of the same arc, next after the B0 export test"
