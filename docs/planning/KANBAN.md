@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-02T19:51:00-06:00_ - _Data commit: `0a55ee421ac7`_ - _last_reconciled: 2026-12-01_
+_Generated: 2026-12-02T20:11:12-06:00_ - _Data commit: `5af42670b014`_ - _last_reconciled: 2026-12-03_
 
 
 ## Columns
@@ -15,11 +15,11 @@ _Generated: 2026-12-02T19:51:00-06:00_ - _Data commit: `0a55ee421ac7`_ - _last_r
 | 📝 Planned | 25 |
 | 🔨 In progress | 4 |
 | 🔍 Review | 3 |
-| ⏸️ Waiting on operator | 39 |
+| ⏸️ Waiting on operator | 40 |
 | ⏳ Waiting on me (Claude) | 3 |
-| 🚀 Shipped (organic open) | 6 |
+| 🚀 Shipped (organic open) | 4 |
 | 🅿️ Parked | 155 |
-| ✅ Done | 519 |
+| ✅ Done | 521 |
 
 ## 📥 Inbox (1)
 _raw capture_
@@ -834,18 +834,19 @@ _created 2026-11-27 02:05 · updated 2026-12-02 02:25 · refined_
 
 ### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **nm** - status: **review**
-_created 2026-11-30 13:00 · updated 2026-12-02 02:25 · refined_
+_created 2026-11-30 13:00 · updated 2026-12-03 02:10 · refined_
 - **Origin:** 2026-11-30 - Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-te...
 - **Why:** NM's echo rail only knows NM's own sends, so another agent's message reflected back as inbound reaches the command parser (silence/ack/safe word).
 - **Next:** Ship at the next attended deploy (merge fix/overnight-1202-nm-homelab-prefix, README, deploy.sh --cards). Live check: no notification_inbound rows with HomeLab text get a reply; by_command shows agent_prefix rising and unknown_suppressed...
-- **Forensic keys (5):**
+- **Forensic keys (6):**
+  - `instance_2026_12_03_overnight`: Cost of waiting, measured (URA DB notification_inbound, read-only, 02:05 CST): since the 11-30 21:05Z restart, 135 HomeLab texts and 28 of NM's own multi-line 'Perimeter Alert - Person Detected' echoes were each answered 'Unknown command...
   - `tier`: 1
   - `residual_2026_12_02_homelab`: Overnight measurement (URA DB notification_inbound, read-only, 02:1x CST): since the Kuma prefix went live with v5.108.45 (last Kuma row 12-01 18:36Z) the Kuma echoes stopped, but HomeLab agent texts (prefix "🏠 HomeLab:", "🏠 HomeLab ALER...
   - `operator_decision_2026_11_12`: (carried from NM-BB-CHATGUID-SELFSEND-1 operator_2026_11_12_unknown_reply, verbatim) Operator: stop the loop, and make the reply friendlier and more helpful, saying it did not understand. Shape: no reply to multi-line/long texts or texts...
   - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL (measured above). (1b) Config-first: NM_INBOUND_IGNORE_PREFIXES is a rung-1 module constant, no live knob. (2) Prior art REUSE NM_INBOUND_IGNORE_PREFIXES + _nm_prefix_norm (notification_manager.py:345, :4549-4560)...
   - `built_2026_12_02_overnight`: Built on fix/overnight-1202-nm-homelab-prefix (6c3f23d69 build, 7156d2f6f review A, 4db80d0ac review B, 3f1fe04be A1 fix-up). notification_manager.py: '🏠 HomeLab' added to NM_INBOUND_IGNORE_PREFIXES; NM_UNKNOWN_REPLY_MAX_LEN=80 (rung 1, ...
 
-## ⏸️ Waiting on operator (39)
+## ⏸️ Waiting on operator (40)
 _needs a human call — groomed first_
 
 ### `CENSUS-DECONFLICTION-LEDGER-1` - Core census: one dedup function (deconflict_house), the crossing ledger with its empty-house anchor, the awareness view and Vision Assisted Census switch (ships dark, trust view unchanged) — _#1 · WSJF 16.0 · v8 tc6 u2 /e1_
@@ -1457,7 +1458,21 @@ _created 2026-11-25 02:11 · updated 2026-11-28 02:03 · initial_
   - `evidence_2026_11_25_overnight`: URA DB notification_log: burst 11-24 05:13:59-05:14:05Z wrote CRITICAL exterior_person summary rows for 3 locations (rear_ptz_person_occupancy_2, rear_ptz_person_detected 'Detected' + 'Escalated', g5_bullet_person_detected). The slot pag...
   - `recheck_2026_11_28_overnight`: Default A was due 'at the next attended session'; the 11-27 attended session (v5.108.40/41) did not take it. Not built tonight: the review lane holds 3 cards (WIP cap - overnight drains, does not start builds). Default A stands for the n...
 
-### `WALLPANEL-BROWSER-MOD-POPUPS-1` - Wall panels: Browser Mod fixed IDs + view-independent pop-ups (doorbell/security/timer/laundry) instead of select-driven view reloads — _#29 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EGRESS-ANCHOR-COVERAGE-1` - Door notices rarely name the person, because the phone-confirmed naming path almost never gets the face evidence it needs — _#29 · WSJF 2.2 · v6 tc3 u2 /e5_
+thread: **identity** - status: **waiting_operator** - approval: **blocked**
+_created 2026-12-03 02:10 · initial_
+- **Problem / Solution:**
+  - Problem: when someone comes through a door, the notice can only use their name if the face match is strong or their own phone has just arrived home and a live camera face backs it up. That phone-confirmed path worked both times it fired,...
+- **Origin:** 2026-12-03 - Overnight soak exit of EGRESS-DIRECTION-AWARE-IDENTITY-1 (met with this residual); fix options from AUDIT_named_notice_drop_2026_11_26.md, which were never carded.
+- **Why:** Swept against: kanban.data.yaml (title + why; no open card on anchor coverage or the 11-26 audit's options), BACKLOG.md, AUDIT_identity_arc_gates_2026_11_26.md row 5 and AUDIT_named_notice_drop_2026_11_26.md fix candidates. Verdict NEW, ...
+- **Next:** PICK: A (recommended - your 11-17 answer 'phone is more reliable now, face after phone') let the phone-confirmed path also accept a single-camera face (0.6) or a relayed Frigate face when the person's own phone arrival edge is in the win...
+- **Parsimony:** [AMBIGUOUS - doctrine call] The phone-confirmed naming path fires on 0.4% of crossings (2/516, 11-22..12-02), so named door notices stay rare.
+- **Refs:** docs/planning/AUDIT_named_notice_drop_2026_11_26.md; docs/planning/AUDIT_identity_arc_gates_2026_11_26.md; custom_components/universal_room_automation/transit_validator.py:3227-3301 (_edge_anchor_gates)
+- **Forensic keys (2):**
+  - `paged_2026_12_03_overnight`: Paged 02:05 CST in one quiet notification (notify.madronehapushover, priority -1, HA REST 200).
+  - `tier`: 2
+
+### `WALLPANEL-BROWSER-MOD-POPUPS-1` - Wall panels: Browser Mod fixed IDs + view-independent pop-ups (doorbell/security/timer/laundry) instead of select-driven view reloads — _#30 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboards** - status: **waiting_operator**
 _created 2026-11-02_
 - **Why:** KS select.<p>_panel_dashboard_view reloads the page (suspected renderer-spin trigger, WALL-HEAT-1) and can't overlay alerts. Verified 2026-11-02: browser_mod 3.4.1 installed; its JS loads in EVERY browser already (mod_view.py:35 add_extr...
@@ -1466,7 +1481,7 @@ _created 2026-11-02_
   - `tier`: 2
   - `review_2026_11_02`: Pushback: (1) use browser_mod.popup with inline card content, not Bubble #hash pop-ups on ura-v8 - hash pop-ups only open if the panel is on the view holding them, and they add cards to the dashboard phones use; (2) no unlock button on t...
 
-### `CENSUS-UNIDENTIFIED-SNAPSHOT-1` - Attach a camera snapshot to unidentified/guest census events so the operator can check who it was — _#30 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `CENSUS-UNIDENTIFIED-SNAPSHOT-1` - Attach a camera snapshot to unidentified/guest census events so the operator can check who it was — _#31 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **waiting_operator**
 _created 2026-10-24 · updated 2026-10-25 02:08 · refined_
 - **Why:** Unidentified counts feed GUEST arming and security; a picture turns an opaque number into a one-glance check and gives face-retraining samples (FRIGATE-FACE-MISLABEL-OJI-1).
@@ -1476,7 +1491,7 @@ _created 2026-10-24 · updated 2026-10-25 02:08 · refined_
   - `tier`: 2
   - `sweep_2026_10_25_overnight`: ADJACENT, not duplicate. Swept board (snapshot/unidentified/guest), BACKLOG (guest false-arming item 3), planning docs (PLANNING_snap1_at_detection_snapshots.md, guest plans), IDENTITY_FUSION_CAMERAS_MANUAL. SNAP-1 (done) built at-detect...
 
-### `EC-ATTAIN-RATE-DUP-SAMPLE-1` - The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window — _#31 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-ATTAIN-RATE-DUP-SAMPLE-1` - The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window — _#32 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-11-12 14:13 · updated 2026-11-15 02:15 · initial_
 - **Problem / Solution:**
@@ -1488,7 +1503,7 @@ _created 2026-11-12 14:13 · updated 2026-11-15 02:15 · initial_
   - `verified_2026_11_15_overnight`: STILL-REAL (code read on develop): energy_battery.py:4189 (_classify_attain_rung, every tick) and :6049 (_run_attain_branch) both call _record_attain_sample (:5055), which appends (now, soc) with no same-timestamp check; the call-site co...
   - `tier`: 2-DB
 
-### `DASH-V8-VEHICLE-STATUS-CARD-1` - Add ngocjohn/vehicle-status-card for the CX-90 PHEV to the Now tab of the URA v8 dashboard — _#32 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `DASH-V8-VEHICLE-STATUS-CARD-1` - Add ngocjohn/vehicle-status-card for the CX-90 PHEV to the Now tab of the URA v8 dashboard — _#33 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-15 20:40 · updated 2026-11-21 02:10_
 - **Origin:** 2026-11-15 - Operator aside after the v5.108.28/29 go.
@@ -1499,7 +1514,7 @@ _created 2026-11-15 20:40 · updated 2026-11-21 02:10_
   - `facts_2026_11_15`: mazda_cs entry loaded (01M7H3M7KAAT61GFEEHMFVA518), device garage_a_2025_cx_90_phev_preferred: doors/trunk/lock, plugged_in, charging switch, charge_level, remaining_charging_time_ac, fuel %, ranges, tire pressures + warnings, climate, d...
   - `triage_2026_11_21_overnight`: Moved inbox -> waiting_operator: the only blocker is the install yes the card itself names (third-party frontend code = always-explicit). Not done overnight (HA write).
 
-### `FOYER-FISHEYE-DEWARP-1` - Dewarp the Foyer fisheye still before any interior vision read; the Foyer camera also sees the Living Room (cross-room overlap) — _#33 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `FOYER-FISHEYE-DEWARP-1` - Dewarp the Foyer fisheye still before any interior vision read; the Foyer camera also sees the Living Room (cross-room overlap) — _#34 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **waiting_operator**
 _created 2026-11-16 01:50 · updated 2026-11-25 02:11_
 - **Origin:** 2026-11-16 - Interior D0(g) pilot (AUDIT_vision_interior_d0g_pilot_2026_11_16.md): both Foyer frames graded wrong.
@@ -1514,13 +1529,14 @@ _created 2026-11-16 01:50 · updated 2026-11-25 02:11_
   - `soak_exit_2026_11_25_overnight`: PARTIAL, needs you. (1) Dewarp SHIPPED v5.108.32 as a per-still remap (interior_dewarp.py; counter interior_vision.py:816); README_v5.108.32 row 3 Partial PASS: groups_dewarp_capable = Foyer + Living Room. Fire check (URA DB memory_episo...
   - `residual_overlap_2026_11_25`: Foyer camera also sees the Living Room: draw a foyer-floor-only Frigate zone on the Foyer camera (show you the outline on a still first), restart Frigate while awake, then switch the URA interior record and ledger floor overlap to that z...
 
-### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#34 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#35 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **waiting_operator**
-_created 2026-11-15 20:10 · updated 2026-12-02 02:05_
+_created 2026-11-15 20:10 · updated 2026-12-03 02:10_
 - **Origin:** 2026-11-15 - Operator: ship the People screen first. Split for the v5.108.29 deploy; parent keeps D2/D3/D4/D6/D7.
 - **Why:** Reviews A+G, B, C (130 mutations); fix pass b769c29e (40/40 fix sites RED); develop merge 235f5c0f; allowlist pin c8a9a16c. B0 live form check right after install, rollback if the form fails.
 - **Next:** DO (1 min): in URA -> Coordinator Manager options -> People, clear one room pick on any person and save -> I read person_profiles; the key gone/empty closes this. Profile saving without a reload is already proven.
-- **Forensic keys (12):**
+- **Forensic keys (13):**
+  - `recheck_2026_12_03_overnight`: STILL-WAITING (core.config_entries person_profiles, 02:06 CST): CM saved again 2026-12-02 23:29Z (Oji's default playlist), but all four people still have one bedroom and one bathroom pick; no pick cleared. DO stands.
   - `recheck_2026_11_29_overnight`: STILL-WAITING (person_profiles 02:01 CST): every person still has both rooms_bathroom and rooms_bedroom set; no cleared pick seen. DO stands.
   - `recheck_2026_11_30_overnight`: STILL-WAITING (person_profiles, 02:01 CST): CM entry modified_at is now 2026-11-26 13:07:50Z (a save after 11-24), but every person still has both a bedroom and a bathroom pick; no cleared pick seen. DO stands.
   - `recheck_2026_11_24_overnight`: STILL-WAITING: no person_profiles key in any URA config entry (core.config_entries on the live mount).
@@ -1534,7 +1550,7 @@ _created 2026-11-15 20:10 · updated 2026-12-02 02:05_
   - `recheck_2026_12_01_overnight`: STILL-WAITING (person_profiles, 02:03 CST): CM entry saved again 2026-11-30T20:50Z (Oji turned arrival music on), but every person still has one bedroom and one bathroom pick; no cleared pick. DO stands.
   - `recheck_2026_12_02_overnight`: STILL-WAITING (core.config_entries person_profiles, 02:0x CST): all four people still have one bedroom + one bathroom pick; no pick cleared. DO stands.
 
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#35 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#36 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1554,7 +1570,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#36 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#37 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -1577,7 +1593,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#37 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#38 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -1597,7 +1613,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#38 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#39 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1612,7 +1628,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#39 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#40 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
@@ -1678,20 +1694,22 @@ thread: **wigton** - status: **waiting_me**
 - **Forensic keys (1):**
   - `tier`: 1
 
-## 🚀 Shipped (organic open) (6)
+## 🚀 Shipped (organic open) (4)
 _live, awaiting proof_
 
 ### `MF-MA-PATH-NON-MA-SOURCE-1` - Music following sends every WiiM move down the Music Assistant path even when the music is AirPlay, so all 13 moves since 11-21 failed — _#1 · WSJF 7.0 · v7 tc5 u2 /e2_
 thread: **music** - status: **shipped_organic**
-_created 2026-11-22 02:05 · updated 2026-11-30 02:02 · refined_
+_created 2026-11-22 02:05 · updated 2026-12-03 02:10 · refined_
 - **Problem / Solution:**
   - Problem: when someone plays music to a WiiM speaker over AirPlay and walks to another room, URA tries to move it with Music Assistant, but Music Assistant has nothing queued (the music never went through it), so the move fails every time...
 - **Origin:** 2026-11-22 - Found by the overnight soak-exit disposition of MUSIC-FOLLOWING-TRANSFER-REPAIR-1 (ura-prober + orchestrator recorder read).
 - **Why:** Music following is operator mission-critical (ships ON, must work day 1). AirPlay to WiiM appears to be the household's normal way to play, so the MA path as wired fails on the common case.
-- **Next:** Me, next attended batched release: merge fix/mf-airplay-not-transferable (+ the lower-case review-LOW commit 9923d3b1e on combo) and deploy via deploy.sh --cards. Live check: the next AirPlay move logs music_follow_decision outcome sourc...
+- **Next:** Me: judge on the next AirPlay move (music_follow_decision outcome source_not_transferable, zero new failed/ma HomeAssistantError). Dispose-by 2026-12-07: if no music has moved by then, park with the trigger 'next music_follow_decision row'.
 - **Parsimony:** [BUILD] With AirPlay playing on a WiiM source, _resolve_path returns PATH_MA and transfer_queue fails 100% of the time.
 - **Refs:** docs/readmes/README_v5.108.35.md
-- **Forensic keys (11):**
+- **Forensic keys (13):**
+  - `residual_a_l1`: Review residual A-L1 stays on this card (carried from the old next on 12-03): manual_transfer has no AirPlay gate.
+  - `organic_check_2026_12_03_overnight`: NOT-EVALUABLE YET (shipped v5.108.44, 11-30). CARD-WAS-WRONG on next: it still said 'merge and deploy'; the fix shipped 11-30. URA DB: no music_follow_decision row since 2026-11-29 04:01Z. That silence is not a dead producer: the HA reco...
   - `merge_check_2026_11_30_overnight`: MERGE-READY (02:02 CST, throwaway worktree, removed after): develop 79487870e + fix/fan-recheck-reload-suppress 0f7c30c80 + fix/ec-preonset-reason-narration 1146d07c1 + fix/mf-airplay-not-transferable 3aaad3d28 merge with no conflicts (c...
   - `mergeprep_2026_11_29_overnight`: Merge-prep 02:01 CST: git merge-tree onto origin/develop is CLEAN (0 conflicts). Still waits for the attended batched release.
   - `mergeprep_2026_11_28_overnight`: Merge-prep 02:01 CST: fix/mf-airplay-not-transferable 3aaad3d28, 1 ahead / 41 behind develop 7770a926c; git merge-tree onto develop is CLEAN (v5.108.40/41 landed since without conflict). Ship-ready; first slot at the next attended deploy...
@@ -1706,10 +1724,10 @@ _created 2026-11-22 02:05 · updated 2026-11-30 02:02 · refined_
 
 ### `PRESENCE-FAN-RECHECK-RELOAD-SUPPRESS-1` - Fan-check timing knobs read live but missing from reload-suppress set — _#2 · WSJF 5.0 · v2 tc1 u2 /e1_
 thread: **platform** - status: **shipped_organic**
-_created 2026-11-11 13:30 · updated 2026-11-30 02:02_
+_created 2026-11-11 13:30 · updated 2026-12-03 02:10_
 - **Why:** Every Presence step save reloads the house coordinators unnecessarily.
-- **Next:** Me, next attended batched release: merge fix/fan-recheck-reload-suppress (0f7c30c80) with the combo, README from docs/readmes/drafts/PRESENCE-FAN-RECHECK-RELOAD-SUPPRESS-1.md, deploy via deploy.sh --cards. Live check after restart: save ...
-- **Forensic keys (11):**
+- **Next:** Needs one save from you, or it parks: the live check is saving any fan-check timing in Presence options and seeing no Coordinator Manager reload. Dispose-by 2026-12-07: if no such save happens, park (proven in-suite by test_fan_recheck_r...
+- **Forensic keys (12):**
   - `merge_check_2026_11_30_overnight`: MERGE-READY (02:02 CST, throwaway worktree, removed after): develop 79487870e + fix/fan-recheck-reload-suppress 0f7c30c80 + fix/ec-preonset-reason-narration 1146d07c1 + fix/mf-airplay-not-transferable 3aaad3d28 merge with no conflicts (c...
   - `tier`: 1
   - `adjacency`: Swept with the audit; NEW.
@@ -1721,56 +1739,17 @@ _created 2026-11-11 13:30 · updated 2026-11-30 02:02_
   - `validated_2026_11_26_overnight`: Full-suite name-diff 11-26 02:30-02:42 (scripts/suite_namediff.py, baseline develop bd558132e cached = 23864 passed / 0 failed): candidate combo/overnight-1126 66d3d16df = develop + fix/fan-recheck-reload-suppress 0f7c30c80 + fix/mf-airp...
   - `mergeprep_2026_11_28_overnight`: Merge-prep 02:01 CST: fix/fan-recheck-reload-suppress 0f7c30c80, 2 ahead / 42 behind develop 7770a926c; git merge-tree onto develop is CLEAN (v5.108.40/41 landed since without conflict). Ship-ready; first slot at the next attended deploy...
   - `mergeprep_2026_11_29_overnight`: Merge-prep 02:01 CST: git merge-tree onto origin/develop is CLEAN (0 conflicts). Still waits for the attended batched release.
+  - `organic_check_2026_12_03_overnight`: NOT-EVALUABLE YET (shipped v5.108.44, 11-30). CARD-WAS-WRONG on next: it still said 'merge and deploy'; it shipped 11-30. The live leg needs an operator save of a fan-check timing; nothing in the data shows one yet.
 
-### `EGRESS-DIRECTION-AWARE-IDENTITY-1` - Egress drops the name of anyone the tracker shows away, in both directions; entries by away people are exactly arrivals — _#3 · WSJF 3.0 · v8 tc5 u2 /e5_
-thread: **identity** - status: **shipped_organic**
-_created 2026-11-12 22:00 · updated 2026-11-28 02:03_
-- **Origin:** 2026-11-12 - Operator: "Who made this rule? I didn't... It should do both especially since we have a direction detector."
-- **Why:** not_home veto at transit_validator.py:1840-1854 copied from the census veto in Aug 2026 without direction. Plan rev 8 section 2B: entry+away = arrival candidate, exit+home = departure candidate, guards (face conf, path, GPS), census keep...
-- **Next:** Me: wait for the first ANCHORED entry (edge_anchor non-null, reason 'anchored') - the S1 'arrived' path has still never fired; then score names on the graded batch (bar n=10). Disposition window: if no anchored row by 2026-12-01, card wh...
-- **Forensic keys (22):**
-  - `organic_check_2026_11_28_overnight`: Still 0 anchored rows (URA DB memory_episodes egress_identity_outcome since the 11-22 21:49 restart, 277 rows): provenance 99, no_live_face_legs 98, direction 61, no_own_edge 18, partner_blocked 1. The 'arrived' path has still never fire...
-  - `due_check_2026_11_24_overnight`: DISCRIMINATOR MET for the reasons deliverable. URA DB memory_episodes egress_identity_outcome since the 11-22 21:49 restart: 45 rows, every one carries edge_anchor_reason from the closed set EDGE_ANCHOR_REASONS (transit_validator.py:1102...
-  - `built_2026_11_20_reasons_and_verb`: fix/s1-anchor-reasons: 0784d7d15 (edge_anchor_reason on D8a rows + edge_anchor_none counters on the persons-in-house census sensor attrs) and 07d205532 (operator A and B: arrived only with own arrival edge, else came in; both live cases ...
-  - `live_2026_11_20_notices`: Two Jaya arrived notices since S1 went live, both from the OLD >=0.75 face path (edge_anchor null on both): 11-19 19:04 CST WRONG (garage_a entry, face 0.9 both_agree synthetic; Jaya home since 18:18, she came back in from the garage; S1...
-  - `names_graded_2026_11_20`: First 3 named grades: 11-13 18:18 OUT/1/jaya (S1 at LEAD 300 does not anchor, own edge 306 s; at 600 it would have said arrived = wrong, so 300 is right); 11-14 16:39 IN/1/guest (face 0.6 said Jaya; no own Jaya edge -> S1 correctly does ...
-  - `live_2026_11_19`: v5.108.37 live since the 14:11 CST restart (with .38). Faces often confused set to jaya|ezinne, jaya|oji via the CM options flow (only that key changed, 292->293 options, no reload). Pending event: first phone-first resident arrival with...
-  - `s1_reasons_review_2026_11_20`: v_s1_anchor_reasons_review.md: SHIP, 0 CRIT/HIGH/MED. LOW closed reason set fixed e0df18fe0 (EDGE_ANCHOR_REASONS + set-equality test). LOW restart-blind last_changed not fixed (falls back to arrived, no regression). Merged clean, 33 deve...
-  - `operator_2026_11_17_pairs_and_06`: Ok on 0.6 / Jaya Ezinne not only confusable pair. It can also be Jaya Oji. (CONF_EGRESS_CONFUSABLE_PAIRS does not exist yet: proposed in the step 7 plan 2026-11-14, built with S1 as a Coordinator Manager options field; initial jaya|ezinn...
-  - `operator_2026_11_17_step7_answers`: 1 - yes 2 - yes. We should do face after phone if gaps remain on ident. Phone is more reliable now 3 - yes. 4 - more details please face plus phone - more details please
-  - `arc_cut_v5_108_36`: separate arc work, not in the P3-D2/D3 release
-  - `arc_cut_v5_108_32`: person-sightings batch, separate surface from interior describe
-  - `arc_cut_v5_108_25`: arc step 7, plan rev 3.1
-  - `arc_cut_v5_108_24`: step 7, builds on 3a (unblocked by this ship)
-  - `arc_cut_v5_108_23`: step 7 after layer ship 3a
-  - `arc_cut_v5_108_22`: step 7, builds on layer ship 3a
-  - `operator_2026_11_14_step7`: Q1/Q2 (after explanation): 'Inclined to agree'. Step 7 section (Q1-Q7, QA, QB, perimeter face-leg pair residual): 'Agree with both'. Recorded as: Q1-Q7 yes, QA no hold + quiet follow-up, QB candidate only if D0 (i) shows 0 wrong AWAYs, c...
-  - `arc_cut_v5_108_21`: arc step 7, after crossing vision live
-  - `arc_cut_v5_108_19`: planned next
-  - `arc_cut_v5_108_18`: planned next
-  - `arc_cut_v5_108_16`: phase 2, gated on labels (5 true cases met, misrecognition rate pending)
-  - `tier`: 3
-  - `overnight_note_2026_11_19`: 02:0x CST read: update.universal_room_automation_update installed_version v5.108.38 (= latest, last_changed 01:36); the kitchen smoke entity's last_changed 23:03 on 11-18 suggests an HA-side event then. I could not confirm from logs whet...
-
-### `CENSUS-AWARENESS-SERIES-1` - Record vision vs camera census counts over time, and show what holds the crossing ledger unknown — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **vision** - status: **shipped_organic**
-_created 2026-11-29 16:00_
-- **Origin:** 2026-11-29 - Operator: Thanksgiving peak was 17 (camera); is it using the clip work? Audit found vision_status=unknown_ledger and no history. Operator: 'leave it off the lead but the comparisons are useful. Do 1 and 2.'
-- **Why:** AUDIT_census_vision_count_unknown_ledger_2026_11_29.md: the vision count was never persisted (unrecorded attributes) and the ledger was unknown since 11-20. Ship 1 of PLANNING_census_vision_comparison_and_ledger_availability.md: D0 night...
-- **Next:** Deploy, then live-validate: census_awareness_series rows in memory_episodes, holders on the open-tracks diagnostic.
-- **Forensic keys (2):**
-  - `tier`: 3
-  - `evidence`: Branch feature/census-awareness-series 29f0aebc7 + fix-up 260916172. Reviews A SHIP, B SHIP, C FIX-REQUIRED (test-only) fixed and re-drilled. Suite 260916172 vs 416ea0d9d: 23930 passed, 0 NEW failures.
-
-### `EC-PREONSET-REASON-NARRATION-1` - Battery strategy reason calls the storm pre-onset floor the solar drain target ("SOC 21% <= target 50% (target excellent)") — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-PREONSET-REASON-NARRATION-1` - Battery strategy reason calls the storm pre-onset floor the solar drain target ("SOC 21% <= target 50% (target excellent)") — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic**
-_created 2026-11-25 23:55 · updated 2026-11-30 02:02 · initial_
+_created 2026-11-25 23:55 · updated 2026-12-03 02:10 · initial_
 - **Problem / Solution:**
   - Problem: on 11-25 a Freeze Warning (onset 03:00, unconfirmed by forecast, low 37F) set the pre-onset floor to 50 (lower floor = max(reserve 10, partial_hold_reserve_floor default 50), inclement.py:1353) from 23:00. The reason attribute r...
   - Mechanism: energy_battery.py:7348 raises drain_target = max(drain_target, _tick_reserve_floor) and the hold narration at :7393 prints that raised value labelled with the solar class; :7746 then appends '+ pre-onset floor'.
   - Fix (narration only, no behaviour change): keep the base solar target in its own variable for the reason string; when the tick floor exceeds it, narrate 'drain target 10% (excellent); storm floor 50% (Freeze Warning) holds reserve'. Same...
-- **Next:** Me, next attended batched release: merge fix/ec-preonset-reason-narration and deploy via deploy.sh --cards (README from docs/readmes/drafts/EC-PREONSET-REASON-NARRATION-1.md). Live check: next pre-onset floor above the drain target reads...
-- **Forensic keys (10):**
+- **Next:** Me: judge on the next pre-onset floor above the drain target (strategy reason reads 'storm floor N% (drain target M%, ...)' once). Dispose-by 2026-12-07: if no pre-onset floor has fired, park with the trigger 'next inclement pre-onset ho...
+- **Forensic keys (11):**
   - `merge_check_2026_11_30_overnight`: MERGE-READY (02:02 CST, throwaway worktree, removed after): develop 79487870e + fix/fan-recheck-reload-suppress 0f7c30c80 + fix/ec-preonset-reason-narration 1146d07c1 + fix/mf-airplay-not-transferable 3aaad3d28 merge with no conflicts (c...
   - `tier`: 1
   - `sibling_dashboard_fix_2026_11_25`: URA v8 Energy > Storm Watch hero card showed 'All clear / no alerts' because it read only inclement_state (none until onset) and active_alert_event. Patched live 23:5x: shows 'Preparing'/'Alert ahead' in orange plus '<event> starts <time...
@@ -1781,14 +1760,16 @@ _created 2026-11-25 23:55 · updated 2026-11-30 02:02 · initial_
   - `validated_2026_11_26_overnight`: Full-suite name-diff 11-26 02:30-02:42 (scripts/suite_namediff.py, baseline develop bd558132e cached = 23864 passed / 0 failed): candidate combo/overnight-1126 66d3d16df = develop + fix/fan-recheck-reload-suppress 0f7c30c80 + fix/mf-airp...
   - `mergeprep_2026_11_28_overnight`: Merge-prep 02:01 CST: fix/ec-preonset-reason-narration 1146d07c1, 1 ahead / 33 behind develop 7770a926c; git merge-tree onto develop is CLEAN (v5.108.40/41 landed since without conflict). Ship-ready; first slot at the next attended deplo...
   - `mergeprep_2026_11_29_overnight`: Merge-prep 02:01 CST: git merge-tree onto origin/develop is CLEAN (0 conflicts). Still waits for the attended batched release.
+  - `organic_check_2026_12_03_overnight`: NOT-EVALUABLE YET (shipped v5.108.44, 11-30). CARD-WAS-WRONG on next: it still said 'merge and deploy'; it shipped 11-30. HA recorder: 7,075 states of the energy coordinator battery-strategy sensor since 11-30 21:00Z, none whose attribut...
 
-### `ARRIVAL-ENGINE-S8-1` - Step 8 arrival engine: arrival music in your own room, welcome scene in your bedroom, departure pause (ships as option B) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `ARRIVAL-ENGINE-S8-1` - Step 8 arrival engine: arrival music in your own room, welcome scene in your bedroom, departure pause (ships as option B) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **shipped_organic**
-_created 2026-11-16 03:10 · updated 2026-12-01 02:10_
+_created 2026-11-16 03:10 · updated 2026-12-03 02:10_
 - **Origin:** 2026-11-16 - Split for the v5.108.31 deploy; parent keeps the live MA test, the final ownership rule and v6.0.0.
 - **Why:** Plan rev 3.6.1 D2/D3/D4. Reviews A+G/B/D -> fix pass c05e2103; review C 436 mutations -> test-gap pass 189509bd (76/76 RED). Operator 2026-11-16: ship option B.
 - **Next:** Me: on Oji's next arrival, read memory_episodes (music_follow_decision / person_arrival) for started then arrived/wait_*, and no stopped_then_arrived; met -> done, not met -> back to build.
-- **Forensic keys (7):**
+- **Forensic keys (8):**
+  - `recheck_2026_12_03_overnight`: STILL-WAITING on the organic event (02:06 CST). Oji is still the only opted-in person (core.config_entries person_profiles: auto_music true; CM saved again 12-02 23:29Z adding a default playlist library://playlist/7 on media_player.madro...
   - `recheck_2026_11_29_overnight`: STILL-WAITING (core.config_entries person_profiles, 02:01 CST): auto_music=false and auto_scene=false for all four people. DO stands.
   - `recheck_2026_11_30_overnight`: STILL-WAITING (core.config_entries person_profiles, 02:01 CST): all four people auto_music=false, auto_scene=false, welcome_scene unset. DO stands.
   - `tier`: 3
@@ -3969,8 +3950,50 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (519)
+## ✅ Done (521)
 _closed, evidence in refs_
+
+### `EGRESS-DIRECTION-AWARE-IDENTITY-1` - Egress drops the name of anyone the tracker shows away, in both directions; entries by away people are exactly arrivals — _WSJF 3.0 · v8 tc5 u2 /e5_
+thread: **identity** - status: **done**
+_created 2026-11-12 22:00 · updated 2026-12-03 02:10_
+- **Origin:** 2026-11-12 - Operator: "Who made this rule? I didn't... It should do both especially since we have a direction detector."
+- **Why:** not_home veto at transit_validator.py:1840-1854 copied from the census veto in Aug 2026 without direction. Plan rev 8 section 2B: entry+away = arrival candidate, exit+home = departure candidate, guards (face conf, path, GPS), census keep...
+- **Next:** Done 2026-12-03 (met with a residual). Residual: [[EGRESS-ANCHOR-COVERAGE-1]].
+- **Forensic keys (23):**
+  - `soak_exit_2026_12_03_overnight`: MET WITH A RESIDUAL, closed (window was 12-01). URA DB memory_episodes egress_identity_outcome since the 11-22 21:49 restart: 516 rows, 2 anchored, both Jaya on 11-29 and both right against her phone: 12:26:46 CST garage_a exit row, own ...
+  - `organic_check_2026_11_28_overnight`: Still 0 anchored rows (URA DB memory_episodes egress_identity_outcome since the 11-22 21:49 restart, 277 rows): provenance 99, no_live_face_legs 98, direction 61, no_own_edge 18, partner_blocked 1. The 'arrived' path has still never fire...
+  - `due_check_2026_11_24_overnight`: DISCRIMINATOR MET for the reasons deliverable. URA DB memory_episodes egress_identity_outcome since the 11-22 21:49 restart: 45 rows, every one carries edge_anchor_reason from the closed set EDGE_ANCHOR_REASONS (transit_validator.py:1102...
+  - `built_2026_11_20_reasons_and_verb`: fix/s1-anchor-reasons: 0784d7d15 (edge_anchor_reason on D8a rows + edge_anchor_none counters on the persons-in-house census sensor attrs) and 07d205532 (operator A and B: arrived only with own arrival edge, else came in; both live cases ...
+  - `live_2026_11_20_notices`: Two Jaya arrived notices since S1 went live, both from the OLD >=0.75 face path (edge_anchor null on both): 11-19 19:04 CST WRONG (garage_a entry, face 0.9 both_agree synthetic; Jaya home since 18:18, she came back in from the garage; S1...
+  - `names_graded_2026_11_20`: First 3 named grades: 11-13 18:18 OUT/1/jaya (S1 at LEAD 300 does not anchor, own edge 306 s; at 600 it would have said arrived = wrong, so 300 is right); 11-14 16:39 IN/1/guest (face 0.6 said Jaya; no own Jaya edge -> S1 correctly does ...
+  - `live_2026_11_19`: v5.108.37 live since the 14:11 CST restart (with .38). Faces often confused set to jaya|ezinne, jaya|oji via the CM options flow (only that key changed, 292->293 options, no reload). Pending event: first phone-first resident arrival with...
+  - `s1_reasons_review_2026_11_20`: v_s1_anchor_reasons_review.md: SHIP, 0 CRIT/HIGH/MED. LOW closed reason set fixed e0df18fe0 (EDGE_ANCHOR_REASONS + set-equality test). LOW restart-blind last_changed not fixed (falls back to arrived, no regression). Merged clean, 33 deve...
+  - `operator_2026_11_17_pairs_and_06`: Ok on 0.6 / Jaya Ezinne not only confusable pair. It can also be Jaya Oji. (CONF_EGRESS_CONFUSABLE_PAIRS does not exist yet: proposed in the step 7 plan 2026-11-14, built with S1 as a Coordinator Manager options field; initial jaya|ezinn...
+  - `operator_2026_11_17_step7_answers`: 1 - yes 2 - yes. We should do face after phone if gaps remain on ident. Phone is more reliable now 3 - yes. 4 - more details please face plus phone - more details please
+  - `arc_cut_v5_108_36`: separate arc work, not in the P3-D2/D3 release
+  - `arc_cut_v5_108_32`: person-sightings batch, separate surface from interior describe
+  - `arc_cut_v5_108_25`: arc step 7, plan rev 3.1
+  - `arc_cut_v5_108_24`: step 7, builds on 3a (unblocked by this ship)
+  - `arc_cut_v5_108_23`: step 7 after layer ship 3a
+  - `arc_cut_v5_108_22`: step 7, builds on layer ship 3a
+  - `operator_2026_11_14_step7`: Q1/Q2 (after explanation): 'Inclined to agree'. Step 7 section (Q1-Q7, QA, QB, perimeter face-leg pair residual): 'Agree with both'. Recorded as: Q1-Q7 yes, QA no hold + quiet follow-up, QB candidate only if D0 (i) shows 0 wrong AWAYs, c...
+  - `arc_cut_v5_108_21`: arc step 7, after crossing vision live
+  - `arc_cut_v5_108_19`: planned next
+  - `arc_cut_v5_108_18`: planned next
+  - `arc_cut_v5_108_16`: phase 2, gated on labels (5 true cases met, misrecognition rate pending)
+  - `tier`: 3
+  - `overnight_note_2026_11_19`: 02:0x CST read: update.universal_room_automation_update installed_version v5.108.38 (= latest, last_changed 01:36); the kitchen smoke entity's last_changed 23:03 on 11-18 suggests an HA-side event then. I could not confirm from logs whet...
+
+### `CENSUS-AWARENESS-SERIES-1` - Record vision vs camera census counts over time, and show what holds the crossing ledger unknown — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **vision** - status: **done**
+_created 2026-11-29 16:00 · updated 2026-12-03 02:10_
+- **Origin:** 2026-11-29 - Operator: Thanksgiving peak was 17 (camera); is it using the clip work? Audit found vision_status=unknown_ledger and no history. Operator: 'leave it off the lead but the comparisons are useful. Do 1 and 2.'
+- **Why:** AUDIT_census_vision_count_unknown_ledger_2026_11_29.md: the vision count was never persisted (unrecorded attributes) and the ledger was unknown since 11-20. Ship 1 of PLANNING_census_vision_comparison_and_ledger_availability.md: D0 night...
+- **Next:** Done 2026-12-03 (soak exit MET).
+- **Forensic keys (3):**
+  - `soak_exit_2026_12_03_overnight`: MET, closed. The live legs were already PASS in README_v5.108.42's validation table (series rows with real values, ledger reason on People Around, holders on the open-tracks diagnostic). The one in-suite leg, the hourly heartbeat, is now...
+  - `tier`: 3
+  - `evidence`: Branch feature/census-awareness-series 29f0aebc7 + fix-up 260916172. Reviews A SHIP, B SHIP, C FIX-REQUIRED (test-only) fixed and re-drilled. Suite 260916172 vs 416ea0d9d: 23930 passed, 0 NEW failures.
 
 ### `TEST-OC-PILLAR-EVICT-STUBS-LEAK-1` - test_oc_pillar_a_handshake.py autouse _evict_ura_stubs deletes every URA module from sys.modules and never restores them, so later tests that import URA modules in-body re-import against stubbed HA helpers (order-dependent failures) — _WSJF 3.0 · v3 tc1 u2 /e2_
 thread: **quality** - status: **done**
