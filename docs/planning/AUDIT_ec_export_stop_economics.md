@@ -343,3 +343,58 @@ How to read the new columns:
 - **The economic stop fails all three gates** at either wear setting.
 - If the 30 % gate is a hard line, ship **2.0**. If "about 30 %" is the intent, 1.8 is the dollar-better pass. A
   margin between 1.8 and 2.0 (e.g. 1.85) would clear the gate. That needs one more run; I did not run it.
+
+---
+
+## REV 6d — harness reconciliation (2026-12-02)
+
+The builder's committed replay (`feature/ec-strategy-b2` @ `81d5363da`, `test_ec_strategy_revision_b2_replay.py` +
+`fixtures/b2_full_summer.json`) at margin 2.0 reported: $77.18 saved, $17.06 at a 75 % credit, worst day 1.41 kWh, mean
+SOC at 20:00 29.4 %, 17 evenings ≤ 12 %, and for today 63.3 % / min 10.0. REV 6b/6c reported $73.66, 34.9 %, 7 evenings,
+and today 69 % / min 13.9. I ran my runner against THEIR revision and THEIR fixture (archived read-only), recording
+both snapshot definitions in the same run. Their numbers reproduce exactly.
+
+| Candidate cause | Finding |
+|---|---|
+| Fixture | **Not a cause.** `cmp` of my `b2_full_summer.json` and theirs: byte-identical (same 170 gap-filled hours). |
+| Capacity / RTE / grid kW / delivery | **Not a cause.** Same harness constants (40 kWh, RTE 0.85, 15 kW, 0.0425). |
+| Forecast class inputs | **Not a cause.** Both use per-day class from the fixture's actual solar (`:170/172`). REV 6c's stored-Solcast run was a separate sensitivity. |
+| "At reserve" threshold | **Not a cause.** Both use SOC ≤ 12 % (theirs: `10 + _AT_RESERVE_SLACK_PCT`). |
+| **20:00 snapshot definition** | **Cause of ALL the SOC differences.** Mine is read at the START of the 20:00 tick (before its physics), i.e. the SOC at the instant peak ends. Theirs (`_run`, after the physics block: `if t.hour == 20 and t.minute == 0 ... soc_at_20.append(e / _CAP_KWH * 100.0)`) is read AFTER the 20:00-20:15 tick has discharged into the house, i.e. the SOC at **20:15**. The same run at `81d5363da`, margin 2.0, gives **pre-tick 34.8 % / 7 evenings, post-tick 29.4 % / 17**. For today: pre 69.3 / min 13.9, post 63.3 / min 10.0. 15 minutes of mid-peak house load (~2-2.5 kWh ≈ 5-6 points) explains the whole gap. |
+| **Code revision** | **Cause of ALL the $ and worst-day differences.** `874467657` → `81d5363da` changes: TCOS 0.020688, wear gate reading the export rate, held stop re-raised by live floors (D-MED-2), the A-LOW-3 tally fix, and the **D-LOW-2 grid-cap margin** (`energy_battery.py` `_result`: stop export-day grid charging at `_xcap − one decision tick at BATTERY_MAX_CHARGE_KW`). The harness does not set `_decision_interval_min`, so the default is 5 min: 30.72 kW × 5/60 / 40 kWh = **6.4 SOC points lower export-day grid fill**. Isolation at `81d5363da` with only `BATTERY_MAX_CHARGE_KW` patched to 0 (margin off) returns exactly **$73.66 / $10.14 / worst 1.32**, the REV 6b figures. So the D-LOW-2 margin alone accounts for +$3.52 (+$6.92 at 75 %) and the worst-day 1.32 → 1.41. It buys less off-peak grid before export days and leaves 20:00 SOC unchanged (29.5 vs 29.4 post-tick). |
+| R2 evening sizing lowering pre-peak fill in summer | **Not a cause** in this delta. The R2 code is unchanged between the two revisions (only the A-LOW-3 tally display value changed), and the isolation above leaves no residual. |
+
+**Which numbers are right for the operator's rubric.**
+- **Dollars and worst day: use `81d5363da`** (the code that will ship). REV 6b/6c dollar figures are about $3.5 low at
+  2.0.
+- **SOC at 20:00: use the PRE-tick read** (the SOC at the instant the peak window ends). The operator asked for
+  "battery margin on summer evenings" measured at the end of peak, and the 30 % gate was set while reading REV 6b's
+  pre-tick column. The builder's post-tick read is the 20:15 SOC. It is not wrong, but it measures a different moment, so
+  the same 30 % gate is about 5 points stricter under it. The builder's strict-xfail
+  `test_full_summer_evening_reserve_gates` resolves by moving the `soc_at_20` append ABOVE the physics block (a test-only
+  edit). Then 2.0 passes.
+
+### Full rubric at the correct harness (`81d5363da`, committed fixture, 108 days)
+
+Four gates:
+- **G1:** mean SOC at 20:00 ≥ 30 %.
+- **G2:** evenings ≤ 12 % on ≤ 10 of 108.
+- **G3:** worst-day peak import ≤ 3 kWh.
+- **G4:** revised costs no more than today at a 75 % credit ($ @75 % ≥ 0).
+
+| Margin | $ saved | $ @75 % (G4) | Export kWh | Throughput kWh | Peak import kWh | Worst day (G3) | SOC 20:00 pre-tick mean / median / p10 / min (G1) | Evenings ≤12 % pre (G2) | SOC 20:15 (post) mean / evenings ≤12 % | Evening cover h | DTG ON/day | All 4 gates (pre-tick) | All 4 gates (post-tick read) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Today | 0 | 0 | 0 | 3396 | 0 | 0 | 69.3 / 71.9 / 47.0 / 13.9 | 0 | 63.3 / 2 | 2.57 | 0 | — | — |
+| 1.8 | 87.71 | 19.01 ✓ | 2170 | 3549 | 16.5 | 2.83 ✓ | 29.9 ✗ / 30.0 / 11.1 / 10.0 | 11 ✗ | 24.8 / 28 | 0.95 | 0.99 | ✗ | ✗ |
+| **2.0** | **77.18** | **17.06 ✓** | 1954 | 3535 | 5.7 | **1.41 ✓** | **34.8 ✓** / 34.2 / 13.2 / 10.0 | **7 ✓** | 29.4 ✗ / 17 ✗ | 1.16 | 0.97 | **✓** | ✗ |
+| 2.1 | 72.00 | 16.12 ✓ | 1840 | 3531 | 2.9 | 0.95 ✓ | 37.4 ✓ / 37.1 / 16.9 / 10.0 | 6 ✓ | 31.8 ✓ / 14 ✗ | 1.26 | 0.97 | ✓ | ✗ |
+| 2.2 | 66.32 | 14.63 ✓ | 1727 | 3513 | 0.7 | 0.39 ✓ | 39.7 ✓ / 39.4 / 18.9 / 10.0 | 4 ✓ | 34.1 ✓ / 12 ✗ | 1.36 | 0.95 | ✓ | ✗ |
+| 2.4 | 55.68 | 11.46 ✓ | 1521 | 3506 | 1.8 | 1.17 ✓ | 44.4 ✓ / 43.8 / 21.7 / 10.0 | 1 ✓ | 38.6 ✓ / 7 ✓ | 1.55 | 0.88 | ✓ | ✓ |
+
+**Verdict.**
+- With the end-of-peak (pre-tick) read, the read the gates were set on, **2.0 is the lowest margin passing all four
+  gates**: $77.18/summer, $17.06 at a 75 % credit, worst day 1.41 kWh, mean 34.8 %, 7 evenings at reserve.
+- If the operator instead means "SOC after the first 15 minutes of the evening" (post-tick), the lowest passing margin is
+  **2.4** ($55.68). Its binding gate is G2 (2.2 has 12 evenings).
+- This is a definition choice for the operator, not a harness error. The code, fixture and inputs agree once both reads
+  are taken from the same run.
