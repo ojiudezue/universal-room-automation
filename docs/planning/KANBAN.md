@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-02T18:11:29-06:00_ - _Data commit: `b12ad0e43fa5`_ - _last_reconciled: 2026-12-01_
+_Generated: 2026-12-02T18:27:56-06:00_ - _Data commit: `5b89f1962300`_ - _last_reconciled: 2026-12-01_
 
 
 ## Columns
@@ -1520,8 +1520,8 @@ thread: **energy** - status: **waiting_operator**
 _created 2026-12-02 19:30_
 - **Origin:** 2026-12-02 - Arc knob-parsimony pass flagged three EV battery-SOC settings; audit found them distinct but mislabeled.
 - **Why:** Fill 85 resumes the car at 85, not 95; Resume 95 is a separate surplus rule. Current names read as a pause/resume pair. Audit: docs/planning/AUDIT_ev_battery_soc_settings.md.
-- **Next:** APPROVE: Solar Home First / Protect Home Battery / Surplus To Car (or park) -> Tier 1 build: names + help text, which-rule-acted attribute, zero-fire trip-wire.
-- **Forensic keys (7):**
+- **Next:** APPROVE: Solar Home First / EV: Protect Home Battery / Spill To Car After (help text names the home battery + sunny-day condition), or park -> Tier 1 build: names + help text, which-rule-acted attribute, zero-fire trip-wire.
+- **Forensic keys (8):**
   - `tier`: 1
   - `operator_2026_12_02`: Agree with A but won't do it unless the names sing and they don't. Other options? Card and show me more options. We take it to build when I approve the names or we have an automated name eval I approve
   - `sweep`: ADJACENT to EC-WINTER-PREPEAK-DRAIN-WASTE-1 (same label pass, different domain: EV logic, outside the arc charter) -> own card, not folded.
@@ -1529,6 +1529,7 @@ _created 2026-12-02 19:30_
   - `name_eval`: Proposed rubric (scriptable + LLM judge): <=3 words; no denylist jargon; reads as a sentence with its value and unit; says who acts (car/home); no two names read as a pair; a fresh reader given only name+value predicts the behaviour (jud...
   - `operator_2026_12_02_eval`: Automatic name scoring ... Do else Park the EV sensor name card. Not satisfied
   - `name_eval_run_2026_12_02`: Blind reader (no context) predicted behaviour for 21 names. Correct+unambiguous: 85 Solar Home First (only one that conveys the sunny-day condition), Home Battery First, Home Before Car; 80 Protect Home Battery (conf 4), Car Drain Limit;...
+  - `name_eval_round2_3_2026_12_02`: Round 2 (3 readers, operator set): EV: Battery Solar Preference 85 conf 1.7, EV: Battery Drain Limit 80 2.3, EV: Solar Surplus Level 95 2.0 (1/3 correct); current Resume EV at 95 read confidently WRONG (4.0, 0/3). Round 3 (3 readers, 95 ...
 
 ### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#36 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
