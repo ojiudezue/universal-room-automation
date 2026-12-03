@@ -1714,3 +1714,34 @@ async def test_async_setup_arms_outage_ledger():
         E.async_dispatcher_connect = orig_conn
     assert armed == [True]
     assert not hasattr(c, "_check_legacy_threat_list")
+
+
+
+# EC strategy revision build 2 (test_ec_strategy_revision_b2.py companions:
+# call-site anchors through the REAL `_decision_cycle_body`).
+@pytest.mark.asyncio
+async def test_cycle_body_sends_shortfall_notice_once():
+    """The body drains the R2 shortfall queue into ONE low NM; the same
+    window re-queued is deduped."""
+    hass = _Hass(_FakeDB())
+    summary = {"window_start": "2026-12-02T05:00:00", "shortfall_kwh": 1.2,
+               "sized_need_pct": 41, "window_end": "x", "floor_ticks": 3}
+    c, b = _stage_b_setup(hass, _r2_shortfall_pending=[dict(summary)],
+                          _r2_tripwire_pending=[])
+    await _stage_b_body(c, hass)
+    assert [n["title"] for n in c._nm] == ["Overnight grid fill fell short"]
+    assert c._nm[0]["severity"] == "low"
+    b._r2_shortfall_pending = [dict(summary)]
+    await _stage_b_body(c, hass)
+    assert len(c._nm) == 1
+
+
+@pytest.mark.asyncio
+async def test_cycle_body_captures_dtg_desired():
+    """The body captures the strategy's per-tick DTG desire right after
+    determine_mode (read by the cycle's finally reconcile)."""
+    hass = _Hass(_FakeDB())
+    c, b = _stage_b_setup(hass, _tick_dtg_desired=(True, 22, "export"),
+                          _r2_tripwire_pending=[])
+    await _stage_b_body(c, hass)
+    assert c._dtg_tick_capture == (True, 22, "export")

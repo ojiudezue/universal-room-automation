@@ -78,6 +78,39 @@ Plan reviewers should treat §0 as incomplete on those two points.
   high-rate windows lower reserve so the battery covers load; inclement floors compose by max().
 
 
+## REV 4 — Build 2 as built (2026-12-02); supersedes REV 3 where they differ
+
+Operator directions received during Build 2 (via the coordinator, 2026-12-02):
+
+| # | Direction | Effect |
+|---|---|---|
+| D-5' | **Overrides D-5.** RTE re-valued on measured evidence (`AUDIT_ec_battery_rte_remeasure.md`, 0.855 ex-standby). `ARBITRAGE_RTE` 0.90 → **0.85**, and RTE becomes a per-home rung-3 Number "Battery Round-Trip Efficiency" (0.70-0.98, default 0.85). Every consumer reads `BatteryStrategy.round_trip_efficiency` (AST lint) | R2 need, both window producers, R3b wear gate and stop level |
+| D-6 | Monthly RTE measure-and-warn (recorder long-term statistics, registry-resolved Envoy counters, standby excluded); never auto-sets; one low NM/month when \|measured − setting\| > 0.03 | `energy_rte_measure.py` |
+| D-7 | R2 margin default 1.2 → **1.4** (replay of the R2 producer over 174 days: actual/forecast p90 1.36, p95 1.40) | `DEFAULT_ENERGY_BUFFER_NEED_MARGIN` |
+| D-8 | R2 shortfall trip-wire: SOC at the reserve floor with grid import inside an R2-sized window → `buffer_need_last_shortfall` + one low NM per window. No margin auto-tuning (parked: revisit if > ~2/month at 1.4) | `_buffer_need_shortfall_tick` |
+| D-9 | Parsimony: only two new operator entities (R3b kill switch, RTE Number). §11a's `energy_peak_export_floor`, `energy_export_need_margin`, `energy_summer_buffer_target`, `energy_wear_cost_per_kwh` ship as **rung-1 constants** (`PEAK_EXPORT_FLOOR_PCT` 20, `PEAK_EXPORT_NEED_MARGIN` 1.35, `SUMMER_EXPORT_FILL_TARGET_PCT` 100, `PEAK_EXPORT_WEAR_COST_CENTS` 0) | — |
+
+| D-10 | **Reverses D-1.** R2 also sizes the winter 17:00-21:00 evening fill (same producer, seam, cap, fail-closed, dead-band, margin; inclement floors still dominate). `BUFFER_NEED_PREDAWN_LATEST_START_HOUR` 11 → 23 (no start-hour limit; 11 restores pre-dawn only). Shoulder/summer unchanged (`BUFFER_NEED_SEASONS` = winter). Shortfall trip-wire covers both windows | — |
+| D-11 | R1 + R2 merged into ONE switch "Smart Battery Fill" (unique_id of the former R2 switch kept; migration: either old switch off → off; the R1 switch's saved state and registry entry removed) | `migrate_r1_r2_switch_merge` |
+| D-12 | Off-peak drain "very poor" tier retired: very_poor nights use the Poor value; the Number's registry entry and options key are removed; the options-flow field is gone | `migrate_retire_very_poor_drain` |
+| D-13 | Labels: "Smart Battery Fill", "Fill Safety Margin", "Max Pre-Peak Fill" (entity_id unchanged), "Summer Peak Export", "Battery Efficiency" | — |
+| D-14 | Read-only sensor "Battery Efficiency Measured" (state = monthly measured RTE; attrs setting, drift, measured_days, measured_at, status ok / watch > 0.02 / drifted > 0.03; icon by status). EntityCategory.DIAGNOSTIC: HA rejects CONFIG on sensors (`homeassistant/components/sensor/__init__.py:284-287`, installed package) | — |
+
+As-built decisions on ambiguous REV 2/3 text (flagged for review):
+- **F12-L2 read literally:** export fill target = `min(peak_buffer_target, 100)`. With the live cap 90 the summer fill
+  reaches 90, not 100, unless the operator raises the cap. §11a's "100 when export is ON" contradicts L2; L2 (REV 2)
+  supersedes §11a, so L2 was built. Decide before summer.
+- **Stop level = literal max()** of reserve, floor, inclement tick floor and remaining-need % (not reserve + need),
+  as REV 3 and I-3 state and as the margin 1.35 was calibrated in `ec/guard.py`.
+- **Remaining need** = per-hour 14-day means of the remaining peak hours (current hour pro-rated) × margin, vs live
+  net load × remaining hours. Forecast missing / live load unknown → export OFF (fail closed).
+- **"B0 passed (option stored)"** leg = the DTG entities are configured (options flow) + the leg is healthy.
+- **Write-verify 4th surface NOT built:** the reconciler is level-triggered read-then-write every cycle (its own retry
+  ladder), with a 3-mismatch per-day unhealthy latch + NM. `WriteVerifier`'s witness/oracle machinery is reserve-shaped.
+- **Schedule start/end time not written:** the reconciler disarms at 20:00 (level-triggered). If B0 shows the vendor
+  16:00-19:00 window governs export, add a time write.
+- B0-dependent assumptions are isolated as rung-1 constants in `energy_const.py` (`DTG_*`).
+
 ## REV 3 — operator approval record + peak-guard (2026-12-01)
 
 ### Decisions (operator, 2026-12-01)

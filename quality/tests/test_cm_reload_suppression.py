@@ -269,6 +269,7 @@ def _load_init_listener_helpers():
         "_CONF_ENERGY_EXCESS_SOLAR_SOC":          "energy_excess_solar_soc",
         # EC strategy revision b1 — R2 need margin Number.
         "_CONF_ENERGY_BUFFER_NEED_MARGIN":        "energy_buffer_need_margin",
+        "_CONF_ENERGY_BATTERY_RTE":               "energy_battery_rte",
         # Blind-window guard cycle — D4 Emporia-mains backup export sensor.
         "_CONF_ENERGY_MAINS_EXPORT_ENTITY":       "energy_mains_export_entity",
         # LKG wave 1 D2 — solar production upper-envelope nameplate.

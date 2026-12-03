@@ -312,7 +312,33 @@ PEAK_AVOIDANCE_MIN_SERVED_KW: Final = 0.05
 # Mirrors the historical `EnergyCoord._ARBITRAGE_RTE` class attribute (kept
 # in-place for byte-identity of the existing arbitrage code path); exposed
 # here so the new savings-family sensors can label their methodology.
-ARBITRAGE_RTE: Final = 0.90
+# EC strategy revision build 2 (2026-12-02): 0.90 -> 0.85, the measured AC
+# round trip excluding standby (docs/planning/AUDIT_ec_battery_rte_remeasure.md,
+# 0.855 central, 0.84-0.87). Overrides plan D-5 on measured evidence. Rung 1.
+# The savings-display class attribute `EnergyCoordinator._ARBITRAGE_RTE` is a
+# separate 0.90 (not changed here; flagged in the build report).
+ARBITRAGE_RTE: Final = 0.85
+# Build 2 (operator 2026-12-02): RTE is a per-home rung-3 Number ("Battery
+# Round-Trip Efficiency"); ARBITRAGE_RTE is its default/fallback. Read ONLY via
+# `BatteryStrategy.round_trip_efficiency`.
+CONF_ENERGY_BATTERY_RTE: Final = "energy_battery_rte"
+MIN_ENERGY_BATTERY_RTE: Final[float] = 0.70
+MAX_ENERGY_BATTERY_RTE: Final[float] = 0.98
+# Monthly measure-and-warn (energy_rte_measure.py). All rung 1. Never sets the
+# Number; warns once per month when |measured - setting| > WARN_DELTA.
+RTE_MEASURE_WINDOW_DAYS: Final[int] = 30
+RTE_MEASURE_INTERVAL_DAYS: Final[int] = 30
+RTE_MEASURE_STARTUP_DELAY_S: Final[int] = 900
+RTE_MEASURE_WARN_DELTA: Final[float] = 0.03   # status "drifted" (+ NM)
+RTE_STATUS_WATCH_DELTA: Final[float] = 0.02   # status "watch"
+# Counter-glitch bound: an hourly delta above this (or negative) is dropped.
+# 30.72 kW max charge/discharge → no real hour exceeds ~31 kWh.
+RTE_GLITCH_MAX_KWH_PER_H: Final[float] = 32.0
+# Standby hours: discharged delta 0 and charged delta below this (kWh/h).
+RTE_STANDBY_MAX_CHARGED_KWH_PER_H: Final[float] = 0.3
+RTE_MIN_STANDBY_HOURS: Final[int] = 24
+RTE_MEASURE_MIN_DAYS: Final[float] = 20.0
+RTE_MEASURE_MIN_CHARGED_KWH: Final[float] = 100.0
 
 # EC-COST-AND-FORECAST-MATH-1 D1 (PLANNING_ec_savings_and_tomorrow_forecast.md
 # §4.1 / §7). Arbitrage savings accrue at DISCHARGE time in peak/mid_peak, on
@@ -1520,7 +1546,10 @@ CONF_ENERGY_PEAK_BUFFER_TARGET: Final = "energy_peak_buffer_target"
 #
 # Rung 3 (live Number/Switch, operator tunes by observation):
 CONF_ENERGY_BUFFER_NEED_MARGIN: Final = "energy_buffer_need_margin"
-DEFAULT_ENERGY_BUFFER_NEED_MARGIN: Final[float] = 1.2
+# Build 2 (operator 2026-12-02): 1.2 -> 1.4. Replay of the R2 producer over
+# energy_history since 2026-06-08 (174 d): actual/forecast Nov+ p90 1.36, p95
+# 1.40; at 1.2 ~20-25% of winter mornings fall short, at 1.4 ~6%.
+DEFAULT_ENERGY_BUFFER_NEED_MARGIN: Final[float] = 1.4
 MIN_ENERGY_BUFFER_NEED_MARGIN: Final[float] = 1.0
 MAX_ENERGY_BUFFER_NEED_MARGIN: Final[float] = 2.0
 # Kill switches (rung 3, RestoreEntity switches on the EC device). OFF =
@@ -1532,7 +1561,10 @@ DEFAULT_ENERGY_PREPEAK_PRESERVE_ENABLED: Final[bool] = True
 # A window whose first high-rate hour is at or before this local hour is
 # "pre-dawn" (PEC winter: 05:00 qualifies, 17:00 does not).
 BUFFER_NEED_SEASONS: Final[frozenset] = frozenset({"winter"})
-BUFFER_NEED_PREDAWN_LATEST_START_HOUR: Final[int] = 11
+# REV 4 (operator 2026-12-02, reverses D-1): the winter 17:00 evening window is
+# sized too, so every winter window qualifies (23 = no start-hour limit). The
+# name is kept for the existing consumers; 11 restores pre-dawn-only.
+BUFFER_NEED_PREDAWN_LATEST_START_HOUR: Final[int] = 23
 # Rung 1: forecast refresh cadence inside the EC forecast background task,
 # and the age past which a pushed forecast is untrusted (fail closed to the
 # cap). The window producer reuses FORECAST_PERIOD_MIX_DAYS (14) and
@@ -1547,6 +1579,81 @@ BUFFER_NEED_FORECAST_MAX_AGE_S: Final[int] = 2 * 86400
 BUFFER_NEED_DEADBAND_PCT: Final[int] = 3
 # Rung 1: bound on the setup-time forecast prime (one DB read; review B-M1).
 BUFFER_NEED_PRIME_TIMEOUT_S: Final[float] = 15.0
+
+# Build 2 (operator 2026-12-02) — R2 shortfall trip-wire. When R2 sized the
+# fill for a winter pre-dawn window and, inside that window, SOC sat at the
+# reserve floor (<= reserve + SOC_TOL) while non-battery grid import exceeded
+# IMPORT_KW, the imported kWh (integrated over decision ticks, each step
+# capped at MAX_DT_S) is the shortfall. One low-severity NM per window.
+# All rung 1 (alert thresholds; no auto-tuning of the margin — parked:
+# revisit if shortfalls exceed ~2/month at margin 1.4).
+BUFFER_NEED_SHORTFALL_IMPORT_KW: Final[float] = 0.5
+BUFFER_NEED_SHORTFALL_SOC_TOL_PCT: Final[int] = 1
+BUFFER_NEED_SHORTFALL_MAX_DT_S: Final[int] = 600
+
+# ---------------------------------------------------------------------------
+# EC strategy revision build 2 — R3b summer peak battery-to-grid export via the
+# Enphase cloud Discharge-To-Grid (DTG) schedule (PLANNING_ec_energy_strategy_
+# revision.md REV 3 peak-guard, REV 2 F3/F7/F12, §8, §11a).
+#
+# Rung 3 (live Switch on the EC device): the R3b kill switch. The only new
+# operator-facing R3b entity (operator parsimony ruling 2026-12-02).
+CONF_ENERGY_PEAK_EXPORT_ENABLED: Final = "energy_peak_export_enabled"
+DEFAULT_ENERGY_PEAK_EXPORT_ENABLED: Final[bool] = False  # OFF until B0 = go
+#
+# Rung 1 (reviewed code; operator ruling 2026-12-02 demoted the plan's rung-3
+# dials to constants — promote one only on a measured reason):
+# Export floor (D-2): SOC the export never takes the battery below.
+PEAK_EXPORT_FLOOR_PCT: Final[int] = 20
+# Peak-guard margin on the remaining-peak load forecast (REV 3: least-cost
+# margin keeping replay peak import <= ~50 kWh/summer).
+PEAK_EXPORT_NEED_MARGIN: Final[float] = 1.35
+# Summer fill target on export days; effective = min(peak_buffer_target,
+# this) (REV 2 F12-L2: the cap wins on an inversion).
+SUMMER_EXPORT_FILL_TARGET_PCT: Final[int] = 100
+# Wear gate (cents/kWh): export only while the peak spread exceeds this.
+# 0 = dollars first (G3); ~6 = export off.
+PEAK_EXPORT_WEAR_COST_CENTS: Final[float] = 0.0
+#
+# Rung 2 (options flow, cloud_verification section): the DTG entities, set by
+# the operator from the entity picker (registry-resolved; never a literal id
+# in production code). Unset → R3b inert (export never planned; the
+# reconciler has nothing to write).
+CONF_ENERGY_DTG_SWITCH_ENTITY: Final = "energy_dtg_switch_entity"
+CONF_ENERGY_DTG_LIMIT_ENTITY: Final = "energy_dtg_limit_entity"
+CONF_ENERGY_DTG_SCHEDULE_TYPE_ENTITY: Final = "energy_dtg_schedule_type_entity"
+CONF_ENERGY_DTG_SAVE_ENTITY: Final = "energy_dtg_save_entity"
+# Monday..Sunday (datetime.weekday() order).
+CONF_ENERGY_DTG_DAY_SWITCH_ENTITIES: Final[tuple] = tuple(
+    f"energy_dtg_day_switch_{d}_entity"
+    for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+)
+CONF_ENERGY_DTG_ALL_ENTITY_KEYS: Final[tuple] = (
+    CONF_ENERGY_DTG_SWITCH_ENTITY, CONF_ENERGY_DTG_LIMIT_ENTITY,
+    CONF_ENERGY_DTG_SCHEDULE_TYPE_ENTITY, CONF_ENERGY_DTG_SAVE_ENTITY,
+) + CONF_ENERGY_DTG_DAY_SWITCH_ENTITIES
+#
+# Rung 1 — B0-DEPENDENT ASSUMPTIONS (the supervised DTG test has not run).
+# Each is isolated here so the B0 result is a one-line edit:
+# (a) Option of the schedule-type select that points the limit edit at DTG.
+DTG_SCHEDULE_TYPE_OPTION: Final = "Discharge To Grid Schedule"
+# (b) True = the schedule LIMIT stops export (URA writes it before arming).
+#     False = reserve_soc governs: URA also raises the peak reserve to the
+#     stop level while DTG is desired ON (both stop the battery).
+DTG_LIMIT_GOVERNS_STOP: Final[bool] = True
+# (c) Arm-ahead before the 16:00 peak start (s). 0 = arm only inside the
+#     peak hour (level-triggered at 16:00:xx). Plan default 120 is allowed
+#     only if B0 shows a mid-window enable does NOT start export.
+DTG_ARM_AHEAD_S: Final[int] = 0
+# (d) Press the schedule Save button after a limit / day-switch edit.
+DTG_PRESS_SAVE_AFTER_EDIT: Final[bool] = True
+# (e) Consecutive reconcile ticks with observed != desired after a write
+#     before the leg is marked unhealthy (export not planned) + one NM.
+DTG_MISMATCH_TICKS_UNHEALTHY: Final[int] = 3
+# Rung 1 — stop-level / guard: the limit is re-written mid-window only when
+# the stop level moves by at least this many points (churn bound on the
+# cloud API).
+DTG_LIMIT_REWRITE_DEADBAND_PCT: Final[int] = 2
 
 # HVAC energy pre-heat SOC gate (operator decision D-4, REV 3): the
 # `pre_heat` constraint requires soc > min(PREHEAT_SOC_GATE_MAX_PCT,
@@ -2965,6 +3072,9 @@ RESERVE_SET_VALUE_WRITERS: tuple[tuple[str, str, str, int], ...] = (
     ("energy_pool.py",    "determine_actions",          "non_reserve", 2),  # pool speed
     ("energy_pool.py",    "_write_amps",                "non_reserve", 1),  # EVSE amps
     ("radar_tuning.py",   "async_send_radar_settings",  "non_reserve", 1),  # radar device numbers
+    # EC strategy revision build 2 (R3b): the Enphase DTG schedule LIMIT (a
+    # schedule stop %, not reserve_soc), written by the one DTG reconciler.
+    ("energy_dtg.py",     "_prepare_arm",               "non_reserve", 1),
 )
 
 # EC storm Stage B D-B6 item 8 (rung 1): every `charge_from_grid=True`
@@ -3075,6 +3185,9 @@ EC_RESTORE_TOTAL_BUDGET_S: Final[float] = 45.0
 # no "peak" / "mid_peak" constant of its own.
 TOU_PERIOD_NAME_LITERAL_SITES: Final[dict[str, int]] = {
     "domain_coordinators/energy.py::EnergyCoordinator._decision_cycle_body::peak": 1,  # N: SOC-at-peak degradation baseline
+    "domain_coordinators/energy.py::EnergyCoordinator._dtg_reconcile_tick::peak": 1,  # N: R3b trip-wire window = summer PEAK (16.18c), by name (build 2)
+    "domain_coordinators/energy_battery.py::BatteryStrategy._summer_peak_hours_left_today::peak": 1,  # N: R3b export window = summer peak (build 2)
+    "domain_coordinators/energy_battery.py::BatteryStrategy.dtg_desired::peak": 1,  # N: R3b DTG desired only in a summer peak hour (I-3, build 2)
     "domain_coordinators/energy.py::EnergyCoordinator._get_displaced_rate::mid_peak": 2,  # N: displaced-rate lookup (season top rate by tariff structure)
     "domain_coordinators/energy.py::EnergyCoordinator._get_displaced_rate::peak": 2,  # N: displaced-rate lookup: summer peak rate
     "domain_coordinators/energy.py::EnergyCoordinator._update_hvac_constraint::mid_peak": 2,  # N: summer post-peak mid_peak; mid_peak poor-solar

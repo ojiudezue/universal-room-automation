@@ -1,0 +1,65 @@
+# v5.108.46 — EC strategy revision Build 2: summer peak export (DTG), peak guard, per-home battery RTE
+
+Plan: `docs/planning/PLANNING_ec_energy_strategy_revision.md` (REV 4 = as built). Arc:
+`docs/planning/ARC_ec_energy_strategy_revision.md` (G2, G3, C2, C3, C4). Tier 3.
+
+## What changed
+
+1. **R3b summer peak battery-to-grid export (ships OFF).** One `export_planned_today` predicate per decision tick
+   (switch ON, DTG entities configured and healthy, a summer peak hour left today, no inclement hold/watch/pre-onset,
+   trusted SOC, wear gate). When it holds, the summer off-peak fill opens on every summer day toward
+   `min(peak_buffer_target, 100)` (mid-peak continuation never reads it), and inside 16:00-20:00 the ONE DTG reconciler
+   arms the Enphase cloud Discharge-To-Grid schedule down to the peak-guard stop level:
+   `max(reserve, 20, inclement floor, remaining need)`, remaining need = max(14-day hourly forecast × 1.35, live net
+   load × remaining hours). Every other tick, every early return, a cycle exception, observation mode and unload
+   drive it OFF. Only today's weekday switch is armed. Trip-wires: schedule found ON outside a summer peak hour (high
+   NM, once/day); 3 failed reconciles (NM, leg unhealthy for the day).
+2. **Battery Round-Trip Efficiency** becomes a per-home Number (default 0.85, was a 0.90 constant) read by every
+   consumer through one accessor; a monthly measure-and-warn compares it with the Envoy counters (no auto-set).
+3. **Overnight Fill Margin default 1.2 → 1.4.** Replay of the R2 producer over energy_history since 2026-06-08 (174 days):
+   actual/forecast window load Nov+ p80 1.27, p90 1.36, p95 1.40; at 1.2 a winter morning falls short on ~20-25% of
+   days, at 1.4 on ~6%. Short costs 8.64¢ mid-peak vs ~5.1¢ off-peak; leftover ≈ 0-0.8¢/kWh. (Live knob already 1.4.)
+4. **R2 shortfall trip-wire:** an R2-sized pre-dawn window where SOC sat at the reserve floor with grid import
+   > 0.5 kW → `buffer_need_last_shortfall` attribute + one low NM.
+
+5. **Winter evening fill sized too** (REV 4, reverses D-1): the 17:00-21:00 fill uses the same need formula instead of
+   the fixed Max Pre-Peak Fill (e.g. 14 kWh → 64%).
+6. **One switch for R1 + R2** ("Smart Battery Fill"), and the "very poor" drain tier retired (very poor nights use the
+   Poor value). Both migrate on upgrade and leave no saved state behind.
+
+## Entities: added / removed / renamed (net vs before the arc)
+
+| Change | Entity | Why |
+|---|---|---|
+| Added | Switch "Summer Peak Export" (default OFF) | The go/no-go after B0, and the kill switch |
+| Added | Number "Battery Efficiency" (0.70-0.98, default 0.85) | Per-home hardware fact the strategy prices with |
+| Added | Sensor "Battery Efficiency Measured" (diagnostic) | Monthly measured value + status ok/watch/drifted next to the setting |
+| Removed | Switch "Keep Charge for Planned Refill" | Merged into Smart Battery Fill |
+| Removed | Number "Off-Peak Drain Very Poor" | Tier retired |
+| Renamed | "Size Overnight Grid Fill" → "Smart Battery Fill"; "Overnight Fill Margin" → "Fill Safety Margin"; "Peak Buffer Target" → "Max Pre-Peak Fill" | Labels per style guide; entity_ids unchanged |
+
+Net: +3 −2 = **+1 entity** vs before Build 2. Over the whole arc: Build 1 added 3 (two switches, the margin Number),
+Build 2 adds 3 and removes 2 → **+4** vs pre-arc.
+
+Migration checks (live): `switch.*keep_charge_for_planned_refill` and `number.*offpeak_drain_very_poor` absent from the
+entity registry; `energy_offpeak_drain_very_poor` absent from the CM entry options; Smart Battery Fill OFF if either old
+switch was OFF.
+
+Options flow (Cloud verification section): the DTG schedule entities (switch, limit, schedule type, save button, seven
+weekday switches). Unset = R3b inert.
+
+## Live validation (prospective)
+
+| Criterion | Season | How |
+|---|---|---|
+| **Winter: R3b inert, no DTG writes.** `peak_export_planned` false (`no_summer_peak_today` / `disabled`), `dtg_desired` false; no `switch`/`number`/`button` call to any DTG entity in the log | now | strategy sensor attrs + log grep `DTG` |
+| DTG switch stays `off` | now | `switch.battery_wall_iq_battery_hacs_discharge_to_grid_schedule` |
+| `battery_rte_setting` = 0.85 (or the knob value); after the 15-min startup delay `battery_rte_measured` is a number near 0.80-0.86 with `battery_rte_measured_days` ≥ 20, or None if the counters cannot be resolved | now | strategy sensor attrs |
+| R2 need uses margin 1.4 and RTE 0.85: winter `buffer_need_pct` ≈ 10 + 1.4 × kWh / (0.922 × 40) × 100 | first winter night | attrs |
+| Shortfall attr `buffer_need_last_shortfall` null unless a morning ran short; NM only then | each winter morning | attrs / NM |
+| Summer (after B0 = go, switch ON): peak shows negative net with battery output > load; 20:00 SOC ≈ stop level; trip-wires silent | first summer | recorder |
+| Peak guard: weekly peak-hour grid import ≤ the 2026 week-of-year baseline + 1.5 kWh/week; two misses → card | first summer | recorder |
+
+RTE measurer replay: no offline fixture of the live counters is committed; the method is pinned on a hand-derived
+synthetic fixture (`test_measure_rte_hand_derived`, 0.811). The live value is a live-validation criterion above
+(audit expectation 0.84-0.87 ex-standby).

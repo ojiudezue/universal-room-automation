@@ -40,6 +40,39 @@ from _energy_bootstrap import bootstrap_energy_imports
 
 bootstrap_energy_imports()
 
+
+@pytest.fixture(autouse=True)
+def _pin_arbitrage_rte_090(monkeypatch):
+    """Build-1 oracles in this file were hand-derived at ARBITRAGE_RTE 0.90.
+    Build 2 moved the constant to the measured 0.85 (AUDIT_ec_battery_rte_
+    remeasure.md); the 0.85 arithmetic is pinned by its own literals in
+    test_ec_strategy_revision_b2.py::test_need_arithmetic_at_rte_085. Pinned
+    deliberately here (not echoed) so these seam tests keep their basis."""
+    import sys as _sys
+    _pkg = "custom_components.universal_room_automation.domain_coordinators"
+    # Both the module objects this file imported at collection time AND the
+    # ones currently in sys.modules (another file may have re-imported).
+    _eb_names = {BatteryStrategy.__module__, f"{_pkg}.energy_battery"}
+    _ebs = [_sys.modules[n] for n in _eb_names if n in _sys.modules]
+    # The class this file holds may come from a module object another
+    # file's collection-time purge removed from sys.modules: patch its
+    # globals directly.
+    _g = BatteryStrategy.__init__.__globals__
+    monkeypatch.setitem(_g, "ARBITRAGE_RTE", 0.90)
+    monkeypatch.setitem(_g, "DEFAULT_ENERGY_BUFFER_NEED_MARGIN", 1.2)
+    _ecs = [
+        _sys.modules[n.replace("energy_battery", "energy_const")]
+        for n in _eb_names
+        if n.replace("energy_battery", "energy_const") in _sys.modules
+    ]
+    for _m in _ebs:
+        monkeypatch.setattr(_m, "ARBITRAGE_RTE", 0.90)
+        # Margin: oracles derived at 1.2; build 2 moved the default to 1.4
+        # (the constructor reads energy_battery's import).
+        monkeypatch.setattr(_m, "DEFAULT_ENERGY_BUFFER_NEED_MARGIN", 1.2)
+    for _m in _ecs:
+        monkeypatch.setattr(_m, "ARBITRAGE_RTE", 0.90)
+
 from conftest import MockHass  # noqa: E402
 
 from custom_components.universal_room_automation.domain_coordinators import (  # noqa: E402
@@ -185,12 +218,14 @@ def test_buffer_need_winter_predawn():
     assert strat._resolve_buffer_need(_DEC1_2100, "off_peak", 90) == (36, "need", 36)
 
 
-def test_buffer_need_winter_evening_keeps_cap():
-    """D-1: the winter 17:00 window keeps the cap even with a forecast for it."""
+def test_buffer_need_winter_evening_sized():
+    """REV 4 (operator reversed D-1): the winter 17:00 window is need-sized
+    too: 8 kWh, margin 1.2, RTE 0.90 (pinned) → 36, same arithmetic as the
+    pre-dawn window."""
     strat, _ = _make()
     now = datetime(2026, 12, 2, 10, 0)  # next boundary 17:00 (winter)
     _push(strat, now, key=("winter", 17, 21))
-    assert strat.effective_peak_buffer_target(now) == 90
+    assert strat.effective_peak_buffer_target(now) == 36
 
 
 def test_buffer_summer_unchanged():
@@ -888,7 +923,8 @@ def test_preheat_gate_legacy_when_switch_off(monkeypatch):
 
 @pytest.mark.parametrize("value,expected", [
     (0.5, 1.0), (1.0, 1.0), (1.35, 1.35), (2.0, 2.0), (3.0, 2.0),
-    ("junk", 1.2), (None, 1.2),
+    # Build 2: the shipped default moved 1.2 -> 1.4 (operator 2026-12-02).
+    ("junk", 1.4), (None, 1.4),
 ])
 def test_buffer_need_margin_setter_clamps(value, expected):
     from custom_components.universal_room_automation.domain_coordinators.energy import (
@@ -933,7 +969,8 @@ def _ec_with_manager(strat):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("cls_name,flag", [
     ("ECBufferNeedSwitch", "_buffer_need_enabled"),
-    ("ECPrepeakPreserveSwitch", "_prepeak_preserve_enabled"),
+    # REV 4 B: the ONE merged switch drives BOTH flags.
+    ("ECBufferNeedSwitch", "_prepeak_preserve_enabled"),
 ])
 async def test_ec_switch_entities_drive_battery_flags(cls_name, flag):
     """Entity-level anchor: the two factory switches' turn_off/turn_on land
@@ -1116,10 +1153,10 @@ def test_preheat_gate_legacy_when_not_need_sized(monkeypatch):
     """A-L4 / B-L1: switch ON but the window is not need-sized (cap source),
     operator cap 40: gate stays the legacy 50 (develop: SOC 46 → normal)."""
     strat, _ = _make(soc=46, cap=40)
-    now = datetime(2026, 12, 2, 10, 0)  # winter, next window 17:00 → cap
+    now = datetime(2026, 12, 2, 10, 0)  # winter, next window 17:00, no forecast
     strat._prepeak_preserve_enabled = False
     strat.determine_mode("off_peak", "winter", now=now)
-    assert strat._buffer_need_source == "cap_window"
+    assert strat._buffer_need_source == "forecast_missing"
     ec = _hvac_ec(strat, monkeypatch)
     assert ec._preheat_soc_gate() == 50
     ec._update_hvac_constraint("off_peak")

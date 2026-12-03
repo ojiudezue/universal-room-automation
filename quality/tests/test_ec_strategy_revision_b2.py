@@ -1,0 +1,1265 @@
+"""EC energy strategy revision — build 2: R3b summer peak export (DTG),
+peak guard, RTE 0.85, R2 margin 1.4 + R2 shortfall trip-wire.
+
+Plan: docs/planning/PLANNING_ec_energy_strategy_revision.md REV 3/REV 4.
+Falsifiable invariant (I-3): the DTG switch is desired ON only inside a
+summer `peak` hour with this tick's export_planned_today True and SOC above
+the stop level + 1 (stop = max(reserve, export floor, inclement tick floor,
+remaining-need %)); every other tick, every early return, every cycle
+exception and unload drive it OFF.
+
+Every expected number is a HAND-DERIVED literal (arithmetic in comments).
+Constants used in the derivations: sqrt(0.85) = 0.9219544; capacity 40 kWh
+→ sqrt(RTE) x cap = 36.878 kWh per 100 %. PEC summer: peak 16-20 0.161843,
+off-peak 0.043481, delivery 0.022546 + transmission 0.019930.
+Wear-gate spread = 16.1843 - (4.3481+2.2546+1.9930)/0.85 = 16.1843 -
+10.1126 = 6.0717 c/kWh.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from test_ec_strategy_revision_b1 import (  # noqa: F401 (bootstrap + harness)
+    _BPW,
+    _NET,
+    _make,
+    _push,
+    _reserve,
+    _as_local_identity,
+)
+from custom_components.universal_room_automation.domain_coordinators import (  # noqa: E402
+    energy_const as ec_k,
+)
+from custom_components.universal_room_automation.domain_coordinators.energy_dtg import (  # noqa: E402
+    DtgReconciler,
+)
+
+_JUL15_0900 = datetime(2026, 7, 15, 9, 0)    # Wednesday, summer off-peak
+_JUL15_1700 = datetime(2026, 7, 15, 17, 0)   # summer peak
+_DAY = date(2026, 7, 15)
+_HOURLY = {16: 2.0, 17: 2.0, 18: 2.0, 19: 2.0}
+
+
+def _summer(soc=80.0, *, cap=90, hourly=_HOURLY, net_w="-5000", batt_w="7000",
+            today_kwh="60", tomorrow_kwh="60", now=_JUL15_1700):
+    """Export-ready summer strategy. Battery raw sensor is positive =
+    discharging (negated by the property): raw 7000 → battery_power_w
+    -7000 → live net load = (-5000 + 7000)/1000 = 2.0 kW."""
+    strat, hass = _make(soc=soc, cap=cap, today_kwh=today_kwh,
+                        tomorrow_kwh=tomorrow_kwh)
+    hass.set_state(_NET, net_w, attributes={"unit_of_measurement": "W"})
+    hass.set_state(_BPW, batt_w, attributes={"unit_of_measurement": "W"})
+    strat._peak_export_enabled = True
+    strat._dtg_configured = True
+    strat._dtg_leg_healthy = True
+    strat.set_peak_export_forecast(now.date(), dict(hourly) if hourly else None,
+                                   14, now)
+    return strat, hass
+
+
+# ===========================================================================
+# RTE 0.85 + R2 margin default 1.4 (operator 2026-12-02)
+# ===========================================================================
+
+
+def test_need_arithmetic_at_rte_085():
+    """Shipped constants (RTE 0.85, margin 1.4): 8 kWh pre-dawn window →
+    10 + 1.4*8/36.878*100 = 10 + 30.370 = 40.37 → 41."""
+    strat, _ = _make()
+    now = datetime(2026, 12, 1, 21, 0)
+    _push(strat, now)
+    assert strat._buffer_need_margin == pytest.approx(1.4)
+    assert strat.effective_peak_buffer_target(now, "off_peak") == 41
+
+
+def test_buffer_need_margin_default_is_1_4():
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    strat, _ = _make()
+    ec = EnergyCoordinator.__new__(EnergyCoordinator)
+    ec._battery = strat
+    ec.set_buffer_need_margin(None)
+    assert strat._buffer_need_margin == pytest.approx(1.4)
+
+
+# ===========================================================================
+# R2 shortfall trip-wire
+# ===========================================================================
+
+_D1_2100 = datetime(2026, 12, 1, 21, 0)
+_D2_0300 = datetime(2026, 12, 2, 3, 0)
+_D2_0500 = datetime(2026, 12, 2, 5, 0)
+
+
+def _sized_night(soc_in_window=10.0, import_w="2000", ticks=None):
+    strat, hass = _make()
+    hass.set_state(_BPW, "0", attributes={"unit_of_measurement": "W"})
+    _push(strat, _D1_2100)
+    strat.determine_mode("off_peak", "winter", now=_D1_2100)
+    _push(strat, _D2_0300)
+    strat.determine_mode("off_peak", "winter", now=_D2_0300)
+    strat.determine_mode("mid_peak", "winter", now=_D2_0500)  # close → watch
+    hass.set_state(_NET, import_w, attributes={"unit_of_measurement": "W"})
+    hass.set_state("sensor.test_b1_battery_soc", str(soc_in_window))
+    for t in ticks or (datetime(2026, 12, 2, 5, 30), datetime(2026, 12, 2, 6, 0),
+                       datetime(2026, 12, 2, 6, 5)):
+        strat.determine_mode("mid_peak", "winter", now=t)
+    strat.determine_mode("off_peak", "winter", now=datetime(2026, 12, 2, 9, 0))
+    return strat
+
+
+def test_shortfall_recorded_and_queued_once():
+    """05:30 seeds last_ts; 06:00 adds 2 kW x min(1800, 600)s = 0.3333 kWh;
+    06:05 adds 2 kW x 300 s = 0.1667 → 0.50 kWh; closes at 09:00."""
+    strat = _sized_night()
+    assert strat._r2_shortfall_pending == [strat._r2_last_shortfall]
+    s = strat._r2_last_shortfall
+    assert s["shortfall_kwh"] == pytest.approx(0.50)
+    assert s["window_start"] == "2026-12-02T05:00:00"
+    assert s["floor_ticks"] == 2
+    assert strat.get_status()["buffer_need_last_shortfall"] == s
+    assert strat._r2_shortfall_watch is None
+
+
+@pytest.mark.parametrize("import_w,expect", [("500", False), ("600", True)])
+def test_shortfall_import_threshold_boundary(import_w, expect):
+    """IMPORT_KW 0.5 is strict: 0.5 kW → nothing, 0.6 kW → shortfall."""
+    strat = _sized_night(import_w=import_w)
+    assert bool(strat._r2_shortfall_pending) is expect
+
+
+@pytest.mark.parametrize("soc,expect", [(11.0, True), (12.0, False)])
+def test_shortfall_soc_tolerance_boundary(soc, expect):
+    """reserve 10 + tol 1: SOC 11 counts as at the floor, 12 does not."""
+    strat = _sized_night(soc_in_window=soc)
+    assert bool(strat._r2_shortfall_pending) is expect
+
+
+def test_shortfall_step_capped():
+    """Two ticks 2 h apart: step capped at 600 s → 2 x 600/3600 = 0.33."""
+    strat = _sized_night(ticks=(datetime(2026, 12, 2, 5, 30),
+                                datetime(2026, 12, 2, 7, 30)))
+    assert strat._r2_last_shortfall["shortfall_kwh"] == pytest.approx(0.33)
+
+
+def test_shortfall_requires_r2_sized_window():
+    """Forecast never pushed → the window was not sized → no watch."""
+    strat, hass = _make(soc=10.0)
+    hass.set_state(_NET, "3000", attributes={"unit_of_measurement": "W"})
+    hass.set_state(_BPW, "0", attributes={"unit_of_measurement": "W"})
+    for t in (_D2_0300,):
+        strat.determine_mode("off_peak", "winter", now=t)
+    for t in (_D2_0500, datetime(2026, 12, 2, 6, 0), datetime(2026, 12, 2, 6, 5)):
+        strat.determine_mode("mid_peak", "winter", now=t)
+    strat.determine_mode("off_peak", "winter", now=datetime(2026, 12, 2, 9, 0))
+    assert strat._r2_shortfall_watch is None
+    assert strat._r2_shortfall_pending == []
+
+
+# ===========================================================================
+# R3b export_planned_today — every leg
+# ===========================================================================
+
+
+def test_export_planned_all_legs_true():
+    strat, _ = _summer(now=_JUL15_0900)
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert (strat._tick_export_planned, strat._tick_export_reason) == (True, "planned")
+    assert strat.get_status()["peak_export_planned"] is True
+
+
+@pytest.mark.parametrize("attr,value,reason", [
+    ("_peak_export_enabled", False, "disabled"),
+    ("_dtg_configured", False, "dtg_not_configured"),
+    ("_dtg_leg_healthy", False, "dtg_leg_unhealthy"),
+])
+def test_export_not_planned_per_flag_leg(attr, value, reason):
+    strat, _ = _summer(now=_JUL15_0900)
+    setattr(strat, attr, value)
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert (strat._tick_export_planned, strat._tick_export_reason) == (False, reason)
+
+
+@pytest.mark.parametrize("wear,expect", [(6.0, True), (6.1, False)])
+def test_export_wear_gate_boundary(wear, expect):
+    """Spread 6.0717 c/kWh (module docstring)."""
+    strat, _ = _summer(now=_JUL15_0900)
+    strat._wear_cost_cents = wear
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert strat._tick_export_planned is expect
+
+
+def test_export_not_planned_soc_untrusted():
+    strat, _ = _summer(now=_JUL15_0900)
+    strat._tick_soc_source = "cloud_fallback"
+    dec = SimpleNamespace(hold_depth="allow_discharge", tier="none",
+                          preonset_target=None, grid_precharge=False)
+    assert strat._evaluate_export_plan(_JUL15_0900, 80.0, dec) == (False, "soc_untrusted")
+
+
+@pytest.mark.parametrize("field,value", [
+    ("hold_depth", "partial_hold"), ("hold_depth", "full_hold"),
+    ("tier", "watch"), ("tier", "warn"), ("preonset_target", 80),
+    ("grid_precharge", True),
+])
+def test_dtg_never_under_inclement_hold(field, value):
+    strat, _ = _summer(now=_JUL15_0900)
+    strat._tick_soc_source = "envoy"
+    base = dict(hold_depth="allow_discharge", tier="none",
+                preonset_target=None, grid_precharge=False)
+    base[field] = value
+    assert strat._evaluate_export_plan(
+        _JUL15_0900, 80.0, SimpleNamespace(**base),
+    ) == (False, "inclement")
+
+
+@pytest.mark.parametrize("now", [
+    datetime(2026, 9, 30, 21, 0),   # summer, no peak hour left today
+    datetime(2026, 10, 1, 9, 0),    # shoulder
+    datetime(2026, 12, 2, 9, 0),    # winter
+    datetime(2026, 5, 31, 21, 0),   # shoulder eve of summer
+])
+def test_export_not_planned_without_summer_peak_today(now):
+    strat, _ = _summer(now=now)
+    strat.determine_mode("off_peak", strat._tou.get_season(now), now=now)
+    assert (strat._tick_export_planned, strat._tick_export_reason) == (
+        False, "no_summer_peak_today")
+
+
+# ===========================================================================
+# Fill seam + gate
+# ===========================================================================
+
+
+@pytest.mark.parametrize("cap,summer_target,expect", [
+    (90, 100, 90),    # min(cap, summer): cap wins (REV 2 F12-L2)
+    (100, 100, 100),
+    (90, 85, 85),     # summer target below cap → 85 (discriminates from cap)
+])
+def test_fill_target_is_min_cap_summer(cap, summer_target, expect):
+    strat, _ = _summer(cap=cap, now=_JUL15_0900)
+    strat._summer_buffer_target = summer_target
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert strat.effective_peak_buffer_target(_JUL15_0900, "off_peak") == expect
+
+
+def test_no_fill_when_export_disabled():
+    strat, _ = _summer(cap=90, now=_JUL15_0900)
+    strat._summer_buffer_target = 85
+    strat._peak_export_enabled = False
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert strat.effective_peak_buffer_target(_JUL15_0900, "off_peak") == 90
+
+
+def test_midpeak_continuation_never_reads_export_target():
+    strat, _ = _summer(cap=90, now=_JUL15_0900)
+    strat._summer_buffer_target = 85
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert strat._tick_export_planned is True
+    assert strat.effective_peak_buffer_target(_JUL15_0900, "mid_peak") == 90
+
+
+def test_no_fill100_when_target_window_shoulder():
+    """Planned flag forced True, but Sep 30 21:00's target window is Oct 1
+    17:00 (shoulder) → no export fill (I-4 per-window season)."""
+    strat, _ = _summer(now=datetime(2026, 9, 30, 21, 0))
+    strat._summer_buffer_target = 85
+    strat._tick_export_planned = True
+    assert strat._export_fill_applies(datetime(2026, 9, 30, 21, 0), "off_peak") is False
+    assert strat.effective_peak_buffer_target(
+        datetime(2026, 9, 30, 21, 0), "off_peak") == 90
+
+
+def test_fill_gate_opens_on_good_summer_day_when_export_planned():
+    """Good solar day (moderate class: 60 kWh) closes the forecast gate;
+    with export planned it opens (rung classifier decides next)."""
+    strat, _ = _summer(now=_JUL15_0900)
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert strat._tick_export_planned is True
+    assert strat._arb_last_gate_outcome != "closed_forecast"
+
+
+def test_fill_gate_unchanged_when_export_not_planned():
+    strat, _ = _summer(now=_JUL15_0900)
+    strat._peak_export_enabled = False
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert strat._arb_last_gate_outcome == "closed_forecast"
+
+
+def test_recheck_passes_when_export_planned():
+    strat, _ = _summer(now=_JUL15_0900)
+    strat._tick_export_planned = True
+    assert strat._recheck_forecast_on_charge_entry(_JUL15_0900) is True
+    strat._tick_export_planned = False
+    assert strat._recheck_forecast_on_charge_entry(_JUL15_0900) is False
+
+
+# ===========================================================================
+# DTG desire + peak guard (stop level)
+# ===========================================================================
+
+
+def test_dtg_desired_on_in_peak():
+    """17:00: hours 17,18,19 (frac 1 each). fc 6.0 x 1.35 = 8.1; live 2.0 x
+    3 = 6.0 → rem 8.1 → ceil(8.1/36.878*100) = ceil(21.96) = 22. stop =
+    max(10, 20, 0, 22) = 22; SOC 80 > 23 → ON."""
+    strat, _ = _summer()
+    strat.determine_mode("peak", "summer", now=_JUL15_1700)
+    assert strat._tick_dtg_desired == (True, 22, "export")
+    st = strat.get_status()
+    assert (st["dtg_desired"], st["dtg_stop_level"]) == (True, 22)
+
+
+def test_export_stops_on_live_load_spike():
+    """Plan-named. Margin 1.0, forecast rem 2+1+1 = 4 kWh → alone
+    ceil(4/36.878*100) = 11 → stop 20 → SOC 45 would export. Live net 6 kW
+    (net 6000, battery 0) x 3 h = 18 kWh → ceil(48.81) = 49 → SOC 45 <= 50 →
+    OFF this tick."""
+    strat, _ = _summer(soc=45.0, hourly={16: 0.0, 17: 2.0, 18: 1.0, 19: 1.0},
+                       net_w="6000", batt_w="0")
+    strat._export_need_margin = 1.0
+    strat.determine_mode("peak", "summer", now=_JUL15_1700)
+    assert strat._tick_dtg_desired == (False, 49, "at_stop_level")
+    # Same tick without the spike exports (discriminator).
+    strat2, _ = _summer(soc=45.0, hourly={16: 0.0, 17: 2.0, 18: 1.0, 19: 1.0},
+                        net_w="0", batt_w="0")
+    strat2._export_need_margin = 1.0
+    strat2.determine_mode("peak", "summer", now=_JUL15_1700)
+    assert strat2._tick_dtg_desired == (True, 20, "export")
+
+
+def test_stop_level_current_hour_prorated():
+    """17:30: 17 counts 0.5 → fc (1 + 2 + 2) x 1.35 = 6.75; live 2 x 2.5 =
+    5 → ceil(6.75/36.878*100) = ceil(18.30) = 19 → floor 20 wins."""
+    strat, _ = _summer()
+    strat._peak_export_floor = 10
+    assert strat.export_stop_level(datetime(2026, 7, 15, 17, 30)) == (19, "ok")
+
+
+@pytest.mark.parametrize("reserve,floor,tick_floor,expect", [
+    (10, 60, None, 60),   # floor extreme wins over rem 22
+    (30, 10, None, 30),   # inversion: reserve above floor
+    (10, 10, 50, 50),     # inclement tick floor wins
+    (10, 10, None, 22),   # rem need wins
+])
+def test_stop_level_config_extremes(reserve, floor, tick_floor, expect):
+    strat, _ = _summer()
+    strat.reserve_soc = reserve
+    strat._peak_export_floor = floor
+    strat._tick_reserve_floor = tick_floor
+    assert strat.export_stop_level(_JUL15_1700) == (expect, "ok")
+
+
+def test_soc_just_above_stop_boundary():
+    """stop 22: SOC 23 (= stop + 1) → OFF; 24 → ON."""
+    strat, _ = _summer()
+    assert strat.dtg_desired(_JUL15_1700, True, 23.0) == (False, 22, "at_stop_level")
+    assert strat.dtg_desired(_JUL15_1700, True, 24.0) == (True, 22, "export")
+
+
+@pytest.mark.parametrize("hourly,batt,why", [
+    (None, "7000", "export_forecast_missing"),
+    ({16: 2.0, 17: 2.0}, "7000", "export_forecast_missing"),   # hour 18 missing
+    (_HOURLY, "unavailable", "live_load_unknown"),
+])
+def test_dtg_off_when_guard_inputs_missing(hourly, batt, why):
+    strat, _ = _summer(hourly=hourly, batt_w=batt)
+    strat.determine_mode("peak", "summer", now=_JUL15_1700)
+    assert strat._tick_dtg_desired == (False, None, why)
+
+
+def test_dtg_off_when_forecast_stale_or_other_day():
+    strat, _ = _summer()
+    strat.set_peak_export_forecast(date(2026, 7, 14), dict(_HOURLY), 14, _JUL15_1700)
+    assert strat.dtg_desired(_JUL15_1700, True, 80.0)[0] is False
+    strat.set_peak_export_forecast(_DAY, dict(_HOURLY), 2, _JUL15_1700)
+    assert strat.dtg_desired(_JUL15_1700, True, 80.0)[0] is False
+
+
+@pytest.mark.parametrize("now,period,season", [
+    (datetime(2026, 7, 15, 15, 59), "mid_peak", "summer"),
+    (datetime(2026, 7, 15, 20, 0), "mid_peak", "summer"),
+    (datetime(2026, 7, 15, 21, 0), "off_peak", "summer"),
+    (datetime(2026, 10, 1, 16, 30), "off_peak", "shoulder"),
+    (datetime(2026, 12, 2, 17, 0), "mid_peak", "winter"),
+])
+def test_dtg_off_outside_summer_peak_every_tick(now, period, season):
+    strat, _ = _summer(now=now)
+    strat._tick_dtg_desired = (True, 22, "export")   # last tick was ON
+    strat.determine_mode(period, season, now=now)
+    assert strat._tick_dtg_desired[0] is False
+
+
+def test_dtg_off_sep30_to_oct1():
+    strat, _ = _summer(now=datetime(2026, 9, 30, 17, 0))
+    strat.determine_mode("peak", "summer", now=datetime(2026, 9, 30, 17, 0))
+    assert strat._tick_dtg_desired[0] is True
+    strat.determine_mode("off_peak", "shoulder", now=datetime(2026, 10, 1, 16, 30))
+    assert strat._tick_dtg_desired[0] is False
+
+
+def test_dtg_off_on_grid_disconnect_early_return():
+    strat, hass = _summer()
+    strat.determine_mode("peak", "summer", now=_JUL15_1700)
+    assert strat._tick_dtg_desired[0] is True
+    from ec_phalanx_entities import PHALANX_GRID_ENABLED_ENTITY
+    hass.set_state(PHALANX_GRID_ENABLED_ENTITY, "off")
+    strat.determine_mode("peak", "summer", now=_JUL15_1700)
+    assert strat._tick_dtg_desired == (False, None, "no_decision")
+    assert strat._tick_export_planned is False
+
+
+def test_winter_inert_no_export_state():
+    """Winter with every R3b switch ON: no plan, no desire, seam = R2."""
+    strat, _ = _summer(now=datetime(2026, 12, 2, 17, 0))
+    strat.determine_mode("mid_peak", "winter", now=datetime(2026, 12, 2, 17, 0))
+    assert strat._tick_export_planned is False
+    assert strat._tick_dtg_desired[0] is False
+
+
+def test_peak_reserve_raised_when_reserve_governs(monkeypatch):
+    """B0 knob DTG_LIMIT_GOVERNS_STOP False → peak reserve = stop 22."""
+    strat, _ = _summer()
+    res = strat.determine_mode("peak", "summer", now=_JUL15_1700)
+    assert _reserve(res) in (None, 10)
+    import importlib
+    from custom_components.universal_room_automation.domain_coordinators.energy_battery import (
+        BatteryStrategy,
+    )
+    # Patch the energy_const the strategy's package resolves at call time
+    # (another file's purge can leave a different module object in ec_k).
+    _live_k = importlib.import_module(
+        BatteryStrategy.__module__.rsplit(".", 1)[0] + ".energy_const")
+    monkeypatch.setattr(_live_k, "DTG_LIMIT_GOVERNS_STOP", False)
+    monkeypatch.setattr(ec_k, "DTG_LIMIT_GOVERNS_STOP", False)
+    strat2, _ = _summer()
+    res2 = strat2.determine_mode("peak", "summer", now=_JUL15_1700)
+    assert _reserve(res2) == 22
+
+
+# ===========================================================================
+# DtgReconciler
+# ===========================================================================
+
+_SW = "switch.dtg_arm"
+_LIM = "number.dtg_limit"
+_SEL = "select.dtg_type"
+_SAVE = "button.dtg_save"
+_DAYS = [f"switch.dtg_day_{i}" for i in range(7)]
+
+
+class _RHass:
+    def __init__(self, sw="off", land=True):
+        self._st = {}
+        self.calls = []
+        self.land = land
+        for e in [_SW, *_DAYS]:
+            self._st[e] = SimpleNamespace(state="off")
+        self._st[_SW].state = sw
+        for e in (_LIM, _SEL, _SAVE):
+            self._st[e] = SimpleNamespace(state="0")
+        self.states = SimpleNamespace(get=self._st.get)
+        self.services = SimpleNamespace(async_call=self._call)
+
+    async def _call(self, domain, service, data, blocking=False):
+        self.calls.append((domain, service, dict(data)))
+        eid = data["entity_id"]
+        if self.land and domain == "switch":
+            self._st[eid].state = "on" if service == "turn_on" else "off"
+
+
+def _rec(hass, cfg=None, notes=None):
+    c = {
+        ec_k.CONF_ENERGY_DTG_SWITCH_ENTITY: _SW,
+        ec_k.CONF_ENERGY_DTG_LIMIT_ENTITY: _LIM,
+        ec_k.CONF_ENERGY_DTG_SCHEDULE_TYPE_ENTITY: _SEL,
+        ec_k.CONF_ENERGY_DTG_SAVE_ENTITY: _SAVE,
+    }
+    for k, e in zip(ec_k.CONF_ENERGY_DTG_DAY_SWITCH_ENTITIES, _DAYS):
+        c[k] = e
+    if cfg is not None:
+        c = cfg
+    notes = notes if notes is not None else []
+
+    async def _n(t, m, s):
+        notes.append((t, s))
+    return DtgReconciler(hass, c, notify=_n), notes
+
+
+@pytest.mark.asyncio
+async def test_dtg_reconciler_no_write_when_state_matches():
+    hass = _RHass(sw="off")
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (False, None, "x"),
+                      observation_mode=False, in_summer_peak=True)
+    assert hass.calls == []
+    assert r.healthy(_DAY) is True
+
+
+@pytest.mark.asyncio
+async def test_dtg_limit_written_before_arm_and_weekday_only():
+    """Wednesday (weekday 2): limit then day switch then save, then arm."""
+    hass = _RHass(sw="off")
+    hass._st[_DAYS[0]].state = "on"   # Monday left on from an earlier arm
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "export"),
+                      observation_mode=False, in_summer_peak=True)
+    assert hass.calls == [
+        ("select", "select_option", {"entity_id": _SEL,
+                                     "option": "Discharge To Grid Schedule"}),
+        ("number", "set_value", {"entity_id": _LIM, "value": 22}),
+        ("switch", "turn_off", {"entity_id": _DAYS[0]}),
+        ("switch", "turn_on", {"entity_id": _DAYS[2]}),
+        ("button", "press", {"entity_id": _SAVE}),
+        ("switch", "turn_on", {"entity_id": _SW}),
+    ]
+    assert [hass._st[d].state for d in _DAYS] == [
+        "off", "off", "on", "off", "off", "off", "off"]
+
+
+@pytest.mark.asyncio
+async def test_dtg_limit_rewrite_deadband():
+    """Stop moves 22 → 23 (< 2): no rewrite; 22 → 24: rewrite."""
+    hass = _RHass(sw="off")
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    hass.calls.clear()
+    await r.reconcile(_JUL15_1700, (True, 23, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert hass.calls == []
+    await r.reconcile(_JUL15_1700, (True, 24, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert ("number", "set_value", {"entity_id": _LIM, "value": 24}) in hass.calls
+
+
+@pytest.mark.asyncio
+async def test_dtg_off_in_observation_mode():
+    hass = _RHass(sw="on")
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "export"),
+                      observation_mode=True, in_summer_peak=True)
+    assert hass.calls == [("switch", "turn_off", {"entity_id": _SW})]
+
+
+@pytest.mark.asyncio
+async def test_dtg_armed_outside_window_turned_off_and_alerted_once():
+    hass = _RHass(sw="on", land=False)
+    r, notes = _rec(hass)
+    t = datetime(2026, 10, 1, 16, 30)
+    await r.reconcile(t, (False, None, "x"), observation_mode=False,
+                      in_summer_peak=False)
+    await r.reconcile(t, (False, None, "x"), observation_mode=False,
+                      in_summer_peak=False)
+    assert hass.calls == [("switch", "turn_off", {"entity_id": _SW})] * 2
+    assert notes == [("Battery export schedule armed outside peak", "high")]
+
+
+@pytest.mark.asyncio
+async def test_dtg_unhealthy_after_three_mismatches_latched_for_day():
+    hass = _RHass(sw="off", land=False)
+    r, notes = _rec(hass)
+    for _ in range(2):
+        await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                          in_summer_peak=True)
+    assert notes == []
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert notes == [("Battery export schedule not responding", "low")]
+    # desired OFF now matches the observed OFF, but the day stays unhealthy.
+    await r.reconcile(_JUL15_1700, (False, None, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert r.healthy(_DAY) is False
+    assert r.healthy(date(2026, 7, 16)) is True
+
+
+@pytest.mark.asyncio
+async def test_dtg_off_on_unload():
+    hass = _RHass(sw="on")
+    r, _ = _rec(hass)
+    await r.async_disarm()
+    assert hass.calls == [("switch", "turn_off", {"entity_id": _SW})]
+    hass.calls.clear()
+    await r.async_disarm()     # already off → no write
+    assert hass.calls == []
+
+
+@pytest.mark.asyncio
+async def test_dtg_unconfigured_inert():
+    hass = _RHass(sw="on")
+    r, _ = _rec(hass, cfg={})
+    assert r.configured is False
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    await r.async_disarm()
+    assert hass.calls == []
+    assert r.healthy(_DAY) is False
+
+
+# ===========================================================================
+# EnergyCoordinator wiring (call-site anchors). The two body-driven
+# anchors (shortfall NM drain, DTG capture) live in test_ec_outage_ledger.py
+# beside the b2a trip-wire anchor (they need its module fixture).
+# ===========================================================================
+
+
+def _cycle_shell(body):
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._enabled = True
+    c._ec_stopping = False
+    c._cycle_in_flight = False
+    c._push_bill_forecast_inputs = lambda: None
+    c._maybe_schedule_utility_refresh = lambda: None
+    c._maybe_schedule_forecast_refresh = lambda: None
+    c._tou_boundary_unsub = object()
+    c._decision_cycle_body = body
+    seen = []
+
+    async def _rt():
+        seen.append(c._dtg_tick_capture)
+    c._dtg_reconcile_tick = _rt
+    return c, seen
+
+
+@pytest.mark.asyncio
+async def test_cycle_reconciles_on_every_exit_path():
+    """Body raises before its capture → the finally reconciles OFF."""
+    async def _boom():
+        raise RuntimeError("x")
+    c, seen = _cycle_shell(_boom)
+    c._dtg_tick_capture = (True, 22, "export")   # stale prior tick
+    with pytest.raises(RuntimeError):
+        await c._async_decision_cycle()
+    assert seen == [(False, None, "no_decision")]
+
+    holder = []
+
+    async def _ok():
+        holder[0]._dtg_tick_capture = (True, 30, "export")
+    c2, seen2 = _cycle_shell(_ok)
+    holder.append(c2)
+    await c2._async_decision_cycle()
+    assert seen2 == [(True, 30, "export")]
+
+
+@pytest.mark.asyncio
+async def test_reconcile_tick_drives_reconciler_and_pushes_health():
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    from custom_components.universal_room_automation.domain_coordinators.energy_tou import (
+        TOURateEngine,
+    )
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._tou = TOURateEngine()
+    c._observation_mode = True
+    c._battery = SimpleNamespace(_dtg_configured=False, _dtg_leg_healthy=False)
+    c._dtg_tick_capture = (True, 22, "export")
+    dtg = SimpleNamespace(configured=True, healthy=lambda d: True,
+                          reconcile=AsyncMock())
+    c._dtg = dtg
+    await c._dtg_reconcile_tick()
+    args, kw = dtg.reconcile.call_args
+    assert args[1] == (True, 22, "export")
+    assert kw["observation_mode"] is True
+    assert (c._battery._dtg_configured, c._battery._dtg_leg_healthy) == (True, True)
+
+
+@pytest.mark.asyncio
+async def test_teardown_disarms_dtg():
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._stop_save_unsub = None
+    c._cancel_actuation_timers = lambda: None
+    c._stop_persist_done = True
+    disarm = AsyncMock()
+    c._dtg = SimpleNamespace(async_disarm=disarm)
+
+    class _Stop(Exception):
+        pass
+
+    def _halt():
+        raise _Stop()
+    # Stop right after the disarm (the next statement reads this attr).
+    type(c).__dict__  # noqa: B018
+    c.__dict__["_optimizer_intent_unsub"] = None
+    try:
+        await c.async_teardown()
+    except Exception:  # noqa: BLE001 — later teardown steps need more stubs
+        pass
+    disarm.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_peak_export_forecast_producer(monkeypatch):
+    """Summer + export ON: one 1-hour window per peak hour, pushed as
+    hourly; winter: no DB read at all."""
+    from custom_components.universal_room_automation.domain_coordinators import (
+        energy_forecast_tomorrow as eft,
+    )
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator, _DOMAIN,
+    )
+    strat, _ = _make()
+    strat._peak_export_enabled = True
+    calls = []
+
+    def _fake(rows, *, start_hour, end_hour, **kw):
+        calls.append((start_hour, end_hour))
+        return (1.5, 14)
+    monkeypatch.setattr(eft, "window_net_load_forecast", _fake)
+    db = SimpleNamespace(get_energy_history_window_rows=AsyncMock(return_value=[]))
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._battery = strat
+    c.hass = SimpleNamespace(data={_DOMAIN: {"database": db}})
+    await c._refresh_peak_export_forecast(datetime(2026, 7, 15, 9, 0))
+    assert calls == [(16, 17), (17, 18), (18, 19), (19, 20)]
+    assert strat._peak_export_forecast["hourly"] == {16: 1.5, 17: 1.5, 18: 1.5, 19: 1.5}
+    db.get_energy_history_window_rows.reset_mock()
+    strat._peak_export_forecast = None
+    await c._refresh_peak_export_forecast(datetime(2026, 12, 2, 9, 0))
+    db.get_energy_history_window_rows.assert_not_called()
+    assert strat._peak_export_forecast is None
+
+
+@pytest.mark.asyncio
+async def test_forecast_tick_calls_peak_export_producer():
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    for name in ("_set_predictor_shadow_temp", "_async_refresh_tomorrow_forecast",
+                 "_refresh_buffer_need_forecast"):
+        setattr(c, name, AsyncMock())
+    c._refresh_peak_export_forecast = AsyncMock()
+    await c._forecast_tick(_JUL15_0900)
+    c._refresh_peak_export_forecast.assert_awaited_once_with(_JUL15_0900)
+
+
+def test_r3b_defaults_and_kill_switch_route():
+    """Parsimony ruling: only the enable is an entity; the rest are rung-1
+    constants seeded on the strategy (D-2 floor 20, margin 1.35, summer
+    fill 100, wear 0)."""
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    fresh, _ = _make()
+    assert (fresh._peak_export_enabled, fresh._peak_export_floor,
+            fresh._export_need_margin, fresh._summer_buffer_target,
+            fresh._wear_cost_cents) == (False, 20, 1.35, 100, 0.0)
+    ec = EnergyCoordinator.__new__(EnergyCoordinator)
+    ec._battery = fresh
+    ec.peak_export_enabled = True
+    assert fresh._peak_export_enabled is True and ec.peak_export_enabled is True
+
+
+# ===========================================================================
+# Battery round-trip efficiency: ONE accessor, rung-3 Number
+# ===========================================================================
+
+
+@pytest.mark.parametrize("value,expect", [
+    (0.80, 0.80), (0.5, 0.70), (1.5, 0.98), ("junk", 0.85), (None, 0.85),
+    (float("nan"), 0.85),
+])
+def test_set_battery_rte_clamps(value, expect):
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    strat, _ = _make()
+    ec = EnergyCoordinator.__new__(EnergyCoordinator)
+    ec._battery = strat
+    ec.set_battery_rte(value)
+    assert strat.round_trip_efficiency == pytest.approx(expect)
+
+
+def test_rte_setting_drives_need():
+    """RTE 0.81 (sqrt 0.9) → 10 + 1.4*8/(0.9*40)*100 = 10 + 31.11 = 41.11
+    → 42 (vs 41 at 0.85): the need reads the per-home setting."""
+    strat, _ = _make()
+    strat._rte = 0.81
+    _push(strat, datetime(2026, 12, 1, 21, 0))
+    assert strat.effective_peak_buffer_target(datetime(2026, 12, 1, 21, 0)) == 42
+
+
+def test_rte_setting_drives_stop_level_and_wear_gate():
+    """RTE 0.81: stop rem = ceil(8.1/(0.9*40)*100) = ceil(22.5) = 23 (vs 22
+    at 0.85). Wear spread = 16.1843 - 8.5957/0.81 = 16.1843 - 10.6120 =
+    5.5723 → wear 5.6 blocks (at 0.85 it passes, spread 6.07)."""
+    strat, _ = _summer()
+    strat._rte = 0.81
+    assert strat.export_stop_level(_JUL15_1700) == (23, "ok")
+    strat._wear_cost_cents = 5.6
+    assert strat._export_wear_gate_ok(_JUL15_1700) is False
+    strat._rte = 0.85
+    assert strat._export_wear_gate_ok(_JUL15_1700) is True
+
+
+@pytest.mark.asyncio
+async def test_rte_setting_drives_window_producer(monkeypatch):
+    """Both producer calls pass the per-home RTE, not the constant."""
+    from custom_components.universal_room_automation.domain_coordinators import (
+        energy_forecast_tomorrow as eft,
+    )
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator, _DOMAIN,
+    )
+    seen = []
+
+    def _fake(rows, **kw):
+        seen.append(kw["rte"])
+        return (1.0, 14)
+    monkeypatch.setattr(eft, "window_net_load_forecast", _fake)
+    strat, _ = _make()
+    strat._rte = 0.77
+    strat._peak_export_enabled = True
+    db = SimpleNamespace(get_energy_history_window_rows=AsyncMock(return_value=[]))
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._battery = strat
+    c.hass = SimpleNamespace(data={_DOMAIN: {"database": db}})
+    await c._refresh_buffer_need_forecast(datetime(2026, 12, 1, 21, 0))
+    await c._refresh_peak_export_forecast(datetime(2026, 7, 15, 9, 0))
+    assert seen and set(seen) == {0.77}
+
+
+def test_rte_read_only_via_accessor():
+    """AST lint: outside the allowlist, no code reads ARBITRAGE_RTE (the
+    fallback default) — every consumer goes through
+    `BatteryStrategy.round_trip_efficiency`."""
+    import ast
+    from pathlib import Path
+    base = (Path(__file__).resolve().parents[2] / "custom_components"
+            / "universal_room_automation")
+    allow = {
+        "domain_coordinators/energy_battery.py": {"__init__", "round_trip_efficiency"},
+        "domain_coordinators/energy.py": {"set_battery_rte"},
+        "number.py": {"BatteryRoundTripEfficiencyNumber"},
+        "domain_coordinators/energy_const.py": {"<module>"},
+    }
+    bad = []
+    for path in base.rglob("*.py"):
+        rel = path.relative_to(base).as_posix()
+        tree = ast.parse(path.read_text())
+
+        def walk(node, scope):
+            for child in ast.iter_child_nodes(node):
+                sc = scope
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    sc = child.name
+                if isinstance(child, ast.Name) and child.id == "ARBITRAGE_RTE":
+                    if sc not in allow.get(rel, set()):
+                        bad.append((rel, sc, child.lineno))
+                if (isinstance(child, ast.Attribute) and child.attr == "ARBITRAGE_RTE"
+                        and sc not in allow.get(rel, set())):
+                    bad.append((rel, sc, child.lineno))
+                walk(child, sc)
+        walk(tree, "<module>")
+    assert bad == []
+
+
+# ===========================================================================
+# Monthly RTE measure-and-warn
+# ===========================================================================
+
+from custom_components.universal_room_automation.domain_coordinators import (  # noqa: E402
+    energy_rte_measure as rm,
+)
+
+_T0 = 1_780_000_000.0
+
+
+def _fixture_rows(hours=24 * 21, *, glitch_at=None, idle=0.1):
+    """Synthetic 21 days, a repeating 24-h pattern (kWh per hour):
+    12 charge hours of 2.0, 6 discharge hours of 3.0, 6 idle hours charging
+    0.1 (standby). Per day: C = 24 + 0.6 = 24.6, D = 18.0, idle C 0.1.
+    standby s = median idle = 0.1/h → RTE = 18*21 / (24.6*21 - 0.1*504)
+    = 378 / (516.6 - 50.4) = 378 / 466.2 = 0.8108 → 0.811."""
+    c_rows, d_rows = [], []
+    c = d = 0.0
+    c_rows.append({"start": _T0, "sum": c})
+    d_rows.append({"start": _T0, "sum": d})
+    for h in range(1, hours + 1):
+        k = (h - 1) % 24
+        if k < 12:
+            c += 2.0
+        elif k < 18:
+            d += 3.0
+        else:
+            c += idle
+        if glitch_at is not None and h == glitch_at:
+            c_rows.append({"start": _T0 + 3600 * h, "sum": c + 2000.0})
+        else:
+            c_rows.append({"start": _T0 + 3600 * h, "sum": c})
+        d_rows.append({"start": _T0 + 3600 * h, "sum": d})
+    return c_rows, d_rows
+
+
+def test_measure_rte_hand_derived():
+    c, d = _fixture_rows()
+    assert rm.measure_rte(c, d) == (0.811, 21.0)
+
+
+def test_measure_rte_drops_glitch_hours():
+    """A +2000 kWh transient at hour 50 (recovering next hour): both its
+    pairs are dropped (one positive over the bound, one negative) → 2
+    charge hours lost (2 x 2.0 kWh... hour 50 is k=1, a 2.0 charge hour,
+    and hour 51 k=2 also 2.0): C = 516.6 - 4.0 = 512.6, hours 502 →
+    378 / (512.6 - 50.2) = 378/462.4 = 0.8175 → 0.817."""
+    c, d = _fixture_rows(glitch_at=50)
+    rte, days = rm.measure_rte(c, d)
+    assert rte == pytest.approx(0.817, abs=0.0005)
+
+
+def test_measure_rte_fail_closed_short_window():
+    c, d = _fixture_rows(hours=24 * 19)   # 19 days < 20
+    assert rm.measure_rte(c, d)[0] is None
+
+
+def test_measure_rte_fail_closed_no_standby_hours():
+    """Idle hours charging 0.5 kWh are not standby-class (>= 0.3) → no
+    standby hours → None."""
+    c, d = _fixture_rows(idle=0.5)
+    assert rm.measure_rte(c, d)[0] is None
+
+
+class _RegEnt(SimpleNamespace):
+    pass
+
+
+def _reg(entries):
+    return SimpleNamespace(
+        entities={e.entity_id: e for e in entries},
+        async_get=lambda eid: next((e for e in entries if e.entity_id == eid), None),
+    )
+
+
+def _ent(eid, key, dev, platform="enphase_envoy", disabled=None):
+    return _RegEnt(entity_id=eid, translation_key=key, device_id=dev,
+                   platform=platform, disabled_by=disabled)
+
+
+def test_resolve_counters_prefers_soc_device(monkeypatch):
+    from homeassistant.helpers import entity_registry as er
+    ents = [
+        _ent("sensor.soc", None, "devA"),
+        _ent("sensor.a_c", "lifetime_battery_charged", "devA"),
+        _ent("sensor.a_d", "lifetime_battery_discharged", "devA"),
+        _ent("sensor.b_c", "lifetime_battery_charged", "devB"),
+        _ent("sensor.b_d", "lifetime_battery_discharged", "devB"),
+        _ent("sensor.x_c", "lifetime_battery_charged", "devA", platform="other"),
+    ]
+    monkeypatch.setattr(er, "async_get", lambda hass: _reg(ents))
+    assert rm.resolve_counter_entities(None, "sensor.soc") == ("sensor.a_c", "sensor.a_d")
+    # Ambiguous without the SOC device → None (fail closed).
+    assert rm.resolve_counter_entities(None, None) is None
+
+
+class _MHass:
+    def __init__(self):
+        self.config = SimpleNamespace(components={"recorder"})
+        self.tasks = []
+
+    def async_create_task(self, coro):
+        import asyncio
+        t = asyncio.ensure_future(coro)
+        self.tasks.append(t)
+        return t
+
+
+def _measurer(monkeypatch, setting=0.85, rows=None, created=None):
+    strat, _ = _make()
+    strat._rte = setting
+    notes = []
+
+    async def _n(t, m, s):
+        notes.append((t, s))
+    m = rm.RteMeasurer(_MHass(), strat, _n, "sensor.soc",
+                       created or datetime(2026, 12, 1, 0, 0))
+    monkeypatch.setattr(rm, "resolve_counter_entities", lambda h, s: ("c", "d"))
+    c, d = rows or _fixture_rows()
+
+    async def _q(start, ids):
+        return {"c": c, "d": d}
+    m._query = _q
+
+    async def _load():
+        m._loaded = True
+    m._load = _load
+    return m, strat, notes
+
+
+@pytest.mark.asyncio
+async def test_measurer_warns_once_per_month_when_off_by_more_than_003(monkeypatch):
+    """Measured 0.811 vs setting 0.85: |diff| 0.039 > 0.03 → one notice."""
+    m, strat, notes = _measurer(monkeypatch)
+    now = datetime(2026, 12, 2, 0, 0)
+    await m.async_run(now)
+    st = strat.get_status()
+    assert st["battery_rte_measured"] == 0.811
+    assert st["battery_rte_measured_days"] == 21.0
+    assert st["battery_rte_measured_at"] == now.isoformat()
+    assert notes == [("Battery round-trip efficiency differs from the setting", "low")]
+    # Not due again inside 30 days; and the month's notice is spent.
+    m._last_success = None
+    m._last_attempt = None
+    await m.async_run(datetime(2026, 12, 20, 0, 0))
+    assert len(notes) == 1
+    assert strat.round_trip_efficiency == 0.85   # never auto-set
+
+
+@pytest.mark.parametrize("setting,warn", [(0.84, False), (0.78, True), (0.782, False)])
+@pytest.mark.asyncio
+async def test_measurer_warn_delta_boundary(monkeypatch, setting, warn):
+    """0.811 vs 0.84 → 0.029 no; vs 0.78 → 0.031 yes; vs 0.782 → 0.029 no."""
+    m, _, notes = _measurer(monkeypatch, setting=setting)
+    await m.async_run(datetime(2026, 12, 2, 0, 0))
+    assert bool(notes) is warn
+
+
+@pytest.mark.asyncio
+async def test_measurer_fail_closed_insufficient(monkeypatch):
+    m, strat, notes = _measurer(monkeypatch, setting=0.5,
+                                rows=_fixture_rows(hours=24 * 10))
+    await m.async_run(datetime(2026, 12, 2, 0, 0))
+    assert strat.get_status()["battery_rte_measured"] is None
+    assert notes == []
+
+
+def test_measurer_schedule_gates(monkeypatch):
+    """Startup delay 900 s; single flight; interval."""
+    m, _, _ = _measurer(monkeypatch, created=datetime(2026, 12, 2, 0, 0))
+    m._loaded = True
+    calls = []
+    m.async_run = lambda now: calls.append(now) or _noop()
+    m.hass.async_create_task = lambda coro: SimpleNamespace(done=lambda: True)
+    m.maybe_schedule(datetime(2026, 12, 2, 0, 14, 59))
+    assert calls == []
+    m.maybe_schedule(datetime(2026, 12, 2, 0, 15, 0))
+    assert len(calls) == 1
+    m._last_success = datetime(2026, 12, 2, 0, 15)
+    m.maybe_schedule(datetime(2026, 12, 31, 0, 0))
+    assert len(calls) == 1
+    m.maybe_schedule(datetime(2027, 1, 1, 0, 16))
+    assert len(calls) == 2
+
+
+async def _noop():
+    return None
+
+
+@pytest.mark.asyncio
+async def test_cycle_schedules_rte_measurer():
+    """Call-site anchor: the cycle's finally schedules the measurer."""
+    async def _ok():
+        return None
+    c, _ = _cycle_shell(_ok)
+    seen = []
+    c._rte_measurer = SimpleNamespace(maybe_schedule=lambda now: seen.append(now))
+    await c._async_decision_cycle()
+    assert len(seen) == 1
+
+
+
+# ===========================================================================
+# REV 4 A: winter evening window sized too
+# ===========================================================================
+
+
+def test_evening_window_sized_at_shipped_constants():
+    """Dec 2 10:00 → 17:00 window, 14 kWh: 10 + 1.4*14/36.878*100 = 10 +
+    53.15 = 63.15 → 64 (cap 90)."""
+    strat, _ = _make()
+    now = datetime(2026, 12, 2, 10, 0)
+    _push(strat, now, kwh=14.0, key=("winter", 17, 21))
+    assert strat.effective_peak_buffer_target(now) == 64
+
+
+def test_shortfall_covers_evening_window():
+    """Same trip-wire on the 17-21 window: 17:30 seeds, 18:00 +2 kW x 600 s
+    = 0.33 kWh; closes at 21:00."""
+    strat, hass = _make()
+    hass.set_state(_BPW, "0", attributes={"unit_of_measurement": "W"})
+    t10 = datetime(2026, 12, 2, 10, 0)
+    _push(strat, t10, key=("winter", 17, 21))
+    strat.determine_mode("off_peak", "winter", now=t10)
+    strat.determine_mode("mid_peak", "winter", now=datetime(2026, 12, 2, 17, 0))
+    hass.set_state(_NET, "2000", attributes={"unit_of_measurement": "W"})
+    hass.set_state("sensor.test_b1_battery_soc", "10")
+    for t in (datetime(2026, 12, 2, 17, 30), datetime(2026, 12, 2, 18, 0)):
+        strat.determine_mode("mid_peak", "winter", now=t)
+    strat.determine_mode("off_peak", "winter", now=datetime(2026, 12, 2, 21, 0))
+    assert strat._r2_last_shortfall["window_start"] == "2026-12-02T17:00:00"
+    assert strat._r2_last_shortfall["shortfall_kwh"] == pytest.approx(0.33)
+
+
+# ===========================================================================
+# REV 4 B: R1 + R2 one switch, with migration
+# ===========================================================================
+
+
+def _merge_env(monkeypatch, old_state, new_state="on", old_exists=True):
+    from homeassistant.core import State
+    from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers import restore_state as rs
+    from custom_components.universal_room_automation import switch as sw
+    removed = []
+    ids = {sw.R2_MERGED_SWITCH_UNIQUE_ID: "switch.ura_smart_battery_fill"}
+    if old_exists:
+        ids[sw.R1_PRESERVE_SWITCH_UNIQUE_ID] = "switch.ura_keep_charge"
+    reg = SimpleNamespace(
+        async_get_entity_id=lambda d, p, uid: ids.get(uid),
+        async_remove=removed.append,
+    )
+    last = {}
+    if old_state is not None:
+        last["switch.ura_keep_charge"] = rs.StoredState(
+            State("switch.ura_keep_charge", old_state), None, datetime(2026, 12, 1))
+    last["switch.ura_smart_battery_fill"] = rs.StoredState(
+        State("switch.ura_smart_battery_fill", new_state, {"friendly_name": "x"}),
+        None, datetime(2026, 12, 1))
+    data = SimpleNamespace(last_states=last)
+    monkeypatch.setattr(er, "async_get", lambda hass: reg)
+    monkeypatch.setattr(rs, "async_get", lambda hass: data)
+    sw.migrate_r1_r2_switch_merge(None)
+    return last, removed
+
+
+@pytest.mark.parametrize("old,new,expect", [
+    ("off", "on", "off"),    # either off → off
+    ("on", "on", "on"),
+    ("on", "off", "off"),
+    ("off", "off", "off"),
+])
+def test_switch_merge_migration_either_off_is_off(monkeypatch, old, new, expect):
+    last, removed = _merge_env(monkeypatch, old, new)
+    assert last["switch.ura_smart_battery_fill"].state.state == expect
+    assert "switch.ura_keep_charge" not in last      # saved state dropped
+    assert removed == ["switch.ura_keep_charge"]     # registry entry removed
+
+
+def test_switch_merge_migration_idempotent_when_already_gone(monkeypatch):
+    last, removed = _merge_env(monkeypatch, None, "on", old_exists=False)
+    assert removed == []
+    assert last["switch.ura_smart_battery_fill"].state.state == "on"
+
+
+def test_merged_switch_drives_both_flags():
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    strat, _ = _make()
+    ec = EnergyCoordinator.__new__(EnergyCoordinator)
+    ec._battery = strat
+    ec.buffer_need_enabled = False
+    assert (strat._buffer_need_enabled, strat._prepeak_preserve_enabled) == (False, False)
+    ec.buffer_need_enabled = True
+    assert (strat._buffer_need_enabled, strat._prepeak_preserve_enabled) == (True, True)
+
+
+def test_final_entity_labels():
+    from custom_components.universal_room_automation import number as nm
+    from custom_components.universal_room_automation import switch as sw
+    assert sw.ECBufferNeedSwitch(None, None)._attr_name == "Smart Battery Fill"
+    assert sw.ECPeakExportSwitch(None, None)._attr_name == "Summer Peak Export"
+    _e = SimpleNamespace(data={}, options={})
+    assert nm.BatteryRoundTripEfficiencyNumber(None, _e).name == "Battery Efficiency"
+    assert not hasattr(sw, "ECPrepeakPreserveSwitch")
+
+
+# ===========================================================================
+# REV 4 D: Battery Efficiency Measured sensor
+# ===========================================================================
+
+
+@pytest.mark.parametrize("measured,setting,status", [
+    (0.85, 0.85, "ok"), (0.87, 0.85, "ok"),        # 0.02 not > 0.02
+    (0.871, 0.85, "watch"), (0.88, 0.85, "watch"),  # 0.03 not > 0.03
+    (0.881, 0.85, "drifted"), (0.81, 0.85, "drifted"),
+    (None, 0.85, None),
+])
+def test_rte_status_bands(measured, setting, status):
+    assert rm.rte_status(measured, setting) == status
+
+
+def test_measured_sensor_state_attrs_and_icon():
+    from custom_components.universal_room_automation import sensor as sn
+    strat, _ = _make()
+    strat._rte_measured = {"battery_rte_measured": 0.811,
+                           "battery_rte_measured_at": "2026-12-02T00:00:00",
+                           "battery_rte_measured_days": 21.0}
+    ent = sn.EnergyBatteryEfficiencyMeasuredSensor.__new__(
+        sn.EnergyBatteryEfficiencyMeasuredSensor)
+    ent.hass = SimpleNamespace(data={"universal_room_automation": {
+        "coordinator_manager": SimpleNamespace(
+            coordinators={"energy": SimpleNamespace(_battery=strat)})}})
+    assert ent.native_value == 0.811
+    assert ent.extra_state_attributes == {
+        "setting": 0.85, "drift": -0.039, "measured_days": 21.0,
+        "measured_at": "2026-12-02T00:00:00", "status": "drifted",
+    }
+    assert ent.icon == "mdi:battery-alert"
+    strat._rte = 0.82
+    assert ent.extra_state_attributes["status"] == "ok"
+    assert ent.icon == "mdi:battery-check"
+    assert sn.EnergyBatteryEfficiencyMeasuredSensor._attr_entity_category is not None
+
+
+# ===========================================================================
+# REV 4 B migration call-site anchors (platform setup)
+# ===========================================================================
+
+
+def _cm_entry():
+    from custom_components.universal_room_automation.const import (
+        CONF_ENTRY_TYPE, ENTRY_TYPE_COORDINATOR_MANAGER,
+    )
+    return SimpleNamespace(
+        data={CONF_ENTRY_TYPE: ENTRY_TYPE_COORDINATOR_MANAGER}, options={},
+        entry_id="cm", async_on_unload=lambda *a: None,
+        add_update_listener=lambda *a: None,
+    )
+
+
+@pytest.mark.asyncio
+async def test_switch_setup_runs_merge_migration(monkeypatch):
+    from unittest.mock import MagicMock
+    from custom_components.universal_room_automation import switch as sw
+    calls = []
+    monkeypatch.setattr(sw, "migrate_r1_r2_switch_merge", lambda h: calls.append(h))
+    monkeypatch.setattr(sw, "_migrate_excess_solar_entity_id", lambda h, e: None)
+    monkeypatch.setattr(sw, "_cleanup_solar_banking_orphan", lambda h: None)
+    hass = MagicMock()
+    hass.data = {}
+    added = []
+    try:
+        await sw.async_setup_entry(hass, _cm_entry(), lambda ents, *a, **k: added.extend(ents))
+    except Exception:  # noqa: BLE001 — later constructors may need more stubs
+        pass
+    assert calls == [hass]
+
+
+@pytest.mark.asyncio
+async def test_number_setup_runs_very_poor_migration(monkeypatch):
+    from unittest.mock import MagicMock
+    from custom_components.universal_room_automation import number as nm
+    calls = []
+    monkeypatch.setattr(nm, "migrate_retire_very_poor_drain",
+                        lambda h, e: calls.append(e))
+    hass = MagicMock()
+    hass.data = {}
+    entry = _cm_entry()
+    try:
+        await nm.async_setup_entry(hass, entry, lambda ents, *a, **k: None)
+    except Exception:  # noqa: BLE001
+        pass
+    assert calls == [entry]

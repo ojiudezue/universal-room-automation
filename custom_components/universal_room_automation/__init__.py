@@ -6934,6 +6934,8 @@ from .domain_coordinators.energy_const import (
     CONF_ENERGY_EVSE_CHARGE_ONSET_ENABLED as _CONF_ENERGY_EVSE_CHARGE_ONSET_ENABLED,
     CONF_ENERGY_FILL_PRIORITY_SOC as _CONF_ENERGY_FILL_PRIORITY_SOC,
     CONF_ENERGY_BUFFER_NEED_MARGIN as _CONF_ENERGY_BUFFER_NEED_MARGIN,
+    # EC strategy revision build 2 — battery round-trip efficiency Number.
+    CONF_ENERGY_BATTERY_RTE as _CONF_ENERGY_BATTERY_RTE,
     CONF_ENERGY_EXCESS_SOLAR_SOC as _CONF_ENERGY_EXCESS_SOLAR_SOC,
     # Blind-window guard cycle — D4 Emporia-mains backup export sensor.
     CONF_ENERGY_MAINS_EXPORT_ENTITY as _CONF_ENERGY_MAINS_EXPORT_ENTITY,
@@ -7412,6 +7414,8 @@ _EC_SETTER_DISPATCH: dict[str, tuple[str, type]] = {
     _CONF_ENERGY_FILL_PRIORITY_SOC:                ("set_fill_priority_soc",          int),
     # EC strategy revision b1 (R2) — need margin, live-dispatched.
     _CONF_ENERGY_BUFFER_NEED_MARGIN:               ("set_buffer_need_margin",         float),
+    # EC strategy revision build 2 — RTE Number, live-dispatched.
+    _CONF_ENERGY_BATTERY_RTE:                      ("set_battery_rte",                float),
     _CONF_ENERGY_EXCESS_SOLAR_SOC:                 ("set_excess_solar_soc",           int),
     # Session B1 — EVSE Drain-Precedence Number + Select entities.
     # v5.21.0 fix-up (B-HIGH-1): route DP-enable through the setter so the
@@ -7690,6 +7694,8 @@ OPTIONS_RELOAD_SUPPRESS_KEYS: frozenset[str] = frozenset({
     _CONF_ENERGY_EV_BATTERY_DRAIN_SOC,
     _CONF_ENERGY_FILL_PRIORITY_SOC,
     _CONF_ENERGY_EXCESS_SOLAR_SOC,
+    # EC strategy revision build 2 — the RTE Number writes back here.
+    _CONF_ENERGY_BATTERY_RTE,
     # EC strategy revision b1 (R2) — the margin Number writes back here.
     _CONF_ENERGY_BUFFER_NEED_MARGIN,
     # evse-charge-onset Rev 6 B-CRIT-2 — both onset knobs are pushed

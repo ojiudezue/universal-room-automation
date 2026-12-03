@@ -78,6 +78,8 @@ EXPECTED_SUPPRESS_KEYS: set[str] = {
     _extract_conf(ENERGY_CONST_SRC, "CONF_ENERGY_EXCESS_SOLAR_SOC"),
     # EC strategy revision b1 (R2) — need-margin Number, live-dispatched.
     _extract_conf(ENERGY_CONST_SRC, "CONF_ENERGY_BUFFER_NEED_MARGIN"),
+    # EC strategy revision build 2 — Battery Round-Trip Efficiency Number.
+    _extract_conf(ENERGY_CONST_SRC, "CONF_ENERGY_BATTERY_RTE"),
     # evse-charge-onset Rev 6 (2026-08-30) — two knobs, both push live
     # via `_EC_SETTER_DISPATCH` and therefore both in the suppress set.
     _extract_conf(ENERGY_CONST_SRC, "CONF_ENERGY_EVSE_CHARGE_ONSET_TIME"),
@@ -468,7 +470,8 @@ def test_options_reload_suppress_keys_count_matches_part2_scope():
     # +1 AI-ROOM-RULES-TRUST-REPAIR-1 room_rules_ai_task_entity -> 141
     # +8 PRESENCE-FAN-RECHECK-RELOAD-SUPPRESS-1 fan-recheck timing -> 149
     # +1 EC strategy revision b1 energy_buffer_need_margin -> 150
-    assert len(ns["OPTIONS_RELOAD_SUPPRESS_KEYS"]) == 150
+    # +1 EC strategy revision build 2 energy_battery_rte -> 151
+    assert len(ns["OPTIONS_RELOAD_SUPPRESS_KEYS"]) == 151
 
 
 # ---------------------------------------------------------------------------
@@ -611,6 +614,7 @@ def _load_init_dispatch_namespace() -> dict:
         "_CONF_ENERGY_EXCESS_SOLAR_SOC":          "energy_excess_solar_soc",
         # EC strategy revision b1 — R2 need margin Number.
         "_CONF_ENERGY_BUFFER_NEED_MARGIN":        "energy_buffer_need_margin",
+        "_CONF_ENERGY_BATTERY_RTE":               "energy_battery_rte",
         # Blind-window guard cycle — D4 Emporia-mains backup export sensor.
         "_CONF_ENERGY_MAINS_EXPORT_ENTITY":       "energy_mains_export_entity",
         # LKG wave 1 D2 — solar production upper-envelope nameplate.
@@ -959,66 +963,27 @@ def test_d1_offpeak_drain_quality_mapping_complete():
     }
 
 
-def test_d1_offpeak_drain_verypoor_slider_roundtrip():
-    """OFFPEAK-DRAIN-VERYPOOR-SLIDER-1: end-to-end knob wiring.
-
-    Asserts the 5th slider is present at every mirror site:
-      - CONF constant in energy_const.py
-      - Default constant in energy_const.py (mirrors poor at 30)
-      - Number entity instantiated in async_setup_entry (number.py)
-      - Number entity's _conf_map dict entries (both __init__ + setter)
-      - config_flow form field
-      - __init__.py _OFFPEAK_DRAIN_QUALITY dispatch mapping
-      - __init__.py reload-suppression allowlist
-      - Setter accepts "very_poor" quality (energy.py:set_offpeak_drain)
-
-    Mutation-anchor: removing the `very_poor` _conf_map entry (either
-    site in number.py) breaks the round-trip and this test fails.
-    """
-    # 1. CONF + DEFAULT constants
-    assert "energy_offpeak_drain_very_poor" == _extract_conf(
-        ENERGY_CONST_SRC, "CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR",
+def test_d1_offpeak_drain_verypoor_retired_migration(monkeypatch):
+    """REV 4 B: the very_poor drain Number is retired. The migration removes
+    its registry entry and drops its options key (behavioural, replaces the
+    former source-grep round-trip test)."""
+    from types import SimpleNamespace
+    from homeassistant.helpers import entity_registry as er
+    from custom_components.universal_room_automation import number as nm
+    removed, updates = [], []
+    reg = SimpleNamespace(
+        async_get_entity_id=lambda d, p, uid: (
+            "number.ura_vp" if uid == nm.VERY_POOR_DRAIN_UNIQUE_ID else None),
+        async_remove=removed.append,
     )
-    assert "DEFAULT_OFFPEAK_DRAIN_VERY_POOR" in ENERGY_CONST_SRC
-
-    # 2. Number entity instantiated in async_setup_entry
-    assert 'OffPeakDrainNumber(hass, entry, "very_poor"' in NUMBER_SRC, (
-        "async_setup_entry missing the very_poor OffPeakDrainNumber "
-        "instantiation (number.py)"
-    )
-
-    # 3. Both _conf_map dicts (constructor + setter) must map very_poor
-    assert NUMBER_SRC.count(
-        '"very_poor": CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR'
-    ) == 2, (
-        "OffPeakDrainNumber must reference very_poor in BOTH the "
-        "constructor _conf_map AND the setter _conf_map (number.py)"
-    )
-    # And both import blocks must include the CONF
-    assert NUMBER_SRC.count("CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,") >= 2
-
-    # 4. config_flow: form field with CONF + DEFAULT
-    with open(_repo_root() / "custom_components/universal_room_automation/config_flow.py") as f:
-        cf_src = f.read()
-    assert "CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR" in cf_src, (
-        "config_flow.py missing the very_poor selector"
-    )
-    assert "DEFAULT_OFFPEAK_DRAIN_VERY_POOR" in cf_src
-
-    # 5. __init__.py dispatch map + allowlist
-    ns = _load_init_dispatch_namespace()
-    assert "very_poor" in set(ns["_OFFPEAK_DRAIN_QUALITY"].values())
-
-    # 6. energy.py consumer wiring — offpeak_drain_targets["very_poor"]
-    with open(_repo_root() / "custom_components/universal_room_automation/domain_coordinators/energy.py") as f:
-        energy_src = f.read()
-    assert 'CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR' in energy_src, (
-        "energy.py must read CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR into "
-        "offpeak_drain_targets so the Number entity feeds the strategy"
-    )
-    # Setter already accepts very_poor (added in v5.91.2, guarded by the
-    # {'excellent','good','moderate','poor','very_poor'} valid set).
-    assert '"very_poor"' in energy_src
+    monkeypatch.setattr(er, "async_get", lambda hass: reg)
+    hass = SimpleNamespace(config_entries=SimpleNamespace(
+        async_update_entry=lambda e, options: updates.append(options)))
+    entry = SimpleNamespace(options={"energy_offpeak_drain_very_poor": 40,
+                                     "energy_offpeak_drain_poor": 30})
+    nm.migrate_retire_very_poor_drain(hass, entry)
+    assert removed == ["number.ura_vp"]
+    assert updates == [{"energy_offpeak_drain_poor": 30}]
 
 
 def _repo_root():
