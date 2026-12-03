@@ -5,9 +5,18 @@ PLANNING_ec_energy_strategy_revision.md REV 3 "Peak-guard acceptance" and
   * test_season_cost_not_worse — per season, the FULL revised strategy
     (R1 + R2 incl. the REV 4 evening window, and R3b summer export with its
     fill) costs no more than the current strategy on the same inputs.
-  * test_summer_peak_import_within_allowance — revised summer peak-hour grid
-    import <= current + 20 kWh/summer, scaled to the replay week
-    (20 / 17 weeks = 1.18 kWh/week).
+  * test_summer_cost_not_worse_at_75pct_credit — R-2 robustness
+    (AUDIT_ec_export_stop_economics.md): with the export credit cut to 75 %
+    of the import energy rate on BOTH arms, the revised summer still costs no
+    more than the current strategy (the as-built per-tick guard fails this).
+  * test_summer_peak_ends_at_reserve_bounded — R-3 evening reserve: at the
+    default margin, at most 25 % of summer peak days end the peak (20:00)
+    at reserve (SOC <= reserve + 2).
+  * test_summer_peak_import_reported — peak-hour grid import is REPORTED
+    (record_property), not gated: the old 1.18 kWh/week allowance was a
+    false anchor (audit Part 3). Margin default (1.6 vs 1.8) is the
+    operator's dollars-vs-evening-reserve dial: one line,
+    `PEAK_EXPORT_NEED_MARGIN` in energy_const.py; these tests read it.
   * test_summer_export_actually_happens — discriminating: R3b exports and
     saves money on the summer week (a neutered R3b passes the first two).
 
@@ -73,7 +82,9 @@ _EXPORT_KW = 11.5
 _DELIVERY = 0.0425
 _DT_H = 0.25
 _TERMINAL_VALUE = 0.0435 + 0.0425
-_WEEK_ALLOWANCE_KWH = 20.0 / 17.0
+_CREDIT_CUT = 0.75            # R-2 stress: export credit / import rate
+_AT_RESERVE_SLACK_PCT = 2     # "ended the peak at reserve" = SOC <= reserve + 2
+_MAX_RESERVE_DAY_FRACTION = 0.25
 
 
 @pytest.fixture(autouse=True)
@@ -114,7 +125,7 @@ def _rows(load, solar, day, start_h, end_h):
     return rows
 
 
-def _run(days, revised: bool, clock):
+def _run(days, revised: bool, clock, credit: float = 1.0):
     load, solar = _series(days)
     first = date.fromisoformat(days[0]["date"])
     start = datetime(first.year, first.month, first.day) + timedelta(days=14)
@@ -158,6 +169,8 @@ def _run(days, revised: bool, clock):
     exported = 0.0
     last_period = None
     fc_day = None
+    peak_days = 0
+    reserve_days = 0
     t = start
     while t < end:
         clock["now"] = t
@@ -240,13 +253,19 @@ def _run(days, revised: bool, clock):
             c = min(-net, room)
             e += c * _ETA_D
             exp = -net - c
+        if (t.hour == 20 and t.minute == 0
+                and tou.get_season(t) == "summer"
+                and tou.get_current_period(t - timedelta(minutes=15)) == "peak"):
+            peak_days += 1
+            if e / _CAP_KWH * 100.0 <= 10 + _AT_RESERVE_SLACK_PCT:
+                reserve_days += 1
         rate = tou.get_current_rate(t)
-        cost += imp * (rate + _DELIVERY) - exp * rate
+        cost += imp * (rate + _DELIVERY) - exp * rate * credit
         if period == "peak":
             peak_import += imp
         t += timedelta(minutes=15)
     cost -= e * _ETA_D * _TERMINAL_VALUE
-    return cost, peak_import, exported
+    return cost, peak_import, exported, (reserve_days, peak_days)
 
 
 _DATA = json.loads(_FIX.read_text())
@@ -254,20 +273,44 @@ _DATA = json.loads(_FIX.read_text())
 
 @pytest.mark.parametrize("season", ["summer", "shoulder", "winter"])
 def test_season_cost_not_worse(season, _clock):
-    cur_cost, _, _ = _run(_DATA[season], revised=False, clock=_clock)
-    rev_cost, _, _ = _run(_DATA[season], revised=True, clock=_clock)
+    cur_cost, _, _, _ = _run(_DATA[season], revised=False, clock=_clock)
+    rev_cost, _, _, _ = _run(_DATA[season], revised=True, clock=_clock)
     assert rev_cost <= cur_cost + 0.01, (season, cur_cost, rev_cost)
 
 
-def test_summer_peak_import_within_allowance(_clock):
-    _, cur_imp, _ = _run(_DATA["summer"], revised=False, clock=_clock)
-    _, rev_imp, _ = _run(_DATA["summer"], revised=True, clock=_clock)
-    assert rev_imp <= cur_imp + _WEEK_ALLOWANCE_KWH, (cur_imp, rev_imp)
+def test_summer_peak_import_reported(_clock, record_property):
+    _, cur_imp, _, _ = _run(_DATA["summer"], revised=False, clock=_clock)
+    _, rev_imp, _, _ = _run(_DATA["summer"], revised=True, clock=_clock)
+    record_property("summer_peak_import_kwh_current", round(cur_imp, 2))
+    record_property("summer_peak_import_kwh_revised", round(rev_imp, 2))
+    print(f"summer peak import kWh: current {cur_imp:.2f} revised {rev_imp:.2f}")
+
+
+def test_summer_cost_not_worse_at_75pct_credit(_clock):
+    cur_cost, _, _, _ = _run(_DATA["summer"], revised=False, clock=_clock,
+                             credit=_CREDIT_CUT)
+    rev_cost, _, _, _ = _run(_DATA["summer"], revised=True, clock=_clock,
+                             credit=_CREDIT_CUT)
+    assert rev_cost <= cur_cost + 0.01, (cur_cost, rev_cost)
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "OPERATOR DECISION (2026-12-02): on the committed summer WEEK the peak "
+    "ends at reserve (SOC<=12 at 20:00) on 4/7 days at margin 1.6, 2/7 at "
+    "1.8, 1/7 at 2.0 (current strategy 0/7); the 25 % bound (<=1.75 days) "
+    "fails at both candidate defaults. The audit's full-summer figure is "
+    "21/108 = 19 % at 1.6. Bound, fixture or margin to be decided; strict "
+    "so it turns RED when it starts passing."
+))
+def test_summer_peak_ends_at_reserve_bounded(_clock):
+    _, _, _, (at_res, days) = _run(_DATA["summer"], revised=True, clock=_clock)
+    assert days == 7, days
+    assert at_res <= _MAX_RESERVE_DAY_FRACTION * days, (at_res, days)
 
 
 def test_summer_export_actually_happens(_clock):
-    cur_cost, _, cur_x = _run(_DATA["summer"], revised=False, clock=_clock)
-    rev_cost, _, rev_x = _run(_DATA["summer"], revised=True, clock=_clock)
+    cur_cost, _, cur_x, _ = _run(_DATA["summer"], revised=False, clock=_clock)
+    rev_cost, _, rev_x, _ = _run(_DATA["summer"], revised=True, clock=_clock)
     assert cur_x == 0.0
     assert rev_x > 20.0, rev_x
     assert rev_cost < cur_cost - 1.00, (cur_cost, rev_cost)
@@ -275,5 +318,5 @@ def test_summer_export_actually_happens(_clock):
 
 def test_winter_and_shoulder_export_inert(_clock):
     for season in ("shoulder", "winter"):
-        _, _, x = _run(_DATA[season], revised=True, clock=_clock)
+        _, _, x, _ = _run(_DATA[season], revised=True, clock=_clock)
         assert x == 0.0, season

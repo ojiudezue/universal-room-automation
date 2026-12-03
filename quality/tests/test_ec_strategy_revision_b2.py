@@ -11,9 +11,10 @@ exception and unload drive it OFF.
 Every expected number is a HAND-DERIVED literal (arithmetic in comments).
 Constants used in the derivations: sqrt(0.85) = 0.9219544; capacity 40 kWh
 → sqrt(RTE) x cap = 36.878 kWh per 100 %. PEC summer: peak 16-20 0.161843,
-off-peak 0.043481, delivery 0.022546 + transmission 0.019930.
-Wear-gate spread = 16.1843 - (4.3481+2.2546+1.9930)/0.85 = 16.1843 -
-10.1126 = 6.0717 c/kWh.
+off-peak 0.043481, delivery 0.022546 + transmission 0.020688 (PEC TCOS,
+tariff effective 2026-10-01). Wear-gate spread (export credit = import
+rate today) = 16.1843 - (4.3481+2.2546+2.0688)/0.85 = 16.1843 - 10.2018 =
+5.9825 c/kWh.
 """
 from __future__ import annotations
 
@@ -185,9 +186,10 @@ def test_export_not_planned_per_flag_leg(attr, value, reason):
     assert (strat._tick_export_planned, strat._tick_export_reason) == (False, reason)
 
 
-@pytest.mark.parametrize("wear,expect", [(6.0, True), (6.1, False)])
+@pytest.mark.parametrize("wear,expect", [(5.9, True), (6.0, False)])
 def test_export_wear_gate_boundary(wear, expect):
-    """Spread 6.0717 c/kWh (module docstring)."""
+    """Spread 5.9825 c/kWh (module docstring; 6.0717 under the old TCOS
+    0.019930, so wear 6.0 passed then and blocks now)."""
     strat, _ = _summer(now=_JUL15_0900)
     strat._wear_cost_cents = wear
     strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
@@ -585,9 +587,9 @@ async def test_dtg_limit_rounded_up_to_entity_step():
 async def test_dtg_limit_step_fallback_when_entity_has_none(monkeypatch):
     """No `step` attribute → DTG_LIMIT_STEP_PCT_FALLBACK (patched to 4):
     stop 22 → 24."""
-    import importlib
-    _dk = importlib.import_module(
-        DtgReconciler.__module__.rsplit(".", 1)[0] + ".energy_const")
+    # Patch the energy_const object the reconciler module actually bound
+    # (another file's purge can leave a different object under the name).
+    _dk = DtgReconciler._limit_step.__globals__["_k"]
     monkeypatch.setattr(_dk, "DTG_LIMIT_STEP_PCT_FALLBACK", 4)
     hass = _RHass(sw="off")
     r, _ = _rec(hass)
@@ -850,10 +852,23 @@ def test_rte_setting_drives_need():
     assert strat.effective_peak_buffer_target(datetime(2026, 12, 1, 21, 0)) == 42
 
 
+@pytest.mark.parametrize("wear,expect", [(1.9, True), (2.0, False)])
+def test_export_wear_gate_reads_export_rate(wear, expect):
+    """Credit cut to 75 % of import: export peak 0.75 x 16.1843 = 12.1382 c;
+    spread 12.1382 - 10.2018 = 1.9364 c/kWh. Import rate unchanged, so a
+    gate reading the import rate (spread 5.98) would pass wear 2.0."""
+    strat, _ = _summer(now=_JUL15_0900)
+    real = strat._tou.get_export_rate
+    strat._tou.get_export_rate = lambda t=None: 0.75 * real(t)
+    strat._wear_cost_cents = wear
+    assert strat._export_wear_gate_ok(_JUL15_1700) is expect
+
+
 def test_rte_setting_drives_stop_level_and_wear_gate():
     """RTE 0.75 (sqrt 0.866025): stop = 10 + ceil(6.0 x 1.8 / (0.866025 x
-    40) x 100) = 10 + ceil(31.18) = 42 (vs 40 at 0.85). RTE 0.81 Wear spread = 16.1843 - 8.5957/0.81 = 16.1843 - 10.6120 =
-    5.5723 → wear 5.6 blocks (at 0.85 it passes, spread 6.07)."""
+    40) x 100) = 10 + ceil(31.18) = 42 (vs 40 at 0.85). RTE 0.81 wear
+    spread = 16.1843 - 8.6715/0.81 = 16.1843 - 10.7056 = 5.4787 → wear 5.6
+    blocks (at 0.85 it passes, spread 5.98)."""
     strat, _ = _summer()
     strat._rte = 0.75
     assert strat.export_stop_level(_JUL15_1700) == (42, "ok")

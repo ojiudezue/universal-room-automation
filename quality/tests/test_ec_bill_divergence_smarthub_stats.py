@@ -43,7 +43,7 @@ IMP = "smarthub:smarthub_energy_sensor_1_2"
 EXP = "smarthub:smarthub_energy_return_sensor_1_2"
 
 # Hand-written PEC 2026 literals (independent of energy_const).
-ADDERS = 0.022546 + 0.019930
+ADDERS = 0.022546 + 0.020688  # PEC TCOS, tariff eff. 2026-10-01
 OFF = 0.043481
 SUMMER_MID = 0.093169
 SUMMER_PEAK = 0.161843
@@ -98,13 +98,13 @@ def test_price_hourly_utility_rows_effective_rate():
     priced = eb.price_hourly_utility_rows(rows_imp, rows_exp, et.TOURateEngine(), TZ)
     rec = priced[day]
     expected_imp = (
-        17 * (0.043481 + 0.042476)
-        + 3 * (0.093169 + 0.042476)
-        + 4 * (0.161843 + 0.042476)
+        17 * (0.043481 + 0.043234)
+        + 3 * (0.093169 + 0.043234)
+        + 4 * (0.161843 + 0.043234)
     )
     assert rec["imp_cost"] == pytest.approx(expected_imp, abs=1e-6)
-    # Base-rate-only bug would be lower by 24 x 0.042476 = 1.019424.
-    assert rec["imp_cost"] - (expected_imp - 24 * 0.042476) == pytest.approx(1.019424, abs=1e-6)
+    # Base-rate-only bug would be lower by 24 x 0.043234 = 1.037616.
+    assert rec["imp_cost"] - (expected_imp - 24 * 0.043234) == pytest.approx(1.037616, abs=1e-6)
     assert rec["imp_kwh"] == pytest.approx(24.0)
     # Export priced at the export rate (no adders).
     assert rec["exp_credit"] == pytest.approx(
@@ -571,8 +571,8 @@ def test_last_cycle_bill_estimate_and_export():
     s = _make(db=_FakeDB({}))
     _refresh_with(s, now, rows_i, rows_e)
     last = s._utility_stats_cache["last_cycle"]
-    per_day_imp = (17 * (0.043481 + 0.042476) + 3 * (0.093169 + 0.042476)
-                   + 4 * (0.161843 + 0.042476))
+    per_day_imp = (17 * (0.043481 + 0.043234) + 3 * (0.093169 + 0.043234)
+                   + 4 * (0.161843 + 0.043234))
     per_day_exp = 0.5 * (17 * 0.043481 + 3 * 0.093169 + 4 * 0.161843)
     net = 31 * (per_day_imp - per_day_exp)  # 31 summer days 08-23..09-22
     assert last["utility_days"] == 31
@@ -582,11 +582,11 @@ def test_last_cycle_bill_estimate_and_export():
 
 
 def test_ec_underpriced_days_counts():
-    # October = shoulder; floor = 0.043481 + 0.042476 = 0.085957 $/kWh.
+    # October = shoulder; floor = 0.043481 + 0.043234 = 0.086715 $/kWh.
     now = datetime(2026, 10, 19, 9, 0, tzinfo=TZ)
     ec_rows = {
         date(2026, 9, 23): (100.0, 6.58, 0.0, 6.58),      # 0.0658 -> under (Sept: summer floor same)
-        date(2026, 9, 24): (100.0, 8.5957, 0.0, 8.5957),  # exactly floor -> not
+        date(2026, 9, 24): (100.0, 8.6715, 0.0, 8.6715),  # exactly floor -> not
         date(2026, 9, 25): (100.0, 9.0, 0.0, 9.0),        # above -> not
         date(2026, 10, 2): (50.0, 4.0, 0.0, 4.0),         # 0.080 -> under
         date(2026, 10, 3): (0.0, 0.0, 0.0, 0.0),          # no import -> not
@@ -603,7 +603,7 @@ def test_ec_underpriced_days_counts():
 
 def test_tou_import_rate_floor_from_engine():
     assert eb.tou_import_rate_floor(et.TOURateEngine(), date(2026, 10, 5), TZ) == pytest.approx(
-        0.085957, abs=1e-9,
+        0.086715, abs=1e-9,
     )
 
 
@@ -663,12 +663,12 @@ def test_last_cycle_bill_estimate_uses_rate_file_service_charge():
     s._tou = et.TOURateEngine(fixed_charges={
         "service_availability": 41.25,
         "delivery_per_kwh": 0.022546,
-        "transmission_per_kwh": 0.019930,
+        "transmission_per_kwh": 0.020688,
     })
     _refresh_with(s, now, rows_i)
     last = s._utility_stats_cache["last_cycle"]
-    per_day_imp = (17 * (0.043481 + 0.042476) + 3 * (0.093169 + 0.042476)
-                   + 4 * (0.161843 + 0.042476))
+    per_day_imp = (17 * (0.043481 + 0.043234) + 3 * (0.093169 + 0.043234)
+                   + 4 * (0.161843 + 0.043234))
     assert last["utility_bill_estimate"] == pytest.approx(
         round(31 * per_day_imp + 41.25, 2), abs=0.011,
     )

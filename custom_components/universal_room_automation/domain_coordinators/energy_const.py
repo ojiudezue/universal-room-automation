@@ -68,7 +68,9 @@ PEC_TOU_RATES: Final = {
 PEC_FIXED_CHARGES: Final = {
     "service_availability": 32.50,
     "delivery_per_kwh": 0.022546,
-    "transmission_per_kwh": 0.019930,
+    # PEC TCOS, Tariff and Business Rules effective 2026-10-01:
+    # https://mypec.com/wp-content/uploads/tariff/Tariff_and_Business_Rules.pdf
+    "transmission_per_kwh": 0.020688,
 }
 
 # ============================================================================

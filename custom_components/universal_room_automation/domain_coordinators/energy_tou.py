@@ -406,7 +406,9 @@ class TOURateEngine:
             fixed_charges = {
                 "service_availability": fixed.get("service_availability_monthly", 32.50),
                 "delivery_per_kwh": fixed.get("delivery_per_kwh", 0.022546),
-                "transmission_per_kwh": fixed.get("transmission_per_kwh", 0.019930),
+                # PEC TCOS, tariff effective 2026-10-01:
+                # https://mypec.com/wp-content/uploads/tariff/Tariff_and_Business_Rules.pdf
+                "transmission_per_kwh": fixed.get("transmission_per_kwh", 0.020688),
             }
 
             utility = data.get("utility", "unknown")

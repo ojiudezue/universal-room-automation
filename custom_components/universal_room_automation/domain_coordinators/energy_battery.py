@@ -5835,15 +5835,16 @@ class BatteryStrategy:
         return out
 
     def _export_wear_gate_ok(self, now: datetime) -> bool:
-        """Wear gate (§6, §11a): the peak rate minus the off-peak refill cost
-        (import + delivery + transmission, / RTE) must exceed the operator
-        wear cost (cents/kWh). PEC import = export rate, so the peak import
-        rate is the export credit. False when no peak hour is left."""
+        """Wear gate (§6, §11a): the peak EXPORT credit minus the off-peak
+        refill cost (import + delivery + transmission, / RTE) must exceed the
+        operator wear cost (cents/kWh). Reads the export rate (not the import
+        rate) so a credit cut reaches the gate. False when no peak hour is
+        left."""
         from .energy_const import PEC_FIXED_CHARGES
         hours = self._summer_peak_hours_left_today(now)
         if not hours:
             return False
-        peak_rate = float(self._tou.get_current_rate(hours[0]))
+        peak_rate = float(self._tou.get_export_rate(hours[0]))
         day0 = hours[0].replace(hour=0)
         offpeak = min(
             float(self._tou.get_current_rate(day0 + timedelta(hours=i)))

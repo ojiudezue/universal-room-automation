@@ -42,9 +42,19 @@ Plan: `docs/planning/PLANNING_ec_energy_strategy_revision.md` (REV 4 = as built)
     `prepeak_preserve_enabled`, `battery_rte_*`, and the `very_poor` key in `drain_targets` / `drain_targets_effective`.
 8. **Load-shed trip-wire:** one low NM per week if load shedding starts on a day the battery exported.
 
-**Before Summer Peak Export is turned on:** the replay acceptance `test_summer_peak_import_within_allowance` now
-passes on the committed summer week (plan REV 5 guard), but the stop rule and margin are provisional until the
-economic-stop analysis decides between this fixed allowance and an economic stop.
+**Acceptance (REV 6, `AUDIT_ec_export_stop_economics.md`):** the fixed peak-import allowance was a false anchor and is
+no longer a gate; peak import is REPORTED (`test_summer_peak_import_reported`; committed summer week: 0.00 kWh at 1.8,
+0.69 at 1.6). Gates: season cost not worse (all seasons), summer cost not worse at an export credit of 75 % of the
+import rate (`test_summer_cost_not_worse_at_75pct_credit`), and days the peak ends at reserve ≤ 25 %
+(`test_summer_peak_ends_at_reserve_bounded`, **xfail pending operator decision**: on the 7-day fixture 4/7 days at 1.6,
+2/7 at 1.8, 1/7 at 2.0; full summer 21/108 = 19 % at 1.6). The stop rule (REV 5 fixed daily stop) is kept. Margin
+1.6 vs 1.8 stays the operator's dollars-vs-evening-reserve call: one line, `PEAK_EXPORT_NEED_MARGIN` in
+`energy_const.py` (1.8 today, provisional).
+
+11. **Transmission (TCOS) 0.019930 → 0.020688 $/kWh** per the PEC tariff effective 2026-10-01
+    (https://mypec.com/wp-content/uploads/tariff/Tariff_and_Business_Rules.pdf), in `PEC_FIXED_CHARGES` and the rate-file
+    fallback. A loaded rate file that sets `transmission_per_kwh` still wins (update the live file too).
+12. **The export wear gate reads the export rate**, not the import rate, so a credit cut reaches it.
 
 ## Entities: added / removed / renamed (net vs before the arc)
 
