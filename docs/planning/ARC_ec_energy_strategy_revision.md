@@ -21,7 +21,9 @@ Parent card: EC-WINTER-PREPEAK-DRAIN-WASTE-1. All arc work folds into it or its 
 
 - C1 "Don't want a false anchor or restriction to the core algo."
 - C2 No Enphase TOU mode: "we sacrifice our algo for theirs. Unless we switch to it when we need it and back."
-- C3 Peak guarding must hold: exporting must not create peak imports beyond the acceptance bound.
+- C3 Peak guarding must hold (operator-approved 2026-12-02, REV 6 rubric replaces the fixed import bound): summer cost not
+  worse than no-export at 100% and at 75% export credit; mean SOC at 20:00 >= 30%; evenings ending at the floor <= 1 in 10;
+  worst-day peak import <= 3 kWh. Export safety margin 2.0.
 - C4 One controller writes the battery ("It should run one algo").
 - C5 No HA restart while the house sleeps.
 
@@ -35,13 +37,13 @@ Strategy selection per home (portability) — folded onto the parent as `followo
 |---|---|---|
 | Build 1: R1 + R2 + buffer seam | G1 G3 G4 G5 | shipped v5.108.45; validated live 12-02 (held 39, no refill, covered 05-09) |
 | B0: supervised 30-min DTG export test | G2 C3 | approved; runs on-host 12-03 13:00 (12-02 window missed) |
-| Build 2: R3b summer peak export | G2 G3 C3 | after B0 |
+| Build 2: R3b export + evening sizing + RTE + merges + docs | G1-G6 C3 | built; Tier 3 A/B/D/G -> fix-up in progress; C, orchestrator verify, B0 (12-03), operator go, deploy |
 | Docs: docstring `energy_battery.py` export claim, manual §2.1, NET_TOMORROW_MODEL line | G5 | with Build 2 |
 | R2 zero-fire trip-wire (forecast-missing → NM) | G5 | with Build 2 |
 | RTE: measured 0.855 ex-standby; per-home setting (0.85) + monthly measure-and-warn | G3 | in Build 2 (operator 12-02: no follow-ons) |
 | R2 margin 1.2 -> 1.4 (174-day replay) + shortfall trip-wire | G1 G3 | live knob set 12-02; default + trip-wire in Build 2 |
 | ura-v8 dashboard: fix cards on removed/merged entities + strategy/efficiency/export cards | G5 | with Build 2 (operator 12-02) |
-| Nightly counterfactual scoring | G3 G4 | with Build 2 if cheap, else follow-on on parent |
+| Nightly counterfactual scoring | G3 G4 | CUT (operator 12-02): one-shot report docs/reports/ec_strategy_scoring_v1_2026-12-02.html |
 
 ## Drift checks
 
