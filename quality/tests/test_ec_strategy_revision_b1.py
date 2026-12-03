@@ -49,6 +49,12 @@ def _pin_arbitrage_rte_090(monkeypatch):
     test_ec_strategy_revision_b2.py::test_need_arithmetic_at_rte_085. Pinned
     deliberately here (not echoed) so these seam tests keep their basis."""
     import sys as _sys
+    import importlib as _il
+    # number.py binds ARBITRAGE_RTE into a class attribute at import time
+    # (BatteryRoundTripEfficiencyNumber._default): import it BEFORE the pin
+    # so a first import inside a test here never freezes 0.90 into the
+    # class for later files (order robustness, b2 Review C fix-up).
+    _il.import_module("custom_components.universal_room_automation.number")
     _pkg = "custom_components.universal_room_automation.domain_coordinators"
     # Both the module objects this file imported at collection time AND the
     # ones currently in sys.modules (another file may have re-imported).

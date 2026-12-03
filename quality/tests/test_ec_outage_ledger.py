@@ -1745,3 +1745,35 @@ async def test_cycle_body_captures_dtg_desired():
                           _r2_tripwire_pending=[])
     await _stage_b_body(c, hass)
     assert c._dtg_tick_capture == (True, 22, "export")
+
+
+# ===========================================================================
+# EC strategy revision build 2, Review C fix-up findings 7 + 8: the REAL
+# EnergyCoordinator constructor seeds the options-backed R3b/RTE settings
+# and pushes the configured decision interval onto the strategy.
+# ===========================================================================
+
+
+def _b2_ec(entity_config, decision_interval=10):
+    hass = MagicMock()
+    hass.data = {DOMAIN: {}}
+    hass.config_entries.async_entries = lambda *_a, **_k: []
+    return EnergyCoordinator(
+        hass=hass, reserve_soc=20, decision_interval=decision_interval,
+        entity_config=entity_config, tou_engine=MagicMock(name="tou_engine"),
+    )
+
+
+def test_b2_init_seeds_rte_floor_margin_from_options():
+    """Finding 7: options 0.9 / 35 / 1.5 reach the strategy at construction
+    (defaults would be 0.85 / 20 / 2.0)."""
+    c = _b2_ec({"energy_battery_rte": 0.9, "energy_peak_export_floor": 35,
+                "energy_export_need_margin": 1.5})
+    b = c._battery
+    assert (b.round_trip_efficiency, b._peak_export_floor,
+            b._export_need_margin) == (0.9, 35, 1.5)
+
+
+def test_b2_init_pushes_decision_interval():
+    """Finding 8: a 7-minute configured interval lands on the strategy."""
+    assert _b2_ec({}, decision_interval=7)._battery._decision_interval_min == 7

@@ -2138,3 +2138,444 @@ def test_grid_cap_margin_uses_configured_decision_interval():
     r = strat._result("self_consumption", "fill", "self_consumption",
                       charge_from_grid=True, reserve_level=100)
     assert bool(r.get("charge_from_grid")) is True
+
+
+# ===========================================================================
+# Review C fix-up (GREEN findings 1-19, 22, 25): one behavioural anchor per
+# site the per-site mutation pass left unanchored. Every expected value is a
+# hand literal (never the imported constant).
+# ===========================================================================
+
+
+async def _number_setup_entities():
+    from unittest.mock import MagicMock
+    from custom_components.universal_room_automation import number as nm
+    hass = MagicMock()
+    hass.data = {}
+    added = []
+    await nm.async_setup_entry(hass, _cm_entry(),
+                               lambda ents, *a, **k: added.extend(ents))
+    return nm, added
+
+
+@pytest.mark.asyncio
+async def test_number_setup_creates_battery_efficiency_number():
+    """Finding 1 (wire-in): the CM number setup builds exactly one RTE
+    Number, with the production unique_id."""
+    nm, added = await _number_setup_entities()
+    rte = [e for e in added if isinstance(e, nm.BatteryRoundTripEfficiencyNumber)]
+    assert len(rte) == 1
+    assert rte[0].unique_id == "universal_room_automation_energy_battery_rte"
+
+
+@pytest.mark.asyncio
+async def test_number_setup_builds_no_very_poor_drain_number():
+    """Finding 17: the retired very_poor drain Number is not built; the four
+    remaining tiers are."""
+    nm, added = await _number_setup_entities()
+    uids = sorted(e.unique_id for e in added if isinstance(e, nm.OffPeakDrainNumber))
+    assert uids == [
+        "universal_room_automation_energy_offpeak_drain_excellent",
+        "universal_room_automation_energy_offpeak_drain_good",
+        "universal_room_automation_energy_offpeak_drain_moderate",
+        "universal_room_automation_energy_offpeak_drain_poor",
+    ]
+    assert not any(
+        e.unique_id == "universal_room_automation_energy_offpeak_drain_very_poor"
+        for e in added)
+
+
+def test_very_poor_migration_matches_literal_unique_id(monkeypatch):
+    """Finding 16: the registry is seeded with the LITERAL production
+    unique_id (not the module constant), so a wrong constant goes RED."""
+    from homeassistant.helpers import entity_registry as er
+    from custom_components.universal_room_automation import number as nm
+    removed = []
+    reg = SimpleNamespace(
+        async_get_entity_id=lambda d, p, uid: (
+            "number.ura_vp"
+            if (d, p, uid) == ("number", "universal_room_automation",
+                               "universal_room_automation_energy_offpeak_drain_very_poor")
+            else None),
+        async_remove=removed.append,
+    )
+    monkeypatch.setattr(er, "async_get", lambda hass: reg)
+    nm.migrate_retire_very_poor_drain(None, SimpleNamespace(options={}))
+    assert removed == ["number.ura_vp"]
+
+
+def _rte_number(options):
+    from custom_components.universal_room_automation import number as nm
+    updates = []
+    pushed = []
+    energy = SimpleNamespace(set_battery_rte=pushed.append)
+    hass = SimpleNamespace(
+        data={"universal_room_automation": {
+            "coordinator_manager": SimpleNamespace(coordinators={"energy": energy})}},
+        config_entries=SimpleNamespace(
+            async_update_entry=lambda e, options: updates.append(dict(options))),
+    )
+    entry = SimpleNamespace(data={}, options=dict(options))
+    ent = nm.BatteryRoundTripEfficiencyNumber(hass, entry)
+    ent.async_write_ha_state = lambda: None
+    return ent, pushed, updates
+
+
+@pytest.mark.parametrize("opts,expect", [
+    ({}, 0.85),                                   # default
+    ({"energy_battery_rte": 0.9}, 0.9),           # seeded from options
+    ({"energy_battery_rte": 0.5}, 0.70),          # clamped up to min
+    ({"energy_battery_rte": 1.5}, 0.98),          # clamped down to max
+    ({"energy_battery_rte": float("nan")}, 0.85),  # NaN → default
+    ({"energy_battery_rte": "junk"}, 0.85),       # junk → default
+])
+def test_rte_number_seed_from_options(opts, expect):
+    """Finding 2: _ECKnobNumber init — options seed, both clamps, NaN,
+    junk, default; range 0.70-0.98."""
+    ent, _, _ = _rte_number(opts)
+    assert ent.native_value == pytest.approx(expect)
+    assert (ent.native_min_value, ent.native_max_value) == (0.70, 0.98)
+
+
+@pytest.mark.parametrize("value,expect", [(0.9, 0.9), (0.5, 0.70), (1.5, 0.98)])
+@pytest.mark.asyncio
+async def test_rte_number_set_clamps_pushes_and_writes_back(value, expect):
+    """Finding 2: set clamps at both ends, pushes the clamped value to
+    `set_battery_rte` (the energy stub has ONLY that setter), and writes it
+    back to entry.options under `energy_battery_rte`, keeping other keys."""
+    ent, pushed, updates = _rte_number({"other": 1})
+    await ent.async_set_native_value(value)
+    assert ent.native_value == pytest.approx(expect)
+    assert pushed == [pytest.approx(expect)]
+    assert updates == [{"other": 1, "energy_battery_rte": pytest.approx(expect)}]
+
+
+@pytest.mark.asyncio
+async def test_reconcile_tick_feature_off_leaves_operator_arming_alone(monkeypatch):
+    """Finding 4: through the REAL EC decision cycle + REAL reconciler, with
+    Summer Peak Export OFF and the operator's DTG switch ON (URA did not arm
+    it), in a summer peak hour → no service call at all."""
+    strat, _ = _summer()
+    strat._peak_export_enabled = False
+    hass = _RHass(sw="on")
+    dtg, notes = _rec(hass)
+    c = _loop_coord(monkeypatch, strat, dtg, [_JUL15_1700])
+    await c._async_decision_cycle()
+    await c._async_decision_cycle()
+    assert hass.calls == [] and notes == []
+    assert hass._st[_SW].state == "on"
+
+
+@pytest.mark.asyncio
+async def test_stop_disarm_feature_off_leaves_operator_arming_alone():
+    """Finding 5 (HA-stop path → `_disarm_dtg_bounded`): feature OFF +
+    operator-armed switch → no turn_off."""
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._stop_persist_done = False
+    c._cancel_actuation_timers = lambda: None
+    c._cycle_in_flight = False
+
+    async def _persist():
+        return None
+    c._async_persist_state = _persist
+    c._battery = SimpleNamespace(_peak_export_enabled=False)
+    hass = _RHass(sw="on")
+    c._dtg, _ = _rec(hass)
+    await c._async_persist_on_stop()
+    assert hass.calls == []
+    assert c._dtg.closed is True
+
+
+def _teardown_shell(battery, dtg, measurer=None):
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._stop_save_unsub = None
+    c._cancel_actuation_timers = lambda: None
+    c._stop_persist_done = True
+    c._cancel_utility_refresh = lambda: None
+    c._cancel_listeners = lambda: None
+    c._battery = battery
+    c._dtg = dtg
+    if measurer is not None:
+        c._rte_measurer = measurer
+    return c
+
+
+@pytest.mark.asyncio
+async def test_teardown_disarm_feature_off_leaves_operator_arming_alone():
+    """Finding 5 (teardown path → `_disarm_dtg_bounded`)."""
+    hass = _RHass(sw="on")
+    dtg, _ = _rec(hass)
+    c = _teardown_shell(SimpleNamespace(_peak_export_enabled=False), dtg)
+    await c.async_teardown()
+    assert hass.calls == []
+    assert dtg.closed is True
+
+
+@pytest.mark.parametrize("configured,healthy", [(False, False), (True, False)])
+@pytest.mark.asyncio
+async def test_reconcile_tick_pushes_unconfigured_and_unhealthy(configured, healthy):
+    """Finding 6: the leg state pushed back to the strategy carries False
+    (strategy starts True/True so a forced-True push stays True → RED)."""
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    from custom_components.universal_room_automation.domain_coordinators.energy_tou import (
+        TOURateEngine,
+    )
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._tou = TOURateEngine()
+    c._observation_mode = False
+    c._dtg_armed_day_loaded = True
+    c.hass = SimpleNamespace(data={})
+    c._battery = SimpleNamespace(_dtg_configured=True, _dtg_leg_healthy=True,
+                                 _peak_export_enabled=True)
+    c._dtg_tick_capture = (False, None, "x")
+    c._dtg = SimpleNamespace(configured=configured, healthy=lambda d: healthy,
+                             reconcile=AsyncMock(), armed_day=None)
+    await c._dtg_reconcile_tick()
+    assert (c._battery._dtg_configured, c._battery._dtg_leg_healthy) == (
+        configured, healthy)
+
+
+def _peak_fc_coord(monkeypatch, results):
+    """Producer harness: `results[hour]` = (kwh, days) per one-hour window."""
+    from custom_components.universal_room_automation.domain_coordinators import (
+        energy_forecast_tomorrow as eft,
+    )
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator, _DOMAIN,
+    )
+
+    def _fake(rows, *, start_hour, end_hour, **kw):
+        return results[start_hour]
+    monkeypatch.setattr(eft, "window_net_load_forecast", _fake)
+    strat, _ = _make()
+    strat._peak_export_enabled = True
+    db = SimpleNamespace(get_energy_history_window_rows=AsyncMock(return_value=[]))
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._battery = strat
+    c.hass = SimpleNamespace(data={_DOMAIN: {"database": db}})
+    return c, strat, db
+
+
+@pytest.mark.asyncio
+async def test_peak_export_forecast_skipped_when_export_off(monkeypatch):
+    """Finding 9 (enabled gate): summer peak day, switch OFF → no DB read."""
+    c, strat, db = _peak_fc_coord(monkeypatch, {h: (1.0, 14) for h in range(16, 20)})
+    strat._peak_export_enabled = False
+    await c._refresh_peak_export_forecast(_JUL15_0900)
+    db.get_energy_history_window_rows.assert_not_called()
+    assert strat._peak_export_forecast is None
+
+
+@pytest.mark.asyncio
+async def test_peak_export_forecast_once_per_day(monkeypatch):
+    """Finding 9 (daily gate): a second refresh the same day reads nothing."""
+    c, strat, db = _peak_fc_coord(monkeypatch, {h: (1.0, 14) for h in range(16, 20)})
+    await c._refresh_peak_export_forecast(_JUL15_0900)
+    await c._refresh_peak_export_forecast(datetime(2026, 7, 15, 10, 0))
+    assert db.get_energy_history_window_rows.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_peak_export_forecast_none_hour_and_min_days(monkeypatch):
+    """Finding 9: one hour without a forecast → hourly None; the pushed
+    days are the MIN over hours (14, 9, 12, 14 → 9)."""
+    c, strat, _ = _peak_fc_coord(monkeypatch, {
+        16: (1.0, 14), 17: (None, 9), 18: (1.0, 12), 19: (1.0, 14)})
+    await c._refresh_peak_export_forecast(_JUL15_0900)
+    assert strat._peak_export_forecast["hourly"] is None
+    c2, strat2, _ = _peak_fc_coord(monkeypatch, {
+        16: (1.0, 14), 17: (2.0, 9), 18: (1.0, 12), 19: (1.0, 14)})
+    await c2._refresh_peak_export_forecast(_JUL15_0900)
+    assert strat2._peak_export_forecast["hourly"] == {16: 1.0, 17: 2.0, 18: 1.0, 19: 1.0}
+    assert strat2._peak_export_forecast["days"] == 9
+
+
+@pytest.mark.asyncio
+async def test_teardown_cancels_pending_rte_measurement(monkeypatch):
+    """Finding 10: EC teardown cancels the measurer's pending task."""
+    import asyncio
+    m, _, _ = _measurer(monkeypatch)
+
+    async def _hang():
+        await asyncio.sleep(3600)
+    m._task = asyncio.ensure_future(_hang())
+    task = m._task
+    c = _teardown_shell(SimpleNamespace(_peak_export_enabled=False), None, m)
+    try:
+        await c.async_teardown()
+        await asyncio.sleep(0)
+        assert task.cancelled() is True
+        assert m._task is None
+    finally:
+        task.cancel()
+
+
+@pytest.mark.asyncio
+async def test_measurer_single_flight(monkeypatch):
+    """Finding 11: a pending task blocks a second one."""
+    m, _, _ = _measurer(monkeypatch, created=datetime(2026, 12, 1, 0, 0))
+    m._loaded = True
+    made = []
+
+    def _create(coro):
+        coro.close()
+        made.append(1)
+        return SimpleNamespace(done=lambda: False)
+    m.hass.async_create_task = _create
+    m.maybe_schedule(datetime(2026, 12, 2, 0, 0))
+    m.maybe_schedule(datetime(2026, 12, 2, 0, 5))
+    assert made == [1]
+
+
+@pytest.mark.asyncio
+async def test_measurer_success_waits_interval_failure_waits_a_day(monkeypatch):
+    """Finding 11: a success stamps `_last_success` (next run only after 30
+    days); a fail-closed attempt is retried after 1 day, not sooner."""
+    m, strat, _ = _measurer(monkeypatch)
+    t0 = datetime(2026, 12, 2, 0, 0)
+    await m.async_run(t0)
+    assert m._last_success == t0
+    m._last_attempt = None
+    assert m._due(datetime(2026, 12, 31, 23, 59)) is False   # 29.99 days
+    assert m._due(datetime(2027, 1, 1, 0, 0)) is True        # 30 days
+    # Failure: 10 days of data → fail closed, no success stamp.
+    m2, _, _ = _measurer(monkeypatch, rows=_fixture_rows(hours=24 * 10))
+    await m2.async_run(t0)
+    assert m2._last_success is None
+    assert m2._due(datetime(2026, 12, 2, 23, 59)) is False   # < 1 day
+    assert m2._due(datetime(2026, 12, 3, 0, 0)) is True      # 1 day
+
+
+@pytest.mark.asyncio
+async def test_dtg_no_arm_when_day_switch_write_fails():
+    """Finding 12: Monday's switch is left ON and its turn_off fails →
+    no ON write and no save press."""
+    hass = _FailHass(("switch", "turn_off"), sw="off")
+    hass._st[_DAYS[0]].state = "on"
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert ("switch", "turn_on", {"entity_id": _SW}) not in hass.calls
+    assert ("button", "press", {"entity_id": _SAVE}) not in hass.calls
+
+
+@pytest.mark.asyncio
+async def test_dtg_unhealthy_alert_once_per_day():
+    """Finding 13: 6 failing ticks → exactly one unhealthy notice."""
+    hass = _RHass(sw="off", land=False)
+    r, notes = _rec(hass)
+    for _ in range(6):
+        await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                          in_summer_peak=True)
+    assert notes == [("Battery export schedule not responding", "low")]
+
+
+def test_export_plan_fail_closed_when_dtg_desired_raises():
+    """Finding 14: planned is set True, then `dtg_desired` raises → the
+    except path forces planned False (no summer fill with DTG off)."""
+    strat, _ = _summer(now=_JUL15_0900)
+
+    def _boom(*a, **k):
+        raise RuntimeError("x")
+    strat.dtg_desired = _boom
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert (strat._tick_export_planned, strat._tick_export_reason) == (False, "error")
+    assert strat._tick_dtg_desired == (False, None, "error")
+
+
+@pytest.mark.parametrize("age_s,reason", [(172800, "ok"), (172801, "export_forecast_stale")])
+def test_export_stop_level_stale_forecast(age_s, reason):
+    """Finding 15: forecast computed 2 days ago is fresh; 2 days + 1 s is
+    stale (same date, days 14, so only the age gate can fail)."""
+    strat, _ = _summer()
+    strat.set_peak_export_forecast(_DAY, dict(_HOURLY), 14,
+                                   _JUL15_1700 - timedelta(seconds=age_s))
+    assert strat.export_stop_level(_JUL15_1700)[1] == reason
+
+
+@pytest.mark.asyncio
+async def test_disarm_in_flight_writes_off():
+    """Finding 18: a disarm while a reconcile is in flight writes OFF even
+    with the feature OFF and no URA arming today."""
+    hass = _RHass(sw="on")
+    r, _ = _rec(hass)
+    r._in_flight = True
+    await r.async_disarm(_JUL15_1700, feature_enabled=False)
+    assert hass.calls == [("switch", "turn_off", {"entity_id": _SW})]
+
+
+@pytest.mark.asyncio
+async def test_reconcile_exception_counts_toward_latch():
+    """Finding 19: three raising reconciles latch the leg unhealthy."""
+    hass = _RHass(sw="off")
+    r, _ = _rec(hass)
+    r._reconcile = AsyncMock(side_effect=RuntimeError("x"))
+    for _ in range(3):
+        out = await r.reconcile(_JUL15_1700, (True, 22, "e"),
+                                observation_mode=False, in_summer_peak=True)
+        assert out == {"action": "error"}
+    assert r.healthy(_DAY) is False
+
+
+@pytest.mark.asyncio
+async def test_dtg_limit_rewritten_when_live_limit_unknown():
+    """Finding 22: last write 22, live limit now unreadable → rewrite 22."""
+    hass = _RHass(sw="off")
+    r, _ = _rec(hass)
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    hass._st[_LIM].state = "unavailable"
+    hass.calls.clear()
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert ("number", "set_value", {"entity_id": _LIM, "value": 22}) in hass.calls
+
+
+def _rte_rows(charge, discharge, idle=0.1, hours=24 * 21, drop_hour=None):
+    """Same 24-h shape as `_fixture_rows` (12 charge h, 6 discharge h, 6
+    idle h) with chosen per-hour kWh; `drop_hour` removes that hour's rows."""
+    c_rows, d_rows = [{"start": _T0, "sum": 0.0}], [{"start": _T0, "sum": 0.0}]
+    c = d = 0.0
+    for h in range(1, hours + 1):
+        k = (h - 1) % 24
+        if k < 12:
+            c += charge
+        elif k < 18:
+            d += discharge
+        else:
+            c += idle
+        if h == drop_hour:
+            continue
+        c_rows.append({"start": _T0 + 3600 * h, "sum": c})
+        d_rows.append({"start": _T0 + 3600 * h, "sum": d})
+    return c_rows, d_rows
+
+
+def test_measure_rte_skips_non_contiguous_hours():
+    """Finding 25 (gap): hour 50 (a 2.0 charge hour) missing → its two
+    pairs are dropped: C = 516.6 - 4.0 = 512.6 over 502 h, standby 50.2 →
+    378 / 462.4 = 0.8175 → 0.817. (Counting the 2-h gap as one hour gives
+    378 / (516.6 - 50.3) = 0.811.)"""
+    rte, _ = rm.measure_rte(*_rte_rows(2.0, 3.0, drop_hour=50))
+    assert rte == 0.817
+
+
+def test_measure_rte_fail_closed_low_charge():
+    """Finding 25 (min charged): charge 0.4, discharge 0.5 → per day C =
+    4.8 + 0.6 = 5.4, D = 3.0; 21 d: C 113.4 - standby 50.4 = 63.0 < 100 →
+    None (the ratio itself, 63/63 = 1.0, would pass the band)."""
+    assert rm.measure_rte(*_rte_rows(0.4, 0.5))[0] is None
+
+
+def test_measure_rte_fail_closed_above_sanity_band():
+    """Finding 25 (band): discharge 5.0 → D 630, denom 466.2 → 1.351 ≥ 1.2
+    → None."""
+    assert rm.measure_rte(*_rte_rows(2.0, 5.0))[0] is None
