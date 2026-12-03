@@ -14,8 +14,8 @@ Plan: `docs/planning/PLANNING_ec_energy_strategy_revision.md` (REV 4 = as built)
    window's 14-day hourly forecast × margin over the usable battery (√RTE × capacity). The stop is computed once per
    day and held (floors raised in-window still raise it; the limit is rounded up to its step and re-read live); no
    re-arm after SOC reaches it; a restart recomputes from the remaining window. **Margin default 2.0 (operator
-   2026-12-02, decided).** Full-summer replay (`AUDIT_ec_export_stop_economics.md`): 2.0 saves $73.66/summer at 5.3 kWh
-   peak import, mean 20:00 SOC 34.9 %, 7 of 108 days ending at reserve. Every other tick, every early return, a cycle
+   2026-12-02, decided).** Full-summer replay (`AUDIT_ec_export_stop_economics.md`): 2.0 saves $77.18/summer at 5.73 kWh
+   peak import, mean 20:00 SOC 34.8 %, 7 of 108 evenings ending ≤ 12 %. Every other tick, every early return, a cycle
    exception, observation mode, HA stop and unload drive it OFF; with Summer Peak Export OFF, URA leaves an operator's
    own DTG arming alone unless URA armed it today. Only today's weekday switch is armed. Trip-wires: schedule found ON outside a summer peak hour (high
    NM, once/day; not on the expected post-window OFF); 3 unconfirmed reconciles incl. timeouts (NM, leg unhealthy for
@@ -60,6 +60,18 @@ tick's physics); it is kept as info in the gate's message. The 7-day week tests 
     (https://mypec.com/wp-content/uploads/tariff/Tariff_and_Business_Rules.pdf), in `PEC_FIXED_CHARGES` and the rate-file
     fallback. A loaded rate file that sets `transmission_per_kwh` still wins (update the live file too).
 12. **The export wear gate reads the export rate**, not the import rate, so a credit cut reaches it.
+
+## Reviews (Tier 3)
+
+A local correctness, B integration/state machine, D adversarial completeness, G goal fidelity, C per-site source
+mutation: `docs/reviews/code-review/v5.108.46_ec_strategy_b2_{A,B,C,D,G}.md`. A/B/D CRIT/HIGH (DTG flap on its own
+write, teardown re-arm race, limit/arm-order leaks) fixed with multi-tick mutation-anchored tests. C: 100 drills, 28
+untested sites; 21 closed with drilled tests (43e25d361), 7 LOW deferred (no reachable effect on the PEC default).
+Orchestrator re-grep: one DTG writer (`energy_dtg.py:129`); own drills on the stop reserve term, `closed` and the
+feature-off hands-off all RED. Full suite 24379 passed, 0 new vs `pre-review-v5.108.46`.
+
+Operator 2026-12-03: "deploy and validate / run the test / if everything passes, turn it on". Summer Peak Export
+ships OFF; it is switched ON only after the B0 live DTG test passes (B0 results below, after the run).
 
 ## Entities: added / removed / renamed (net vs before the arc)
 
