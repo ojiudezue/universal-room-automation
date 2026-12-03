@@ -22786,8 +22786,8 @@ cards:
 - id: EC-WINTER-PREPEAK-DRAIN-WASTE-1
   title: "Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export)"
   thread: "energy"
-  status: in_progress
-  shipped_version: v5.108.45
+  status: shipped_organic
+  shipped_version: v5.108.46
   tier: 3
   created: "2026-12-01 06:10"
   updated: "2026-12-01 18:10"
@@ -22844,7 +22844,8 @@ cards:
   arc_cut_v5_108_45: "NOT cut - Build 2 of the same arc, next after the B0 export test"
   title: "R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test)"
   thread: "energy"
-  status: "pre_planning"
+  status: shipped_organic
+  shipped_version: v5.108.46
   tier: 3
   created: "2026-12-01 06:10"
   updated: "2026-12-01 18:00"

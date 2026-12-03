@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "378",
+  "author": "ojiudezue",
+  "session_id": "claude_20261203_203812_ship_v5_108_46",
+  "timestamp": "2026-12-03T20:38:12Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.46 shipped: EC strategy revision Build 2: summer peak export (DTG, ships OFF), evening fill sizing, per-home battery efficiency",
+  "summary": "EC strategy revision Build 2: summer peak export (DTG, ships OFF), evening fill sizing, per-home battery efficiency",
+  "why": "Under PEC's symmetric TOU credit a re-bought peak kWh costs only delivery+TCOS, so the kWh peak-import bound was a false anchor; the operator chose a rubric (cost not worse at 100/75% credit, mean 20:00 SOC >= 30%, <=1 in 10 evenings at floor, worst day <=3 kWh) and margin 2.0 is the only option that passes. Winter fills are sized by forecast need because draining and re-buying to a fixed 90% wastes round-trip loss; margin 1.4 measured live on 12-03 with ~10 points to spare and 0.3 kWh mid-peak import.",
+  "implications": "Shipped EC-WINTER-PREPEAK-DRAIN-WASTE-1, EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1 at v5.108.46; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.46.md (Live criteria).",
+  "revisit_trigger": "Mean 20:00 SOC < 30% in a summer at margin 2.0; PEC export credit cut below import; >2 winter shortfall notices per month at 1.4; B0 showing DTG stop latency > 5 min or vendor window governing.",
+  "refs": {
+    "cards": [
+      "EC-WINTER-PREPEAK-DRAIN-WASTE-1",
+      "EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.46.md"
+    ],
+    "release_notes": "Summer peak battery-to-grid export via Enphase DTG with a fixed daily stop at margin 2.0 (ships OFF; enabled after live B0). Winter evening fill sized by need. Battery Efficiency Number (0.85) + measured diagnostic sensor. Fill margin default 1.4 + shortfall trip-wire. Smart Battery Fill merges R1/R2; very_poor drain tier retired with migration. Export floor/margin in Advanced options. TCOS 0.020688. Wear gate reads export rate. Export savings rows. Load-shed trip-wire. See docs/readmes/README_v5.108.46.md"
+  }
+}
