@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-02T18:00:29-06:00_ - _Data commit: `57b631eaf60d`_ - _last_reconciled: 2026-12-01_
+_Generated: 2026-12-02T18:06:50-06:00_ - _Data commit: `6657d14ab144`_ - _last_reconciled: 2026-12-01_
 
 
 ## Columns
@@ -15,7 +15,7 @@ _Generated: 2026-12-02T18:00:29-06:00_ - _Data commit: `57b631eaf60d`_ - _last_r
 | 📝 Planned | 24 |
 | 🔨 In progress | 4 |
 | 🔍 Review | 3 |
-| ⏸️ Waiting on operator | 39 |
+| ⏸️ Waiting on operator | 40 |
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 6 |
 | 🅿️ Parked | 155 |
@@ -826,7 +826,7 @@ _created 2026-11-30 13:00 · updated 2026-12-02 02:25 · refined_
   - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL (measured above). (1b) Config-first: NM_INBOUND_IGNORE_PREFIXES is a rung-1 module constant, no live knob. (2) Prior art REUSE NM_INBOUND_IGNORE_PREFIXES + _nm_prefix_norm (notification_manager.py:345, :4549-4560)...
   - `built_2026_12_02_overnight`: Built on fix/overnight-1202-nm-homelab-prefix (6c3f23d69 build, 7156d2f6f review A, 4db80d0ac review B, 3f1fe04be A1 fix-up). notification_manager.py: '🏠 HomeLab' added to NM_INBOUND_IGNORE_PREFIXES; NM_UNKNOWN_REPLY_MAX_LEN=80 (rung 1, ...
 
-## ⏸️ Waiting on operator (39)
+## ⏸️ Waiting on operator (40)
 _needs a human call — groomed first_
 
 ### `CENSUS-DECONFLICTION-LEDGER-1` - Core census: one dedup function (deconflict_house), the crossing ledger with its empty-house anchor, the awareness view and Vision Assisted Census switch (ships dark, trust view unchanged) — _#1 · WSJF 16.0 · v8 tc6 u2 /e1_
@@ -1515,7 +1515,20 @@ _created 2026-11-15 20:10 · updated 2026-12-02 02:05_
   - `recheck_2026_12_01_overnight`: STILL-WAITING (person_profiles, 02:03 CST): CM entry saved again 2026-11-30T20:50Z (Oji turned arrival music on), but every person still has one bedroom and one bathroom pick; no cleared pick. DO stands.
   - `recheck_2026_12_02_overnight`: STILL-WAITING (core.config_entries person_profiles, 02:0x CST): all four people still have one bedroom + one bathroom pick; no pick cleared. DO stands.
 
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#35 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EV-BATTERY-SOC-SETTINGS-NAMES-1` - EV home-battery settings (80/85/95): names that read right + help text so 85 and 95 aren't read as a pair (option A of the audit) — _#35 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **waiting_operator**
+_created 2026-12-02 19:30_
+- **Origin:** 2026-12-02 - Arc knob-parsimony pass flagged three EV battery-SOC settings; audit found them distinct but mislabeled.
+- **Why:** Fill 85 resumes the car at 85, not 95; Resume 95 is a separate surplus rule. Current names read as a pause/resume pair. Audit: docs/planning/AUDIT_ev_battery_soc_settings.md.
+- **Next:** PICK: one name per setting (or approve the name-eval rubric) -> I fix names + help text, add which-rule-acted attribute + zero-fire trip-wire, Tier 1 build.
+- **Forensic keys (5):**
+  - `tier`: 1
+  - `operator_2026_12_02`: Agree with A but won't do it unless the names sing and they don't. Other options? Card and show me more options. We take it to build when I approve the names or we have an automated name eval I approve
+  - `sweep`: ADJACENT to EC-WINTER-PREPEAK-DRAIN-WASTE-1 (same label pass, different domain: EV logic, outside the arc charter) -> own card, not folded.
+  - `name_options`: Name reads with its value, e.g. 'Car Waits Until 85%'. 85: Car Waits Until / Home Battery First / Solar Fills Home. 80: Car Stops Below / Protect Home Battery / Car Drain Limit. 95: Surplus To Car / Car Gets Extra / Spill To Car.
+  - `name_eval`: Proposed rubric (scriptable + LLM judge): <=3 words; no denylist jargon; reads as a sentence with its value and unit; says who acts (car/home); no two names read as a pair; a fresh reader given only name+value predicts the behaviour (jud...
+
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#36 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1535,7 +1548,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#36 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#37 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -1558,7 +1571,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#37 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#38 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -1578,7 +1591,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#38 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#39 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1593,7 +1606,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#39 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#40 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**

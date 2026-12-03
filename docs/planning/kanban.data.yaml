@@ -22773,6 +22773,21 @@ cards:
   next: "Me: Build 2 (R3b + part A + RTE 0.85) building on feature/ec-strategy-b2; B0 auto-runs 12-03 13:00 -> analyse /home/okosisi/b0_dtg_test_log.json, adjust B0-dependent constants, Tier 3 reviews (A-D + G), operator checkpoint, deploy."
   due: "2026-12-03 09:05"
   overnight_2026_12_02_note: 'Overnight pass 12-02 did not act on this card: Tier-3 arc owned by the attended session, and its due follow-up (Build 1 validation at 05:07) falls after the pass window. due left unchanged.'
+- id: EV-BATTERY-SOC-SETTINGS-NAMES-1
+  title: "EV home-battery settings (80/85/95): names that read right + help text so 85 and 95 aren't read as a pair (option A of the audit)"
+  thread: "energy"
+  status: waiting_operator
+  tier: 1
+  created: "2026-12-02 19:30"
+  updated: "2026-12-02 19:30"
+  origin: {"date": "2026-12-02", "gist": "Arc knob-parsimony pass flagged three EV battery-SOC settings; audit found them distinct but mislabeled."}
+  operator_2026_12_02: "Agree with A but won't do it unless the names sing and they don't. Other options? Card and show me more options. We take it to build when I approve the names or we have an automated name eval I approve"
+  why: "Fill 85 resumes the car at 85, not 95; Resume 95 is a separate surplus rule. Current names read as a pause/resume pair. Audit: docs/planning/AUDIT_ev_battery_soc_settings.md."
+  sweep: "ADJACENT to EC-WINTER-PREPEAK-DRAIN-WASTE-1 (same label pass, different domain: EV logic, outside the arc charter) -> own card, not folded."
+  name_options: "Name reads with its value, e.g. 'Car Waits Until 85%'. 85: Car Waits Until / Home Battery First / Solar Fills Home. 80: Car Stops Below / Protect Home Battery / Car Drain Limit. 95: Surplus To Car / Car Gets Extra / Spill To Car."
+  name_eval: "Proposed rubric (scriptable + LLM judge): <=3 words; no denylist jargon; reads as a sentence with its value and unit; says who acts (car/home); no two names read as a pair; a fresh reader given only name+value predicts the behaviour (judge scores against the audit's plain description)."
+  next: "PICK: one name per setting (or approve the name-eval rubric) -> I fix names + help text, add which-rule-acted attribute + zero-fire trip-wire, Tier 1 build."
+  links: {"related": ["EC-WINTER-PREPEAK-DRAIN-WASTE-1"], "audit": "docs/planning/AUDIT_ev_battery_soc_settings.md"}
 - id: EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1
   arc_cut_v5_108_45: "NOT cut - Build 2 of the same arc, next after the B0 export test"
   title: "R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test)"
