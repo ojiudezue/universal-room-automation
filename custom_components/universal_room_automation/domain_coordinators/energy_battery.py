@@ -863,6 +863,7 @@ class BatteryStrategy:
         # export_planned_today predicate (fill seam + DTG reconciler);
         # `_tick_dtg_desired` = (desired_on, stop_level, reason).
         self._tick_export_planned: bool = False
+        self._tick_export_grid_cap: int | None = None
         self._tick_export_reason: str = "no_decision"
         self._tick_dtg_desired: tuple[bool, int | None, str] = (
             False, None, "no_decision",
@@ -5564,14 +5565,14 @@ class BatteryStrategy:
         `effective_peak_buffer_target`. Never raises on forecast problems
         (fail closed to the cap); `_drain_target_for` is NOT guarded —
         decision paths observe its raise (same as every drain consumer)."""
-        # R3b fill (REV 2 F3/F12-L2): off-peak only, and only while THIS
-        # tick's export_planned_today holds for a summer target window.
-        # min(cap, summer target): the cap wins on an inversion (L2).
+        # R3b fill (REV 2 F3; REV 4 operator option A 2026-12-02): off-peak
+        # only, and only while THIS tick's export_planned_today holds for a
+        # summer target window. The SOLAR fill target is the summer export
+        # target (100) regardless of Max Pre-Peak Fill; any GRID buy is still
+        # bounded by the cap at the `_result` chokepoint
+        # (`_tick_export_grid_cap`).
         if self._export_fill_applies(now, tou_period):
-            return (
-                min(int(cap), int(self._summer_buffer_target)),
-                "export_fill", None,
-            )
+            return (int(self._summer_buffer_target), "export_fill", None)
         if not self._buffer_need_enabled:
             return (cap, "disabled", None)
         win = self.buffer_need_window(now, tou_period)
@@ -5875,6 +5876,12 @@ class BatteryStrategy:
         if not self._export_wear_gate_ok(now):
             return (False, "wear_gate")
         return (True, "planned")
+
+    def _export_grid_cap(self) -> int | None:
+        """REV 4 A: the GRID-buy bound on an export day = the operator CAP
+        (Max Pre-Peak Fill), raw by design (raw-read allowlist)."""
+        cap = self._peak_buffer_target
+        return None if cap is None else int(cap)
 
     def _export_fill_applies(self, now: datetime, tou_period: str) -> bool:
         """R3b fill-to-summer-target: off-peak only, this tick's plan True,
@@ -7281,6 +7288,7 @@ class BatteryStrategy:
         self._tick_export_planned = False
         self._tick_export_reason = "no_decision"
         self._tick_dtg_desired = (False, None, "no_decision")
+        self._tick_export_grid_cap = None
         from homeassistant.util import dt as dt_util
         if now is None:
             now = dt_util.now()
@@ -7803,11 +7811,15 @@ class BatteryStrategy:
             self._tick_dtg_desired = self.dtg_desired(
                 now, self._tick_export_planned, soc,
             )
+            # REV 4 A: on an export day the cap bounds every GRID buy.
+            if self._tick_export_planned:
+                self._tick_export_grid_cap = self._export_grid_cap()
         except Exception:  # noqa: BLE001 — export is never load-bearing
             _LOGGER.warning("R3b export plan evaluation failed", exc_info=True)
             self._tick_export_planned = False
             self._tick_export_reason = "error"
             self._tick_dtg_desired = (False, None, "error")
+            self._tick_export_grid_cap = None
         # Build 2 R2 shortfall trip-wire (sighted ticks, every period).
         self._buffer_need_shortfall_tick(now, soc)
 
@@ -8589,6 +8601,19 @@ class BatteryStrategy:
             charge_from_grid = False
             reason = f"{reason} (grid charge withheld: cloud-only battery reading)"
             self._grid_charge_withheld_untrusted = True
+        # EC build 2 REV 4 A (operator option A): on an export day the fill
+        # target is 100 for SOLAR, but a GRID buy stops at Max Pre-Peak Fill
+        # (the cap). Per-tick value, entry-reset in determine_mode; None on
+        # every non-export tick → byte-identical.
+        _xcap = getattr(self, "_tick_export_grid_cap", None)
+        if charge_from_grid and _xcap is not None:
+            _soc_x = self.battery_soc
+            if _soc_x is not None and float(_soc_x) >= float(_xcap):
+                charge_from_grid = False
+                reason = (
+                    f"{reason} (grid fill stops at the {_xcap}% cap; "
+                    "solar fills to the export target)"
+                )
         actions: list[dict[str, Any]] = []
 
         # H1 (2026-07-13): all three surfaces use role="write" so the
@@ -9327,7 +9352,9 @@ class BatteryStrategy:
             "arbitrage_target": self._display_buffer_target(),
             "peak_buffer_target": self._display_buffer_target(),
             "peak_buffer_target_operator": self.peak_buffer_target_operator,
-            "effective_peak_buffer_target": self._tick_effective_buffer_target,
+            # REV 4 C attribute audit: `effective_peak_buffer_target` CUT
+            # (duplicate of `peak_buffer_target`, which already shows the
+            # effective value; no consumer outside tests).
             "window_forecast_source": self._buffer_need_source,
             "buffer_need_pct": self._buffer_need_value,
             "window_net_load_forecast_kwh": (
@@ -9348,14 +9375,15 @@ class BatteryStrategy:
             "buffer_need_last_night": self._r2_last_night,
             # Build 2: R2 shortfall trip-wire + R3b export diagnostics.
             "buffer_need_last_shortfall": self._r2_last_shortfall,
-            "battery_rte_setting": self.round_trip_efficiency,
-            **dict(self._rte_measured),
+            # REV 4 C: RTE setting / measurement live on the "Battery
+            # Efficiency" Number and "Battery Efficiency Measured" sensor.
             "peak_export_planned": self._tick_export_planned,
             "peak_export_reason": self._tick_export_reason,
             "dtg_desired": self._tick_dtg_desired[0],
             "dtg_stop_level": self._tick_dtg_desired[1],
             "dtg_reason": self._tick_dtg_desired[2],
-            "prepeak_preserve_enabled": self._prepeak_preserve_enabled,
+            # REV 4 C: `prepeak_preserve_enabled` CUT — R1 and R2 are one
+            # switch ("Smart Battery Fill" = `buffer_need_enabled`).
             "prepeak_preserve_floor": (
                 self._r1_latch.get("floor") if self._r1_latch else None
             ),
@@ -9412,10 +9440,16 @@ class BatteryStrategy:
                 "d2_kwh": self.solcast_day_3,
                 "horizon_enabled": self._multi_day_horizon_enabled,
             },
-            "drain_targets": dict(self._drain_targets),
+            # REV 4 C: the retired very_poor tier (= Poor) is not shown.
+            "drain_targets": {
+                k: v for k, v in self._drain_targets.items() if k != "very_poor"
+            },
             # EC-SOC-LADDER-FULL-WIRING-1: what the strategy actually acts
             # on (== drain_targets on a valid ladder).
-            "drain_targets_effective": self._effective_drain_targets(),
+            "drain_targets_effective": {
+                k: v for k, v in self._effective_drain_targets().items()
+                if k != "very_poor"
+            },
             # EV charge-start dead-band fix D5: expose tonight's applicable
             # drain target and the effective release floor threaded into
             # both EV and plug drain-release gates. `drain_targets` above

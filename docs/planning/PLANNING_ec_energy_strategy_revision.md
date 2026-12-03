@@ -96,6 +96,63 @@ Operator directions received during Build 2 (via the coordinator, 2026-12-02):
 | D-13 | Labels: "Smart Battery Fill", "Fill Safety Margin", "Max Pre-Peak Fill" (entity_id unchanged), "Summer Peak Export", "Battery Efficiency" | — |
 | D-14 | Read-only sensor "Battery Efficiency Measured" (state = monthly measured RTE; attrs setting, drift, measured_days, measured_at, status ok / watch > 0.02 / drifted > 0.03; icon by status). EntityCategory.DIAGNOSTIC: HA rejects CONFIG on sensors (`homeassistant/components/sensor/__init__.py:284-287`, installed package) | — |
 
+**Fix-up round (2026-12-02):**
+- **Savings RTE:** `EnergyCoordinator._ARBITRAGE_RTE` now reads the same accessor (one number everywhere). Savings rows
+  store their computed $ and the RTE at write time (`save_arbitrage_cycle`), so past rows are not re-valued.
+- **§11b export savings BUILT:** the per-tick integrator splits `battery_exported_kwh` (discharge the house did not take,
+  bounded by export); each displaced-window tick books a separate discharge row at the export rate
+  (`basis_source "<source>:export"`). Test `test_savings_counts_peak_export`.
+- **F4 load-shed trip-wire BUILT:** a load-shed activation on a day DTG ran → one low NM per ISO week. Reachable only with
+  Summer Peak Export ON (default OFF); kept because it is the plan's discharge for the floor-20 choice.
+- **Replay acceptance BUILT** (`test_ec_strategy_revision_b2_replay.py`): season cost not worse (all three seasons PASS
+  with R3b in the summer arm; summer −$8.4/week), export happens in summer, inert in shoulder/winter.
+  **`test_summer_peak_import_within_allowance` FAILS (marked strict xfail, BLOCKING):** revised summer peak import 21.3 kWh
+  on the replay week vs 0 current; allowance 1.18 kWh/week. Probe (same harness): literal-max stop m1.35 21.3, m1.6 13.1,
+  m2.0 6.0; sum-form stop (reserve + need) m1.35 12.3, m1.6 2.3, m2.0 6.8. The peak guard as specified does not meet its
+  own acceptance on this fixture. Needs a planner/operator decision (stop-level form and margin) before R3b is enabled.
+- **HVAC pre-heat gate (D-4) under REV 4 evening sizing:** the gate is `min(50, target − 5)`. A typical evening target
+  (~60-64) leaves the gate at 50, identical to today (cap 90 → 50). A small evening need lowers it (4 kWh → target 26 →
+  gate 21), so `pre_heat` is published at SOC levels where today read `normal`. Per the HVAC state-of-play (2026-12-01
+  entry) the EC `pre_heat` mode drives no thermostat write; effects are an exit-timer reschedule, `_energy_offset`
+  (diagnostic) and the comfort-violation-risk sensor. Pinned by `test_preheat_gate_evening_window`; HVAC doc updated.
+- Retired `very_poor` keys removed from the options dispatch and the no-reload list; its options key is dropped in CM
+  setup before the update listener registers (`_drop_retired_cm_option_keys`), so the cleanup cannot trigger a reload.
+
+**Operator decisions 2026-12-02 (fix-up round 2):**
+- **A — summer fill option A:** on an export day (`export_planned_today`) the off-peak fill target is the summer export
+  target **100 regardless of Max Pre-Peak Fill** (supersedes the F12-L2 min(cap, 100) reading); every GRID buy that day
+  stops at the cap (`_result` chokepoint, `_tick_export_grid_cap`, entry-reset per tick; None on every other tick =
+  byte-identical). Cap 90: grid fills to 90, solar to 100. Tests `test_fill_target_is_min_cap_summer`,
+  `test_export_day_sets_grid_cap`, `test_grid_buy_stops_at_cap_on_export_day` (cap 90 extreme), `test_grid_cap_inert_off_export_day`.
+- **B — export floor (20) and export safety margin (1.35)** are Energy options in the step's collapsed "Advanced (rarely
+  change)" section (`energy_peak_export_floor` 10-60, `energy_export_need_margin` 1.0-2.0); no entity; live-dispatched
+  via `_EC_SETTER_DISPATCH` and in the no-reload list.
+- **C — attribute audit, `sensor.ura_energy_coordinator_battery_strategy`** (consumers grepped: repo code + tests;
+  `/config/.storage/lovelace.ura_v8` via read-only ssh; `~/Code/ura-dashboard-pwa`; HA automations/templates — none
+  reference these attrs; the HA config Samba mount was not mounted, ssh used):
+
+| Attribute | Accurate after Build 1+2? | Consumers | Action |
+|---|---|---|---|
+| `peak_buffer_target` | yes: the effective target the last tick acted on (cap at boot) | ura_v8 (subtitle "peak buffer N%") | keep |
+| `arbitrage_target` | duplicate of `peak_buffer_target` (legacy alias) | **ura_v8 card value** | keep (dashboard plan should move to `peak_buffer_target`, then cut) |
+| `peak_buffer_target_operator` | yes (raw cap) | none | keep |
+| `effective_peak_buffer_target` | duplicate of `peak_buffer_target` (None at boot) | tests only | **CUT** |
+| `window_forecast_source`, `buffer_need_pct`, `window_net_load_forecast_kwh/_days` | yes (`buffer_need_pct` is None by design unless the window was need-sized) | none | keep |
+| `buffer_need_enabled` | yes (now the ONE "Smart Battery Fill" switch) | none | keep |
+| `prepeak_preserve_enabled` | duplicate of `buffer_need_enabled` since the merge | tests only | **CUT** |
+| `prepeak_preserve_floor` | yes (R1 latch floor) | none | keep |
+| `buffer_need_margin`, `buffer_need_sized_evaluations_tonight`, `buffer_need_last_night`, `buffer_need_last_shortfall` | yes | none | keep |
+| `battery_rte_setting`, `battery_rte_measured`, `_measured_at`, `_measured_days` | duplicated by the Battery Efficiency Number / Battery Efficiency Measured sensor | tests only | **CUT** |
+| `peak_export_planned`, `peak_export_reason`, `dtg_desired`, `dtg_stop_level`, `dtg_reason` | yes | none | keep |
+| `drain_targets`, `drain_targets_effective` | listed `very_poor` as its own tier (retired; = Poor) | tests only | **very_poor key CUT** from both |
+
+Dashboard items for the ura_v8 plan: card value reads `arbitrage_target` (move to `peak_buffer_target`); the tile for
+`number.ura_energy_coordinator_off_peak_drain_very_poor` ("Night drain · very poor") points at the removed Number;
+`number.ura_energy_coordinator_peak_buffer_target` tile name "Peak Buffer Target" overrides the new label "Max Pre-Peak
+Fill". New: switch Summer Peak Export, Number Battery Efficiency, sensor Battery Efficiency Measured. The ura_v8 plan
+(`PLANNING_ec_strategy_dashboard_ura_v8.md`) is not on this branch's base, so its appendix is handed to the
+coordinator rather than written here.
+
 As-built decisions on ambiguous REV 2/3 text (flagged for review):
 - **F12-L2 read literally:** export fill target = `min(peak_buffer_target, 100)`. With the live cap 90 the summer fill
   reaches 90, not 100, unless the operator raises the cap. §11a's "100 when export is ON" contradicts L2; L2 (REV 2)

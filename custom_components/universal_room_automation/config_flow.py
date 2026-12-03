@@ -3643,6 +3643,34 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
         self._selected_zone_entry_id = None  # v3.3.3: Track zone selected from integration menu
         self._pending_delete_rule_id = None  # v3.12.0 M3: AI rule deletion tracking
 
+    def _energy_export_advanced_fields(self) -> dict:
+        """EC build 2 REV 4 B: the two R3b peak-export options."""
+        from .domain_coordinators.energy_const import (
+            CONF_ENERGY_EXPORT_NEED_MARGIN, CONF_ENERGY_PEAK_EXPORT_FLOOR,
+            MAX_ENERGY_EXPORT_NEED_MARGIN, MAX_ENERGY_PEAK_EXPORT_FLOOR,
+            MIN_ENERGY_EXPORT_NEED_MARGIN, MIN_ENERGY_PEAK_EXPORT_FLOOR,
+            PEAK_EXPORT_FLOOR_PCT, PEAK_EXPORT_NEED_MARGIN,
+        )
+        return {
+            vol.Optional(
+                CONF_ENERGY_PEAK_EXPORT_FLOOR,
+                default=self._get_current(
+                    CONF_ENERGY_PEAK_EXPORT_FLOOR, PEAK_EXPORT_FLOOR_PCT),
+            ): selector.NumberSelector(selector.NumberSelectorConfig(
+                min=MIN_ENERGY_PEAK_EXPORT_FLOOR, max=MAX_ENERGY_PEAK_EXPORT_FLOOR,
+                step=5, unit_of_measurement="%",
+                mode=selector.NumberSelectorMode.SLIDER,
+            )),
+            vol.Optional(
+                CONF_ENERGY_EXPORT_NEED_MARGIN,
+                default=self._get_current(
+                    CONF_ENERGY_EXPORT_NEED_MARGIN, PEAK_EXPORT_NEED_MARGIN),
+            ): selector.NumberSelector(selector.NumberSelectorConfig(
+                min=MIN_ENERGY_EXPORT_NEED_MARGIN, max=MAX_ENERGY_EXPORT_NEED_MARGIN,
+                step=0.05, mode=selector.NumberSelectorMode.BOX,
+            )),
+        }
+
     def _dtg_entity_schema_fields(self) -> dict:
         """EC build 2 (R3b): optional entity pickers for the Enphase cloud
         Discharge-To-Grid schedule (switch, limit, schedule type, save and
@@ -5837,6 +5865,11 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             _adv = user_input.pop(INCLEMENT_ADVANCED_SECTION, None)
             if isinstance(_adv, dict):
                 user_input = {**user_input, **_adv}
+            # EC build 2 REV 4 B: the step's collapsed "Advanced (rarely
+            # change)" section (export floor, export safety margin).
+            _eadv = user_input.pop(ADVANCED_SECTION, None)
+            if isinstance(_eadv, dict):
+                user_input = {**user_input, **_eadv}
             # v5.15.x fix-up C-CRIT-1 — flatten the collapsed
             # cloud_verification section back to top-level (mirrors the
             # inclement_advanced pattern). Without this, operator overrides
@@ -6457,6 +6490,10 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             # back to top-level entry.options on submit (mirrors the
             # fan_recheck_advanced pattern) so the coordinator reads the same
             # top-level CONF_INCLEMENT_* keys.
+            # EC build 2 REV 4 B: export floor + export safety margin.
+            vol.Optional(ADVANCED_SECTION): _advanced_section(
+                self._energy_export_advanced_fields(),
+            ),
             vol.Optional(INCLEMENT_ADVANCED_SECTION): section(
                 vol.Schema({
                     vol.Optional(

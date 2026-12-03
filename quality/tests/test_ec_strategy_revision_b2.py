@@ -237,9 +237,9 @@ def test_export_not_planned_without_summer_peak_today(now):
 
 
 @pytest.mark.parametrize("cap,summer_target,expect", [
-    (90, 100, 90),    # min(cap, summer): cap wins (REV 2 F12-L2)
+    (90, 100, 100),   # REV 4 option A: solar target 100 regardless of cap
     (100, 100, 100),
-    (90, 85, 85),     # summer target below cap → 85 (discriminates from cap)
+    (90, 85, 85),     # the summer export target is the solar target
 ])
 def test_fill_target_is_min_cap_summer(cap, summer_target, expect):
     strat, _ = _summer(cap=cap, now=_JUL15_0900)
@@ -842,7 +842,7 @@ def test_rte_read_only_via_accessor():
             / "universal_room_automation")
     allow = {
         "domain_coordinators/energy_battery.py": {"__init__", "round_trip_efficiency"},
-        "domain_coordinators/energy.py": {"set_battery_rte"},
+        "domain_coordinators/energy.py": {"set_battery_rte", "_ARBITRAGE_RTE"},
         "number.py": {"BatteryRoundTripEfficiencyNumber"},
         "domain_coordinators/energy_const.py": {"<module>"},
     }
@@ -1004,7 +1004,7 @@ async def test_measurer_warns_once_per_month_when_off_by_more_than_003(monkeypat
     m, strat, notes = _measurer(monkeypatch)
     now = datetime(2026, 12, 2, 0, 0)
     await m.async_run(now)
-    st = strat.get_status()
+    st = strat._rte_measured   # shown on "Battery Efficiency Measured"
     assert st["battery_rte_measured"] == 0.811
     assert st["battery_rte_measured_days"] == 21.0
     assert st["battery_rte_measured_at"] == now.isoformat()
@@ -1031,7 +1031,7 @@ async def test_measurer_fail_closed_insufficient(monkeypatch):
     m, strat, notes = _measurer(monkeypatch, setting=0.5,
                                 rows=_fixture_rows(hours=24 * 10))
     await m.async_run(datetime(2026, 12, 2, 0, 0))
-    assert strat.get_status()["battery_rte_measured"] is None
+    assert strat._rte_measured["battery_rte_measured"] is None
     assert notes == []
 
 
@@ -1263,3 +1263,221 @@ async def test_number_setup_runs_very_poor_migration(monkeypatch):
     except Exception:  # noqa: BLE001
         pass
     assert calls == [entry]
+
+
+# ===========================================================================
+# Fix-up 4: HVAC pre-heat SOC gate (D-4) under the evening-sized target
+# ===========================================================================
+
+_DEC2_1000 = datetime(2026, 12, 2, 10, 0)   # winter off-peak, next window 17:00
+
+
+@pytest.mark.parametrize("kwh,soc,target,gate,mode", [
+    # 14 kWh → 10 + 1.4*14/36.878*100 = 63.15 → 64; gate min(50, 59) = 50:
+    # the same gate as today's cap 90 (min(50, 85) = 50) → no change.
+    (14.0, 50, 64, 50, "normal"),
+    (14.0, 51, 64, 50, "pre_heat"),
+    # 4 kWh → 10 + 15.19 = 25.19 → 26 (drain floor 20 lower); gate 21: SOC 30
+    # now publishes pre_heat where today (gate 50) it read normal.
+    (4.0, 30, 26, 21, "pre_heat"),
+    (4.0, 21, 26, 21, "normal"),
+])
+def test_preheat_gate_evening_window(kwh, soc, target, gate, mode, monkeypatch):
+    from test_ec_strategy_revision_b1 import _hvac_ec
+    strat, _ = _make(soc=soc)
+    _push(strat, _DEC2_1000, kwh=kwh, key=("winter", 17, 21))
+    strat._prepeak_preserve_enabled = False
+    strat.determine_mode("off_peak", "winter", now=_DEC2_1000)
+    assert strat._tick_effective_buffer_target == target
+    ec = _hvac_ec(strat, monkeypatch)
+    assert ec._preheat_soc_gate() == gate
+    ec._update_hvac_constraint("off_peak")
+    assert ec._hvac_constraint_mode == mode
+
+
+def test_drop_retired_cm_option_keys():
+    """REV 4 B: the very_poor options key is dropped (one update); a clean
+    entry is not written at all (idempotent)."""
+    # The package __init__ is stubbed in the unit suite: exec the REAL
+    # helper + its constant from source (AST slice), then drive it.
+    import ast
+    import logging
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[2] / "custom_components"
+           / "universal_room_automation" / "__init__.py").read_text()
+    keep = [n for n in ast.parse(src).body if (
+        isinstance(n, ast.FunctionDef) and n.name == "_drop_retired_cm_option_keys")
+        or (isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "RETIRED_CM_OPTION_KEYS")]
+    assert len(keep) == 2
+    ns = {"_LOGGER": logging.getLogger("t")}
+    exec(compile(ast.Module(body=keep, type_ignores=[]), "__init__", "exec"), ns)
+    ura = SimpleNamespace(_drop_retired_cm_option_keys=ns["_drop_retired_cm_option_keys"])
+    updates = []
+    hass = SimpleNamespace(config_entries=SimpleNamespace(
+        async_update_entry=lambda e, options: updates.append(options)))
+    entry = SimpleNamespace(options={"energy_offpeak_drain_very_poor": 40, "x": 1})
+    ura._drop_retired_cm_option_keys(hass, entry)
+    assert updates == [{"x": 1}]
+    ura._drop_retired_cm_option_keys(hass, SimpleNamespace(options={"x": 1}))
+    assert len(updates) == 1
+
+
+# ===========================================================================
+# Fix-up 1: savings RTE = the one accessor; fix-up 2: F4 trip-wire
+# ===========================================================================
+
+
+def test_savings_rte_follows_setting():
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._battery = SimpleNamespace(round_trip_efficiency=0.77)
+    assert c._ARBITRAGE_RTE == pytest.approx(0.77)
+    c2 = EnergyCoordinator.__new__(EnergyCoordinator)
+    assert c2._ARBITRAGE_RTE == pytest.approx(0.85)   # no strategy → default
+
+
+def _shed_ec(monkeypatch):
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    state = {"active": False}
+    monkeypatch.setattr(EnergyCoordinator, "load_shedding_active",
+                        property(lambda self: state["active"]))
+    nm = []
+
+    async def _nm(**kw):
+        nm.append(kw)
+    c._send_nm_alert = _nm
+    c.hass = SimpleNamespace(async_create_task=lambda coro: coro.close() or nm.append("task"))
+    return c, state, nm
+
+
+def test_export_load_shed_tripwire_one_notice_per_week(monkeypatch):
+    c, state, nm = _shed_ec(monkeypatch)
+    d1 = datetime(2026, 7, 15, 17, 0)   # Wednesday, export runs
+    c._export_load_shed_tripwire(d1, (True, 22, "export"))
+    state["active"] = True
+    c._export_load_shed_tripwire(d1.replace(hour=20, minute=30), (False, None, "x"))
+    assert nm == ["task"]
+    # still active next tick: the same activation, not a new one (edge)
+    c._export_load_shed_tripwire(d1.replace(hour=20, minute=35), (False, None, "x"))
+    assert len(c._export_shed["events"]) == 1
+    state["active"] = False
+    c._export_load_shed_tripwire(d1.replace(hour=21), (False, None, "x"))
+    state["active"] = True                       # second activation, same week
+    c._export_load_shed_tripwire(d1.replace(hour=21, minute=5), (False, None, "x"))
+    assert nm == ["task"]
+    assert len(c._export_shed["events"]) == 2
+
+
+def test_export_load_shed_tripwire_ignores_non_export_days(monkeypatch):
+    c, state, nm = _shed_ec(monkeypatch)
+    state["active"] = True
+    c._export_load_shed_tripwire(datetime(2026, 7, 15, 20, 30), (False, None, "x"))
+    assert nm == []
+
+
+@pytest.mark.asyncio
+async def test_reconcile_tick_runs_load_shed_tripwire():
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    from custom_components.universal_room_automation.domain_coordinators.energy_tou import (
+        TOURateEngine,
+    )
+    c = EnergyCoordinator.__new__(EnergyCoordinator)
+    c._tou = TOURateEngine()
+    c._battery = SimpleNamespace(_dtg_configured=False, _dtg_leg_healthy=False)
+    c._dtg_tick_capture = (True, 22, "export")
+    c._dtg = SimpleNamespace(configured=False, healthy=lambda d: False)
+    seen = []
+    c._export_load_shed_tripwire = lambda now, cap: seen.append(cap)
+    await c._dtg_reconcile_tick()
+    assert seen == [(True, 22, "export")]
+
+
+# ===========================================================================
+# REV 4 A (operator option A): solar fills to 100, GRID buy bounded by cap
+# ===========================================================================
+
+
+@pytest.mark.parametrize("cap,planned,expect", [(90, True, 90), (100, True, 100), (90, False, None)])
+def test_export_day_sets_grid_cap(cap, planned, expect):
+    strat, _ = _summer(cap=cap, now=_JUL15_0900)
+    strat._peak_export_enabled = planned
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert strat._tick_export_grid_cap == expect
+
+
+@pytest.mark.parametrize("cap,soc,cfg", [
+    (90, 89.0, True),    # below the cap: the grid buy proceeds
+    (90, 90.0, False),   # at the cap: grid stops (solar keeps filling)
+    (90, 95.0, False),   # cap=90 extreme: target 100 never buys past 90
+    (100, 95.0, True),
+])
+def test_grid_buy_stops_at_cap_on_export_day(cap, soc, cfg):
+    strat, hass = _summer(soc=soc, cap=cap)
+    strat._tick_soc_source = "envoy"
+    strat._tick_export_grid_cap = cap
+    r = strat._result("self_consumption", "fill", "self_consumption",
+                      charge_from_grid=True, reserve_level=100)
+    assert bool(r.get("charge_from_grid")) is cfg
+
+
+def test_grid_cap_inert_off_export_day():
+    strat, _ = _summer(soc=95.0)
+    strat._tick_soc_source = "envoy"
+    strat._tick_export_grid_cap = None
+    r = strat._result("self_consumption", "fill", "self_consumption",
+                      charge_from_grid=True, reserve_level=100)
+    assert r.get("charge_from_grid") is True
+
+
+@pytest.mark.parametrize("floor_in,floor_out,m_in,m_out", [
+    (30, 30, 1.6, 1.6), (5, 10, 0.5, 1.0), (99, 60, 3.0, 2.0),
+    (None, 20, None, 1.35), ("junk", 20, float("nan"), 1.35),
+])
+def test_export_option_setters_clamp(floor_in, floor_out, m_in, m_out):
+    """REV 4 B: export floor 10-60 (default 20), safety margin 1.0-2.0
+    (default 1.35), from the Energy options' Advanced section."""
+    from custom_components.universal_room_automation.domain_coordinators.energy import (
+        EnergyCoordinator,
+    )
+    strat, _ = _make()
+    ec = EnergyCoordinator.__new__(EnergyCoordinator)
+    ec._battery = strat
+    ec.set_peak_export_floor(floor_in)
+    ec.set_export_need_margin(m_in)
+    assert strat._peak_export_floor == floor_out
+    assert strat._export_need_margin == pytest.approx(m_out)
+
+
+def test_export_grid_cap_entry_reset():
+    """A planned tick sets the cap; the next tick without a plan clears it
+    (per-tick value, so a stale cap never gates a later non-export buy)."""
+    strat, _ = _summer(cap=90, now=_JUL15_0900)
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert strat._tick_export_grid_cap == 90
+    strat._peak_export_enabled = False
+    strat.determine_mode("off_peak", "summer", now=_JUL15_0900)
+    assert strat._tick_export_grid_cap is None
+
+
+def test_status_attr_audit_cuts():
+    """REV 4 C: stale / duplicate attributes are gone from the strategy
+    sensor; the kept ones are present."""
+    strat, _ = _make()
+    strat.determine_mode("off_peak", "winter", now=datetime(2026, 12, 1, 21, 0))
+    st = strat.get_status()
+    for cut in ("effective_peak_buffer_target", "prepeak_preserve_enabled",
+                "battery_rte_setting", "battery_rte_measured",
+                "battery_rte_measured_at", "battery_rte_measured_days"):
+        assert cut not in st, cut
+    assert "very_poor" not in st["drain_targets"]
+    assert "very_poor" not in st["drain_targets_effective"]
+    for kept in ("peak_buffer_target", "arbitrage_target", "peak_buffer_target_operator",
+                 "buffer_need_enabled", "prepeak_preserve_floor"):
+        assert kept in st, kept

@@ -1603,11 +1603,17 @@ DEFAULT_ENERGY_PEAK_EXPORT_ENABLED: Final[bool] = False  # OFF until B0 = go
 #
 # Rung 1 (reviewed code; operator ruling 2026-12-02 demoted the plan's rung-3
 # dials to constants — promote one only on a measured reason):
-# Export floor (D-2): SOC the export never takes the battery below.
-PEAK_EXPORT_FLOOR_PCT: Final[int] = 20
-# Peak-guard margin on the remaining-peak load forecast (REV 3: least-cost
-# margin keeping replay peak import <= ~50 kWh/summer).
-PEAK_EXPORT_NEED_MARGIN: Final[float] = 1.35
+# Rung 2 (REV 4, operator 2026-12-02): the export floor (D-2) and the
+# peak-guard margin are operator options in the Energy step's collapsed
+# "Advanced (rarely change)" section (no entity). Live-dispatched, no reload.
+CONF_ENERGY_PEAK_EXPORT_FLOOR: Final = "energy_peak_export_floor"
+PEAK_EXPORT_FLOOR_PCT: Final[int] = 20          # default
+MIN_ENERGY_PEAK_EXPORT_FLOOR: Final[int] = 10
+MAX_ENERGY_PEAK_EXPORT_FLOOR: Final[int] = 60
+CONF_ENERGY_EXPORT_NEED_MARGIN: Final = "energy_export_need_margin"
+PEAK_EXPORT_NEED_MARGIN: Final[float] = 1.35    # default (REV 3)
+MIN_ENERGY_EXPORT_NEED_MARGIN: Final[float] = 1.0
+MAX_ENERGY_EXPORT_NEED_MARGIN: Final[float] = 2.0
 # Summer fill target on export days; effective = min(peak_buffer_target,
 # this) (REV 2 F12-L2: the cap wins on an inversion).
 SUMMER_EXPORT_FILL_TARGET_PCT: Final[int] = 100

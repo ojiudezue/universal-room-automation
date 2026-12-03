@@ -27,6 +27,19 @@ Plan: `docs/planning/PLANNING_ec_energy_strategy_revision.md` (REV 4 = as built)
 6. **One switch for R1 + R2** ("Smart Battery Fill"), and the "very poor" drain tier retired (very poor nights use the
    Poor value). Both migrate on upgrade and leave no saved state behind.
 
+7. **Savings use the same Battery Efficiency number** (was a fixed 0.90). Savings rows store their dollars and the RTE
+   at write time, so past rows do not change. Battery-to-grid export at peak books its own savings row
+   (`basis_source` ending `:export`).
+9. **Summer fill (operator option A):** on export days the battery fills to 100 from solar regardless of Max Pre-Peak
+   Fill; grid charging still stops at Max Pre-Peak Fill.
+10. **Export floor and Export safety margin** are Energy options (collapsed "Advanced (rarely change)" section), no
+    entities. Strategy-sensor attributes cut as stale/duplicate: `effective_peak_buffer_target`,
+    `prepeak_preserve_enabled`, `battery_rte_*`, and the `very_poor` key in `drain_targets` / `drain_targets_effective`.
+8. **Load-shed trip-wire:** one low NM per week if load shedding starts on a day the battery exported.
+
+**BLOCKING before Summer Peak Export is turned on:** the replay acceptance `test_summer_peak_import_within_allowance`
+fails on the committed summer week (21.3 kWh peak import vs 0; allowance 1.18/week). See plan REV 4 fix-up round.
+
 ## Entities: added / removed / renamed (net vs before the arc)
 
 | Change | Entity | Why |

@@ -1291,6 +1291,17 @@
               "energy_dp_needed_kwh_garage_b": "How much energy the car in Garage B usually needs. Falls back to a worst-case estimate when no history is available.",
               "energy_dp_house_load_source": "Which reading is used to predict how fast the battery will drain overnight. Safe blend is the recommended default; the other options are for probing."
             }
+          },
+          "advanced": {
+            "name": "Advanced (rarely change)",
+            "data": {
+              "energy_peak_export_floor": "Export floor",
+              "energy_export_need_margin": "Export safety margin"
+            },
+            "data_description": {
+              "energy_peak_export_floor": "Summer peak export never takes the battery below this charge level. Default 20%.",
+              "energy_export_need_margin": "Extra battery kept back for the rest of the peak, as a multiple of the forecast load. Default 1.35."
+            }
           }
         },
         "error": {

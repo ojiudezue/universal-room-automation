@@ -1024,6 +1024,8 @@ _ALLOW = {
     ("energy_battery.py", "_stamp_effective_buffer_target"),
     ("energy_battery.py", "_display_buffer_target"),
     ("energy_battery.py", "get_status"),
+    # Build 2 REV 4 A: the export-day GRID cap is the operator CAP by design.
+    ("energy_battery.py", "_export_grid_cap"),
     # energy.py: CAP by design (validators, Number round-trip)
     ("energy.py", "_check_threshold_ladder"),
     ("energy.py", "arbitrage_target"),

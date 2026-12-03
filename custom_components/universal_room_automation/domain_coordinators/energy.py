@@ -373,6 +373,12 @@ class EnergyCoordinator(BaseCoordinator):
             CONF_ENERGY_DTG_ALL_ENTITY_KEYS,
         )
         self.set_battery_rte(ec.get(CONF_ENERGY_BATTERY_RTE))
+        # REV 4 B: export floor + peak-guard margin (options, Advanced).
+        from .energy_const import (
+            CONF_ENERGY_EXPORT_NEED_MARGIN, CONF_ENERGY_PEAK_EXPORT_FLOOR,
+        )
+        self.set_peak_export_floor(ec.get(CONF_ENERGY_PEAK_EXPORT_FLOOR))
+        self.set_export_need_margin(ec.get(CONF_ENERGY_EXPORT_NEED_MARGIN))
         from .energy_dtg import DtgReconciler
         self._dtg = DtgReconciler(
             self.hass,
@@ -4195,7 +4201,19 @@ class EnergyCoordinator(BaseCoordinator):
     # Round-trip efficiency assumption for Enphase IQ batteries.
     # Used to discount nominal savings since not all kWh imported at off-peak
     # is recoverable at peak (charge/discharge losses).
-    _ARBITRAGE_RTE: float = 0.90
+    # EC strategy revision build 2 fix-up 1: ONE number everywhere — the
+    # per-home "Battery Efficiency" Number via the strategy accessor (was a
+    # fixed 0.90 here). Savings rows store their computed $ and the RTE used
+    # at write time (`_maybe_log_arbitrage_savings` / `_apply_arbitrage_tick`
+    # → database rows), so past rows are not re-valued.
+    @property
+    def _ARBITRAGE_RTE(self) -> float:
+        battery = getattr(self, "_battery", None)
+        try:
+            return float(battery.round_trip_efficiency)
+        except Exception:  # noqa: BLE001 — no strategy (tests/boot) → default
+            from .energy_const import ARBITRAGE_RTE
+            return float(ARBITRAGE_RTE)
 
     def _get_battery_capacity_kwh(self) -> float:
         """Best-effort battery capacity in kWh.
@@ -4665,6 +4683,7 @@ class EnergyCoordinator(BaseCoordinator):
         unsplit_kwh = tick.get("charge_kwh_unsplit", 0.0)
         discharge_kwh = tick.get("discharge_kwh", 0.0)
         served_kwh = tick.get("battery_served_kwh", 0.0)
+        exported_kwh = tick.get("battery_exported_kwh", 0.0)
 
         if grid_kwh > 0:
             inv.add(grid_kwh, float(self._tou.get_effective_import_rate(now)))
@@ -4674,6 +4693,30 @@ class EnergyCoordinator(BaseCoordinator):
             inv.add(unsplit_kwh, offpeak)
 
         row: dict[str, Any] | None = None
+        export_row: dict[str, Any] | None = None
+        # EC build 2 (§11b): battery-to-grid kWh (R3b DTG) earn the EXPORT
+        # rate of the moment against the same inventory basis / RTE, booked
+        # as their own discharge row (basis_source "<source>:export").
+        if above_bottom_rate(self._tou, season, period) and exported_kwh > 0:
+            if ARBITRAGE_COST_BASIS_MODE == "inventory":
+                x_basis = inv.avg_basis(ARBITRAGE_INVENTORY_MIN_KWH)
+                x_source = "inventory"
+                if x_basis is None:
+                    x_basis, x_source = offpeak, "empty_fallback"
+            else:
+                x_basis, x_source = offpeak, "offpeak_effective"
+            x_rate = float(self._tou.get_export_rate(now))
+            x_sav = discharge_savings_usd(
+                exported_kwh, x_rate, x_basis, self._ARBITRAGE_RTE,
+            )
+            if x_sav != 0:
+                export_row = {
+                    "kwh_discharged": exported_kwh,
+                    "off_peak_rate": x_basis,
+                    "displaced_rate": x_rate,
+                    "savings": x_sav,
+                    "basis_source": f"{x_source}:export",
+                }
         # EC leftovers D4: displaced = the passed period above the bottom rate.
         if above_bottom_rate(self._tou, season, period) and served_kwh > 0:
             if ARBITRAGE_COST_BASIS_MODE == "inventory":
@@ -4711,26 +4754,28 @@ class EnergyCoordinator(BaseCoordinator):
             ):
                 await self._save_arbitrage_inventory()
 
-        if row is None:
+        rows = [r for r in (row, export_row) if r is not None]
+        if not rows:
             return
         database = self.hass.data.get(_DOMAIN, {}).get("database")
         if database is None:
             return
         from homeassistant.util import dt as _dtu
-        await database.save_arbitrage_cycle(
-            timestamp=_dtu.as_utc(now).isoformat(),
-            soc_before=None,
-            soc_after=None,
-            kwh_charged=0.0,
-            off_peak_rate=row["off_peak_rate"],
-            displaced_rate=row["displaced_rate"],
-            round_trip_efficiency=self._ARBITRAGE_RTE,
-            savings=row["savings"],
-            season=season,
-            accrual="discharge",
-            kwh_discharged=row["kwh_discharged"],
-            basis_source=row["basis_source"],
-        )
+        for r in rows:
+            await database.save_arbitrage_cycle(
+                timestamp=_dtu.as_utc(now).isoformat(),
+                soc_before=None,
+                soc_after=None,
+                kwh_charged=0.0,
+                off_peak_rate=r["off_peak_rate"],
+                displaced_rate=r["displaced_rate"],
+                round_trip_efficiency=self._ARBITRAGE_RTE,
+                savings=r["savings"],
+                season=season,
+                accrual="discharge",
+                kwh_discharged=r["kwh_discharged"],
+                basis_source=r["basis_source"],
+            )
 
     @property
     def peak_avoidance_status(self) -> dict[str, Any]:
@@ -12736,6 +12781,38 @@ class EnergyCoordinator(BaseCoordinator):
     def peak_export_enabled(self, value: bool) -> None:
         self._battery._peak_export_enabled = bool(value)
 
+    @staticmethod
+    def _clamp_opt(value, default, lo, hi, cast=float):
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            v = float(default)
+        if v != v:  # NaN
+            v = float(default)
+        return cast(max(float(lo), min(float(hi), v)))
+
+    def set_peak_export_floor(self, value) -> None:
+        """R3b export floor (options, Advanced); junk/None → default 20."""
+        from .energy_const import (
+            MAX_ENERGY_PEAK_EXPORT_FLOOR, MIN_ENERGY_PEAK_EXPORT_FLOOR,
+            PEAK_EXPORT_FLOOR_PCT,
+        )
+        self._battery._peak_export_floor = self._clamp_opt(
+            value, PEAK_EXPORT_FLOOR_PCT, MIN_ENERGY_PEAK_EXPORT_FLOOR,
+            MAX_ENERGY_PEAK_EXPORT_FLOOR, int,
+        )
+
+    def set_export_need_margin(self, value) -> None:
+        """R3b peak-guard margin (options, Advanced); junk/None → 1.35."""
+        from .energy_const import (
+            MAX_ENERGY_EXPORT_NEED_MARGIN, MIN_ENERGY_EXPORT_NEED_MARGIN,
+            PEAK_EXPORT_NEED_MARGIN,
+        )
+        self._battery._export_need_margin = self._clamp_opt(
+            value, PEAK_EXPORT_NEED_MARGIN, MIN_ENERGY_EXPORT_NEED_MARGIN,
+            MAX_ENERGY_EXPORT_NEED_MARGIN,
+        )
+
     def set_battery_rte(self, value) -> None:
         """Battery round-trip efficiency (rung 3 Number), clamped to
         [MIN, MAX]; junk/None/NaN → ARBITRAGE_RTE (the fallback default)."""
@@ -12781,6 +12858,42 @@ class EnergyCoordinator(BaseCoordinator):
             )
         battery._dtg_configured = dtg.configured  # noqa: SLF001
         battery._dtg_leg_healthy = dtg.healthy(now.date())  # noqa: SLF001
+        self._export_load_shed_tripwire(now, capture)
+
+    def _export_load_shed_tripwire(self, now, capture) -> None:
+        """Plan F4 trip-wire: a load-shed ACTIVATION (rising edge) on a day
+        the DTG export ran is counted; one low NM per ISO week with > 0
+        (then raise the export floor, rung-1 PEAK_EXPORT_FLOOR_PCT). RAM-only:
+        a restart restarts the week's count. Inert while export never runs
+        (Summer Peak Export OFF / outside summer). Never raises."""
+        try:
+            st = self.__dict__.setdefault("_export_shed", {
+                "export_days": set(), "events": [], "prev_active": False,
+                "notified_weeks": set(),
+            })
+            today = now.date()
+            if capture and capture[0]:
+                st["export_days"].add(today)
+            active = bool(self.load_shedding_active)
+            if active and not st["prev_active"] and today in st["export_days"]:
+                st["events"].append(today)
+            st["prev_active"] = active
+            week = today.isocalendar()[:2]
+            st["events"] = [d for d in st["events"] if (today - d).days < 7]
+            st["export_days"] = {d for d in st["export_days"] if (today - d).days < 7}
+            if st["events"] and week not in st["notified_weeks"]:
+                st["notified_weeks"].add(week)
+                self.hass.async_create_task(self._send_nm_alert(
+                    title="Load shedding on battery export days",
+                    message=(
+                        f"Load shedding started {len(st['events'])} time(s) "
+                        "this week on days the battery exported at peak. "
+                        "Consider a higher export floor."
+                    ),
+                    severity="low",
+                ))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("export load-shed trip-wire failed", exc_info=True)
 
     async def _refresh_peak_export_forecast(self, now) -> None:
         """R3b peak-guard producer: per-hour mean true net load of today's

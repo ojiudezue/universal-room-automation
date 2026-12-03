@@ -2110,22 +2110,16 @@ VERY_POOR_DRAIN_UNIQUE_ID = f"{DOMAIN}_energy_offpeak_drain_very_poor"
 
 def migrate_retire_very_poor_drain(hass, entry) -> None:
     """REV 4 B migration (idempotent, sync): remove the retired very_poor
-    drain Number from the entity registry and drop its options key, so
-    nothing lingers (entry.options is that Number's persistence). Never
-    raises."""
+    drain Number from the entity registry. Its options key (the Number's
+    persistence) is dropped in the CM setup before the update listener
+    registers (`__init__._drop_retired_cm_option_keys`), so that write
+    cannot trigger a CM reload. Never raises."""
     try:
         from homeassistant.helpers import entity_registry as er
-        from .domain_coordinators.energy_const import (
-            CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
-        )
         reg = er.async_get(hass)
         eid = reg.async_get_entity_id("number", DOMAIN, VERY_POOR_DRAIN_UNIQUE_ID)
         if eid is not None:
             reg.async_remove(eid)
-        if CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR in (entry.options or {}):
-            opts = dict(entry.options)
-            opts.pop(CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR, None)
-            hass.config_entries.async_update_entry(entry, options=opts)
     except Exception:  # noqa: BLE001
         _LOGGER.warning("very_poor drain retirement migration failed", exc_info=True)
 
