@@ -227,3 +227,59 @@ cost plus wear switches export off altogether. That is one line, and it covers t
 money at 75 %); the economic stop only fine-tunes it. Recommendation unchanged: ship REV 5 (fixed daily, 1.6), card the
 export-rate read, and park the economic stop with its revival trigger (verified wear < 1 c/kWh and a v_keep measured
 from data).
+
+---
+
+## REV 6b — margin decision table (operator rubric, 2026-12-02)
+
+This is the same full-summer replay (108 days, Jun-Sep 2026), REV 5 fixed daily stop at `874467657`, Export floor 20,
+reserve 10. Economic rows are for reference only (recomputed P*; wear term 0 or 2 c).
+
+Column definitions:
+- **$ saved** is relative to today's strategy at a 100 % credit.
+- **@75 %** is the same with the export credit at 75 % of the import energy rate.
+- **@1c wear** is $ saved − 1 c × export kWh.
+- **Throughput** is battery discharge kWh (AC side) over the summer.
+- **Evening cover** is the mean hours the 20:00 SOC could carry the replayed house net load from 20:00 before reaching
+  10 %.
+
+| Strategy | $ saved | $ @75 % | $ @1c wear | Export kWh | Throughput kWh | Peak import kWh | Worst day kWh | SOC 20:00 mean / median / p10 / min | Days ≤ 12 % at 20:00 | Evening cover h |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Today (no export) | 0 | 0 | 0 | 0 | 3396 | 0 | 0 | 69.3 / 71.9 / 47.0 / 13.9 | 0 | 2.57 |
+| Fixed 1.4 | 99.30 | 10.11 | 73.09 | 2621 | 3588 | 58.7 | 5.5 | 20.6 / 19.1 / 10.0 / 10.0 | 31 | 0.55 |
+| **Fixed 1.6** | **92.94** | **12.00** | **68.78** | 2416 | 3585 | 29.6 | 3.6 | 24.9 / 24.7 / 10.0 / 10.0 | 21 | 0.73 |
+| Fixed 1.8 | 83.86 | 11.85 | 61.90 | 2196 | 3576 | 15.7 | 2.2 | 29.9 / 30.0 / 11.1 / 10.0 | 11 | 0.95 |
+| Fixed 2.0 | 73.66 | 10.14 | 53.84 | 1982 | 3565 | 5.3 | 1.3 | 34.9 / 34.2 / 13.2 / 10.0 | 7 | 1.16 |
+| Fixed 2.2 | 61.94 | 6.67 | 44.38 | 1756 | 3542 | 0.7 | 0.4 | 39.8 / 39.6 / 18.9 / 10.0 | 4 | 1.37 |
+| Econ, wear 0 (ref) | 103.94 | 9.67 | 73.64 | 3030 | 3582 | 195.9 | 9.0 | 13.9 / 10.0 / 10.0 / 10.0 | 64 | 0.24 |
+| Econ, wear 2 c (ref) | 102.60 | 13.35 | 73.95 | 2865 | 3582 | 132.2 | 8.4 | 16.4 / 11.9 / 10.0 / 10.0 | 55 | 0.36 |
+
+All fixed margins switch DTG on once a day (1.0/day). The as-built per-tick rule was 1.45/day.
+
+**Throughput barely moves (+5-6 % over today) even though 1.8-2.6 MWh is exported.** Energy exported at peak is
+energy the battery would otherwise have discharged into the evening house load anyway. So "1 c per exported kWh" is a
+heavy over-charge of real wear: the extra cycling is about 150-190 kWh per summer. The @1c column is therefore a
+deliberately pessimistic bound.
+
+**Reading the rubric.** Each step of 0.2 in margin costs about $6-12 of summer savings and buys about +5 points of mean
+20:00 SOC and about +0.2 h of evening cover. 1.6-1.8 is the flat top of the 75 %-credit column (the rate-change hedge). An
+evening margin "on average" of about 25-30 % SOC (0.7-1.0 h of cover) means 1.6 or 1.8. If you want every typical
+evening to keep roughly an hour of cover (p10 > 10 %), the answer is 1.8 or above. The economic rule buys about $10 at the
+cost of almost all evening margin (median at reserve).
+
+**Does the replay price the whole day? YES.** The cost line runs on every 15-min tick of every period
+(`quality/tests/test_ec_strategy_revision_b2_replay.py:162` `while t < end:` →
+`:244` `cost += imp * (rate + _DELIVERY) - exp * rate`). That covers the 20:00-21:00 mid-peak, overnight off-peak
+imports after the battery hits reserve, and any grid charging (`:214-216`, `imp = gc + max(net, 0.0)`). The end of the
+run's remaining energy is credited at off-peak + delivery (`:248`). So the evening and overnight cost of a lower 20:00
+SOC is inside every $ figure above.
+
+**Shoulder (Mar-May, Oct-Nov) and winter (Dec-Feb): export is never active, and off is correct.**
+- In code: `_summer_peak_hours_left_today` (`energy_battery.py:5817-5835`) only returns hours whose season is
+  `summer` and whose period is `peak`. Shoulder and winter have no `peak` period (`energy_const.py:36-66`: off_peak and
+  mid_peak only), so the plan predicate is never true. `test_winter_and_shoulder_export_inert` (replay `:276`) asserts
+  0 kWh exported.
+- Economics: a mid-peak export earns 8.64 c. Replacing that kWh costs off-peak 4.35 c + delivery/TCOS 4.32 c = 8.67 c,
+  and ÷ RTE 0.85 = 10.20 c if grid-refilled. That is a loss of 0.03 c/kWh at perfect efficiency and 1.56 c/kWh at real
+  RTE, before wear. Solar-sourced energy is no better: kept, it avoids an 8.67 c evening/overnight import, which is
+  still above the 8.64 c credit. Exporting outside summer peak loses money on every kWh, so off is correct.
