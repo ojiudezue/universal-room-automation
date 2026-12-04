@@ -111,3 +111,19 @@ weekday switches). Unset = R3b inert.
 RTE measurer replay: no offline fixture of the live counters is committed; the method is pinned on a hand-derived
 synthetic fixture (`test_measure_rte_hand_derived`, 0.811). The live value is a live-validation criterion above
 (audit expectation 0.84-0.87 ex-standby).
+
+## Validated 2026-12-03 (restart 14:45 CST, HA 2026.11.3)
+
+Install: Marketplace refresh + install `v5.108.46` (installed_version read back), config check valid (pre-existing
+`fan` warnings only), restart at 14:44 with the house away.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Winter: R3b inert, no DTG writes | PASS | strategy attrs `peak_export_planned`=False, `peak_export_reason`=`disabled`, `dtg_desired`=False; `switch.battery_wall_iq_battery_hacs_discharge_to_grid_schedule` off |
+| New entities | PASS | `switch.ura_energy_coordinator_summer_peak_export` off; `number.ura_energy_coordinator_battery_efficiency` 0.85; `switch.ura_energy_coordinator_size_overnight_grid_fill` named "Smart Battery Fill", on; margin Number "Fill Safety Margin" 1.4 |
+| Battery Efficiency Measured | PASS | `sensor.ura_energy_coordinator_battery_efficiency_measured` 0.855, status ok, measured_days 29.9 (audit expectation 0.84-0.87) |
+| Attribute cull | PASS | `effective_peak_buffer_target`, `prepeak_preserve_enabled`, `battery_rte_*` absent; `drain_targets` has no `very_poor` |
+| very_poor Number migration | PASS | no `number.*offpeak_drain_very_poor` in the entity registry |
+| R1/R2 switch merge migration | **FAIL** | `switch.ura_energy_coordinator_keep_charge_for_planned_refill` still in the registry (unavailable). Root cause: HA 2026.11 removed `RestoreStateData.last_states`; the migration raised AttributeError (caught) before `async_remove`. Test venv is HA 2026.2, so tests passed. Live outcome otherwise correct (R1 was ON, merged switch ON). Same root breaks the HVAC zone-kWh seed (`__init__.py` ~7339) and the v5.7.1 migration (~1825). Card RESTORE-STATE-HA2026-11-COMPAT-1, hotfix v5.108.47 |
+| Margin 1.4 morning (pre-deploy, live knob) | PASS | 12-03: need floor 44, SOC 43 at 05:00, ~20 at 09:00, 05-09 grid import 0.32 kWh |
+| B0 live DTG test | PENDING | 13:00 run aborted at preflight (SOC 38 < 70 guard, never armed). Rerun with SOC >= 35, limit = SOC - 4, 25-min cap, original schedule restored after: scheduled 12-04 17:05 on host (`/home/okosisi/b0_dtg_test_v2.py`). Summer Peak Export stays OFF until it passes |
