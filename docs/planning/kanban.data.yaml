@@ -27860,6 +27860,7 @@ cards:
     for the egress-identity producer to consume
   thread: identity
   status: parked
+  INSTANCE_2026_12_03_keystone: "Homelab session (operator-relayed): Keystone (seeARMS/keystone v0.1.5, CT 103, 192.168.15.20) now emulates a UniFi AI Key + AI Port on the NVR (Protect 7.4.114). Protect gets face matching (against its named groups: Oji 93, Jaya 10, Ezinne 3, Ade, Shola) + plates + AI descriptions on legacy-enhanced cameras, and person/vehicle/animal/package/face smart detections from 4 ONVIF cams via AI Port (Patio Reolink RLC-1224A, Reolink TrackMix, Amcrest pool overhead, Sonoff window). Asks: (1) how URA uses Protect+Frigate face agreement as a confidence signal for presence/census/occupancy; (2) inventory of Protect entities/events/fields URA consumes today and what is newly possible. Possible revival trigger for this card (Protect face now on most cameras). Next: measure first (which new Protect entities exist after an integration reload, face-event rate per camera over a few days) before any plan; deconfliction must go through the one F2 function (CLAUDE.md identity model). Not started: EC arc in flight."
   parked_2026_08_29: 'PARKED (operator marginal-benefit call 2026-08-29). Frigate 0.17 recognizes ALL
     4 residents on ALL 23 cameras in near-real-time; Protect covers only 2 cameras with ~60-80s async
     latency — so a full Protect add-on buys only a DISCOUNTED same-camera corroboration leg (0.75 tier)
