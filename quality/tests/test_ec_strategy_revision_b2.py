@@ -1271,7 +1271,9 @@ def test_shortfall_covers_evening_window():
 class _RestoreData2026_11:
     """HA 2026.11 RestoreStateData shape (RESTORE-STATE-HA2026-11-COMPAT-1):
     NO `last_states`; `last_states_by_entity_id`,
-    `last_states_by_entity_registry_id` and `async_get_stored_state`."""
+    `last_states_by_entity_registry_id` and `async_get_stored_state`.
+    `reg_ids` is the SAME live dict the fake entity registry mutates on
+    `async_remove`, so resolution order vs removal is observable."""
 
     def __init__(self, by_reg_id, reg_ids):
         self.last_states_by_entity_id = {}
@@ -1297,9 +1299,19 @@ def _merge_env(monkeypatch, old_state, new_state="on", old_exists=True,
         ids = {}
     if old_exists:
         ids[sw.R1_PRESERVE_SWITCH_UNIQUE_ID] = "switch.ura_keep_charge"
+    # entity_id -> registry id for every REGISTERED entity. `async_remove`
+    # drops the entry, so (like real HA 2026.11) a stored-state lookup after
+    # removal cannot resolve the registry id and falls back to
+    # `last_states_by_entity_id`, which here does not hold R1's state.
+    reg_ids = {eid: f"rid-{eid}" for eid in ids.values()}
+
+    def _async_remove(entity_id):
+        removed.append(entity_id)
+        reg_ids.pop(entity_id, None)
+
     reg = SimpleNamespace(
         async_get_entity_id=lambda d, p, uid: ids.get(uid),
-        async_remove=removed.append,
+        async_remove=_async_remove,
     )
     last = {}
     if old_state is not None:
@@ -1311,9 +1323,8 @@ def _merge_env(monkeypatch, old_state, new_state="on", old_exists=True,
     if shape == "legacy":
         data = SimpleNamespace(last_states=last)
     else:
-        reg_ids = {eid: f"rid-{eid}" for eid in last}
         data = _RestoreData2026_11(
-            {reg_ids[e]: st for e, st in last.items()}, reg_ids)
+            {f"rid-{e}": st for e, st in last.items()}, reg_ids)
         assert not hasattr(data, "last_states")
     if hass is None:
         hass = SimpleNamespace(data={})

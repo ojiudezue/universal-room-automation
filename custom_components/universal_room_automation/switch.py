@@ -1,6 +1,6 @@
 """Switch platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.47
+# Universal Room Automation vv5.108.48
 # Build: 2026-01-02
 # File: switch.py
 #
@@ -1732,6 +1732,8 @@ ECBufferNeedSwitch = _ec_switch_factory(
 )
 R1_PRESERVE_SWITCH_UNIQUE_ID = f"{DOMAIN}_energy_prepeak_preserve"
 R2_MERGED_SWITCH_UNIQUE_ID = f"{DOMAIN}_energy_buffer_need"
+# Popped by the merged switch's async_added_to_hass; discharged on CM unload
+# (__init__.async_unload_entry) so it never outlives the setup that set it.
 R1R2_MERGE_FORCE_OFF_KEY = "_r1r2_merge_force_off"
 
 
@@ -1753,6 +1755,11 @@ def migrate_r1_r2_switch_merge(hass) -> None:
         if old is None:
             return
         old_st = get_stored_state(rs.async_get(hass), old)
+        if old_st is None:
+            _LOGGER.info(
+                "R1/R2 switch merge: no saved state for '%s' (expired or never "
+                "saved), so no either-off carry was applied", old,
+            )
         r1_off = (
             old_st is not None
             and getattr(old_st.state, "state", None) == "off"
