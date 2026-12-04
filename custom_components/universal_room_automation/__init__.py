@@ -6084,6 +6084,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         snapshots = hass.data.get(DOMAIN, {}).get("cm_last_applied_options")
         if snapshots is not None:
             snapshots.pop(entry.entry_id, None)
+        # RESTORE-STATE-HA2026-11-COMPAT-1 (Review A/B LOW-2): discharge the
+        # R1+R2 merge force-off flag. It is normally popped by the merged
+        # switch's async_added_to_hass; if that switch never added this run,
+        # the flag must not survive into a later reload and force OFF a
+        # switch the operator turned ON.
+        try:
+            from .switch import R1R2_MERGE_FORCE_OFF_KEY  # noqa: PLC0415
+            domain_data = hass.data.get(DOMAIN)
+            if domain_data is not None:
+                domain_data.pop(R1R2_MERGE_FORCE_OFF_KEY, None)
+        except Exception:  # noqa: BLE001 — defensive
+            _LOGGER.debug("R1/R2 merge flag discharge at CM unload raised", exc_info=True)
         # v5.94.1 B3 (2026-09-03): tear down D-NEST sweep resources
         # BEFORE platform unload so the async_at_started unsub / any
         # pending async_call_later retry can't fire against a
