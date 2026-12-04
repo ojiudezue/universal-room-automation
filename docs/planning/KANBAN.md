@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-04T02:01:36-06:00_ - _Data commit: `826b8df0e403`_ - _last_reconciled: 2026-12-04_
+_Generated: 2026-12-04T06:13:18-06:00_ - _Data commit: `5cf2e2a77ee6`_ - _last_reconciled: 2026-12-04_
 
 
 ## Columns
@@ -13,13 +13,13 @@ _Generated: 2026-12-04T02:01:36-06:00_ - _Data commit: `826b8df0e403`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 25 |
-| 🔨 In progress | 4 |
+| 🔨 In progress | 3 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 40 |
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 6 |
 | 🅿️ Parked | 155 |
-| ✅ Done | 521 |
+| ✅ Done | 522 |
 
 ## 📥 Inbox (1)
 _raw capture_
@@ -657,7 +657,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (4)
+## 🔨 In progress (3)
 _being built_
 
 ### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
@@ -700,18 +700,7 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `RESTORE-STATE-HA2026-11-COMPAT-1` - HA 2026.11 renamed RestoreStateData.last_states, silently breaking three URA restore reads (EC R1/R2 switch merge, HVAC per-zone AC kWh seed, v5.7.1 legacy migration) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **platform** - status: **in_progress**
-_created 2026-12-03 20:30 · updated 2026-12-04 02:20_
-- **Origin:** 2026-12-03 - v5.108.46 live validation: switch.ura_energy_coordinator_keep_charge_for_planned_refill still in the entity registry (unavailable) after the R1/R2 merge migration.
-- **Next:** Attended: commit the evening M1 test in worktree agent-a832f9830c89d9efc, then `git merge fix/restore-state-ha2026-11-lows` there. Same test file, different hunks; it is not a fast-forward once M1 is committed. Then run the suite name-di...
-- **Parsimony:** [BUILD] Restore reads use an attribute HA removed in 2026.11.
-- **Forensic keys (3):**
-  - `tier`: 2
-  - `evidence_2026_12_03`: Live HA 2026.11.3 restore_state.py: RestoreStateData has last_states_by_entity_id / last_states_by_entity_registry_id and async_get_stored_state(entity_id); no last_states. Test venv is HA 2026.2.3 (still has last_states), so tests passe...
-  - `overnight_2026_12_04`: Verify-before-work: STILL-REAL (live HA 2026.11.3; stale keep_charge registry entry still present). Review V1 (is async_get_stored_state a coroutine?) RESOLVED: HA 2026.11.3 restore_state.py:226-247 is a sync @callback that resolves the ...
-
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#4 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#3 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -3971,8 +3960,19 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (521)
+## ✅ Done (522)
 _closed, evidence in refs_
+
+### `RESTORE-STATE-HA2026-11-COMPAT-1` - HA 2026.11 renamed RestoreStateData.last_states, silently breaking three URA restore reads (EC R1/R2 switch merge, HVAC per-zone AC kWh seed, v5.7.1 legacy migration) — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **platform** - status: **done**
+_created 2026-12-03 20:30 · updated 2026-12-04 02:20_
+- **Origin:** 2026-12-03 - v5.108.46 live validation: switch.ura_energy_coordinator_keep_charge_for_planned_refill still in the entity registry (unavailable) after the R1/R2 merge migration.
+- **Next:** Attended: commit the evening M1 test in worktree agent-a832f9830c89d9efc, then `git merge fix/restore-state-ha2026-11-lows` there. Same test file, different hunks; it is not a fast-forward once M1 is committed. Then run the suite name-di...
+- **Parsimony:** [BUILD] Restore reads use an attribute HA removed in 2026.11.
+- **Forensic keys (3):**
+  - `tier`: 2
+  - `evidence_2026_12_03`: Live HA 2026.11.3 restore_state.py: RestoreStateData has last_states_by_entity_id / last_states_by_entity_registry_id and async_get_stored_state(entity_id); no last_states. Test venv is HA 2026.2.3 (still has last_states), so tests passe...
+  - `overnight_2026_12_04`: Verify-before-work: STILL-REAL (live HA 2026.11.3; stale keep_charge registry entry still present). Review V1 (is async_get_stored_state a coroutine?) RESOLVED: HA 2026.11.3 restore_state.py:226-247 is a sync @callback that resolves the ...
 
 ### `EGRESS-DIRECTION-AWARE-IDENTITY-1` - Egress drops the name of anyone the tracker shows away, in both directions; entries by away people are exactly arrivals — _WSJF 3.0 · v8 tc5 u2 /e5_
 thread: **identity** - status: **done**

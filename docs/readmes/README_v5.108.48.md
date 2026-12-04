@@ -15,10 +15,13 @@ B lifecycle) returned SHIP with no CRITICAL, HIGH or MEDIUM findings. The fixes 
 
 Cycle files: 313 passed.
 
-## Live validation (prospective)
+## Validated 2026-12-04 (restart 06:15 CST, house state guest)
 
-| Check | Expect |
-|---|---|
-| Boot | no URA ERROR or Traceback; no `Zone-kWh seed UNRESOLVED` |
-| Merged switch | `switch.ura_energy_coordinator_size_overnight_grid_fill` stays `on` |
-| Behaviour | in this house the migration has already run (R1 removed), so nothing else should change |
+| Check | Result | Evidence |
+|---|---|---|
+| Boot clean | PASS | Container log since 12:15:28Z has no URA ERROR or Traceback, no `Zone-kWh seed UNRESOLVED` and no `merge migration failed` |
+| Merged switch | PASS | `switch.ura_energy_coordinator_size_overnight_grid_fill` is `on` |
+| Summer Peak Export | PASS | `switch.ura_energy_coordinator_summer_peak_export` is `off` (unchanged) |
+
+Proven in-suite only: the flag discharge and the expired-state log. In this house R1 is already removed, so the
+migration returns early and neither path runs.
