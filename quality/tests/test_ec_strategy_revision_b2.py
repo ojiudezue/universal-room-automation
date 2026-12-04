@@ -1408,6 +1408,36 @@ async def test_merged_switch_bug52_skip_kept_without_flag(monkeypatch, own):
 
 
 @pytest.mark.asyncio
+async def test_merged_switch_force_off_deferred_until_ec_ready(monkeypatch):
+    """Review B M1: R1 saved OFF, merged switch saved ON, EC not up at add
+    time -> the OFF is deferred; `_handle_ec_ready` lands it once, and a
+    second ready signal or a retry-timer fire neither re-applies nor
+    re-notifies."""
+    from custom_components.universal_room_automation import switch as sw
+    from custom_components.universal_room_automation.const import DOMAIN
+    hass, removed = _merge_env(monkeypatch, "off", "on")
+    assert removed == ["switch.ura_keep_charge"]
+    ent, energy = _merged_switch(monkeypatch, hass, "on")
+    timers = []
+    monkeypatch.setattr(sw, "async_call_later",
+                        lambda h, d, cb: timers.append(cb) or (lambda: None))
+    manager = hass.data[DOMAIN].pop("coordinator_manager")  # EC not up yet
+    await ent.async_added_to_hass()
+    assert energy.buffer_need_enabled is True     # nothing applied yet
+    assert energy.notified == []
+    assert len(timers) == 1                       # retry chain armed
+    hass.data[DOMAIN]["coordinator_manager"] = manager
+    ent._handle_ec_ready()
+    assert energy.buffer_need_enabled is False
+    assert energy.notified == [1]
+    energy.buffer_need_enabled = True             # detect any re-apply
+    ent._handle_ec_ready()
+    timers[0]()
+    assert energy.buffer_need_enabled is True
+    assert energy.notified == [1]
+
+
+@pytest.mark.asyncio
 async def test_merged_switch_flag_wins_over_poisoned_own_state(monkeypatch):
     from custom_components.universal_room_automation import switch as sw
     from custom_components.universal_room_automation.const import DOMAIN
