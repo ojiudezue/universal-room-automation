@@ -965,7 +965,11 @@ class TestD5Migration:
             "HomeAssistant": MagicMock,
             "ConfigEntry": MagicMock,
             "DOMAIN": _DOMAIN,
+            # RESTORE-STATE-HA2026-11-COMPAT-1: the helper imports
+            # `.restore_compat` at call time.
+            "__package__": "custom_components.universal_room_automation",
         }
+        import custom_components.universal_room_automation.restore_compat  # noqa: F401
         exec(compile(body, "<migration>", "exec"), ns)
         return ns["_migrate_solar_banking_to_energy_precool"]
 
@@ -975,7 +979,8 @@ class TestD5Migration:
         e.entry_id = "test-entry"
         return e
 
-    def _make_hass(self, monkeypatch, *, restore_state=None, legacy_entity_id=None):
+    def _make_hass(self, monkeypatch, *, restore_state=None, legacy_entity_id=None,
+                   ha_2026_11=False):
         """Build a hass mock.
 
         ``restore_state`` is one of {None, "on", "off"} — the persisted
@@ -1038,6 +1043,16 @@ class TestD5Migration:
                     stored.state = inner
                     self.last_states[legacy_entity_id] = stored
 
+        class _RestoreData2026_11:
+            """HA 2026.11 shape: no `last_states` attribute at all."""
+
+            def __init__(self):
+                self.last_states_by_entity_id = dict(_RestoreData().last_states)
+                self.last_states_by_entity_registry_id = {}
+
+            def async_get_stored_state(self, entity_id):
+                return self.last_states_by_entity_id.get(entity_id)
+
         # B-RE-1 fix-up test authority: the real HA API exposes a SYNC
         # module-level `async_get` (@callback) — NOT a classmethod and NOT
         # a coroutine. The prior mock used `async def async_get` which
@@ -1047,7 +1062,9 @@ class TestD5Migration:
         # module-level sync `async_get`, plus a class with NO `async_get`
         # — so any future regression that does `RestoreStateData.async_get`
         # or `await async_get(...)` fails loudly here.
-        _restore_singleton = _RestoreData()
+        _restore_singleton = (
+            _RestoreData2026_11() if ha_2026_11 else _RestoreData()
+        )
 
         def _async_get_restore(hass):  # sync, mirrors real @callback
             return _restore_singleton
@@ -1174,6 +1191,20 @@ class TestD5Migration:
             "energy_precool=True after the v5.7.1 unification)."
         )
         assert opts["energy_precool_migration_done"] is True
+
+    def test_restore_entity_off_read_on_ha_2026_11_shape(self, monkeypatch):
+        """RESTORE-STATE-HA2026-11-COMPAT-1: HA 2026.11 has no
+        `RestoreStateData.last_states`; the OFF must still be read."""
+        migrate = self._load_init_helper()
+        hass = self._make_hass(
+            monkeypatch,
+            restore_state="off",
+            legacy_entity_id="switch.ura_solar_banking",
+            ha_2026_11=True,
+        )
+        entry = self._make_entry({"hvac_solar_bank_enabled": True})
+        _run_coro(migrate(hass, entry))
+        assert hass._captured["options"]["energy_precool_enabled"] is False
 
     def test_restore_entity_on_honors_options_true(self, monkeypatch):
         """RestoreEntity ON (or matching options): options value flows

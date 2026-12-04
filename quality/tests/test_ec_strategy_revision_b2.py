@@ -1268,8 +1268,25 @@ def test_shortfall_covers_evening_window():
 # ===========================================================================
 
 
+class _RestoreData2026_11:
+    """HA 2026.11 RestoreStateData shape (RESTORE-STATE-HA2026-11-COMPAT-1):
+    NO `last_states`; `last_states_by_entity_id`,
+    `last_states_by_entity_registry_id` and `async_get_stored_state`."""
+
+    def __init__(self, by_reg_id, reg_ids):
+        self.last_states_by_entity_id = {}
+        self.last_states_by_entity_registry_id = by_reg_id
+        self._reg_ids = reg_ids
+
+    def async_get_stored_state(self, entity_id):
+        rid = self._reg_ids.get(entity_id)
+        if rid is not None:
+            return self.last_states_by_entity_registry_id.get(rid)
+        return self.last_states_by_entity_id.get(entity_id)
+
+
 def _merge_env(monkeypatch, old_state, new_state="on", old_exists=True,
-               new_exists=True, hass=None):
+               new_exists=True, hass=None, shape="ha_2026_11"):
     from homeassistant.core import State
     from homeassistant.helpers import entity_registry as er
     from homeassistant.helpers import restore_state as rs
@@ -1291,30 +1308,114 @@ def _merge_env(monkeypatch, old_state, new_state="on", old_exists=True,
     last["switch.ura_smart_battery_fill"] = rs.StoredState(
         State("switch.ura_smart_battery_fill", new_state, {"friendly_name": "x"}),
         None, datetime(2026, 12, 1))
-    data = SimpleNamespace(last_states=last)
+    if shape == "legacy":
+        data = SimpleNamespace(last_states=last)
+    else:
+        reg_ids = {eid: f"rid-{eid}" for eid in last}
+        data = _RestoreData2026_11(
+            {reg_ids[e]: st for e, st in last.items()}, reg_ids)
+        assert not hasattr(data, "last_states")
+    if hass is None:
+        hass = SimpleNamespace(data={})
     monkeypatch.setattr(er, "async_get", lambda hass: reg)
     monkeypatch.setattr(rs, "async_get", lambda hass: data)
     sw.migrate_r1_r2_switch_merge(hass)
-    return last, removed
+    return hass, removed
 
 
+def _merged_switch(monkeypatch, hass, own_state):
+    """Drive the merged switch's real `async_added_to_hass` with its own
+    saved state `own_state` (None = no saved state). Returns the fake EC."""
+    from custom_components.universal_room_automation import switch as sw
+    from custom_components.universal_room_automation.const import DOMAIN
+    from homeassistant.core import State
+    notified = []
+    energy = SimpleNamespace(
+        buffer_need_enabled=True,
+        register_sub_switch_for_restore_accounting=lambda s: None,
+        notify_sub_switch_restore_complete=lambda: notified.append(1),
+        notified=notified,
+    )
+    hass.data.setdefault(DOMAIN, {})["coordinator_manager"] = SimpleNamespace(
+        coordinators={"energy": energy})
+    ent = sw.ECBufferNeedSwitch(hass, SimpleNamespace(data={}, options={}))
+    ent.hass = hass
+
+    async def _last():
+        return None if own_state is None else State(
+            "switch.ura_smart_battery_fill", own_state)
+
+    async def _noop(self):
+        return None
+    monkeypatch.setattr(ent, "async_get_last_state", _last)
+    monkeypatch.setattr(ent, "async_on_remove", lambda f: None)
+    monkeypatch.setattr(ent, "async_write_ha_state", lambda: None)
+    import homeassistant.helpers.dispatcher as disp
+    monkeypatch.setattr(disp, "async_dispatcher_connect", lambda *a, **k: (lambda: None))
+    monkeypatch.setattr(sw.RestoreEntity, "async_added_to_hass", _noop, raising=False)
+    return ent, energy
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("shape", ["ha_2026_11", "legacy"])
 @pytest.mark.parametrize("old,new,expect", [
-    ("off", "on", "off"),    # either off → off
-    ("on", "on", "on"),
-    ("on", "off", "off"),
-    ("off", "off", "off"),
+    ("off", "on", False),    # either off → off, even over the merged ON
+    ("on", "on", True),
+    ("on", "off", False),
+    ("off", "off", False),
 ])
-def test_switch_merge_migration_either_off_is_off(monkeypatch, old, new, expect):
-    last, removed = _merge_env(monkeypatch, old, new)
-    assert last["switch.ura_smart_battery_fill"].state.state == expect
-    assert "switch.ura_keep_charge" not in last      # saved state dropped
+async def test_switch_merge_migration_either_off_is_off(
+    monkeypatch, shape, old, new, expect,
+):
+    hass, removed = _merge_env(monkeypatch, old, new, shape=shape)
     assert removed == ["switch.ura_keep_charge"]     # registry entry removed
+    ent, energy = _merged_switch(monkeypatch, hass, new)
+    await ent.async_added_to_hass()
+    assert energy.buffer_need_enabled is expect
+    assert energy.notified == [1]                    # restore accounted once
+
+
+@pytest.mark.parametrize("shape", ["ha_2026_11", "legacy"])
+@pytest.mark.parametrize("old,flag", [("off", True), ("on", False)])
+def test_switch_merge_sets_force_off_flag_only_when_r1_off(
+    monkeypatch, shape, old, flag,
+):
+    from custom_components.universal_room_automation import switch as sw
+    from custom_components.universal_room_automation.const import DOMAIN
+    hass, removed = _merge_env(monkeypatch, old, "on", shape=shape)
+    assert hass.data.get(DOMAIN, {}).get(sw.R1R2_MERGE_FORCE_OFF_KEY, False) is flag
+    assert removed == ["switch.ura_keep_charge"]
 
 
 def test_switch_merge_migration_idempotent_when_already_gone(monkeypatch):
-    last, removed = _merge_env(monkeypatch, None, "on", old_exists=False)
+    from custom_components.universal_room_automation import switch as sw
+    from custom_components.universal_room_automation.const import DOMAIN
+    hass, removed = _merge_env(monkeypatch, None, "on", old_exists=False)
     assert removed == []
-    assert last["switch.ura_smart_battery_fill"].state.state == "on"
+    assert sw.R1R2_MERGE_FORCE_OFF_KEY not in hass.data.get(DOMAIN, {})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("own", ["unavailable", "unknown"])
+async def test_merged_switch_bug52_skip_kept_without_flag(monkeypatch, own):
+    """No R1-off flag + a poisoned own restore → the Bug Class #52 skip
+    keeps the seeded value (True) and still accounts the restore."""
+    hass = SimpleNamespace(data={})
+    ent, energy = _merged_switch(monkeypatch, hass, own)
+    await ent.async_added_to_hass()
+    assert energy.buffer_need_enabled is True
+    assert energy.notified == [1]
+
+
+@pytest.mark.asyncio
+async def test_merged_switch_flag_wins_over_poisoned_own_state(monkeypatch):
+    from custom_components.universal_room_automation import switch as sw
+    from custom_components.universal_room_automation.const import DOMAIN
+    hass = SimpleNamespace(data={DOMAIN: {sw.R1R2_MERGE_FORCE_OFF_KEY: True}})
+    ent, energy = _merged_switch(monkeypatch, hass, "unavailable")
+    await ent.async_added_to_hass()
+    assert energy.buffer_need_enabled is False
+    assert sw.R1R2_MERGE_FORCE_OFF_KEY not in hass.data[DOMAIN]  # popped
 
 
 def test_merged_switch_drives_both_flags():
@@ -2005,6 +2106,9 @@ async def test_switch_merge_merged_entry_missing_comes_up_off(
         return None
     monkeypatch.setattr(ent, "async_get_last_state", _none)
     monkeypatch.setattr(ent, "async_on_remove", lambda f: None)
+    # The forced OFF now lands through the normal restore path, which
+    # writes state (RESTORE-STATE-HA2026-11-COMPAT-1).
+    monkeypatch.setattr(ent, "async_write_ha_state", lambda: None)
     import homeassistant.helpers.dispatcher as disp
     monkeypatch.setattr(disp, "async_dispatcher_connect", lambda *a, **k: (lambda: None))
     monkeypatch.setattr(sw.RestoreEntity, "async_added_to_hass", _noop, raising=False)
