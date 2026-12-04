@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "380",
+  "author": "ojiudezue",
+  "session_id": "claude_20261204_112449_ship_v5_108_47",
+  "timestamp": "2026-12-04T11:24:49Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.47 shipped: Read RestoreEntity stored state on HA 2026.11",
+  "summary": "Read RestoreEntity stored state on HA 2026.11",
+  "why": "HA 2026.11 renamed the private RestoreStateData cache, and three URA reads silently got nothing: the v5.108.46 switch merge left the retired Keep Charge switch registered, and every HVAC zone fell back to the unsafe 0.8 kW AC threshold. One accessor that prefers async_get_stored_state and falls back to last_states fixes all three. The merge now carries OFF through its existing flag instead of rewriting HA's private store.",
+  "implications": "Shipped RESTORE-STATE-HA2026-11-COMPAT-1 at v5.108.47; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.47.md (Live criteria).",
+  "revisit_trigger": "Next HA minor upgrade: re-check every private-helper read against the live HA version, because the test venv lags (2026.2 vs 2026.11).",
+  "refs": {
+    "cards": [
+      "RESTORE-STATE-HA2026-11-COMPAT-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.47.md"
+    ],
+    "release_notes": "HA 2026.11 removed RestoreStateData.last_states. A version-tolerant accessor now restores the R1/R2 switch merge, the HVAC per-zone AC kWh seed and the v5.7.1 migration."
+  }
+}

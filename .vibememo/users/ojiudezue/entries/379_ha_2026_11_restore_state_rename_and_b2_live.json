@@ -1,0 +1,18 @@
+{
+  "format_version": "2.1",
+  "entry_id": "379",
+  "author": "ojiudezue",
+  "session_id": "claude_20261203_ec_arc_build2_deploy",
+  "timestamp": "2026-12-04T02:40:00Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.46 live: HA 2026.11 renamed RestoreStateData.last_states, so restore reads silently broke while the HA 2026.2 test venv stayed green; margin 1.4 confirmed; B0 moved to the 17:05 peak start",
+  "summary": "Build 2 deployed and validated live except one row: the R1/R2 switch merge left the retired switch in the registry. Root cause: HA 2026.11 replaced RestoreStateData.last_states with last_states_by_entity_id / last_states_by_entity_registry_id plus async_get_stored_state; the migration raised AttributeError inside its own try and never reached async_remove. The same rename silently empties the HVAC per-zone AC kWh seed (every zone falls back to 0.8 kW, the code's own 'unsafe direction') and breaks the v5.7.1 legacy migration. The suite could not see it because .venv-ha runs HA 2026.2.3. Separately, margin 1.4 held the 12-03 morning with ~10 points to spare and 0.32 kWh mid-peak import, and B0 aborted at its SOC-70 guard because need-sized winter fills keep afternoon SOC at 20-45.",
+  "why": "One version-tolerant accessor (async_get_stored_state, fall back to last_states) at all three sites rather than three local patches, because the failure mode is shared and silent (getattr defaults hide it). The switch merge carries OFF through the existing force-off flag instead of rewriting StoredState, because writing HA's private restore cache is exactly the API shape that just changed. B0 moved from 16:00 to 17:05: at 16:00 the pre-Build-2 evening fill was grid-charging to 90 with reserve 90, which would confound 'does the DTG limit or the reserve stop export'; 17:05 is after the reserve release and mirrors a summer arm at peak start. Lower thresholds (SOC>=35, limit=SOC-4, 25 min) because the winter strategy now deliberately keeps SOC low; the 70 guard could not pass until spring.",
+  "implications": "Any URA code that reads HA private helpers must be checked against the live HA version, not the test venv; the venv lag (2026.2 vs 2026.11) is itself a gap worth a trip-wire. Summer Peak Export stays OFF until B0 passes (operator: 'if everything passes, turn it on'). The arc's remaining pieces: v5.108.47 hotfix, B0 on 12-04 17:05, turn-on, ura-v8 dashboard, supersession audit, arc close.",
+  "revisit_trigger": "Next HA major/minor upgrade (re-check private-helper reads); B0 result on 12-04; any winter morning shortfall notice at margin 1.4.",
+  "refs": {
+    "cards": ["RESTORE-STATE-HA2026-11-COMPAT-1", "EC-WINTER-PREPEAK-DRAIN-WASTE-1", "EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1"],
+    "docs": ["docs/readmes/README_v5.108.46.md", "docs/reviews/code-review/v5.108.46_ec_strategy_b2_C.md"]
+  }
+}

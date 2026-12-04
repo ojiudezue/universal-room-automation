@@ -1,6 +1,6 @@
 """Universal Room Automation integration."""
 #
-# Universal Room Automation vv5.108.46
+# Universal Room Automation vv5.108.47
 # Build: 2026-01-05
 # File: __init__.py
 # FIX v3.3.2: Added ENTRY_TYPE_ZONE handling so zone OptionsFlow becomes accessible
@@ -1821,8 +1821,9 @@ async def _migrate_solar_banking_to_energy_precool(
                     legacy_entity_id = ent.entity_id
                     break
             if legacy_entity_id is not None:
+                from .restore_compat import get_stored_state
                 restore_data = async_get_restore_data(hass)
-                stored = restore_data.last_states.get(legacy_entity_id)
+                stored = get_stored_state(restore_data, legacy_entity_id)
                 state_str = None
                 if stored is not None:
                     inner = getattr(stored, "state", None)
@@ -7317,6 +7318,7 @@ async def _seed_hvac_zone_kwh_thresholds_from_restore(hass, hvac) -> None:
         )
         from homeassistant.helpers import entity_registry as er
         from .domain_coordinators.hvac_zones import iter_canonical_hvac_zones
+        from .restore_compat import get_stored_state
     except Exception:  # noqa: BLE001
         _LOGGER.warning(
             "Zone-kWh seed FAILED (import error): all AC zones will "
@@ -7336,7 +7338,6 @@ async def _seed_hvac_zone_kwh_thresholds_from_restore(hass, hvac) -> None:
             "UNSAFE direction (more nudges, more manual-preset risk)"
         )
         return
-    last_states = getattr(restore_data, "last_states", {}) or {}
     ent_reg = er.async_get(hass)
     seeded = 0
     unresolved: list[tuple[str, str]] = []  # (zone_id, reason)
@@ -7355,7 +7356,7 @@ async def _seed_hvac_zone_kwh_thresholds_from_restore(hass, hvac) -> None:
                 "(first boot after per-zone Number added? or unique_id drift)",
             ))
             continue
-        stored = last_states.get(entity_id)
+        stored = get_stored_state(restore_data, entity_id)
         if stored is None:
             unresolved.append((
                 zone_id,

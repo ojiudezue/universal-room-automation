@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-03T02:05:42-06:00_ - _Data commit: `160a880251b8`_ - _last_reconciled: 2026-12-03_
+_Generated: 2026-12-04T02:01:36-06:00_ - _Data commit: `826b8df0e403`_ - _last_reconciled: 2026-12-04_
 
 
 ## Columns
@@ -11,13 +11,13 @@ _Generated: 2026-12-03T02:05:42-06:00_ - _Data commit: `160a880251b8`_ - _last_r
 |---|---:|
 | 📥 Inbox | 1 |
 | 🔬 Investigating | 0 |
-| 🧭 Pre-planning | 15 |
+| 🧭 Pre-planning | 14 |
 | 📝 Planned | 25 |
 | 🔨 In progress | 4 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 40 |
 | ⏳ Waiting on me (Claude) | 3 |
-| 🚀 Shipped (organic open) | 4 |
+| 🚀 Shipped (organic open) | 6 |
 | 🅿️ Parked | 155 |
 | ✅ Done | 521 |
 
@@ -38,7 +38,7 @@ _measuring; truth not yet known_
 
 _(none)_
 
-## 🧭 Pre-planning (15)
+## 🧭 Pre-planning (14)
 _idea being decomposed_
 
 ### `EC-TOU-TRANSITION-DOUBLE-CONSUME-1` - Manager and timer both consume the TOU-period change; if the manager wins, the arbitrage chunk reset and transition-into-peak check are skipped for that boundary — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -187,17 +187,7 @@ _updated 2026-10-21 22:05_
   - `adjacency_2026_10_16`: ADJACENT to ROADMAP-STALE-AGENTIC-LAYER-1 (rooms as agents): same vision surface (goals, tools, memory, loops). One vision doc covers both; separate cards for the OC redesign vs room agents.
   - `residual_2026_10_21_never_fires_restart_repeat`: From OC-STUCK-SENSOR-GENERALIZE-1 disposal: the (sensor_never_fires, eid) dedup is in memory and resets each HA restart, so the same silent sensor is re-reported ~18 min after every start. Belongs in the first slice (persistent problem d...
 
-### `EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1` - R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test) — _#11 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **energy** - status: **pre_planning**
-_created 2026-12-01 06:10 · updated 2026-12-01 18:00_
-- **Origin:** 2026-12-01 - Operator: arbitrage so far only avoids peak import; could also defray cost by maximising exports when battery threshold + exports still cover peak safely. Export rate = import rate (symmetric, energy_const.py:12).
-- **Why:** Summer peak 16-20 export at 16.18c vs off-peak buy 4.35c. Cost/safety-impacting battery strategy change -> Tier 3 per CLAUDE.md.
-- **Next:** Plan written (R3b/D3, gated on supervised B0 export test, DTG first). Awaiting plan reviews + operator approval.
-- **Forensic keys (2):**
-  - `arc_cut_v5_108_45`: NOT cut - Build 2 of the same arc, next after the B0 export test
-  - `tier`: 3
-
-### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#12 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#11 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **pre_planning**
 _created 2026-11-16 00:20 · updated 2026-11-16 02:25 · refined_
 - **Problem / Solution:**
@@ -208,7 +198,7 @@ _created 2026-11-16 00:20 · updated 2026-11-16 02:25 · refined_
   - `tier`: 1
   - `measured_2026_11_16_overnight`: SPURIOUS, measured (ura-prober, recorder metadata_id 28987 + URA DB, read-only). Episodes CST: 11-11 = 11 (08:45-13:52, median 3 min, longest 25 min); 11-12 = 8 (07:42-12:56, median 6 min, one 112 min 11:04-12:56); 11-10 = 1 (13 min). Gr...
 
-### `OC-SHADOW-SAMPLES-EMPTY-1` - Optimization Coordinator shadow track record never accumulates: optimizer_shadow_samples has 0 rows while OC logged 6,822 findings in 14 days (~90% tier-1 noise), so the v2 promotion gate can never be met — _#13 · WSJF 1.4 · v6 tc3 u2 /e8_
+### `OC-SHADOW-SAMPLES-EMPTY-1` - Optimization Coordinator shadow track record never accumulates: optimizer_shadow_samples has 0 rows while OC logged 6,822 findings in 14 days (~90% tier-1 noise), so the v2 promotion gate can never be met — _#12 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **optimization** - status: **pre_planning**
 _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
 - **Problem / Solution:**
@@ -223,7 +213,7 @@ _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
   - `measured_2026_10_16_overnight`: CONFIRMED, with mechanism (read-only, live URA DB ~02:10 CDT + code trace; orchestrator re-read the key lines). optimizer_shadow_samples: 0 rows ever. optimization_findings: 6,886 rows 09-18..10-16, ~550-576 house + 160-500 room per day;...
   - `verify_2026_11_09_overnight`: STILL-REAL: optimizer_shadow_samples = 0 rows (URA DB, 02:09 CST). CARD-WAS-WRONG on next: it still showed the A/B PICK that was settled 10-17; corrected.
 
-### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#14 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#13 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **energy** - status: **pre_planning**
 _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
 - **Next:** NOT greenfield — ready Tier 2-DB v3 spec exists (PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md supersedes v1.1/v2; BACKLOG B5: P7 strictness, D2 options-flow, D8 Rainbird kill switch). Run marginal-benefit decomposition AGAINST that plan's...
@@ -234,7 +224,7 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
   - `disposition_2026_09_12_sweep4`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL greenfield (~30-40h): no appliance/thinq/rainbird coordinator exists (0 files). Ready v3 spec at PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md. Run marginal-benefit d...
   - `problem`: No appliance_coordinator exists (thinq/rainbird->0 files). Deferring washer/dishwasher starts and skipping sprinkler runs to off-peak/solar windows is recurring-$ value but ~30-40h of work.
 
-### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#15 · WSJF 0.6 · v2 tc1 u2 /e8_
+### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#14 · WSJF 0.6 · v2 tc1 u2 /e8_
 thread: **tablets** - status: **pre_planning** - approval: **unreviewed**
 _updated 2026-10-21 22:05_
 - **Origin:** 2026-08-08 - operator: master tablet upgrades tested and working (sensors, lights, all over MQTT); thinking house-device tablet control, wake on URA room occupancy, conditional room quick-actions. NO ACTION YET - thoughts requested.
@@ -285,11 +275,13 @@ thread: **quality** - status: **planned**
 _created 2026-11-07 17:30 · updated 2026-12-02 02:06 · refined_
 - **Why:** (1) quality/tests/test_fan_incident_2026_08_01_replay.py:146-153 setattr()s MagicMock onto the REAL homeassistant.core (State/Event/HomeAssistant/callback) at import; it breaks later real-HA tests (lockout real-HA test needed a restore f...
 - **Next:** Build (Tier 1, test-only): make the 4 isolation-failing files import the real package (or scope their stub with _d7_isolation.import_scope) so each passes alone and in -n 6; then the unscoped-template sweep. Not built overnight 12-02 (bu...
-- **Forensic keys (5):**
+- **Forensic keys (7):**
   - `INSTANCE_2026_11_14_batch2`: Batch 2 gate fixes found more of this class. Fixed in release/batch-2: - d30c1160: test_fan_incident_2026_08_01_replay.py and test_activity_logger.py restore what they stub; - 75bd75e1: four collection-time leakers (test_fan_manual_off_c...
   - `tier`: 1
   - `verify_2026_11_08_overnight`: STILL-REAL for (1): quality/tests/test_fan_incident_2026_08_01_replay.py:146-155 still setattr()s mocks onto an already-imported real module at import time (the 'else: setattr(_existing, ...)' branch), so it pollutes later real-HA tests....
   - `INSTANCE_2026_11_26_overnight`: Two more order-dependence shapes seen in the 11-26 combo runs: (a) a test importing the package at module level gets an earlier test's sys.modules stub (fixed in that test with a resolve-real-module fixture; the stub-leaving harnesses e....
+  - `INSTANCE_2026_12_03_order_flakes`: Order-dependent in full-suite runs, pass alone: test_hvac_zone_sweep_cleanup.py::test_row1_site_skips_sweep_when_lighting_occupied (positive control fails, zone 'deferred:climate_unreadable'; also failed in the earlier 3b-base and music-...
+  - `INSTANCE_2026_12_03_d7_drill`: URA_SOURCE_MUTATION=1 D7 drill test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_nm_routing.py] fails: anchor test_exterior_cycle2.py::test_vehicle_in_flight_guard_dedups_fused_edges stays green (mutated_rc=0) when the d...
   - `verified_2026_12_02_overnight`: PARTIALLY-DONE (develop 4f787f889, run 02:1x CST). (1) DONE: test_fan_incident_2026_08_01_replay.py:146-160 now records _ha_attr_overrides and restores them after the file. (2) DONE: MUTATION_m2 anchor retargeted 11-20 (BLE-EXTEND-DRILL-...
 
 ### `VISION-INTERIOR-SIGHTINGS-1` - Interior vision - unnamed sightings ("2 people in the family room") from interior cameras, fused with NVR faces — _#5 · WSJF 4.3 · v8 tc3 u2 /e3_
@@ -708,38 +700,16 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `EC-WINTER-PREPEAK-DRAIN-WASTE-1` - Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **energy** - status: **in_progress**
-_created 2026-12-01 06:10 · updated 2026-12-01 18:10_
-- **⏰ Due:** 2026-12-03 09:05
-- **Origin:** 2026-12-01 - Operator asked why SOC was held high. Trace 12-01: 23:57-02:34 CST off-peak drain 40->20% at 4.35c, then attain charged 20->91% from grid 02:34-04:34 for the new winter 05-09 mid-peak (energy_const.py:51-65, first winter day...
-- **Why:** Drained energy displaced 4.35c grid then was re-bought at 4.35c plus ~10% round-trip loss. The drain should stop (hold SOC) when a pre-peak buffer charge is certain, i.e. post-evening-peak SOC left above what the next window needs.
-- **Next:** Me: Build 2 (R3b + part A + RTE 0.85) building on feature/ec-strategy-b2; B0 auto-runs 12-03 13:00 -> analyse /home/okosisi/b0_dtg_test_log.json, adjust B0-dependent constants, Tier 3 reviews (A-D + G), operator checkpoint, deploy.
-- **Forensic keys (24):**
-  - `tier`: 3
-  - `arc`: docs/planning/ARC_ec_energy_strategy_revision.md
-  - `operator_2026_12_01_b0`: Approved — unattended B0 DTG test 12-02 ~13:00, 30 min, Enphase limit 60, abort SOC<62; script .claude/scratch/b0_dtg_test.py
-  - `operator_2026_12_01_arc`: make this a legitimate arc and drive to finish it asap. Not dribble. And put in a drift check every 3 turns to accomplish it. And don't spawn frivolous cards that could be folded in
-  - `build1_shipped_2026_12_01`: v5.108.45 R1+R2 deployed; status kept in_progress because the arc (B0, Build 2 R3b, docs, trip-wire, RTE) is open. Live validation due 12-02 05:00.
-  - `folded_rte_remeasure`: DEDUPE_2026-12-01 from EC-ARBITRAGE-RTE-REMEASURE-1: re-measure RTE (code 0.90 vs Envoy lifetime 6.49/8.04 MWh ~0.81, energy_const.py:315); every arbitrage decision divides by RTE. Ships with Build 2.
-  - `followon_strategy_profile`: DEDUPE_2026-12-01 from EC-STRATEGY-PROFILE-SELECT-1 (operator: 'It should run one algo. But can the algo itself be selected? Diff one may be better for diff homes and their energy system capabilities.'). One engine, strategy chosen per h...
-  - `approved_2026_12_01`: Operator approved Tier 3 plan after REV 2 (both plan reviews fixed). Decisions: D-1 winter R2 pre-dawn only; D-2 export floor 20; D-3 no seasonal reserve; D-4 HVAC preheat gate min(50, target-5); D-5 keep RTE 0.90. Added: R3b live-load e...
-  - `build1_validated_2026_12_02`: PASS live: drain stopped at need floor 39 (not 20) by 00:15, held to 05:00, no grid refill (12-01 bought 20->91), SOC 38 at 05:01, reserve verified 39. Table in README_v5.108.45. Open: does 38% last to 09:00 (margin knob if not).
-  - `b0_missed_2026_12_02`: B0 did not run: the session-only 12:57 trigger fired at 17:21 CST, after the approved window; the script's 12-15h preflight refused, so nothing was armed. Needs a new date.
-  - `operator_2026_12_02_margin`: I would not expect an operator to really see it fall short so you have to make sure this setting it right and has a decent buffer without being wasteful
-  - `margin_sized_2026_12_02`: R2 producer replayed on energy_history 06-08..12-02 (174 days): actual/forecast 05-09 load Nov+ p50 0.90 p80 1.27 p90 1.36 p95 1.40 max 1.77; short at 1.2 on ~25% of Nov+ mornings, at 1.4 ~6%. Cost: short ~3.5c/kWh vs leftover ~0-0.8c/kW...
-  - `operator_2026_12_02_rte`: Go. This goes into the bucket of no arc sprawl. So be careful about these "follow ons". I want things finished
-  - `rte_in_build2_2026_12_02`: RTE becomes a per-home Number (default 0.85) behind one accessor + monthly measure-and-warn from Envoy lifetime counters (no auto-set; counter glitches). Both in Build 2, not a follow-on.
-  - `operator_2026_12_02_scope`: Yes do [evening sizing]. Approved [merge R1/R2 switches, drop Very Poor tier]. Make sure labels follow our simplicity guidelines. [EV SOC settings] Do a check. I'd like an analysis and option. Nightly scoring run. I want one more done wi...
-  - `build2_scope_2026_12_02`: Build 2 now = R3b export + part A trip-wire + R2 evening window (REV 4, reverses D-1) + margin default 1.4 + shortfall trip-wire + one merged switch + drop Very Poor drain + labels <=3 words + Battery Efficiency number with read-only mea...
-  - `operator_2026_12_02_dashboard`: We have to plan for updates to the URA-8 dashboard from this cycle. All matching the style and improving it where possible. I'd forgotten
-  - `dashboard_in_arc_2026_12_02`: Folded into Build 2 (no new card): ura-v8 plan (breakage inventory for removed/merged entities, fill-plan + window-outcome + Battery Efficiency pair with colour + summer export cards, settings labels), backup then edit right after the Bu...
-  - `operator_2026_12_02_c3_margin`: 1 - Approved [REV 6 rubric replaces C3 peak-import bound: cost not worse at 100% and 75% export credit; mean SOC 20:00 >=30%; evenings at floor <=1 in 10; worst-day peak import <=3 kWh]. 2 - right [nightly scoring = the one-shot report; ...
-  - `operator_2026_12_02_b0_rerun`: Yes (to: rerun B0 12-03 ~13:00, 30 min, Enphase limit 60, abort SOC<62)
-  - `operator_2026_12_02_go`: Ready to keep going to finish the arc? Got all measurements in place. I believe I have approved
-  - `b0_rescheduled_2026_12_02`: Operator's 12-02 Enphase screenshot (SOC up to ~91% around 15:00) was NOT B0: recorder shows the DTG switch off all afternoon; reserve 20->90 at 14:50 CST, ~12 kW grid import 14:50-15:30, the evening-peak pre-charge. B0 now runs on the H...
-  - `rte_default_2026_12_02`: Default taken under operator go: ARBITRAGE_RTE 0.90 -> 0.85 in Build 2 (measured 0.855). Reversible; shown at the pre-deploy checkpoint.
-  - `overnight_2026_12_02_note`: Overnight pass 12-02 did not act on this card: Tier-3 arc owned by the attended session, and its due follow-up (Build 1 validation at 05:07) falls after the pass window. due left unchanged.
+### `RESTORE-STATE-HA2026-11-COMPAT-1` - HA 2026.11 renamed RestoreStateData.last_states, silently breaking three URA restore reads (EC R1/R2 switch merge, HVAC per-zone AC kWh seed, v5.7.1 legacy migration) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **platform** - status: **in_progress**
+_created 2026-12-03 20:30 · updated 2026-12-04 02:20_
+- **Origin:** 2026-12-03 - v5.108.46 live validation: switch.ura_energy_coordinator_keep_charge_for_planned_refill still in the entity registry (unavailable) after the R1/R2 merge migration.
+- **Next:** Attended: commit the evening M1 test in worktree agent-a832f9830c89d9efc, then `git merge fix/restore-state-ha2026-11-lows` there. Same test file, different hunks; it is not a fast-forward once M1 is committed. Then run the suite name-di...
+- **Parsimony:** [BUILD] Restore reads use an attribute HA removed in 2026.11.
+- **Forensic keys (3):**
+  - `tier`: 2
+  - `evidence_2026_12_03`: Live HA 2026.11.3 restore_state.py: RestoreStateData has last_states_by_entity_id / last_states_by_entity_registry_id and async_get_stored_state(entity_id); no last_states. Test venv is HA 2026.2.3 (still has last_states), so tests passe...
+  - `overnight_2026_12_04`: Verify-before-work: STILL-REAL (live HA 2026.11.3; stale keep_charge registry entry still present). Review V1 (is async_get_stored_state a coroutine?) RESOLVED: HA 2026.11.3 restore_state.py:226-247 is a sync @callback that resolves the ...
 
 ### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#4 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
@@ -796,13 +766,14 @@ _under review_
 
 ### `PRESENCE-DIAG-SENSOR-FROZEN-1` - The Presence Diagnostics sensor only writes once at boot, so its attributes (veto decision, zone verdicts, path-coverage counters) are hours or days stale — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **diagnostics** - status: **review** - approval: **implied**
-_created 2026-11-24 02:08 · updated 2026-12-03 02:06 · initial_
+_created 2026-11-24 02:08 · updated 2026-12-04 02:10 · initial_
 - **Problem / Solution:**
   - Problem: sensor.ura_presence_coordinator_presence_diagnostics last wrote at boot (11-22 21:48) and never since, so everything on it is a snapshot of the boot moment (right now it says all four people are away). The anomaly-flood release ...
 - **Origin:** 2026-11-24 - Found while disposing ANOMALY-FLOOD-ROWS-1: last_reported = boot time, counters 0 after 889 moves.
 - **Why:** A diagnostic that silently shows boot-time data is worse than none: it reads as evidence (it nearly passed the anomaly-flood live check).
 - **Next:** Ship at the next attended deploy. Live: the sensor's last_updated advances with presence runs; recorder rows carry no attributes.
-- **Forensic keys (8):**
+- **Forensic keys (9):**
+  - `mergeprep_2026_12_04`: Overnight 12-04: develop moved under this branch (EC B2, v5.108.44-46; 24 source files including coordinator.py/sensor.py). It still merges cleanly. candidate/overnight-1204 (develop c8ba77c23 + the 3 review fixes + restore-state fix) su...
   - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-presence-diag-live 2e3d1a5c1 merges onto develop with 0 conflicts (git merge-tree), 30 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still hold...
   - `paged_2026_11_24_overnight`: Paged 02:09 CST in one consolidated quiet notification (notify.madronehapushover, priority -1).
   - `tier`: 1
@@ -814,7 +785,7 @@ _created 2026-11-24 02:08 · updated 2026-12-03 02:06 · initial_
 
 ### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#2 · WSJF 2.5 · v2 tc1 u2 /e2_
 thread: **presence** - status: **review** - approval: **implied**
-_created 2026-11-27 02:05 · updated 2026-12-03 02:06 · refined_
+_created 2026-11-27 02:05 · updated 2026-12-04 02:10 · refined_
 - **Problem / Solution:**
   - Problem: when a wall-panel camera dies, URA sends one HIGH alert after 15 minutes (works), and is meant to send a LOW note when the camera comes back. Only study_a got that note once (11-17); kitchen_panel and up_hallway_panel never did,...
 - **Origin:** 2026-11-21 - residual of PANEL-KS-HEALTH-AS-INPUT-1 soak exit, carried on CAMERA-STREAM-DEAD-ZONE-AND-CENSUS-1 until that card closed 11-27
@@ -823,7 +794,8 @@ _created 2026-11-27 02:05 · updated 2026-12-03 02:06 · refined_
 - **Tags:** measure-before-build
 - **Parsimony:** [BUILD if a one-line cause is found; else PARK] Recovery LOW is missing for 2 of 3 panel cameras after real outages.
 - **Refs:** docs/readmes/README_v5.108.22.md
-- **Forensic keys (9):**
+- **Forensic keys (10):**
+  - `mergeprep_2026_12_04`: Overnight 12-04: develop moved under this branch (EC B2, v5.108.44-46; 24 source files including coordinator.py/sensor.py). It still merges cleanly. candidate/overnight-1204 (develop c8ba77c23 + the 3 review fixes + restore-state fix) su...
   - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-camera-latch 3c7fb378c merges onto develop with 0 conflicts (git merge-tree), 33 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still holds. Shi...
   - `measured_2026_11_27_overnight`: MECHANISM CONFIRMED for the 11-20 outage (read-only: HA recorder home-assistant_v2.db states + homeassistant_start events; URA notification_log). Timeline UTC: all three panels unavailable 22:46:40 -> one HIGH hold-released page each 23:...
   - `fix_shape`: Persist the hold-paged camera keys in a small HA Store (same pattern as room_entities PAGE_LATCH_STORE_KEY) and re-seed the tracker + latch at boot, so the first tick that sees the camera streaming sends the LOW. Tier 1-2 (new Store writ...
@@ -836,11 +808,12 @@ _created 2026-11-27 02:05 · updated 2026-12-03 02:06 · refined_
 
 ### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **nm** - status: **review**
-_created 2026-11-30 13:00 · updated 2026-12-03 02:06 · refined_
+_created 2026-11-30 13:00 · updated 2026-12-04 02:10 · refined_
 - **Origin:** 2026-11-30 - Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-te...
 - **Why:** NM's echo rail only knows NM's own sends, so another agent's message reflected back as inbound reaches the command parser (silence/ack/safe word).
 - **Next:** Ship at the next attended deploy (merge fix/overnight-1202-nm-homelab-prefix, README, deploy.sh --cards). Live check: no notification_inbound rows with HomeLab text get a reply; by_command shows agent_prefix rising and unknown_suppressed...
-- **Forensic keys (7):**
+- **Forensic keys (8):**
+  - `mergeprep_2026_12_04`: Overnight 12-04: develop moved under this branch (EC B2, v5.108.44-46; 24 source files including coordinator.py/sensor.py). It still merges cleanly. candidate/overnight-1204 (develop c8ba77c23 + the 3 review fixes + restore-state fix) su...
   - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-nm-homelab-prefix 3f1fe04be merges onto develop with 0 conflicts (git merge-tree), 32 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still holds...
   - `instance_2026_12_03_overnight`: Cost of waiting, measured (URA DB notification_inbound, read-only, 02:05 CST): since the 11-30 21:05Z restart, 135 HomeLab texts and 28 of NM's own multi-line 'Perimeter Alert - Person Detected' echoes were each answered 'Unknown command...
   - `tier`: 1
@@ -1697,7 +1670,7 @@ thread: **wigton** - status: **waiting_me**
 - **Forensic keys (1):**
   - `tier`: 1
 
-## 🚀 Shipped (organic open) (4)
+## 🚀 Shipped (organic open) (6)
 _live, awaiting proof_
 
 ### `MF-MA-PATH-NON-MA-SOURCE-1` - Music following sends every WiiM move down the Music Assistant path even when the music is AirPlay, so all 13 moves since 11-21 failed — _#1 · WSJF 7.0 · v7 tc5 u2 /e2_
@@ -1744,7 +1717,51 @@ _created 2026-11-11 13:30 · updated 2026-12-03 02:10_
   - `mergeprep_2026_11_29_overnight`: Merge-prep 02:01 CST: git merge-tree onto origin/develop is CLEAN (0 conflicts). Still waits for the attended batched release.
   - `organic_check_2026_12_03_overnight`: NOT-EVALUABLE YET (shipped v5.108.44, 11-30). CARD-WAS-WRONG on next: it still said 'merge and deploy'; it shipped 11-30. The live leg needs an operator save of a fan-check timing; nothing in the data shows one yet.
 
-### `EC-PREONSET-REASON-NARRATION-1` - Battery strategy reason calls the storm pre-onset floor the solar drain target ("SOC 21% <= target 50% (target excellent)") — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1` - R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **shipped_organic**
+_created 2026-12-01 06:10 · updated 2026-12-01 18:00_
+- **Origin:** 2026-12-01 - Operator: arbitrage so far only avoids peak import; could also defray cost by maximising exports when battery threshold + exports still cover peak safely. Export rate = import rate (symmetric, energy_const.py:12).
+- **Why:** Summer peak 16-20 export at 16.18c vs off-peak buy 4.35c. Cost/safety-impacting battery strategy change -> Tier 3 per CLAUDE.md.
+- **Next:** Plan written (R3b/D3, gated on supervised B0 export test, DTG first). Awaiting plan reviews + operator approval.
+- **Forensic keys (2):**
+  - `arc_cut_v5_108_45`: NOT cut - Build 2 of the same arc, next after the B0 export test
+  - `tier`: 3
+
+### `EC-WINTER-PREPEAK-DRAIN-WASTE-1` - Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **shipped_organic**
+_created 2026-12-01 06:10 · updated 2026-12-01 18:10_
+- **Origin:** 2026-12-01 - Operator asked why SOC was held high. Trace 12-01: 23:57-02:34 CST off-peak drain 40->20% at 4.35c, then attain charged 20->91% from grid 02:34-04:34 for the new winter 05-09 mid-peak (energy_const.py:51-65, first winter day...
+- **Why:** Drained energy displaced 4.35c grid then was re-bought at 4.35c plus ~10% round-trip loss. The drain should stop (hold SOC) when a pre-peak buffer charge is certain, i.e. post-evening-peak SOC left above what the next window needs.
+- **Next:** Me: Build 2 (R3b + part A + RTE 0.85) building on feature/ec-strategy-b2; B0 auto-runs 12-03 13:00 -> analyse /home/okosisi/b0_dtg_test_log.json, adjust B0-dependent constants, Tier 3 reviews (A-D + G), operator checkpoint, deploy.
+- **Forensic keys (26):**
+  - `tier`: 3
+  - `arc`: docs/planning/ARC_ec_energy_strategy_revision.md
+  - `operator_2026_12_01_b0`: Approved — unattended B0 DTG test 12-02 ~13:00, 30 min, Enphase limit 60, abort SOC<62; script .claude/scratch/b0_dtg_test.py
+  - `operator_2026_12_01_arc`: make this a legitimate arc and drive to finish it asap. Not dribble. And put in a drift check every 3 turns to accomplish it. And don't spawn frivolous cards that could be folded in
+  - `build1_shipped_2026_12_01`: v5.108.45 R1+R2 deployed; status kept in_progress because the arc (B0, Build 2 R3b, docs, trip-wire, RTE) is open. Live validation due 12-02 05:00.
+  - `folded_rte_remeasure`: DEDUPE_2026-12-01 from EC-ARBITRAGE-RTE-REMEASURE-1: re-measure RTE (code 0.90 vs Envoy lifetime 6.49/8.04 MWh ~0.81, energy_const.py:315); every arbitrage decision divides by RTE. Ships with Build 2.
+  - `followon_strategy_profile`: DEDUPE_2026-12-01 from EC-STRATEGY-PROFILE-SELECT-1 (operator: 'It should run one algo. But can the algo itself be selected? Diff one may be better for diff homes and their energy system capabilities.'). One engine, strategy chosen per h...
+  - `approved_2026_12_01`: Operator approved Tier 3 plan after REV 2 (both plan reviews fixed). Decisions: D-1 winter R2 pre-dawn only; D-2 export floor 20; D-3 no seasonal reserve; D-4 HVAC preheat gate min(50, target-5); D-5 keep RTE 0.90. Added: R3b live-load e...
+  - `build1_validated_2026_12_02`: PASS live: drain stopped at need floor 39 (not 20) by 00:15, held to 05:00, no grid refill (12-01 bought 20->91), SOC 38 at 05:01, reserve verified 39. Table in README_v5.108.45. Open: does 38% last to 09:00 (margin knob if not).
+  - `b0_missed_2026_12_02`: B0 did not run: the session-only 12:57 trigger fired at 17:21 CST, after the approved window; the script's 12-15h preflight refused, so nothing was armed. Needs a new date.
+  - `operator_2026_12_02_margin`: I would not expect an operator to really see it fall short so you have to make sure this setting it right and has a decent buffer without being wasteful
+  - `margin_sized_2026_12_02`: R2 producer replayed on energy_history 06-08..12-02 (174 days): actual/forecast 05-09 load Nov+ p50 0.90 p80 1.27 p90 1.36 p95 1.40 max 1.77; short at 1.2 on ~25% of Nov+ mornings, at 1.4 ~6%. Cost: short ~3.5c/kWh vs leftover ~0-0.8c/kW...
+  - `operator_2026_12_02_rte`: Go. This goes into the bucket of no arc sprawl. So be careful about these "follow ons". I want things finished
+  - `rte_in_build2_2026_12_02`: RTE becomes a per-home Number (default 0.85) behind one accessor + monthly measure-and-warn from Envoy lifetime counters (no auto-set; counter glitches). Both in Build 2, not a follow-on.
+  - `operator_2026_12_02_scope`: Yes do [evening sizing]. Approved [merge R1/R2 switches, drop Very Poor tier]. Make sure labels follow our simplicity guidelines. [EV SOC settings] Do a check. I'd like an analysis and option. Nightly scoring run. I want one more done wi...
+  - `build2_scope_2026_12_02`: Build 2 now = R3b export + part A trip-wire + R2 evening window (REV 4, reverses D-1) + margin default 1.4 + shortfall trip-wire + one merged switch + drop Very Poor drain + labels <=3 words + Battery Efficiency number with read-only mea...
+  - `operator_2026_12_02_dashboard`: We have to plan for updates to the URA-8 dashboard from this cycle. All matching the style and improving it where possible. I'd forgotten
+  - `dashboard_in_arc_2026_12_02`: Folded into Build 2 (no new card): ura-v8 plan (breakage inventory for removed/merged entities, fill-plan + window-outcome + Battery Efficiency pair with colour + summer export cards, settings labels), backup then edit right after the Bu...
+  - `operator_2026_12_02_c3_margin`: 1 - Approved [REV 6 rubric replaces C3 peak-import bound: cost not worse at 100% and 75% export credit; mean SOC 20:00 >=30%; evenings at floor <=1 in 10; worst-day peak import <=3 kWh]. 2 - right [nightly scoring = the one-shot report; ...
+  - `operator_2026_12_02_b0_rerun`: Yes (to: rerun B0 12-03 ~13:00, 30 min, Enphase limit 60, abort SOC<62)
+  - `operator_2026_12_02_go`: Ready to keep going to finish the arc? Got all measurements in place. I believe I have approved
+  - `b0_rescheduled_2026_12_02`: Operator's 12-02 Enphase screenshot (SOC up to ~91% around 15:00) was NOT B0: recorder shows the DTG switch off all afternoon; reserve 20->90 at 14:50 CST, ~12 kW grid import 14:50-15:30, the evening-peak pre-charge. B0 now runs on the H...
+  - `rte_default_2026_12_02`: Default taken under operator go: ARBITRAGE_RTE 0.90 -> 0.85 in Build 2 (measured 0.855). Reversible; shown at the pre-deploy checkpoint.
+  - `margin_1_4_measured_2026_12_03`: Margin 1.4 night 12-02->03 (recorder, CST): drain stopped at need floor 44 at 22:32, flat to 05:00 (no grid charge); SOC 43 at 05:00, reserve released 44->10 at 05:00; 05-09 mid-peak net grid import 0.32 kWh, SOC 43->~20 at 09:00 (window...
+  - `b0_aborted_2026_12_03`: 13:00 run aborted safely at preflight: SOC 38 < 70 guard, DTG never armed, reserve 19 untouched. Winter need-sized fills keep afternoon SOC 20-45, so the 70 guard cannot pass until spring; test needs operator call on lower thresholds.
+  - `overnight_2026_12_02_note`: Overnight pass 12-02 did not act on this card: Tier-3 arc owned by the attended session, and its due follow-up (Build 1 validation at 05:07) falls after the pass window. due left unchanged.
+
+### `EC-PREONSET-REASON-NARRATION-1` - Battery strategy reason calls the storm pre-onset floor the solar drain target ("SOC 21% <= target 50% (target excellent)") — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic**
 _created 2026-11-25 23:55 · updated 2026-12-03 02:10 · initial_
 - **Problem / Solution:**
@@ -1765,7 +1782,7 @@ _created 2026-11-25 23:55 · updated 2026-12-03 02:10 · initial_
   - `mergeprep_2026_11_29_overnight`: Merge-prep 02:01 CST: git merge-tree onto origin/develop is CLEAN (0 conflicts). Still waits for the attended batched release.
   - `organic_check_2026_12_03_overnight`: NOT-EVALUABLE YET (shipped v5.108.44, 11-30). CARD-WAS-WRONG on next: it still said 'merge and deploy'; it shipped 11-30. HA recorder: 7,075 states of the energy coordinator battery-strategy sensor since 11-30 21:00Z, none whose attribut...
 
-### `ARRIVAL-ENGINE-S8-1` - Step 8 arrival engine: arrival music in your own room, welcome scene in your bedroom, departure pause (ships as option B) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `ARRIVAL-ENGINE-S8-1` - Step 8 arrival engine: arrival music in your own room, welcome scene in your bedroom, departure pause (ships as option B) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **shipped_organic**
 _created 2026-11-16 03:10 · updated 2026-12-03 02:10_
 - **Origin:** 2026-11-16 - Split for the v5.108.31 deploy; parent keeps the live MA test, the final ownership rule and v6.0.0.
@@ -2154,7 +2171,8 @@ _created 2026-08-29 13:20 · initial_
 - **Depends on:** EGRESS-IDENTITY-JOIN-GAP-1
 - **Parsimony:** [BUILD] Protect names faces but URA cannot see the name today — every identity consumer is blocked on this ONE producer
 - **Refs:** docs/Coordinator/IDENTITY_FUSION_CAMERAS_MANUAL.md (§5.5 consumer doctrine + EXTEND-NOT-REBUILD); EGRESS-IDENTITY-JOIN-GAP-1 (shipped v5.91.4 — the producer this bridge feeds through the census resolver); camera_resolver.py DetectionLeg (:165) + FACE_SUFFIXES (:247-251) already multi-platform; camera_census.py _resolve_face_entity_id (:2615) — the single Frigate-only face-NAME reader that the bridge lets us extend to Protect
-- **Forensic keys (4):**
+- **Forensic keys (5):**
+  - `INSTANCE_2026_12_03_keystone`: Homelab session (operator-relayed): Keystone (seeARMS/keystone v0.1.5, CT 103, 192.168.15.20) now emulates a UniFi AI Key + AI Port on the NVR (Protect 7.4.114). Protect gets face matching (against its named groups: Oji 93, Jaya 10, Ezin...
   - `parked_2026_08_29`: PARKED (operator marginal-benefit call 2026-08-29). Frigate 0.17 recognizes ALL 4 residents on ALL 23 cameras in near-real-time; Protect covers only 2 cameras with ~60-80s async latency — so a full Protect add-on buys only a DISCOUNTED s...
   - `tier`: 2
   - `research_2026_08_28`: Feasibility research is DONE and verified against HA developer docs + the uiprotect library — the add-on route is viable. Phased plan: D0 = one-shot API probe (does a local user token list named smart-detection events?), Phase 1 = REST p...

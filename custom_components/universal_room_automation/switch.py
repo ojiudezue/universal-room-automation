@@ -1,6 +1,6 @@
 """Switch platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.46
+# Universal Room Automation vv5.108.47
 # Build: 2026-01-02
 # File: switch.py
 #
@@ -1497,18 +1497,17 @@ def _ec_switch_factory(
             self._register_for_restore_accounting()
 
             last_state = await self.async_get_last_state()
-            if (
-                last_state is None
-                and unique_suffix == "buffer_need"  # the merged R1+R2 switch
-                and self.hass.data.get(DOMAIN, {}).pop(
-                    R1R2_MERGE_FORCE_OFF_KEY, False)
-            ):
-                # Fix-up D-LOW-3: R1 was OFF and the merged switch had no
-                # registry entry: either-off -> off.
-                _e = self._get_energy()
-                if _e is not None:
-                    setattr(_e, attr_name, False)
-            if last_state is None:
+            # REV 4 B / RESTORE-STATE-HA2026-11-COMPAT-1: the retired R1
+            # switch was saved OFF -> the merged switch comes up OFF, even
+            # over its own saved ON (either-off -> off). Restored as an OFF
+            # target through the normal restore path below (immediate set +
+            # notify, or deferred until the EC is ready).
+            _force_off = (
+                unique_suffix == "buffer_need"  # the merged R1+R2 switch
+                and bool(self.hass.data.get(DOMAIN, {}).pop(
+                    R1R2_MERGE_FORCE_OFF_KEY, False))
+            )
+            if last_state is None and not _force_off:
                 # First-time install (no prior RestoreEntity state):
                 # the constructor's `ec.get(...)` seed is the source of
                 # truth.  Review D D2 fix (2026-06-12):
@@ -1535,7 +1534,7 @@ def _ec_switch_factory(
             # silently clobber the options-seeded value. Treat this case
             # like first-install: constructor/options seed wins, no
             # deferred restore is scheduled (the chain ends here).
-            if last_state.state not in ("on", "off"):
+            if not _force_off and last_state.state not in ("on", "off"):
                 _LOGGER.info(
                     "Skipping RestoreEntity restore for %s — "
                     "last_state=%s — keeping options-seeded value %s",
@@ -1560,7 +1559,7 @@ def _ec_switch_factory(
                     except Exception:  # noqa: BLE001
                         pass
                 return
-            target = last_state.state == "on"
+            target = False if _force_off else last_state.state == "on"
             self._deferred_value = target
             energy = self._get_energy()
             if energy is not None:
@@ -1739,44 +1738,31 @@ R1R2_MERGE_FORCE_OFF_KEY = "_r1r2_merge_force_off"
 def migrate_r1_r2_switch_merge(hass) -> None:
     """REV 4 B migration (idempotent, sync, runs before the switches are
     added). If the retired R1 switch's last saved state was OFF, the merged
-    switch's saved state is set OFF (so either-off → off); the retired
-    switch's saved state is dropped and its registry entry removed, so
-    nothing lingers. Never raises."""
+    switch comes up OFF (either-off -> off) via ``R1R2_MERGE_FORCE_OFF_KEY``,
+    which the merged switch's ``async_added_to_hass`` honours even over its
+    own saved ON. The retired switch's registry entry is removed. The saved
+    state is read through ``restore_compat.get_stored_state`` (HA 2026.11
+    removed ``RestoreStateData.last_states``; RESTORE-STATE-HA2026-11-COMPAT-1).
+    Never raises."""
     try:
-        from homeassistant.core import State
         from homeassistant.helpers import entity_registry as er
         from homeassistant.helpers import restore_state as rs
-        from homeassistant.util import dt as dt_util
+        from .restore_compat import get_stored_state
         reg = er.async_get(hass)
         old = reg.async_get_entity_id("switch", DOMAIN, R1_PRESERVE_SWITCH_UNIQUE_ID)
         if old is None:
             return
-        data = rs.async_get(hass)
-        old_st = data.last_states.pop(old, None)
-        new = reg.async_get_entity_id("switch", DOMAIN, R2_MERGED_SWITCH_UNIQUE_ID)
-        if (
-            old_st is not None and getattr(old_st.state, "state", None) == "off"
-            and new is not None
-        ):
-            cur = data.last_states.get(new)
-            attrs = dict(cur.state.attributes) if cur is not None else {}
-            data.last_states[new] = rs.StoredState(
-                State(new, "off", attrs),
-                cur.extra_data if cur is not None else None,
-                cur.last_seen if cur is not None else dt_util.utcnow(),
-            )
-        if (
-            old_st is not None and getattr(old_st.state, "state", None) == "off"
-            and new is None
-        ):
-            # Fix-up D-LOW-3: no merged registry entry yet (no stored state
-            # to rewrite) — the merged switch must still come up OFF.
+        old_st = get_stored_state(rs.async_get(hass), old)
+        r1_off = (
+            old_st is not None
+            and getattr(old_st.state, "state", None) == "off"
+        )
+        if r1_off:
             hass.data.setdefault(DOMAIN, {})[R1R2_MERGE_FORCE_OFF_KEY] = True
         reg.async_remove(old)
         _LOGGER.info(
-            "Merged '%s' into '%s' (R1+R2 one switch)%s", old, new,
-            " — kept OFF" if old_st is not None
-            and getattr(old_st.state, "state", None) == "off" else "",
+            "Merged '%s' into the Smart Battery Fill switch (R1+R2 one switch)%s",
+            old, " — kept OFF" if r1_off else "",
         )
     except Exception:  # noqa: BLE001
         _LOGGER.warning("R1/R2 switch merge migration failed", exc_info=True)
