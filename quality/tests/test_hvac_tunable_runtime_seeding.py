@@ -368,6 +368,10 @@ def _load_zone_seed_helper():
         ),
         "DOMAIN": "universal_room_automation",
     }
+    # RESTORE-STATE-HA2026-11-COMPAT-1: the seed imports `.restore_compat`
+    # at call time; load it now so the faked `homeassistant.helpers` in the
+    # tests below never has to import the package.
+    import custom_components.universal_room_automation.restore_compat  # noqa: F401
     exec(compile(module, "<zone_seed_extract>", "exec"), ns)
     return ns
 
@@ -393,7 +397,24 @@ def _run(coro):
     return asyncio.new_event_loop().run_until_complete(coro)
 
 
-def test_zone_seed_writes_restored_value_into_zonestate(monkeypatch):
+class _RestoreData2026_11:
+    """HA 2026.11 RestoreStateData shape: NO `last_states`; the two dicts
+    plus `async_get_stored_state` (registry id first, else entity_id)."""
+
+    def __init__(self, by_entity_id, by_registry_id=None, reg_ids=None):
+        self.last_states_by_entity_id = by_entity_id
+        self.last_states_by_entity_registry_id = by_registry_id or {}
+        self._reg_ids = reg_ids or {}
+
+    def async_get_stored_state(self, entity_id):
+        rid = self._reg_ids.get(entity_id)
+        if rid is not None:
+            return self.last_states_by_entity_registry_id.get(rid)
+        return self.last_states_by_entity_id.get(entity_id)
+
+
+@pytest.mark.parametrize("shape", ["legacy", "ha_2026_11"])
+def test_zone_seed_writes_restored_value_into_zonestate(monkeypatch, shape):
     ns = _load_zone_seed_helper()
     zones = {
         "zone_1": _StubZoneState("climate.zone_1"),
@@ -405,14 +426,24 @@ def test_zone_seed_writes_restored_value_into_zonestate(monkeypatch):
     stored_state = types.SimpleNamespace(
         state=types.SimpleNamespace(state="1.30"),
     )
-    fake_restore_data = types.SimpleNamespace(
-        last_states={
-            "number.ura_zone_1": stored_state,
-            "number.ura_zone_2": types.SimpleNamespace(
-                state=types.SimpleNamespace(state="not-a-number"),
-            ),
-        },
+    _bad = types.SimpleNamespace(
+        state=types.SimpleNamespace(state="not-a-number"),
     )
+    if shape == "legacy":
+        fake_restore_data = types.SimpleNamespace(
+            last_states={
+                "number.ura_zone_1": stored_state,
+                "number.ura_zone_2": _bad,
+            },
+        )
+    else:
+        # zone_1 keyed by registry id (registered entity), zone_2 by id.
+        fake_restore_data = _RestoreData2026_11(
+            {"number.ura_zone_2": _bad},
+            {"reg-zone-1": stored_state},
+            {"number.ura_zone_1": "reg-zone-1"},
+        )
+        assert not hasattr(fake_restore_data, "last_states")
 
     class _FakeEntReg:
         def async_get_entity_id(self, domain, platform, unique_id):
