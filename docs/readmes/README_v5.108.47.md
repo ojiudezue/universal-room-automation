@@ -33,11 +33,18 @@ the old attribute:
 - The other 10 per-site drills were RED as well.
 - Cycle files: 311 passed.
 
-## Live validation (prospective)
+## Validated 2026-12-04 (restart 06:07 CST, HA 2026.11.3)
 
-| Check | Expect |
-|---|---|
-| Registry | no `keep_charge` URA switch entry remains |
-| Log | `HVAC: seeded N per-zone AC kWh threshold(s)` with N ≥ 1 |
-| Merged switch | restores its pre-merge state (OFF if R1 was OFF) |
-| system_log | no new URA AttributeError on restore |
+Restart held until the house left sleep and waking; house state was `guest` at 06:03.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Retired R1 switch removed | PASS | `core.entity_registry`: no active entry for unique_id `universal_room_automation_energy_prepeak_preserve`; `switch.ura_energy_coordinator_keep_charge_for_planned_refill` is in `deleted_entities` |
+| HVAC per-zone seed | PASS | No `Zone-kWh seed UNRESOLVED` WARNING since container start (12:07:37Z). WARNING lines do reach the container log (the PERSON INIT DIAGNOSTIC warning appeared), so a failed seed would show. The old code warned for every zone. Live thresholds: back_hallway_2 0.8, entertainment_master_suite 1.0, upstairs_2 0.8 |
+| Merged switch state | PASS (as expected) | Recorder: R1 and the merged switch were both `on` from 12-02 onward. The merged `switch.ura_energy_coordinator_size_overnight_grid_fill` restored `on`, which is correct under the either-off rule |
+| No restore errors | PASS | No URA ERROR, Traceback or `merge migration failed` lines since restart |
+| Summer Peak Export unchanged | PASS | `switch.ura_energy_coordinator_summer_peak_export` is `off`, as shipped |
+
+Proven in-suite only:
+- The forced-OFF path, because R1 was ON live so the path did not run (`test_merged_switch_force_off_deferred_until_ec_ready` plus the b2 merge tests).
+- The `HVAC: seeded N` INFO line, because URA INFO is not in the container log at the current log level.
