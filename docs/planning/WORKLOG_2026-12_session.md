@@ -5,3 +5,4 @@
 - 2026-12-01 17:50 **v5.108.45** — v5.108.45 — Energy strategy revision, Build 1 (R1 + R2) (cards: EC-WINTER-PREPEAK-DRAIN-WASTE-1)
 - 2026-12-03 14:38 **v5.108.46** — v5.108.46 — EC strategy revision Build 2: summer peak export (DTG), peak guard, per-home battery RTE (cards: EC-WINTER-PREPEAK-DRAIN-WASTE-1,EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1)
 - 2026-12-04 05:24 **v5.108.47** — v5.108.47: read RestoreEntity stored state on HA 2026.11 (cards: RESTORE-STATE-HA2026-11-COMPAT-1)
+- 2026-12-04 06:13 **v5.108.48** — v5.108.48: restore-state hotfix follow-up (review LOWs) (cards: RESTORE-STATE-HA2026-11-COMPAT-1)

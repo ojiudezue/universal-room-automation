@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "381",
+  "author": "ojiudezue",
+  "session_id": "claude_20261204_121318_ship_v5_108_48",
+  "timestamp": "2026-12-04T12:13:18Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.48 shipped: Restore-state hotfix follow-up: review LOWs",
+  "summary": "Restore-state hotfix follow-up: review LOWs",
+  "why": "The overnight reviews of the restore-state hotfix returned SHIP with three LOWs, fixed on a side branch that missed the v5.108.47 cut. The flag discharge stops a force-off flag that was never consumed from surviving into a later reload and turning OFF a switch the operator turned ON, which matters on other installs. The INFO log makes a silent no-carry visible. The test fake now mirrors HA 2026.11, so an ordering bug turns tests RED.",
+  "implications": "Shipped RESTORE-STATE-HA2026-11-COMPAT-1 at v5.108.48; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.48.md (Live criteria).",
+  "revisit_trigger": "Next HA minor upgrade: re-check private-helper reads; any second install running the R1/R2 merge.",
+  "refs": {
+    "cards": [
+      "RESTORE-STATE-HA2026-11-COMPAT-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.48.md"
+    ],
+    "release_notes": "CM unload discharges the R1/R2 merge force-off flag; INFO log when R1 saved state expired; faithful HA 2026.11 test fake."
+  }
+}
