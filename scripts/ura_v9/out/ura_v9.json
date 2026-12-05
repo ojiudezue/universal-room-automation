@@ -110,9 +110,9 @@
     "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst L=[];const nm=V(E.nm);\nif(nm&&!['idle','clear','none','ok'].includes(nm))L.push(['#e5645a',`Alert ${nm}`]);\nconst locks=[E.lk1,E.lk2,E.lk3].filter(l=>!ok(V(l))).length;if(locks)L.push(['#f0a35a',`${locks} lock${locks>1?'s':''} silent`]);\nif(E.offline&&parseInt(V(E.offline))>0)L.push(['#f0a35a',`${V(E.offline)} devices offline`]);\nconst gs=V(E.gen);if(gs&&!['off','standby','ready'].includes(gs))L.push(['#f0a35a',`Generator ${gs}`]);\nconst an=V(E.anom);if(an&&!['normal','nominal','ok'].includes(an))L.push(['#f0a35a',`HVAC ${an}`]);\nif(!L.length)return CSS+`<div class=\"cap\" style=\"color:#7cc68d\">All clear</div><div class=\"sm dim\" style=\"margin-top:8px\">Nothing needs you</div>`;\nreturn CSS+`<div class=\"row\"><div class=\"cap\" style=\"color:#f0a35a\">Needs you \u00b7 ${L.length}</div><span class=\"xs teal\">Health \u2192</span></div>\n<div style=\"margin-top:4px\">${L.slice(0,3).map(x=>`<div class=\"row\" style=\"justify-content:flex-start;gap:8px;padding:4px 0\"><span style=\"width:8px;height:8px;border-radius:50%;background:${x[0]};flex-shrink:0\"></span><span class=\"xs ell\" style=\"font-weight:600\">${x[1]}</span></div>`).join('')}${L.length>3?`<div class=\"xs dim\">+${L.length-3} more</div>`:''}</div>`;\n ]]]"
    }
   },
-  "v9_a76669a209": {
+  "v9_69eefb498b": {
    "custom_fields": {
-    "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst nb=A(E.bs,'next_decision_boundary')||{};const cw=A(E.bs,'charge_window_opens_at');\nconst chips=[];\nif(cw){const d=new Date(cw);if(d>new Date())chips.push(['clock','#5fc4cf',T12(cw),'Battery charges']);}\nif(nb.event){const d=new Date(Date.now()+(nb.in_minutes||0)*60000);chips.push(['bolt','#5fc4cf',T12(d),cap(nb.event).replace(' starts',' starts')]);}\nconst zs=[E.z1,E.z2,E.z3].map(z=>A(z,'decision_summary')).filter(Boolean);\nif(zs.length)chips.push(['thermo','#5fc4cf','Now',zs[0]]);\nelse{const away=[E.p1,E.p2,E.p3].filter(p=>V(p)==='away').length;if(away)chips.push(['thermo','#5fc4cf','Now',`${away} zone${away>1?'s':''} set back`]);}\nreturn CSS+`<div class=\"row\" style=\"margin-bottom:6px\"><div class=\"cap\">Next up \u00b7 what URA will do</div></div>\n<div style=\"display:flex;gap:8px\">${chips.slice(0,3).map(c=>`<div style=\"flex:1;min-width:0;padding:8px 12px;border-radius:14px;background:#16181a\"><div class=\"row\" style=\"justify-content:flex-start;gap:6px;color:${c[1]}\">${ic(c[0],15)}<span class=\"xs\" style=\"font-weight:700\">${c[2]}</span></div><div class=\"sm ell\" style=\"font-weight:600;margin-top:3px\">${c[3]}</div></div>`).join('')}</div>`;\n ]]]"
+    "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst nb=A(E.bs,'next_decision_boundary')||{};const cw=A(E.bs,'charge_window_opens_at');\nconst chips=[];\nif(cw){const d=new Date(cw);if(d>new Date())chips.push(['clock','#5fc4cf',T12(cw),'Battery charges']);}\nconst sch=E.tou?A(E.tou,'schedule_today'):null;const now=new Date();const hm=now.getHours()*60+now.getMinutes();\nconst nx=sch?sch.find(r=>{const [h,m]=r.start.split(':').map(Number);return h*60+m>hm;}):null;\nif(nx){const [h,m]=nx.start.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);chips.push(['bolt','#5fc4cf',T12(d),cap(nx.period)+' starts']);}\nelse if(nb.event&&nb.at){chips.push(['bolt','#5fc4cf',T12(nb.at),cap(nb.event)]);}\nconst zs=[E.z1,E.z2,E.z3].map(z=>A(z,'decision_summary')).filter(Boolean);\nif(zs.length)chips.push(['thermo','#5fc4cf','Now',zs[0]]);\nelse{const away=[E.p1,E.p2,E.p3].filter(p=>V(p)==='away').length;if(away)chips.push(['thermo','#5fc4cf','Now',`${away} zone${away>1?'s':''} set back`]);}\nreturn CSS+`<div class=\"row\" style=\"margin-bottom:6px\"><div class=\"cap\">Next up \u00b7 what URA will do</div></div>\n<div style=\"display:flex;gap:8px\">${chips.slice(0,3).map(c=>`<div style=\"flex:1;min-width:0;padding:8px 12px;border-radius:14px;background:#16181a\"><div class=\"row\" style=\"justify-content:flex-start;gap:6px;color:${c[1]}\">${ic(c[0],15)}<span class=\"xs\" style=\"font-weight:700\">${c[2]}</span></div><div class=\"sm\" style=\"font-weight:600;margin-top:3px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden\">${c[3]}</div></div>`).join('')}</div>`;\n ]]]"
    }
   },
   "v9_6f501d8d5c": {
@@ -393,7 +393,7 @@
      "layout_type": "custom:grid-layout",
      "layout": {
       "grid-template-columns": "64px 452px 1fr 1fr 1fr 44px",
-      "grid-template-rows": "112px 1fr 1fr",
+      "grid-template-rows": "128px 1fr 1fr",
       "grid-template-areas": "\"rail hero needs next next music\"\n\"rail hero energy climate security music\"\n\"rail hero people cars weather music\"",
       "grid-gap": "12px",
       "padding": "16px 16px 16px 0",
@@ -1801,7 +1801,7 @@
          "nm": "sensor.ura_notification_manager_nm_alert_state",
          "gen": "sensor.ura_energy_coordinator_generator_status",
          "anom": "sensor.ura_hvac_coordinator_hvac_anomaly",
-         "offline": null
+         "offline": "sensor.ura_coordinator_manager_devices_offline"
         },
         "OWNER": "66bda3b7288045e89a02eb391aa2e1dc"
        },
@@ -1835,11 +1835,12 @@
       {
        "template": [
         "v9_tile",
-        "v9_a76669a209"
+        "v9_69eefb498b"
        ],
        "variables": {
         "E": {
          "bs": "sensor.ura_energy_coordinator_battery_strategy",
+         "tou": "sensor.ura_energy_coordinator_tou_period",
          "z1": "sensor.ura_hvac_coordinator_zone_1_status",
          "z2": "sensor.ura_hvac_coordinator_zone_2_status",
          "z3": "sensor.ura_hvac_coordinator_zone_3_status",
@@ -5693,43 +5694,48 @@
          ],
          "variables": {
           "E": {
-           "name": "Study B",
-           "occ": "binary_sensor.study_b_occupied",
-           "t": "sensor.study_b_temperature",
-           "h": "sensor.study_b_humidity",
-           "off": "sensor.study_b_unavailable_entities",
-           "auto": "switch.study_b_automation",
-           "egress": "binary_sensor.study_b_egress_window_open",
-           "nxt": "sensor.study_b_next_occupancy_time",
+           "name": "Study A",
+           "occ": "binary_sensor.study_a_occupied",
+           "t": "sensor.study_a_temperature",
+           "h": "sensor.study_a_humidity",
+           "off": "sensor.studya_room_device_unavailable_entities",
+           "auto": "switch.study_a_automation",
+           "egress": "binary_sensor.study_a_egress_window_open",
+           "nxt": "sensor.study_a_next_occupancy_time",
            "lights": [
-            "light.dimmer_shellyplus_wifi_studyb",
-            "light.dimmer_shellyplus_wifi_studyb1",
-            "light.dimmer_shellyplus_wifi_studyb1"
+            "light.smart_light_23031714641167590a0248e1e9c00955",
+            "light.switch_leviton_thread_studya_pucks",
+            "light.switch_leviton_thread_studya_fancyoverhead",
+            "light.elgato_bw08k1a03085",
+            "light.elgato_cw39j1a00672",
+            "light.smart_light_23031714641167590a0248e1e9c00955"
            ],
-           "fans": [],
+           "fans": [
+            "fan.polyfan_dreo704s_wifi_studya"
+           ],
            "covers": [
-            "cover.study_b_shade"
+            "cover.study_a_blinds"
            ],
-           "media": "media_player.study_b_3"
+           "media": "media_player.study_a_3"
           },
           "OWNER": ""
          },
          "type": "custom:button-card",
          "tap_action": {
           "action": "navigate",
-          "navigation_path": "/ura-v9/room-study-b"
+          "navigation_path": "/ura-v9/room-study-a"
          },
          "hold_action": {
           "action": "more-info",
-          "entity": "binary_sensor.study_b_occupied"
+          "entity": "binary_sensor.study_a_occupied"
          },
          "styles": {
           "card": [
            {
-            "background": "[[[ return states['binary_sensor.study_b_occupied']&&states['binary_sensor.study_b_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
+            "background": "[[[ return states['binary_sensor.study_a_occupied']&&states['binary_sensor.study_a_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
            },
            {
-            "border": "[[[ return states['binary_sensor.study_b_occupied']&&states['binary_sensor.study_b_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
+            "border": "[[[ return states['binary_sensor.study_a_occupied']&&states['binary_sensor.study_a_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
            },
            {
             "padding": "12px 14px"
@@ -5738,7 +5744,7 @@
           "custom_fields": {}
          },
          "custom_fields": {},
-         "entity": "binary_sensor.study_b_occupied"
+         "entity": "binary_sensor.study_a_occupied"
         },
         {
          "template": [
@@ -6094,41 +6100,49 @@
          ],
          "variables": {
           "E": {
-           "name": "Ziri Bedroom",
-           "occ": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
-           "t": "sensor.ziri_bedroom_bedroom_5_temperature",
-           "h": "sensor.ziri_bedroom_bedroom_5_humidity",
-           "off": "sensor.ziri_bedroom_bedroom_5_unavailable_entities",
-           "auto": "switch.ziri_bedroom_bedroom_5_automation",
-           "egress": "binary_sensor.ziri_bedroom_bedroom_5_egress_window_open",
-           "nxt": "sensor.ziri_bedroom_bedroom_5_next_occupancy_time",
+           "name": "Media Room",
+           "occ": "binary_sensor.media_room_occupied",
+           "t": "sensor.media_room_temperature",
+           "h": "sensor.media_room_humidity",
+           "off": "sensor.media_unavailable_entities",
+           "auto": "switch.media_automation",
+           "egress": "binary_sensor.media_room_egress_window_open",
+           "nxt": "sensor.media_room_next_occupancy_time",
            "lights": [
-            "switch.switch_sonoffm4rm_matter_ziribedroom"
+            "light.dimmer_d2lv_thread_mediaroom",
+            "switch.switch_shelly_wifi_mediaroom_sw0",
+            "switch.switch_shelly_wifi_mediaroom_sw1",
+            "light.media_room_mediaroomdimmer",
+            "light.media_room_mediaroomdimmer"
            ],
            "fans": [
-            "fan.fanswitch_treat_wifi_ziribedroom"
+            "fan.media_room_ceiling_fan_2"
            ],
-           "covers": [],
-           "media": "media_player.ziris_room_3"
+           "covers": [
+            "cover.media_center",
+            "cover.media_left",
+            "cover.media_right"
+           ],
+           "media": null
           },
           "OWNER": ""
          },
          "type": "custom:button-card",
          "tap_action": {
           "action": "navigate",
-          "navigation_path": "/ura-v9/room-ziri-bedroom"
+          "navigation_path": "/ura-v9/room-media-room"
          },
          "hold_action": {
           "action": "more-info",
-          "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied"
+          "entity": "binary_sensor.media_room_occupied"
          },
          "styles": {
           "card": [
            {
-            "background": "[[[ return states['binary_sensor.ziri_bedroom_bedroom_5_occupied']&&states['binary_sensor.ziri_bedroom_bedroom_5_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
+            "background": "[[[ return states['binary_sensor.media_room_occupied']&&states['binary_sensor.media_room_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
            },
            {
-            "border": "[[[ return states['binary_sensor.ziri_bedroom_bedroom_5_occupied']&&states['binary_sensor.ziri_bedroom_bedroom_5_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
+            "border": "[[[ return states['binary_sensor.media_room_occupied']&&states['binary_sensor.media_room_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
            },
            {
             "padding": "12px 14px"
@@ -6137,7 +6151,7 @@
           "custom_fields": {}
          },
          "custom_fields": {},
-         "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied"
+         "entity": "binary_sensor.media_room_occupied"
         }
        ],
        "view_layout": {
@@ -85827,7 +85841,7 @@
           "nmd": "sensor.ura_notification_manager_notification_delivery_rate",
           "coord": "sensor.ura_coordinator_manager_coordinator_summary",
           "hahm": "sensor.hahm_layers",
-          "off": null,
+          "off": "sensor.ura_coordinator_manager_devices_offline",
           "gen": "sensor.generac_2325624_status_2",
           "ups1": "sensor.av_closet_madrone_av_ups_status",
           "ups2": "sensor.phalanxu8_423_ups_my_ups_status",

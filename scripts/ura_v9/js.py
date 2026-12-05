@@ -106,12 +106,15 @@ HOME_NEXT = r"""
 const nb=A(E.bs,'next_decision_boundary')||{};const cw=A(E.bs,'charge_window_opens_at');
 const chips=[];
 if(cw){const d=new Date(cw);if(d>new Date())chips.push(['clock','#5fc4cf',T12(cw),'Battery charges']);}
-if(nb.event){const d=new Date(Date.now()+(nb.in_minutes||0)*60000);chips.push(['bolt','#5fc4cf',T12(d),cap(nb.event).replace(' starts',' starts')]);}
+const sch=E.tou?A(E.tou,'schedule_today'):null;const now=new Date();const hm=now.getHours()*60+now.getMinutes();
+const nx=sch?sch.find(r=>{const [h,m]=r.start.split(':').map(Number);return h*60+m>hm;}):null;
+if(nx){const [h,m]=nx.start.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);chips.push(['bolt','#5fc4cf',T12(d),cap(nx.period)+' starts']);}
+else if(nb.event&&nb.at){chips.push(['bolt','#5fc4cf',T12(nb.at),cap(nb.event)]);}
 const zs=[E.z1,E.z2,E.z3].map(z=>A(z,'decision_summary')).filter(Boolean);
 if(zs.length)chips.push(['thermo','#5fc4cf','Now',zs[0]]);
 else{const away=[E.p1,E.p2,E.p3].filter(p=>V(p)==='away').length;if(away)chips.push(['thermo','#5fc4cf','Now',`${away} zone${away>1?'s':''} set back`]);}
 return CSS+`<div class="row" style="margin-bottom:6px"><div class="cap">Next up · what URA will do</div></div>
-<div style="display:flex;gap:8px">${chips.slice(0,3).map(c=>`<div style="flex:1;min-width:0;padding:8px 12px;border-radius:14px;background:#16181a"><div class="row" style="justify-content:flex-start;gap:6px;color:${c[1]}">${ic(c[0],15)}<span class="xs" style="font-weight:700">${c[2]}</span></div><div class="sm ell" style="font-weight:600;margin-top:3px">${c[3]}</div></div>`).join('')}</div>`;
+<div style="display:flex;gap:8px">${chips.slice(0,3).map(c=>`<div style="flex:1;min-width:0;padding:8px 12px;border-radius:14px;background:#16181a"><div class="row" style="justify-content:flex-start;gap:6px;color:${c[1]}">${ic(c[0],15)}<span class="xs" style="font-weight:700">${c[2]}</span></div><div class="sm" style="font-weight:600;margin-top:3px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${c[3]}</div></div>`).join('')}</div>`;
 """
 
 HOME_ENERGY = r"""

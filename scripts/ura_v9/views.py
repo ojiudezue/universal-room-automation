@@ -202,7 +202,7 @@ def home(R):
                    extra={"fc": (fc, [{"position": "absolute"}, {"left": "6px"}, {"right": "6px"}, {"bottom": "34px"}, {"z-index": "2"}])})
     music = tile("music", js.HOME_MUSIC, E=E, OWNER=owner, css=[{"padding": "0"}])
     return view("home", "Home", ['hero needs next next music', 'hero energy climate security music', 'hero people cars weather music'],
-                "452px 1fr 1fr 1fr 44px", "112px 1fr 1fr",
+                "452px 1fr 1fr 1fr 44px", "128px 1fr 1fr",
                 [hero, needs, nxt, energy, climate, security, people, cars, weather, music], owner)
 
 
