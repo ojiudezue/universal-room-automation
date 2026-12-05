@@ -2885,12 +2885,21 @@ class HVACCoordinator(BaseCoordinator):
         # B-L1 (2026-08-06): hoist activity_logger lookup once per tick rather
         # than re-fetching inside every zone iteration (two branches used it).
         activity_logger = self.hass.data.get(DOMAIN, {}).get("activity_logger")
+        # D1.1 display stamp hygiene: drop removed zones' stamps.
+        for _zid in [z for z in self._zone_away_since if z not in self._zone_manager.zones]:
+            self._zone_away_since.pop(_zid, None)
         # snapshot: zones dict may be pruned by _handle_zm_zones_updated mid-await
         for zone_id, zone in list(self._zone_manager.zones.items()):
             # v5.103.20 (plan §5.2 / INV-4): zone-scoped fast run — every
             # other zone is skipped at the loop top, before any read/write.
             if zone_filter is not None and zone_id not in zone_filter:
                 continue
+            # D1.1 (display only): a zone whose adapter-read preset
+            # (`zone.preset_mode`, set via `preset_of_for` in
+            # update_zone_climate_state) is not away loses its away stamp,
+            # so the next away write re-stamps it (non-S1 writers included).
+            if zone.preset_mode != "away":
+                self._zone_away_since.pop(zone_id, None)
             # v4.7.8 D8: Skip preset apply for zones paused by EgressManager.
             # Preset restoration happens on resume; applying here would push
             # a preset to an off compressor and the restore would override it.
@@ -3954,10 +3963,14 @@ class HVACCoordinator(BaseCoordinator):
                 self._zone_last_s1_write[zone_id] = (
                     effective_preset, preset_change_reason, _s1_ts,
                 )
-                # D1.1 display stamp (no decision reads it).
+                # D1.1 display stamp (no decision reads it). An applied away
+                # write is always a move INTO away: S1 skips a zone whose
+                # adapter read is already its target (C35), and the loop top
+                # dropped the stamp when that read was not away. So the first
+                # away write after a restart is a real transition too.
                 if effective_preset != "away":
                     self._zone_away_since.pop(zone_id, None)
-                elif not (_prev_applied is not None and _prev_applied[0] == "away"):
+                else:
                     self._zone_away_since[zone_id] = _s1_ts
                 if effective_preset == "away":
                     self._zone_last_away_reason[zone_id] = preset_change_reason

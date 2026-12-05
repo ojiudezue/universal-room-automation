@@ -17670,6 +17670,9 @@ class DevicesOfflineSensor(AggregationEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_icon = "mdi:lan-disconnect"
     _attr_state_class = SensorStateClass.MEASUREMENT
+    # Review A-MED: `rooms` can exceed the recorder's 16 KB attribute limit
+    # and changes every refresh during an outage.
+    _unrecorded_attributes = frozenset({"rooms"})
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, entry)
@@ -17710,6 +17713,10 @@ class DevicesOfflineSensor(AggregationEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         if not self._roll or not self._roll.get("registry_ok"):
+            return None
+        # Startup (review B-LOW): rooms exist but none has reported yet ->
+        # unknown, never a false 0.
+        if self._roll.get("room_count", 0) > 0 and self._roll.get("reporting", 0) == 0:
             return None
         return int(self._roll.get("total", 0))
 

@@ -155,33 +155,90 @@ async def test_away_since_is_the_real_s1_away_write(mods):
         assert len(_writes(hass, ENT, "away")) == 1
         # The thermostat now reads away (what the adapter read sees).
         H.set_climate(hass, ENT, preset_mode="away", hold_activity="away")
+        coord.zone_manager.zones[ZONE].preset_mode = "away"
         assert _summary(mods, hass, coord) == "Away since 10:09; no one in this zone."
-        # Re-issue: the zone falls back to home on the feed, S1 writes away again.
-        H.set_climate(hass, ENT, preset_mode="home", hold_activity="home")
-        coord.zone_manager.zones[ZONE].preset_mode = "home"
-        clk.t = T0 + S(seconds=1200)
+        # A later tick with the zone still reading away keeps the stamp.
+        clk.t = T0 + S(seconds=700)
+        await coord._apply_house_state_presets()
+        await _drain(hass)
+        assert len(_writes(hass, ENT, "away")) == 1
+        assert _summary(mods, hass, coord) == "Away since 10:09; no one in this zone."
+
+
+@pytest.mark.asyncio
+async def test_away_since_restamps_after_non_s1_home(mods):
+    """Review A-LOW: S1 away at 10:09, a non-S1 writer (pre-arrival) puts the
+    zone on home, S1 sends it away again at 10:20 -> "since 10:20", not 10:09."""
+    with _Clock(T0) as clk:
+        coord, hass, coords, _ = _setup(
+            mods, rooms={ZONE: [("bed1", "bedroom", {"occupied": False, "ev": T0, "active": True})]},
+            presets={"zone_1": "home", "zone_2": "home", "zone_3": "home"},
+        )
+        coord.zone_manager.update_room_conditions(house_state="home_day")
+        coords["bed1"].active = False
+        clk.t = T0 + S(seconds=545)
         coord.zone_manager.update_room_conditions(house_state="home_day")
         await coord._apply_house_state_presets()
         await _drain(hass)
-        assert len(_writes(hass, ENT, "away")) == 2           # a real re-issue
+        z = coord.zone_manager.zones[ZONE]
+        z.preset_mode = "away"
         H.set_climate(hass, ENT, preset_mode="away", hold_activity="away")
         assert _summary(mods, hass, coord) == "Away since 10:09; no one in this zone."
-        # Someone returns: S1 writes home, which clears the stamp. If the
-        # thermostat later reads away with no S1 away write (e.g. its own
-        # schedule), the old time must not be shown.
-        coords["bed1"].active = True
-        coords["bed1"].data["occupied"] = True
-        coords["bed1"].ev = clk.t
+        # Non-S1 writer sets home; S1's last applied write is still away.
+        z.preset_mode = "home"
+        H.set_climate(hass, ENT, preset_mode="home", hold_activity="home")
+        clk.t = T0 + S(seconds=1200)                      # 10:20
         coord.zone_manager.update_room_conditions(house_state="home_day")
+        await coord._apply_house_state_presets()
+        await _drain(hass)
+        assert len(_writes(hass, ENT, "away")) == 2
+        z.preset_mode = "away"
+        H.set_climate(hass, ENT, preset_mode="away", hold_activity="away")
+        assert _summary(mods, hass, coord) == "Away since 10:20; no one in this zone."
+
+
+@pytest.mark.asyncio
+async def test_non_s1_home_drops_stamp_without_s1_write(mods):
+    """Stamp 10:00; a non-S1 writer puts the zone on home and S1 has nothing
+    to write (room in use, target home). The tick still drops the stamp, so a
+    later away the thermostat reaches on its own shows no stale time."""
+    with _Clock(T0) as clk:
+        coord, hass, _coords, _ = _exit_setup(mods, clk)
+        coord._zone_away_since[ZONE] = T0
+        coord.zone_manager.zones[ZONE].preset_mode = "home"
+        await coord._apply_house_state_presets()
+        await _drain(hass)
+        assert _writes(hass, ENT) == []
+        H.set_climate(hass, ENT, preset_mode="away", hold_activity="away")
+        assert _summary(mods, hass, coord) == "Away; no one in this zone."
+
+
+@pytest.mark.asyncio
+async def test_away_stamp_pruned_when_zone_removed(mods):
+    with _Clock(T0) as clk:
+        coord, hass, _coords, _ = _exit_setup(mods, clk)
+        coord._zone_away_since["zone_gone"] = T0
+        coord._zone_away_since[ZONE] = T0
         coord.zone_manager.zones[ZONE].preset_mode = "away"
         await coord._apply_house_state_presets()
         await _drain(hass)
-        assert len(_writes(hass, ENT, "home")) >= 1
+        assert "zone_gone" not in coord._zone_away_since
+
+
+@pytest.mark.asyncio
+async def test_s1_home_write_clears_away_stamp(mods):
+    """The zone reads away (stamped 10:00); someone is in it, S1 writes home,
+    which clears the stamp at the write site. If the thermostat then reads
+    away with no S1 away write, the old time must not be shown."""
+    with _Clock(T0) as clk:
+        coord, hass, _coords, _ = _exit_setup(mods, clk)
+        z = coord.zone_manager.zones[ZONE]
+        z.preset_mode = "away"
         H.set_climate(hass, ENT, preset_mode="away", hold_activity="away")
-        coords["bed1"].active = False
-        coords["bed1"].data["occupied"] = False
-        clk.t = clk.t + S(hours=2)
-        coord.zone_manager.update_room_conditions(house_state="home_day")
+        coord._zone_away_since[ZONE] = T0
+        await coord._apply_house_state_presets()
+        await _drain(hass)
+        assert len(_writes(hass, ENT, "home")) == 1
         assert _summary(mods, hass, coord) == "Away; no one in this zone."
 
 

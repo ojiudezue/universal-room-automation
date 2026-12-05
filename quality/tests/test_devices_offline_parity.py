@@ -167,6 +167,25 @@ async def test_devices_offline_registered_under_cm_entry(monkeypatch):
     assert len(hits) == 1
 
 
+def test_devices_offline_rooms_attribute_unrecorded():
+    assert sensor_mod.DevicesOfflineSensor._unrecorded_attributes == frozenset({"rooms"})
+
+
+def test_devices_offline_unknown_while_no_room_reports(fixture_hass):
+    """Startup: 4 rooms, none of their sensors has a state yet -> None, not 0."""
+    fixture_hass.states.get = lambda eid: None
+    state, attrs = _sensor_read(fixture_hass)
+    assert state is None
+    assert attrs["room_count"] == 4 and attrs["rooms_reporting"] == 0
+
+
+def test_devices_offline_zero_rooms_is_zero(fixture_hass):
+    """No room entries at all -> a real 0 (nothing can be offline)."""
+    fixture_hass.config_entries.async_entries = lambda domain: []
+    state, _ = _sensor_read(fixture_hass)
+    assert state == 0
+
+
 def test_devices_offline_sensor_identity_and_cm_device():
     from custom_components.universal_room_automation import sensor as sensor_mod
     hass = MagicMock()
