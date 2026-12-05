@@ -154,6 +154,64 @@ than one sentence links to v8.
 | HA Health Monitor | Health | CUT | console |
 | Music player + room list | Music | KEEP (1 tile) | now playing + following line |
 
+### 3.2a Cutting-room-floor scan: v8 vs the B prototypes (2026-12-05, before simplification)
+
+Operator: "did we leave out security and Health? ... Scan URAv8 and see what we left on the cutting room floor even
+before we start to simplify." I scanned the live `ura-v8` config (9 views, every section) against draft 1 and draft 2.
+✔ = covered, ◐ = partly, ✗ = missing.
+
+| v8 view | Section / item | v9 B | Where, or what is missing |
+|---|---|---|---|
+| Actions | all 6 groups (garage, patio, doors, lockouts, lights/fans, blinds, guest left) | ✔ | Quick actions page |
+| Now | glance stats, weather_hero, forecast, today stats, house state, battery strategy, next state | ✔ | Home hero, Next-up, tiles |
+| Now | `security_score` hero | ✗ | deliberately cut (a score is a diagnostic) |
+| Now | **CX-90 vehicle-status-card**: doors, tyres, 7 warnings, refresh/flash/hazards, cabin climate | ✗ | **missing: car detail sheet** |
+| Energy | posture, strategy detail, EV, storm, savings, bank, controls, forecast vs actual | ✔ | Energy2 |
+| Energy | Battery Plan knobs (EV waits until 85%, lead time, 4 night-drain targets) | ◐ | rules text only; knobs belong in the controls block |
+| Energy | lifetime charged/discharged; energy-history shortcut | ✗ | minor; a link to the HA Energy panel |
+| People | census, where is everyone, signals, mode, guest left, crossings | ✔ | People2 |
+| People | likely next room + next-room accuracy; total on property | ✗ | add to person cards (owner account) |
+| People | **phone left home** list | ✗ | **missing; it is an action prompt, belongs on Attention** |
+| People | family map | ✗ | places listed instead; map only on the owner account (§5.2) |
+| Security | armed state, locks, lockouts, open entries, arrivals, alert, water, perimeter | ✔ | Security page |
+| Security | **openings by name** (35-entity list of doors, windows, covers) | ◐ | count only; **needs the named list** |
+| Security | Security Coordinator on/off switch | ✗ | owner-only control |
+| Security | cameras: 6 egress + 10 exterior | ◐ | 4 shown + link |
+| Security | 8 interior cameras | ✗ | cut on shared screens (privacy); owner account only |
+| Security | ELK alarm tile | ✗ | left out on purpose (ELK unreliable, operator rule) |
+| Climate | presets, ranges, behaviours, savings, manual changes, rooms holding, settings | ✔ | Climate2 |
+| Climate | **HVAC anomaly** (advisory now: 1 active, 4 suppressed) | ✗ | **missing; belongs on Health and Attention** |
+| Health | **the whole view**: coordinators 8/8, safety, anomalies, memory/DB, last activity, NM (sent today, alert state, channels, delivery, suppress/dry-run/enable), HA Health Monitor layers | ✗ | **only an Alerts tile on Security** |
+| Music | player + following-rooms list | ◐ | peek tile only |
+| Rooms | zones, 47 cards, pop-ups, night lights, status & control | ✔ | Rooms2 + quick sheet |
+
+**Proposal, Security (add to the page):**
+- A named **Openings** list grouped as doors, windows, covers and garage, each with a state and open time.
+- A **perimeter timeline** for today (time, camera, identity or "unknown").
+- **Lock regime** status (auto garage lockout, away lock: on/off and why).
+- Cameras as a 6 + 10 grid of snapshot stills that open live on tap; interior cameras on the owner account only.
+- The Security Coordinator switch, owner-only. ELK stays out.
+
+**Proposal, Health:** a **"House health" page on the owner account only** (8th rail item, hidden on kiosks), built as
+one row per system with a traffic light and one line:
+- URA coordinators (8 of 8, HVAC advisory).
+- Safety (94 sensors, clear).
+- Notifications (sent today, delivery %, channels, the active alert and its repeat state, plus the suppress / dry-run /
+  enable switches).
+- HA Health Monitor layers.
+- Anomalies (HVAC, energy circuits).
+- Devices offline house-wide (GAP-3 rollup).
+- Network and UPS.
+- Panel CPU (the trip-wire).
+- Database and memory.
+
+Every non-green row also feeds the **Attention** tile on Home, which every account sees. Kiosks get Attention only.
+
+**Proposal, Car:** tap a car → car sheet with doors, tyres, warnings, last update, and actions (refresh, flash lights,
+precondition cabin). The X5 gets the same sheet when it is linked.
+
+**Proposal, Music:** Home tile = now playing + "following · 3 rooms"; tap → player sheet with the room list.
+
 ### 3.3 Counts
 - Views (9): KEEP 3, MOVE 5, CUT 1.
 - Sections / card classes (48 rows): **KEEP 14, MOVE 12, CUT 22**.
