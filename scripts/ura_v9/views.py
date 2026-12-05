@@ -75,12 +75,12 @@ def tile(area, body_js, tap=None, hold=None, entity=None, css=None, timer=None, 
     return c
 
 
-def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", radius="999px", icon=None):
+def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", radius="999px", icon=None, pad="0 14px"):
     TEMPLATES.setdefault("v9_btn", {"custom_fields": {"b": "[[[ " + js.ICONS + " return variables.icon ? ic(variables.icon,22) : variables.label; ]]]"}})
     return {"type": "custom:button-card", "template": "v9_btn", "variables": {"icon": icon or "", "label": label},
             "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
             "tap_action": tap, "hold_action": hold or {"action": "none"},
-            "styles": {"card": [{"height": h}, {"width": w}, {"min-width": h if icon else "0"}, {"border-radius": radius}, {"padding": "0 14px" if not icon else "0"},
+            "styles": {"card": [{"height": h}, {"width": w}, {"min-width": h if icon else "0"}, {"border-radius": radius}, {"padding": pad if not icon else "0"},
                                 {"box-shadow": "none"}, {"border": "none"},
                                 {"background": "[[[ return (" + pressed_js + ") ? '#5fc4cf' : 'rgba(14,15,16,.78)' ]]]"},
                                 {"color": "[[[ return (" + pressed_js + ") ? '#121415' : '#eceff1' ]]]"},

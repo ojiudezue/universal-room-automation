@@ -144,7 +144,7 @@ if(E.cam){const on=V(E.cam)==='on';L.push(row('eye','Camera','',on,on?'on':'off'
 L.push(row('pulse','Bluetooth',E.scanner?'scanner here':'no scanner',false,E.scanner?'—':'—'));
 const n=L.length-1;const on=[...E.msens,...E.psens,E.cam].filter(s=>s&&V(s)==='on').length;
 return CSS+`${hd('eye','Sensors',`${on} of ${n} see someone`,on?'w':'')}<div style="margin-top:8px">${L.join('')}</div>
-<div class="grow"></div><div class="xs dim" style="margin-bottom:44px">Empties ${E.timeout?Math.round(E.timeout/60)+' min':''} after the last signal</div>`;
+<div class="grow"></div><div class="xs dim">Empties ${E.timeout?Math.round(E.timeout/60)+' min':''} after the last signal</div><div class="cap" style="margin:8px 0 44px">Hold the room</div>`;
 """
 
 ROOM_MEMORY = r"""
@@ -158,12 +158,12 @@ ${cell('In use this week',(N(V(E.occ7))??'—')+'%')}${cell('Today so far',(N(V(
 ROOM_COMFORT = r"""
 const t=parseFloat(V(E.t));const h=parseFloat(V(E.h));
 const lo=parseFloat(V(E.tmin))||E.heat||68,hi=parseFloat(V(E.tmax))||E.cool||76,hm=parseFloat(V(E.hmax))||E.hfan||60;
-const rng=(v,a,b,b0,b1,unit,label,set)=>{if(isNaN(v))return `<div><div class="row"><span class="sm" style="font-weight:600">${label}</span><span class="sm dim">${set}</span></div><div class="xs dim">—</div></div>`;
+const rng=(v,a,b,b0,b1,unit,label,set)=>{if(isNaN(v))return `<div><div class="row"><span class="sm" style="font-weight:600">${label}</span><span class="sm dim">${set}</span></div><div class="xs orange" style="margin-top:4px">not reporting</div></div>`;
  const x=Math.max(0,Math.min(100,(v-a)/(b-a)*100)),l=(b0-a)/(b-a)*100,r=(b1-a)/(b-a)*100,okv=v>=b0&&v<=b1;
  return `<div><div class="row"><span class="sm" style="font-weight:600">${label}</span><span class="sm dim">${set}</span></div><div class="xs ${okv?'':'orange'}" style="font-weight:600;margin-top:6px">${Math.round(v)}${unit}</div><div style="position:relative;height:6px;border-radius:3px;background:#2b2f33;margin-top:4px"><div style="position:absolute;left:${l}%;width:${r-l}%;top:0;bottom:0;background:#2c4a3a;border-radius:3px"></div><div style="position:absolute;left:calc(${x}% - 2px);top:-4px;width:4px;height:14px;border-radius:2px;background:${okv?'#eceff1':'#f0a35a'}"></div></div></div>`};
 const over=!isNaN(t)&&(t>hi?`${Math.round(t-hi)}° over the room’s comfort range`:t<lo?`${Math.round(lo-t)}° under the room’s comfort range`:'Within the room’s comfort range');
 const zn=E.zone?E.zone+' zone':'';
-return CSS+`${hd('thermo','Comfort',zn?zn:'No zone thermostat')}<div style="display:flex;align-items:flex-end;gap:16px;margin-top:10px"><div class="big">${isNaN(t)?'—':Math.round(t)}<sup>°</sup></div><div class="sm dim" style="padding-bottom:6px">${isNaN(h)?'—':Math.round(h)}% humidity</div></div>
+return CSS+`${hd('thermo','Comfort',zn?zn:'No zone thermostat')}<div style="display:flex;align-items:flex-end;gap:16px;margin-top:10px"><div class="${isNaN(t)?'mid orange':'big'}">${isNaN(t)?'Temperature not reporting':Math.round(t)+'<sup>°</sup>'}</div><div class="sm dim" style="padding-bottom:6px">${isNaN(h)?'—':Math.round(h)}% humidity</div></div>
 <div style="display:flex;flex-direction:column;gap:16px;margin-top:16px">${rng(t,60,90,lo,hi,'°','Temperature',`room comfort ${lo}–${hi}°`)}${rng(h,20,80,30,hm,'%','Humidity',`comfort below ${hm}%`)}</div>
 ${E.fan_t?`<div class="li" style="margin-top:16px"><span>Fans</span><span class="sm dim">run above ${E.fan_t}°</span></div>`:''}
 <div class="grow"></div><div class="sm ${over&&over.startsWith('Within')?'green':'orange'}" style="margin-bottom:56px">${over||''}</div>`;
@@ -219,9 +219,9 @@ def room_page(R, e, owner):
     hero = tile("hero", ROOM_HERO, E=e, tap=back, css=[{"padding": "0"}], entity=e["occ"],
                 extra={"sc": (scenes, [{"position": "absolute"}, {"left": "24px"}, {"bottom": "24px"}, {"z-index": "2"}])} if scenes["cards"] else None)
     holds = {"type": "horizontal-stack", "cards": [
-        small_btn("Hold in use", {"action": "toggle", "entity": e["hold_occ"]}, pressed_js=f"states['{e['hold_occ']}']&&states['{e['hold_occ']}'].state==='on'", h="32px", radius="10px"),
-        small_btn("Hold empty", {"action": "toggle", "entity": e["hold_vac"]}, pressed_js=f"states['{e['hold_vac']}']&&states['{e['hold_vac']}'].state==='on'", h="32px", radius="10px"),
-    ] + ([small_btn("Manual", {"action": "toggle", "entity": e["manual"]}, pressed_js=f"states['{e['manual']}']&&states['{e['manual']}'].state==='on'", h="32px", radius="10px")] if e["manual"] else []),
+        small_btn("In use", {"action": "toggle", "entity": e["hold_occ"]}, pressed_js=f"states['{e['hold_occ']}']&&states['{e['hold_occ']}'].state==='on'", h="32px", radius="10px", pad="0 4px"),
+        small_btn("Empty", {"action": "toggle", "entity": e["hold_vac"]}, pressed_js=f"states['{e['hold_vac']}']&&states['{e['hold_vac']}'].state==='on'", h="32px", radius="10px", pad="0 4px"),
+    ] + ([small_btn("Manual", {"action": "toggle", "entity": e["manual"]}, pressed_js=f"states['{e['manual']}']&&states['{e['manual']}'].state==='on'", h="32px", radius="10px", pad="0 4px")] if e["manual"] else []),
         "card_mod": {"style": "#root { gap: 6px; }"}}
     sensors = tile("sensors", ROOM_SENSORS, E=e, extra={"holds": (holds, [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"bottom": "16px"}, {"z-index": "2"}])} if e["hold_occ"] and e["hold_vac"] else None)
     memory = tile("memory", ROOM_MEMORY, E=e)

@@ -110,14 +110,14 @@
     "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst L=[];const nm=V(E.nm);\nif(nm&&!['idle','clear','none','ok'].includes(nm))L.push(['#e5645a',`Alert ${nm}`]);\nconst locks=[E.lk1,E.lk2,E.lk3].filter(l=>!ok(V(l))).length;if(locks)L.push(['#f0a35a',`${locks} lock${locks>1?'s':''} silent`]);\nif(E.offline&&parseInt(V(E.offline))>0)L.push(['#f0a35a',`${V(E.offline)} devices offline`]);\nconst gs=V(E.gen);if(gs&&!['off','standby','ready'].includes(gs))L.push(['#f0a35a',`Generator ${gs}`]);\nconst an=V(E.anom);if(an&&!['normal','nominal','ok'].includes(an))L.push(['#f0a35a',`HVAC ${an}`]);\nif(!L.length)return CSS+`<div class=\"cap\" style=\"color:#7cc68d\">All clear</div><div class=\"sm dim\" style=\"margin-top:8px\">Nothing needs you</div>`;\nreturn CSS+`<div class=\"row\"><div class=\"cap\" style=\"color:#f0a35a\">Needs you \u00b7 ${L.length}</div><span class=\"xs teal\">Health \u2192</span></div>\n<div style=\"margin-top:4px\">${L.slice(0,3).map(x=>`<div class=\"row\" style=\"justify-content:flex-start;gap:8px;padding:4px 0\"><span style=\"width:8px;height:8px;border-radius:50%;background:${x[0]};flex-shrink:0\"></span><span class=\"xs ell\" style=\"font-weight:600\">${x[1]}</span></div>`).join('')}${L.length>3?`<div class=\"xs dim\">+${L.length-3} more</div>`:''}</div>`;\n ]]]"
    }
   },
-  "v9_24a8217896": {
+  "v9_a76669a209": {
    "custom_fields": {
-    "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst nb=A(E.bs,'next_decision_boundary')||{};const cw=A(E.bs,'charge_window_opens_at');\nconst chips=[];\nif(cw){const d=new Date(cw);if(d>new Date())chips.push(['clock','#5fc4cf',T12(cw),'Battery charge window']);}\nif(nb.event){const d=new Date(Date.now()+(nb.in_minutes||0)*60000);chips.push(['bolt','#5fc4cf',T12(d),cap(nb.event).replace(' starts',' starts')]);}\nconst zs=[E.z1,E.z2,E.z3].map(z=>A(z,'decision_summary')).filter(Boolean);\nif(zs.length)chips.push(['thermo','#5fc4cf','Now',zs[0]]);\nelse{const away=[E.p1,E.p2,E.p3].filter(p=>V(p)==='away').length;if(away)chips.push(['thermo','#5fc4cf','Now',`${away} zone${away>1?'s':''} set back`]);}\nreturn CSS+`<div class=\"row\" style=\"margin-bottom:6px\"><div class=\"cap\">Next up \u00b7 what URA will do</div></div>\n<div style=\"display:flex;gap:8px\">${chips.slice(0,3).map(c=>`<div style=\"flex:1;min-width:0;padding:8px 12px;border-radius:14px;background:#16181a\"><div class=\"row\" style=\"justify-content:flex-start;gap:6px;color:${c[1]}\">${ic(c[0],15)}<span class=\"xs\" style=\"font-weight:700\">${c[2]}</span></div><div class=\"sm ell\" style=\"font-weight:600;margin-top:3px\">${c[3]}</div></div>`).join('')}</div>`;\n ]]]"
+    "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst nb=A(E.bs,'next_decision_boundary')||{};const cw=A(E.bs,'charge_window_opens_at');\nconst chips=[];\nif(cw){const d=new Date(cw);if(d>new Date())chips.push(['clock','#5fc4cf',T12(cw),'Battery charges']);}\nif(nb.event){const d=new Date(Date.now()+(nb.in_minutes||0)*60000);chips.push(['bolt','#5fc4cf',T12(d),cap(nb.event).replace(' starts',' starts')]);}\nconst zs=[E.z1,E.z2,E.z3].map(z=>A(z,'decision_summary')).filter(Boolean);\nif(zs.length)chips.push(['thermo','#5fc4cf','Now',zs[0]]);\nelse{const away=[E.p1,E.p2,E.p3].filter(p=>V(p)==='away').length;if(away)chips.push(['thermo','#5fc4cf','Now',`${away} zone${away>1?'s':''} set back`]);}\nreturn CSS+`<div class=\"row\" style=\"margin-bottom:6px\"><div class=\"cap\">Next up \u00b7 what URA will do</div></div>\n<div style=\"display:flex;gap:8px\">${chips.slice(0,3).map(c=>`<div style=\"flex:1;min-width:0;padding:8px 12px;border-radius:14px;background:#16181a\"><div class=\"row\" style=\"justify-content:flex-start;gap:6px;color:${c[1]}\">${ic(c[0],15)}<span class=\"xs\" style=\"font-weight:700\">${c[2]}</span></div><div class=\"sm ell\" style=\"font-weight:600;margin-top:3px\">${c[3]}</div></div>`).join('')}</div>`;\n ]]]"
    }
   },
-  "v9_3700d362e6": {
+  "v9_6f501d8d5c": {
    "custom_fields": {
-    "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst per=V(E.tou)||'';const rate=parseFloat(A(E.tou,'import_rate'));const nxt=A(E.tou,'next_period');const hrs=A(E.tou,'hours_until_transition');\nconst sch=A(E.tou,'schedule_today');\nlet bar='';const W=196;\nif(Array.isArray(sch)&&sch.length){const now=new Date();const nh=now.getHours()+now.getMinutes()/60;\n bar=`<svg width=\"${W}\" height=\"54\" viewBox=\"0 0 ${W} 54\">`+sch.map(p=>{const a=parseFloat(String(p.start).split(':')[0])+parseFloat(String(p.start).split(':')[1]||0)/60,b=parseFloat(String(p.end).split(':')[0]||24)+parseFloat(String(p.end).split(':')[1]||0)/60||24;return `<rect x=\"${(W*a/24+1).toFixed(1)}\" y=\"10\" width=\"${(W*((b||24)-a)/24-2).toFixed(1)}\" height=\"8\" rx=\"4\" fill=\"${p.period==='off_peak'?'#3a6b52':'#b9853f'}\"/>`}).join('')+`<rect x=\"${(W*nh/24-2).toFixed(1)}\" y=\"2\" width=\"4\" height=\"24\" rx=\"2\" fill=\"#eceff1\"/>`+[0,6,12,18,24].map(i=>`<text x=\"${Math.min(Math.max(W*i/24,8),W-8)}\" y=\"48\" fill=\"#8a9299\" font-size=\"11\" text-anchor=\"middle\" font-family=\"Open Sans\">${String(i).padStart(2,'0')}</text>`).join('')+`</svg>`;}\nconst cost=N(V(E.cost),2),sv=N(V(E.saved),2),soc=N(A(E.bs,'soc'));\nreturn CSS+`${hd('bolt','Energy',`${cap(per)} | ${cap(V(E.bs))}`)}\n<div style=\"margin-top:14px;display:flex;align-items:flex-end;gap:12px\"><div class=\"big\">${isNaN(rate)?'\u2014':(rate*100).toFixed(1)}<sup>\u00a2</sup></div><div class=\"sm dim\" style=\"padding-bottom:4px\">${nxt?`\u2192 ${cap(nxt)} in ${hrs}h`:''}</div></div>\n<div style=\"margin-top:10px\">${bar}</div><div class=\"grow\"></div>\n<div class=\"row\"><span class=\"sm\">Spent <b>$${cost??'\u2014'}</b></span><span class=\"sm green\">saved $${sv??'\u2014'}</span></div><div class=\"xs dim\" style=\"margin-top:2px\">Battery ${soc??'\u2014'}%</div>`;\n ]]]"
+    "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst per=V(E.tou)||'';const rate=parseFloat(A(E.tou,'import_rate'));const nxt=A(E.tou,'next_period');const hrs=A(E.tou,'hours_until_transition');\nconst sch=A(E.tou,'schedule_today');\nlet bar='';const W=196;\nif(Array.isArray(sch)&&sch.length){const now=new Date();const nh=now.getHours()+now.getMinutes()/60;\n bar=`<svg width=\"${W}\" height=\"54\" viewBox=\"0 0 ${W} 54\">`+sch.map(p=>{const a=parseFloat(String(p.start).split(':')[0])+parseFloat(String(p.start).split(':')[1]||0)/60,b=parseFloat(String(p.end).split(':')[0]||24)+parseFloat(String(p.end).split(':')[1]||0)/60||24;return `<rect x=\"${(W*a/24+1).toFixed(1)}\" y=\"10\" width=\"${(W*((b||24)-a)/24-2).toFixed(1)}\" height=\"8\" rx=\"4\" fill=\"${p.period==='off_peak'?'#3a6b52':'#b9853f'}\"/>`}).join('')+`<rect x=\"${(W*nh/24-2).toFixed(1)}\" y=\"2\" width=\"4\" height=\"24\" rx=\"2\" fill=\"#eceff1\"/>`+[0,6,12,18,24].map(i=>`<text x=\"${Math.min(Math.max(W*i/24,8),W-8)}\" y=\"48\" fill=\"#8a9299\" font-size=\"11\" text-anchor=\"middle\" font-family=\"Open Sans\">${String(i).padStart(2,'0')}</text>`).join('')+`</svg>`;}\nconst cost=N(V(E.cost),2),sv=N(V(E.saved),2),soc=N(A(E.bs,'soc'));\nreturn CSS+`${hd('bolt','Energy',`${cap(per)}`)}\n<div style=\"margin-top:14px;display:flex;align-items:flex-end;gap:12px\"><div class=\"big\">${isNaN(rate)?'\u2014':(rate*100).toFixed(1)}<sup>\u00a2</sup></div><div class=\"sm dim\" style=\"padding-bottom:4px\">${nxt?`\u2192 ${cap(nxt)} in ${hrs}h`:''}</div></div>\n<div style=\"margin-top:10px\">${bar}</div><div class=\"grow\"></div>\n<div class=\"row\"><span class=\"sm\">Spent <b>$${cost??'\u2014'}</b></span><span class=\"sm green\">saved $${sv??'\u2014'}</span></div><div class=\"xs dim\" style=\"margin-top:2px\">Battery ${soc??'\u2014'}%</div>`;\n ]]]"
    }
   },
   "v9_fa53f326d7": {
@@ -215,9 +215,9 @@
     "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst occ=V(E.occ)==='on';const t=N(V(E.t));const h=N(V(E.h));const off=parseInt(V(E.off)||0)||0;\nlet since='';if(occ){const lc=S(E.occ).last_changed;since=' since '+T12(lc);}\nconst eg=E.egress?V(E.egress):null;\nconst chips=[chip('door',cap(E.type)), E.guest?chip('user','Guest room','gold'):'', (eg==='on'||eg==='off')?chip('window',eg==='on'?'Egress open':'Egress shut',eg==='on'?'warn':'n'):'',\n E.zone?chip('thermo',E.zone+' zone'):'', chip('door','Next to: '+(E.adj.length?E.adj.length+' rooms':'none set')), off?chip('wifi_off',off+' offline','alert'):chip('check','0 offline')].join('');\nconst act=[E.motion&&V(E.motion)==='on'?'motion':'',E.presence&&V(E.presence)==='on'?'presence':'',E.cam&&V(E.cam)==='on'?'camera':''].filter(Boolean);\nconst why=occ?(act.length?`${act.join(', ')} ${act.length>1?'agree':'sees'} someone here.`:'Held: no live signal, empties after the timeout.'):'Nobody here now.';\nreturn CSS+`<div style=\"position:absolute;inset:0;background:linear-gradient(180deg,#22262c 0%,#16191c 100%)\"></div>\n<div style=\"position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:24px;box-sizing:border-box\">\n<div class=\"sm dim\">\u2190 Rooms</div><div style=\"font-size:30px;font-weight:300;margin-top:8px\">${E.name}</div>\n<div class=\"sm ${occ?'gold':'dim'}\" style=\"margin-top:4px\">${occ?'In use'+since:'Empty'} \u00b7 ${t??'\u2014'}\u00b0 \u00b7 ${h??'\u2014'}%</div>\n<div style=\"display:flex;flex-wrap:wrap;gap:5px;margin-top:10px\">${chips}</div><div class=\"grow\"></div>\n<div class=\"why\" style=\"font-size:15px;margin-bottom:84px\">${why}</div></div>`;\n ]]]"
    }
   },
-  "v9_26405a6b3e": {
+  "v9_fca84012f3": {
    "custom_fields": {
-    "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst row=(icon,kind,name,on,t)=>`<div class=\"row\" style=\"padding:5px 0;border-top:1px solid rgba(255,255,255,.05)\"><span class=\"row\" style=\"gap:8px;justify-content:flex-start;min-width:0\"><span style=\"width:24px;height:24px;border-radius:7px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'}\">${ic(icon,14)}</span><span class=\"sm\" style=\"font-weight:600;white-space:nowrap\">${kind}</span><span class=\"xs dim ell\">${name}</span></span><span class=\"sm ${on?'gold':'dim'}\">${t}</span></div>`;\nconst L=[];\nE.msens.forEach(s=>{const on=V(s)==='on';L.push(row('pulse','Motion',(A(s,'friendly_name')||s).slice(0,22),on,ok(V(s))?(on?'on':'off'):'offline'))});\nE.psens.forEach(s=>{const on=V(s)==='on';L.push(row('eye','Presence',(A(s,'friendly_name')||s).slice(0,22),on,ok(V(s))?(on?'on':'off'):'offline'))});\nif(E.cam){const on=V(E.cam)==='on';L.push(row('eye','Camera','',on,on?'on':'off'))}\nL.push(row('pulse','Bluetooth',E.scanner?'scanner here':'no scanner',false,E.scanner?'\u2014':'\u2014'));\nconst n=L.length-1;const on=[...E.msens,...E.psens,E.cam].filter(s=>s&&V(s)==='on').length;\nreturn CSS+`${hd('eye','Sensors',`${on} of ${n} see someone`,on?'w':'')}<div style=\"margin-top:8px\">${L.join('')}</div>\n<div class=\"grow\"></div><div class=\"xs dim\" style=\"margin-bottom:44px\">Empties ${E.timeout?Math.round(E.timeout/60)+' min':''} after the last signal</div>`;\n ]]]"
+    "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst row=(icon,kind,name,on,t)=>`<div class=\"row\" style=\"padding:5px 0;border-top:1px solid rgba(255,255,255,.05)\"><span class=\"row\" style=\"gap:8px;justify-content:flex-start;min-width:0\"><span style=\"width:24px;height:24px;border-radius:7px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'}\">${ic(icon,14)}</span><span class=\"sm\" style=\"font-weight:600;white-space:nowrap\">${kind}</span><span class=\"xs dim ell\">${name}</span></span><span class=\"sm ${on?'gold':'dim'}\">${t}</span></div>`;\nconst L=[];\nE.msens.forEach(s=>{const on=V(s)==='on';L.push(row('pulse','Motion',(A(s,'friendly_name')||s).slice(0,22),on,ok(V(s))?(on?'on':'off'):'offline'))});\nE.psens.forEach(s=>{const on=V(s)==='on';L.push(row('eye','Presence',(A(s,'friendly_name')||s).slice(0,22),on,ok(V(s))?(on?'on':'off'):'offline'))});\nif(E.cam){const on=V(E.cam)==='on';L.push(row('eye','Camera','',on,on?'on':'off'))}\nL.push(row('pulse','Bluetooth',E.scanner?'scanner here':'no scanner',false,E.scanner?'\u2014':'\u2014'));\nconst n=L.length-1;const on=[...E.msens,...E.psens,E.cam].filter(s=>s&&V(s)==='on').length;\nreturn CSS+`${hd('eye','Sensors',`${on} of ${n} see someone`,on?'w':'')}<div style=\"margin-top:8px\">${L.join('')}</div>\n<div class=\"grow\"></div><div class=\"xs dim\">Empties ${E.timeout?Math.round(E.timeout/60)+' min':''} after the last signal</div><div class=\"cap\" style=\"margin:8px 0 44px\">Hold the room</div>`;\n ]]]"
    }
   },
   "v9_654cea95f9": {
@@ -235,9 +235,9 @@
     "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\nreturn CSS+`${hd('music','Music','No speaker in this room')}`; ]]]"
    }
   },
-  "v9_68a0ec3851": {
+  "v9_e1ff5e5087": {
    "custom_fields": {
-    "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst t=parseFloat(V(E.t));const h=parseFloat(V(E.h));\nconst lo=parseFloat(V(E.tmin))||E.heat||68,hi=parseFloat(V(E.tmax))||E.cool||76,hm=parseFloat(V(E.hmax))||E.hfan||60;\nconst rng=(v,a,b,b0,b1,unit,label,set)=>{if(isNaN(v))return `<div><div class=\"row\"><span class=\"sm\" style=\"font-weight:600\">${label}</span><span class=\"sm dim\">${set}</span></div><div class=\"xs dim\">\u2014</div></div>`;\n const x=Math.max(0,Math.min(100,(v-a)/(b-a)*100)),l=(b0-a)/(b-a)*100,r=(b1-a)/(b-a)*100,okv=v>=b0&&v<=b1;\n return `<div><div class=\"row\"><span class=\"sm\" style=\"font-weight:600\">${label}</span><span class=\"sm dim\">${set}</span></div><div class=\"xs ${okv?'':'orange'}\" style=\"font-weight:600;margin-top:6px\">${Math.round(v)}${unit}</div><div style=\"position:relative;height:6px;border-radius:3px;background:#2b2f33;margin-top:4px\"><div style=\"position:absolute;left:${l}%;width:${r-l}%;top:0;bottom:0;background:#2c4a3a;border-radius:3px\"></div><div style=\"position:absolute;left:calc(${x}% - 2px);top:-4px;width:4px;height:14px;border-radius:2px;background:${okv?'#eceff1':'#f0a35a'}\"></div></div></div>`};\nconst over=!isNaN(t)&&(t>hi?`${Math.round(t-hi)}\u00b0 over the room\u2019s comfort range`:t<lo?`${Math.round(lo-t)}\u00b0 under the room\u2019s comfort range`:'Within the room\u2019s comfort range');\nconst zn=E.zone?E.zone+' zone':'';\nreturn CSS+`${hd('thermo','Comfort',zn?zn:'No zone thermostat')}<div style=\"display:flex;align-items:flex-end;gap:16px;margin-top:10px\"><div class=\"big\">${isNaN(t)?'\u2014':Math.round(t)}<sup>\u00b0</sup></div><div class=\"sm dim\" style=\"padding-bottom:6px\">${isNaN(h)?'\u2014':Math.round(h)}% humidity</div></div>\n<div style=\"display:flex;flex-direction:column;gap:16px;margin-top:16px\">${rng(t,60,90,lo,hi,'\u00b0','Temperature',`room comfort ${lo}\u2013${hi}\u00b0`)}${rng(h,20,80,30,hm,'%','Humidity',`comfort below ${hm}%`)}</div>\n${E.fan_t?`<div class=\"li\" style=\"margin-top:16px\"><span>Fans</span><span class=\"sm dim\">run above ${E.fan_t}\u00b0</span></div>`:''}\n<div class=\"grow\"></div><div class=\"sm ${over&&over.startsWith('Within')?'green':'orange'}\" style=\"margin-bottom:56px\">${over||''}</div>`;\n ]]]"
+    "b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; const I={\"home\": \"<path d=\\\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\\\"/>\", \"power\": \"<path d=\\\"M12 3v8\\\"/><path d=\\\"M6.3 6.6a8 8 0 1 0 11.4 0\\\"/>\", \"door\": \"<path d=\\\"M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17\\\"/><path d=\\\"M3 21h18\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\".8\\\"/>\", \"thermo\": \"<path d=\\\"M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z\\\"/>\", \"bolt\": \"<path d=\\\"M13 2L4 14h7l-1 8 9-12h-7z\\\"/>\", \"shield\": \"<path d=\\\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\\\"/>\", \"users\": \"<circle cx=\\\"9\\\" cy=\\\"8\\\" r=\\\"3.5\\\"/><path d=\\\"M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1\\\"/><path d=\\\"M16 4.6a3.5 3.5 0 0 1 0 6.8\\\"/><path d=\\\"M18.5 14.2A5 5 0 0 1 21.5 19v1\\\"/>\", \"heart\": \"<path d=\\\"M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z\\\"/>\", \"lock\": \"<rect x=\\\"5\\\" y=\\\"11\\\" width=\\\"14\\\" height=\\\"10\\\" rx=\\\"2\\\"/><path d=\\\"M8 11V7a4 4 0 0 1 8 0v4\\\"/>\", \"garage\": \"<path d=\\\"M3 21V9l9-6 9 6v12\\\"/><path d=\\\"M7 21v-9h10v9\\\"/><path d=\\\"M7 15h10\\\"/><path d=\\\"M7 18h10\\\"/>\", \"blinds\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M4 8h16\\\"/><path d=\\\"M4 13h16\\\"/><path d=\\\"M12 13v4\\\"/>\", \"bulb\": \"<path d=\\\"M9 18h6\\\"/><path d=\\\"M10 21h4\\\"/><path d=\\\"M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z\\\"/>\", \"fan\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"2\\\"/><path d=\\\"M12 10c0-4 1-7 4-7s3 4-2 7\\\"/><path d=\\\"M14 12c4 0 7 1 7 4s-4 3-7-2\\\"/><path d=\\\"M12 14c0 4-1 7-4 7s-3-4 2-7\\\"/><path d=\\\"M10 12c-4 0-7-1-7-4s4-3 7 2\\\"/>\", \"moon\": \"<path d=\\\"M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z\\\"/>\", \"sun\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"4\\\"/><path d=\\\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\\\"/>\", \"cloud\": \"<path d=\\\"M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z\\\"/>\", \"car\": \"<path d=\\\"M5 17h14v-5l-2-5H7l-2 5z\\\"/><circle cx=\\\"8\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><circle cx=\\\"16\\\" cy=\\\"17\\\" r=\\\"1.8\\\"/><path d=\\\"M5 12h14\\\"/>\", \"clock\": \"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"9\\\"/><path d=\\\"M12 7v5l3 2\\\"/>\", \"user\": \"<circle cx=\\\"12\\\" cy=\\\"8\\\" r=\\\"4\\\"/><path d=\\\"M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1\\\"/>\", \"music\": \"<path d=\\\"M9 18V5l11-2v13\\\"/><circle cx=\\\"6\\\" cy=\\\"18\\\" r=\\\"3\\\"/><circle cx=\\\"17\\\" cy=\\\"16\\\" r=\\\"3\\\"/>\", \"check\": \"<path d=\\\"M5 12l4 4 10-10\\\"/>\", \"pulse\": \"<path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\"/>\", \"eye\": \"<path d=\\\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\\\"/><circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/>\", \"window\": \"<rect x=\\\"4\\\" y=\\\"3\\\" width=\\\"16\\\" height=\\\"18\\\" rx=\\\"1\\\"/><path d=\\\"M12 3v18M4 12h16\\\"/>\", \"auto\": \"<path d=\\\"M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z\\\"/>\", \"wifi_off\": \"<path d=\\\"M2 8.8a15 15 0 0 1 4.2-2.7\\\"/><path d=\\\"M10.7 5.1A15 15 0 0 1 22 8.8\\\"/><path d=\\\"M5 12.5a10 10 0 0 1 5.2-2.4\\\"/><path d=\\\"M8.5 16a5 5 0 0 1 7 0\\\"/><circle cx=\\\"12\\\" cy=\\\"20\\\" r=\\\".8\\\"/><path d=\\\"M2 2l20 20\\\"/>\"};\nconst ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width=\"${s}\" height=\"${s}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"${c}\" stroke-width=\"${w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block\">${I[n]||''}</svg>`;\nconst CSS=\"<style>\\n.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}\\n.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}\\n.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}\\n.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}\\n.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}\\n.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}\\n.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}\\n.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}\\n.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}\\n.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n</style>\";\nconst S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};\nconst ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';\nconst N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};\nconst T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};\nconst hd=(i,t,s,c='')=>`<div class=\"hd\"><div class=\"chip ${c}\">${ic(i)}</div><div style=\"min-width:0\"><div class=\"t\">${t}</div><div class=\"s ell\">${s}</div></div></div>`;\nconst CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};\nconst chip=(i,t='',k='n')=>`<span class=\"pchip\" style=\"background:${CH[k][0]};color:${CH[k][1]}\">${ic(i,13)}${t}</span>`;\nconst cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';\n\nconst t=parseFloat(V(E.t));const h=parseFloat(V(E.h));\nconst lo=parseFloat(V(E.tmin))||E.heat||68,hi=parseFloat(V(E.tmax))||E.cool||76,hm=parseFloat(V(E.hmax))||E.hfan||60;\nconst rng=(v,a,b,b0,b1,unit,label,set)=>{if(isNaN(v))return `<div><div class=\"row\"><span class=\"sm\" style=\"font-weight:600\">${label}</span><span class=\"sm dim\">${set}</span></div><div class=\"xs orange\" style=\"margin-top:4px\">not reporting</div></div>`;\n const x=Math.max(0,Math.min(100,(v-a)/(b-a)*100)),l=(b0-a)/(b-a)*100,r=(b1-a)/(b-a)*100,okv=v>=b0&&v<=b1;\n return `<div><div class=\"row\"><span class=\"sm\" style=\"font-weight:600\">${label}</span><span class=\"sm dim\">${set}</span></div><div class=\"xs ${okv?'':'orange'}\" style=\"font-weight:600;margin-top:6px\">${Math.round(v)}${unit}</div><div style=\"position:relative;height:6px;border-radius:3px;background:#2b2f33;margin-top:4px\"><div style=\"position:absolute;left:${l}%;width:${r-l}%;top:0;bottom:0;background:#2c4a3a;border-radius:3px\"></div><div style=\"position:absolute;left:calc(${x}% - 2px);top:-4px;width:4px;height:14px;border-radius:2px;background:${okv?'#eceff1':'#f0a35a'}\"></div></div></div>`};\nconst over=!isNaN(t)&&(t>hi?`${Math.round(t-hi)}\u00b0 over the room\u2019s comfort range`:t<lo?`${Math.round(lo-t)}\u00b0 under the room\u2019s comfort range`:'Within the room\u2019s comfort range');\nconst zn=E.zone?E.zone+' zone':'';\nreturn CSS+`${hd('thermo','Comfort',zn?zn:'No zone thermostat')}<div style=\"display:flex;align-items:flex-end;gap:16px;margin-top:10px\"><div class=\"${isNaN(t)?'mid orange':'big'}\">${isNaN(t)?'Temperature not reporting':Math.round(t)+'<sup>\u00b0</sup>'}</div><div class=\"sm dim\" style=\"padding-bottom:6px\">${isNaN(h)?'\u2014':Math.round(h)}% humidity</div></div>\n<div style=\"display:flex;flex-direction:column;gap:16px;margin-top:16px\">${rng(t,60,90,lo,hi,'\u00b0','Temperature',`room comfort ${lo}\u2013${hi}\u00b0`)}${rng(h,20,80,30,hm,'%','Humidity',`comfort below ${hm}%`)}</div>\n${E.fan_t?`<div class=\"li\" style=\"margin-top:16px\"><span>Fans</span><span class=\"sm dim\">run above ${E.fan_t}\u00b0</span></div>`:''}\n<div class=\"grow\"></div><div class=\"sm ${over&&over.startsWith('Within')?'green':'orange'}\" style=\"margin-bottom:56px\">${over||''}</div>`;\n ]]]"
    }
   },
   "v9_9efd5d5a5c": {
@@ -1835,7 +1835,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_24a8217896"
+        "v9_a76669a209"
        ],
        "variables": {
         "E": {
@@ -1872,7 +1872,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_3700d362e6"
+        "v9_6f501d8d5c"
        ],
        "variables": {
         "E": {
@@ -9809,7 +9809,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -9862,7 +9862,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -9890,7 +9890,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -9940,7 +9940,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -9968,7 +9968,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -10046,7 +10046,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -10333,7 +10333,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -11356,7 +11356,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -11409,7 +11409,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -11437,7 +11437,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -11487,7 +11487,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -11515,7 +11515,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -11593,7 +11593,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -12048,7 +12048,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -12993,7 +12993,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -13046,7 +13046,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -13074,7 +13074,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -13124,7 +13124,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -13152,7 +13152,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -13230,7 +13230,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -13685,7 +13685,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -14531,7 +14531,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -14584,7 +14584,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -14612,7 +14612,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -14662,7 +14662,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -14690,7 +14690,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -14768,7 +14768,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -15167,7 +15167,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -16094,7 +16094,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -16150,7 +16150,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -16178,7 +16178,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -16228,7 +16228,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -16256,7 +16256,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -16334,7 +16334,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -16789,7 +16789,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -17651,7 +17651,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -17704,7 +17704,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -17732,7 +17732,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -17782,7 +17782,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -17810,7 +17810,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -17888,7 +17888,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -18175,7 +18175,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -19019,7 +19019,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -19072,7 +19072,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -19100,7 +19100,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -19150,7 +19150,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -19178,7 +19178,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -19256,7 +19256,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -19599,7 +19599,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -20521,7 +20521,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -20574,7 +20574,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -20602,7 +20602,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -20652,7 +20652,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -20680,7 +20680,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -20758,7 +20758,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -21213,7 +21213,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -22158,7 +22158,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -22212,7 +22212,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -22240,7 +22240,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -22290,7 +22290,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -22318,7 +22318,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -22396,7 +22396,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -22739,7 +22739,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -23583,7 +23583,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -23636,7 +23636,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -23664,7 +23664,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -23714,7 +23714,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -23742,7 +23742,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -23820,7 +23820,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -24223,7 +24223,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -25067,7 +25067,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -25121,7 +25121,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -25149,7 +25149,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -25199,7 +25199,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -25227,7 +25227,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -25305,7 +25305,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -25704,7 +25704,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -26730,7 +26730,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -26786,7 +26786,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -26814,7 +26814,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -26864,7 +26864,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -26892,7 +26892,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -26970,7 +26970,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -27373,7 +27373,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -28313,7 +28313,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -28366,7 +28366,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -28394,7 +28394,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -28444,7 +28444,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -28472,7 +28472,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -28550,7 +28550,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -28949,7 +28949,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -29710,7 +29710,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -29763,7 +29763,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -29791,7 +29791,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -29841,7 +29841,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -29869,7 +29869,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -29947,7 +29947,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -30234,7 +30234,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -31159,7 +31159,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -31215,7 +31215,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -31243,7 +31243,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -31293,7 +31293,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -31321,7 +31321,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -31399,7 +31399,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -31802,7 +31802,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -32664,7 +32664,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -32715,7 +32715,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -32743,7 +32743,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -32793,7 +32793,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -32821,7 +32821,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -32899,7 +32899,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -33186,7 +33186,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -33947,7 +33947,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -34000,7 +34000,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -34028,7 +34028,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -34078,7 +34078,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -34106,7 +34106,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -34184,7 +34184,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -34471,7 +34471,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -35234,7 +35234,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -35287,7 +35287,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -35315,7 +35315,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -35365,7 +35365,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -35393,7 +35393,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -35471,7 +35471,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -35814,7 +35814,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -36737,7 +36737,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -36791,7 +36791,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -36819,7 +36819,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -36869,7 +36869,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -36897,7 +36897,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -36975,7 +36975,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -37378,7 +37378,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -38318,7 +38318,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -38374,7 +38374,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -38402,7 +38402,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -38452,7 +38452,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -38480,7 +38480,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -38558,7 +38558,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -39017,7 +39017,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -39879,7 +39879,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -39932,7 +39932,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -39960,7 +39960,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -40010,7 +40010,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -40038,7 +40038,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -40116,7 +40116,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -40459,7 +40459,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -41220,7 +41220,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -41273,7 +41273,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -41301,7 +41301,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -41351,7 +41351,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -41379,7 +41379,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -41457,7 +41457,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -41800,7 +41800,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -42662,7 +42662,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -42715,7 +42715,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -42743,7 +42743,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -42793,7 +42793,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -42821,7 +42821,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -42899,7 +42899,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -43298,7 +43298,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -44220,7 +44220,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -44273,7 +44273,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -44301,7 +44301,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -44351,7 +44351,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -44379,7 +44379,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -44457,7 +44457,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -44916,7 +44916,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -45778,7 +45778,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -45831,7 +45831,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -45859,7 +45859,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -45909,7 +45909,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -45937,7 +45937,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -46015,7 +46015,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -46302,7 +46302,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -47230,7 +47230,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -47286,7 +47286,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -47314,7 +47314,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -47364,7 +47364,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -47392,7 +47392,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -47470,7 +47470,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -47929,7 +47929,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -48869,7 +48869,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -48922,7 +48922,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -48950,7 +48950,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -49000,7 +49000,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -49028,7 +49028,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -49106,7 +49106,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -49561,7 +49561,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -50487,7 +50487,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -50542,7 +50542,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -50570,7 +50570,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -50620,7 +50620,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -50648,7 +50648,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -50726,7 +50726,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -51185,7 +51185,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -52110,7 +52110,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -52165,7 +52165,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -52193,7 +52193,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -52243,7 +52243,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -52271,7 +52271,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -52349,7 +52349,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -52804,7 +52804,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -53666,7 +53666,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -53717,7 +53717,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -53745,7 +53745,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -53795,7 +53795,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -53823,7 +53823,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -53901,7 +53901,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -54300,7 +54300,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -55063,7 +55063,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -55116,7 +55116,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -55144,7 +55144,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -55194,7 +55194,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -55222,7 +55222,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -55300,7 +55300,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -55699,7 +55699,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -56356,7 +56356,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -56410,7 +56410,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -56438,7 +56438,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -56488,7 +56488,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -56516,7 +56516,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -56594,7 +56594,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -56825,7 +56825,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -57751,7 +57751,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -57806,7 +57806,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -57834,7 +57834,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -57884,7 +57884,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -57912,7 +57912,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -57990,7 +57990,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -58445,7 +58445,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -59307,7 +59307,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -59360,7 +59360,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -59388,7 +59388,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -59438,7 +59438,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -59466,7 +59466,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -59544,7 +59544,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -59831,7 +59831,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -60592,7 +60592,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -60645,7 +60645,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -60673,7 +60673,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -60723,7 +60723,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -60751,7 +60751,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -60829,7 +60829,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -61116,7 +61116,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -61964,7 +61964,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -62018,7 +62018,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -62046,7 +62046,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -62096,7 +62096,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -62124,7 +62124,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -62202,7 +62202,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -62657,7 +62657,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -63496,7 +63496,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -63547,7 +63547,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -63575,7 +63575,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -63625,7 +63625,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -63653,7 +63653,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -63731,7 +63731,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -64186,7 +64186,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -65032,7 +65032,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -65085,7 +65085,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -65113,7 +65113,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -65163,7 +65163,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -65191,7 +65191,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -65269,7 +65269,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -65724,7 +65724,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -66586,7 +66586,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -66639,7 +66639,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -66667,7 +66667,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -66717,7 +66717,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -66745,7 +66745,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -66823,7 +66823,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -67222,7 +67222,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -67983,7 +67983,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -68034,7 +68034,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -68062,7 +68062,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -68112,7 +68112,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -68140,7 +68140,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -68218,7 +68218,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -68617,7 +68617,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -69539,7 +69539,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -69593,7 +69593,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -69621,7 +69621,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -69671,7 +69671,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -69699,7 +69699,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -69777,7 +69777,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -70236,7 +70236,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -71098,7 +71098,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -71151,7 +71151,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -71179,7 +71179,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -71229,7 +71229,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -71257,7 +71257,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -71335,7 +71335,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -71622,7 +71622,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -72570,7 +72570,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -72623,7 +72623,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -72651,7 +72651,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -72701,7 +72701,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -72729,7 +72729,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -72807,7 +72807,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -73266,7 +73266,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -74128,7 +74128,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -74181,7 +74181,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -74209,7 +74209,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -74259,7 +74259,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -74287,7 +74287,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -74365,7 +74365,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -74652,7 +74652,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -75413,7 +75413,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -75468,7 +75468,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -75496,7 +75496,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -75546,7 +75546,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -75574,7 +75574,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -75652,7 +75652,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -75939,7 +75939,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -76879,7 +76879,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -76932,7 +76932,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -76960,7 +76960,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -77010,7 +77010,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -77038,7 +77038,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -77116,7 +77116,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -77571,7 +77571,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {
@@ -78410,7 +78410,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_26405a6b3e"
+        "v9_fca84012f3"
        ],
        "variables": {
         "E": {
@@ -78466,7 +78466,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold in use"
+             "label": "In use"
             },
             "show_name": false,
             "show_icon": false,
@@ -78494,7 +78494,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -78544,7 +78544,7 @@
             "template": "v9_btn",
             "variables": {
              "icon": "",
-             "label": "Hold empty"
+             "label": "Empty"
             },
             "show_name": false,
             "show_icon": false,
@@ -78572,7 +78572,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -78650,7 +78650,7 @@
                "border-radius": "10px"
               },
               {
-               "padding": "0 14px"
+               "padding": "0 4px"
               },
               {
                "box-shadow": "none"
@@ -78997,7 +78997,7 @@
       {
        "template": [
         "v9_tile",
-        "v9_68a0ec3851"
+        "v9_e1ff5e5087"
        ],
        "variables": {
         "E": {

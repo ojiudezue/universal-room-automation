@@ -105,7 +105,7 @@ return CSS+`<div class="row"><div class="cap" style="color:#f0a35a">Needs you ·
 HOME_NEXT = r"""
 const nb=A(E.bs,'next_decision_boundary')||{};const cw=A(E.bs,'charge_window_opens_at');
 const chips=[];
-if(cw){const d=new Date(cw);if(d>new Date())chips.push(['clock','#5fc4cf',T12(cw),'Battery charge window']);}
+if(cw){const d=new Date(cw);if(d>new Date())chips.push(['clock','#5fc4cf',T12(cw),'Battery charges']);}
 if(nb.event){const d=new Date(Date.now()+(nb.in_minutes||0)*60000);chips.push(['bolt','#5fc4cf',T12(d),cap(nb.event).replace(' starts',' starts')]);}
 const zs=[E.z1,E.z2,E.z3].map(z=>A(z,'decision_summary')).filter(Boolean);
 if(zs.length)chips.push(['thermo','#5fc4cf','Now',zs[0]]);
@@ -121,7 +121,7 @@ let bar='';const W=196;
 if(Array.isArray(sch)&&sch.length){const now=new Date();const nh=now.getHours()+now.getMinutes()/60;
  bar=`<svg width="${W}" height="54" viewBox="0 0 ${W} 54">`+sch.map(p=>{const a=parseFloat(String(p.start).split(':')[0])+parseFloat(String(p.start).split(':')[1]||0)/60,b=parseFloat(String(p.end).split(':')[0]||24)+parseFloat(String(p.end).split(':')[1]||0)/60||24;return `<rect x="${(W*a/24+1).toFixed(1)}" y="10" width="${(W*((b||24)-a)/24-2).toFixed(1)}" height="8" rx="4" fill="${p.period==='off_peak'?'#3a6b52':'#b9853f'}"/>`}).join('')+`<rect x="${(W*nh/24-2).toFixed(1)}" y="2" width="4" height="24" rx="2" fill="#eceff1"/>`+[0,6,12,18,24].map(i=>`<text x="${Math.min(Math.max(W*i/24,8),W-8)}" y="48" fill="#8a9299" font-size="11" text-anchor="middle" font-family="Open Sans">${String(i).padStart(2,'0')}</text>`).join('')+`</svg>`;}
 const cost=N(V(E.cost),2),sv=N(V(E.saved),2),soc=N(A(E.bs,'soc'));
-return CSS+`${hd('bolt','Energy',`${cap(per)} | ${cap(V(E.bs))}`)}
+return CSS+`${hd('bolt','Energy',`${cap(per)}`)}
 <div style="margin-top:14px;display:flex;align-items:flex-end;gap:12px"><div class="big">${isNaN(rate)?'—':(rate*100).toFixed(1)}<sup>¢</sup></div><div class="sm dim" style="padding-bottom:4px">${nxt?`→ ${cap(nxt)} in ${hrs}h`:''}</div></div>
 <div style="margin-top:10px">${bar}</div><div class="grow"></div>
 <div class="row"><span class="sm">Spent <b>$${cost??'—'}</b></span><span class="sm green">saved $${sv??'—'}</span></div><div class="xs dim" style="margin-top:2px">Battery ${soc??'—'}%</div>`;
