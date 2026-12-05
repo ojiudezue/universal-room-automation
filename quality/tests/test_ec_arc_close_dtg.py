@@ -184,3 +184,30 @@ async def test_g3_number_landed_tolerance(live, accepted):
     hass._st[_LIM].state = live
     ok = await r._call("number", "set_value", {"entity_id": _LIM, "value": 22})
     assert ok is accepted
+
+
+@pytest.mark.asyncio
+async def test_g3_lagged_landing_adopts_armed_day_next_tick_and_off_is_expected():
+    """Review B M1: the ON raises and HA still reads off (lag), then reads on
+    a tick later. URA must adopt armed_day on that confirming tick, so the
+    peak-end OFF is expected (no false 'armed outside peak' HIGH) and a
+    feature-off mid-window still disarms (not hands-off)."""
+    hass = _FailHass(("switch", "turn_on"), sw="off")
+    hass._st[_DAYS[2]].state = "on"
+    r, notes = _rec(hass)
+    out = await r.reconcile(_JUL15_1700, (True, 22, "e"),
+                            observation_mode=False, in_summer_peak=True)
+    assert out["ok"] is False and r.armed_day is None
+    hass._st[_SW].state = "on"          # the vendor write lands, late
+    out = await r.reconcile(_JUL15_1700, (True, 22, "e"),
+                            observation_mode=False, in_summer_peak=True)
+    assert out["action"] == "none"
+    assert r.armed_day == _DAY
+    # operator turns Summer Peak Export OFF mid-window: URA still disarms
+    hass.calls.clear()
+    out = await r.reconcile(_JUL15_1700, (False, None, "x"),
+                            observation_mode=False, in_summer_peak=True,
+                            feature_enabled=False)
+    assert out["action"] == "turn_off"
+    assert ("switch", "turn_off", {"entity_id": _SW}) in hass.calls
+    assert not any(n[0] == "Battery export schedule armed outside peak" for n in notes)

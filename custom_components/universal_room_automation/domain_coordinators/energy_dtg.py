@@ -379,6 +379,12 @@ class DtgReconciler:
                 return self.last_outcome
         if observed is want_on:
             self._mismatch_ticks = 0
+            # v5.108.49 review B M1: a raised ON that lands only after HA's
+            # state lag (~3.5 min in B0) is confirmed here, a tick later.
+            # Adopt it as URA's arm so the stop/peak-end OFF and the
+            # feature-off-mid-window disarm still see "URA armed it today".
+            if want_on and not self.closed:
+                self.armed_day = today
             self.last_outcome = {"action": "none", "state": observed}
             return self.last_outcome
         ok = await self._call(
