@@ -33,7 +33,7 @@ def at(top, left="18px", right="18px", bottom=None):
     return s
 
 
-HDR = r"""return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300">${E.title}</div><div class="s" style="font-size:14px">${E.sub}</div></div></div>`;"""
+HDR = r"""return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300;line-height:1.2">${E.title}</div><div class="s" style="font-size:14px;margin-top:4px">${E.sub}</div></div></div>`;"""
 
 
 def header(area, title, sub):
@@ -292,7 +292,7 @@ def energy(R):
                     extra={"g": (stack(rows, 8, 5), at("74px"))}, css=[{"height": "260px"}, {"cursor": "default"}])
     for c in (post, flow):
         c.pop("view_layout")
-    cards = [post, flow, section("Graphs", "Today · 5-minute statistics"), grid2([g1, g2], "2fr 1fr", "300px"),
+    cards = [post, flow, section("Graphs", "Today · 5-minute statistics"), grid2([g1, g2], "2fr 1fr"),
              section("Battery strategy", "What the battery is doing and why"), grid2([strat, storm]),
              section("EV charging + rates"), grid2([ev, rates]),
              section("Grid + microgrid", "Hardware health, top to bottom"), grid2([infra, saved]),
@@ -470,7 +470,7 @@ def people(R):
                                                      out=U("sensor.universal_room_automation_persons_exited_today"), rooms=U("sensor.universal_room_automation_rooms_occupied")))
     hdr = header("hdr", "People", "Places and distances show on Oji’s account only; everyone else sees Away")
     return view("people", "People", ["hdr hdr hdr hdr", "census census census census", "p0 p1 p2 p3", "know know know know"],
-                "1fr 1fr 1fr 1fr", "64px 120px 1fr 160px", [hdr, census] + cards + [know], owner)
+                "1fr 1fr 1fr 1fr", "72px 120px 1fr 176px", [hdr, census] + cards + [know], owner)
 
 
 # ======================================================================= HEALTH (owner)
@@ -505,7 +505,7 @@ def health(R):
                 sw_row(U("switch.ura_notification_manager_enabled"), "Notifications on", conf="Turn notifications on or off?"),
                 sw_row(U("switch.ura_notification_manager_messaging_suppressed"), "Mute all messaging", conf="Mute or unmute all messaging?"),
                 sw_row(U("switch.ura_notification_manager_dry_run"), "Notification dry run", conf="Toggle notification dry run?")], 6)
-    ctl = tile("ctl", r"""return CSS+`${hd('heart','Owner controls','URA systems')}`;""", vis=vis, extra={"s": (sw, at("74px"))}, css=[{"cursor": "default"}])
+    ctl = tile("ctl", r"""return CSS+`${hd('heart','Owner controls','URA systems')}`;""", vis=vis, extra={"s": (sw, at("74px"))}, css=[{"cursor": "default"}, {"height": "calc(100vh - 32px)"}])
     deny = tile("rows", r"""return CSS+`<div class="mid dim">House health is on Oji’s account only.</div>`;""",
                 vis=[{"condition": "user", "users": [u["id"] for u in R.users if u["id"] != owner and not u.get("system_generated")]}])
     return view("health", "House health", ["rows ctl"], "1fr 300px", "1fr", [rows, ctl, deny], owner)
@@ -542,4 +542,4 @@ def actions(R):
         small_btn("Close all blinds", act("script.ura_qa_all_blinds_close", "Close every blind in the house?"), h="44px", radius="12px"),
         small_btn("Guest left", act("button.press", "End guest mode now?", {"entity_id": U("button.ura_presence_coordinator_guest_left")}), h="44px", radius="12px")])
     hdr = header("hdr", "Quick actions", "Garage, patio, doors, lights and blinds · one tap each")
-    return view("actions", "Quick actions", ["hdr hdr hdr hdr", "g1 g2 g3 g4"], "1fr 1fr 1fr 1fr", "70px 1fr", [hdr, garage, patio, doors, lights], owner)
+    return view("actions", "Quick actions", ["hdr hdr hdr hdr", "g1 g2 g3 g4"], "1fr 1fr 1fr 1fr", "72px 1fr", [hdr, garage, patio, doors, lights], owner)
