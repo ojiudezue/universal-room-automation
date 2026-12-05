@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T01:26:28-06:00_ - _Data commit: `bfadd8304a80`_ - _last_reconciled: 2026-12-04_
+_Generated: 2026-12-05T01:42:22-06:00_ - _Data commit: `7565d6189cde`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
@@ -15,7 +15,7 @@ _Generated: 2026-12-05T01:26:28-06:00_ - _Data commit: `bfadd8304a80`_ - _last_r
 | 📝 Planned | 25 |
 | 🔨 In progress | 3 |
 | 🔍 Review | 3 |
-| ⏸️ Waiting on operator | 41 |
+| ⏸️ Waiting on operator | 42 |
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 6 |
 | 🅿️ Parked | 155 |
@@ -811,7 +811,7 @@ _created 2026-11-30 13:00 · updated 2026-12-04 02:10 · refined_
   - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL (measured above). (1b) Config-first: NM_INBOUND_IGNORE_PREFIXES is a rung-1 module constant, no live knob. (2) Prior art REUSE NM_INBOUND_IGNORE_PREFIXES + _nm_prefix_norm (notification_manager.py:345, :4549-4560)...
   - `built_2026_12_02_overnight`: Built on fix/overnight-1202-nm-homelab-prefix (6c3f23d69 build, 7156d2f6f review A, 4db80d0ac review B, 3f1fe04be A1 fix-up). notification_manager.py: '🏠 HomeLab' added to NM_INBOUND_IGNORE_PREFIXES; NM_UNKNOWN_REPLY_MAX_LEN=80 (rung 1, ...
 
-## ⏸️ Waiting on operator (41)
+## ⏸️ Waiting on operator (42)
 _needs a human call — groomed first_
 
 ### `CENSUS-DECONFLICTION-LEDGER-1` - Core census: one dedup function (deconflict_house), the crossing ledger with its empty-house anchor, the awareness view and Vision Assisted Census switch (ships dark, trust view unchanged) — _#1 · WSJF 16.0 · v8 tc6 u2 /e1_
@@ -1515,7 +1515,18 @@ _created 2026-11-15 20:10 · updated 2026-12-03 02:10_
   - `recheck_2026_12_01_overnight`: STILL-WAITING (person_profiles, 02:03 CST): CM entry saved again 2026-11-30T20:50Z (Oji turned arrival music on), but every person still has one bedroom and one bathroom pick; no cleared pick. DO stands.
   - `recheck_2026_12_02_overnight`: STILL-WAITING (core.config_entries person_profiles, 02:0x CST): all four people still have one bedroom + one bathroom pick; no pick cleared. DO stands.
 
-### `GENERATOR-OVERLOAD-OUTAGE-1` - Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW — _#36 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `AV-CLOSET-UPS-BATTERY-1` - AV closet UPS battery is dead (reads 100%, collapses at transfer) so the network drops on every grid outage — _#36 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **platform** - status: **waiting_operator**
+_created 2026-12-05 02:00_
+- **Origin:** 2026-12-05 - Operator: 'the ups battery issues are mean we lose network when the grid goes. If it backstopped the AV equipment room properly there'd be no gaps in span and emporia.'
+- **Next:** DO: replace the AV closet UPS battery (check the label; this model typically takes two 12 V lead-acid packs), then run its self-test -> I verify the float voltage is about 27 V and the self-test passes over NUT, then build the monthly te...
+- **Parsimony:** [BUILD (hardware) + small trip-wire] Network and monitoring black out at every outage transfer.
+- **Forensic keys (3):**
+  - `tier`: 1
+  - `evidence_2026_12_05`: NUT, 12-04 outage (CST). AV closet CyberPower 1500 VA (sensor.av_closet_madrone_av_ups_*, sensor.ups_*), load about 300 W / 30%. Before: charge 100%, runtime 1400 s. NUT unreachable 10:37-10:42. After: 'Online, Battery Charging, Low Batt...
+  - `followon_tripwire`: Monthly NUT quick battery test (upscmd test.battery.start.quick) plus an alert when ups self_test_result is not OK or battery voltage is below about 26 V on a 24 V pack for 1 h. HA-side automation, no URA code; capture as an HA-config ch...
+
+### `GENERATOR-OVERLOAD-OUTAGE-1` - Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW — _#37 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **waiting_operator**
 _created 2026-12-05 01:40 · updated 2026-12-05 10:45_
 - **Origin:** 2026-12-05 - Operator: 'why the generator keeps stalling with an overload error. The house load rarely gets to the draw threshold ... a big spike in kWh demand once the grid goes out.' Enphase app 12-04 10:45-11:00: Produced 11.3, Genera...
@@ -1529,7 +1540,7 @@ _created 2026-12-05 01:40 · updated 2026-12-05 10:45_
   - `operator_2026_12_05_dealer_tests`: Operator: 12-01 events were 'maintenance and testing by nomic. This last one and the times before 12-01 are real.' Excluded 12-01 (E1501, stop/restart cycles, E2100) from evidence.
   - `evidence_2026_12_05c`: Mobile Link history (operator screenshot; app clock +9 h vs CST, so UTC = app - 3 h) against HA long-term hourly stats: 11-04 12:31 CST wire-start, SOC ~83%, PV 14.6 kW: ran 11 min, no fault. 11-16 09:05 CST wire-start, SOC ~15%, PV 1.8 ...
 
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#37 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#38 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1549,7 +1560,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#38 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#39 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -1572,7 +1583,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#39 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#40 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -1592,7 +1603,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#40 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#41 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1607,7 +1618,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#41 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#42 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
