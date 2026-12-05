@@ -167,3 +167,6 @@ The restore-state hotfix is live and checked (v5.108.47, restarted after the hou
 
 
 The export test ran on 12-04. The battery sent 13 kW to the grid and stopped right at its limit. After that it sat idle while the house bought from the grid, until the export window closed. So URA's switch-off at the stop is what keeps summer peak cheap, and that switch-off hasn't been tested yet. Turn-on waits for one more short test on 12-05. My test script also left the export schedule armed every day; it fired once before I found and disabled it → [382](entries/382_b0_result_hold_after_limit_turn_on_held.json).
+
+
+The generator "spike" was not the house. The Generac's own log shows it tripped a minute after it was started. Enphase's 20 kW reading came after that, while every meter was dark for the minute that mattered. Emporia and SPAN show the house drawing a few kW. The trip happens at transfer: battery charging from the generator, motors starting together, or a generator short on fuel. One test outage with full batteries will tell which → [383](entries/383_generator_overload_transfer_minute_not_house_load.json).

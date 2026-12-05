@@ -1,0 +1,19 @@
+{
+  "format_version": "2.1",
+  "entry_id": "383",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ec_arc_b0_close",
+  "timestamp": "2026-12-05T08:10:00Z",
+  "type": "reasoning",
+  "weight": "notable",
+  "title": "Generator overload: the Enphase 20 kW 'spike' came after the Generac had already tripped; the trip is a transfer-minute event no meter captured",
+  "summary": "The Generac status log shows wire-start at 10:37 and overload at 10:38 (app clock offset +9 h). Envoy, SPAN and Emporia were all dark across that minute. Envoy's 21.9 kW and its '9 kW generated' came after the trip. Emporia shows 0.5-1.7 kW of subpanel load, EV chargers at 0, and the island at about 110 V/leg.",
+  "why": "The first read took Enphase's derived consumption as possible real load. Cross-checking independent meters (SPAN branch circuits, Emporia, the Generac's own log) moved the question from 'what drew 20 kW' to 'what happens in the first minute of transfer'. The candidates are battery charging from the generator, motor inrush, and a fuel-limited generator (E1501 on 12-01). One test outage with near-full batteries separates them.",
+  "implications": "Don't diagnose generator events from Enphase consumption: in off-grid mode it can report generation after the generator has stopped. Off-grid island voltage at about 110 V/leg is an open question for the installer.",
+  "revisit_trigger": "Operator clears E2100 and runs a test outage at high SOC; Enlighten generator settings received.",
+  "refs": {
+    "cards": [
+      "GENERATOR-OVERLOAD-OUTAGE-1"
+    ]
+  }
+}
