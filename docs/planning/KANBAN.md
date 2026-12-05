@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-04T06:19:54-06:00_ - _Data commit: `49fe454f7a65`_ - _last_reconciled: 2026-12-04_
+_Generated: 2026-12-05T01:24:16-06:00_ - _Data commit: `5e0f0a3cf23c`_ - _last_reconciled: 2026-12-04_
 
 
 ## Columns
@@ -1723,7 +1723,8 @@ _created 2026-12-01 06:10 · updated 2026-12-01 18:00_
 - **Origin:** 2026-12-01 - Operator: arbitrage so far only avoids peak import; could also defray cost by maximising exports when battery threshold + exports still cover peak safely. Export rate = import rate (symmetric, energy_const.py:12).
 - **Why:** Summer peak 16-20 export at 16.18c vs off-peak buy 4.35c. Cost/safety-impacting battery strategy change -> Tier 3 per CLAUDE.md.
 - **Next:** Plan written (R3b/D3, gated on supervised B0 export test, DTG first). Awaiting plan reviews + operator approval.
-- **Forensic keys (2):**
+- **Forensic keys (3):**
+  - `b0_result_2026_12_04`: PASS core: 13 kW net export beyond load (battery 16 kW); schedule limit stops export (SOC 85 at 17:14, <=1 min); arm latency ~3 min; vendor window governs; self-consumption does NOT continue below the limit while the window is open, so t...
   - `arc_cut_v5_108_45`: NOT cut - Build 2 of the same arc, next after the B0 export test
   - `tier`: 3
 
