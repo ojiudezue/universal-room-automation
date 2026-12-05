@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "391",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ura_v9_design",
+  "timestamp": "2026-12-05T20:40:00Z",
+  "type": "observation",
+  "weight": "significant",
+  "title": "v8 wall-panel CPU spin root-caused: the animated weather and sun-tracker cards on /now",
+  "summary": "A 17-minute discriminator on the Media Room panel cleared the theme and global resources; the two animated cards alone hold 80% CPU and 163 F",
+  "why": "The spin (URA-V8-PANEL-RENDER-SPIN-1) had six suspects since 10-26 and no measurement. The first gate run showed global resources load on calm lab pages, leaving the per-view Material-Clean theme and /now content. The discriminator: the trivial page with Material-Clean was 37%, a sections view with Material-Clean 34.5%, and the trivial page plus /now's animated-weather-card and animated-sun-tracker-card was 80% sustained at 163 F. Six weeks of hypotheses collapsed to one measured cause in two short panel runs, because the panels already report CPU to HA.",
+  "implications": "The fix is removing or replacing two cards on v8 /now, which needs the operator's OK because it edits the live dashboard; then /now is re-measured. v9 must never use animated cards on the wall, and its Weather tile carries v8's weather richness (feels, inside, wind, hourly rain, next days) as static content. The first step of the run was confounded by a KS reconnect, so it was excluded.",
+  "revisit_trigger": "If /now still spins after the two cards are removed, the remaining /now content (wildcard auto-entities) is next.",
+  "refs": {
+    "files": [
+      "docs/planning/AUDIT_ura_v9_inspo_feasibility.md"
+    ],
+    "cards": [
+      "URA-V8-PANEL-RENDER-SPIN-1",
+      "URA-V9-DASHBOARD-1"
+    ]
+  }
+}
