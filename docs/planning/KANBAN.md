@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T12:05:52-06:00_ - _Data commit: `23faf169174b`_ - _last_reconciled: 2026-12-05_
+_Generated: 2026-12-05T12:43:02-06:00_ - _Data commit: `1bf918622a3a`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
@@ -1575,11 +1575,11 @@ _created 2026-12-05 01:40 · updated 2026-12-05 03:00_
 
 ### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#38 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator**
-_created 2026-12-05 02:10 · updated 2026-12-05 12:55_
+_created 2026-12-05 02:10 · updated 2026-12-05 13:20_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
 - **Next:** REVIEW: draft 2 + feasibility audit -> then the simplification pass. PICK: image upload yes/no.
 - **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (7):**
+- **Forensic keys (8):**
   - `tier`: 2
   - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
   - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
@@ -1587,6 +1587,7 @@ _created 2026-12-05 02:10 · updated 2026-12-05 12:55_
   - `operator_2026_12_05_direction_b`: Operator: 'Go back to the seen images I shared with you on the inspo. Write down what is special about them. Then add that to the plan if missing. From there remake the new dash prototypes. Assume we will go with the B direction. Instead...
   - `gap1_finding_2026_12_05`: No HVAC sentence attribute exists; facts exist: hvac_zone_intelligence zones_away_override/pre_arrival/energy_precool/runtime_limited + zone status occupied_rooms/hvac_empty_since + preset retreat_reason. Build adds a URA-side decision_s...
   - `operator_2026_12_05_draft1_feedback`: Operator: 'Rooms - make sure the quick controls that pop for each room can be accessed. So that a full room page can be optional. Also room state is communicated by chips in URA-8... Climate - What may URA do - the switches should have m...
+  - `operator_2026_12_05_place_privacy`: Operator: 'only for my account. No map location for other accounts. Kiosks don't run my account.' -> place names/distance/map gated to Oji's HA user (plan §5.2); all other accounts and all kiosks see 'Away'.
 
 ### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#39 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**

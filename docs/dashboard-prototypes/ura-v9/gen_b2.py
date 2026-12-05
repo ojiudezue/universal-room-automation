@@ -312,7 +312,7 @@ def people():
               <div><div class="t" style="font-size:17px">{n}</div><div class="xs dim">{src}</div></div></div><span class="xs dim">{dist}</span></div>
           <div style="margin-top:12px" class="row"><span style="color:{TEAL}">{ic('pin', 18)}</span><div style="flex:1"><div class="sm" style="font-weight:600">{place}</div><div class="xs dim">{city}</div></div></div>
           <div class="xs dim" style="margin-top:10px">{when}</div><div class="xs dim">{last}</div>{f}""", '', n)
-    hero = tile(f"""<div class="row"><div><div style="font-size:28px;font-weight:300">People</div><div class="s" style="font-size:14px">1 inside · 4 residents out · Guest mode since 6:05 AM</div></div><button class="btn t">{ic('user', 16)} Guest left</button></div>
+    hero = tile(f"""<div class="row"><div><div style="font-size:28px;font-weight:300">People</div><div class="s" style="font-size:14px">1 inside · 4 residents out · Guest mode since 6:05 AM · <span class="gold">places shown on Oji’s account only; other accounts and kiosks see “Away”</span></div></div><button class="btn t">{ic('user', 16)} Guest left</button></div>
       <div style="font-size:19px;font-weight:300;line-height:1.4;margin-top:8px">One person is home, recognised by face but not a resident. Oji and Ezinne are in Kenya; Jaya is at school; Ziri is at the dorm.</div>""",
                 'grid-column:1/-1;background:linear-gradient(135deg,#2e2a20,#1e1f1f 70%)', 'Census')
     ev = [('in', '10:50', 'Jaya', 'front door camera'), ('out', '10:32', 'Oji?', 'Garage A camera'), ('in', '11:28', 'Oji?', 'Garage A camera'), ('in', '12:31', 'unidentified', 'Garage A doorbell'), ('out', '12:28', 'Oji?', 'Garage A camera')]

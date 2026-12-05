@@ -279,6 +279,13 @@ effects of each option (lock regime, HVAC presets, guest latch).
 - "Guests" means the census guest count (`ura_census_guests_around`); `visitors_present` is not shown, to avoid two
   meanings of one word.
 - Per-person room location: phone only.
+- **Off-property places (place name, city, distance, map) are visible to Oji's HA account only** (operator 2026-12-05:
+  "only for my account. No map location for other accounts. Kiosks don't run my account."). Every other account,
+  including every kiosk panel account, sees "Away" (plus "at school"-style text only if the operator later allows it,
+  not by default). Gate: HA's per-card `visibility` user condition keyed to the operator's user id (resolved from
+  `.storage/auth` at build time, never from a name string; builder verifies the condition type against the installed
+  frontend), and the generator emits the place tiles only into views whose visibility is that user. This is enforced
+  in the dashboard layer only; the place sensors remain readable through the API by any admin, which is accepted.
 - Room occupancy counts use `sensor.<room>_current_occupants` attribute `count`, never the state string (it can read
   `None`).
 
