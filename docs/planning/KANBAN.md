@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T05:53:32-06:00_ - _Data commit: `0eddf45892e9`_ - _last_reconciled: 2026-12-05_
+_Generated: 2026-12-05T06:00:31-06:00_ - _Data commit: `9717718e1cc6`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
@@ -1573,15 +1573,17 @@ _created 2026-12-05 01:40 · updated 2026-12-05 03:00_
 
 ### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#38 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator**
-_created 2026-12-05 02:10 · updated 2026-12-05 06:15_
+_created 2026-12-05 02:10 · updated 2026-12-05 12:30_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
-- **Next:** PICK: home direction A (recommended; B needs GAP-1) or a mix, plus approve the image upload -> I fold the pick into the design doc and start the build plan.
+- **Next:** REVIEW: the B replacement pass (8 pages) -> tell me what is missing from v8 and what feels wrong; then I run the simplification pass. Also PICK: approve the image upload (night/evening photos, CX-90 render) or keep drawn stand-ins.
 - **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (4):**
+- **Forensic keys (6):**
   - `tier`: 2
   - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
   - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
-  - `prototypes`: https://claude.ai/artifact/1ubNiWTy8Q6FXrs6eXN1uu: Home A (Calm Room), Home B (House Is Thinking), Rooms, Room page (Jaya), Security, Energy, on live values from 12-05. Real images not used (asset upload declined); drawn stand-ins.
+  - `prototypes`: https://claude.ai/artifact/1ubNiWTy8Q6FXrs6eXN1uu v8 (12-05 12:00 live): direction B replacement pass - Home, Quick actions, Rooms, Room page (Guest Bedroom 1), Climate, Energy, Security, People. Reference DNA D1-D14 added to plan §6.3a;...
+  - `operator_2026_12_05_direction_b`: Operator: 'Go back to the seen images I shared with you on the inspo. Write down what is special about them. Then add that to the plan if missing. From there remake the new dash prototypes. Assume we will go with the B direction. Instead...
+  - `gap1_finding_2026_12_05`: No HVAC sentence attribute exists; facts exist: hvac_zone_intelligence zones_away_override/pre_arrival/energy_precool/runtime_limited + zone status occupied_rooms/hvac_empty_since + preset retreat_reason. Build adds a URA-side decision_s...
 
 ### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#39 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**

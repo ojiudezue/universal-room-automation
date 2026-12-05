@@ -224,6 +224,18 @@ evening. Battery is holding for the 4 PM peak.") built from house state + the en
 B is blocked until GAP-1 gives HVAC a decision line (else its strip has a hole in the domain that matters most for
 comfort); A degrades gracefully without it.
 
+**Decision 2026-12-05 — direction B, recreate v8 first.** Operator: "Assume we will go with the B direction. Instead of
+starting sparse, recreate the existing URA 8 in this direction. Fully. Not slavishly but with reach 70-80% of its most
+critical functions in the new style. Things to nail: Quick actions, Home Now, Energy, HVAC, Security, Presence, Rooms.
+Once we have a sense of that replacement we'll do a simplification pass." Consequences: the §3 leave-out list is
+suspended for the replacement pass and re-applied in the simplification pass; the rail grows to 7 destinations
+(Home, Actions, Rooms, Climate, Energy, Security, People); Health and Music stay off the rail (Health → Attention
+tile, Music → Home scroll tile). GAP-1 is now required: live 12-05 shows no sentence attribute, but
+`sensor.ura_hvac_coordinator_hvac_zone_intelligence` (`zones_away_override`, `zones_pre_arrival`,
+`zones_energy_precool`, `zones_runtime_limited`) plus each zone status's `away_due_at` / `hvac_release_at` /
+`occupied_rooms` carry the facts; the prototype composes the line from them and the build adds a URA-side
+`decision_summary` attribute so the dashboard never composes it (principle 1).
+
 ---
 
 ## 5. Tile inventory
@@ -315,6 +327,28 @@ opt-in via Q5. Scale at 1280: clock 52/300, tile value 30/300, title 14/600, lin
   triggers, measure their 24 h change rate in the recorder (build step 0); if a source churns > ~1/min, debounce it in
   a template binary_sensor instead.
 - Tile art: 6 small transparent PNGs (pendant, lamp, blind, fan, speaker, car) + CX-90 renders. Icons: MDI.
+
+### 6.3a Reference DNA — what makes the inspiration images work (added 2026-12-05)
+
+Source: the four reference images the operator shared 12-05 (living room wall + phone, garage and bedroom wall
+pages, holiday living room). What is special about them, and whether v9 had it:
+
+| # | Trait | In plan before? | v9 rule |
+|---|---|---|---|
+| D1 | **The page is a place.** A photo-real room render fills the 2x2 hero; one warm light source; the room changes per page (living, garage, bedroom) | yes (§6.3) | keep; Home hero = house at time-of-day, room pages = that room |
+| D2 | **Clock as typography**: huge light-weight time, small date under it, top-left of the hero; nothing else in the hero's top half | partly | clock 56/300 + date 14 dim; the B narrative sits in the hero's lower half, not over the clock |
+| D3 | **Icon-chip tile header**: glyph in a dark rounded-square chip, title (white 15/600), subtitle "Area \| State" in dim 12 | **no** | every v9 tile uses this header; subtitle is always "where \| state" |
+| D4 | **The object shows the state.** A pendant lamp casts a lit cone when on, a car has a glowing green charge port, a heat pump breathes a teal plume, curtains show closed folds | **no** (plan had static PNGs) | each tile art has an on/off (or active/idle) variant; the variant IS the state read |
+| D5 | **One big number per tile**, units small and raised (79,7 öre, 526km, 4°), range or H/L beside it | partly | one value per tile at 34-44/300; unit at 40% size |
+| D6 | **Micro-viz, not charts**: price = segmented colour bar (cheap/mid/peak) with a "now" marker and a dotted 00-06-12-18-00 timeline; weather = one smooth filled curve with a now dot | **no** (plan said "no charts") | allowed as static SVG drawn by the tile template from attributes already on the entity (no history fetch, no apexcharts); this is how TOU and the forecast show on the wall |
+| D7 | **Vertical pill slider** with teal fill, white knob and a tick scale (thermostat 6.5°, bedside dimmer 47%); mode buttons as small squares, active one teal-filled | rejected (§4.4) | adopt for Climate zone tiles and dimmable lights on room pages; revisit the "local JS" cost note in review |
+| D8 | **Colour is rationed**: near-black tiles; teal only for active nav, glyph strokes, slider fill, active mode; green only for charging; orange only inside the price bar; media art is the one colourful tile | partly | same; URA's decision teal stays the single accent |
+| D9 | **Rail of 3 unlabeled glyphs**, active one filled teal | yes (4) | v9-B needs 7 destinations (operator 12-05: recreate v8) — still glyph-only, active filled |
+| D10 | **Peek**: the next tile is cut by the screen edge, so the page says "more →" without a control | yes | keep |
+| D11 | **Ambient glow**: page background has a faint teal bloom top-left and warm amber bottom-right | **no** | add as the page background (static radial gradients, zero runtime cost) |
+| D12 | **Round hero buttons**: 3-4 dark squircle icon buttons along the hero's bottom edge = the room's scenes | yes | Home hero buttons = the top v8 quick actions |
+| D13 | **No sentences anywhere** in the reference | n/a | the deliberate break: URA adds ONE teal sentence per tile (why), because that is what no other HA dashboard can show (operator 12-05 differentiation rule) |
+| D14 | Phone: hero band with room name over the photo, 2-col tiles, a full-width row tile with a trailing action button, bottom nav of the same glyphs | partly (§4.5) | keep |
 
 ### 6.4 State language
 | Colour | Meaning |
