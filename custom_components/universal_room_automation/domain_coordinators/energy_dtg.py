@@ -69,6 +69,10 @@ class DtgReconciler:
         self._in_flight = False
         self._days_armed_for: date | None = None
         self._outside_alert_day: date | None = None
+        # G2: the local day the stray-armed (hands-off) notice last fired.
+        self._stray_alert_day: date | None = None
+        # G3: the last _call raised but its write is observed landed.
+        self._last_call_landed = False
         self._unhealthy_alert_day: date | None = None
         self.last_outcome: dict[str, Any] = {"action": "none"}
         self.write_count = 0
@@ -124,12 +128,45 @@ class DtgReconciler:
             return False
         return None
 
+    def _landed(self, domain: str, service: str, data: dict) -> bool:
+        """G3 (v5.108.49): after a RAISED write, does the target entity
+        already read the requested state? B0 showed the vendor integration
+        answers 400 on writes that still land. Only an exact read counts;
+        a lagging/unknown read stays a failure (level-triggered retry)."""
+        eid = data.get("entity_id")
+        st = self.hass.states.get(eid) if eid else None
+        if st is None:
+            return False
+        if domain == "switch" and service in ("turn_on", "turn_off"):
+            return st.state == ("on" if service == "turn_on" else "off")
+        if domain == "select" and service == "select_option":
+            return st.state == data.get("option")
+        if domain == "number" and service == "set_value":
+            try:
+                return (
+                    abs(float(st.state) - float(data.get("value")))
+                    <= _k.DTG_LANDED_NUMBER_TOLERANCE
+                )
+            except (TypeError, ValueError):
+                return False
+        return False
+
     async def _call(self, domain: str, service: str, data: dict) -> bool:
+        self._last_call_landed = False
         try:
             await self.hass.services.async_call(domain, service, data, blocking=True)
             self.write_count += 1
             return True
         except Exception:  # noqa: BLE001 — retried next tick (level trigger)
+            if self._landed(domain, service, data):
+                _LOGGER.debug(
+                    "DTG write %s.%s %s raised but the entity already reads "
+                    "the requested state; counted ok", domain, service, data,
+                    exc_info=True,
+                )
+                self.write_count += 1
+                self._last_call_landed = True
+                return True
             _LOGGER.warning("DTG write %s.%s %s failed", domain, service, data,
                             exc_info=True)
             return False
@@ -290,6 +327,23 @@ class DtgReconciler:
         # operator's (Enphase app) unless URA armed it today: hands off.
         if not feature_enabled and self.armed_day != today:
             self._mismatch_ticks = 0
+            # G2 (v5.108.49): never write the switch here, but a schedule
+            # armed outside URA would export at the vendor window: tell the
+            # operator once per local day.
+            if self._observe(sw) is True:
+                if self._stray_alert_day != today:
+                    self._stray_alert_day = today
+                    await self._safe_notify(
+                        "Battery export schedule armed outside URA",
+                        "The Enphase Discharge-To-Grid schedule is ON while "
+                        "URA's Summer Peak Export is OFF, so URA is not "
+                        "managing it and the battery will export at the "
+                        "schedule's vendor window. Disable it in the Enphase "
+                        "app unless that is intended.",
+                        "low",
+                    )
+                self.last_outcome = {"action": "hands_off", "stray_armed": True}
+                return self.last_outcome
             self.last_outcome = {"action": "hands_off"}
             return self.last_outcome
         # Fix-up D-MED-1 / D-HIGH-2: ON needs the tick's desire AND a summer
@@ -330,6 +384,7 @@ class DtgReconciler:
         ok = await self._call(
             "switch", "turn_on" if want_on else "turn_off", {"entity_id": sw},
         )
+        landed = self._last_call_landed
         if want_on and ok:
             if self.closed:
                 # D-HIGH-2: torn down while the ON write was in flight.
@@ -342,7 +397,10 @@ class DtgReconciler:
         ):
             self._outside_alert_day = today
             await self._alert_outside()
-        if self._count_failure(today):
+        if ok and landed:
+            # G3: a raised write observed landed is a confirmed tick.
+            self._mismatch_ticks = 0
+        elif self._count_failure(today):
             await self._alert_unhealthy(want_on)
         self.last_outcome = {
             "action": "turn_on" if want_on else "turn_off",

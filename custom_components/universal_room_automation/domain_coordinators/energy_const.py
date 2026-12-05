@@ -1658,6 +1658,10 @@ DTG_PRESS_SAVE_AFTER_EDIT: Final[bool] = True
 # (e) Consecutive reconcile ticks with observed != desired after a write
 #     before the leg is marked unhealthy (export not planned) + one NM.
 DTG_MISMATCH_TICKS_UNHEALTHY: Final[int] = 3
+# G3 (v5.108.49): after a raised number write, the live value counts as
+# landed when within this many units of the requested value (rung 1: a
+# protocol tolerance, change by review).
+DTG_LANDED_NUMBER_TOLERANCE: Final[float] = 0.5
 # Rung 1 — stop-level / guard: the limit is re-written mid-window only when
 # the stop level moves by at least this many points (churn bound on the
 # cloud API).
