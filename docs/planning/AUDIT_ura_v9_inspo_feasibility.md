@@ -1,7 +1,7 @@
 # AUDIT: ura-v9 inspiration feasibility ("install what they did?")
 
 Card: URA-V9-DASHBOARD-1 · Read-only audit, 2026-12-05 · No HA state, dashboard or resource changed.
-Plan under test: `docs/planning/PLANNING_ura_v9_dashboard_design.md` (§0, §4.4, §6.3a D1-D14, §7, §7.5).
+Plan under test: `docs/planning/ARCHIVE_ura_v9_dashboard_design_history.md (design record; build spec PLANNING_ura_v9_dashboard_build.md)` (§0, §4.4, §6.3a D1-D14, §7, §7.5).
 Spin evidence: `docs/planning/AUDIT_ura_v8_panel_render_spin_2026_10_26.md` + card `URA-V8-PANEL-RENDER-SPIN-1`
 (`docs/planning/kanban.data.yaml:34715-34733`). Prototype source: `docs/dashboard-prototypes/ura-v9/gen_b.py`.
 
