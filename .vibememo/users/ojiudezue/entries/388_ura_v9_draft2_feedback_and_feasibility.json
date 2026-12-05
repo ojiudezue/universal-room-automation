@@ -1,0 +1,26 @@
+{
+  "format_version": "2.1",
+  "entry_id": "388",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ura_v9_design",
+  "timestamp": "2026-12-05T19:10:00Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "ura-v9 draft 2: room quick sheets + v8 chips, preset-first climate, deep vertical Energy, people with evidence; feasibility audit says the reference stack is already installed",
+  "summary": "Draft-2 feedback reshaped four pages; a read-only audit found the reference needs only five HACS cards we already run, and corrected a plan assumption about button-card",
+  "why": "Operator feedback on draft 1: room quick controls must exist so the room page is optional, and v8's chips are the efficient at-a-glance language; climate is used through presets and ranges, not set points, and URA's comfort behaviours (pre-cool, nudges, quick response) plus savings deserve real space; Energy is the most complex domain and needs posture, strategy, EV, inclement, grid + microgrid health and graphs; People must say where everyone is, with the evidence trail summarised. Draft 2 does all of that on live data (Energy2 uses today's recorder history for the solar-vs-draw and SOC/reserve graphs). I chose vertical scrolling for Energy because it is a reading page, keeping sideways peek for Home. The feasibility audit (AUDIT_ura_v9_inspo_feasibility.md) found: the reference uses only button-card, layout-card, card-mod, stack-in-card and kiosk-mode, all installed; it navigates between pages instead of pop-ups and has no charts; its images are 1.3-1.8 MB PNGs of someone else's house; two of its local JS cards repaint on every state change. I verified one load-bearing claim myself: button-card 7.1.1's bundle has _createStateProxy/_monitoredEntities, so templates auto-track every entity they read. That refutes the plan's 'own entity only' rule and spin suspect 6 (stale chips); the real cost is the summed churn of the entities a tile reads.",
+  "implications": "The wall/phone split is now the main design lever: wall = navigate-to-subview for room controls, 3-4 slow chips per room card, static SVG micro-viz, charts only on tap (native statistics-graph); phone = browser_mod pop-ups and apexcharts. Every 'safe on the wall' call is a prediction until the CPU gate (audit G0-G9) runs on the Media Room panel. Side findings carded: three removed resources are back in lovelace_resources (URA-V8-PANEL-RENDER-SPIN-1), and cameras are face-tagging today's guest as Oji/Jaya while their phones are away (FRIGATE-FACE-MISLABEL-OJI-1); the census held correctly.",
+  "revisit_trigger": "Revisit the pop-up decision if the CPU gate shows browser_mod pop-ups are cheap on the panel; revisit chips if measured churn of the candidate entities exceeds about 1 change/min per card.",
+  "refs": {
+    "files": [
+      "docs/planning/PLANNING_ura_v9_dashboard_design.md",
+      "docs/planning/AUDIT_ura_v9_inspo_feasibility.md",
+      "docs/dashboard-prototypes/ura-v9/gen_b.py",
+      "docs/dashboard-prototypes/ura-v9/gen_b2.py"
+    ],
+    "cards": [
+      "URA-V9-DASHBOARD-1"
+    ],
+    "artifact": "https://claude.ai/artifact/1ubNiWTy8Q6FXrs6eXN1uu"
+  }
+}
