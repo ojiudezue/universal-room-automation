@@ -264,8 +264,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-05T01:26:12-06:00</b></span>
-<span>data <b>dcd633927ff5</b></span>
+<span>generated <b>2026-12-05T01:26:28-06:00</b></span>
+<span>data <b>bfadd8304a80</b></span>
 <span>reconciled <b>2026-12-04</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
@@ -719,10 +719,10 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <article class="decision" data-id="GENERATOR-OVERLOAD-OUTAGE-1">
 <div class="dhd">
 <span class="id">GENERATOR-OVERLOAD-OUTAGE-1</span>
-<span class="since">waiting since 2026-12-05 02:05</span>
+<span class="since">waiting since 2026-12-05 10:45</span>
 </div>
 <div class="dtitle">Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW</div>
-<p class="ask"><b>DO</b>: clear the E2100 fault at the generator, then send the Enlighten generator settings (installer view) and the Mobile Link alarm history -&gt; I match the timestamps and confirm or refute H1 the same turn.</p>
+<p class="ask"><b>DO</b>: ask Nomic / the Enphase installer to check Enlighten generator config: rated output set to the natural-gas rating (~19.5 kW for a 22 kW Generac, with margin) not 22 kW, plus any battery charge-from-generator rate; then clear E2100 and run a test outage at low SOC -&gt; I read the meters the same day and confirm or close.</p>
 <form class="answer"><label for="ans-GENERATOR-OVERLOAD-OUTAGE-1">Your answer for GENERATOR-OVERLOAD-OUTAGE-1</label><textarea id="ans-GENERATOR-OVERLOAD-OUTAGE-1" rows="2" placeholder="Your answer for GENERATOR-OVERLOAD-OUTAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
