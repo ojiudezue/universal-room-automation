@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T02:39:19-06:00_ - _Data commit: `ac8e6f2a7c28`_ - _last_reconciled: 2026-12-05_
+_Generated: 2026-12-05T02:42:23-06:00_ - _Data commit: `df875edd399d`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
@@ -1565,11 +1565,11 @@ _created 2026-12-05 02:00 · updated 2026-12-05 02:05_
 
 ### `GENERATOR-OVERLOAD-OUTAGE-1` - Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW — _#37 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **waiting_operator**
-_created 2026-12-05 01:40 · updated 2026-12-05 02:45_
+_created 2026-12-05 01:40 · updated 2026-12-05 03:00_
 - **Origin:** 2026-12-05 - Operator: 'why the generator keeps stalling with an overload error. The house load rarely gets to the draw threshold ... a big spike in kWh demand once the grid goes out.' Enphase app 12-04 10:45-11:00: Produced 11.3, Genera...
 - **Next:** DO: ask Nomic / the Enphase installer to check Enlighten generator config: rated output set to the natural-gas rating (~19.5 kW for a 22 kW Generac, with margin) not 22 kW, plus any battery charge-from-generator rate; then clear E2100 an...
 - **Parsimony:** [INVESTIGATE] Generator cannot carry the house in an outage.
-- **Forensic keys (9):**
+- **Forensic keys (10):**
   - `tier`: 2
   - `evidence_2026_12_05`: Recorder, 12-04 (CST): grid lost 10:36-10:37; HA/Envoy dark 10:37-10:41. Generac (sensor.generac_2325624_status_text_2) logged 'overload fault (E2100)' and Stopped at 10:43, about 2 min after taking load. Envoy load_power read 21.9 kW at...
   - `hypotheses`: H1 (leading): the Enphase System Controller pulls battery charging from the generator at transfer (SOC was 38-39%). Load plus charge approaches the Generac's rating (22 kW LP / about 19.5 kW natural gas), matching the 21.9 kW reading jus...
@@ -1579,6 +1579,7 @@ _created 2026-12-05 01:40 · updated 2026-12-05 02:45_
   - `timestamp_fix_2026_12_05`: The 'updated' field read 2026-12-05 10:45, a time that had not happened yet when it was written. It came from the 10:45 outage window in the origin text, not a clock read. Corrected to the real edit time.
   - `recheck_2026_12_05_overnight`: Still faulted (HA REST 02:05 CST): sensor.generac_2325624_status_2 = Stopped, status_label 'Service required.', status_text E2100 overload. The generator will NOT auto-start in the next outage until E2100 is cleared at the unit or by the...
   - `vendor_asks_2026_12_05`: docs/planning/VENDOR_ASKS_generator_outage_2026_12_05.md (Nomic / Enphase installer / Enphase support). Factotum tracks the vendor follow-up on its GENERATOR-VENDORS-1 (default order: Nomic first, since E2100 must be cleared). Ping Facto...
+  - `nomic_visit`: Factotum 12-05: Nomic visit already booked Tue 2026-12-08 14:00 (Generac diagnostics/repair; booking emailed to Outlook 12-04). Reply-all draft with the section-1 asks is ready, unsent (Oji sends). Installer/Enphase asks wait until after...
 
 ### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#38 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
