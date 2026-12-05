@@ -270,11 +270,11 @@ thermostat), `v9_behaviour`, `v9_list_row`, `v9_microviz_tou` (static SVG from `
      - fused agreement icons;
      - chips: offline, paused/manual/held, blinds, lock;
      - egress chip only when its sensor reports on/off;
-     - temperature and humidity range bars, bands `v9_temp_band` / `v9_hum_band`.
+     - a temperature · humidity pill, as in v8 (operator 12-05: no range bars on the Rooms page).
    - Filters; "Needs attention" counts rooms with an offline count > 0, a pause/manual/hold, or a lock offline.
    - All rooms subview, scrolling by zone.
    - Quick sheet: phone pop-up; on the wall, the room page.
-   - Room page generated per room.
+   - Room page generated per room. Its climate tile carries the temperature and humidity range bars (bands `v9_temp_band` / `v9_hum_band`).
 4. **Climate:**
    - 3 zones (P1).
    - Vacation (whole house) per P2.

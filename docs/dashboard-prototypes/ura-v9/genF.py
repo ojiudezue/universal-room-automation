@@ -140,18 +140,20 @@ def room_cardF(n, occ, mo, ra, ca, eg, t, h, chips, nxt, off, sel=False):
     ch = (chip('wifi_off', str(off), 'alert') if off else '') + ''.join(chip(c[0], c[1], c[2] if len(c) > 2 else 'n') for c in chips) + eg_chip
     bg = 'background:linear-gradient(165deg,#3a3122,#2a241a);border-color:#6a5630;' if occ else ''
     ring = 'outline:2px solid #5fc4cf;outline-offset:2px;' if sel else ''
-    return f"""<button type="button" class="tile" aria-label="{n} quick controls" style="padding:11px 13px;text-align:left;font:inherit;color:inherit;cursor:pointer;gap:6px;{bg}{ring}">
-      <div class="row"><span style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{n}</span><span class="sm {'gold' if occ else 'dim'}" style="font-weight:600">{'In use' if occ else ('Empty' + (' · ' + nxt if nxt else ''))}</span></div>
+    tt = '—' if t is None else f'{round(t)}°'; hh = '—' if h is None else f'{round(h)}%'
+    pill = f'<span style="display:inline-flex;height:24px;align-items:center;padding:0 9px;border-radius:8px;background:{"rgba(234,197,120,.25)" if occ else "rgba(255,255,255,.07)"};color:{GOLD if occ else "#c4cbd0"};font-size:13px;font-weight:600;white-space:nowrap">{tt} · {hh}</span>'
+    return f"""<button type="button" class="tile" aria-label="{n} quick controls" style="padding:12px 14px;text-align:left;font:inherit;color:inherit;cursor:pointer;gap:7px;{bg}{ring}">
+      <div class="row"><span style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{n}</span>{pill}</div>
+      <div class="sm {'gold' if occ else 'dim'}" style="font-weight:600">{'In use' if occ else ('Empty' + (' · back ' + nxt.replace('back ', '') if nxt else ''))}</div>
       <div class="row" style="justify-content:flex-start;gap:5px">{sig('pulse', mo, 'motion')}{sig('eye', ra, 'radar presence')}{sig('camera', ca, 'camera person')}<span class="xs {'gold' if occ else 'dim'}" style="margin-left:4px">{agree}</span></div>
-      <div style="display:flex;gap:4px;overflow:hidden;min-height:22px">{ch}</div>
-      <div style="display:flex;gap:12px;margin-top:auto">{rng(t, 60, 90, (68, 78), '°')}{rng(h, 20, 80, (30, 60), '%')}</div></button>"""
+      <div style="display:flex;gap:4px;overflow:hidden;min-height:22px;margin-top:auto">{ch}</div></button>"""
 def roomsF(fname, sheet_open=False):
     filt = ''.join(f'<button type="button" class="btn" style="{"background:#1f3033;color:#5fc4cf" if i == 0 else ""}">{t}</button>' for i, t in enumerate(['In use first', 'Back Hallway', 'Master Suite', 'Entertainment', 'Upstairs', 'Needs attention · 6']))
     cards = ''.join(room_cardF(*r, sel=(sheet_open and r[0] == 'Kitchen')) for r in RM)
     body = f"""<div style="display:flex;flex-direction:column;height:100%;gap:10px">
       <div class="row" style="padding:2px 4px 0"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">3 of 47 in use · tap for controls · hold for the room page · 3:20 PM</div></div><div style="display:flex;gap:6px">{filt}</div></div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:9px;flex-grow:1;min-height:0">{cards}</div>
-      <div class="row" style="padding:0 4px"><span class="xs dim">Icons: motion · radar · camera (lit = sees someone) · bars: temperature 68–78° and humidity 30–60% bands</span><a class="btn" href="AllRoomsF.dc.html">All 47 rooms ↓ {ic('arrow', 14)}</a></div>
+      <div class="row" style="padding:0 4px"><span class="xs dim">Icons: motion · radar · camera (lit = sees someone) · chips: offline, paused, blinds, window</span><a class="btn" href="AllRoomsF.dc.html">All 47 rooms ↓ {ic('arrow', 14)}</a></div>
     </div>"""
     if sheet_open:
         DIM = '<span style="width:90px;height:8px;border-radius:4px;background:#2b2f33"></span>'
@@ -184,7 +186,7 @@ def allroomsF():
             ch = (chip('wifi_off', str(offn), 'alert') if offn else '') + ('' if egv is None else chip('window', 'open' if egv else 'shut', 'warn' if egv else 'n'))
             cards += f"""<div class="tile" style="padding:10px 12px;gap:5px;{'background:linear-gradient(165deg,#3a3122,#2a241a);border-color:#6a5630;' if o else ''}">
               <div class="row"><span style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{n}</span><span class="xs {'gold' if o else 'dim'}">{'In use' if o else 'Empty'}</span></div>
-              <div style="display:flex;gap:4px;min-height:22px">{ch}</div><div style="display:flex;gap:10px">{rng(fnum(t), 60, 90, (68, 78), '°')}{rng(fnum(h), 20, 80, (30, 60), '%')}</div></div>"""
+              <div class="row"><span class="sm dim">{'—' if fnum(t) is None else str(round(fnum(t))) + '°'} · {'—' if fnum(h) is None else str(round(fnum(h))) + '%'}</span><div style="display:flex;gap:4px">{ch}</div></div></div>"""
         html += f'<div class="cap" style="padding:10px 4px 6px">{z} · {len(rooms)} rooms</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px">{cards}</div>'
     body = f"""<div style="display:flex;flex-direction:column">
       <div class="row" style="padding:2px 4px 6px"><div><div style="font-size:28px;font-weight:300">All 47 rooms</div><div class="s" style="font-size:14px">Scrolls down by zone · tap any room for its controls</div></div><a class="btn" href="RoomsF.dc.html">← Rooms</a></div>{html}</div>"""
@@ -298,6 +300,9 @@ def navF():
       <div style="margin-top:12px">{''.join(f'<div style="display:grid;grid-template-columns:150px 1fr;gap:12px;padding:10px 14px;border-radius:12px;background:#16181a;margin-top:6px"><span style="font-weight:600">{a}</span><span class="sm">{b}</span></div>' for a, b in rows)}</div>""", 'height:100%', 'Navigation')
     orig_page('NavF.dc.html', 'Final · How it moves', 'HomeF.dc.html', body)
 
+ROOM_RANGES = ('<div style="padding-bottom:6px;width:150px"><div class="big">77<sup>°</sup></div><div class="sm dim">zone range 70–77°</div>'
+               '<div style="display:flex;flex-direction:column;gap:12px;margin-top:14px">' + rng(77.5, 60, 90, (68, 78), '° room') + rng(54, 20, 80, (30, 60), '% humidity') + '</div></div>')
+AUDIT.append(('<div style="padding-bottom:6px"><div class="big">76<sup>°</sup></div><div class="sm dim">range 70–77°</div><div class="sm dim" style="margin-top:8px">Humidity 57%</div></div>', ROOM_RANGES))
 if __name__ == '__main__':
     homeF(); actionsF(); roomsF('RoomsF.dc.html'); roomsF('RoomsFSheet.dc.html', True); allroomsF()
     G.page = pageF; G.room_guest1(); climateF(); G2.energy(); G3.security3_orig = None
