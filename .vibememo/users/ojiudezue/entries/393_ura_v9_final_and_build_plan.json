@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "393",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ura_v9_design",
+  "timestamp": "2026-12-05T22:10:00Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "ura-v9 clean final + Tier 2 build plan; plan review reshaped four things before any code",
+  "summary": "Final boards absorbed the operator's last feedback and a no-new-data audit; the plan review (0C/7H) caught zone controls, Vacation, render budget and data-source gaps",
+  "why": "Operator's final feedback: bigger text, census, 'how URA knows', vacation house-wide, rooms by occupancy and sensor agreement, and 'No new data sources. Zero.' The audit removed a vendor visit date, invented light and device names and two wrong states; every value now traces to an entity. The plan review was worth it: a builder would have bound zone pills to thermostats (URA reclaims them within minutes or the arrester books an override), made Vacation a bare wall toggle (it also locks garage remotes), dropped the Away guards, built a second devices-offline walk next to house_status.health(), and read PEC_TOU_RATES instead of the rate engine. Each became a default decision (P1-P4) or a source row.",
+  "implications": "Zone presets are display plus tap to the thermostat (v8 parity); a real per-zone URA control is parked as HVAC-ZONE-PRESET-CONTROL-1. Vacation is the whole-house state, hold-to-confirm, owner-only. The render budget is the measured one (16 cards, ~220 entities) not the old guess. Privacy is a display rule, not access control, because HA has no per-user entity permission.",
+  "revisit_trigger": "Operator overrules P1 or P2, or D0 finds a frontend capability missing (user visibility, button-card user).",
+  "refs": {
+    "files": [
+      "docs/planning/PLANNING_ura_v9_dashboard_build.md",
+      "docs/reviews/code-review/PLAN_REVIEW_ura_v9_dashboard_build.md"
+    ],
+    "cards": [
+      "URA-V9-DASHBOARD-1",
+      "HVAC-ZONE-PRESET-CONTROL-1"
+    ]
+  }
+}

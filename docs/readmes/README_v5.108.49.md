@@ -24,10 +24,26 @@ and the B0 export test.
 A and B both returned SHIP. B's MEDIUM was fixed in-cycle. Record: `docs/reviews/code-review/v5.108.49_ec_arc_close.md`.
 Targeted tests: 580 passed.
 
-## Live validation (prospective)
+## Validated 2026-12-05 (restart 06:04 CST with v5.108.50, house state home_day)
 
-| Check | Expect |
-|---|---|
-| Boot | no URA ERROR or Traceback; no DTG warnings |
-| Export | `switch.ura_energy_coordinator_summer_peak_export` unchanged; DTG not configured yet, so the reconciler reports `unconfigured` |
-| Shortfall label | source string reads "Fill Safety Margin" (fires only on a real shortfall) |
+| Check | Result | Evidence |
+|---|---|---|
+| Boot | PASS | Container log since 12:04:50Z: no URA ERROR or Traceback, no `DTG write ... failed` |
+| DTG configured, feature off | PASS | The 11 `energy_dtg_*` entities were mapped live 12-05 01:53 (CM options save, measured 1-2 s reload, no stall). Strategy attrs `peak_export_reason=disabled`, `dtg_reason=not_planned`; DTG switch `off`; Summer Peak Export `off` |
+| Shortfall label | PASS (in source) | Fires only on a real shortfall; string reads "Fill Safety Margin" |
+
+Proven in-suite only: the G2 stray-armed notice (the switch was off at boot), the G3 raised-but-landed path, and the
+lagged-confirmation `armed_day` adoption. The 12-05 17:03 B0 v3 run arms the DTG switch with the feature off, which
+should produce one G2 notice live.
+
+## B0 v3 and turn-on (2026-12-05 17:03–17:30)
+
+**Result: PASS.**
+- Export started within 100 s of arming.
+- The limit stopped it.
+- A mid-window OFF returned the battery to self-consumption within 56 s.
+- The cloud schedule was verified disabled afterwards.
+
+The DTG window was then set to 16:00–20:00 and Summer Peak Export switched ON. The live strategy shows `peak_export_reason=no_summer_peak_today`, the DTG switch is off, and it stays inert until summer.
+
+See `PLANNING_ec_energy_strategy_revision.md` "B0 v3 results".

@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "390",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ura_v9_design",
+  "timestamp": "2026-12-05T20:00:00Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "ura-v9: measured CPU gate on 3 panels collapses the adaptive-tier idea to one full tier + a trip-wire",
+  "summary": "v9-style tiles, v8 chips and native graphs sit at baseline; apexcharts +15-25 pts; v8 /now spins 75-83% on all three panels",
+  "why": "The operator proposed choosing full vs lite per panel from a CPU test on load. Decomposed first: a page cannot read CPU, new page JS lands on the panels that already spin, and the spin starts minutes after wake, so a load-time probe misses it. The real lever already existed: every KS panel reports sensor.<panel>_cpu_usage to HA, and select.<panel>_dashboard_view switches its dashboard. Measured before building: a 36-minute harness on Master, Study A (camera on) and Media Room cycled screen-off, v8 /now and six lab views with a wake before each. The lab views (tiles, 16 v8 chip cards, statistics-graph) settled at 34-42%, the screen-off baseline; apexcharts held +15-25 points; v8 /now held 75-83% and drove Study A and Media to 154-156 F. No panel needs lite, so the dynamic switch would be machinery for a problem that did not show up.",
+  "implications": "One full wall tier; apexcharts phone-only or tap-in; native statistics-graph allowed on the wall. A code trip-wire (panel CPU >70% for 10 min with the screen on -> NM) replaces the adaptive switch. The gate re-runs on the real build before fleet rollout because lab views were proxies. Side result: global Lovelace resources load on the calm lab views too, so they cannot cause the v8 spin alone; the remaining difference is v8's per-view theme Material-Clean or its content (URA-V8-PANEL-RENDER-SPIN-1).",
+  "revisit_trigger": "Bring back the dynamic tier if the real v9 build or a KS update pushes any panel above the trip-wire repeatedly.",
+  "refs": {
+    "files": [
+      "docs/planning/AUDIT_ura_v9_inspo_feasibility.md",
+      "docs/planning/PLANNING_ura_v9_dashboard_design.md"
+    ],
+    "cards": [
+      "URA-V9-DASHBOARD-1",
+      "URA-V8-PANEL-RENDER-SPIN-1"
+    ]
+  }
+}

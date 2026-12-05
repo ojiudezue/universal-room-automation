@@ -1,0 +1,47 @@
+Entertainment | Living Room | binary_sensor.living_room_occupied
+Entertainment | Dining Room | binary_sensor.dining_room_occupied
+Entertainment | Receiving Room | binary_sensor.receiving_room_occupied
+Entertainment | Foyer | binary_sensor.foyer_foyer_occupied
+Master Suite | Master Bedroom | binary_sensor.master_bedroom_occupied
+Master Suite | Master Bath | binary_sensor.master_bathroom_occupied
+Master Suite | Oji Vanity | binary_sensor.oji_vanity_occupied
+Master Suite | Study A | binary_sensor.study_a_occupied
+Master Suite | Study B | binary_sensor.study_b_occupied
+Master Suite | Study A Closet | binary_sensor.study_a_closet_occupied
+Master Suite | AV Closet | binary_sensor.av_closet_occupied
+Master Suite | Master Toilet | binary_sensor.master_toilet_master_toilet_occupied
+Master Suite | Master Hallway | binary_sensor.master_hallway_master_hallway_occupied
+Master Suite | Master Closet | binary_sensor.master_closet_master_closet_occupied
+Master Suite | Master Closet Storage | binary_sensor.master_closet_storage_occupied
+Upstairs | Media Room | binary_sensor.media_room_occupied
+Upstairs | Media Closet | binary_sensor.media_room_closet_occupied
+Upstairs | Game Room | binary_sensor.game_room_occupied
+Upstairs | Exercise Room | binary_sensor.exercise_room_occupied
+Upstairs | Exercise Closet | binary_sensor.exercise_room_closet_occupied
+Upstairs | Upstairs Guest | binary_sensor.upstairs_guest_bedroom_occupied
+Upstairs | Guest 2 Bath | binary_sensor.guest_bedroom_2_bathroom_occupied
+Upstairs | Jaya Bedroom | binary_sensor.jaya_bedroom_bedroom_4_occupied
+Upstairs | Jaya Bath | binary_sensor.jaya_bathroom_occupied
+Upstairs | Ziri Bedroom | binary_sensor.ziri_bedroom_bedroom_5_occupied
+Upstairs | Ziri Bath | binary_sensor.ziri_bathroom_occupied
+Upstairs | Upstairs Hallway | binary_sensor.upstairs_hallway_occupied
+Upstairs | Up Guestbedroom Closet | binary_sensor.guest_bedroom_2_closet_up_guestbedroom_closet_occupied
+Upstairs | Guest Bedroom 2 Hallway | binary_sensor.guest_bedroom_hallway_guest_bedroom_2_hallway_occupied
+Back Hallway | Kitchen | binary_sensor.kitchen_occupied
+Back Hallway | Breakfast Nook | binary_sensor.breakfast_nook_occupied
+Back Hallway | Kitchen Pantry | binary_sensor.kitchen_pantry_occupied
+Back Hallway | Kitchen Hallway | binary_sensor.kitchen_hallway_occupied
+Back Hallway | Kitchen Hall Garage | binary_sensor.kitchen_hallway_garage_occupied
+Back Hallway | Garage Hallway | binary_sensor.garage_hallway_occupied
+Back Hallway | Laundry Closet | binary_sensor.laundry_closet_occupied
+Back Hallway | Stair Closet | binary_sensor.stair_closet_occupied
+Back Hallway | Garage A | binary_sensor.garage_a_occupied
+Back Hallway | Guest Bedroom 1 | binary_sensor.guest_bedroom_1_occupied
+Back Hallway | Down Guest Bath | binary_sensor.down_guest_bathroom_occupied
+Back Hallway | Butler Pantry | binary_sensor.butler_pantry_occupied
+Back Hallway | Laundry | binary_sensor.laundry_occupied
+Back Hallway | Guest 1 Closet | binary_sensor.guest_bedroom_1_closet_occupied
+Back Hallway | Powder | binary_sensor.powder_occupied
+Back Hallway | Staircase | binary_sensor.staircase_occupied
+Outside | Patio | binary_sensor.patio_occupied
+Unzoned / Utility | Garage B | binary_sensor.garage_b_occupied

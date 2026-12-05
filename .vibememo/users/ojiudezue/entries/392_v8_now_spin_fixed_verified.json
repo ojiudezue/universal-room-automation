@@ -1,0 +1,22 @@
+{
+  "format_version": "2.1",
+  "entry_id": "392",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ura_v9_design",
+  "timestamp": "2026-12-05T20:35:00Z",
+  "type": "milestone",
+  "weight": "notable",
+  "title": "v8 /now panel spin fixed and verified: animated weather cards swapped for the native forecast card",
+  "summary": "Operator approved; panels went from 75-83% to 36-39% CPU with the screen on, at baseline",
+  "why": "Entry 391 measured the cause. The operator said 'Do it'. The fix keeps the weather_hero summary and replaces only the two animated cards with HA's static weather-forecast (hourly), so the page keeps its forecast without per-frame animation. Verified by the same HA-side harness on all three panels after a page reload and wake. No KS restart, so ks-watchdog could not confound it.",
+  "implications": "URA-V8-PANEL-RENDER-SPIN-1 closed done. The rule carried into v9: no animated cards on wall panels; the CPU trip-wire guards against regressions. Backup of the pre-change v8 config is in docs/dashboard-prototypes/ura-v8-backups/.",
+  "revisit_trigger": "Any panel above 70% CPU for 10 min with the screen on.",
+  "refs": {
+    "cards": [
+      "URA-V8-PANEL-RENDER-SPIN-1"
+    ],
+    "entries": [
+      "391"
+    ]
+  }
+}

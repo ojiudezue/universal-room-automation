@@ -1,0 +1,173 @@
+"""Shared JS prelude + per-tile template bodies for ura-v9 (button-card custom_fields).
+
+Every template body runs inside button-card's template function (args: states, entity, user, hass, variables,
+html, helpers) and returns an HTML string. Values come only from `states` (plan I1).
+"""
+
+ICON_PATHS = {
+    "home": '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    "power": '<path d="M12 3v8"/><path d="M6.3 6.6a8 8 0 1 0 11.4 0"/>',
+    "door": '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12" r=".8"/>',
+    "thermo": '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/>',
+    "bolt": '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    "shield": '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+    "users": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.2A5 5 0 0 1 21.5 19v1"/>',
+    "heart": '<path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
+    "lock": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    "garage": '<path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-9h10v9"/><path d="M7 15h10"/><path d="M7 18h10"/>',
+    "blinds": '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 8h16"/><path d="M4 13h16"/><path d="M12 13v4"/>',
+    "bulb": '<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z"/>',
+    "fan": '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7s3 4-2 7"/><path d="M14 12c4 0 7 1 7 4s-4 3-7-2"/><path d="M12 14c0 4-1 7-4 7s-3-4 2-7"/><path d="M10 12c-4 0-7-1-7-4s4-3 7 2"/>',
+    "moon": '<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>',
+    "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    "cloud": '<path d="M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z"/>',
+    "car": '<path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="1.8"/><circle cx="16" cy="17" r="1.8"/><path d="M5 12h14"/>',
+    "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "user": '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+    "music": '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    "check": '<path d="M5 12l4 4 10-10"/>',
+    "pulse": '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+    "eye": '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    "window": '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M4 12h16"/>',
+    "auto": '<path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z"/>',
+    "wifi_off": '<path d="M2 8.8a15 15 0 0 1 4.2-2.7"/><path d="M10.7 5.1A15 15 0 0 1 22 8.8"/><path d="M5 12.5a10 10 0 0 1 5.2-2.4"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r=".8"/><path d="M2 2l20 20"/>',
+}
+ICONS = "const I=" + __import__("json").dumps(ICON_PATHS) + ";" + r"""
+const ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="display:block">${I[n]||''}</svg>`;
+"""
+
+CSS = r"""<style>
+.t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}
+.hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}
+.chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}
+.big{font-size:40px;font-weight:300;line-height:1}.big sup,.mid sup{font-size:.4em;color:#8a9299;font-weight:400;margin-left:2px;vertical-align:.9em}
+.mid{font-size:28px;font-weight:300;line-height:1.05}.u{font-size:15px;color:#8a9299;font-weight:400;margin-left:3px}
+.why{font-size:14px;color:#5fc4cf;line-height:1.45}.dim{color:#8a9299}.gold{color:#eac578}.green{color:#7cc68d}.orange{color:#f0a35a}.red{color:#e5645a}.teal{color:#5fc4cf}
+.sm{font-size:14px}.xs{font-size:12.5px}.grow{flex-grow:1}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600}
+.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#16181a;font-size:14px}
+.pchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:600;white-space:nowrap}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>"""
+
+PRE = ICONS + "const CSS=" + __import__("json").dumps(CSS) + ";" + r"""
+const S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};
+const ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';
+const N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};
+const T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};
+const hd=(i,t,s,c='')=>`<div class="hd"><div class="chip ${c}">${ic(i)}</div><div style="min-width:0"><div class="t">${t}</div><div class="s ell">${s}</div></div></div>`;
+const CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};
+const chip=(i,t='',k='n')=>`<span class="pchip" style="background:${CH[k][0]};color:${CH[k][1]}">${ic(i,13)}${t}</span>`;
+const cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';
+"""
+
+# ----------------------------------------------------------------- HOME
+HOME_HERO = r"""
+const now=new Date();let h=now.getHours()%12||12;const mm=String(now.getMinutes()).padStart(2,'0');
+const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],mons=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const t=N(A(E.wx,'temperature'));const cond=V(E.wx);const set=T12(A(E.sun,'next_setting'));
+const el=parseFloat(A(E.sun,'elevation'));const rising=A(E.sun,'rising');
+let mood=el<-6?'night':el<0?(rising?'dawn':'evening'):el<10?(rising?'morning':'golden-hour'):'day';
+if(['rainy','pouring','lightning-rainy'].includes(cond))mood='rain';if(['snowy','snowy-rainy'].includes(cond))mood='snow';
+const doy=Math.floor((now-new Date(now.getFullYear(),0,0))/864e5);const img=`/local/wallpanel/moods/${mood}/nature_0${(doy%6)+1}.jpg`;
+const hs=V(E.hs)||'';const since=T12(A(E.hs,'state_since'));const res=A(E.hs,'residents_home');const cen=A(E.census,'inside_count');
+const inuse=A(E.rooms,'rooms')||[];const g=parseInt(V(E.guests)||0);
+const PH={home_day:'Home for the day.',home_evening:'Home for the evening.',home_night:'Home for the night.',sleep:'The house is asleep.',waking:'The house is waking up.',away:'Nobody is home.',arriving:'Someone is arriving.',guest:'Guest mode.',vacation:'Vacation mode.'};
+let s1=PH[hs]||cap(hs)+'.';
+let s2=inuse.length?(inuse.length===1?`${inuse[0]} is the only room in use.`:`${inuse.length} rooms in use: ${inuse.slice(0,3).join(', ')}${inuse.length>3?'…':''}.`):'No rooms in use.';
+let who=(res===0||res==='0')?' The family is out.':(res?` ${res} resident${res==1?'':'s'} home.`:'');
+const why=A(E.bs,'reason')||'';
+return CSS+`<div style="position:absolute;left:0;top:0;right:0;height:62%;background:url('${img}') center/cover no-repeat"></div>
+<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,20,21,.35) 0%,rgba(18,20,21,0) 25%,rgba(18,20,21,0) 40%,rgba(29,31,33,1) 62%,rgba(29,31,33,1) 100%)"></div>
+<div style="position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:26px;box-sizing:border-box">
+ <div style="font-size:60px;font-weight:300;line-height:1">${h}:${mm}</div>
+ <div class="s" style="font-size:14px;margin-top:6px;color:#dfe3e6">${days[now.getDay()]} ${now.getDate()} ${mons[now.getMonth()]}${t?` · ${t}° ${cond?cond.replace('partlycloudy','partly cloudy').replace('clear-night','clear'):''}`:''}${set?` · sunset ${set}`:''}</div>
+ <div class="grow"></div>
+ <div class="cap" style="color:#eac578">${cap(hs)}${since?` · since ${since}`:''}</div>
+ <div style="font-size:22px;font-weight:300;line-height:1.35;margin-top:10px">${s1}${who} ${s2}</div>
+ <div class="why" style="margin-top:10px">${why}</div>
+ <div style="height:126px"></div>
+</div>`;
+"""
+
+HOME_NEEDS = r"""
+const L=[];const nm=V(E.nm);
+if(nm&&!['idle','clear','none','ok'].includes(nm))L.push(['#e5645a',`Alert ${nm}`]);
+const locks=[E.lk1,E.lk2,E.lk3].filter(l=>!ok(V(l))).length;if(locks)L.push(['#f0a35a',`${locks} lock${locks>1?'s':''} silent`]);
+if(E.offline&&parseInt(V(E.offline))>0)L.push(['#f0a35a',`${V(E.offline)} devices offline`]);
+const gs=V(E.gen);if(gs&&!['off','standby','ready'].includes(gs))L.push(['#f0a35a',`Generator ${gs}`]);
+const an=V(E.anom);if(an&&!['normal','nominal','ok'].includes(an))L.push(['#f0a35a',`HVAC ${an}`]);
+if(!L.length)return CSS+`<div class="cap" style="color:#7cc68d">All clear</div><div class="sm dim" style="margin-top:8px">Nothing needs you</div>`;
+return CSS+`<div class="row"><div class="cap" style="color:#f0a35a">Needs you · ${L.length}</div><span class="xs teal">Health →</span></div>
+<div style="margin-top:4px">${L.slice(0,3).map(x=>`<div class="row" style="justify-content:flex-start;gap:8px;padding:4px 0"><span style="width:8px;height:8px;border-radius:50%;background:${x[0]};flex-shrink:0"></span><span class="xs ell" style="font-weight:600">${x[1]}</span></div>`).join('')}${L.length>3?`<div class="xs dim">+${L.length-3} more</div>`:''}</div>`;
+"""
+
+HOME_NEXT = r"""
+const nb=A(E.bs,'next_decision_boundary')||{};const cw=A(E.bs,'charge_window_opens_at');
+const chips=[];
+if(cw){const d=new Date(cw);if(d>new Date())chips.push(['clock','#5fc4cf',T12(cw),'Battery charges']);}
+if(nb.event){const d=new Date(Date.now()+(nb.in_minutes||0)*60000);chips.push(['bolt','#5fc4cf',T12(d),cap(nb.event).replace(' starts',' starts')]);}
+const zs=[E.z1,E.z2,E.z3].map(z=>A(z,'decision_summary')).filter(Boolean);
+if(zs.length)chips.push(['thermo','#5fc4cf','Now',zs[0]]);
+else{const away=[E.p1,E.p2,E.p3].filter(p=>V(p)==='away').length;if(away)chips.push(['thermo','#5fc4cf','Now',`${away} zone${away>1?'s':''} set back`]);}
+return CSS+`<div class="row" style="margin-bottom:6px"><div class="cap">Next up · what URA will do</div></div>
+<div style="display:flex;gap:8px">${chips.slice(0,3).map(c=>`<div style="flex:1;min-width:0;padding:8px 12px;border-radius:14px;background:#16181a"><div class="row" style="justify-content:flex-start;gap:6px;color:${c[1]}">${ic(c[0],15)}<span class="xs" style="font-weight:700">${c[2]}</span></div><div class="sm ell" style="font-weight:600;margin-top:3px">${c[3]}</div></div>`).join('')}</div>`;
+"""
+
+HOME_ENERGY = r"""
+const per=V(E.tou)||'';const rate=parseFloat(A(E.tou,'import_rate'));const nxt=A(E.tou,'next_period');const hrs=A(E.tou,'hours_until_transition');
+const sch=A(E.tou,'schedule_today');
+let bar='';const W=196;
+if(Array.isArray(sch)&&sch.length){const now=new Date();const nh=now.getHours()+now.getMinutes()/60;
+ bar=`<svg width="${W}" height="54" viewBox="0 0 ${W} 54">`+sch.map(p=>{const a=parseFloat(String(p.start).split(':')[0])+parseFloat(String(p.start).split(':')[1]||0)/60,b=parseFloat(String(p.end).split(':')[0]||24)+parseFloat(String(p.end).split(':')[1]||0)/60||24;return `<rect x="${(W*a/24+1).toFixed(1)}" y="10" width="${(W*((b||24)-a)/24-2).toFixed(1)}" height="8" rx="4" fill="${p.period==='off_peak'?'#3a6b52':'#b9853f'}"/>`}).join('')+`<rect x="${(W*nh/24-2).toFixed(1)}" y="2" width="4" height="24" rx="2" fill="#eceff1"/>`+[0,6,12,18,24].map(i=>`<text x="${Math.min(Math.max(W*i/24,8),W-8)}" y="48" fill="#8a9299" font-size="11" text-anchor="middle" font-family="Open Sans">${String(i).padStart(2,'0')}</text>`).join('')+`</svg>`;}
+const cost=N(V(E.cost),2),sv=N(V(E.saved),2),soc=N(A(E.bs,'soc'));
+return CSS+`${hd('bolt','Energy',`${cap(per)}`)}
+<div style="margin-top:14px;display:flex;align-items:flex-end;gap:12px"><div class="big">${isNaN(rate)?'—':(rate*100).toFixed(1)}<sup>¢</sup></div><div class="sm dim" style="padding-bottom:4px">${nxt?`→ ${cap(nxt)} in ${hrs}h`:''}</div></div>
+<div style="margin-top:10px">${bar}</div><div class="grow"></div>
+<div class="row"><span class="sm">Spent <b>$${cost??'—'}</b></span><span class="sm green">saved $${sv??'—'}</span></div><div class="xs dim" style="margin-top:2px">Battery ${soc??'—'}%</div>`;
+"""
+
+HOME_CLIMATE = r"""
+const Z=[[E.z1,E.p1],[E.z2,E.p2],[E.z3,E.p3]];
+const rows=Z.map(([z,p])=>{const n=A(p,'zone_name')||'Zone';const t=N(A(z,'current_temperature'));const pr=V(p);return `<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="sm ell">${n.replace('Entertainment + Master Suite','Main + Master').replace('Back Hallway','Back Hall')}</span><span class="sm" style="white-space:nowrap"><b>${t??'—'}°</b> <span class="${pr==='home'?'gold':'dim'}">${cap(pr)}</span></span></div>`}).join('');
+const ds=Z.map(([z])=>A(z,'decision_summary')).filter(Boolean)[0];
+return CSS+`${hd('thermo','Climate',`${cap(A(E.hvac,'season')||'')} | ${cap(V(E.z1)).replace('Heat cool','Heat-cool')}`)}<div style="margin-top:12px">${rows}</div><div class="grow"></div>${ds?`<div class="why">${ds}</div>`:''}`;
+"""
+
+HOME_SECURITY = r"""
+const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=A(E.opn,'entries')||[];
+const silent=[E.lk1,E.lk2,E.lk3].filter(l=>!ok(V(l))).length;
+return CSS+`${hd('shield','Security',`${cap(arm)} | ${cap(V(E.hs))}`,n?'o':'g')}
+<div style="margin-top:16px" class="mid">${n?`${n} open`:'Nothing open'}</div>${n?`<div class="sm orange" style="margin-top:4px">${ents.slice(0,2).join(', ')}</div>`:''}
+<div class="grow"></div>${silent?`<div class="sm orange">${silent} lock${silent>1?'s':''} not reporting</div>`:'<div class="sm green">All locks reporting</div>'}`;
+"""
+
+HOME_PEOPLE = r"""
+const inside=A(E.census,'inside_count')||0;const res=A(E.hs,'residents_home')||0;const g=parseInt(V(E.guests)||0);
+const P=E.persons.map(p=>({n:(A(p,'friendly_name')||'').split(' ')[0],home:V(p)==='home'}));
+const av=P.map(p=>`<div title="${p.n}" style="width:44px;height:44px;border-radius:50%;background:${p.home?'#3a3222':'#1f2225'};border:2px solid ${p.home?'#eac578':'transparent'};display:flex;align-items:center;justify-content:center;color:${p.home?'#eac578':'#6b737a'};font-weight:600">${p.n[0]||''}</div>`).join('');
+return CSS+`${hd('users','People',`${cap(V(E.hs))} · ${inside} inside`,'w')}<div style="margin-top:16px;display:flex;gap:8px">${av}</div><div class="grow"></div>
+<div class="sm">${res} of 4 residents home${g?` · ${g} guest${g>1?'s':''}`:''}</div><div class="xs dim" style="margin-top:4px">${P.filter(p=>p.home).map(p=>p.n).join(', ')||'Everyone is out'}</div>`;
+"""
+
+HOME_CARS = r"""
+const rng=N(V(E.cx_range));const soc=N(V(E.cx_soc));const fuel=N(V(E.cx_fuel));
+const panel=(name,where,val,unit,sub,img)=>`<div style="flex:1;min-width:0;position:relative;overflow:hidden;border-radius:14px;background:#16181a;padding:10px;display:flex;flex-direction:column;gap:2px">
+<div class="xs dim">${name} · ${where}</div><div class="mid ${img?'':'dim'}">${val}<span class="u">${unit}</span></div><div class="xs dim" style="position:relative;z-index:1">${sub}</div>
+${img?`<img src="${img}" style="position:absolute;right:-22px;bottom:4px;width:110px">`:`<svg style="position:absolute;right:-6px;bottom:6px;opacity:.75" width="110" height="40" viewBox="0 0 230 86"><path d="M20 70 L26 42 Q32 26 58 22 L140 16 Q176 16 192 32 L210 54 L212 70 Z" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="6 5"/><circle cx="62" cy="72" r="13" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="4 4"/><circle cx="172" cy="72" r="13" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="4 4"/></svg>`}</div>`;
+return CSS+`${hd('car','Cars','1 of 2 linked')}<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px" class="grow">
+${panel('CX-90','Garage A',rng??'—','mi',`${soc??'—'}% · fuel ${fuel??'—'}%`,'/local/ura_vehicles/cx90_1.png')}
+${panel('BMW X5','not connected','—','','placeholder until it’s linked',null)}</div>`;
+"""
+
+HOME_WEATHER = r"""
+const t=N(A(E.wx,'temperature'));const f=N(A(E.wx,'apparent_temperature'));const hum=N(A(E.wx,'humidity'));const ws=N(A(E.wx,'wind_speed'));
+const ins=N(V(E.inside),1);const inc=V(E.inc);
+return CSS+`${hd('cloud','Weather',`Feels ${f??'—'}° | humid ${hum??'—'}%`)}
+<div class="row" style="margin-top:8px;align-items:flex-end"><div class="big" style="font-size:36px">${t??'—'}<sup>°</sup></div><div class="xs dim" style="text-align:right;line-height:1.5">Inside ${ins??'—'}°<br>Wind ${ws??'—'} mph</div></div>
+<div class="grow"></div><div class="why" style="font-size:12.5px">${inc&&inc!=='none'?`Storm watch: ${cap(inc)}`:'No storm hold needed.'}</div>`;
+"""
+
+HOME_MUSIC = r"""
+return CSS+`<div style="position:absolute;inset:0;background:radial-gradient(120px 120px at 30% 40%,#e7a35a,transparent 70%),radial-gradient(140px 140px at 80% 70%,#4fb3b8,transparent 70%),#22303a"></div>`;
+"""

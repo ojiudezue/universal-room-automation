@@ -24,9 +24,12 @@ adds the fire-check trip-wire required by CLAUDE.md, so a silent failure is caug
 One review, SHIP. Its MEDIUM (days closed at the first peak edge) and LOW (cross-season carry-over) were fixed and
 mutation-tested. Record: `docs/reviews/code-review/v5.108.50_export_zero_fire.md`.
 
-## Live validation (prospective)
+## Validated 2026-12-05 (restart 06:04 CST, house state home_day)
 
-| Check | Expect |
-|---|---|
-| Boot | no URA ERROR or Traceback |
-| Winter | `peak_export_zero_fire_days` absent or 0; no KV key written; no notice |
+| Check | Result | Evidence |
+|---|---|---|
+| Boot | PASS | No URA ERROR or Traceback since 12:04:50Z; `manifest.json` version v5.108.50 |
+| Winter inert | PASS | `peak_export_zero_fire_days` 0, `peak_export_zero_fire_reason` None; feature OFF and winter season, so no NM and no KV write |
+
+The streak counting and the notice are proven in-suite. The first summer with the feature ON is the organic check
+(revisit trigger).

@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "394",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_233039_ship_v5_108_51",
+  "timestamp": "2026-12-05T23:30:39Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.51 shipped: ura-v9 display attrs: zone decision_summary, TOU schedule_today, devices_offline sensor",
+  "summary": "ura-v9 display attrs: zone decision_summary, TOU schedule_today, devices_offline sensor",
+  "why": "The v9 dashboard must not invent data (operator: no new data sources); these attributes expose what URA already decides so the wall can say it in one sentence instead of the dashboard re-deriving HVAC/TOU logic in JS. Built as unrecorded attributes and one sensor so no write path or decision changed.",
+  "implications": "Shipped URA-V9-DASHBOARD-1 at v5.108.51; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.51.md (Live criteria).",
+  "revisit_trigger": "If the decision_summary wording drifts from actual zone behaviour, or devices_offline disagrees with NM health()",
+  "refs": {
+    "cards": [
+      "URA-V9-DASHBOARD-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.51.md"
+    ],
+    "release_notes": "Display-only additions the ura-v9 dashboard reads: one-sentence HVAC zone decision summary, today's TOU schedule, and a devices-offline rollup sensor shared with NM health(). Two SHIP reviews, all findings fixed."
+  }
+}

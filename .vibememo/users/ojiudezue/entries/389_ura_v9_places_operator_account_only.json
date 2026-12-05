@@ -1,0 +1,22 @@
+{
+  "format_version": "2.1",
+  "entry_id": "389",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ura_v9_design",
+  "timestamp": "2026-12-05T19:25:00Z",
+  "type": "decision",
+  "weight": "notable",
+  "title": "ura-v9: off-property places visible on the operator's account only",
+  "summary": "Place names, distance and map show only to Oji's HA user; every other account and every kiosk sees 'Away'",
+  "why": "Draft 2's People page showed real places (a Kenya lodge, a school, a dorm) because the operator said where-people-are is critical. The operator then scoped it: 'only for my account. No map location for other accounts. Kiosks don't run my account.' Wall panels are shared screens that guests and household members see, and kids' daily locations are sensitive. Gating by HA user (by user id resolved from .storage/auth, not a name string, per the registry-not-names rule) puts the policy in the consumer, the dashboard, without touching the place producers.",
+  "implications": "The generator must emit place tiles only into user-gated views and keep 'Away' as the default text for everyone else. The gate is dashboard-only: any admin can still read the place sensors via the API, which is accepted. The builder must verify the frontend's per-card user visibility condition before relying on it.",
+  "revisit_trigger": "If another account (e.g. Ezinne) should see places, or if a non-admin kiosk account is ever found able to reach the place sensors.",
+  "refs": {
+    "files": [
+      "docs/planning/PLANNING_ura_v9_dashboard_design.md"
+    ],
+    "cards": [
+      "URA-V9-DASHBOARD-1"
+    ]
+  }
+}

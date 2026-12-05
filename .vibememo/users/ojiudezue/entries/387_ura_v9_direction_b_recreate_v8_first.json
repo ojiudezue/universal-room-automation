@@ -1,0 +1,26 @@
+{
+  "format_version": "2.1",
+  "entry_id": "387",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ura_v9_design",
+  "timestamp": "2026-12-05T19:10:00Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "ura-v9: direction B chosen, and the first pass recreates v8 instead of starting sparse",
+  "summary": "Operator picked B (narrative hero + Next-up strip) and reversed the design-first leave-out approach: rebuild ~70-80% of v8 in the new style, then simplify",
+  "why": "The plan (PLANNING_ura_v9_dashboard_design.md) started from a leave-out list (KEEP 14 / MOVE 12 / CUT 22) and recommended direction A because B needed an HVAC decision line (GAP-1) that does not exist. The operator chose B and asked for a full v8 recreation first: 'Instead of starting sparse, recreate the existing URA 8 in this direction. Fully... Once we have a sense of that replacement we'll do a simplification pass.' The reasoning is sound for a household dashboard: cutting from a complete picture shows what is actually missed, whereas a sparse start invites arguments about hypotheticals. It also guards the differentiation rule from earlier the same day ('If every HA instance's dashboard can look like ours then whats the point?'): a sparse ruudmens clone loses URA's reasoning layer. I also re-read the four reference images and wrote down 14 DNA traits (plan §6.3a). Eight were missing from the plan, the important ones being 'the object shows the state' (lamp cone, glowing charge port), the icon-chip header, micro-viz instead of charts, and the deliberate URA break: one teal 'why' sentence per tile.",
+  "implications": "The §3 leave-out list is suspended until the simplification pass, so v9 scope is now 'v8 minus what the operator does not miss', not 'the plan's KEEP list'. GAP-1 moves from optional to required: the prototype composes the HVAC line from hvac_zone_intelligence + zone status attributes, but the build must add a URA-side decision_summary attribute so the dashboard never composes reasoning (principle 1). The rail grows to 7 destinations.",
+  "revisit_trigger": "If the simplification pass cuts below roughly the original KEEP list, the replacement pass cost more than it bought; if the operator keeps asking for v8 depth (evidence trails, infra), v9 is becoming v8-with-paint and the 'v8 stays the engineering console' split needs revisiting.",
+  "refs": {
+    "files": [
+      "docs/planning/PLANNING_ura_v9_dashboard_design.md",
+      "docs/planning/AUDIT_ura_v9_inspo_feasibility.md",
+      "docs/dashboard-prototypes/ura-v9/gen_b.py",
+      "docs/dashboard-prototypes/ura-v9/gen_b2.py"
+    ],
+    "cards": [
+      "URA-V9-DASHBOARD-1"
+    ],
+    "artifact": "https://claude.ai/artifact/1ubNiWTy8Q6FXrs6eXN1uu"
+  }
+}
