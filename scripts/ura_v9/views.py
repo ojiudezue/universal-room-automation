@@ -1,0 +1,214 @@
+"""ura-v9 views. Each tile is a custom:button-card whose single custom field renders HTML from `states`.
+
+button-card 7.1.1 tracks every entity a template reads (plan D0), so tiles stay live without triggers_update.
+Visual target: the FINAL boards (docs/dashboard-prototypes/ura-v9/genF.py).
+"""
+from __future__ import annotations
+
+import json
+
+import js  # noqa: E402  (shared JS/CSS prelude)
+
+TEAL, GOLD, GREEN, ORANGE, RED, DIM = "#5fc4cf", "#eac578", "#7cc68d", "#f0a35a", "#e5645a", "#8a9299"
+BG = ("radial-gradient(620px 420px at 0% 0%,rgba(46,120,126,.30),transparent 70%),"
+      "radial-gradient(560px 380px at 100% 100%,rgba(150,96,40,.20),transparent 70%),#121415")
+TILE_CSS = [
+    {"border-radius": "18px"}, {"background": "linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)"},
+    {"border": "1px solid rgba(255,255,255,.04)"}, {"box-shadow": "none"}, {"padding": "18px"},
+    {"height": "100%"}, {"box-sizing": "border-box"}, {"color": "#eceff1"}, {"overflow": "hidden"},
+    {"font-family": "'Open Sans',system-ui,sans-serif"}, {"cursor": "pointer"},
+]
+NAV = [("home", "home", "Home"), ("actions", "power", "Quick actions"), ("rooms", "door", "Rooms"), ("climate", "thermo", "Climate"),
+       ("energy", "bolt", "Energy"), ("security", "shield", "Security"), ("people", "users", "People"), ("health", "heart", "House health")]
+
+
+TEMPLATES: dict = {}
+
+
+def _tmpl(body_js):
+    import hashlib
+    name = "v9_" + hashlib.md5(body_js.encode()).hexdigest()[:10]
+    if name not in TEMPLATES:
+        TEMPLATES[name] = {"custom_fields": {"b": "[[[ const E=(variables&&variables.E)||{};const OWNER=(variables&&variables.OWNER)||''; " + js.PRE + body_js + " ]]]"}}
+    return name
+
+
+def _slim(E, body_js):
+    import re as _re
+    if not E:
+        return {}
+    keys = set(_re.findall(r"E\.(\w+)", body_js))
+    return {k: v for k, v in E.items() if k in keys}
+
+
+def tile(area, body_js, tap=None, hold=None, entity=None, css=None, timer=None, vis=None, extra=None, E=None, OWNER=None):
+    TEMPLATES.setdefault("v9_tile", {
+        "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
+        "styles": {"card": TILE_CSS,
+                   "grid": [{"grid-template-areas": '"b"'}, {"grid-template-columns": "1fr"}, {"grid-template-rows": "1fr"}],
+                   "custom_fields": {"b": [{"height": "100%"}, {"width": "100%"}, {"display": "flex"}, {"flex-direction": "column"},
+                                           {"text-align": "left"}, {"justify-self": "stretch"}, {"align-self": "stretch"}, {"position": "relative"},
+                                           {"white-space": "normal"}, {"line-height": "normal"}, {"font-size": "14px"}]}}})
+    c = {
+        "template": ["v9_tile", _tmpl(body_js)],
+        "variables": {"E": _slim(E, body_js), "OWNER": OWNER or ""},
+        "type": "custom:button-card",
+        "tap_action": tap or {"action": "none"},
+        "hold_action": hold or {"action": "none"},
+        "styles": {"card": css or [], "custom_fields": {}},
+        "custom_fields": {},
+        "view_layout": {"grid-area": area},
+    }
+    if extra:
+        for k, (card, style) in extra.items():
+            c["custom_fields"][k] = {"card": card}
+            c["styles"]["custom_fields"][k] = style
+    if entity:
+        c["entity"] = entity
+    if timer:
+        c["update_timer"] = timer
+    if vis:
+        area_ = c.pop("view_layout", None)
+        c = {"type": "conditional", "conditions": vis, "card": c}
+        if area_:
+            c["view_layout"] = area_
+    return c
+
+
+def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", radius="999px", icon=None):
+    TEMPLATES.setdefault("v9_btn", {"custom_fields": {"b": "[[[ " + js.ICONS + " return variables.icon ? ic(variables.icon,22) : variables.label; ]]]"}})
+    return {"type": "custom:button-card", "template": "v9_btn", "variables": {"icon": icon or "", "label": label},
+            "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
+            "tap_action": tap, "hold_action": hold or {"action": "none"},
+            "styles": {"card": [{"height": h}, {"width": w}, {"min-width": h if icon else "0"}, {"border-radius": radius}, {"padding": "0 14px" if not icon else "0"},
+                                {"box-shadow": "none"}, {"border": "none"},
+                                {"background": "[[[ return (" + pressed_js + ") ? '#5fc4cf' : 'rgba(14,15,16,.78)' ]]]"},
+                                {"color": "[[[ return (" + pressed_js + ") ? '#121415' : '#eceff1' ]]]"},
+                                {"font-family": "'Open Sans',sans-serif"}, {"font-weight": "600"}, {"font-size": "13px"}],
+                       "grid": [{"grid-template-areas": '"b"'}],
+                       "custom_fields": {"b": [{"display": "flex"}, {"align-items": "center"}, {"justify-content": "center"}]}},
+            "custom_fields": {}}
+
+
+def rail(active, owner):
+    cards = []
+    for path, icon, label in NAV:
+        on = path == active
+        TEMPLATES.setdefault("v9_btn", {"custom_fields": {"b": "[[[ " + js.ICONS + " return variables.icon ? ic(variables.icon,22) : variables.label; ]]]"}})
+        b = {
+            "type": "custom:button-card", "template": "v9_btn", "variables": {"icon": icon, "label": ""}, "show_name": False, "show_state": False, "show_label": False, "show_icon": False,
+            "tap_action": {"action": "navigate", "navigation_path": f"/ura-v9/{path}"},
+            "styles": {"card": [{"width": "44px"}, {"height": "44px"}, {"border-radius": "12px"}, {"padding": "0"}, {"box-shadow": "none"},
+                                {"background": TEAL if on else "transparent"}, {"border": "none"}, {"margin": "0 auto"}],
+                       "grid": [{"grid-template-areas": '"b"'}],
+                       "custom_fields": {"b": [{"display": "flex"}, {"align-items": "center"}, {"justify-content": "center"},
+                                               {"color": "#121415" if on else "#7c858c"}]}},
+            "custom_fields": {},
+        }
+        if path == "health":
+            b = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": b}
+        cards.append(b)
+    return {"type": "vertical-stack", "cards": cards, "view_layout": {"grid-area": "rail"},
+            "card_mod": {"style": "#root { gap: 10px !important; padding-top: 6px; }"}}
+
+
+def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100vh"):
+    grid = {
+        "type": "custom:layout-card",
+        "layout_type": "custom:grid-layout",
+        "layout": {
+            "grid-template-columns": "64px " + cols,
+            "grid-template-rows": rows,
+            "grid-template-areas": "\n".join(f'"rail {a}"' for a in areas),
+            "grid-gap": "12px",
+            "padding": "16px 16px 16px 0",
+            "height": height if not scroll else "auto",
+            "box-sizing": "border-box",
+            "margin": "0",
+        },
+        "cards": [rail(path, owner)] + cards,
+    }
+    return {"title": title, "path": path, "type": "panel", "background": BG, "cards": [grid]}
+
+
+# ------------------------------------------------------------------ HOME
+def home(R):
+    owner = R.owner_id()
+    E = dict(
+        hs=R.ura_entity("sensor.ura_presence_coordinator_presence_house_state"),
+        sel=R.ura_entity("select.ura_presence_coordinator_house_state_override"),
+        bs=R.ura_entity("sensor.ura_energy_coordinator_battery_strategy"),
+        tou=R.ura_entity("sensor.ura_energy_coordinator_tou_period"),
+        cost=R.ura_entity("sensor.ura_energy_coordinator_energy_cost_today"),
+        saved=R.ura_entity("sensor.ura_energy_coordinator_energy_savings_total_today"),
+        wx=R.ext("weather.phalanxmadrone"), sun=R.ext("sun.sun"),
+        inside=R.ura_entity("sensor.universal_room_automation_house_avg_temperature"),
+        hvac=R.ura_entity("sensor.ura_hvac_coordinator_mode"),
+        z1=R.ura_entity("sensor.ura_hvac_coordinator_zone_1_status"), z2=R.ura_entity("sensor.ura_hvac_coordinator_zone_2_status"),
+        z3=R.ura_entity("sensor.ura_hvac_coordinator_zone_3_status"),
+        p1=R.ura_entity("sensor.ura_hvac_coordinator_hvac_zone_preset_zone_1"), p2=R.ura_entity("sensor.ura_hvac_coordinator_hvac_zone_preset_zone_2"),
+        p3=R.ura_entity("sensor.ura_hvac_coordinator_hvac_zone_preset_zone_3"),
+        arm=R.ura_entity("sensor.ura_security_coordinator_security_armed_state"),
+        opn=R.ura_entity("sensor.ura_security_coordinator_security_open_entries"),
+        lk1=R.ext("lock.doorlock_kwikset_zwave_frontentry"), lk2=R.ext("lock.garage_hallway_doorlock_kwikset916_zwave_garagehallway"),
+        lk3=R.ext("lock.master_bedroom_lock"),
+        census=R.ura_entity("sensor.universal_room_automation_total_persons_on_property"),
+        guests=R.ura_entity("sensor.ura_census_guests_around"),
+        rooms=R.ura_entity("sensor.universal_room_automation_rooms_occupied"),
+        nm=R.ura_entity("sensor.ura_notification_manager_nm_alert_state"),
+        gen=R.ura_entity("sensor.ura_energy_coordinator_generator_status"),
+        anom=R.ura_entity("sensor.ura_hvac_coordinator_hvac_anomaly"),
+        evs=R.ura_entity("sensor.ura_energy_coordinator_ev_charging_status"),
+        cx_range=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_fuel_distance_remaining"),
+        cx_soc=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_charge_level"),
+        cx_fuel=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_fuel_remaining_percentage"),
+        inc=R.ura_entity("sensor.ura_energy_coordinator_inclement_state"),
+        persons=[R.ext(p) for p in ("person.oji_udezue", "person.ezinne", "person.jaya", "person.ziri")],
+    )
+    E["offline"] = R.ura_entity("sensor.ura_coordinator_manager_devices_offline", required=False)
+    sel = E["sel"]
+    def mode(lbl, opt, hold=False):
+        act = {"action": "perform-action", "perform_action": "select.select_option", "target": {"entity_id": sel}, "data": {"option": opt}}
+        if hold:
+            act["confirmation"] = {"text": "Set the whole house to Away?"}
+            return small_btn(lbl, {"action": "none"}, hold=act, pressed_js=f"states['{sel}'].state==='{opt}'")
+        return small_btn(lbl, act, pressed_js=f"states['{sel}'].state==='{opt}'")
+    pill = {"type": "horizontal-stack", "cards": [mode("Auto", "auto"), mode("Sleep", "sleep"), mode("Guest", "guest"), mode("Away", "away", hold=True)],
+            "card_mod": {"style": "#root { gap: 4px; background: rgba(14,15,16,.7); border-radius: 999px; padding: 4px; width: fit-content; }"}}
+    def qa(icon, tap):
+        return small_btn("", tap, icon=icon, w="52px", h="52px", radius="15px")
+    lock_all = {"action": "perform-action", "perform_action": "lock.lock", "target": {"entity_id": [E["lk1"], E["lk2"]]}, "confirmation": {"text": "Lock the doors?"}}
+    qas = {"type": "horizontal-stack", "cards": [
+        qa("garage", {"action": "navigate", "navigation_path": "/ura-v9/actions"}),
+        qa("lock", lock_all),
+        qa("bulb", {"action": "perform-action", "perform_action": "script.ura_qa_common_areas_off"}),
+        qa("blinds", {"action": "perform-action", "perform_action": "script.ura_qa_all_blinds_close", "confirmation": {"text": "Close every blind in the house?"}}),
+        qa("user", {"action": "perform-action", "perform_action": "button.press", "target": {"entity_id": R.ura_entity("button.ura_presence_coordinator_guest_left")}, "confirmation": {"text": "End guest mode now?"}}),
+    ], "card_mod": {"style": "#root { gap: 10px; width: fit-content; }"}}
+    hero = tile("hero", js.HOME_HERO, E=E, OWNER=owner, css=[{"padding": "0"}], timer=60, entity=E["hs"],
+                extra={"pill": (pill, [{"position": "absolute"}, {"left": "26px"}, {"bottom": "92px"}, {"z-index": "2"}]),
+                       "qa": (qas, [{"position": "absolute"}, {"left": "26px"}, {"bottom": "26px"}, {"z-index": "2"}])})
+    needs = tile("needs", js.HOME_NEEDS, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/health"},
+                 css=[{"padding": "12px 14px"}, {"background": "linear-gradient(165deg,#33261b,#221d19)"}, {"border": "1px solid #5a3d22"}])
+    nxt = tile("next", js.HOME_NEXT, E=E, OWNER=owner, css=[{"padding": "14px"}])
+    energy = tile("energy", js.HOME_ENERGY, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/energy"})
+    climate = tile("climate", js.HOME_CLIMATE, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/climate"})
+    security = tile("security", js.HOME_SECURITY, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/security"})
+    people = tile("people", js.HOME_PEOPLE, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/people"})
+    cars = tile("cars", js.HOME_CARS, E=E, OWNER=owner, tap={"action": "more-info", "entity": E["cx_range"]})
+    fc = {"type": "weather-forecast", "entity": E["wx"], "show_current": False, "show_forecast": True, "forecast_type": "hourly", "forecast_slots": 5,
+          "card_mod": {"style": "ha-card { background: none !important; box-shadow: none !important; border: none !important; padding: 0 !important; --primary-text-color:#eceff1; --secondary-text-color:#8a9299; } .forecast { padding: 0 !important; }"}}
+    weather = tile("weather", js.HOME_WEATHER, E=E, OWNER=owner, tap={"action": "more-info", "entity": E["wx"]},
+                   extra={"fc": (fc, [{"position": "absolute"}, {"left": "6px"}, {"right": "6px"}, {"bottom": "34px"}, {"z-index": "2"}])})
+    music = tile("music", js.HOME_MUSIC, E=E, OWNER=owner, css=[{"padding": "0"}])
+    return view("home", "Home", ['hero needs next next music', 'hero energy climate security music', 'hero people cars weather music'],
+                "452px 1fr 1fr 1fr 44px", "112px 1fr 1fr",
+                [hero, needs, nxt, energy, climate, security, people, cars, weather, music], owner)
+
+
+def build(R):
+    import rooms
+    import pages
+    vs = ([home(R), pages.actions(R)] + rooms.rooms_views(R) + [pages.climate(R), pages.energy(R)] + pages.security(R)
+          + [pages.people(R), pages.health(R)])
+    return {"kiosk_mode": {"hide_header": True, "hide_sidebar": True}, "button_card_templates": TEMPLATES, "views": vs}
