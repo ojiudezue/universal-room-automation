@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T01:24:16-06:00_ - _Data commit: `5e0f0a3cf23c`_ - _last_reconciled: 2026-12-04_
+_Generated: 2026-12-05T01:24:35-06:00_ - _Data commit: `0d90527c4f9e`_ - _last_reconciled: 2026-12-04_
 
 
 ## Columns
@@ -1517,14 +1517,15 @@ _created 2026-11-15 20:10 · updated 2026-12-03 02:10_
 
 ### `GENERATOR-OVERLOAD-OUTAGE-1` - Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW — _#36 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **waiting_operator**
-_created 2026-12-05 01:40_
+_created 2026-12-05 01:40 · updated 2026-12-05 02:05_
 - **Origin:** 2026-12-05 - Operator: 'why the generator keeps stalling with an overload error. The house load rarely gets to the draw threshold ... a big spike in kWh demand once the grid goes out.' Enphase app 12-04 10:45-11:00: Produced 11.3, Genera...
 - **Next:** DO: clear the E2100 fault at the generator, then send the Enlighten generator settings (installer view) and the Mobile Link alarm history -> I match the timestamps and confirm or refute H1 the same turn.
 - **Parsimony:** [INVESTIGATE] Generator cannot carry the house in an outage.
-- **Forensic keys (3):**
+- **Forensic keys (4):**
   - `tier`: 2
   - `evidence_2026_12_05`: Recorder, 12-04 (CST): grid lost 10:36-10:37; HA/Envoy dark 10:37-10:41. Generac (sensor.generac_2325624_status_text_2) logged 'overload fault (E2100)' and Stopped at 10:43, about 2 min after taking load. Envoy load_power read 21.9 kW at...
   - `hypotheses`: H1 (leading): the Enphase System Controller pulls battery charging from the generator at transfer (SOC was 38-39%). Load plus charge approaches the Generac's rating (22 kW LP / about 19.5 kW natural gas), matching the 21.9 kW reading jus...
+  - `evidence_2026_12_05b`: Generac app status history (operator screenshot): 'Running via Wire Start' 7:37 PM, 'ECODE 2100 Overload' + 'Stopped due to Alarm' 7:38 PM on 12/04. The app clock is offset (+9 h vs CST); the sequence matches HA. So the generator tripped...
 
 ### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#37 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
