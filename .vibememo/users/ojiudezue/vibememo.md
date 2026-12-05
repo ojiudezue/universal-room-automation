@@ -173,3 +173,6 @@ The generator "spike" was not the house. The Generac's own log shows it tripped 
 
 
 The last energy fix shipped (v5.108.49). If the Enphase integration errors on a write that actually went through, URA now checks before calling it a failure. It also records its own arming correctly when the confirmation shows up a few minutes late; a reviewer caught that gap. Separately, the AV closet UPS turned out to have a dead battery that still reports 100%. That is why the network, and every meter, went dark at the exact moment the generator tripped → [384](entries/384_v5_108_49_ec_arc_close_export_schedule_safety_an.json).
+
+
+I wanted to hold a settings save for a restart window, because reloads had stalled Home Assistant before. You said test it now. It took two seconds and nothing stalled. The old scare was about a different, much heavier entry, so the rule is narrower now and backed by a number → [385](entries/385_cm_reload_measured_safe_not_assumed.json).
