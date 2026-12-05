@@ -631,6 +631,11 @@ class HVACCoordinator(BaseCoordinator):
         # key of the limiter exemption (§5.4) and of the quick-return
         # trip-wire (§5.7).
         self._zone_last_s1_write: dict[str, tuple[str, str, datetime]] = {}
+        # URA-V9-DASHBOARD-1 D1.1 (display only): UTC instant of the APPLIED
+        # S1 write that moved the zone INTO `away` (re-issues of away do not
+        # re-anchor; any applied non-away write clears it). RAM only: after
+        # a restart the summary omits the time rather than invent one.
+        self._zone_away_since: dict[str, datetime] = {}
         # HVAC Batch D: per-zone "thermostat unreadable" outage episodes
         # (`_climate_unreadable`) — one INFO line + one ledger row each.
         self._climate_unreadable_episodes: dict[str, dict[str, Any]] = {}
@@ -3949,6 +3954,11 @@ class HVACCoordinator(BaseCoordinator):
                 self._zone_last_s1_write[zone_id] = (
                     effective_preset, preset_change_reason, _s1_ts,
                 )
+                # D1.1 display stamp (no decision reads it).
+                if effective_preset != "away":
+                    self._zone_away_since.pop(zone_id, None)
+                elif not (_prev_applied is not None and _prev_applied[0] == "away"):
+                    self._zone_away_since[zone_id] = _s1_ts
                 if effective_preset == "away":
                     self._zone_last_away_reason[zone_id] = preset_change_reason
                     # Only an APPLIED `vacant_past_grace` away that is a REAL
@@ -5539,6 +5549,100 @@ class HVACCoordinator(BaseCoordinator):
         self._fast_path_queued.clear()
 
     # ---- D5: away edge, pending-hold exposure, arm re-check (§5b) --------
+    def zone_decision_summary(self, zone_id: str) -> str | None:
+        """URA-V9-DASHBOARD-1 D1.1 — one plain sentence on what URA is doing
+        with this zone and why. DISPLAY ONLY: no decision reads it.
+
+        Composed from coordinator objects (zone state, the borrow registry,
+        the egress manager, the predictor, the S1 write stamp), never from
+        other sensors' attributes. The preset is the adapter read
+        (`preset_of_for`, HVAC SoP §4.4), not the raw `preset_mode`.
+        First matching case wins, most specific first. Times are absolute
+        local HH:MM. Returns None when an input is missing (unknown zone,
+        no climate state, unmapped preset) — never an invented sentence.
+        Never raises.
+        """
+        try:
+            return self._zone_decision_summary(zone_id)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("decision_summary failed for %s", zone_id, exc_info=True)
+            return None
+
+    def _zone_decision_summary(self, zone_id: str) -> str | None:
+        from datetime import timezone as _tz  # noqa: PLC0415
+        from .hvac_const import (  # noqa: PLC0415
+            DECISION_SUMMARY_TEXT as T,
+            DECISION_SUMMARY_TIME_FORMAT as FMT,
+        )
+        from .hvac_strategy import preset_of_for  # noqa: PLC0415
+        from . import hvac_excursion as _ex  # noqa: PLC0415
+
+        def _hhmm(ts: datetime | None) -> str | None:
+            if ts is None:
+                return None
+            return dt_util.as_local(ts).strftime(FMT)
+
+        def _with_since(key: str, ts: datetime | None, **kw: Any) -> str:
+            since = _hhmm(ts)
+            if since is not None:
+                return T[f"{key}_since"].format(since=since, **kw)
+            return T[key].format(**kw)
+
+        zone = self._zone_manager.zones.get(zone_id)
+        if zone is None or not getattr(zone, "climate_entity", None):
+            return None
+        st = self.hass.states.get(zone.climate_entity)
+        if st is None:
+            return None
+        if st.state in HVAC_CLIMATE_UNREADABLE_STATES:
+            return T["unreadable"]
+        if self._egress_manager is not None and self._egress_manager.is_paused(zone_id):
+            return T["egress"]
+        tok = _ex.live_token_for(zone_id)
+        if tok is not None:
+            started = datetime.fromtimestamp(float(tok.started_ts), tz=_tz.utc)
+            kind = getattr(tok.kind, "value", tok.kind)
+            if tok.caller_site in PRE_ARRIVAL_CALLER_SITES:
+                return _with_since("pre_arrival", started)
+            if kind in ("nudge", "banking", "preheat", "compromise"):
+                return _with_since(kind, started)
+            if kind == "egress_pause":
+                return _with_since("egress", started)
+        preset = preset_of_for(self.hass, zone.climate_entity, st, None)
+        if not preset or preset == "unknown":
+            return T["preset_unreadable"]
+        if _w1c_is_manual(self.hass, zone.climate_entity, preset):
+            return T["manual_hold"]
+        if zone.runtime_exceeded:
+            return T["runtime_limited"]
+        if zone_id in (getattr(self._predictor, "_energy_precool_zones", None) or set()):
+            return T["energy_precool"]
+        pending = list(getattr(zone, "hvac_pending_arm_rooms", []) or [])
+        if pending and getattr(zone, "pending_hold_since", None) is not None:
+            return _with_since("pending_arm", zone.pending_hold_since, rooms=", ".join(pending))
+        if preset == "sleep":
+            return T["sleep"]
+        if preset == "away":
+            return _with_since("away", self._zone_away_since.get(zone_id))
+        if preset == "vacation":
+            return T["vacation"]
+        if preset in ("home", "wake"):
+            in_use = [
+                r.room_name for r in (zone.room_conditions or [])
+                if getattr(r, "hvac_occupied", False)
+            ]
+            if in_use:
+                return T["home_in_use"].format(rooms=", ".join(in_use))
+            due = None
+            try:
+                due = self._zone_manager.zone_away_due_at(zone_id, self._exit_grace_seconds())
+            except Exception:  # noqa: BLE001
+                due = None
+            if due is not None and dt_util.utcnow() < due:
+                return T["home_empty_until"].format(until=_hhmm(due))
+            return T["home_empty"]
+        return None
+
     def _zone_away_edge(self, zone_id: str) -> bool:
         """Plan §2 "Away edge": Z's last APPLIED S1 write was `away`
         (`_zone_last_s1_write`, else the strategy's `last_sent`) AND Z is

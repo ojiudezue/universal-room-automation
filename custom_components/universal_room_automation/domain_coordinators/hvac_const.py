@@ -1369,6 +1369,43 @@ HOUSE_STATE_PRESET_MAP: Final = {
 }
 
 # ============================================================================
+# URA-V9-DASHBOARD-1 D1.1 — zone `decision_summary` wording (display only).
+# One plain sentence per case, composed by
+# HVACCoordinator.zone_decision_summary. `{since}` / `{until}` are local
+# HH:MM (absolute times only); `{rooms}` is a comma-joined room list. A
+# `_since` variant is used only when the time is known; nothing is invented.
+# ============================================================================
+DECISION_SUMMARY_TIME_FORMAT: Final = "%H:%M"
+DECISION_SUMMARY_TEXT: Final = {
+    "unreadable": "Thermostat is not reporting; URA is holding its changes.",
+    "preset_unreadable": "Thermostat preset can't be read right now.",
+    "egress": "Paused while a door is open.",
+    "egress_since": "Paused since {since} while a door is open.",
+    "pre_arrival": "Getting ready for an arrival.",
+    "pre_arrival_since": "Getting ready for an arrival since {since}.",
+    "nudge": "Easing the AC for a moment to save energy.",
+    "nudge_since": "Easing the AC since {since} to save energy.",
+    "banking": "Pre-cooling on cheap energy.",
+    "banking_since": "Pre-cooling on cheap energy since {since}.",
+    "preheat": "Pre-heating before the rate rises.",
+    "preheat_since": "Pre-heating since {since} before the rate rises.",
+    "compromise": "Meeting a manual change halfway.",
+    "compromise_since": "Meeting a manual change halfway since {since}.",
+    "manual_hold": "Manual hold on the thermostat; URA is not changing it.",
+    "runtime_limited": "Run time is capped to save energy.",
+    "energy_precool": "Pre-cooling on cheap energy.",
+    "pending_arm": "Holding the setting while {rooms} confirms someone is staying.",
+    "pending_arm_since": "Holding the setting since {since} while {rooms} confirms someone is staying.",
+    "sleep": "Sleep settings for the night.",
+    "away": "Away; no one in this zone.",
+    "away_since": "Away since {since}; no one in this zone.",
+    "home_in_use": "Home; in use: {rooms}.",
+    "home_empty": "Home; no room in use.",
+    "home_empty_until": "Home; no room in use, Away at {until} if it stays empty.",
+    "vacation": "Vacation settings.",
+}
+
+# ============================================================================
 # Anomaly detection metrics
 # ============================================================================
 
