@@ -121,6 +121,21 @@ RM = [  # name, occ, motion, radar, camera, egress, temp, hum, chips, next, offl
  ('Garage Hallway', False, False, False, False, False, 77, 51, [('lock', 'lock offline', 'warn')], '~2 PM', 0),
  ('Kitchen Pantry', False, False, False, False, None, 78, 57, [], '~2 PM', 1),
 ]
+ST = {'Living Room': (0, 3, 1, 3, 7, True), 'Kitchen': (0, 4, 1, 0, 0, True), 'Guest Bedroom 1': (0, 1, 1, 1, 4, False), 'Master Bedroom': (0, 2, 2, 0, 1, True),
+      'Breakfast Nook': (0, 3, 1, 1, 1, True), 'Dining Room': (0, 2, 0, 0, 3, True), 'Receiving Room': (0, 3, 0, 0, 3, True), 'Study A': (0, 7, 1, 0, 1, True),
+      'Study B': (0, 3, 0, 0, 1, True), 'Game Room': (0, 3, 1, 0, 1, True), 'Media Room': (0, 5, 1, 0, 3, None), 'Jaya Bedroom': (0, 1, 1, 2, 2, None),
+      'Ziri Bedroom': (0, 1, 1, 0, 0, True), 'Laundry': (0, 5, 1, 0, 1, True), 'Garage Hallway': (0, 2, 0, 0, 1, True), 'Kitchen Pantry': (0, 3, 0, 0, 0, True)}
+def status_icons(n):
+    lo, lt, ft, co, ct, au = ST[n]
+    def ico(icon, on, tip, txt=''):
+        return (f'<span title="{tip}" style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 {"7px" if txt else "0"};min-width:26px;justify-content:center;border-radius:8px;'
+                f'background:{"#3a3222" if on else "#16181a"};color:{GOLD if on else "#6b737a"};font-size:12px;font-weight:600">{ic(icon, 14)}{txt}</span>')
+    out = ico('bulb', lo > 0, 'lights on', f'{lo}/{lt}') if lt else ''
+    out += ico('fan', False, 'fan') if ft else ''
+    out += ico('blinds', co > 0, 'blinds open', f'{co}/{ct}' if co else '') if ct else ''
+    if au is not None:
+        out += (f'<span title="URA automation" style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:{"#1f3033" if au else "rgba(200,116,12,.2)"};color:{TEAL if au else ORANGE}">{ic("auto", 14)}</span>')
+    return out
 def rng(v, lo, hi, band, unit):
     if v is None: return f'<div style="flex:1"><div class="xs dim">— {unit}</div><div style="height:5px;border-radius:3px;background:#2b2f33;margin-top:3px"></div></div>'
     x = max(0, min(100, (v - lo) / (hi - lo) * 100)); b0 = (band[0] - lo) / (hi - lo) * 100; b1 = (band[1] - lo) / (hi - lo) * 100
@@ -133,7 +148,7 @@ def sig(icon, v, label):
     return f'<span title="{label}" style="display:inline-flex;width:26px;height:26px;border-radius:8px;align-items:center;justify-content:center;background:{"#3a3222" if v else "#16181a"};color:{GOLD if v else "#5b6166"}">{ic(icon, 15)}</span>'
 def room_cardF(n, occ, mo, ra, ca, eg, t, h, chips, nxt, off, sel=False):
     eg_chip = '' if eg is None else chip('window', 'window open' if eg else 'window shut', 'warn' if eg else 'n')
-    ch = (chip('wifi_off', str(off), 'alert') if off else '') + ''.join(chip(c[0], c[1], c[2] if len(c) > 2 else 'n') for c in chips) + eg_chip
+    ch = (chip('wifi_off', str(off), 'alert') if off else '') + ''.join(chip(c[0], c[1], c[2] if len(c) > 2 else 'n') for c in chips if c[0] not in ('blinds',)) + eg_chip
     bg = 'background:linear-gradient(165deg,#3a3122,#2a241a);border-color:#6a5630;' if occ else ''
     ring = 'outline:2px solid #5fc4cf;outline-offset:2px;' if sel else ''
     tt = '—' if t is None else f'{round(t)}°'; hh = '—' if h is None else f'{round(h)}%'
@@ -141,14 +156,15 @@ def room_cardF(n, occ, mo, ra, ca, eg, t, h, chips, nxt, off, sel=False):
     return f"""<button type="button" class="tile" aria-label="{n} quick controls" style="padding:12px 14px;text-align:left;font:inherit;color:inherit;cursor:pointer;gap:7px;{bg}{ring}">
       <div class="row"><span style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{n}</span>{pill}</div>
       <div class="row" style="justify-content:flex-start;gap:8px"><span style="width:12px;height:12px;border-radius:50%;flex-shrink:0;{'background:' + GOLD if occ else 'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm {'gold' if occ else 'dim'}" style="font-weight:600">{'In use' if occ else ('Empty' + (' · back ' + nxt.replace('back ', '') if nxt else ''))}</span></div>
-      <div style="display:flex;gap:4px;overflow:hidden;min-height:22px;margin-top:auto">{ch}</div></button>"""
+      <div style="display:flex;gap:4px;overflow:hidden;min-height:22px;margin-top:auto">{ch}</div>
+      <div style="display:flex;gap:5px">{status_icons(n)}</div></button>"""
 def roomsF(fname, sheet_open=False):
     filt = ''.join(f'<button type="button" class="btn" style="{"background:#1f3033;color:#5fc4cf" if i == 0 else ""}">{t}</button>' for i, t in enumerate(['In use first', 'Back Hallway', 'Master Suite', 'Entertainment', 'Upstairs', 'Needs attention · 6']))
     cards = ''.join(room_cardF(*r, sel=(sheet_open and r[0] == 'Kitchen')) for r in RM)
     body = f"""<div style="display:flex;flex-direction:column;height:100%;gap:10px">
       <div class="row" style="padding:2px 4px 0"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">3 of 47 in use · tap for controls · hold for the room page · 3:20 PM</div></div><div style="display:flex;gap:6px">{filt}</div></div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:9px;flex-grow:1;min-height:0">{cards}</div>
-      <div class="row" style="padding:0 4px"><span class="xs dim">● in use · ○ empty (URA’s call) · chips: offline, paused, blinds, window</span><a class="btn" href="AllRoomsF.dc.html">All 47 rooms ↓ {ic('arrow', 14)}</a></div>
+      <div class="row" style="padding:0 4px"><span class="xs dim">● in use · ○ empty (URA’s call) · status: lights on/total · fan · blinds open · URA automation (orange = paused)</span><a class="btn" href="AllRoomsF.dc.html">All 47 rooms ↓ {ic('arrow', 14)}</a></div>
     </div>"""
     if sheet_open:
         DIM = '<span style="width:90px;height:8px;border-radius:4px;background:#2b2f33"></span>'
