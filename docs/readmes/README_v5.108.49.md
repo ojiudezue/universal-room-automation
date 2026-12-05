@@ -35,3 +35,15 @@ Targeted tests: 580 passed.
 Proven in-suite only: the G2 stray-armed notice (the switch was off at boot), the G3 raised-but-landed path, and the
 lagged-confirmation `armed_day` adoption. The 12-05 17:03 B0 v3 run arms the DTG switch with the feature off, which
 should produce one G2 notice live.
+
+## B0 v3 and turn-on (2026-12-05 17:03–17:30)
+
+**Result: PASS.**
+- Export started within 100 s of arming.
+- The limit stopped it.
+- A mid-window OFF returned the battery to self-consumption within 56 s.
+- The cloud schedule was verified disabled afterwards.
+
+The DTG window was then set to 16:00–20:00 and Summer Peak Export switched ON. The live strategy shows `peak_export_reason=no_summer_peak_today`, the DTG switch is off, and it stays inert until summer.
+
+See `PLANNING_ec_energy_strategy_revision.md` "B0 v3 results".

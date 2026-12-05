@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T16:38:18-06:00_ - _Data commit: `8d33648ba79c`_ - _last_reconciled: 2026-12-05_
+_Generated: 2026-12-05T16:46:26-06:00_ - _Data commit: `eefe8f8a973a`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
@@ -1773,18 +1773,7 @@ _created 2026-11-11 13:30 · updated 2026-12-03 02:10_
   - `mergeprep_2026_11_29_overnight`: Merge-prep 02:01 CST: git merge-tree onto origin/develop is CLEAN (0 conflicts). Still waits for the attended batched release.
   - `organic_check_2026_12_03_overnight`: NOT-EVALUABLE YET (shipped v5.108.44, 11-30). CARD-WAS-WRONG on next: it still said 'merge and deploy'; it shipped 11-30. The live leg needs an operator save of a fan-check timing; nothing in the data shows one yet.
 
-### `EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1` - R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **energy** - status: **shipped_organic**
-_created 2026-12-01 06:10 · updated 2026-12-01 18:00_
-- **Origin:** 2026-12-01 - Operator: arbitrage so far only avoids peak import; could also defray cost by maximising exports when battery threshold + exports still cover peak safely. Export rate = import rate (symmetric, energy_const.py:12).
-- **Why:** Summer peak 16-20 export at 16.18c vs off-peak buy 4.35c. Cost/safety-impacting battery strategy change -> Tier 3 per CLAUDE.md.
-- **Next:** Plan written (R3b/D3, gated on supervised B0 export test, DTG first). Awaiting plan reviews + operator approval.
-- **Forensic keys (3):**
-  - `b0_result_2026_12_04`: PASS core: 13 kW net export beyond load (battery 16 kW); schedule limit stops export (SOC 85 at 17:14, <=1 min); arm latency ~3 min; vendor window governs; self-consumption does NOT continue below the limit while the window is open, so t...
-  - `arc_cut_v5_108_45`: NOT cut - Build 2 of the same arc, next after the B0 export test
-  - `tier`: 3
-
-### `EC-WINTER-PREPEAK-DRAIN-WASTE-1` - Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-WINTER-PREPEAK-DRAIN-WASTE-1` - Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic**
 _created 2026-12-01 06:10 · updated 2026-12-01 18:10_
 - **Origin:** 2026-12-01 - Operator asked why SOC was held high. Trace 12-01: 23:57-02:34 CST off-peak drain 40->20% at 4.35c, then attain charged 20->91% from grid 02:34-04:34 for the new winter 05-09 mid-peak (energy_const.py:51-65, first winter day...
@@ -1818,7 +1807,7 @@ _created 2026-12-01 06:10 · updated 2026-12-01 18:10_
   - `b0_aborted_2026_12_03`: 13:00 run aborted safely at preflight: SOC 38 < 70 guard, DTG never armed, reserve 19 untouched. Winter need-sized fills keep afternoon SOC 20-45, so the 70 guard cannot pass until spring; test needs operator call on lower thresholds.
   - `overnight_2026_12_02_note`: Overnight pass 12-02 did not act on this card: Tier-3 arc owned by the attended session, and its due follow-up (Build 1 validation at 05:07) falls after the pass window. due left unchanged.
 
-### `EC-PREONSET-REASON-NARRATION-1` - Battery strategy reason calls the storm pre-onset floor the solar drain target ("SOC 21% <= target 50% (target excellent)") — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-PREONSET-REASON-NARRATION-1` - Battery strategy reason calls the storm pre-onset floor the solar drain target ("SOC 21% <= target 50% (target excellent)") — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic**
 _created 2026-11-25 23:55 · updated 2026-12-05 02:10 · initial_
 - **Problem / Solution:**
@@ -1840,7 +1829,7 @@ _created 2026-11-25 23:55 · updated 2026-12-05 02:10 · initial_
   - `organic_check_2026_12_03_overnight`: NOT-EVALUABLE YET (shipped v5.108.44, 11-30). CARD-WAS-WRONG on next: it still said 'merge and deploy'; it shipped 11-30. HA recorder: 7,075 states of the energy coordinator battery-strategy sensor since 11-30 21:00Z, none whose attribut...
   - `organic_check_2026_12_05_overnight`: Still pending (HA recorder, 02:10 CST): 6,483 battery_strategy state rows since 12-03 00:00, none with 'storm floor' in the attributes, so no pre-onset floor has fired. The live reason right now is an off-peak hold. Dispose-by 12-07 stands.
 
-### `ARRIVAL-ENGINE-S8-1` - Step 8 arrival engine: arrival music in your own room, welcome scene in your bedroom, departure pause (ships as option B) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `ARRIVAL-ENGINE-S8-1` - Step 8 arrival engine: arrival music in your own room, welcome scene in your bedroom, departure pause (ships as option B) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **shipped_organic**
 _created 2026-11-16 03:10 · updated 2026-12-05 02:10_
 - **Origin:** 2026-11-16 - Split for the v5.108.31 deploy; parent keeps the live MA test, the final ownership rule and v6.0.0.
@@ -1856,6 +1845,18 @@ _created 2026-11-16 03:10 · updated 2026-12-05 02:10_
   - `recheck_2026_11_26_overnight`: STILL-WAITING (core.config_entries 02:02 CST): all 4 person_profiles still auto_music=false, auto_scene=false, no welcome scene. Nothing can start an arrival. DO/ANSWER stands.
   - `recheck_2026_12_01_overnight`: OPERATOR DO DONE (core.config_entries person_profiles, CM modified 2026-11-30T20:50Z): person.oji_udezue auto_music=true (auto_scene false, no welcome scene); the other three still off. Not judgeable yet: memory_episodes person_arrival s...
   - `recheck_2026_12_05_overnight`: Still pending (URA DB memory_episodes, 02:10 CST): no Oji arrival since 12-03. The only person_arrival rows are Jaya's (12-02 19:37, 12-03 20:22, 12-04 20:46 CST), and there are no music_follow_decision rows. The discriminator needs an O...
+
+### `EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1` - R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **shipped_organic**
+_created 2026-12-01 06:10 · updated 2026-12-05 17:30_
+- **Origin:** 2026-12-01 - Operator: arbitrage so far only avoids peak import; could also defray cost by maximising exports when battery threshold + exports still cover peak safely. Export rate = import rate (symmetric, energy_const.py:12).
+- **Why:** Summer peak 16-20 export at 16.18c vs off-peak buy 4.35c. Cost/safety-impacting battery strategy change -> Tier 3 per CLAUDE.md.
+- **Next:** Plan written (R3b/D3, gated on supervised B0 export test, DTG first). Awaiting plan reviews + operator approval.
+- **Forensic keys (4):**
+  - `b0_result_2026_12_04`: PASS core: 13 kW net export beyond load (battery 16 kW); schedule limit stops export (SOC 85 at 17:14, <=1 min); arm latency ~3 min; vendor window governs; self-consumption does NOT continue below the limit while the window is open, so t...
+  - `arc_cut_v5_108_45`: NOT cut - Build 2 of the same arc, next after the B0 export test
+  - `tier`: 3
+  - `b0_v3_result_2026_12_05`: PASS. Export 100 s after arm (peak 9.8 kW), limit stop 17:09, mid-window OFF to self-consumption within 56 s, cloud schedule disabled after. Turned ON 17:25 per operator 12-03 (window 16:00-20:00); live reason no_summer_peak_today, DTG o...
 
 ## 🅿️ Parked (156)
 _revisit-trigger set_

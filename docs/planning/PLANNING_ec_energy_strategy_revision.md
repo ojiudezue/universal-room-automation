@@ -218,6 +218,21 @@ tick's physics); it is kept as info in the gate's message. The 7-day week tests 
 | Does DTG export beyond house load at ~11.5 kW, or less? | Changes $ and when the stop is reached, not the guard form. A lower rate means less export, fewer stop events, lower import |
 | Does the vendor 16:00-19:00 schedule window govern export? | If so, export ends 19:00 and the 19:00-20:00 hour is self-consumption: the fixed stop is conservative there; add the time write (REV 4) |
 
+### B0 v3 results (run 2026-12-05 17:03 CST, log `/home/okosisi/b0_dtg_test_v3_run.txt` on host): PASS
+
+| Question | Result |
+|---|---|
+| Arm → export latency | armed 17:04:42, export seen 17:06:22 (**100 s**), peak net export about **9.8 kW** |
+| Limit stops export | limit 49% reached 17:09:42; export stopped by the vendor schedule |
+| **Mid-window OFF → self-consumption** | switch off 17:12:39 with the window open until 17:44; self-consumption resumed within **56 s** (one sample) |
+| Clean exit | switch off, cloud schedule `enabled: false` verified 17:15:41; limit, days and times restored 17:15:56 |
+
+**Turn-on (operator 12-03 "if everything passes, turn it on"), 2026-12-05 ~17:25:**
+- The Enphase DTG window was set to 16:00–20:00 with the export switch off, saved, and confirmed after a cloud refresh.
+- `switch.ura_energy_coordinator_summer_peak_export` was turned ON.
+- Next decision cycle: `peak_export_reason=no_summer_peak_today`, `dtg_desired=False` and the DTG switch off. So the reconciler is hands-on but inert in winter, as designed.
+- The zero-fire trip-wire (v5.108.50) watches for summer silence.
+
 ### B0 results (run 2026-12-04 17:05 CST, log `/home/okosisi/b0_dtg_test_v2_log.json` on host)
 
 Measured from the recorder (Envoy local) and the HACS IQ battery entities:

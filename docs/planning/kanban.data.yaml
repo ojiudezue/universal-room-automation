@@ -22851,10 +22851,11 @@ cards:
   shipped_version: v5.108.50
   tier: 3
   created: "2026-12-01 06:10"
-  updated: "2026-12-01 18:00"
+  updated: "2026-12-05 17:30"
   origin: {"date": "2026-12-01", "gist": "Operator: arbitrage so far only avoids peak import; could also defray cost by maximising exports when battery threshold + exports still cover peak safely. Export rate = import rate (symmetric, energy_const.py:12)."}
   why: "Summer peak 16-20 export at 16.18c vs off-peak buy 4.35c. Cost/safety-impacting battery strategy change -> Tier 3 per CLAUDE.md."
   links: {"parent": "EC-WINTER-PREPEAK-DRAIN-WASTE-1", "related": ["EC-WINTER-PREPEAK-DRAIN-WASTE-1"], "plan": "docs/planning/PLANNING_ec_energy_strategy_revision.md"}
+  b0_v3_result_2026_12_05: "PASS. Export 100 s after arm (peak 9.8 kW), limit stop 17:09, mid-window OFF to self-consumption within 56 s, cloud schedule disabled after. Turned ON 17:25 per operator 12-03 (window 16:00-20:00); live reason no_summer_peak_today, DTG off (inert in winter). Zero-fire trip-wire covers summer."
   next: "Plan written (R3b/D3, gated on supervised B0 export test, DTG first). Awaiting plan reviews + operator approval."
 - id: KANBAN-BOARD-WEB-STANDARDS-1
   title: "Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle)"
