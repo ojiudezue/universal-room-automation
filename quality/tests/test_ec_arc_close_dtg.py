@@ -23,7 +23,7 @@ from test_ec_strategy_revision_b2 import (  # noqa: F401 (bootstrap + harness)
     _rec,
 )
 
-_STRAY = ("Battery export schedule armed outside URA", "low")
+_STRAY = ("Battery export schedule armed outside URA", "medium")
 _NEXT_DAY_1700 = datetime(2026, 7, 16, 17, 0)
 
 

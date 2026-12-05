@@ -2012,14 +2012,14 @@ async def test_no_outside_peak_alert_on_expected_post_window_off():
 @pytest.mark.asyncio
 async def test_feature_off_leaves_operator_arming_alone():
     """Fix-up B-LOW-1: Summer Peak Export OFF and URA did not arm it today
-    → no read-driven write (v5.108.49 G2: one low stray-armed notice);
+    → no read-driven write (v5.108.49 G2: one medium stray-armed notice);
     URA-armed today → OFF."""
     hass = _RHass(sw="on")
     r, notes = _rec(hass)
     await r.reconcile(_JUL15_1700, (False, None, "x"), observation_mode=False,
                       in_summer_peak=True, feature_enabled=False)
     assert hass.calls == []
-    assert notes == [("Battery export schedule armed outside URA", "low")]
+    assert notes == [("Battery export schedule armed outside URA", "medium")]
     r.armed_day = _DAY
     await r.reconcile(_JUL15_1700, (False, None, "x"), observation_mode=False,
                       in_summer_peak=True, feature_enabled=False)
@@ -2409,9 +2409,9 @@ async def test_reconcile_tick_feature_off_leaves_operator_arming_alone(monkeypat
     c = _loop_coord(monkeypatch, strat, dtg, [_JUL15_1700])
     await c._async_decision_cycle()
     await c._async_decision_cycle()
-    # v5.108.49 G2: no write, exactly one low stray-armed notice per day.
+    # v5.108.49 G2: no write, exactly one medium stray-armed notice per day.
     assert hass.calls == []
-    assert notes == [("Battery export schedule armed outside URA", "low")]
+    assert notes == [("Battery export schedule armed outside URA", "medium")]
     assert hass._st[_SW].state == "on"
 
 

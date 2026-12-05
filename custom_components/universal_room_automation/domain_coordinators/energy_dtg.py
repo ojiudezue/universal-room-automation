@@ -340,7 +340,7 @@ class DtgReconciler:
                         "managing it and the battery will export at the "
                         "schedule's vendor window. Disable it in the Enphase "
                         "app unless that is intended.",
-                        "low",
+                        "medium",
                     )
                 self.last_outcome = {"action": "hands_off", "stray_armed": True}
                 return self.last_outcome
