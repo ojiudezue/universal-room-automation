@@ -164,3 +164,6 @@ Wigton 11-28: the sensor flicker gate now counts fast re-triggers, not raw on/of
 
 
 The restore-state hotfix is live and checked (v5.108.47, restarted after the house woke). The old Keep Charge switch is gone, and the AC zones are using their saved thresholds again. The overnight pass had left three small reviewed fixes on a side branch. The first release missed them because I deployed from my own notes, not the card. They went out as v5.108.48 the same morning. Lesson: re-read the card before shipping → [381](entries/381_v5_108_48_restore_state_hotfix_follow_up_review_.json).
+
+
+The export test ran on 12-04. The battery sent 13 kW to the grid and stopped right at its limit. After that it sat idle while the house bought from the grid, until the export window closed. So URA's switch-off at the stop is what keeps summer peak cheap, and that switch-off hasn't been tested yet. Turn-on waits for one more short test on 12-05. My test script also left the export schedule armed every day; it fired once before I found and disabled it → [382](entries/382_b0_result_hold_after_limit_turn_on_held.json).
