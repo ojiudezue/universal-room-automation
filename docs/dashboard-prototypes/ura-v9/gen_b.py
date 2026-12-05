@@ -242,6 +242,26 @@ def room_scene(kind, w, h, lit=False):
             f'<path d="M{w*0.045} {h*0.47} h{w*0.06} l-{w*0.01} -{h*0.03} h-{w*0.04} z" fill="{"#f1dfb6" if lit else "#4b5157"}"/>'
             f'</svg>')
 
+X5_SVG = ('<svg width="150" height="56" viewBox="0 0 230 86" aria-hidden="true"><path d="M20 70 L26 42 Q32 26 58 22 L140 16 Q176 16 192 32 L210 54 L212 70 Z" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="6 5"/>'
+          '<circle cx="62" cy="72" r="13" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="4 4"/><circle cx="172" cy="72" r="13" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="4 4"/></svg>')
+X5_SMALL = X5_SVG.replace('width="150" height="56"', 'width="64" height="24"')
+def x5_row(compact=False):
+    txt = 'not connected yet' if compact else 'Not connected yet · placeholder'
+    return (f'<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px dashed #3a3f44;background:rgba(22,24,26,.6)">'
+            f'<div style="flex-shrink:0;opacity:.8">{X5_SMALL if compact else X5_SVG}</div>'
+            f'<div><div class="sm" style="font-weight:600">BMW X5</div><div class="xs dim">{txt}</div></div></div>')
+
+CX90_IMG = '/_blob/d32d17fc6b61e15a48c57a7288c0caab'
+def car_panel(name, where, val, unit, sub, why='', img=None, imgw=150, pad=12):
+    sil = X5_SVG.replace('width="150" height="56"', 'width="%d" height="%d"' % (imgw, int(imgw * .37)))
+    art = (f'<img src="{img}" alt="" style="position:absolute;right:-{imgw//5}px;bottom:4px;width:{imgw}px">' if img
+           else f'<div style="position:absolute;right:-6px;bottom:6px;opacity:.75">{sil}</div>')
+    dim = '' if img else ' dim'
+    return (f'<div style="flex:1;min-width:0;position:relative;overflow:hidden;border-radius:14px;background:#16181a;padding:{pad}px;display:flex;flex-direction:column;gap:2px">'
+            f'<div class="xs dim">{name} · {where}</div><div class="mid{dim}">{val}<span class="u">{unit}</span></div>'
+            f'<div class="xs dim" style="position:relative;z-index:1">{sub}</div>'
+            + (f'<div class="xs teal" style="position:relative;z-index:1;max-width:60%">{why}</div>' if why else '') + f'{art}</div>')
+
 # ======================= HOME (direction B) =======================
 def home():
     hero = f"""
@@ -250,7 +270,7 @@ def home():
       <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,20,21,.35) 0%,rgba(18,20,21,0) 25%,rgba(18,20,21,0) 40%,rgba(29,31,33,1) 62%,rgba(29,31,33,1) 100%)"></div>
       <div style="position:relative">
         <div style="font-size:60px;font-weight:300;line-height:1">12:00</div>
-        <div class="s" style="font-size:14px;margin-top:6px">Saturday 5 December · 77° cloudy</div>
+        <div class="s" style="font-size:14px;margin-top:6px;color:#dfe3e6">Saturday 5 December · 80° partly cloudy · sunset 5:33</div>
       </div>
       <div style="position:relative;display:flex;flex-direction:column;gap:14px">
         <div class="cap" style="color:#eac578">Guest mode · since 6:05 AM</div>
@@ -280,7 +300,7 @@ def home():
       <div style="margin-top:16px;display:flex;align-items:flex-end;gap:14px"><div class="big">4.3<sup>¢</sup></div><div class="sm dim" style="padding-bottom:4px">→ 8.6¢ at 5 PM</div></div>
       <div style="margin-top:10px">{tou_bar(12.0, 196)}</div>
       <div class="grow"></div>
-      <div class="row"><span class="sm">Battery <b style="font-weight:600">20%</b></span><span class="sm green">Saved $1.87</span></div>""", '', 'Energy')
+      <div class="row"><span class="sm">Spent <b style="font-weight:600">$3.14</b></span><span class="sm green">saved $1.87</span></div><div class="xs dim" style="margin-top:2px">Battery 20%</div>""", '', 'Energy')
     zones = [('Main + Master', 77, 'Away', 'empty'), ('Upstairs', 78, 'Away', 'empty'), ('Back Hall', 76, 'Home', 'Guest Bedroom 1')]
     zrows = ''.join(f'<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="sm">{n}</span><span class="sm"><b style="font-weight:600">{t}°</b> <span class="{"gold" if p == "Home" else "dim"}">{p}</span></span></div>' for n, t, p, _ in zones)
     climate = tile(f"""{hd('thermo', 'Climate', 'Winter | Heat-cool')}
@@ -295,15 +315,19 @@ def home():
         {''.join('<div style="width:46px;height:46px;border-radius:50%;background:#1f2225;display:flex;align-items:center;justify-content:center;color:#5b6166">' + ic('user', 22) + '</div>' for _ in range(4))}
       </div>
       <div class="grow"></div><div class="sm">1 guest home · 4 residents out</div><div class="xs dim" style="margin-top:4px">Names hidden on wall panels in Guest mode</div>""", '', 'People')
-    ev = tile(f"""{hd('car', 'CX-90', 'Garage A | Plugged, idle')}
-      <div style="margin-top:12px" class="mid">180<span class="u">mi</span></div>
-      <div class="sm dim" style="margin-top:4px">Battery 21% · fuel 49%</div>
-      <div class="why" style="margin-top:8px">Charges after the 9 PM peak ends.</div>
-      <img src="/_blob/d32d17fc6b61e15a48c57a7288c0caab" alt="" style="position:absolute;right:-60px;bottom:6px;width:250px">""", '', 'Car')
+    ev = tile(f"""{hd('car', 'Cars', '2 cars | 1 connected')}
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px" class="grow">
+        {car_panel('CX-90', 'Garage A', '180', 'mi', '21% · fuel 49%', '', CX90_IMG, 110, 10)}
+        {car_panel('BMW X5', 'not connected', '—', '', 'placeholder until it’s linked', '', None, 110, 10)}
+      </div>""", '', 'Car')
     solar = [0, 0, 0, 0, 0, 0, 0, 0.9, 2.29, 3.4, 4.36, 6.2, 7.75, 8.3, 8.58, 6.0, 2.98, 0.6, 0, 0, 0, 0, 0, 0, 0]
-    weather = tile(f"""{hd('cloud', 'Weather', 'Cloudy | Humid 79%')}
-      <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:flex-start"><div class="big">77<sup>°</sup></div><div class="sm" style="text-align:right">Solar today<br><b style="font-weight:600">52 kWh</b></div></div>
-      <div class="grow"></div><div style="margin:0 -18px -18px">{curve(solar, 236, 74, 236*12/24, fill_id='wx')}</div>""", '', 'Weather')
+    hrs = ''.join(f'<div style="text-align:center;flex:1"><div class="xs dim">{h}</div><div class="sm" style="font-weight:600">{t}°</div><div class="xs {"teal" if r else "dim"}" style="min-height:14px">{str(r)+"%" if r else ""}</div></div>' for h, t, r in [('2P', 80, 39), ('3P', 81, 0), ('4P', 81, 0), ('5P', 81, 0), ('6P', 80, 0), ('7P', 77, 0)])
+    days = ''.join(f'<div class="row xs" style="padding:3px 0;border-top:1px solid rgba(255,255,255,.05)"><span style="width:30px">{d}</span><span class="{c}" style="flex:1">{w}</span><span>{hi}° <span class="dim">{lo}°</span></span></div>' for d, w, c, hi, lo in [('Sun', 'Rain 100%', 'teal', 73, 58), ('Mon', 'Sunny, cold', 'dim', 59, 45)])
+    weather = tile(f"""{hd('cloud', 'Weather', 'Feels 84° | humid 71%')}
+      <div class="row" style="margin-top:8px;align-items:flex-end"><div class="big" style="font-size:36px">80<sup>°</sup></div><div class="xs dim" style="text-align:right;line-height:1.5">Inside 76.5°<br>Wind 5 mph S</div></div>
+      <div style="display:flex;margin-top:8px">{hrs}</div>
+      <div style="margin-top:4px">{days}</div>
+      <div class="grow"></div><div class="why" style="font-size:11.5px">Sunday’s rain: no storm hold needed.</div>""", '', 'Weather')
     music = tile(f"""<div style="position:absolute;inset:0;background:radial-gradient(120px 120px at 30% 40%,#e7a35a,transparent 70%),radial-gradient(140px 140px at 80% 70%,#4fb3b8,transparent 70%),#22303a"></div>
       <div style="position:relative;margin-top:auto" class="sm">Music</div>""", '', 'Music')
     body = f"""<div style="display:grid;grid-template-columns:452px 1fr 1fr 1fr 44px;grid-template-rows:112px 1fr 1fr;gap:12px;height:100%">
@@ -489,10 +513,11 @@ def energy():
     today = tile(f"""{hd('pulse', 'Today', 'Cost | So far')}
       <div style="display:flex;gap:18px;margin-top:14px"><div><div class="mid">$3.14</div><div class="xs dim">cost</div></div><div><div class="mid green">$1.87</div><div class="xs dim">saved</div></div></div>
       <div class="grow"></div><div class="sm dim">From grid 35.7 kWh · to grid 0.2</div><div class="sm" style="margin-top:4px">Bill forecast <b style="font-weight:600">$136.59</b> <span class="dim">· day 11</span></div>""", '', 'Today')
-    ev = tile(f"""{hd('car', 'CX-90', 'Garage A | Idle')}
-      <div class="row" style="margin-top:10px"><div><div class="mid">21<span class="u">%</span></div><div class="xs dim">180 mi range · 110 min to full</div></div></div>
-      <div style="position:absolute;right:-26px;bottom:52px">{car_svg(190)}</div>
-      <div class="grow"></div><div class="why" style="margin-bottom:8px">Waits for off-peak; pauses at peak.</div><button class="btn t" style="width:fit-content">{ic('plug', 16)} Charge now 30 min</button>""", '', 'EV')
+    ev = tile(f"""<div class="row">{hd('car', 'Cars', 'EV plan | waits for off-peak')}<button class="btn t" style="width:fit-content">{ic('plug', 16)} Charge now 30 min</button></div>
+      <div style="display:flex;gap:10px;margin-top:12px" class="grow">
+        {car_panel('CX-90', 'Garage A', '21', '%', '180 mi · 110 min to full', 'Pauses at peak', CX90_IMG, 200)}
+        {car_panel('BMW X5', 'not connected', '—', '', 'placeholder until it’s linked', '', None, 180)}
+      </div>""", '', 'EV')
     storm = tile(f"""{hd('storm', 'Storm watch', 'NWS | Clear', 'g')}<div class="grow"></div><div class="mid green">No hold</div><div class="xs dim" style="margin-top:4px">Battery is free to work normally</div>""", '', 'Storm')
     ctl = [('Smart battery fill', True), ('Grid arbitrage', True), ('EV rate timing', True), ('Pre-cool', True), ('Load shedding', False), ('Grid cap', True), ('Summer export', False), ('EV on solar', True), ('Battery-aware EV', True)]
     controls = tile(f"""{hd('auto', 'What URA may do', 'Energy | 7 of 9 on')}

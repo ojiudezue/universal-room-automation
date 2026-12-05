@@ -217,6 +217,7 @@ def energy():
       <div style="display:flex;gap:28px;margin-top:16px">
         <div><div class="xs dim">Now</div><div class="mid">4.3¢ <span class="u">off-peak</span></div></div>
         <div><div class="xs dim">Next</div><div class="mid">5 PM <span class="u">mid-peak 8.6¢</span></div></div>
+        <div><div class="xs dim">Spent today</div><div class="mid">$3.14 <span class="u">$5.01 without URA</span></div></div>
         <div><div class="xs dim">Saved today</div><div class="mid green">$1.87</div></div>
         <div><div class="xs dim">This cycle</div><div class="mid">$39.43 <span class="u">saved · $41 spent</span></div></div>
         <div><div class="xs dim">Bill forecast</div><div class="mid">$136.59</div></div></div>""", 'background:linear-gradient(135deg,#1d3a3d 0%,#1f2224 65%);padding:22px', 'Posture')
@@ -246,8 +247,9 @@ def energy():
       <div class="grow"></div><div class="xs dim">If a storm alert lands, URA holds a reserve (floor 10%) and can pre-charge from the grid.</div>""", '', 'Storm')
 
     evt = tile(f"""<div class="row">{hd('car', 'EV charging', 'Plan | resting')}<button class="btn t">{ic('plug', 16)} Charge now 30 min</button></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:12px;margin-top:12px">
-        <div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px;position:relative;overflow:hidden"><span class="xs dim">CX-90 · Garage A</span><span class="mid">21%</span><span class="xs dim">180 mi · 110 min to full on L1</span><img src="/_blob/4e0990b4121ac20d312152f5cf1baa51" alt="" style="position:absolute;right:-40px;bottom:-4px;width:170px;opacity:.9"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.2fr;gap:12px;margin-top:12px">
+        {G.car_panel('CX-90', 'Garage A', '21', '%', '180 mi · 110 min to full', '', '/_blob/4e0990b4121ac20d312152f5cf1baa51', 110)}
+        {G.car_panel('BMW X5', 'not connected', '—', '', 'placeholder until it’s linked', '', None, 110)}
         <div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px"><span class="xs dim">Chargers</span><span class="sm">Garage A 0 kW · Garage B 0 kW</span><span class="xs dim">idle</span></div>
         <div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px"><span class="xs dim">Rules</span><span class="sm">Waits for off-peak · pauses at peak</span><span class="xs dim">EV waits until battery 85% · resumes at 95%</span></div>
       </div>
@@ -275,7 +277,7 @@ def energy():
       <div class="big green" style="margin-top:14px">$769.60</div><div class="xs dim">lifetime · $695.71 peak avoidance · $73.89 arbitrage</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px">
         <div class="li" style="margin:0;flex-direction:column;align-items:flex-start"><span class="xs dim">This cycle</span><span style="font-weight:600">$39.43</span></div>
-        <div class="li" style="margin:0;flex-direction:column;align-items:flex-start"><span class="xs dim">Today</span><span style="font-weight:600">$1.87</span></div>
+        <div class="li" style="margin:0;flex-direction:column;align-items:flex-start"><span class="xs dim">Today</span><span style="font-weight:600">$1.87 saved · $3.14 spent</span></div>
         <div class="li" style="margin:0;flex-direction:column;align-items:flex-start"><span class="xs dim">kWh moved off-peak</span><span style="font-weight:600">601 this cycle</span></div>
         <div class="li" style="margin:0;flex-direction:column;align-items:flex-start"><span class="xs dim">Tomorrow</span><span style="font-weight:600">$3.54 cost forecast</span></div></div>""", '', 'Savings')
     ctl = [('Smart battery fill', True), ('Grid arbitrage', True), ('EV rate timing', True), ('Pre-cool', True), ('Load shedding', False), ('Grid cap 12 kW', True), ('Summer export', False), ('EV on solar', True), ('Battery-aware EV', True)]
