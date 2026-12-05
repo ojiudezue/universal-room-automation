@@ -264,8 +264,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-05T02:06:49-06:00</b></span>
-<span>data <b>0f6543ff6a81</b></span>
+<span>generated <b>2026-12-05T02:39:19-06:00</b></span>
+<span>data <b>ac8e6f2a7c28</b></span>
 <span>reconciled <b>2026-12-05</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
@@ -666,16 +666,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-FOYER-FISHEYE-DEWARP-1">Your answer for FOYER-FISHEYE-DEWARP-1</label><textarea id="ans-FOYER-FISHEYE-DEWARP-1" rows="2" placeholder="Your answer for FOYER-FISHEYE-DEWARP-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
-<article class="decision" data-id="GENERATOR-OVERLOAD-OUTAGE-1">
-<div class="dhd">
-<span class="id">GENERATOR-OVERLOAD-OUTAGE-1</span>
-<span class="since">waiting since 2026-12-05 02:05</span>
-</div>
-<div class="dtitle">Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW</div>
-<p class="ask"><b>DO</b>: ask Nomic / the Enphase installer to check Enlighten generator config: rated output set to the natural-gas rating (~19.5 kW for a 22 kW Generac, with margin) not 22 kW, plus any battery charge-from-generator rate; then clear E2100 and run a test outage at low SOC -&gt; I read the meters the same day and confirm or close.</p>
-<form class="answer"><label for="ans-GENERATOR-OVERLOAD-OUTAGE-1">Your answer for GENERATOR-OVERLOAD-OUTAGE-1</label><textarea id="ans-GENERATOR-OVERLOAD-OUTAGE-1" rows="2" placeholder="Your answer for GENERATOR-OVERLOAD-OUTAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
 <article class="decision" data-id="INTERIOR-PATH-ZERO-1120-1">
 <div class="dhd">
 <span class="id">INTERIOR-PATH-ZERO-1120-1</span>
@@ -734,6 +724,16 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">URA drives the wall-panel bezel LEDs and room-targeted announcements (NM surface)</div>
 <p class="ask"><b>DO</b>: when convenient, turn on switch.ura_nm_panel_channel and run a test leak (plan steps 1-7) -&gt; I confirm only the targeted panels lit and that the ack released them, then close Halo S1b. APPROVE S2 (NM drives room alert lights) separately whenever you want it built.</p>
 <form class="answer"><label for="ans-WALLPANEL-URA-NOTIFY-1">Your answer for WALLPANEL-URA-NOTIFY-1</label><textarea id="ans-WALLPANEL-URA-NOTIFY-1" rows="2" placeholder="Your answer for WALLPANEL-URA-NOTIFY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="GENERATOR-OVERLOAD-OUTAGE-1">
+<div class="dhd">
+<span class="id">GENERATOR-OVERLOAD-OUTAGE-1</span>
+<span class="since">waiting since 2026-12-05 02:45</span>
+</div>
+<div class="dtitle">Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW</div>
+<p class="ask"><b>DO</b>: ask Nomic / the Enphase installer to check Enlighten generator config: rated output set to the natural-gas rating (~19.5 kW for a 22 kW Generac, with margin) not 22 kW, plus any battery charge-from-generator rate; then clear E2100 and run a test outage at low SOC -&gt; I read the meters the same day and confirm or close.</p>
+<form class="answer"><label for="ans-GENERATOR-OVERLOAD-OUTAGE-1">Your answer for GENERATOR-OVERLOAD-OUTAGE-1</label><textarea id="ans-GENERATOR-OVERLOAD-OUTAGE-1" rows="2" placeholder="Your answer for GENERATOR-OVERLOAD-OUTAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 </section>
