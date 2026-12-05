@@ -6,10 +6,10 @@
   "timestamp": "2026-12-05T07:42:22Z",
   "type": "reasoning",
   "weight": "significant",
-  "title": "v5.108.49 shipped: EC arc close: export-schedule safety and cleanup",
-  "summary": "EC arc close: export-schedule safety and cleanup",
-  "why": "The post-ship audit and the B0 export test showed two ways the summer export leg could misbehave: a schedule armed outside URA exports daily with no notice (it happened for 8 hours on 12-04), and the vendor integration returns HTTP 400 on writes that still land, which URA counted as failures and could latch the leg unhealthy or skip its own disarm bookkeeping. Both are fixed with state re-reads, not sleeps; review B caught the lagged-confirmation case and it is fixed and mutation-tested.",
-  "implications": "Shipped EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1 at v5.108.49; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.49.md (Live criteria).",
+  "title": "v5.108.49 arc-close: vendor writes that 400 but land count as done, including a confirmation one tick late; separately, the AV-closet UPS pack is dead and blanks every outage transfer",
+  "summary": "Shipped the audit's G2 (medium notice for a DTG schedule armed outside URA) and G3 (re-read after a raised write). Review B found that the common case, HA showing the landed write ~3.5 min late, confirms on the next tick through observed-is-want, which never set armed_day. That broke the stop/peak-end disarm when the feature was turned off mid-window. Fixed by adopting armed_day on the confirming tick; drill-anchored. Same night: NUT showed the AV-closet CyberPower reads 100% at a 25.2 V float but fell to 0%/12 s runtime at the 10:37 transfer and again at grid return, taking the network down. That is why every meter was blind in the minute the generator tripped.",
+  "why": "Treating a raised-but-landed write as done is only safe if every side effect of the write path (armed_day here) also runs when the write is confirmed later by a different branch. Fixed with state re-reads, not sleeps, because the lag is the vendor's and varies. The UPS is hardware: replace the pack, then add a monthly NUT self-test plus a float-voltage alert, so a battery that reports 100% while dead cannot hide again.",
+  "implications": "Pattern to watch: a write confirmed on a later tick must carry the write path's side effects (noted against the #53 family). Outage forensics depend on the AV-closet UPS; until it is replaced, every transfer blanks Envoy, SPAN and Emporia.",
   "revisit_trigger": "First summer peak with Summer Peak Export ON: confirm one arm, one stop OFF, no unhealthy latch, and no stray notice.",
   "refs": {
     "cards": [

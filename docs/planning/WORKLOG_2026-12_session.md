@@ -7,3 +7,4 @@
 - 2026-12-04 05:24 **v5.108.47** — v5.108.47: read RestoreEntity stored state on HA 2026.11 (cards: RESTORE-STATE-HA2026-11-COMPAT-1)
 - 2026-12-04 06:13 **v5.108.48** — v5.108.48: restore-state hotfix follow-up (review LOWs) (cards: RESTORE-STATE-HA2026-11-COMPAT-1)
 - 2026-12-05 01:42 **v5.108.49** — v5.108.49: energy-strategy arc close (export-schedule safety + cleanup) (cards: EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1)
+- 2026-12-05 02:39 **v5.108.50** — v5.108.50: Summer Peak Export zero-fire trip-wire (cards: EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1)

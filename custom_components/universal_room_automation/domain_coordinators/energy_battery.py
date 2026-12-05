@@ -9415,6 +9415,8 @@ class BatteryStrategy:
             "dtg_desired": self._tick_dtg_desired[0],
             "dtg_stop_level": self._tick_dtg_desired[1],
             "dtg_reason": self._tick_dtg_desired[2],
+            "peak_export_zero_fire_days": getattr(self, "_export_zero_fire_streak", 0),
+            "peak_export_zero_fire_reason": getattr(self, "_export_zero_fire_reason", None),
             # REV 4 C: `prepeak_preserve_enabled` CUT — R1 and R2 are one
             # switch ("Smart Battery Fill" = `buffer_need_enabled`).
             "prepeak_preserve_floor": (

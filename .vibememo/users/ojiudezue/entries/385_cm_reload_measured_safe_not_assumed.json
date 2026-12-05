@@ -1,0 +1,20 @@
+{
+  "format_version": "2.1",
+  "entry_id": "385",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ec_arc_b0_close",
+  "timestamp": "2026-12-05T08:20:00Z",
+  "type": "counseling",
+  "weight": "notable",
+  "title": "Measured, not assumed: a Coordinator Manager options save reloads ~400 entities in 1-2 s with no stall; the watchdog hazard belongs to the integration (parent) entry",
+  "summary": "The DTG entity mapping needed a CM options save, which is not reload-suppressed. I proposed timing it to a restart window. The operator said 'Do it now and see if a stall happens... figure out the real limits so we're working with reality.' A 2 s API probe (stallmon.py on the host) measured: baseline 3-9 ms, worst 146 ms during the reload, no gap over 2 s, no watchdog, restarts=0, house stayed in sleep; about 400 of 5,421 URA entities re-set within 01:53:14-15.",
+  "why": "The caution came from the June 2026 incident on the INTEGRATION entry, where singleton teardown under live children stalled the loop. It had been generalised to every URA entry. A cheap, reversible live measurement replaced folklore with a number, and the memory now scopes the hazard correctly.",
+  "implications": "CM option changes are safe at any hour; don't route them through restart windows. Integration-entry reloads stay hazardous until measured the same way (stallmon.py is reusable). Same session: the Enphase installer settings (64 A cap = IQ SC2 port maximum, 22 kW nameplate) make steady-state generator overload unlikely. The open question is whether the 20-min warm-up holds the Generac unloaded.",
+  "revisit_trigger": "Next need to reload the integration (parent) entry: measure first with stallmon.",
+  "refs": {
+    "cards": [
+      "EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1",
+      "GENERATOR-OVERLOAD-OUTAGE-1"
+    ]
+  }
+}
