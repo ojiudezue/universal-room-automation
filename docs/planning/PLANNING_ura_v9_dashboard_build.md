@@ -128,19 +128,14 @@ Nothing here makes a trust decision.
 - before Rooms and People: `PRESENCE_ARCHITECTURE_STATE_OF_PLAY.md`, `SENSOR_FLEET_CLASSES.md` and
   `IDENTITY_FUSION_CAMERAS_MANUAL.md` §5.5.
 
-## Name visibility truth table (review H4)
+## Name visibility truth table (review H4; operator 2026-12-05: "For People you can use names in the non Oji Mode")
 
-| Viewer | House state | Names | Places / distance / map | Camera "not trusted" notes | Person tap |
-|---|---|---|---|---|---|
-| Owner (any device) | any | yes | yes | yes | more-info |
-| Other HA account, phone | not Guest | yes | no ("Away"/room) | no | none |
-| Other HA account, phone | Guest | yes | no | no | none |
-| Wall Kiosk (all panels) | not Guest | yes | no | no | none |
-| Wall Kiosk (all panels) | Guest | **no** ("Resident N") | no | no | none |
+| Viewer | Names | Places / distance / map | Camera "not trusted" notes | Person tap |
+|---|---|---|---|---|
+| Owner (any device) | yes | yes | yes | more-info |
+| Any other HA account, including every wall panel | yes | no ("Away" / room) | no | none |
 
-Inputs:
-- the viewing user's id (button-card `user`, verified in D0);
-- `sensor.ura_presence_coordinator_presence_house_state` state, not the override select.
+Input: the viewing user's id (button-card `user`, verified in D0). House state no longer gates names.
 
 ## Deliverables
 
@@ -266,15 +261,23 @@ thermostat), `v9_behaviour`, `v9_list_row`, `v9_microviz_tou` (static SVG from `
 2. **Quick actions:** 4 groups.
 3. **Rooms:**
    - 16 cards:
-     - occupancy;
-     - fused agreement icons;
+     - occupancy as URA's call only: a filled or empty glyph plus "In use" / "Empty · back ~T" (operator: no sensor detail on the grid);
      - chips: offline, paused/manual/held, blinds, lock;
      - egress chip only when its sensor reports on/off;
      - a temperature · humidity pill, as in v8 (operator 12-05: no range bars on the Rooms page).
    - Filters; "Needs attention" counts rooms with an offline count > 0, a pause/manual/hold, or a lock offline.
    - All rooms subview, scrolling by zone.
    - Quick sheet: phone pop-up; on the wall, the room page.
-   - Room page generated per room. Its climate tile carries the temperature and humidity range bars (bands `v9_temp_band` / `v9_hum_band`).
+   - Room page generated per room:
+     - Sensors: each configured input with its state: mmWave, motion, radar, camera and Bluetooth.
+       - The kind comes from URA's capability fields, not names.
+       - "no scanner" appears when the room has no `scanner_areas`.
+     - Comfort: temperature and humidity range bars against the room's own settings, shown only when they are set.
+       - `target_temp_heat` / `target_temp_cool`, `humidity_fan_threshold`.
+       - Otherwise `v9_temp_band` / `v9_hum_band`.
+       - Plus the fan thresholds.
+     - About: room type chips (`room_type`, `room_is_guest_room`, wet/infra from the type), egress state, HVAC zone, `adjacent_rooms` ("none set" if empty), and URA switches.
+     - Room memory, compact: `occupancy_7_days`, `time_occupied_today`, `next_occupancy_time`, `comfort_score`, `last_automation_trigger`, and the sleep hours from config.
 4. **Climate:**
    - 3 zones (P1).
    - Vacation (whole house) per P2.

@@ -132,10 +132,6 @@ def sig(icon, v, label):
     if v is None: return ''
     return f'<span title="{label}" style="display:inline-flex;width:26px;height:26px;border-radius:8px;align-items:center;justify-content:center;background:{"#3a3222" if v else "#16181a"};color:{GOLD if v else "#5b6166"}">{ic(icon, 15)}</span>'
 def room_cardF(n, occ, mo, ra, ca, eg, t, h, chips, nxt, off, sel=False):
-    active = [x for x, v in (('motion', mo), ('radar', ra), ('camera', ca)) if v]
-    if occ and active: agree = f'{" + ".join(active).capitalize()} {"see" if len(active) > 1 else "sees"} someone'
-    elif occ: agree = 'Held · no live signal'
-    else: agree = 'All sensors quiet'
     eg_chip = '' if eg is None else chip('window', 'window open' if eg else 'window shut', 'warn' if eg else 'n')
     ch = (chip('wifi_off', str(off), 'alert') if off else '') + ''.join(chip(c[0], c[1], c[2] if len(c) > 2 else 'n') for c in chips) + eg_chip
     bg = 'background:linear-gradient(165deg,#3a3122,#2a241a);border-color:#6a5630;' if occ else ''
@@ -144,8 +140,7 @@ def room_cardF(n, occ, mo, ra, ca, eg, t, h, chips, nxt, off, sel=False):
     pill = f'<span style="display:inline-flex;height:24px;align-items:center;padding:0 9px;border-radius:8px;background:{"rgba(234,197,120,.25)" if occ else "rgba(255,255,255,.07)"};color:{GOLD if occ else "#c4cbd0"};font-size:13px;font-weight:600;white-space:nowrap">{tt} · {hh}</span>'
     return f"""<button type="button" class="tile" aria-label="{n} quick controls" style="padding:12px 14px;text-align:left;font:inherit;color:inherit;cursor:pointer;gap:7px;{bg}{ring}">
       <div class="row"><span style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{n}</span>{pill}</div>
-      <div class="sm {'gold' if occ else 'dim'}" style="font-weight:600">{'In use' if occ else ('Empty' + (' · back ' + nxt.replace('back ', '') if nxt else ''))}</div>
-      <div class="row" style="justify-content:flex-start;gap:5px">{sig('pulse', mo, 'motion')}{sig('eye', ra, 'radar presence')}{sig('camera', ca, 'camera person')}<span class="xs {'gold' if occ else 'dim'}" style="margin-left:4px">{agree}</span></div>
+      <div class="row" style="justify-content:flex-start;gap:8px"><span style="width:12px;height:12px;border-radius:50%;flex-shrink:0;{'background:' + GOLD if occ else 'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm {'gold' if occ else 'dim'}" style="font-weight:600">{'In use' if occ else ('Empty' + (' · back ' + nxt.replace('back ', '') if nxt else ''))}</span></div>
       <div style="display:flex;gap:4px;overflow:hidden;min-height:22px;margin-top:auto">{ch}</div></button>"""
 def roomsF(fname, sheet_open=False):
     filt = ''.join(f'<button type="button" class="btn" style="{"background:#1f3033;color:#5fc4cf" if i == 0 else ""}">{t}</button>' for i, t in enumerate(['In use first', 'Back Hallway', 'Master Suite', 'Entertainment', 'Upstairs', 'Needs attention · 6']))
@@ -153,13 +148,13 @@ def roomsF(fname, sheet_open=False):
     body = f"""<div style="display:flex;flex-direction:column;height:100%;gap:10px">
       <div class="row" style="padding:2px 4px 0"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">3 of 47 in use · tap for controls · hold for the room page · 3:20 PM</div></div><div style="display:flex;gap:6px">{filt}</div></div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:9px;flex-grow:1;min-height:0">{cards}</div>
-      <div class="row" style="padding:0 4px"><span class="xs dim">Icons: motion · radar · camera (lit = sees someone) · chips: offline, paused, blinds, window</span><a class="btn" href="AllRoomsF.dc.html">All 47 rooms ↓ {ic('arrow', 14)}</a></div>
+      <div class="row" style="padding:0 4px"><span class="xs dim">● in use · ○ empty (URA’s call) · chips: offline, paused, blinds, window</span><a class="btn" href="AllRoomsF.dc.html">All 47 rooms ↓ {ic('arrow', 14)}</a></div>
     </div>"""
     if sheet_open:
         DIM = '<span style="width:90px;height:8px;border-radius:4px;background:#2b2f33"></span>'
         light = lambda n, b: f'<div class="li" style="margin:0"><span class="row" style="gap:8px;justify-content:flex-start"><span style="color:#5b6166">{ic("bulb", 18)}</span>{n}</span><span class="row" style="gap:10px">{DIM if b else ""}{sw(False)}</span></div>'
         body += '<div style="position:absolute;inset:0;background:rgba(8,9,10,.6);z-index:10"></div>' + sheet('Kitchen quick controls', f"""
-        <div class="row"><div><div style="font-size:26px;font-weight:300">Kitchen</div><div class="sm gold">In use · held, no live signal · empties in 4:58</div></div><button class="rb" style="width:40px;height:40px">✕</button></div>
+        <div class="row"><div><div style="font-size:26px;font-weight:300">Kitchen</div><div class="sm gold">In use · empties in 4:58 without a new signal</div></div><button class="rb" style="width:40px;height:40px">✕</button></div>
         <div style="display:flex;gap:5px">{chip('wifi_off', 'sensor offline', 'alert')}{chip('bulb', '0 of 3 on')}{chip('auto', 'URA on', 'teal')}</div>
         <div class="why" style="font-size:15px">Lights off at 100 lx. Temperature and humidity sensors are offline.</div>
         <div class="cap">Lights</div><div style="display:flex;flex-direction:column;gap:6px">{light('Globes', False)}{light('Overhead', True)}{light('Range', False)}</div>
@@ -241,8 +236,8 @@ def peopleF(kiosk=False):
          ('Ziri', 'Carothers Dormitory', 'Austin · 16.6 mi', 'Wi-Fi · 90%', 'Jaya Bedroom', None)]
     cards = ''
     for i, (n, place, where, src, last, flag) in enumerate(P):
-        nm = f'Resident {i + 1}' if kiosk else n
-        av = '' if kiosk else n[0]
+        nm = n
+        av = n[0]
         if kiosk:
             inner = f'<div class="mid dim" style="margin-top:14px">Away</div>'
         else:
@@ -257,7 +252,7 @@ def peopleF(kiosk=False):
         <div class="li" style="margin:0;flex-direction:column;align-items:stretch;gap:4px"><span class="sm dim">Last 3 door crossings</span>{''.join(f'<span class="sm"><b>{t}</b> {d} · {w} <span class="dim">· {s}</span></span>' for d, t, w, s in cross)}</div>
       </div>""", 'grid-column:1/-1', 'How URA knows')
     where = tile(f"""{hd('door', 'Rooms in use', 'Now | 1 room', 'w')}<div class="li" style="margin-top:12px"><span style="font-size:16px">Guest Bedroom 1</span><span class="sm gold">1 person · motion</span></div><div class="sm dim" style="margin-top:8px">All other rooms are empty.</div>""", 'grid-column:1/-1', 'Rooms in use')
-    note = '<div class="sm gold" style="padding:0 4px">Wall panel in Guest mode: names hidden, no places, no camera matches.</div>' if kiosk else '<div class="sm gold" style="padding:0 4px">Places and distances: Oji’s account only. Other accounts and wall panels see “Away”.</div>'
+    note = '<div class="sm gold" style="padding:0 4px">Wall panel / other accounts: names shown · no places, distances or camera matches.</div>' if kiosk else '<div class="sm gold" style="padding:0 4px">Places and distances: Oji’s account only. Other accounts and wall panels see “Away”.</div>'
     body = f"""<div style="display:flex;flex-direction:column;height:100%;gap:10px">
       <div class="row" style="padding:2px 4px 0"><div style="font-size:28px;font-weight:300">People</div>{note}</div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:auto {'auto 1fr' if kiosk else '1fr auto'};gap:12px;flex-grow:1;min-height:0">{census}{cards}{know if not kiosk else where}</div></div>"""
@@ -303,9 +298,52 @@ def navF():
 ROOM_RANGES = ('<div style="padding-bottom:6px;width:150px"><div class="big">77<sup>°</sup></div><div class="sm dim">zone range 70–77°</div>'
                '<div style="display:flex;flex-direction:column;gap:12px;margin-top:14px">' + rng(77.5, 60, 90, (68, 78), '° room') + rng(54, 20, 80, (30, 60), '% humidity') + '</div></div>')
 AUDIT.append(('<div style="padding-bottom:6px"><div class="big">76<sup>°</sup></div><div class="sm dim">range 70–77°</div><div class="sm dim" style="margin-top:8px">Humidity 57%</div></div>', ROOM_RANGES))
+def roomF():
+    hero = f"""<section class="tile" aria-label="Guest Bedroom 1" style="grid-row:1/3;padding:24px;justify-content:space-between">
+      {G.room_scene('bed', 380, 688)}
+      <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,20,21,.1) 0%,rgba(18,20,21,0) 40%,rgba(18,20,21,.88) 82%)"></div>
+      <div style="position:relative"><a href="RoomsF.dc.html" class="sm dim">← Rooms</a><div style="font-size:30px;font-weight:300;margin-top:8px">Guest Bedroom 1</div>
+        <div class="sm gold" style="margin-top:4px">In use since 4:25 PM · 77° · 53%</div></div>
+      <div style="position:relative;display:flex;flex-direction:column;gap:12px">
+        <div class="why" style="font-size:15px">mmWave, motion and radar agree someone is here. No tracked phone.</div>
+        <div style="display:flex;gap:10px"><button class="rb" aria-label="Light">{ic('bulb', 22)}</button><button class="rb" aria-label="Night light">{ic('moon', 22)}</button><button class="rb" aria-label="Fan">{ic('fan', 22)}</button><button class="rb" aria-label="Blinds">{ic('blinds', 22)}</button></div>
+      </div></section>"""
+    def srow(icon, name, kind, on, t):
+        return (f'<div class="row" style="padding:5px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="row" style="gap:8px;justify-content:flex-start;min-width:0">'
+                f'<span style="width:24px;height:24px;border-radius:7px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:{"#3a3222" if on else "#16181a"};color:{GOLD if on else "#5b6166"}">{ic(icon, 14)}</span>'
+                f'<span class="sm" style="font-weight:600;white-space:nowrap">{kind}</span><span class="xs dim" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{name}</span></span><span class="sm {"gold" if on else "dim"}" style="white-space:nowrap">{t}</span></div>')
+    sensors = tile(f"""{hd('eye', 'Sensors', '3 of 4 see someone', 'w')}
+      <div style="margin-top:8px">{srow('pulse', 'Matter', 'mmWave', True, 'on')}{srow('pulse', 'Hobeian', 'Motion', True, 'on')}
+        {srow('eye', 'presence radar', 'Radar', True, 'on')}{srow('camera', '', 'Camera', False, 'off')}
+        {srow('bt', 'no scanner', 'Bluetooth', False, '—')}</div>
+      <div class="xs dim" style="margin-top:auto">Empties 5 min after the last signal</div>""", '', 'Sensors')
+    def rr(label, v, lo, hi, band, unit, setting):
+        return f'<div><div class="row"><span class="sm" style="font-weight:600">{label}</span><span class="sm dim">{setting}</span></div><div style="margin-top:6px">{rng(v, lo, hi, band, unit)}</div></div>'
+    clim = tile(f"""{hd('thermo', 'Comfort', 'Back Hall zone | Home')}
+      <div style="display:flex;align-items:flex-end;gap:16px;margin-top:10px"><div class="big">77<sup>°</sup></div><div class="sm dim" style="padding-bottom:6px">53% humidity</div></div>
+      <div style="display:flex;flex-direction:column;gap:16px;margin-top:16px">
+        {rr('Temperature', 77.2, 60, 90, (68, 76), '°', 'room comfort 68–76°')}
+        {rr('Humidity', 53, 20, 80, (30, 60), '%', 'fan above 60%')}
+      </div>
+      <div class="li" style="margin-top:16px"><span>Ceiling fan</span><span class="sm dim">runs above 80° · speeds 69–75°</span></div>
+      <div class="grow"></div><div class="sm orange">1° over the room’s comfort range</div>
+      <div style="display:flex;gap:6px;margin-top:10px"><span class="sq on" title="Heat-cool">{ic('auto', 18)}</span><span class="sq" title="Heat">{ic('flame', 18)}</span><span class="sq" title="Cool">{ic('snow', 18)}</span><span class="sq" title="Off">{ic('off', 18)}</span><span class="grow"></span><span class="btn" style="padding:8px 12px">Thermostat</span></div>""", 'grid-row:1/3', 'Comfort')
+    mem = tile(f"""{hd('clock', 'Room memory', 'Last 7 days')}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
+        {''.join(f'<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:2px"><span class="xs dim">{a}</span><span style="font-size:17px;font-weight:600" class="{c}">{b}</span></div>' for a, b, c in [('In use this week', '79%', ''), ('Today so far', '14.7 h', ''), ('Usually back', '~8 PM', 'teal'), ('Comfort score', '90', '')])}
+      </div><div class="sm dim" style="margin-top:8px">Last trigger: motion · sleep hours 9 PM–7 AM</div>""", '', 'Memory')
+    about = tile(f"""{hd('door', 'About this room', 'Bedroom | guest room')}
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">{chip('door', 'Bedroom')}{chip('user', 'Guest room', 'gold')}{chip('window', 'Egress window · shut')}{chip('thermo', 'Back Hall HVAC')}</div>
+      <div class="li" style="margin-top:10px"><span>Next to</span><span class="sm dim">none set</span></div>
+      <div class="cap" style="margin-top:10px">URA here</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">{''.join(f'<div class="li" style="margin:0"><span class="sm">{a}</span>{sw(b)}</div>' for a, b in [('Automation', False), ('Hold occupied', False), ('Hold empty', False), ('Manual', False)])}</div>""", '', 'About')
+    body = f"""<div style="display:grid;grid-template-columns:380px 1fr 1fr 300px;grid-template-rows:1fr 1fr;gap:12px;height:100%">
+      {hero}{sensors.replace('style=""', 'style="grid-column:2;grid-row:1"')}{mem.replace('style=""', 'style="grid-column:3;grid-row:1"')}{about.replace('style=""', 'style="grid-column:2/4;grid-row:2"')}{clim.replace('grid-row:1/3', 'grid-column:4;grid-row:1/3')}</div>"""
+    orig_page('RoomF.dc.html', 'Final · Room page (4:40 PM)', 'RoomsF.dc.html', body)
+
 if __name__ == '__main__':
     homeF(); actionsF(); roomsF('RoomsF.dc.html'); roomsF('RoomsFSheet.dc.html', True); allroomsF()
-    G.page = pageF; G.room_guest1(); climateF(); G2.energy(); G3.security3_orig = None
+    G.page = pageF; roomF(); climateF(); G2.energy(); G3.security3_orig = None
     # security + health come from gen_b3 builders, routed through pageF for the audit
     G3.orig_page = lambda nf, t, a, b, ms='', h=720: pageF(nf.replace('3.dc', '3.dc'), t, a, b, ms, h)
     G3.security3(); G3.health3(); G3.orig_page = orig_page
@@ -320,7 +358,7 @@ if __name__ == '__main__':
     F = [('HomeF.dc.html', 'Home', 0, 0, 720), ('HomeFWhy.dc.html', 'Home · Next-up why', 1360, 0, 720), ('HomeFCar.dc.html', 'Home · car sheet', 2720, 0, 720),
          ('ActionsF.dc.html', 'Quick actions', 0, 860, 720), ('RoomsF.dc.html', 'Rooms', 1360, 860, 720), ('RoomsFSheet.dc.html', 'Rooms · quick sheet', 2720, 860, 720),
          ('RoomF.dc.html', 'Room page', 0, 1720, 720), ('ClimateF.dc.html', 'Climate', 1360, 1720, 720), ('SecurityF.dc.html', 'Security', 2720, 1720, 720),
-         ('PeopleF.dc.html', 'People (Oji’s account)', 0, 2580, 720), ('PeopleFKiosk.dc.html', 'People (wall panel, Guest mode)', 1360, 2580, 720), ('HealthF.dc.html', 'House health (owner)', 2720, 2580, 720),
+         ('PeopleF.dc.html', 'People (Oji’s account)', 0, 2580, 720), ('PeopleFKiosk.dc.html', 'People (wall panel / other accounts)', 1360, 2580, 720), ('HealthF.dc.html', 'House health (owner)', 2720, 2580, 720),
          ('CameraLiveF.dc.html', 'Camera live view', 0, 3440, 720), ('DevicesOfflineF.dc.html', 'Devices offline', 1360, 3440, 720), ('NavF.dc.html', 'How it moves', 2720, 3440, 720),
          ('EnergyF.dc.html', 'Energy (scrolls down)', 4080, 0, 2540), ('AllRoomsF.dc.html', 'All 47 rooms (scrolls down)', 5440, 0, 1640), ('CamerasF.dc.html', 'All cameras (scrolls down)', 6800, 0, 1180)]
     for f, t, x, y, h in F:
