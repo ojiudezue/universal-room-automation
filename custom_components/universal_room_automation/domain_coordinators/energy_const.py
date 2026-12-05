@@ -1680,6 +1680,9 @@ DTG_ARMED_DAY_STATE_KEY: Final = "dtg_armed_by_ura_day"
 # before one medium NM. 7 = a full week of every weekday+weekend peak, long
 # enough that one inclement / wear-gate spell does not page; change by review.
 EXPORT_ZERO_FIRE_DAYS: Final[int] = 7
+# Days since the last closed peak day after which the streak and its sent-NM latch reset
+# (a season break or a long outage must not page on day 1 of the next summer).
+EXPORT_ZERO_FIRE_STALE_DAYS: Final[int] = 30
 # energy_state key: the zero-fire streak (JSON: streak, last closed day,
 # reason counts, notified) — written at most once per day (day close).
 EXPORT_ZERO_FIRE_STATE_KEY: Final = "export_zero_fire_streak"

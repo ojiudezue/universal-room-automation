@@ -12912,12 +12912,21 @@ class EnergyCoordinator(BaseCoordinator):
             today = now.date()
             armed_day = getattr(getattr(self, "_dtg", None), "armed_day", None)
             pend = st["pending"]
-            if pend is not None and (pend < today or not in_peak):
-                await self._close_export_zero_fire_day(st, pend, armed_day == pend)
+            # Review M1: remember an arm the moment it is seen, so a day that
+            # exports only in a later peak window (two-window plans) or whose
+            # arm is overwritten before the close still counts as armed.
+            if pend is not None and armed_day == pend:
+                st["pending_armed"] = True
+            # Close a day only once the local date has moved on (not at the
+            # first peak edge), so every peak window of the day is seen.
+            if pend is not None and pend < today:
+                await self._close_export_zero_fire_day(
+                    st, pend, bool(st.get("pending_armed")))
             if in_peak and (st["last_closed"] is None or today > st["last_closed"]):
                 if st["pending"] != today:
                     st["pending"] = today
                     st["pending_reasons"] = {}
+                    st["pending_armed"] = armed_day == today
                 # Reasons of an armed day are discarded at close (reset).
                 reason = str(capture[2]) if capture else "none"
                 if reason == "not_planned":
@@ -12929,7 +12938,14 @@ class EnergyCoordinator(BaseCoordinator):
             _LOGGER.debug("export zero-fire trip-wire failed", exc_info=True)
 
     async def _close_export_zero_fire_day(self, st, day, armed) -> None:
-        from .energy_const import EXPORT_ZERO_FIRE_DAYS
+        from .energy_const import EXPORT_ZERO_FIRE_DAYS, EXPORT_ZERO_FIRE_STALE_DAYS
+        # Review L1: a streak (and its sent-NM latch) does not survive a gap
+        # longer than a season break; next summer starts clean.
+        lc = st["last_closed"]
+        if lc is not None and (day - lc).days > int(EXPORT_ZERO_FIRE_STALE_DAYS):
+            st["streak"] = 0
+            st["reasons"] = {}
+            st["notified"] = False
         if armed:
             st["streak"] = 0
             st["reasons"] = {}
@@ -12941,6 +12957,7 @@ class EnergyCoordinator(BaseCoordinator):
         st["last_closed"] = day
         st["pending"] = None
         st["pending_reasons"] = {}
+        st["pending_armed"] = False
         top = (max(st["reasons"].items(), key=lambda kv: kv[1])[0]
                if st["reasons"] else None)
         battery = self._battery

@@ -73,12 +73,16 @@ async def _tick(c, monkeypatch, when, reason="not_planned"):
 
 
 async def _day(c, monkeypatch, d: date, armed=False, reason="not_planned"):
-    """One summer day: two peak ticks (17:00, 18:00) then a post-peak tick."""
+    """One summer day: two peak ticks (17:00, 18:00), a post-peak tick, and
+    the next day's 00:30 tick, which closes the day (days close only after
+    the local date moves on, review M1)."""
     for h in (17, 18):
         if armed and h == 18:
             c._dtg.armed_day = d
         await _tick(c, monkeypatch, datetime(d.year, d.month, d.day, h), reason)
     await _tick(c, monkeypatch, datetime(d.year, d.month, d.day, 21), reason)
+    n = d + timedelta(days=1)
+    await _tick(c, monkeypatch, datetime(n.year, n.month, n.day, 0, 30), reason)
 
 
 _D0 = date(2026, 7, 1)
@@ -246,3 +250,38 @@ async def test_pending_day_closed_when_next_tick_is_next_days_peak(monkeypatch):
     await _tick(c, monkeypatch, datetime(2026, 7, 2, 17))
     assert c._battery._export_zero_fire_streak == 1
     assert c._export_zf["pending"] == date(2026, 7, 2)
+
+
+@pytest.mark.asyncio
+async def test_arm_seen_during_day_counts_even_if_armed_day_moves_before_close(monkeypatch):
+    """Review M1: the arm is latched when seen. If ``armed_day`` has already
+    moved on by the close tick (downtime past midnight, or a later window),
+    the day still counts as armed."""
+    c, nm, _ = _ec()
+    for i in range(6):
+        await _day(c, monkeypatch, _D0 + timedelta(days=i))
+    d = _D0 + timedelta(days=6)
+    await _tick(c, monkeypatch, datetime(d.year, d.month, d.day, 17))
+    c._dtg.armed_day = d
+    await _tick(c, monkeypatch, datetime(d.year, d.month, d.day, 18))
+    c._dtg.armed_day = d + timedelta(days=1)      # overwritten before close
+    n = d + timedelta(days=1)
+    await _tick(c, monkeypatch, datetime(n.year, n.month, n.day, 0, 30))
+    assert nm == []
+    assert c._battery._export_zero_fire_streak == 0
+
+
+@pytest.mark.asyncio
+async def test_stale_streak_resets_after_season_gap(monkeypatch):
+    """Review L1: a streak and its sent-NM latch do not carry across a gap
+    longer than EXPORT_ZERO_FIRE_STALE_DAYS (30)."""
+    c, nm, _ = _ec()
+    for i in range(7):
+        await _day(c, monkeypatch, _D0 + timedelta(days=i))
+    assert len(nm) == 1
+    later = _D0 + timedelta(days=60)
+    await _day(c, monkeypatch, later)
+    assert c._battery._export_zero_fire_streak == 1
+    for i in range(1, 7):
+        await _day(c, monkeypatch, later + timedelta(days=i))
+    assert len(nm) == 2          # latch was reset by the gap, so it pages again
