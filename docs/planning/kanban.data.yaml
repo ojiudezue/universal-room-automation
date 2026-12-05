@@ -22848,7 +22848,7 @@ cards:
   title: "R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test)"
   thread: "energy"
   status: shipped_organic
-  shipped_version: v5.108.49
+  shipped_version: v5.108.50
   tier: 3
   created: "2026-12-01 06:10"
   updated: "2026-12-01 18:00"

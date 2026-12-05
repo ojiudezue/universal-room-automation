@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "386",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_083919_ship_v5_108_50",
+  "timestamp": "2026-12-05T08:39:19Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.50 shipped: Summer Peak Export zero-fire trip-wire",
+  "summary": "Summer Peak Export zero-fire trip-wire",
+  "why": "Summer Peak Export only acts during summer peak hours, so it cannot be validated live until summer, and a winter config or entity break would stay silent until someone noticed lost savings. The CLAUDE.md fire-check rule puts that in code: a zero-fire trip-wire with a persisted streak, one notice per streak, inert outside its season. The review caught a two-window close-edge miscount and a cross-season carry-over; both are fixed and mutation-tested.",
+  "implications": "Shipped EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1 at v5.108.50; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.50.md (Live criteria).",
+  "revisit_trigger": "First summer with the feature ON: confirm the streak attribute moves and resets on an armed day.",
+  "refs": {
+    "cards": [
+      "EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.50.md"
+    ],
+    "release_notes": "When Summer Peak Export is on and 7 summer peak days pass without an arm, one medium notice names the main skip reason. Inert in winter or when off."
+  }
+}
