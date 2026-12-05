@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T16:46:26-06:00_ - _Data commit: `eefe8f8a973a`_ - _last_reconciled: 2026-12-05_
+_Generated: 2026-12-05T17:30:39-06:00_ - _Data commit: `7f75734fcf54`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
@@ -12,12 +12,12 @@ _Generated: 2026-12-05T16:46:26-06:00_ - _Data commit: `eefe8f8a973a`_ - _last_r
 | 📥 Inbox | 1 |
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
-| 📝 Planned | 27 |
+| 📝 Planned | 26 |
 | 🔨 In progress | 3 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 41 |
 | ⏳ Waiting on me (Claude) | 3 |
-| 🚀 Shipped (organic open) | 6 |
+| 🚀 Shipped (organic open) | 7 |
 | 🅿️ Parked | 156 |
 | ✅ Done | 523 |
 
@@ -239,7 +239,7 @@ _updated 2026-10-21 22:05_
   - `verified_capabilities`: Per-room MQTT identity already fleet-safe: clientId wall-tablet-<room>, topics home/wallpanel/<room>/{led,sensors,status}; LWT availability; self-registers via MQTT Discovery (no YAML).
   - `orchestrator_assessment`: HIGHEST VALUE IS THE SENSORS, NOT THE CONTROL SURFACE. Per-room lux is a first-class input URA's lighting logic already consumes; a tablet in every room is a lux+temp+humidity fleet arriving for free. That likely beats the quick-action U...
 
-## 📝 Planned (27)
+## 📝 Planned (26)
 _has plan / acceptance_
 
 ### `DASH-ANOMALY-COVERAGE-BADGE-1` - PWA badge shows anomaly severity only: add coverage (e.g. HVAC 3/5 partial) so blind coordinators are visible without reading attributes — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
@@ -579,32 +579,7 @@ _created 2026-12-02 19:30_
   - `name_eval_round4_2026_12_02`: Operator set R4: EV: Pause Until Battery 85 (3.0, 3/3), EV: Battery Drain Floor 80 (2.7), Spill to EV After 95 (3.7, 3/3) - best or tied on every rule. Residual: 'battery' not said to be home; 80/85 read as a stop/restart pair by 2 reade...
   - `operator_2026_12_02_names_approved`: Approved
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#23 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboard** - status: **planned**
-_created 2026-12-05 02:10 · updated 2026-12-05 16:55_
-- **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
-- **Next:** APPROVE: build start (D0 probes, then D1 URA release + D2 generator) -> I drive D0-D4; PICK only if you disagree with P1/P2.
-- **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (17):**
-  - `tier`: 2
-  - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
-  - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
-  - `prototypes`: https://claude.ai/artifact/1ubNiWTy8Q6FXrs6eXN1uu v8 (12-05 12:00 live): direction B replacement pass - Home, Quick actions, Rooms, Room page (Guest Bedroom 1), Climate, Energy, Security, People. Reference DNA D1-D14 added to plan §6.3a;...
-  - `operator_2026_12_05_direction_b`: Operator: 'Go back to the seen images I shared with you on the inspo. Write down what is special about them. Then add that to the plan if missing. From there remake the new dash prototypes. Assume we will go with the B direction. Instead...
-  - `gap1_finding_2026_12_05`: No HVAC sentence attribute exists; facts exist: hvac_zone_intelligence zones_away_override/pre_arrival/energy_precool/runtime_limited + zone status occupied_rooms/hvac_empty_since + preset retreat_reason. Build adds a URA-side decision_s...
-  - `operator_2026_12_05_draft1_feedback`: Operator: 'Rooms - make sure the quick controls that pop for each room can be accessed. So that a full room page can be optional. Also room state is communicated by chips in URA-8... Climate - What may URA do - the switches should have m...
-  - `operator_2026_12_05_place_privacy`: Operator: 'only for my account. No map location for other accounts. Kiosks don't run my account.' -> place names/distance/map gated to Oji's HA user (plan §5.2); all other accounts and all kiosks see 'Away'.
-  - `operator_2026_12_05_cpu_adaptive`: Operator: 'Media panel and my study panel and the Master panel. They have diff specs and my panel runs KS with a camera on... Maybe we can dynamically adjust the dashboard based on a lightweight CPU test on load that will tell us which s...
-  - `cpu_gate_2026_12_05`: v9-style tiles+chips+statistics-graph at baseline on all 3 panels; apexcharts +15-25 pts (phone-only); v8 /now 75-83%. One full wall tier; dynamic switch dropped for a CPU trip-wire. Images uploaded to canvas (evening hero, CX-90).
-  - `operator_2026_12_05_cars_weather`: Operator: 'Assume a second vehicle... BMW X5... block out its placeholder' / 'There should be no hierarchy' / 'energy cost today with, not just what was saved' / 'combine the time with weather elegantly on HOME... Check the detail in URA...
-  - `operator_2026_12_05_final_round`: Operator: 'Do it. And look for opportunities to add the most critical items missing from v8 into the pages that already exist... tell me what you decided and then do the final mockup round all the pages with the new pages'. Final round (...
-  - `operator_2026_12_05_final_feedback`: Operator final feedback: Climate vacation house-wide, behaviour explainers removed; People less fine text, 'how URA knows', census added, kiosk view; bigger text; Rooms occupancy + sensor agreement + egress + ranges; simplification: Quic...
-  - `plan`: docs/planning/PLANNING_ura_v9_dashboard_build.md (Tier 2); design history archived to ARCHIVE_ura_v9_dashboard_design_history.md; FINAL boards = artifact v16 (genF.py).
-  - `plan_review_2026_12_05`: ura-planner: 0C/7H/9M/4L, all folded into PLANNING_ura_v9_dashboard_build.md. Defaults taken (operator may overrule): P1 zone presets/ranges display + tap to thermostat (per-zone URA control carded HVAC-ZONE-PRESET-CONTROL-1); P2 Vacatio...
-  - `operator_2026_12_05_rooms_ranges`: Operator: 'ROOMS - sorry no hum and temp slider. That was for the ROOM detail view. Restore the same version you had before + any feedback I gave minus the sliders. Update it in place' -> Rooms cards back to the temp·humidity pill (keepi...
-  - `operator_2026_12_05_room_detail_people_names`: Operator: 'For People you can use names in the non Oji Mode' / 'add Hum and Temp range to the Room detail page... comfort ranges set of the room if set... sensor view of occupancy - mmwave, motion, ble. Optional additions, adjacent rooms...
-
-### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#24 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#23 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
 _updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -621,7 +596,7 @@ _updated 2026-09-29 01:05_
   - `d0_impact_2026_08_17`: D0 probe impact: the gate ("D1 identity accurate") CANNOT be met via faces — face coverage at egress is ~7% even post-suffix-fix. So the identity-based interior-count reinforcement is not viable on current sensing. IF cycle 3 rescopes to...
   - `coverage_ceiling_2026_08_18`: CORRECTION 2026-08-18 (operator): the ~7% figure is NOT a coverage ceiling and must not be cited as one. It came from PROBE_protect_face_egress.md which measured the WRONG camera (front door madrone_g6_entry). Most family entries are via...
 
-### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#25 · WSJF 1.6 · v7 tc4 u2 /e8_
+### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#24 · WSJF 1.6 · v7 tc4 u2 /e8_
 thread: **platform** - status: **planned** - approval: **needs_operator**
 _updated 2026-10-15 02:14_
 - **Origin:** 2026-08-21 - Operator, on the governed-excursion primitive: "Especially the restartability. I almost want to generalize that. Ura is not universally restart safe." Correct, and this session produced four independent instances without loo...
@@ -641,7 +616,7 @@ _updated 2026-10-15 02:14_
   - `SCOPE_DECISION_NO_CARD_SPRAY_2026_08_21`: The audit recommends CHECKLIST + one narrow primitive, and I agree with that shape — the existing persistence mechanisms are diverse because each is fitted to its data shape, and a shared library would flatten correct choices. The real g...
   - `INSTANCE_2026_09_16_TEARDOWN_ONLY_BASELINES`: MEASURED INSTANCE of this card's general rule, found while confirming residual B on HVAC-ANOMALY-BLIND-1 (see its MEASURED_2026_09_16 for the evidence and the method, including the immutable=1 freshness validation). Filed here as an inst...
 
-### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#26 · WSJF 1.5 · v9 tc8 u2 /e13_
+### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#25 · WSJF 1.5 · v9 tc8 u2 /e13_
 thread: **platform** - status: **planned** - approval: **explicit**
 _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
 - **Next:** Epic, open: the next slice (what poisons test_v47x_weather_manager.py in suite order) is the same production-stub shadowing class carried by TEST-SUITE-ORDER-INDEP-PRODSTUBS-1; drive it there. Keep this card as the parent of the test-ord...
@@ -682,7 +657,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
 
-### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#27 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#26 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **planned** - approval: **unreviewed**
 _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1725,7 +1700,7 @@ thread: **wigton** - status: **waiting_me**
 - **Forensic keys (1):**
   - `tier`: 1
 
-## 🚀 Shipped (organic open) (6)
+## 🚀 Shipped (organic open) (7)
 _live, awaiting proof_
 
 ### `MF-MA-PATH-NON-MA-SOURCE-1` - Music following sends every WiiM move down the Music Assistant path even when the music is AirPlay, so all 13 moves since 11-21 failed — _#1 · WSJF 7.0 · v7 tc5 u2 /e2_
@@ -1846,7 +1821,32 @@ _created 2026-11-16 03:10 · updated 2026-12-05 02:10_
   - `recheck_2026_12_01_overnight`: OPERATOR DO DONE (core.config_entries person_profiles, CM modified 2026-11-30T20:50Z): person.oji_udezue auto_music=true (auto_scene false, no welcome scene); the other three still off. Not judgeable yet: memory_episodes person_arrival s...
   - `recheck_2026_12_05_overnight`: Still pending (URA DB memory_episodes, 02:10 CST): no Oji arrival since 12-03. The only person_arrival rows are Jaya's (12-02 19:37, 12-03 20:22, 12-04 20:46 CST), and there are no music_follow_decision rows. The discriminator needs an O...
 
-### `EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1` - R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **shipped_organic**
+_created 2026-12-05 02:10 · updated 2026-12-05 16:55_
+- **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
+- **Next:** APPROVE: build start (D0 probes, then D1 URA release + D2 generator) -> I drive D0-D4; PICK only if you disagree with P1/P2.
+- **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
+- **Forensic keys (17):**
+  - `tier`: 2
+  - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
+  - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
+  - `prototypes`: https://claude.ai/artifact/1ubNiWTy8Q6FXrs6eXN1uu v8 (12-05 12:00 live): direction B replacement pass - Home, Quick actions, Rooms, Room page (Guest Bedroom 1), Climate, Energy, Security, People. Reference DNA D1-D14 added to plan §6.3a;...
+  - `operator_2026_12_05_direction_b`: Operator: 'Go back to the seen images I shared with you on the inspo. Write down what is special about them. Then add that to the plan if missing. From there remake the new dash prototypes. Assume we will go with the B direction. Instead...
+  - `gap1_finding_2026_12_05`: No HVAC sentence attribute exists; facts exist: hvac_zone_intelligence zones_away_override/pre_arrival/energy_precool/runtime_limited + zone status occupied_rooms/hvac_empty_since + preset retreat_reason. Build adds a URA-side decision_s...
+  - `operator_2026_12_05_draft1_feedback`: Operator: 'Rooms - make sure the quick controls that pop for each room can be accessed. So that a full room page can be optional. Also room state is communicated by chips in URA-8... Climate - What may URA do - the switches should have m...
+  - `operator_2026_12_05_place_privacy`: Operator: 'only for my account. No map location for other accounts. Kiosks don't run my account.' -> place names/distance/map gated to Oji's HA user (plan §5.2); all other accounts and all kiosks see 'Away'.
+  - `operator_2026_12_05_cpu_adaptive`: Operator: 'Media panel and my study panel and the Master panel. They have diff specs and my panel runs KS with a camera on... Maybe we can dynamically adjust the dashboard based on a lightweight CPU test on load that will tell us which s...
+  - `cpu_gate_2026_12_05`: v9-style tiles+chips+statistics-graph at baseline on all 3 panels; apexcharts +15-25 pts (phone-only); v8 /now 75-83%. One full wall tier; dynamic switch dropped for a CPU trip-wire. Images uploaded to canvas (evening hero, CX-90).
+  - `operator_2026_12_05_cars_weather`: Operator: 'Assume a second vehicle... BMW X5... block out its placeholder' / 'There should be no hierarchy' / 'energy cost today with, not just what was saved' / 'combine the time with weather elegantly on HOME... Check the detail in URA...
+  - `operator_2026_12_05_final_round`: Operator: 'Do it. And look for opportunities to add the most critical items missing from v8 into the pages that already exist... tell me what you decided and then do the final mockup round all the pages with the new pages'. Final round (...
+  - `operator_2026_12_05_final_feedback`: Operator final feedback: Climate vacation house-wide, behaviour explainers removed; People less fine text, 'how URA knows', census added, kiosk view; bigger text; Rooms occupancy + sensor agreement + egress + ranges; simplification: Quic...
+  - `plan`: docs/planning/PLANNING_ura_v9_dashboard_build.md (Tier 2); design history archived to ARCHIVE_ura_v9_dashboard_design_history.md; FINAL boards = artifact v16 (genF.py).
+  - `plan_review_2026_12_05`: ura-planner: 0C/7H/9M/4L, all folded into PLANNING_ura_v9_dashboard_build.md. Defaults taken (operator may overrule): P1 zone presets/ranges display + tap to thermostat (per-zone URA control carded HVAC-ZONE-PRESET-CONTROL-1); P2 Vacatio...
+  - `operator_2026_12_05_rooms_ranges`: Operator: 'ROOMS - sorry no hum and temp slider. That was for the ROOM detail view. Restore the same version you had before + any feedback I gave minus the sliders. Update it in place' -> Rooms cards back to the temp·humidity pill (keepi...
+  - `operator_2026_12_05_room_detail_people_names`: Operator: 'For People you can use names in the non Oji Mode' / 'add Hum and Temp range to the Room detail page... comfort ranges set of the room if set... sensor view of occupancy - mmwave, motion, ble. Optional additions, adjacent rooms...
+
+### `EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1` - R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test) — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic**
 _created 2026-12-01 06:10 · updated 2026-12-05 17:30_
 - **Origin:** 2026-12-01 - Operator: arbitrage so far only avoids peak import; could also defray cost by maximising exports when battery threshold + exports still cover peak safely. Export rate = import rate (symmetric, energy_const.py:12).
