@@ -218,6 +218,30 @@ tick's physics); it is kept as info in the gate's message. The 7-day week tests 
 | Does DTG export beyond house load at ~11.5 kW, or less? | Changes $ and when the stop is reached, not the guard form. A lower rate means less export, fewer stop events, lower import |
 | Does the vendor 16:00-19:00 schedule window govern export? | If so, export ends 19:00 and the 19:00-20:00 hour is self-consumption: the fixed stop is conservative there; add the time write (REV 4) |
 
+### B0 results (run 2026-12-04 17:05 CST, log `/home/okosisi/b0_dtg_test_v2_log.json` on host)
+
+Measured from the recorder (Envoy local) and the HACS IQ battery entities:
+
+| B0 question | Answer | Effect |
+|---|---|---|
+| Exports beyond house load, at what rate? | **Yes.** Net −9.3 to −13.3 kW, battery 11.7 to 16.0 kW, house ~0.4 kW | Rate above the 11.5 kW assumed: more $ per window, stop reached sooner |
+| Limit or `reserve_soc` stops export? | **The schedule limit.** SOC 89 → 85 (limit 85) at 17:14:14 and export ended by that sample; `reserve_soc` was 10 | `DTG_LIMIT_GOVERNS_STOP` true; no reserve raise needed |
+| Limit → export-end latency | ≤ 1 sample (~1 min) | `DTG_STOP_OVERSHOOT_PCT` stays 0 |
+| Arm → export latency | ~3 min (ON request ~17:05:30, HA switch on 17:09:02, export at 17:09:28) | Under the 5-min line; `DTG_ARM_AHEAD_S` stays 0 (arming at 16:00 loses ≈ 3 min of export) |
+| Below the limit, does self-consumption continue? | **No.** 17:14-17:36 the battery held (−0.05 kW) and the house imported 2.5-2.8 kW from the grid until the vendor window closed at 17:36; at 17:37 the battery resumed serving load | Parked per-tick option stays parked. The disarm at the stop (`dtg_desired` → `at_stop_level`, switch OFF) is load-bearing |
+| Does the vendor window govern export? | **Yes**: nothing before the window, hold until its end | URA does not write start/end times, so the vendor DTG schedule must be set to 16:00-20:00 once (config step at turn-on) |
+| Limit granularity | Whole %, step 1 | `DTG_LIMIT_STEP_PCT_FALLBACK` = 1 correct |
+
+**Open link:** switch OFF *mid-window* → self-consumption resumes, and how fast. v2 never exercised it, because the
+script's arm call returned HTTP 400 even though the arm landed, so no disarm ran. v3 (`b0_dtg_test_v3.py`) tests exactly
+this on 12-05 17:03. Turn-on waits for it.
+
+**Test-harness defects (not product):** day-switch ids were wrong (`_mon` vs `_monday`), so "today only" left all 7 days
+on; the integration returns 400 on writes that still land; nothing verified OFF. The schedule stayed armed
+(17:06-17:36, all days, limit 85) until it was found and disabled 12-05 01:20 CST, cloud `enabled: False` verified. It
+fired only once (12-04). URA's reconciler is not affected: it is level-triggered, re-reads state every tick, and turns
+the switch off when `observed` differs from the desire.
+
 ## REV 4 — Build 2 as built (2026-12-02); supersedes REV 3 where they differ
 
 Operator directions received during Build 2 (via the coordinator, 2026-12-02):

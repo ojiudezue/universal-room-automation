@@ -36,13 +36,15 @@ Strategy selection per home (portability) — folded onto the parent as `followo
 | Step | Serves | Status |
 |---|---|---|
 | Build 1: R1 + R2 + buffer seam | G1 G3 G4 G5 | shipped v5.108.45; validated live 12-02 (held 39, no refill, covered 05-09) |
-| B0: supervised 30-min DTG export test | G2 C3 | approved; runs on-host 12-03 13:00 (12-02 window missed) |
-| Build 2: R3b export + evening sizing + RTE + merges + docs | G1-G6 C3 | built; Tier 3 A/B/D/G -> fix-up in progress; C, orchestrator verify, B0 (12-03), operator go, deploy |
+| B0: supervised DTG export test | G2 C3 | ran 12-04 17:05: export 13 kW beyond load, limit stops it (≤1 min), arm ~3 min, vendor window governs, NO self-consumption below the limit while the window is open (disarm at stop is load-bearing). Mid-window OFF → resume: v3 on 12-05 17:03 |
+| Build 2: R3b export + evening sizing + RTE + merges + docs | G1-G6 C3 | shipped v5.108.46 (12-03); restore-state hotfix v5.108.47/48 (12-04), validated live |
 | Docs: docstring `energy_battery.py` export claim, manual §2.1, NET_TOMORROW_MODEL line | G5 | with Build 2 |
 | R2 zero-fire trip-wire (forecast-missing → NM) | G5 | with Build 2 |
 | RTE: measured 0.855 ex-standby; per-home setting (0.85) + monthly measure-and-warn | G3 | in Build 2 (operator 12-02: no follow-ons) |
 | R2 margin 1.2 -> 1.4 (174-day replay) + shortfall trip-wire | G1 G3 | live knob set 12-02; default + trip-wire in Build 2 |
-| ura-v8 dashboard: fix cards on removed/merged entities + strategy/efficiency/export cards | G5 | with Build 2 (operator 12-02) |
+| ura-v8 dashboard: fix cards on removed/merged entities + strategy/efficiency/export cards | G5 | staging 12-05 (review before save) |
+| Turn-on: Enphase DTG schedule 16:00-20:00 + URA DTG entities (options) + Summer Peak Export ON | G2 | after v3 passes (operator 12-03: "if everything passes, turn it on") |
+| Supersession / consumer-gap audit | G5 | running 12-05 |
 | Nightly counterfactual scoring | G3 G4 | CUT (operator 12-02): one-shot report docs/reports/ec_strategy_scoring_v1_2026-12-02.html |
 
 ## Drift checks
