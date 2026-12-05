@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T06:00:31-06:00_ - _Data commit: `9717718e1cc6`_ - _last_reconciled: 2026-12-05_
+_Generated: 2026-12-05T12:05:52-06:00_ - _Data commit: `23faf169174b`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
@@ -1116,7 +1116,7 @@ thread: **dashboarding** - status: **waiting_operator**
 _created 2026-10-25 · updated 2026-11-10 02:12_
 - **Why:** Panel heat and power draw on 7 wall panels; likely a card animation/timer/re-render loop restarted on wake.
 - **Next:** PICK: A (recommended) replace the wildcard auto-entities cards on the panel views with explicit lists, Media Room first (the remaining ~50% lever; loses auto-pickup of new rooms), or B keep wildcards. Also DO (HomeLab, daytime): revert t...
-- **Forensic keys (9):**
+- **Forensic keys (10):**
   - `related_2026_11_10`: Adjacent finding (11-10 overnight): the kiosk panels report ~70k 'Unhandled promise rejection ... Connection lost' frontend errors/day to HA (69% of all recorder events). Recorded on RECORDER-WRITE-RATE-ATTENUATION-1. If the screen-off t...
   - `regroom_2026_10_27`: Overnight 10-27: moved investigating -> waiting_operator. The measurements are done (static audit + 10-26 rerun); the next steps are a HomeLab screensaver test and an operator PICK, not a measurement I can run. No URA code involved.
   - `measured_2026_10_26_static`: Overnight read-only static audit (docs/planning/AUDIT_ura_v8_panel_render_spin_2026_10_26.md). The ura-v8 config has NONE of the usual CPU suspects: no CSS animation/keyframes, no backdrop-filter in views, no card-mod, no power-flow/apex...
@@ -1125,6 +1125,7 @@ _created 2026-10-25 · updated 2026-11-10 02:12_
   - `remaining_2026_10_26`: (1) Measure panel CPU after person.wall_kiosk (adb top on Media Room). (2) Wildcard auto-entities cards disable Kiosk Satellite dashboard filtering (~50% CPU): replace with explicit lists on the panel views, Media Room first; loses dynam...
   - `homelab_rerun_2026_10_26`: HomeLab told 10:20; fleet spin logger rerun started 10:21 CDT (72 x 5 min, 7 panels, ends ~16:20). Compare renderer CPU only: daytime screensaver changed 10-25 ~22:00 (Clock+mood, KS ~6% vs 80-110%), so KS CPU and SoC temp are not compar...
   - `measured_2026_10_26_rerun`: HomeLab rerun 10:21-16:20 vs 10-24: person.wall_kiosk + resource removals did NOT reduce spin. Awake renderer ~100% (master 98->102, kitchen 98->102, entry 97 now on ura-v8/now); peaks 266-363%. NEW: renderer keeps spinning with screen O...
+  - `INSTANCE_2026_12_05_resources_back`: v9 feasibility audit (docs/planning/AUDIT_ura_v9_inspo_feasibility.md B2): the three resources removed 10-26 (duplicate prism-dashboard.js, /local/plotly-graph-card.js, template-entity-row.js) are present again in live lovelace_resources...
   - `tier`: 1
 
 ### `MASTER-BATH-NO-TRUSTED-PRESENCE-1` - Master Bathroom has no trusted presence sensor (InvisOutlet is do-not-use), so it is the largest remaining source of someone-home AWAY misses (17 on ordinary days) — _#11 · WSJF 5.0 · v5 tc3 u2 /e2_
@@ -1292,14 +1293,15 @@ _created 2026-09-27 02:50 · updated 2026-10-18 02:10 · refined ×2_
 
 ### `FRIGATE-FACE-MISLABEL-OJI-1` - Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor 'Oji' hits on 10-24 while Oji was on a flight — _#21 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **identity** - status: **waiting_operator**
-_created 2026-10-24 · updated 2026-11-11 02:18_
+_created 2026-10-24 · updated 2026-12-05 12:50_
 - **Why:** Face identity feeds census (identified/unidentified), GUEST detection, path-alpha face latch and perimeter alerts; a wrong name can hold the house home or hide an unknown person.
 - **Next:** DO (optional, low priority now): add/clean Oji + Jaya samples, mainly family_room crops -> I re-measure on your next absence. Mislabels are ~4/day and the census filtered all of them.
-- **Forensic keys (5):**
+- **Forensic keys (6):**
   - `tier`: 1
   - `hygiene_2026_10_29_overnight`: Card had no updated field (renderer staleness/tiebreak blind); set it. DO unchanged: retrain is operator-side on the Frigate host.
   - `adjacency_2026_10_24`: Swept board (FRIGATE-*, face): ADJACENT to FRIGATE-SUBLABEL-FACE-BRIDGE-1 (bridge, not accuracy). NEW as a model-accuracy problem.
   - `INSTANCE_2026_10_24_2142`: Census identified_persons_in_house=3 (ezinne, jaya, oji_udezue) with Oji abroad: one body (frigate_count 1) face-recognised as both oji_udezue and jaya; Oji added face-only (ble_confirmed Ezinne, Jaya). URA location for Oji = Away (v5.10...
+  - `INSTANCE_2026_12_05_1237`: Seen while building v9 People: house in GUEST with one non-resident inside; cameras tagged the guest as Oji (Garage A exit 12:28, Living Room 12:35) and Jaya (Living Room 12:21) while Oji is in Kenya (GPS 92%) and Jaya away (Wi-Fi). Egre...
   - `measured_2026_11_11_overnight`: Away-window re-measure (the card's own next; you have been away since ~01:25 11-09, person.oji_udezue not_home since). Recorder *recognized_face* states 11-09 02:00 -> 11-11 02:10 CST: 8 'Oji' labels indoors (family_room_last_recognized_...
 
 ### `NM-BB-CHATGUID-SELFSEND-1` - BlueBubbles v0.7.0 adds send-by-chat-GUID — lets NM target a chat by GUID instead of address, decoupling alert sends from the iMessage account so URA stops messaging the operator's own thread — _#22 · WSJF 3.3 · v5 tc3 u2 /e3_
@@ -1573,17 +1575,18 @@ _created 2026-12-05 01:40 · updated 2026-12-05 03:00_
 
 ### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#38 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator**
-_created 2026-12-05 02:10 · updated 2026-12-05 12:30_
+_created 2026-12-05 02:10 · updated 2026-12-05 12:55_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
-- **Next:** REVIEW: the B replacement pass (8 pages) -> tell me what is missing from v8 and what feels wrong; then I run the simplification pass. Also PICK: approve the image upload (night/evening photos, CX-90 render) or keep drawn stand-ins.
+- **Next:** REVIEW: draft 2 + feasibility audit -> then the simplification pass. PICK: image upload yes/no.
 - **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (6):**
+- **Forensic keys (7):**
   - `tier`: 2
   - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
   - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
   - `prototypes`: https://claude.ai/artifact/1ubNiWTy8Q6FXrs6eXN1uu v8 (12-05 12:00 live): direction B replacement pass - Home, Quick actions, Rooms, Room page (Guest Bedroom 1), Climate, Energy, Security, People. Reference DNA D1-D14 added to plan §6.3a;...
   - `operator_2026_12_05_direction_b`: Operator: 'Go back to the seen images I shared with you on the inspo. Write down what is special about them. Then add that to the plan if missing. From there remake the new dash prototypes. Assume we will go with the B direction. Instead...
   - `gap1_finding_2026_12_05`: No HVAC sentence attribute exists; facts exist: hvac_zone_intelligence zones_away_override/pre_arrival/energy_precool/runtime_limited + zone status occupied_rooms/hvac_empty_since + preset retreat_reason. Build adds a URA-side decision_s...
+  - `operator_2026_12_05_draft1_feedback`: Operator: 'Rooms - make sure the quick controls that pop for each room can be accessed. So that a full room page can be optional. Also room state is communicated by chips in URA-8... Climate - What may URA do - the switches should have m...
 
 ### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#39 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**

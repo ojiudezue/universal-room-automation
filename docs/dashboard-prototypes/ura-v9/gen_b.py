@@ -1,6 +1,6 @@
 # Generator for ura-v9 direction B prototypes (v8 recreation pass). Live values 2026-12-05 ~12:00 CST.
 import os, json
-OUT = os.environ.get('V9_OUT', os.path.join(os.path.dirname(__file__), 'project'))
+OUT = os.path.join(os.path.dirname(__file__), 'project')
 
 TEAL, GOLD, GREEN, ORANGE, RED, DIM, TXT = '#5fc4cf', '#eac578', '#7cc68d', '#f0a35a', '#e5645a', '#8a9299', '#eceff1'
 
@@ -93,7 +93,7 @@ NAV = [('Home.dc.html', 'Home', 'home'), ('Actions.dc.html', 'Quick actions', 'p
        ('People.dc.html', 'People', 'users')]
 
 CUR = ' aria-current="page"'
-def page(fname, title, active, body, main_style=''):
+def page(fname, title, active, body, main_style='', height=720):
     rail = ''.join(
         f'<a href="{h}" aria-label="{l}"{CUR if h == active else ""}>{ic(i, 22, sw=1.9)}</a>' for h, l, i in NAV)
     html = f"""<!doctype html>
@@ -109,14 +109,14 @@ def page(fname, title, active, body, main_style=''):
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600;700&amp;display=swap" rel="stylesheet">
 <style>{CSS}</style>
 </helmet>
-<div class="pg">
+<div class="pg" style="height:{height}px">
   <nav class="rail" aria-label="Dashboard sections">{rail}</nav>
   <main class="main" style="{main_style}">
 {body}
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{{"$preview":{{"width":1280,"height":720}}}}'>
+<script type="text/x-dc" data-dc-script data-props='{{"$preview":{{"width":1280,"height":{height}}}}}'>
 class Component extends DCLogic {{ renderVals() {{ return {{}}; }} }}
 </script>
 </body>
@@ -564,20 +564,23 @@ def people():
     </div>"""
     page('People.dc.html', 'ura-v9 B · People', 'People.dc.html', body)
 
-home(); actions(); rooms(); room_guest1(); climate(); energy(); security(); people()
+if __name__ == '__main__':
+    home(); actions(); rooms(); room_guest1(); climate(); energy(); security(); people()
 
-canvas = {"v": 3, "createdOnFiles": {"v": 1, "at": "2026-12-05T18:20:00Z"}, "title": "ura-v9 dashboard prototypes", "launch": {"view": "canvas"}, "pages": [],
-          "boards": {}, "order": [], "notes": {}, "designSystems": []}
-B = [('Home.dc.html', 'B · Home'), ('Actions.dc.html', 'B · Quick actions'), ('Rooms.dc.html', 'B · Rooms'), ('RoomGuest1.dc.html', 'B · Room page: Guest Bedroom 1'),
-     ('Climate.dc.html', 'B · Climate'), ('Energy.dc.html', 'B · Energy'), ('Security.dc.html', 'B · Security'), ('People.dc.html', 'B · People')]
-for i, (f, t) in enumerate(B):
-    canvas['boards'][f] = {"x": (i % 2) * 1360, "y": (i // 2) * 860, "w": 1280, "h": 720, "title": t + ' (live 12:00, 5 Dec)'}
-    canvas['order'].append(f)
-old = [('Main.dc.html', 'Earlier A · Calm Room'), ('Thinking.dc.html', 'Earlier B sketch'), ('RoomJaya.dc.html', 'Earlier room page')]
-for i, (f, t) in enumerate(old):
-    canvas['boards'][f] = {"x": i * 1360, "y": 4 * 860 + 300, "w": 1280, "h": 720, "title": t}
-    canvas['order'].append(f)
-canvas['notes'] = {"t1": {"x": 0, "y": -300, "text": "ura-v9 · direction B · v8 recreated (replacement pass, before simplification)", "kind": "title1", "maxW": 2640},
-                   "t2": {"x": 0, "y": 4 * 860, "text": "Earlier drafts", "kind": "title1", "maxW": 2640}}
-json.dump(canvas, open(os.path.join(OUT, 'canvas.json'), 'w'))
-print('ok')
+    
+    canvas = {"v": 3, "createdOnFiles": {"v": 1, "at": "2026-12-05T18:20:00Z"}, "title": "ura-v9 dashboard prototypes", "launch": {"view": "canvas"}, "pages": [],
+              "boards": {}, "order": [], "notes": {}, "designSystems": []}
+    B = [('Home.dc.html', 'B · Home'), ('Actions.dc.html', 'B · Quick actions'), ('Rooms.dc.html', 'B · Rooms'), ('RoomGuest1.dc.html', 'B · Room page: Guest Bedroom 1'),
+         ('Climate.dc.html', 'B · Climate'), ('Energy.dc.html', 'B · Energy'), ('Security.dc.html', 'B · Security'), ('People.dc.html', 'B · People')]
+    for i, (f, t) in enumerate(B):
+        canvas['boards'][f] = {"x": (i % 2) * 1360, "y": (i // 2) * 860, "w": 1280, "h": 720, "title": t + ' (live 12:00, 5 Dec)'}
+        canvas['order'].append(f)
+    old = [('Main.dc.html', 'Earlier A · Calm Room'), ('Thinking.dc.html', 'Earlier B sketch'), ('RoomJaya.dc.html', 'Earlier room page')]
+    for i, (f, t) in enumerate(old):
+        canvas['boards'][f] = {"x": i * 1360, "y": 4 * 860 + 300, "w": 1280, "h": 720, "title": t}
+        canvas['order'].append(f)
+    canvas['notes'] = {"t1": {"x": 0, "y": -300, "text": "ura-v9 · direction B · v8 recreated (replacement pass, before simplification)", "kind": "title1", "maxW": 2640},
+                       "t2": {"x": 0, "y": 4 * 860, "text": "Earlier drafts", "kind": "title1", "maxW": 2640}}
+    json.dump(canvas, open(os.path.join(OUT, 'canvas.json'), 'w'))
+    print('ok')
+    

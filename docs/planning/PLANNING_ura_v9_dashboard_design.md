@@ -224,7 +224,11 @@ evening. Battery is holding for the 4 PM peak.") built from house state + the en
 B is blocked until GAP-1 gives HVAC a decision line (else its strip has a hole in the domain that matters most for
 comfort); A degrades gracefully without it.
 
-**Decision 2026-12-05 — direction B, recreate v8 first.** Operator: "Assume we will go with the B direction. Instead of
+**Decision 2026-12-05 — direction B, recreate v8 first.** Draft-2 feedback the same day: room quick controls (pop-up or
+subview) so the room page is optional; v8 chips on room cards; Climate leads with presets and ranges, gives URA's
+comfort behaviours and savings room; Energy is a deep vertical page (posture, strategy, EV, inclement, grid and
+microgrid health, graphs); People shows where everyone is plus a summary of the evidence trail. Feasibility and the
+wall/phone split for pop-ups, chips and charts: `AUDIT_ura_v9_inspo_feasibility.md`.** Operator: "Assume we will go with the B direction. Instead of
 starting sparse, recreate the existing URA 8 in this direction. Fully. Not slavishly but with reach 70-80% of its most
 critical functions in the new style. Things to nail: Quick actions, Home Now, Energy, HVAC, Security, Presence, Rooms.
 Once we have a sense of that replacement we'll do a simplification pass." Consequences: the §3 leave-out list is
@@ -404,10 +408,11 @@ resource and loads on v9 too (spin suspect #1); v9 cannot exclude it, which matt
 
 ### 7.3 Template hierarchy and entity hygiene
 `v9_entities` → `v9_base` → `v9_tile` → domain tiles; `v9_base` → `v9_hero` → `v9_hero_room`. Each tile's JS reads
-`entity` and its attributes only, never a second entity (button-card v7.1.1 has no `triggers_update`; the builder
-confirms whether v7 auto-tracks entities referenced in JS, and in any case never reads a second high-churn entity).
-Where a tile genuinely needs two entities (hero: state + next + select), it is a `stack-in-card` of single-entity
-button-cards.
+`entity` and its attributes, plus only the extra entities it needs. Verified 2026-12-05 (installed bundle,
+`AUDIT_ura_v9_inspo_feasibility.md` B1): button-card 7.1.1 tracks every entity a JS template reads (`_createStateProxy`
+→ `_monitoredEntities`), so multi-entity tiles and chips do not go stale; the cost is the re-render rate, which equals
+the sum of the change rates of every entity the tile reads. Rule: each tile lists the entities it reads and their
+measured churn; no high-churn entity (power, lux, countdown timers) on a wall tile.
 
 ### 7.4 Kiosk handling
 kiosk-mode `user_settings` match the HA **user name** of the panel account (not a `person.*` id): hide header and
