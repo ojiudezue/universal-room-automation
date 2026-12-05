@@ -1034,7 +1034,6 @@ _ALLOW = {
     ("energy_battery.py", "_export_grid_cap"),
     # energy.py: CAP by design (validators, Number round-trip)
     ("energy.py", "_check_threshold_ladder"),
-    ("energy.py", "arbitrage_target"),
     ("energy.py", "peak_buffer_target"),
 }
 
