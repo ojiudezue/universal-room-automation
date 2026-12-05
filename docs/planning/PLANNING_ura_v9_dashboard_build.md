@@ -264,7 +264,7 @@ thermostat), `v9_behaviour`, `v9_list_row`, `v9_microviz_tou` (static SVG from `
    - 16 cards:
      - occupancy as URA's call only: a filled or empty glyph plus "In use" / "Empty · back ~T" (operator: no sensor detail on the grid);
      - alert chips: offline count, paused/manual/held, lock offline;
-     - status chips (always shown, lit when active): lights on/total, fan, blinds open/total, music (the room's `room_media_player` from its URA config, CONF_ROOM_MEDIA_PLAYER `const.py:106`; gold playing, red speaker unavailable), URA automation (teal on, orange paused);
+     - status chips (always shown, lit when active): lights on/total, fan, blinds open/total, music (the room's `room_media_player` from its URA config, CONF_ROOM_MEDIA_PLAYER `const.py:106`; gold playing, red speaker unavailable), URA automation as a text label "Auto" (teal) or "Paused" (orange), not an icon;
      - egress chip only when its sensor reports on/off;
      - a temperature · humidity pill, as in v8 (operator 12-05: no range bars on the Rooms page).
    - Filters; "Needs attention" counts rooms with an offline count > 0, a pause/manual/hold, or a lock offline.

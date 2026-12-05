@@ -106,7 +106,7 @@ def actionsF():
 RM = [  # name, occ, motion, radar, camera, egress, temp, hum, chips, next, offline
  ('Living Room', True, False, None, True, None, None, 66, [('blinds', '3 open')], '', 3),
  ('Kitchen', True, False, False, False, None, None, None, [], 'back ~2 PM', 4),
- ('Guest Bedroom 1', True, False, False, False, False, 77.5, 54, [('pause', 'Paused', 'warn')], '', 0),
+ ('Guest Bedroom 1', True, False, False, False, False, 77.5, 54, [], '', 0),
  ('Master Bedroom', False, False, None, False, None, 73, 57, [], '~5 PM', 1),
  ('Breakfast Nook', False, False, False, False, None, 74.5, 67, [('blinds', 'open')], '~5 PM', 0),
  ('Dining Room', False, False, None, False, None, 75.6, 60, [], '', 0),
@@ -139,7 +139,7 @@ def status_icons(n):
     if m:
         out += ico('music', m == 'playing', f'music {m}') if m != 'offline' else f'<span title="speaker offline" style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:rgba(217,58,58,.18);color:#e5645a">{ic("music", 14)}</span>'
     if au is not None:
-        out += (f'<span title="URA automation" style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:{"#1f3033" if au else "rgba(200,116,12,.2)"};color:{TEAL if au else ORANGE}">{ic("auto", 14)}</span>')
+        out += (f'<span title="URA automation" style="display:inline-flex;align-items:center;height:26px;padding:0 8px;border-radius:8px;font-size:12px;font-weight:700;background:{"#1f3033" if au else "rgba(200,116,12,.2)"};color:{TEAL if au else ORANGE}">{"Auto" if au else "Paused"}</span>')
     return out
 def rng(v, lo, hi, band, unit):
     if v is None: return f'<div style="flex:1"><div class="xs dim">— {unit}</div><div style="height:5px;border-radius:3px;background:#2b2f33;margin-top:3px"></div></div>'
@@ -169,7 +169,7 @@ def roomsF(fname, sheet_open=False):
     body = f"""<div style="display:flex;flex-direction:column;height:100%;gap:10px">
       <div class="row" style="padding:2px 4px 0"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">3 of 47 in use · tap for controls · hold for the room page · 3:20 PM</div></div><div style="display:flex;gap:6px">{filt}</div></div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:9px;flex-grow:1;min-height:0">{cards}</div>
-      <div class="row" style="padding:0 4px"><span class="xs dim">● in use · ○ empty (URA’s call) · status: lights on/total · fan · blinds open · music (gold playing, red speaker offline) · URA automation (orange = paused)</span><a class="btn" href="AllRoomsF.dc.html">All 47 rooms ↓ {ic('arrow', 14)}</a></div>
+      <div class="row" style="padding:0 4px"><span class="xs dim">● in use · ○ empty (URA’s call) · status: lights on/total · fan · blinds open · music (gold playing, red speaker offline) · Auto = URA runs this room, Paused = you turned it off</span><a class="btn" href="AllRoomsF.dc.html">All 47 rooms ↓ {ic('arrow', 14)}</a></div>
     </div>"""
     if sheet_open:
         DIM = '<span style="width:90px;height:8px;border-radius:4px;background:#2b2f33"></span>'
