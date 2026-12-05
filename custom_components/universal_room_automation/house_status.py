@@ -40,6 +40,12 @@ HOUSE_STATUS_GARAGE_LOCKOUT_ENTITIES: tuple[str, ...] = (
     "lock.ratgdov25i_dbfe2a_lock_remotes",
 )
 
+# URA-V9-DASHBOARD-1 D1.3: refresh cadence (s) of
+# sensor.ura_coordinator_manager_devices_offline. Rung 1: display only; the
+# room sensors it reads change on device outages, so a minute is ample and
+# keeps the house-wide walk off every state event.
+DEVICES_OFFLINE_REFRESH_S = 60
+
 UNKNOWN = "unknown"
 SOURCE_UNAVAILABLE = "source unavailable"
 
@@ -389,9 +395,32 @@ async def alerts(hass, nm) -> StatusResult:
     return _result("alerts", fields)
 
 
-def health(hass) -> StatusResult:
-    """Unavailable entities per room (by unique_id) + URA repairs."""
-    fields: list[Field] = []
+def offline_rollup(hass) -> dict[str, Any]:
+    """Offline entities per room: the ONE derivation (URA-V9-DASHBOARD-1 D1.3).
+
+    Read by ``health()`` (NM reply) and by
+    ``sensor.ura_coordinator_manager_devices_offline``, so both report the
+    same number. Pure read; never raises.
+
+    Per ROOM entry, the room's own ``*_unavailable_entities`` sensor is
+    resolved through the entity registry (unique_id
+    ``{entry_id}_unavailable_entities``, never a built entity_id). A room
+    whose sensor is absent (not created / disabled) does not report. The
+    room's count is that sensor's state; its entities are its
+    ``unavailable_entities`` attribute, grouped by registry ``device_id``
+    (an entity with no device, or not in the registry, is its own group).
+
+    Returns ``{"registry_ok", "room_count", "reporting", "total",
+    "device_count", "rooms": [...]}``. ``total`` sums the room counts (an
+    entity configured in two rooms counts in each, as each room reports
+    it). ``device_count`` counts distinct devices house-wide plus each
+    distinct no-device entity once. ``rooms`` lists only rooms with a
+    parseable count > 0, in config-entry order.
+    """
+    out: dict[str, Any] = {
+        "registry_ok": True, "room_count": 0, "reporting": 0,
+        "total": 0, "device_count": 0, "rooms": [],
+    }
     try:
         from homeassistant.helpers import entity_registry as er
         reg = er.async_get(hass)
@@ -400,9 +429,16 @@ def health(hass) -> StatusResult:
             if (e.data or {}).get(CONF_ENTRY_TYPE) == ENTRY_TYPE_ROOM
         ]
     except Exception:  # noqa: BLE001
-        reg, entries = None, []
-        fields.append(Field("rooms", UNKNOWN, source="entity registry", note=SOURCE_UNAVAILABLE, problem=True))
-    reporting = 0
+        out["registry_ok"] = False
+        return out
+    try:
+        from homeassistant.helpers import device_registry as dr
+        dreg = dr.async_get(hass)
+    except Exception:  # noqa: BLE001
+        dreg = None
+    out["room_count"] = len(entries)
+    seen_devices: set[str] = set()
+    seen_loose: set[str] = set()
     for entry in entries:
         try:
             eid = reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_unavailable_entities")
@@ -411,16 +447,63 @@ def health(hass) -> StatusResult:
         st = hass.states.get(eid) if eid else None
         if st is None:
             continue
-        reporting += 1
+        out["reporting"] += 1
         try:
             n = int(float(st.state))
         except (TypeError, ValueError):
             continue
-        if n > 0:
-            act = st.attributes.get("actuator_count", 0) or 0
-            fields.append(Field(str(entry.title), f"{n} unavailable ({act} actuators)", source=eid, problem=True))
-    if entries:
-        fields.append(Field("rooms reporting", f"{reporting}/{len(entries)}", source="*_unavailable_entities"))
+        if n <= 0:
+            continue
+        out["total"] += n
+        groups: dict[str, dict[str, Any]] = {}
+        loose: list[dict[str, Any]] = []
+        for ent in st.attributes.get("unavailable_entities") or []:
+            ent = str(ent)
+            dev_id = None
+            try:
+                rent = reg.async_get(ent)
+                dev_id = rent.device_id if rent is not None else None
+            except Exception:  # noqa: BLE001
+                dev_id = None
+            if not dev_id:
+                loose.append({"device_id": None, "name": None, "entities": [ent]})
+                seen_loose.add(ent)
+                continue
+            grp = groups.get(dev_id)
+            if grp is None:
+                name = None
+                try:
+                    dev = dreg.async_get(dev_id) if dreg is not None else None
+                    if dev is not None:
+                        name = dev.name_by_user or dev.name
+                except Exception:  # noqa: BLE001
+                    name = None
+                grp = {"device_id": dev_id, "name": name, "entities": []}
+                groups[dev_id] = grp
+            grp["entities"].append(ent)
+            seen_devices.add(dev_id)
+        out["rooms"].append({
+            "room": str(entry.title),
+            "entry_id": entry.entry_id,
+            "source": eid,
+            "count": n,
+            "actuator_count": st.attributes.get("actuator_count", 0) or 0,
+            "devices": list(groups.values()) + loose,
+        })
+    out["device_count"] = len(seen_devices) + len(seen_loose)
+    return out
+
+
+def health(hass) -> StatusResult:
+    """Unavailable entities per room (by unique_id) + URA repairs."""
+    fields: list[Field] = []
+    roll = offline_rollup(hass)
+    if not roll["registry_ok"]:
+        fields.append(Field("rooms", UNKNOWN, source="entity registry", note=SOURCE_UNAVAILABLE, problem=True))
+    for room in roll["rooms"]:
+        fields.append(Field(room["room"], f"{room['count']} unavailable ({room['actuator_count']} actuators)", source=room["source"], problem=True))
+    if roll["room_count"]:
+        fields.append(Field("rooms reporting", f"{roll['reporting']}/{roll['room_count']}", source="*_unavailable_entities"))
     # ROOM-OCCUPIED-ENTITY-REGISTRY-RESOLVE-1 D5: registry-miss trip-wire.
     try:
         from .room_entities import misses_summary

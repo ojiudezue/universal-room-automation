@@ -249,6 +249,8 @@ async def async_setup_entry(
         )
         coordinator_sensors = [
             CoordinatorManagerSensor(hass, entry),
+            # URA-V9-DASHBOARD-1 D1.3: house-wide offline rollup.
+            DevicesOfflineSensor(hass, entry),
             # Hierarchical Memory MVP Stage 1 — live write-volume watch.
             URAMemoryStatusSensor(hass, entry),
             # AI-ROOM-RULES-TRUST-REPAIR-1 D6.3: room-rule accuracy (CM device).
@@ -9832,6 +9834,9 @@ class EnergyTOUPeriodSensor(AggregationEntity, SensorEntity):
 
     _attr_has_entity_name = True
     _attr_icon = "mdi:clock-time-four"
+    # URA-V9-DASHBOARD-1 D1.2: the day table is static per day; keep it
+    # out of the recorder (plan review L3).
+    _unrecorded_attributes = frozenset({"schedule_today"})
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize."""
@@ -9875,6 +9880,8 @@ class EnergyTOUPeriodSensor(AggregationEntity, SensorEntity):
             # loudness surface so an operator sees `rejected` from the
             # sensor even without checking logs.
             "tou_file_status": info.get("tou_file_status"),
+            # URA-V9-DASHBOARD-1 D1.2: today's full period table.
+            "schedule_today": energy.tou_engine.get_today_schedule(),
         }
 
 
@@ -13610,6 +13617,8 @@ class HVACZoneStatusSensor(AggregationEntity, SensorEntity):
 
     _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # URA-V9-DASHBOARD-1 D1.1: display sentence, kept out of the recorder.
+    _unrecorded_attributes = frozenset({"decision_summary"})
 
     def __init__(
         self, hass: HomeAssistant, entry: ConfigEntry, zone_id: str
@@ -13651,11 +13660,15 @@ class HVACZoneStatusSensor(AggregationEntity, SensorEntity):
             away_grace_s = None
         # B-M2 (fix-up): route the duty-cycle denominator through the
         # live window knob rather than the module constant.
-        return hvac.zone_manager.get_zone_status_attrs(
+        attrs = hvac.zone_manager.get_zone_status_attrs(
             self._zone_id,
             window_seconds=getattr(hvac, "duty_cycle_window_seconds", None),
             away_grace_s=away_grace_s,
         )
+        if attrs:
+            # URA-V9-DASHBOARD-1 D1.1: composed in the HVAC coordinator.
+            attrs["decision_summary"] = hvac.zone_decision_summary(self._zone_id)
+        return attrs
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -17640,6 +17653,85 @@ def _cm_device_info():
         model="Coordinator Manager",
         sw_version=VERSION,
     )
+
+
+class DevicesOfflineSensor(AggregationEntity, SensorEntity):
+    """House-wide offline entities (URA-V9-DASHBOARD-1 D1.3).
+
+    Entity: sensor.ura_coordinator_manager_devices_offline
+    Device: URA: Coordinator Manager
+
+    State = offline ENTITIES, from ``house_status.offline_rollup`` (the
+    same derivation the NM health reply uses). Attributes: ``rooms``
+    (per room, entities grouped by registry device) and ``device_count``.
+    Display only; recomputed every ``DEVICES_OFFLINE_REFRESH_S``.
+    """
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:lan-disconnect"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    # Review A-MED: `rooms` can exceed the recorder's 16 KB attribute limit
+    # and changes every refresh during an outage.
+    _unrecorded_attributes = frozenset({"rooms"})
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        super().__init__(hass, entry)
+        self._attr_unique_id = f"{DOMAIN}_devices_offline"
+        self._attr_name = "Devices Offline"
+        self._attr_device_info = _cm_device_info()
+        self._roll: dict[str, Any] = {}
+        self._unsub_refresh = None
+
+    def _recompute(self) -> None:
+        from .house_status import offline_rollup  # noqa: PLC0415
+        self._roll = offline_rollup(self.hass)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        from datetime import timedelta as _timedelta  # noqa: PLC0415
+        from homeassistant.helpers.event import (  # noqa: PLC0415
+            async_track_time_interval,
+        )
+        from .house_status import DEVICES_OFFLINE_REFRESH_S  # noqa: PLC0415
+        self._recompute()
+
+        @callback
+        def _tick(_now) -> None:
+            self._recompute()
+            self.async_write_ha_state()
+
+        self._unsub_refresh = async_track_time_interval(
+            self.hass, _tick, _timedelta(seconds=DEVICES_OFFLINE_REFRESH_S),
+        )
+
+    async def async_will_remove_from_hass(self) -> None:
+        if self._unsub_refresh is not None:
+            self._unsub_refresh()
+            self._unsub_refresh = None
+        await super().async_will_remove_from_hass()
+
+    @property
+    def native_value(self) -> int | None:
+        if not self._roll or not self._roll.get("registry_ok"):
+            return None
+        # Startup (review B-LOW): rooms exist but none has reported yet ->
+        # unknown, never a false 0.
+        if self._roll.get("room_count", 0) > 0 and self._roll.get("reporting", 0) == 0:
+            return None
+        return int(self._roll.get("total", 0))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        roll = self._roll or {}
+        return {
+            "rooms": [
+                {"room": r["room"], "count": r["count"], "devices": r["devices"]}
+                for r in roll.get("rooms", [])
+            ],
+            "device_count": roll.get("device_count", 0),
+            "rooms_reporting": roll.get("reporting", 0),
+            "room_count": roll.get("room_count", 0),
+        }
 
 
 class URAMemoryUsageSensor(AggregationEntity, SensorEntity):

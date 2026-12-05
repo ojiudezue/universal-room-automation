@@ -797,6 +797,42 @@ class TOURateEngine:
         out.sort()
         return out
 
+    def get_today_schedule(
+        self,
+        now: datetime | None = None,
+    ) -> list[dict[str, Any]]:
+        """Display helper (URA-V9-DASHBOARD-1 D1.2) — today's full TOU day.
+
+        Sibling of ``get_today_high_rate_transitions``. Walks the 24 local
+        hours of ``now``'s day through ``get_current_period`` (so an hour no
+        period lists is ``off_peak``, exactly as the live period is), merges
+        consecutive hours of the same period into runs, and gives each run
+        the period's BASE ``import_rate`` (as ``get_current_rate``; not the
+        effective rate). Works for any loaded tariff (``self._rates``).
+
+        Returns ``[{"start": "HH:00", "end": "HH:00", "period": str,
+        "rate": float | None}, ...]``; the last run ends ``"24:00"``.
+        """
+        if now is None:
+            now = dt_util.now()
+        day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        season = self.get_season(day)
+        periods = self._rates[season]["periods"]
+        runs: list[dict[str, Any]] = []
+        for hour in range(24):
+            period = self.get_current_period(day.replace(hour=hour))
+            if runs and runs[-1]["period"] == period:
+                runs[-1]["end"] = f"{hour + 1:02d}:00"
+                continue
+            rate = (periods.get(period) or {}).get("import_rate")
+            runs.append({
+                "start": f"{hour:02d}:00",
+                "end": f"{hour + 1:02d}:00",
+                "period": period,
+                "rate": float(rate) if rate is not None else None,
+            })
+        return runs
+
     def get_period_info(self, now: datetime | None = None) -> dict[str, Any]:
         """Return comprehensive info about current TOU state."""
         if now is None:
