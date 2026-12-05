@@ -166,6 +166,23 @@ Input: the viewing user's id (button-card `user`, verified in D0). House state n
 - **Verify:** the churn table is committed. Any input above `v9_churn_max_per_min` is dropped from the wall or
   replaced by its fused room entity.
 
+**D0 results (2026-12-05 17:00-17:15):**
+- HA 2026.11.3.
+- Registry snapshot: `docs/dashboards/ura_v9/registry_snapshot.json.gz` (45,583 entities, 2,984 devices, 612 config entries).
+- Users: owner `66bda3b7…` (Oji); Wall Kiosk `eaf74480…` (system-users).
+- button-card templates receive `user` = `hass.user` (bundle: `new Function("states","entity","user","hass",…)`): **Y**.
+- View `visible` hides a view but HA still serves it by URL. So owner-only content is gated at **card** level with the
+  `user` visibility condition (and in templates), never by view visibility alone. Verified by rendering in D3.
+- Churn, 24 h, from the recorder:
+  - median room-card input set 84 changes/day; Living Room 0.8/min; Study A 1.6/min (an Elgato light at 0.76/min);
+  - closets with humidity sensors 6/min, so closet humidity is not shown on cards (room page only);
+  - `battery_strategy`, presence `house_state`, `next_state` and `ev_charging_status` ~2/min each (attribute refresh
+    every ~30 s);
+  - SPAN power 4/min, Energy page only.
+- Budget derived from the churn: Rooms view ≈ 6 updates/min across 16 cards; Home ≈ 15/min.
+  - `v9_churn_max_per_min` applies per input (1/min). The four ~2/min URA sensors are allowed on Home because the 12-05
+    gate measured v8 tiles reading the same sensors at baseline CPU.
+
 ### D1: URA display additions (one URA release, Tier 2)
 
 1. **`decision_summary`** on each `sensor.ura_hvac_coordinator_zone_N_status`.
