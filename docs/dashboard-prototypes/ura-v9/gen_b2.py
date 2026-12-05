@@ -247,7 +247,7 @@ def energy():
 
     evt = tile(f"""<div class="row">{hd('car', 'EV charging', 'Plan | resting')}<button class="btn t">{ic('plug', 16)} Charge now 30 min</button></div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:12px;margin-top:12px">
-        <div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px"><span class="xs dim">CX-90 · Garage A</span><span class="mid">21%</span><span class="xs dim">180 mi · 110 min to full on L1</span></div>
+        <div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px;position:relative;overflow:hidden"><span class="xs dim">CX-90 · Garage A</span><span class="mid">21%</span><span class="xs dim">180 mi · 110 min to full on L1</span><img src="/_blob/4e0990b4121ac20d312152f5cf1baa51" alt="" style="position:absolute;right:-40px;bottom:-4px;width:170px;opacity:.9"></div>
         <div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px"><span class="xs dim">Chargers</span><span class="sm">Garage A 0 kW · Garage B 0 kW</span><span class="xs dim">idle</span></div>
         <div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px"><span class="xs dim">Rules</span><span class="sm">Waits for off-peak · pauses at peak</span><span class="xs dim">EV waits until battery 85% · resumes at 95%</span></div>
       </div>

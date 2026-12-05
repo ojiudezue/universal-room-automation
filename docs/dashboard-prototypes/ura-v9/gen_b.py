@@ -246,8 +246,8 @@ def room_scene(kind, w, h, lit=False):
 def home():
     hero = f"""
     <section class="tile" aria-label="The house right now" style="grid-row:1/3;padding:26px;justify-content:space-between">
-      {room_scene('living', 452, 430)}
-      <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,20,21,.25) 0%,rgba(18,20,21,0) 22%,rgba(18,20,21,0) 42%,rgba(29,31,33,1) 63%,rgba(29,31,33,1) 100%)"></div>
+      <img src="/_blob/6e00cd64c65b26a143a4078df96cb5c8" alt="" style="position:absolute;left:0;top:0;width:100%;height:62%;object-fit:cover;object-position:40% 50%">
+      <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,20,21,.35) 0%,rgba(18,20,21,0) 25%,rgba(18,20,21,0) 40%,rgba(29,31,33,1) 62%,rgba(29,31,33,1) 100%)"></div>
       <div style="position:relative">
         <div style="font-size:60px;font-weight:300;line-height:1">12:00</div>
         <div class="s" style="font-size:14px;margin-top:6px">Saturday 5 December · 77° cloudy</div>
@@ -299,7 +299,7 @@ def home():
       <div style="margin-top:12px" class="mid">180<span class="u">mi</span></div>
       <div class="sm dim" style="margin-top:4px">Battery 21% · fuel 49%</div>
       <div class="why" style="margin-top:8px">Charges after the 9 PM peak ends.</div>
-      <div style="position:absolute;right:-34px;bottom:-8px">{car_svg(176, plug=True)}</div>""", '', 'Car')
+      <img src="/_blob/d32d17fc6b61e15a48c57a7288c0caab" alt="" style="position:absolute;right:-60px;bottom:6px;width:250px">""", '', 'Car')
     solar = [0, 0, 0, 0, 0, 0, 0, 0.9, 2.29, 3.4, 4.36, 6.2, 7.75, 8.3, 8.58, 6.0, 2.98, 0.6, 0, 0, 0, 0, 0, 0, 0]
     weather = tile(f"""{hd('cloud', 'Weather', 'Cloudy | Humid 79%')}
       <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:flex-start"><div class="big">77<sup>°</sup></div><div class="sm" style="text-align:right">Solar today<br><b style="font-weight:600">52 kWh</b></div></div>

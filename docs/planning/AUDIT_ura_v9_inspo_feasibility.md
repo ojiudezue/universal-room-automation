@@ -263,3 +263,60 @@ spin audit bisect step 5). Same session, house awake, backups per ura-v8-backups
 Also record per step the wall_kiosk `system_log.write` count from the recorder (card note: cheap discriminator) and the
 A3 grep (0 `auto-entities`, `bubble-card`, `markdown`, chart cards, `backdrop`, `keyframes` on wall views). A step that
 fails is removed from the wall and kept on the phone dashboard; it does not block the rest of v9.
+
+---
+
+## CPU gate run, 2026-12-05 13:15–13:51 CST (measured, three panels)
+
+Operator approved the run on the Master, Study A (KS with the camera on) and Media Room panels. Harness:
+`/home/okosisi/cpu_gate.py` on the HA host. It restarts KS once per panel so a temporary storage dashboard `ura-v9-lab`
+appears in `select.<panel>_dashboard_view`, then runs these steps on each panel in parallel:
+1. Screen-off baseline.
+2. `ura-v8/now`.
+3. Lab views:
+   - `trivial`: 1 button-card;
+   - `lite`: 9 button-card tiles, a photo hero and a static SVG TOU bar;
+   - `full`: lite plus 16 v8 `room_card`s with chips;
+   - `rooms`: 16 v8 `room_card`s;
+   - `graphs`: 2 native statistics-graph cards;
+   - `apex`: v8's two apexcharts cards.
+
+Before each view the screen goes off for 20 s and back on (a wake). The harness then samples `sensor.<panel>_cpu_usage`
+and `_cpu_temperature` every 10 s for 240 s. ks-watchdog was paused from 13:20:42, by the Homelab session with operator
+approval, so the first ~5 min may include its reaction to the deliberate KS restarts.
+
+Afterwards, each panel was restored to `ura-v8/now` with its screen off, and the lab dashboard was deleted.
+
+CPU %, whole device. `late` is the mean of the second half of the dwell. `max °F` is the peak CPU temperature.
+
+| Step | Master late / max | Study A late / max | Media late / max | max °F (M / SA / MR) |
+|---|---|---|---|---|
+| screen off | 31 / 76 | 51 / 94 | 32 / 92 | 118 / 135 / 144 |
+| **v8 /now** | **75 / 75** | **83 / 85** | **80 / 84** | **136 / 156 / 154** |
+| trivial | 34 / 66 | 41 / 85 | 39 / 76 | — |
+| lite | 34 / 35 | 38 / 46 | 36 / 36 | 120 / 142 / 138 |
+| full (lite + 16 chip cards) | 35 / 43 | 39 / 39 | 37 / 40 | 124 / 138 / 138 |
+| rooms (16 v8 chip cards) | 34 / 35 | 42 / 45 | 51 / 65 | 120 / 142 / 142 |
+| graphs (statistics-graph) | 36 / 52 | 38 / 91 | 36 / 86 | 127 / 149 / 147 |
+| apex (apexcharts) | **62 / 63** | **57 / 87** | **54 / 82** | 129 / 151 / 147 |
+
+**Reading:**
+- **v8 /now spun on all three panels for the whole dwell** (75–83%, Study A and Media at 154–156 °F).
+- **Every v9-style lab view settled at the baseline** (34–42%):
+  - the button-card tiles plus 16 v8 chip cards cost about 0–5 points over the trivial page;
+  - native statistics-graph spikes on load, then settles to baseline;
+  - apexcharts holds +15 to +25 points for as long as it is on screen.
+- Study A's screen-off baseline is about 20 points higher than the others (KS camera on), as the operator said.
+
+**Verdicts:**
+- Wall full tier is safe on all three panels for tiles, chips and statistics-graph.
+- apexcharts is phone-only (or tap-in, tap-out).
+- No panel needed lite, so §7.5a's dynamic switch is replaced by a trip-wire: panel CPU above 70% for 10 min with the screen on raises an NM alert.
+
+Caveat: `lite` and `full` are proxies, not the built v9. The gate re-runs on the real build before fleet rollout.
+
+**Spin finding (for URA-V8-PANEL-RENDER-SPIN-1).** The global resources, including material-you-utilities and the
+three re-added resources, load on every dashboard, the lab included. The lab did not spin, so a global resource alone is
+not the cause. One difference remains: every v8 view sets `theme: Material-Clean`, and the lab views set no theme. Leading
+hypothesis: v8 content, or the Material-Clean theme interacting with material-you-utilities' wake handler (spin audit
+suspect 1). Cheapest discriminator: the trivial lab view with `theme: Material-Clean`.

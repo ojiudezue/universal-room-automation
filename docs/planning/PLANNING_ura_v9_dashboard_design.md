@@ -438,6 +438,36 @@ sidebar there; admins see chrome. Views set `theme: URA v9`.
    dashboard. If the trivial dashboard also spins, the cause is global (material-you-utilities / WebView), v9 is not
    judged on it, and that result goes to `URA-V8-PANEL-RENDER-SPIN-1`.
 
+### 7.5a Adaptive tiers: full vs lite per panel (operator idea 2026-12-05)
+
+Operator: "Maybe we can dynamically adjust the dashboard based on a lightweight CPU test on load that will tell us
+which strategy to use - full or lightweight."
+
+Decomposition. A test inside the page cannot read CPU (the browser exposes long-task timings, not CPU %), it would add
+new JS to the panels that already spin, and the spin starts minutes after wake, so a load-time test misses it. But every
+Kiosk Satellite panel already reports `sensor.<panel>_cpu_usage` and `_cpu_temperature` to HA over ESPHome, and HA can
+switch a panel's dashboard with `select.<panel>_dashboard_view` (verified 12-05). So the adaptive part lives in HA, not
+in the page:
+
+1. **Static tier per panel (the simple version, most of the value).** The CPU gate (§7.5 item 8, run 12-05 on Master,
+   Study A and Media Room) gives each panel a default: `ura-v9` (full) or `ura-v9-lite`. The panels are fixed hardware,
+   so a one-time measurement covers most of the benefit.
+2. **Dynamic fallback (the margin).** An HA automation per panel: if CPU stays above a knob (`v9_degrade_cpu_pct`,
+   default from the gate) for N minutes while the screen is on, switch that panel to lite; switch back after M quiet
+   minutes with the screen off. It catches what a static tier cannot: thermal throttling (Kitchen runs 140 °F), the
+   Study A camera, and KS updates. Hysteresis and a daily cap on switches prevent flapping. Lite and full share
+   templates and URLs differ only by dashboard path, so a switch costs one page load.
+3. Rung: the threshold and timers are dashboard-automation helpers (number entities), not URA code. Kill switch: an
+   `input_boolean.v9_adaptive_tier` off pins every panel at its static tier.
+Revisit trigger: if the gate shows no panel needs lite for v9-full, drop (2) and keep a single tier.
+
+**Result 2026-12-05 (gate run, `AUDIT_ura_v9_inspo_feasibility.md` "CPU gate run"):**
+- The v9-style tiles, v8 chips and statistics-graph sat at baseline (34–42%) on all three panels. apexcharts added +15
+  to +25 points. v8 /now spun at 75–83%.
+- No panel needs lite, so (2) is dropped. One full tier for the wall, with apexcharts phone-only.
+- The dynamic switch is replaced by a code trip-wire: panel CPU above 70% for 10 min with the screen on → NM alert.
+- The gate re-runs on the real v9 build before fleet rollout.
+
 ### 7.6 Rollout
 1. Build in repo; generator run; push files. **No edit to `ura-v8`.**
 2. Register both dashboards (one restart, house awake).

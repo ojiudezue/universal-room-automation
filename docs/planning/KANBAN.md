@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T12:43:02-06:00_ - _Data commit: `1bf918622a3a`_ - _last_reconciled: 2026-12-05_
+_Generated: 2026-12-05T13:06:20-06:00_ - _Data commit: `d15969516784`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
@@ -1116,7 +1116,7 @@ thread: **dashboarding** - status: **waiting_operator**
 _created 2026-10-25 · updated 2026-11-10 02:12_
 - **Why:** Panel heat and power draw on 7 wall panels; likely a card animation/timer/re-render loop restarted on wake.
 - **Next:** PICK: A (recommended) replace the wildcard auto-entities cards on the panel views with explicit lists, Media Room first (the remaining ~50% lever; loses auto-pickup of new rooms), or B keep wildcards. Also DO (HomeLab, daytime): revert t...
-- **Forensic keys (10):**
+- **Forensic keys (11):**
   - `related_2026_11_10`: Adjacent finding (11-10 overnight): the kiosk panels report ~70k 'Unhandled promise rejection ... Connection lost' frontend errors/day to HA (69% of all recorder events). Recorded on RECORDER-WRITE-RATE-ATTENUATION-1. If the screen-off t...
   - `regroom_2026_10_27`: Overnight 10-27: moved investigating -> waiting_operator. The measurements are done (static audit + 10-26 rerun); the next steps are a HomeLab screensaver test and an operator PICK, not a measurement I can run. No URA code involved.
   - `measured_2026_10_26_static`: Overnight read-only static audit (docs/planning/AUDIT_ura_v8_panel_render_spin_2026_10_26.md). The ura-v8 config has NONE of the usual CPU suspects: no CSS animation/keyframes, no backdrop-filter in views, no card-mod, no power-flow/apex...
@@ -1126,6 +1126,7 @@ _created 2026-10-25 · updated 2026-11-10 02:12_
   - `homelab_rerun_2026_10_26`: HomeLab told 10:20; fleet spin logger rerun started 10:21 CDT (72 x 5 min, 7 panels, ends ~16:20). Compare renderer CPU only: daytime screensaver changed 10-25 ~22:00 (Clock+mood, KS ~6% vs 80-110%), so KS CPU and SoC temp are not compar...
   - `measured_2026_10_26_rerun`: HomeLab rerun 10:21-16:20 vs 10-24: person.wall_kiosk + resource removals did NOT reduce spin. Awake renderer ~100% (master 98->102, kitchen 98->102, entry 97 now on ura-v8/now); peaks 266-363%. NEW: renderer keeps spinning with screen O...
   - `INSTANCE_2026_12_05_resources_back`: v9 feasibility audit (docs/planning/AUDIT_ura_v9_inspo_feasibility.md B2): the three resources removed 10-26 (duplicate prism-dashboard.js, /local/plotly-graph-card.js, template-entity-row.js) are present again in live lovelace_resources...
+  - `INSTANCE_2026_12_05_gate`: Measured 13:15-13:51 on Master, Study A, Media (AUDIT_ura_v9_inspo_feasibility.md, CPU gate run): v8 /now spins on ALL three after wake, 75-83% CPU sustained, 154-156 F on Study A/Media; a trivial and v9-style lab dashboard on the same p...
   - `tier`: 1
 
 ### `MASTER-BATH-NO-TRUSTED-PRESENCE-1` - Master Bathroom has no trusted presence sensor (InvisOutlet is do-not-use), so it is the largest remaining source of someone-home AWAY misses (17 on ordinary days) — _#11 · WSJF 5.0 · v5 tc3 u2 /e2_
@@ -1575,11 +1576,11 @@ _created 2026-12-05 01:40 · updated 2026-12-05 03:00_
 
 ### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#38 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator**
-_created 2026-12-05 02:10 · updated 2026-12-05 13:20_
+_created 2026-12-05 02:10 · updated 2026-12-05 14:00_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
 - **Next:** REVIEW: draft 2 + feasibility audit -> then the simplification pass. PICK: image upload yes/no.
 - **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (8):**
+- **Forensic keys (10):**
   - `tier`: 2
   - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
   - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
@@ -1588,6 +1589,8 @@ _created 2026-12-05 02:10 · updated 2026-12-05 13:20_
   - `gap1_finding_2026_12_05`: No HVAC sentence attribute exists; facts exist: hvac_zone_intelligence zones_away_override/pre_arrival/energy_precool/runtime_limited + zone status occupied_rooms/hvac_empty_since + preset retreat_reason. Build adds a URA-side decision_s...
   - `operator_2026_12_05_draft1_feedback`: Operator: 'Rooms - make sure the quick controls that pop for each room can be accessed. So that a full room page can be optional. Also room state is communicated by chips in URA-8... Climate - What may URA do - the switches should have m...
   - `operator_2026_12_05_place_privacy`: Operator: 'only for my account. No map location for other accounts. Kiosks don't run my account.' -> place names/distance/map gated to Oji's HA user (plan §5.2); all other accounts and all kiosks see 'Away'.
+  - `operator_2026_12_05_cpu_adaptive`: Operator: 'Media panel and my study panel and the Master panel. They have diff specs and my panel runs KS with a camera on... Maybe we can dynamically adjust the dashboard based on a lightweight CPU test on load that will tell us which s...
+  - `cpu_gate_2026_12_05`: v9-style tiles+chips+statistics-graph at baseline on all 3 panels; apexcharts +15-25 pts (phone-only); v8 /now 75-83%. One full wall tier; dynamic switch dropped for a CPU trip-wire. Images uploaded to canvas (evening hero, CX-90).
 
 ### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#39 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
