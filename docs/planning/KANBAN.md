@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T14:21:08-06:00_ - _Data commit: `b32aa7e37834`_ - _last_reconciled: 2026-12-05_
+_Generated: 2026-12-05T14:30:22-06:00_ - _Data commit: `9120d3578c7b`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
@@ -1558,11 +1558,11 @@ _created 2026-12-05 01:40 · updated 2026-12-05 03:00_
 
 ### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#37 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator**
-_created 2026-12-05 02:10 · updated 2026-12-05 14:35_
+_created 2026-12-05 02:10 · updated 2026-12-05 15:10_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
-- **Next:** REVIEW: draft 2 + feasibility audit -> then the simplification pass. PICK: image upload yes/no.
+- **Next:** REVIEW + APPROVE: the final round and the Simplify3 proposal (strike/keep each line) -> I write the one clean build spec, run its plan review, and ship GAP-1/GAP-2 as one URA release.
 - **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (11):**
+- **Forensic keys (12):**
   - `tier`: 2
   - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
   - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
@@ -1574,6 +1574,7 @@ _created 2026-12-05 02:10 · updated 2026-12-05 14:35_
   - `operator_2026_12_05_cpu_adaptive`: Operator: 'Media panel and my study panel and the Master panel. They have diff specs and my panel runs KS with a camera on... Maybe we can dynamically adjust the dashboard based on a lightweight CPU test on load that will tell us which s...
   - `cpu_gate_2026_12_05`: v9-style tiles+chips+statistics-graph at baseline on all 3 panels; apexcharts +15-25 pts (phone-only); v8 /now 75-83%. One full wall tier; dynamic switch dropped for a CPU trip-wire. Images uploaded to canvas (evening hero, CX-90).
   - `operator_2026_12_05_cars_weather`: Operator: 'Assume a second vehicle... BMW X5... block out its placeholder' / 'There should be no hierarchy' / 'energy cost today with, not just what was saved' / 'combine the time with weather elegantly on HOME... Check the detail in URA...
+  - `operator_2026_12_05_final_round`: Operator: 'Do it. And look for opportunities to add the most critical items missing from v8 into the pages that already exist... tell me what you decided and then do the final mockup round all the pages with the new pages'. Final round (...
 
 ### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#38 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
