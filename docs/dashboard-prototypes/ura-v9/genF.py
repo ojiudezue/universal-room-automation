@@ -176,7 +176,7 @@ def roomsF(fname, sheet_open=False):
         light = lambda n, b: f'<div class="li" style="margin:0"><span class="row" style="gap:8px;justify-content:flex-start"><span style="color:#5b6166">{ic("bulb", 18)}</span>{n}</span><span class="row" style="gap:10px">{DIM if b else ""}{sw(False)}</span></div>'
         body += '<div style="position:absolute;inset:0;background:rgba(8,9,10,.6);z-index:10"></div>' + sheet('Kitchen quick controls', f"""
         <div class="row"><div><div style="font-size:26px;font-weight:300">Kitchen</div><div class="sm gold">In use · empties in 4:58 without a new signal</div></div><button class="rb" style="width:40px;height:40px">✕</button></div>
-        <div style="display:flex;gap:5px">{chip('wifi_off', 'sensor offline', 'alert')}{chip('bulb', '0 of 3 on')}{chip('auto', 'URA on', 'teal')}{chip('music', 'speaker idle · follows people')}</div>
+        <div style="display:flex;gap:5px">{chip('wifi_off', 'sensor offline', 'alert')}{chip('bulb', '0 of 3 on')}<span style="display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:11px;background:#1f3033;color:#5fc4cf;font-size:11px;font-weight:700">Auto</span>{chip('music', 'speaker idle · follows people')}</div>
         <div class="why" style="font-size:15px">Lights off at 100 lx. Temperature and humidity sensors are offline.</div>
         <div class="cap">Lights</div><div style="display:flex;flex-direction:column;gap:6px">{light('Globes', False)}{light('Overhead', True)}{light('Range', False)}</div>
         <div class="cap">Fan</div><div class="li" style="margin:0"><span>Fan (Pelonis)</span><span class="row" style="gap:6px">{''.join(f'<span class="sq" style="width:34px;height:34px">{k}</span>' for k in range(4))}</span></div>
@@ -350,7 +350,7 @@ def roomF():
       </div>
       <div class="li" style="margin-top:16px"><span>Ceiling fan</span><span class="sm dim">runs above 80° · speeds 69–75°</span></div>
       <div class="grow"></div><div class="sm orange">1° over the room’s comfort range</div>
-      <div style="display:flex;gap:6px;margin-top:10px"><span class="sq on" title="Heat-cool">{ic('auto', 18)}</span><span class="sq" title="Heat">{ic('flame', 18)}</span><span class="sq" title="Cool">{ic('snow', 18)}</span><span class="sq" title="Off">{ic('off', 18)}</span><span class="grow"></span><span class="btn" style="padding:8px 12px">Thermostat</span></div>""", 'grid-row:1/3', 'Comfort')
+      <div style="display:flex;gap:6px;margin-top:10px"><span class="sq on" title="Heat-cool" style="width:auto;padding:0 10px;font-size:12px;font-weight:700">Heat-cool</span><span class="sq" title="Heat">{ic('flame', 18)}</span><span class="sq" title="Cool">{ic('snow', 18)}</span><span class="sq" title="Off">{ic('off', 18)}</span><span class="grow"></span><span class="btn" style="padding:8px 12px">Thermostat</span></div>""", 'grid-row:1/3', 'Comfort')
     mem = tile(f"""{hd('clock', 'Room memory', 'Last 7 days')}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
         {''.join(f'<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:2px"><span class="xs dim">{a}</span><span style="font-size:17px;font-weight:600" class="{c}">{b}</span></div>' for a, b, c in [('In use this week', '79%', ''), ('Today so far', '14.7 h', ''), ('Usually back', '~8 PM', 'teal'), ('Comfort score', '90', '')])}
@@ -362,7 +362,7 @@ def roomF():
     fan_ctl = sw(False)
     here = tile(f"""{hd('bulb', 'In this room', 'URA paused', 'o')}
       <div style="margin-top:6px">{crow('bulb', 'Light', 'off', sw(False))}{crow('fan', 'Fan', 'off', fan_ctl)}{crow('blinds', 'Blinds', '2/4 open', blinds_ctl, True)}
-        {crow('auto', 'Automation', 'paused', sw(False))}</div>
+        <div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="row" style="gap:8px;justify-content:flex-start"><span style="display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:7px;font-size:12px;font-weight:700;background:rgba(200,116,12,.2);color:#f0a35a">Paused</span><span style="font-weight:600">URA automation</span></span>{sw(False)}</div></div>
       <div class="xs dim" style="margin-top:auto">Tap a row for brightness, speed or position</div>""", '', 'In this room')
     music = tile(f"""{hd('music', 'Music', 'Guest Room · idle')}
       <div style="margin-top:10px;height:92px;border-radius:14px;background:radial-gradient(90px 90px at 30% 40%,rgba(231,163,90,.45),transparent 70%),radial-gradient(110px 110px at 80% 70%,rgba(79,179,184,.45),transparent 70%),#22303a;display:flex;align-items:center;justify-content:center">
