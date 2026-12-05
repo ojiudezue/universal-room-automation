@@ -1,3 +1,5 @@
+> **NOT A BUILD SPEC. History only.** The design rounds of 2026-12-05 (direction A/B, drafts 1-3, feedback, gate results). The build spec is `PLANNING_ura_v9_dashboard_build.md`.
+
 # PLANNING — ura-v9 dashboard: design outline + design architecture
 
 Card: **URA-V9-DASHBOARD-1** · Status: DESIGN (no build, no HA writes) · Author: ura-planner, 2026-12-05
