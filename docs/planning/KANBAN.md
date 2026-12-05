@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-04T02:01:36-06:00_ - _Data commit: `826b8df0e403`_ - _last_reconciled: 2026-12-04_
+_Generated: 2026-12-05T01:26:28-06:00_ - _Data commit: `bfadd8304a80`_ - _last_reconciled: 2026-12-04_
 
 
 ## Columns
@@ -13,13 +13,13 @@ _Generated: 2026-12-04T02:01:36-06:00_ - _Data commit: `826b8df0e403`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 25 |
-| 🔨 In progress | 4 |
+| 🔨 In progress | 3 |
 | 🔍 Review | 3 |
-| ⏸️ Waiting on operator | 40 |
+| ⏸️ Waiting on operator | 41 |
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 6 |
 | 🅿️ Parked | 155 |
-| ✅ Done | 521 |
+| ✅ Done | 522 |
 
 ## 📥 Inbox (1)
 _raw capture_
@@ -657,7 +657,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (4)
+## 🔨 In progress (3)
 _being built_
 
 ### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
@@ -700,18 +700,7 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `RESTORE-STATE-HA2026-11-COMPAT-1` - HA 2026.11 renamed RestoreStateData.last_states, silently breaking three URA restore reads (EC R1/R2 switch merge, HVAC per-zone AC kWh seed, v5.7.1 legacy migration) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **platform** - status: **in_progress**
-_created 2026-12-03 20:30 · updated 2026-12-04 02:20_
-- **Origin:** 2026-12-03 - v5.108.46 live validation: switch.ura_energy_coordinator_keep_charge_for_planned_refill still in the entity registry (unavailable) after the R1/R2 merge migration.
-- **Next:** Attended: commit the evening M1 test in worktree agent-a832f9830c89d9efc, then `git merge fix/restore-state-ha2026-11-lows` there. Same test file, different hunks; it is not a fast-forward once M1 is committed. Then run the suite name-di...
-- **Parsimony:** [BUILD] Restore reads use an attribute HA removed in 2026.11.
-- **Forensic keys (3):**
-  - `tier`: 2
-  - `evidence_2026_12_03`: Live HA 2026.11.3 restore_state.py: RestoreStateData has last_states_by_entity_id / last_states_by_entity_registry_id and async_get_stored_state(entity_id); no last_states. Test venv is HA 2026.2.3 (still has last_states), so tests passe...
-  - `overnight_2026_12_04`: Verify-before-work: STILL-REAL (live HA 2026.11.3; stale keep_charge registry entry still present). Review V1 (is async_get_stored_state a coroutine?) RESOLVED: HA 2026.11.3 restore_state.py:226-247 is a sync @callback that resolves the ...
-
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#4 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#3 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -822,7 +811,7 @@ _created 2026-11-30 13:00 · updated 2026-12-04 02:10 · refined_
   - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL (measured above). (1b) Config-first: NM_INBOUND_IGNORE_PREFIXES is a rung-1 module constant, no live knob. (2) Prior art REUSE NM_INBOUND_IGNORE_PREFIXES + _nm_prefix_norm (notification_manager.py:345, :4549-4560)...
   - `built_2026_12_02_overnight`: Built on fix/overnight-1202-nm-homelab-prefix (6c3f23d69 build, 7156d2f6f review A, 4db80d0ac review B, 3f1fe04be A1 fix-up). notification_manager.py: '🏠 HomeLab' added to NM_INBOUND_IGNORE_PREFIXES; NM_UNKNOWN_REPLY_MAX_LEN=80 (rung 1, ...
 
-## ⏸️ Waiting on operator (40)
+## ⏸️ Waiting on operator (41)
 _needs a human call — groomed first_
 
 ### `CENSUS-DECONFLICTION-LEDGER-1` - Core census: one dedup function (deconflict_house), the crossing ledger with its empty-house anchor, the awareness view and Vision Assisted Census switch (ships dark, trust view unchanged) — _#1 · WSJF 16.0 · v8 tc6 u2 /e1_
@@ -1526,7 +1515,21 @@ _created 2026-11-15 20:10 · updated 2026-12-03 02:10_
   - `recheck_2026_12_01_overnight`: STILL-WAITING (person_profiles, 02:03 CST): CM entry saved again 2026-11-30T20:50Z (Oji turned arrival music on), but every person still has one bedroom and one bathroom pick; no cleared pick. DO stands.
   - `recheck_2026_12_02_overnight`: STILL-WAITING (core.config_entries person_profiles, 02:0x CST): all four people still have one bedroom + one bathroom pick; no pick cleared. DO stands.
 
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#36 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `GENERATOR-OVERLOAD-OUTAGE-1` - Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW — _#36 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **waiting_operator**
+_created 2026-12-05 01:40 · updated 2026-12-05 10:45_
+- **Origin:** 2026-12-05 - Operator: 'why the generator keeps stalling with an overload error. The house load rarely gets to the draw threshold ... a big spike in kWh demand once the grid goes out.' Enphase app 12-04 10:45-11:00: Produced 11.3, Genera...
+- **Next:** DO: ask Nomic / the Enphase installer to check Enlighten generator config: rated output set to the natural-gas rating (~19.5 kW for a 22 kW Generac, with margin) not 22 kW, plus any battery charge-from-generator rate; then clear E2100 an...
+- **Parsimony:** [INVESTIGATE] Generator cannot carry the house in an outage.
+- **Forensic keys (6):**
+  - `tier`: 2
+  - `evidence_2026_12_05`: Recorder, 12-04 (CST): grid lost 10:36-10:37; HA/Envoy dark 10:37-10:41. Generac (sensor.generac_2325624_status_text_2) logged 'overload fault (E2100)' and Stopped at 10:43, about 2 min after taking load. Envoy load_power read 21.9 kW at...
+  - `hypotheses`: H1 (leading): the Enphase System Controller pulls battery charging from the generator at transfer (SOC was 38-39%). Load plus charge approaches the Generac's rating (22 kW LP / about 19.5 kW natural gas), matching the 21.9 kW reading jus...
+  - `evidence_2026_12_05b`: Generac app status history (operator screenshot): 'Running via Wire Start' 7:37 PM, 'ECODE 2100 Overload' + 'Stopped due to Alarm' 7:38 PM on 12/04. The app clock is offset (+9 h vs CST); the sequence matches HA. So the generator tripped...
+  - `operator_2026_12_05_dealer_tests`: Operator: 12-01 events were 'maintenance and testing by nomic. This last one and the times before 12-01 are real.' Excluded 12-01 (E1501, stop/restart cycles, E2100) from evidence.
+  - `evidence_2026_12_05c`: Mobile Link history (operator screenshot; app clock +9 h vs CST, so UTC = app - 3 h) against HA long-term hourly stats: 11-04 12:31 CST wire-start, SOC ~83%, PV 14.6 kW: ran 11 min, no fault. 11-16 09:05 CST wire-start, SOC ~15%, PV 1.8 ...
+
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#37 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1546,7 +1549,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#37 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#38 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -1569,7 +1572,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#38 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#39 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -1589,7 +1592,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#39 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#40 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1604,7 +1607,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#40 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#41 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
@@ -1723,7 +1726,8 @@ _created 2026-12-01 06:10 · updated 2026-12-01 18:00_
 - **Origin:** 2026-12-01 - Operator: arbitrage so far only avoids peak import; could also defray cost by maximising exports when battery threshold + exports still cover peak safely. Export rate = import rate (symmetric, energy_const.py:12).
 - **Why:** Summer peak 16-20 export at 16.18c vs off-peak buy 4.35c. Cost/safety-impacting battery strategy change -> Tier 3 per CLAUDE.md.
 - **Next:** Plan written (R3b/D3, gated on supervised B0 export test, DTG first). Awaiting plan reviews + operator approval.
-- **Forensic keys (2):**
+- **Forensic keys (3):**
+  - `b0_result_2026_12_04`: PASS core: 13 kW net export beyond load (battery 16 kW); schedule limit stops export (SOC 85 at 17:14, <=1 min); arm latency ~3 min; vendor window governs; self-consumption does NOT continue below the limit while the window is open, so t...
   - `arc_cut_v5_108_45`: NOT cut - Build 2 of the same arc, next after the B0 export test
   - `tier`: 3
 
@@ -3971,8 +3975,19 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (521)
+## ✅ Done (522)
 _closed, evidence in refs_
+
+### `RESTORE-STATE-HA2026-11-COMPAT-1` - HA 2026.11 renamed RestoreStateData.last_states, silently breaking three URA restore reads (EC R1/R2 switch merge, HVAC per-zone AC kWh seed, v5.7.1 legacy migration) — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **platform** - status: **done**
+_created 2026-12-03 20:30 · updated 2026-12-04 02:20_
+- **Origin:** 2026-12-03 - v5.108.46 live validation: switch.ura_energy_coordinator_keep_charge_for_planned_refill still in the entity registry (unavailable) after the R1/R2 merge migration.
+- **Next:** Attended: commit the evening M1 test in worktree agent-a832f9830c89d9efc, then `git merge fix/restore-state-ha2026-11-lows` there. Same test file, different hunks; it is not a fast-forward once M1 is committed. Then run the suite name-di...
+- **Parsimony:** [BUILD] Restore reads use an attribute HA removed in 2026.11.
+- **Forensic keys (3):**
+  - `tier`: 2
+  - `evidence_2026_12_03`: Live HA 2026.11.3 restore_state.py: RestoreStateData has last_states_by_entity_id / last_states_by_entity_registry_id and async_get_stored_state(entity_id); no last_states. Test venv is HA 2026.2.3 (still has last_states), so tests passe...
+  - `overnight_2026_12_04`: Verify-before-work: STILL-REAL (live HA 2026.11.3; stale keep_charge registry entry still present). Review V1 (is async_get_stored_state a coroutine?) RESOLVED: HA 2026.11.3 restore_state.py:226-247 is a sync @callback that resolves the ...
 
 ### `EGRESS-DIRECTION-AWARE-IDENTITY-1` - Egress drops the name of anyone the tracker shows away, in both directions; entries by away people are exactly arrivals — _WSJF 3.0 · v8 tc5 u2 /e5_
 thread: **identity** - status: **done**

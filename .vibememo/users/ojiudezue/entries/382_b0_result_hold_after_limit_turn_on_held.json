@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "382",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ec_arc_b0_close",
+  "timestamp": "2026-12-05T07:50:00Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "B0 passed its core questions but showed the battery holds (no self-consumption) after the DTG limit while the vendor window is open; turn-on held for a mid-window-OFF test",
+  "summary": "On 12-04 at 17:05 DTG exported 13 kW net beyond load, the schedule limit stopped it within a minute, arming took ~3 min, and the vendor window governed. From the limit to the window end the battery sat idle and the house imported 2.5 kW. The harness itself failed: wrong day-switch ids, and a 400 on an arm write that still landed, so no disarm ran. That left the schedule armed every day until it was found and disabled at 01:20 on 12-05. The operator's 'if everything passes, turn it on' is held until v3 (12-05 17:03) proves that a mid-window switch OFF returns the house to the battery. Turn-on also needs two configuration steps found tonight: the Enphase window set to 16-20 (URA writes no times) and the URA DTG entities mapped (unset, so R3b is inert).",
+  "why": "R3b's money-safety depends on its disarm at the stop: dtg_desired returns at_stop_level and the switch goes OFF. B0 proved the disarm is load-bearing, because without it the summer peak window imports at peak rate, but B0 never exercised the OFF itself. Turning on with the one load-bearing link unmeasured would rest the arc's G2 on an assumption, which violates measure-before-build. Config-first: setting the vendor window once is preferred over adding a time-write to code.",
+  "implications": "Every vendor-API write in test harnesses must be verified by state, not by HTTP status (this integration returns 400 on writes that land). The arc closes after v3, turn-on, the dashboard save and the supersession audit. Generator overload is a separate card (GENERATOR-OVERLOAD-OUTAGE-1), not arc scope.",
+  "revisit_trigger": "v3 result 12-05; first summer peak with Summer Peak Export ON (verify 20:00 SOC near the stop, no peak import after the stop).",
+  "refs": {
+    "cards": [
+      "EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1",
+      "GENERATOR-OVERLOAD-OUTAGE-1"
+    ],
+    "docs": [
+      "docs/planning/PLANNING_ec_energy_strategy_revision.md",
+      "docs/readmes/README_v5.108.46.md"
+    ]
+  }
+}

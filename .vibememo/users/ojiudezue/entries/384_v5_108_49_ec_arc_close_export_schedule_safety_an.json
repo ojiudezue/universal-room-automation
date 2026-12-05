@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "384",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_074222_ship_v5_108_49",
+  "timestamp": "2026-12-05T07:42:22Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.49 shipped: EC arc close: export-schedule safety and cleanup",
+  "summary": "EC arc close: export-schedule safety and cleanup",
+  "why": "The post-ship audit and the B0 export test showed two ways the summer export leg could misbehave: a schedule armed outside URA exports daily with no notice (it happened for 8 hours on 12-04), and the vendor integration returns HTTP 400 on writes that still land, which URA counted as failures and could latch the leg unhealthy or skip its own disarm bookkeeping. Both are fixed with state re-reads, not sleeps; review B caught the lagged-confirmation case and it is fixed and mutation-tested.",
+  "implications": "Shipped EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1 at v5.108.49; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.49.md (Live criteria).",
+  "revisit_trigger": "First summer peak with Summer Peak Export ON: confirm one arm, one stop OFF, no unhealthy latch, and no stray notice.",
+  "refs": {
+    "cards": [
+      "EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.49.md"
+    ],
+    "release_notes": "Stray Discharge-To-Grid schedule notice; vendor writes that error but land count as done (incl. lagged confirmation); shortfall notice names Fill Safety Margin; dead arbitrage_target alias removed."
+  }
+}

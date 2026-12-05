@@ -91,7 +91,6 @@ from .energy_const import (
     CONF_ENERGY_OFFPEAK_DRAIN_GOOD,
     CONF_ENERGY_OFFPEAK_DRAIN_MODERATE,
     CONF_ENERGY_OFFPEAK_DRAIN_POOR,
-    CONF_ENERGY_OFFPEAK_DRAIN_VERY_POOR,
     CONF_ENERGY_PREHEAT_TEMP_THRESHOLD,
     CONF_ENERGY_RESERVE_SOC_ENTITY,
     CONF_ENERGY_SOLAR_ENTITY,
@@ -117,7 +116,6 @@ from .energy_const import (
     DEFAULT_OFFPEAK_DRAIN_GOOD,
     DEFAULT_OFFPEAK_DRAIN_MODERATE,
     DEFAULT_OFFPEAK_DRAIN_POOR,
-    DEFAULT_OFFPEAK_DRAIN_VERY_POOR,
     DEFAULT_PREHEAT_TEMP_THRESHOLD,
     DEFAULT_RESERVE_SOC,
     EVSE_CHARGING_POWER_THRESHOLD,
@@ -10885,7 +10883,7 @@ class EnergyCoordinator(BaseCoordinator):
                         f"window starting {key}: the battery sat at its "
                         f"reserve while about {summary.get('shortfall_kwh')} "
                         "kWh came from the grid at the mid-peak rate. If "
-                        "this repeats (~2 a month), raise Overnight Fill "
+                        "this repeats (~2 a month), raise Fill Safety "
                         "Margin."
                     ),
                     severity="low",
@@ -12707,25 +12705,6 @@ class EnergyCoordinator(BaseCoordinator):
         _LOGGER.info("Excess Solar Confirm set to %d ticks", v)
 
     @property
-    def arbitrage_target(self) -> int:
-        """v4.5.0 D2: deprecated alias for peak_buffer_target.
-
-        Kept on the EC API surface for the migration window so any sensor
-        automation referring to the old name continues to function. D6 /
-        v4.6.0 removes the alias.
-        """
-        return self._battery._peak_buffer_target
-
-    def set_arbitrage_target(self, value: int) -> None:
-        """Update arbitrage SOC charge target at runtime (v4.3.0 D2).
-
-        v4.5.0 D2: alias of set_peak_buffer_target. Kept on the coord for
-        the migration window so any sensors/automations referring to the
-        old name continue to work.
-        """
-        self.set_peak_buffer_target(value)
-
-    @property
     def peak_buffer_target(self) -> int:
         """v4.5.0 D2: Current peak buffer target (replaces arbitrage_target).
 
@@ -13032,8 +13011,6 @@ class EnergyCoordinator(BaseCoordinator):
         """v4.5.0 D2: Update the peak buffer SOC target at runtime."""
         v = int(value)
         self._battery._peak_buffer_target = v
-        # Keep alias in sync until callers fully migrate.
-        self._battery._arbitrage_target = v
         _LOGGER.info("Peak buffer target set to %d%%", v)
         self._check_threshold_ladder()
 

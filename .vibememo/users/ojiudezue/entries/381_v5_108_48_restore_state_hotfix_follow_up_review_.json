@@ -6,10 +6,10 @@
   "timestamp": "2026-12-04T12:13:18Z",
   "type": "reasoning",
   "weight": "significant",
-  "title": "v5.108.48 shipped: Restore-state hotfix follow-up: review LOWs",
-  "summary": "Restore-state hotfix follow-up: review LOWs",
-  "why": "The overnight reviews of the restore-state hotfix returned SHIP with three LOWs, fixed on a side branch that missed the v5.108.47 cut. The flag discharge stops a force-off flag that was never consumed from surviving into a later reload and turning OFF a switch the operator turned ON, which matters on other installs. The INFO log makes a silent no-carry visible. The test fake now mirrors HA 2026.11, so an ordering bug turns tests RED.",
-  "implications": "Shipped RESTORE-STATE-HA2026-11-COMPAT-1 at v5.108.48; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.48.md (Live criteria).",
+  "title": "v5.108.47+48 validated live; the overnight LOWs missed the first cut because the card's next field was not re-read before deploy",
+  "summary": "v5.108.47 was restarted at 06:07, held through sleep and waking. Live checks: the retired Keep Charge switch is out of the registry, there are no Zone-kWh UNRESOLVED warnings, and the merged switch came back on, which is correct since R1 was on. The card's next field said to merge fix/restore-state-ha2026-11-lows, holding three reviewed LOWs from the overnight pass. I deployed from the session summary and missed it. I caught it at write-back and shipped it as v5.108.48, which booted clean. The restore-state card is done.",
+  "why": "Restart was held through 'waking' as well as 'sleep', because a restart mid-transition can drop the wake routine, the same hazard as dropping Sleep. The LOWs shipped as their own patch, not folded into a later build. They were reviewed and cheap, and the flag discharge protects other installs (portability). Leaving them on a side branch is the carding-instead-of-finishing failure.",
+  "implications": "Before deploy.sh, re-read the shipping card's next and overnight_* fields. The overnight pass can leave work on side branches that the attended session does not know about. The forced-OFF and flag-discharge paths are proven in-suite only, because R1 was on here.",
   "revisit_trigger": "Next HA minor upgrade: re-check private-helper reads; any second install running the R1/R2 merge.",
   "refs": {
     "cards": [
