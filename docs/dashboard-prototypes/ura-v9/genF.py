@@ -324,7 +324,8 @@ def roomF():
       {G.room_scene('bed', 380, 688)}
       <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,20,21,.1) 0%,rgba(18,20,21,0) 40%,rgba(18,20,21,.88) 82%)"></div>
       <div style="position:relative"><a href="RoomsF.dc.html" class="sm dim">← Rooms</a><div style="font-size:30px;font-weight:300;margin-top:8px">Guest Bedroom 1</div>
-        <div class="sm gold" style="margin-top:4px">In use since 4:25 PM · 77° · 53%</div></div>
+        <div class="sm gold" style="margin-top:4px">In use since 4:25 PM · 77° · 53%</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:10px">{chip('door', 'Bedroom')}{chip('user', 'Guest room', 'gold')}{chip('window', 'Egress shut')}{chip('thermo', 'Back Hall HVAC')}{chip('door', 'Next to: none set')}{chip('check', '0 offline')}</div></div>
       <div style="position:relative;display:flex;flex-direction:column;gap:12px">
         <div class="why" style="font-size:15px">mmWave, motion and radar agree someone is here. No tracked phone.</div>
         <div style="display:flex;gap:10px"><button class="rb" aria-label="Light">{ic('bulb', 22)}</button><button class="rb" aria-label="Night light">{ic('moon', 22)}</button><button class="rb" aria-label="Fan">{ic('fan', 22)}</button><button class="rb" aria-label="Blinds">{ic('blinds', 22)}</button></div>
@@ -337,7 +338,8 @@ def roomF():
       <div style="margin-top:8px">{srow('pulse', 'Matter', 'mmWave', True, 'on')}{srow('pulse', 'Hobeian', 'Motion', True, 'on')}
         {srow('eye', 'presence radar', 'Radar', True, 'on')}{srow('camera', '', 'Camera', False, 'off')}
         {srow('bt', 'no scanner', 'Bluetooth', False, '—')}</div>
-      <div class="xs dim" style="margin-top:auto">Empties 5 min after the last signal</div>""", '', 'Sensors')
+      <div class="row" style="margin-top:auto;gap:6px"><span class="btn" style="flex:1;padding:5px 6px;min-height:32px;font-size:12px;justify-content:center">Hold in use</span><span class="btn" style="flex:1;padding:5px 6px;min-height:32px;font-size:12px;justify-content:center">Hold empty</span><span class="btn" style="flex:1;padding:5px 6px;min-height:32px;font-size:12px;justify-content:center">Manual</span></div>
+      <div class="xs dim" style="margin-top:6px">Empties 5 min after the last signal</div>""", '', 'Sensors')
     def rr(label, v, lo, hi, band, unit, setting):
         return f'<div><div class="row"><span class="sm" style="font-weight:600">{label}</span><span class="sm dim">{setting}</span></div><div style="margin-top:6px">{rng(v, lo, hi, band, unit)}</div></div>'
     clim = tile(f"""{hd('thermo', 'Comfort', 'Back Hall zone | Home')}
@@ -353,13 +355,23 @@ def roomF():
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
         {''.join(f'<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:2px"><span class="xs dim">{a}</span><span style="font-size:17px;font-weight:600" class="{c}">{b}</span></div>' for a, b, c in [('In use this week', '79%', ''), ('Today so far', '14.7 h', ''), ('Usually back', '~8 PM', 'teal'), ('Comfort score', '90', '')])}
       </div><div class="sm dim" style="margin-top:8px">Last trigger: motion · sleep hours 9 PM–7 AM</div>""", '', 'Memory')
-    about = tile(f"""{hd('door', 'About this room', 'Bedroom | guest room')}
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">{chip('door', 'Bedroom')}{chip('user', 'Guest room', 'gold')}{chip('window', 'Egress window · shut')}{chip('thermo', 'Back Hall HVAC')}{chip('music', 'Guest Room speaker · follows people')}</div>
-      <div class="li" style="margin-top:10px"><span>Next to</span><span class="sm dim">none set</span></div>
-      <div class="cap" style="margin-top:10px">URA here</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">{''.join(f'<div class="li" style="margin:0"><span class="sm">{a}</span>{sw(b)}</div>' for a, b in [('Automation', False), ('Hold occupied', False), ('Hold empty', False), ('Manual', False)])}</div>""", '', 'About')
+    def crow(icon, name, state, ctrl, on=False):
+        return (f'<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="row" style="gap:8px;justify-content:flex-start">'
+                f'<span style="color:{GOLD if on else "#6b737a"}">{ic(icon, 18)}</span><span><span style="font-weight:600">{name}</span> <span class="sm dim">{state}</span></span></span>{ctrl}</div>')
+    blinds_ctl = '<span class="btn" style="padding:6px 12px;min-height:32px">Close</span>'
+    fan_ctl = sw(False)
+    here = tile(f"""{hd('bulb', 'In this room', 'URA paused', 'o')}
+      <div style="margin-top:6px">{crow('bulb', 'Light', 'off', sw(False))}{crow('fan', 'Fan', 'off', fan_ctl)}{crow('blinds', 'Blinds', '2/4 open', blinds_ctl, True)}
+        {crow('auto', 'Automation', 'paused', sw(False))}</div>
+      <div class="xs dim" style="margin-top:auto">Tap a row for brightness, speed or position</div>""", '', 'In this room')
+    music = tile(f"""{hd('music', 'Music', 'Guest Room · idle')}
+      <div style="margin-top:10px;height:92px;border-radius:14px;background:radial-gradient(90px 90px at 30% 40%,rgba(231,163,90,.45),transparent 70%),radial-gradient(110px 110px at 80% 70%,rgba(79,179,184,.45),transparent 70%),#22303a;display:flex;align-items:center;justify-content:center">
+        <button class="rb" style="border-radius:50%;width:52px;height:52px;background:#fff;color:#121415">▶</button></div>
+      <div class="sm" style="margin-top:8px"><b>Nothing playing</b></div>
+      <div class="row" style="margin-top:6px"><span class="sm dim">Volume 24%</span><span style="flex:1;margin-left:10px;height:6px;border-radius:3px;background:#2b2f33;position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:24%;border-radius:3px;background:#5fc4cf"></span></span></div>
+      <div class="xs teal" style="margin-top:auto">Music follows people into this room.</div>""", '', 'Music')
     body = f"""<div style="display:grid;grid-template-columns:380px 1fr 1fr 300px;grid-template-rows:1fr 1fr;gap:12px;height:100%">
-      {hero}{sensors.replace('style=""', 'style="grid-column:2;grid-row:1"')}{mem.replace('style=""', 'style="grid-column:3;grid-row:1"')}{about.replace('style=""', 'style="grid-column:2/4;grid-row:2"')}{clim.replace('grid-row:1/3', 'grid-column:4;grid-row:1/3')}</div>"""
+      {hero}{sensors.replace('style=""', 'style="grid-column:2;grid-row:1"')}{mem.replace('style=""', 'style="grid-column:3;grid-row:1"')}{here.replace('style=""', 'style="grid-column:2;grid-row:2"')}{music.replace('style=""', 'style="grid-column:3;grid-row:2"')}{clim.replace('grid-row:1/3', 'grid-column:4;grid-row:1/3')}</div>"""
     orig_page('RoomF.dc.html', 'Final · Room page (4:40 PM)', 'RoomsF.dc.html', body)
 
 if __name__ == '__main__':

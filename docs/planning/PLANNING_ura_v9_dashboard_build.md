@@ -279,6 +279,7 @@ thermostat), `v9_behaviour`, `v9_list_row`, `v9_microviz_tou` (static SVG from `
        - Otherwise `v9_temp_band` / `v9_hum_band`.
        - Plus the fan thresholds.
      - About: room type chips (`room_type`, `room_is_guest_room`, wet/infra from the type), egress state, HVAC zone, `adjacent_rooms` ("none set" if empty), and URA switches.
+     - **Superset rule (operator 12-05): the room page shows everything the room's grid card shows, and more.** Chips: offline count, egress, type, HVAC zone, adjacency. In this room: lights, fan, blinds, URA automation, with holds and manual on the Sensors tile. Music player for `room_media_player`: state, art, title and artist when playing, play/pause, volume, the "follows people" line. A generator test asserts the room page entity set ⊇ the grid card entity set.
      - Room memory, compact: `occupancy_7_days`, `time_occupied_today`, `next_occupancy_time`, `comfort_score`, `last_automation_trigger`, and the sleep hours from config.
 4. **Climate:**
    - 3 zones (P1).
