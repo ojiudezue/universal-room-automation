@@ -1675,6 +1675,14 @@ DTG_RECONCILE_TIMEOUT_S: Final[float] = 20.0
 DTG_STOP_DISARM_TIMEOUT_S: Final[float] = 5.0
 # energy_state key: the local day URA last armed the DTG switch (B-LOW-1).
 DTG_ARMED_DAY_STATE_KEY: Final = "dtg_armed_by_ura_day"
+# Rung 1 — Summer Peak Export zero-fire trip-wire: consecutive summer days
+# with peak hours seen (feature ON) on which the DTG reconciler never armed
+# before one medium NM. 7 = a full week of every weekday+weekend peak, long
+# enough that one inclement / wear-gate spell does not page; change by review.
+EXPORT_ZERO_FIRE_DAYS: Final[int] = 7
+# energy_state key: the zero-fire streak (JSON: streak, last closed day,
+# reason counts, notified) — written at most once per day (day close).
+EXPORT_ZERO_FIRE_STATE_KEY: Final = "export_zero_fire_streak"
 # Rung 1, B0-dependent (REV 5): stop-latency overshoot allowance added to the
 # daily stop (SOC points the battery overshoots between reaching the limit and
 # export ending; ~1 % at 11.5 kW x 2 min). 0 until B0 measures the latency.

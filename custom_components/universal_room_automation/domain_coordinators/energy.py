@@ -12871,6 +12871,130 @@ class EnergyCoordinator(BaseCoordinator):
         battery._dtg_configured = dtg.configured  # noqa: SLF001
         battery._dtg_leg_healthy = dtg.healthy(now.date())  # noqa: SLF001
         self._export_load_shed_tripwire(now, capture)
+        await self._export_zero_fire_tripwire(now, capture, in_peak)
+
+    # Skip reason -> what the operator should check (zero-fire NM text).
+    _EXPORT_ZERO_FIRE_HINTS = {
+        "dtg_not_configured": "the Enphase discharge-to-grid entities in the energy options",
+        "dtg_leg_unhealthy": "the Enphase DTG switch / limit entities (writes not landing)",
+        "wear_gate": "the export wear gate (battery cycle budget)",
+        "inclement": "the inclement-weather hold (storm watch keeps the battery full)",
+        "soc_untrusted": "the battery SOC source (Envoy) health",
+        "no_summer_peak_today": "the TOU rate plan's summer peak hours",
+        "stopping": "the energy coordinator lifecycle",
+    }
+
+    async def _export_zero_fire_tripwire(self, now, capture, in_peak) -> None:
+        """Summer Peak Export zero-fire trip-wire (fire-check rule).
+
+        Inert unless Summer Peak Export is ON and the TOU season is summer
+        (no NM, no KV read/write otherwise). A local day enters the streak
+        only if at least one decision tick fell inside summer peak (HA-down
+        days neither count nor reset). The day is closed at the first tick
+        after its peak (or on a later day): armed (``dtg.armed_day`` == day)
+        resets the streak to 0 and re-arms the NM; not armed adds 1. At
+        EXPORT_ZERO_FIRE_DAYS one medium NM names the most frequent skip
+        reason; at most once per streak. Persisted once per day close.
+        Never raises."""
+        try:
+            battery = self._battery
+            if not getattr(battery, "_peak_export_enabled", False):
+                return
+            if self._tou.get_season(now) != "summer":
+                return
+            st = self.__dict__.get("_export_zf")
+            if st is None:
+                st = {"streak": 0, "last_closed": None, "reasons": {},
+                      "notified": False, "pending": None,
+                      "pending_reasons": {}}
+                self._export_zf = st
+                await self._restore_export_zero_fire(st)
+            today = now.date()
+            armed_day = getattr(getattr(self, "_dtg", None), "armed_day", None)
+            pend = st["pending"]
+            if pend is not None and (pend < today or not in_peak):
+                await self._close_export_zero_fire_day(st, pend, armed_day == pend)
+            if in_peak and (st["last_closed"] is None or today > st["last_closed"]):
+                if st["pending"] != today:
+                    st["pending"] = today
+                    st["pending_reasons"] = {}
+                # Reasons of an armed day are discarded at close (reset).
+                reason = str(capture[2]) if capture else "none"
+                if reason == "not_planned":
+                    reason = str(getattr(battery, "_tick_export_reason", None)
+                                 or reason)
+                pr = st["pending_reasons"]
+                pr[reason] = pr.get(reason, 0) + 1
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("export zero-fire trip-wire failed", exc_info=True)
+
+    async def _close_export_zero_fire_day(self, st, day, armed) -> None:
+        from .energy_const import EXPORT_ZERO_FIRE_DAYS
+        if armed:
+            st["streak"] = 0
+            st["reasons"] = {}
+            st["notified"] = False
+        else:
+            st["streak"] += 1
+            for r, n in st["pending_reasons"].items():
+                st["reasons"][r] = st["reasons"].get(r, 0) + n
+        st["last_closed"] = day
+        st["pending"] = None
+        st["pending_reasons"] = {}
+        top = (max(st["reasons"].items(), key=lambda kv: kv[1])[0]
+               if st["reasons"] else None)
+        battery = self._battery
+        battery._export_zero_fire_streak = st["streak"]  # noqa: SLF001
+        battery._export_zero_fire_reason = top  # noqa: SLF001
+        if st["streak"] >= int(EXPORT_ZERO_FIRE_DAYS) and not st["notified"]:
+            st["notified"] = True
+            hint = self._EXPORT_ZERO_FIRE_HINTS.get(
+                top, "the Summer Peak Export diagnostics (peak_export_reason, dtg_reason)")
+            self.hass.async_create_task(self._send_nm_alert(
+                title=f"Summer peak export has not run in {st['streak']} days",
+                message=(
+                    f"Summer Peak Export is on, but the battery has not exported "
+                    f"at peak for {st['streak']} summer days. Most frequent skip "
+                    f"reason: {top or 'unknown'}. Check {hint}."
+                ),
+                severity="medium",
+            ))
+        await self._save_export_zero_fire(st)
+
+    async def _save_export_zero_fire(self, st) -> None:
+        db = getattr(getattr(self, "hass", None), "data", {}).get(_DOMAIN, {}).get("database")
+        if db is None:
+            return
+        import json as _json
+        from .energy_const import EXPORT_ZERO_FIRE_STATE_KEY
+        try:
+            await db.save_energy_state(EXPORT_ZERO_FIRE_STATE_KEY, _json.dumps({
+                "streak": st["streak"],
+                "last_closed": st["last_closed"].isoformat() if st["last_closed"] else None,
+                "reasons": st["reasons"], "notified": st["notified"],
+            }))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("export zero-fire save failed", exc_info=True)
+
+    async def _restore_export_zero_fire(self, st) -> None:
+        db = getattr(getattr(self, "hass", None), "data", {}).get(_DOMAIN, {}).get("database")
+        if db is None:
+            return
+        import json as _json
+        from datetime import date as _date
+        from .energy_const import EXPORT_ZERO_FIRE_STATE_KEY
+        try:
+            raw = await db.restore_energy_state(EXPORT_ZERO_FIRE_STATE_KEY)
+            if not raw:
+                return
+            d = _json.loads(raw)
+            st["streak"] = int(d.get("streak") or 0)
+            lc = d.get("last_closed")
+            st["last_closed"] = _date.fromisoformat(lc) if lc else None
+            st["reasons"] = {str(k): int(v) for k, v in (d.get("reasons") or {}).items()}
+            st["notified"] = bool(d.get("notified"))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("export zero-fire restore failed", exc_info=True)
 
     async def _save_dtg_armed_day(self, dtg) -> None:
         """Persist the "armed by URA" day on change only (one write/day)."""
