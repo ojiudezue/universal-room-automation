@@ -125,6 +125,8 @@ ST = {'Living Room': (0, 3, 1, 3, 7, True), 'Kitchen': (0, 4, 1, 0, 0, True), 'G
       'Breakfast Nook': (0, 3, 1, 1, 1, True), 'Dining Room': (0, 2, 0, 0, 3, True), 'Receiving Room': (0, 3, 0, 0, 3, True), 'Study A': (0, 7, 1, 0, 1, True),
       'Study B': (0, 3, 0, 0, 1, True), 'Game Room': (0, 3, 1, 0, 1, True), 'Media Room': (0, 5, 1, 0, 3, None), 'Jaya Bedroom': (0, 1, 1, 2, 2, None),
       'Ziri Bedroom': (0, 1, 1, 0, 0, True), 'Laundry': (0, 5, 1, 0, 1, True), 'Garage Hallway': (0, 2, 0, 0, 1, True), 'Kitchen Pantry': (0, 3, 0, 0, 0, True)}
+MUS = {'Living Room': 'on', 'Kitchen': 'idle', 'Guest Bedroom 1': 'idle', 'Master Bedroom': 'offline', 'Study A': 'idle', 'Study B': 'idle',
+       'Jaya Bedroom': 'idle', 'Ziri Bedroom': 'idle', 'Laundry': 'idle'}
 def status_icons(n):
     lo, lt, ft, co, ct, au = ST[n]
     def ico(icon, on, tip, txt=''):
@@ -133,6 +135,9 @@ def status_icons(n):
     out = ico('bulb', lo > 0, 'lights on', f'{lo}/{lt}') if lt else ''
     out += ico('fan', False, 'fan') if ft else ''
     out += ico('blinds', co > 0, 'blinds open', f'{co}/{ct}' if co else '') if ct else ''
+    m = MUS.get(n)
+    if m:
+        out += ico('music', m == 'playing', f'music {m}') if m != 'offline' else f'<span title="speaker offline" style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:rgba(217,58,58,.18);color:#e5645a">{ic("music", 14)}</span>'
     if au is not None:
         out += (f'<span title="URA automation" style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:{"#1f3033" if au else "rgba(200,116,12,.2)"};color:{TEAL if au else ORANGE}">{ic("auto", 14)}</span>')
     return out
@@ -164,14 +169,14 @@ def roomsF(fname, sheet_open=False):
     body = f"""<div style="display:flex;flex-direction:column;height:100%;gap:10px">
       <div class="row" style="padding:2px 4px 0"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">3 of 47 in use · tap for controls · hold for the room page · 3:20 PM</div></div><div style="display:flex;gap:6px">{filt}</div></div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:9px;flex-grow:1;min-height:0">{cards}</div>
-      <div class="row" style="padding:0 4px"><span class="xs dim">● in use · ○ empty (URA’s call) · status: lights on/total · fan · blinds open · URA automation (orange = paused)</span><a class="btn" href="AllRoomsF.dc.html">All 47 rooms ↓ {ic('arrow', 14)}</a></div>
+      <div class="row" style="padding:0 4px"><span class="xs dim">● in use · ○ empty (URA’s call) · status: lights on/total · fan · blinds open · music (gold playing, red speaker offline) · URA automation (orange = paused)</span><a class="btn" href="AllRoomsF.dc.html">All 47 rooms ↓ {ic('arrow', 14)}</a></div>
     </div>"""
     if sheet_open:
         DIM = '<span style="width:90px;height:8px;border-radius:4px;background:#2b2f33"></span>'
         light = lambda n, b: f'<div class="li" style="margin:0"><span class="row" style="gap:8px;justify-content:flex-start"><span style="color:#5b6166">{ic("bulb", 18)}</span>{n}</span><span class="row" style="gap:10px">{DIM if b else ""}{sw(False)}</span></div>'
         body += '<div style="position:absolute;inset:0;background:rgba(8,9,10,.6);z-index:10"></div>' + sheet('Kitchen quick controls', f"""
         <div class="row"><div><div style="font-size:26px;font-weight:300">Kitchen</div><div class="sm gold">In use · empties in 4:58 without a new signal</div></div><button class="rb" style="width:40px;height:40px">✕</button></div>
-        <div style="display:flex;gap:5px">{chip('wifi_off', 'sensor offline', 'alert')}{chip('bulb', '0 of 3 on')}{chip('auto', 'URA on', 'teal')}</div>
+        <div style="display:flex;gap:5px">{chip('wifi_off', 'sensor offline', 'alert')}{chip('bulb', '0 of 3 on')}{chip('auto', 'URA on', 'teal')}{chip('music', 'speaker idle · follows people')}</div>
         <div class="why" style="font-size:15px">Lights off at 100 lx. Temperature and humidity sensors are offline.</div>
         <div class="cap">Lights</div><div style="display:flex;flex-direction:column;gap:6px">{light('Globes', False)}{light('Overhead', True)}{light('Range', False)}</div>
         <div class="cap">Fan</div><div class="li" style="margin:0"><span>Fan (Pelonis)</span><span class="row" style="gap:6px">{''.join(f'<span class="sq" style="width:34px;height:34px">{k}</span>' for k in range(4))}</span></div>
@@ -349,7 +354,7 @@ def roomF():
         {''.join(f'<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:2px"><span class="xs dim">{a}</span><span style="font-size:17px;font-weight:600" class="{c}">{b}</span></div>' for a, b, c in [('In use this week', '79%', ''), ('Today so far', '14.7 h', ''), ('Usually back', '~8 PM', 'teal'), ('Comfort score', '90', '')])}
       </div><div class="sm dim" style="margin-top:8px">Last trigger: motion · sleep hours 9 PM–7 AM</div>""", '', 'Memory')
     about = tile(f"""{hd('door', 'About this room', 'Bedroom | guest room')}
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">{chip('door', 'Bedroom')}{chip('user', 'Guest room', 'gold')}{chip('window', 'Egress window · shut')}{chip('thermo', 'Back Hall HVAC')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">{chip('door', 'Bedroom')}{chip('user', 'Guest room', 'gold')}{chip('window', 'Egress window · shut')}{chip('thermo', 'Back Hall HVAC')}{chip('music', 'Guest Room speaker · follows people')}</div>
       <div class="li" style="margin-top:10px"><span>Next to</span><span class="sm dim">none set</span></div>
       <div class="cap" style="margin-top:10px">URA here</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">{''.join(f'<div class="li" style="margin:0"><span class="sm">{a}</span>{sw(b)}</div>' for a, b in [('Automation', False), ('Hold occupied', False), ('Hold empty', False), ('Manual', False)])}</div>""", '', 'About')

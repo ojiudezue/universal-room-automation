@@ -120,6 +120,7 @@ Nothing here makes a trust decision.
 | Climate savings | REUSE `ac_ramp_savings_this_cycle`; the longer figure is labelled "30 days" (source is a trailing 30-day sum) | review H5 |
 | How URA knows | REUSE: phones `person_tracking_status`; Bluetooth `bermuda_global_active_proxy_count` / `_total_proxy_count`; cameras `binary_sensor.ura_coordinator_manager_camera_input_dark` `denominator` / `unavailable_count`; headcount `census_confidence` | review H5 |
 | Behaviour stats | REUSE HVAC mode attributes (`fast_entry_runs_today`, `quick_returns_today`, `pre_cool_likelihood`, `vacancy_sweeps_today`), `ac_nudges_today`, `ac_hard_resets_today`, `governed_thermostat_borrows`, `ac_kwh_avoided_this_cycle`, `hvac_compliance`, `hvac_anomaly`. A stat D0 cannot resolve is cut, not invented | review H5 |
+| Room music | REUSE each room entry's `room_media_player` (`const.py:106`, set on 12 rooms) and `music_following_enabled`; player state from that entity | operator 12-05 |
 | Car sheet | REUSE the CX-90 integration entities (tyres, warnings, oil life, next maintenance date, refresh and flash buttons, climate). X5: placeholder text only | review H5 |
 | Panel CPU | REUSE `sensor.<panel>_cpu_usage`, `light.<panel>_screen`, `select.<panel>_dashboard_view` | gate 12-05 |
 
@@ -263,7 +264,7 @@ thermostat), `v9_behaviour`, `v9_list_row`, `v9_microviz_tou` (static SVG from `
    - 16 cards:
      - occupancy as URA's call only: a filled or empty glyph plus "In use" / "Empty · back ~T" (operator: no sensor detail on the grid);
      - alert chips: offline count, paused/manual/held, lock offline;
-     - status chips (always shown, lit when active): lights on/total, fan, blinds open/total, URA automation (teal on, orange paused);
+     - status chips (always shown, lit when active): lights on/total, fan, blinds open/total, music (the room's `room_media_player` from its URA config, CONF_ROOM_MEDIA_PLAYER `const.py:106`; gold playing, red speaker unavailable), URA automation (teal on, orange paused);
      - egress chip only when its sensor reports on/off;
      - a temperature · humidity pill, as in v8 (operator 12-05: no range bars on the Rooms page).
    - Filters; "Needs attention" counts rooms with an offline count > 0, a pause/manual/hold, or a lock offline.
