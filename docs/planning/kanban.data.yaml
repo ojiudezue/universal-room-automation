@@ -1,5 +1,5 @@
 meta:
-  last_reconciled: '2026-12-04'
+  last_reconciled: '2026-12-05'
   history_file: docs/planning/kanban.history.yaml
   # BOARD-AUTONOMY-PROGRESS-1: append one entry each time a card is concluded
   # autonomously (built / parked / waiting_operator / shipped / done). The
@@ -22846,7 +22846,7 @@ cards:
   title: "R3b: summer peak battery-to-grid export via Enphase Discharge-To-Grid schedule (child of the strategy revision; gated on supervised B0 test)"
   thread: "energy"
   status: shipped_organic
-  shipped_version: v5.108.46
+  shipped_version: v5.108.49
   tier: 3
   created: "2026-12-01 06:10"
   updated: "2026-12-01 18:00"
