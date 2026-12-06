@@ -489,7 +489,7 @@ R.push([V(E.safety)==='normal'?'green':'red','Safety',`${A(E.safety,'sensors_mon
 R.push(['green','Database + memory',`write queue ${A(E.mem,'db_queue_current')??'—'} (peak ${A(E.mem,'db_queue_peak')??'—'}) · ${A(E.mem,'db_writes_total')??'—'} writes`]);
 const bad=R.filter(r=>r[0]!=='green').length;
 return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300">House health</div><div class="s" style="font-size:14px">${bad} to look at · ${R.length-bad} fine</div></div><span class="xs gold">Oji’s account only · not on wall panels</span></div>
-<div style="margin-top:8px">${R.map(r=>`<div class="row" style="padding:10px 14px;border-radius:12px;background:#16181a;margin-top:6px;gap:12px"><span style="width:10px;height:10px;border-radius:50%;background:${col[r[0]]};flex-shrink:0"></span><span class="sm" style="font-weight:600;width:170px;flex-shrink:0">${r[1]}</span><span class="xs dim" style="flex:1">${r[2]}</span></div>`).join('')}</div>`;
+<div style="margin-top:8px">${R.map(r=>`<div class="row pw" style="padding:10px 14px;border-radius:12px;background:#16181a;margin-top:6px;gap:12px;justify-content:flex-start"><span style="width:10px;height:10px;border-radius:50%;background:${col[r[0]]};flex-shrink:0"></span><span class="sm" style="font-weight:600;width:170px;flex-shrink:0">${r[1]}</span><span class="xs dim" style="flex:1 1 220px;min-width:0">${r[2]}</span></div>`).join('')}</div>`;
 """
 
 
