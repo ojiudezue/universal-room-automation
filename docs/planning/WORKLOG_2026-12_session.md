@@ -10,3 +10,4 @@
 - 2026-12-05 02:39 **v5.108.50** — v5.108.50: Summer Peak Export zero-fire trip-wire (cards: EC-SUMMER-PEAK-EXPORT-ARBITRAGE-1)
 - 2026-12-05 17:30 **v5.108.51** — v5.108.51 — ura-v9 display additions (URA-V9-DASHBOARD-1 D1) (cards: URA-V9-DASHBOARD-1)
 - 2026-12-05 18:45 **v5.108.52** — v5.108.52 — Crossing list restore timezone fix (Tier 1) (cards: EGRESS-CROSSING-RESTORE-TZ-1)
+- 2026-12-06 09:49 **v5.108.53** — v5.108.53 — Create room window/temperature/humidity entities only when their input is set (Tier 1) (cards: URA-UNAVAILABLE-ENTITY-HYGIENE-1)
