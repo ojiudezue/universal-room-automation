@@ -239,6 +239,51 @@ def grid2(cards, cols="2fr 1fr", h="auto"):
             "layout": {"grid-template-columns": cols, "grid-gap": "12px", "margin": "0", "grid-auto-rows": h}, "cards": cards}
 
 
+EN_CHART = r"""
+// Recorder statistics for today (5-minute means), fetched once per page every 5 min and shared by both charts.
+const ST=window.__v9st=window.__v9st||{els:new Set(),data:{},at:0,busy:false,day:''};
+try{if(this&&this.setConfig)ST.els.add(this)}catch(e){}
+const d0=new Date();d0.setHours(0,0,0,0);const dk=d0.toDateString();
+if(hass&&hass.connection&&!ST.busy&&(ST.day!==dk||Date.now()-ST.at>300000)){ST.busy=true;
+ hass.connection.sendMessagePromise({type:'recorder/statistics_during_period',start_time:d0.toISOString(),period:'5minute',statistic_ids:E.all,types:['mean']})
+ .then(r=>{ST.data=r||{};ST.at=Date.now();ST.day=dk;ST.busy=false;ST.els.forEach(el=>{if(el.isConnected){try{el.setConfig(el._config)}catch(e){}}else ST.els.delete(el)})})
+ .catch(()=>{ST.busy=false;ST.at=Date.now()-240000});}
+const hrs=ms=>(ms-d0.getTime())/3600e3;
+const ser=(id,k=1)=>{const b={};(ST.data[id]||[]).forEach(p=>{if(p.mean==null)return;const h=hrs(p.start);const s=Math.floor(h*2)/2;(b[s]=b[s]||[]).push(p.mean*k)});return Object.keys(b).map(Number).sort((a,c)=>a-c).map(h=>[h+0.25,b[h].reduce((a,c)=>a+c,0)/b[h].length])};
+const W=E.w,H=170,PL=46,PR=8,PT=8,PB=20;const X=t=>PL+(W-PL-PR)*Math.max(0,Math.min(24,t))/24;
+let MAX=1;const Y=v=>PT+(H-PT-PB)*(1-Math.max(0,v)/MAX);
+const line=(pts,col,dash='',wd=2,op=1)=>pts.length?`<path d="${pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${wd}" stroke-dasharray="${dash}" stroke-linejoin="round" opacity="${op}"/>`:'';
+const area=(pts,col,op)=>pts.length?`<path d="M${X(pts[0][0]).toFixed(1)} ${Y(0)} ${pts.map(p=>'L'+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ')} L${X(pts[pts.length-1][0]).toFixed(1)} ${Y(0)} Z" fill="${col}" opacity="${op}"/>`:'';
+const step=(pts,col,dash)=>{if(!pts.length)return '';let d='M'+X(pts[0][0]-0.25).toFixed(1)+' '+Y(pts[0][1]).toFixed(1);pts.forEach(p=>{d+=' H'+X(p[0]-0.25).toFixed(1)+' V'+Y(p[1]).toFixed(1)+' H'+X(p[0]+0.25).toFixed(1)});return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="${dash}"/>`};
+const sch=A(E.tou,'schedule_today')||[];const hm=s=>{const [h,m]=String(s).split(':').map(Number);return h+(m||0)/60};
+const bands=()=>sch.filter(r=>r.period&&r.period!=='off_peak').map(r=>{const a=hm(r.start),b=hm(r.end)||24;return `<rect x="${X(a)}" y="${PT}" width="${X(b>a?b:24)-X(a)}" height="${H-PT-PB}" fill="${r.period==='peak'?'rgba(216,140,60,.16)':'rgba(216,140,60,.08)'}"/>`}).join('');
+const nowH=hrs(Date.now());
+const axis=(ticks,fmt)=>[0,6,12,18,24].map(i=>`<text x="${X(i)}" y="${H-5}" fill="#8a9299" font-size="11" text-anchor="${i===0?'start':i===24?'end':'middle'}">${String(i).padStart(2,'0')}</text>`).join('')+ticks.map(v=>`<line x1="${PL}" x2="${W-PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.06)"/><text x="${PL-4}" y="${Y(v)+4}" fill="#6b737a" font-size="10" text-anchor="end">${fmt(v)}</text>`).join('')+`<line x1="${X(nowH)}" x2="${X(nowH)}" y1="${PT}" y2="${H-PB}" stroke="#eceff1" stroke-dasharray="2 3" opacity=".35"/>`;
+const leg=(items)=>`<div class="pw" style="display:flex;gap:12px;flex-wrap:wrap">${items.map(([c,t,d])=>`<span class="xs dim" style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:0;border-top:2px ${d?'dashed':'solid'} ${c}"></span>${t}</span>`).join('')}</div>`;
+let body='',capn='',lg='';
+if(E.kind==='solar'){
+ const sol=ser(E.sol),house=ser(E.house,0.001);const fc=(A(E.fc,'detailedForecast')||[]).map(p=>[hrs(new Date(p.period_start).getTime())+0.25,p.pv_estimate]);
+ MAX=Math.max(2.5,...sol.map(p=>p[1]),...house.map(p=>p[1]),...fc.map(p=>p[1]))*1.08;MAX=Math.ceil(MAX/2.5)*2.5;
+ const tk=[MAX/3,2*MAX/3].map(v=>Math.round(v*2)/2);
+ body=bands()+axis(tk,v=>v+' kW')+area(sol,'#e3b45f',.22)+line(sol,'#e3b45f','',2.2)+line(fc,'#c9a25a','5 4',1.6,.9)+line(house,'#eceff1','',1.6,.8);
+ const sofar=sol.reduce((a,p)=>a+p[1]*0.5,0),fsofar=fc.filter(p=>p[0]<=nowH).reduce((a,p)=>a+p[1]*0.5,0);
+ const tot=N(A(E.cls,'forecast_today_kwh')),tm=N(V(E.tmr));
+ capn=sol.length&&fsofar>0.5?`${sofar>=fsofar?'Ahead of':'Behind'} the forecast: ${sofar.toFixed(1)} kWh so far vs ${fsofar.toFixed(1)} expected${tot!=null?`; ${tot} kWh today (${V(E.cls)})`:''}${tm!=null?`, ${tm} kWh tomorrow`:''}.`:'Solar has not started yet today.';
+ lg=leg([['#e3b45f','Solar'],['#c9a25a','Forecast',1],['#eceff1','House']]);
+}else{
+ const soc=ser(E.soc),res=ser(E.res);MAX=100;
+ body=bands()+axis([25,50,75],v=>v+'%')+area(soc,'#5fc4cf',.16)+line(soc,'#5fc4cf','',2.2)+step(res,'#7cc68d','4 3');
+ if(soc.length){const lo=soc.reduce((a,p)=>p[1]<a[1]?p:a),hi=soc.reduce((a,p)=>p[1]>a[1]?p:a);const t=h=>{const d=new Date(d0.getTime()+h*3600e3);return T12(d)};
+  capn=`Low ${Math.round(lo[1])}% at ${t(lo[0]-0.25)}, high ${Math.round(hi[1])}%; reserve ${Math.round(res.length?res[res.length-1][1]:0)}% now.`;}
+ lg=leg([['#5fc4cf','Battery'],['#7cc68d','Reserve',1]]);
+}
+const loading=!Object.keys(ST.data).length;
+return CSS+`<div class="row" style="align-items:flex-start">${hd(E.kind==='solar'?'sun':'bolt',E.title,E.sub)}${lg}</div>
+<div style="margin-top:8px">${loading?'<div class="sm dim" style="padding:40px 0">Loading today’s statistics…</div>':`<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;font-family:'Open Sans',sans-serif">${body}</svg>`}</div>
+<div class="grow"></div><div class="why" style="margin-top:6px">${capn}</div>`;
+"""
+
+
 def energy(R):
     owner = R.owner_id()
     U = R.ura_entity
@@ -254,8 +299,16 @@ def energy(R):
                 css=[{"height": "200px"}])
     gcard = lambda title, ents: {"type": "statistics-graph", "title": title, "entities": ents, "days_to_show": 1, "period": "5minute", "chart_type": "line",
                                  "stat_types": ["mean"], "card_mod": {"style": "ha-card { background: linear-gradient(165deg,#272a2d 0%,#1d1f21 100%) !important; border-radius: 18px !important; border: 1px solid rgba(255,255,255,.04) !important; box-shadow:none !important; height: 100%; } .card-header { font-family: 'Open Sans'; font-size: 16.5px; font-weight: 600; color: #eceff1; }"}}
-    g1 = gcard("Solar vs house · today", [{"entity": R.ext("sensor.envoy_482543015950_production_ct_power"), "name": "Solar"}, {"entity": R.ext("sensor.span_panel_current_power"), "name": "House draw"}])
-    g2 = gcard("Battery + reserve · today", [{"entity": R.ext("sensor.envoy_482543015950_battery"), "name": "Battery"}, {"entity": R.ext("sensor.envoy_482543015950_reserve_battery_level"), "name": "Reserve"}])
+    ids = dict(sol=R.ext("sensor.envoy_482543015950_production_ct_power"), house=R.ext("sensor.span_panel_current_power"),
+               soc=R.ext("sensor.envoy_482543015950_battery"), res=R.ext("sensor.envoy_482543015950_reserve_battery_level"))
+    allids = [v for v in ids.values() if v]
+    # V9-ENERGY-GRAPHS-SVG-1 option A: static SVG from recorder statistics + Solcast forecast + TOU bands (no chart library)
+    g1 = tile("auto", EN_CHART, E=dict(kind="solar", title="Solar vs house · today", sub="kW | 30-min", w=600, all=allids, tou=tou, sol=ids["sol"], house=ids["house"],
+                                      fc=R.ext("sensor.solcast_pv_forecast_forecast_today", required=False), tmr=R.ext("sensor.solcast_pv_forecast_forecast_tomorrow", required=False),
+                                      cls=U("sensor.ura_energy_coordinator_solar_day_class", required=False)),
+              timer=60, css=[{"height": "320px"}], tap={"action": "more-info", "entity": ids["sol"]})
+    g2 = tile("auto", EN_CHART, E=dict(kind="batt", title="Battery today", sub="% | reserve floor", w=380, all=allids, tou=tou, soc=ids["soc"], res=ids["res"]),
+              timer=60, css=[{"height": "320px"}], tap={"action": "more-info", "entity": ids["soc"]})
     strat = tile("auto", EN_STRAT, E=dict(bs=bs, arb=U("sensor.ura_energy_coordinator_arbitrage_savings_today"), arbc=U("sensor.ura_energy_coordinator_arbitrage_savings_this_cycle"),
                                           eff=U("sensor.ura_energy_coordinator_battery_efficiency_measured")), css=[{"height": "300px"}])
     storm = tile("auto", EN_STORM, E=dict(inc=U("sensor.ura_energy_coordinator_inclement_state")), css=[{"height": "300px"}])
@@ -297,7 +350,7 @@ def energy(R):
                     extra={"g": (stack(rows, 8, 5), at("74px"))}, css=[{"height": "260px"}, {"cursor": "default"}])
     for c in (post, flow):
         c.pop("view_layout")
-    cards = [post, flow, section("Graphs", "Today · 5-minute statistics"), grid2([g1, g2], "2fr 1fr"),
+    cards = [post, flow, section("Graphs", "Today, 30-minute buckets from the recorder · shaded = mid-peak and peak"), grid2([g1, g2], "2fr 1fr"),
              section("Battery strategy", "What the battery is doing and why"), grid2([strat, storm]),
              section("EV charging + rates"), grid2([ev, rates]),
              section("Grid + microgrid", "Hardware health, top to bottom"), grid2([infra, saved]),
