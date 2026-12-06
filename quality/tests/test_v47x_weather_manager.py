@@ -1390,3 +1390,92 @@ class TestRenamedTestClass:
             "TestNoLiteralWeatherStateReads docstring must mention 'line-grep' "
             "to make clear this is NOT an AST walk."
         )
+
+
+
+# ---------------------------------------------------------------------------
+# URA-WEATHER-PROVIDERS-ALL-STALE-1 (2026-12-06): staleness = time since the
+# provider last REPORTED, not since its condition string changed.
+# ---------------------------------------------------------------------------
+
+
+def _reported_state(eid, condition, changed_h, updated_h=None, reported_h=None):
+    """Spec-less State stand-in: only the timestamps given exist (no MagicMock
+    auto-attributes), so the "older HA without last_reported" case is real."""
+    from datetime import timedelta
+    from types import SimpleNamespace
+    now = _utcnow()
+    ns = SimpleNamespace(
+        entity_id=eid,
+        state=condition,
+        attributes={"apparent_temperature": 85.0},
+        last_changed=now - timedelta(hours=changed_h),
+    )
+    if updated_h is not None:
+        ns.last_updated = now - timedelta(hours=updated_h)
+    if reported_h is not None:
+        ns.last_reported = now - timedelta(hours=reported_h)
+    return ns
+
+
+def _stale_mgr(states):
+    return WeatherProviderManager(_make_hass(states), {
+        CONF_ENERGY_WEATHER_ENTITY: next(iter(states)),
+        CONF_WEATHER_STALENESS_MAX_HOURS: 6,
+    })
+
+
+class TestStalenessFromLastReported:
+
+    def test_condition_unchanged_10h_but_reported_recently_is_healthy(self):
+        st = _reported_state("weather.a", "sunny", changed_h=10,
+                             updated_h=10 / 60, reported_h=10 / 60)
+        assert _stale_mgr({"weather.a": st})._check_provider_health(
+            "weather.a") == WeatherProviderHealth.HEALTHY
+
+    def test_last_reported_7h_ago_with_6h_limit_is_stale(self):
+        st = _reported_state("weather.a", "sunny", changed_h=10,
+                             updated_h=7, reported_h=7)
+        assert _stale_mgr({"weather.a": st})._check_provider_health(
+            "weather.a") == WeatherProviderHealth.STALE
+
+    def test_last_reported_drives_when_newer_than_last_updated(self):
+        st = _reported_state("weather.a", "sunny", changed_h=10,
+                             updated_h=7, reported_h=5 / 60)
+        assert _stale_mgr({"weather.a": st})._check_provider_health(
+            "weather.a") == WeatherProviderHealth.HEALTHY
+
+    def test_missing_last_reported_falls_back_to_last_updated(self):
+        fresh = _reported_state("weather.a", "sunny", changed_h=10, updated_h=0.5)
+        assert not hasattr(fresh, "last_reported")
+        assert _stale_mgr({"weather.a": fresh})._check_provider_health(
+            "weather.a") == WeatherProviderHealth.HEALTHY
+        old = _reported_state("weather.a", "sunny", changed_h=10, updated_h=7)
+        assert _stale_mgr({"weather.a": old})._check_provider_health(
+            "weather.a") == WeatherProviderHealth.STALE
+
+    def test_storm_condition_counts_steady_storm_provider(self):
+        st = _reported_state("weather.a", "lightning-rainy", changed_h=10,
+                             updated_h=10 / 60, reported_h=10 / 60)
+        res = _stale_mgr({"weather.a": st}).current_storm_condition("majority")
+        assert res.healthy_provider_count == 1
+        assert res.stormy_provider_count == 1
+        assert res.is_stormy is True
+
+    @pytest.mark.asyncio
+    async def test_daily_refresh_fetches_steady_condition_provider(self):
+        st = _reported_state("weather.a", "sunny", changed_h=10,
+                             updated_h=10 / 60, reported_h=10 / 60)
+        mgr = _stale_mgr({"weather.a": st})
+        fetched = []
+
+        async def fake_fetch(eid):
+            fetched.append(eid)
+            return {"temperature": 71.0, "templow": 50.0, "apparent_temperature": 73.0}
+
+        mgr._fetch_provider_forecast = fake_fetch
+        await mgr._refresh_all_providers()
+        assert fetched == ["weather.a"]
+        assert mgr._cached_forecast is not None
+        assert mgr.current_apparent_forecast_high() == 73.0
+        assert mgr.active_provider == "weather.a"
