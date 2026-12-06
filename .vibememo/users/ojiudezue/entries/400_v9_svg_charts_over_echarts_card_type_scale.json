@@ -1,0 +1,35 @@
+{
+  "format_version": "2.1",
+  "entry_id": "400",
+  "author": "ojiudezue",
+  "session_id": "claude_20261206_v9_audit_charts",
+  "timestamp": "2026-12-06T23:40:00Z",
+  "type": "decision",
+  "weight": "significant",
+  "category": "ux",
+  "title": "ura-v9: hand-drawn SVG charts over a chart-library card; type scale bumped where it fits; no raw thermostat writes",
+  "summary": "Energy charts are static SVG in the existing tile (option A); the ECharts Raw Card (B) was installed and evaluated but not adopted. Text scale raised for detail lines only. Room pages kept plan P1.",
+  "why": "A draws today's recorder stats, the Solcast forecast and TOU peak bands with no library, so wall panels pay nothing extra. B ships its own 1.56 MB ECharts as a global Lovelace resource (every panel loads it even unused), cannot map attribute arrays (forecast, bands) without new template sensors, and mixes units on one axis. The operator's peeve was small text: +12% for <=14 px with a 14 px floor kept dense tiles fitting, where a flat +12% broke Home and Climate. Thermostat mode buttons were built then reverted because plan P1 / HVAC-ZONE-PRESET-CONTROL-1 forbids raw thermostat writes from v9 (URA's guard reclaims them).",
+  "alternatives_considered": [
+    "B: ECharts Raw Card (installed, lab /ura-v9/energy-lab)",
+    "C: native statistics-graph (no bands/forecast)",
+    "Variant: drive HA's bundled <ha-chart-base> (zero download; first attempt did not render)",
+    "Flat +12% font bump (overflowed dense tiles)"
+  ],
+  "implications": "Future charts should reuse the A pattern (shared 5-min statistics fetch, setConfig redraw) or the ha-chart-base variant if it can be made to render; any card registered as a Lovelace resource costs every panel. Pending operator pick: uninstall B (recommended) or keep for phone.",
+  "confidence": "medium",
+  "revisit_trigger": "ha-chart-base renders from a tile, or panel CPU harness shows A is not cheaper than B.",
+  "refs": {
+    "cards": [
+      "V9-ENERGY-GRAPHS-SVG-1",
+      "URA-V9-DASHBOARD-1"
+    ],
+    "commits": [
+      "666b8b93c",
+      "a1053ff89",
+      "749a09fc4",
+      "588841103",
+      "ecc53ee39"
+    ]
+  }
+}

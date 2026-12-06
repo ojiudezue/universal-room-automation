@@ -67,6 +67,9 @@ Two perimeter features were checked by following their producers to the action r
 
 The same morning's restart validated v5.108.30-32 and found the de-duplicator's sibling doing the same thing at boot. NM boot-settle keeps one page per coordinator and hazard type for the first minute, and every stuck-sensor kind shares one hazard type, so the first real "quarantined" chatter page was swallowed by a duty-cycle page sent nine seconds earlier, and the stuck latch was set anyway, silencing chatter for the day. The lesson is the same one twice: a quieting key must match what counts as a duplicate, and a dropped send must not count as sent. → [329](entries/329_boot_settle_swallows_distinct_stuck_kinds.json)
 
+## 2026-12-06: freshness from the right clock, charts without a library
+A steady "sunny" made URA call all three weather providers dead: staleness was read from last_changed, which only moves when the condition text changes. That also would have hidden a steady storm from the inclement check, so v5.108.54 reads the last report instead → [399](entries/399_v5_108_54_fix_weather_provider_staleness_from_la.json). On ura-v9, the energy charts are hand-drawn SVG from recorder stats, Solcast and the TOU schedule; the ECharts Raw Card was installed and measured but ships its own 1.56 MB ECharts to every panel and cannot read attribute arrays, so it stays a lab page pending the operator's pick → [400](entries/400_v9_svg_charts_over_echarts_card_type_scale.json).
+
 ## Open questions
 
 - OC agent: which fix types earn R1 first, and what promotion evidence lifts one to R2?
