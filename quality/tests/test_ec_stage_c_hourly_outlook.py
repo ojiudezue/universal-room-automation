@@ -113,7 +113,9 @@ def _mgr(wm_mod, clock, *, owm_rows, om_rows, owm_state="snowy", om_unit="°F",
         st = MockState(eid, owm_state if eid == OWM else "cloudy",
                        {"apparent_temperature": 20, "temperature_unit": unit,
                         "precipitation_unit": p_unit})
-        st.last_changed = st.last_updated = T0 - lc_age
+        # lc_age = "provider has not reported for lc_age" (staleness reads
+        # last_reported/last_updated since URA-WEATHER-PROVIDERS-ALL-STALE-1).
+        st.last_changed = st.last_updated = st.last_reported = T0 - lc_age
         hass._states[eid] = st
     calls = []
 

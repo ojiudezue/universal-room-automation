@@ -5,6 +5,8 @@ Visual target: the FINAL boards (docs/dashboard-prototypes/ura-v9/genF.py).
 """
 from __future__ import annotations
 
+import re
+
 import json
 
 import js  # noqa: E402  (shared JS/CSS prelude)
@@ -90,9 +92,13 @@ def tile(area, body_js, tap=None, hold=None, entity=None, css=None, timer=None, 
     return c
 
 
-def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", radius="999px", icon=None, pad="0 14px"):
-    TEMPLATES.setdefault("v9_btn", {"custom_fields": {"b": "[[[ " + js.ICONS + " return variables.icon ? ic(variables.icon,22) : variables.label; ]]]"}})
-    return {"type": "custom:button-card", "template": "v9_btn", "variables": {"icon": icon or "", "label": label},
+V9_BTN_TMPL = {"custom_fields": {"b": "[[[ " + js.ICONS + " return variables.icon ? ic(variables.icon,22) : (variables.glyph ? `<span style=\"display:flex;align-items:center;gap:8px\">${ic(variables.glyph,17)}${variables.label}</span>` : variables.label); ]]]"}}
+
+
+def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", radius="999px", icon=None, pad="0 14px", glyph=None, wrap=False):
+    """icon = icon-only button; glyph = leading icon + label."""
+    TEMPLATES.setdefault("v9_btn", V9_BTN_TMPL)
+    return {"type": "custom:button-card", "template": "v9_btn", "variables": {"icon": icon or "", "label": label, **({"glyph": glyph} if glyph else {})},
             "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
             "tap_action": tap, "hold_action": hold or {"action": "none"},
             "styles": {"card": [{"height": h}, {"width": w}, {"min-width": h if icon else "0"}, {"border-radius": radius}, {"padding": pad if not icon else "0"},
@@ -101,15 +107,15 @@ def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", rad
                                 {"color": "[[[ return (" + pressed_js + ") ? '#121415' : '#eceff1' ]]]"},
                                 {"font-family": "'Open Sans',sans-serif"}, {"font-weight": "600"}, {"font-size": "13px"}],
                        "grid": [{"grid-template-areas": '"b"'}],
-                       "custom_fields": {"b": [{"display": "flex"}, {"align-items": "center"}, {"justify-content": "center"}]}},
-            "custom_fields": {}}
+                       "custom_fields": {"b": [{"display": "flex"}, {"align-items": "center"}, {"justify-content": "center"}] + ([{"white-space": "normal"}, {"line-height": "1.15"}, {"text-align": "center"}] if wrap else [])}},
+            "custom_fields": {}, **({"extra_styles": ":host{max-width:none !important;width:100%}"} if w == "100%" else ({"extra_styles": f":host{{max-width:none !important;width:{w};flex-shrink:0}}"} if w.endswith("px") else {}))}
 
 
 def rail(active, owner):
     cards = []
     for path, icon, label in NAV:
         on = path == active
-        TEMPLATES.setdefault("v9_btn", {"custom_fields": {"b": "[[[ " + js.ICONS + " return variables.icon ? ic(variables.icon,22) : variables.label; ]]]"}})
+        TEMPLATES.setdefault("v9_btn", V9_BTN_TMPL)
         b = {
             "type": "custom:button-card", "template": "v9_btn", "variables": {"icon": icon, "label": ""}, "show_name": False, "show_state": False, "show_label": False, "show_icon": False,
             "tap_action": {"action": "navigate", "navigation_path": f"/ura-v9/{path}"},
@@ -130,12 +136,29 @@ def rail(active, owner):
     ex["styles"]["card"] = [x for x in ex["styles"]["card"] if "background" not in x] + [{"background": "transparent"}]
     ex["styles"]["custom_fields"]["b"] = [x for x in ex["styles"]["custom_fields"]["b"] if "color" not in x] + [{"color": "#7c858c"}]
     cards.append(ex)
-    wall = {"type": "vertical-stack", "cards": cards, "view_layout": {"grid-area": "rail", "show": {"mediaquery": WALL}},
-            "card_mod": {"style": "#root { gap: 10px !important; padding-top: 6px; }"}}
+    # layout-card root carries the CSS: sticky keeps the rail on screen on long (scrolling) views
+    wall = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "cards": cards,
+            "layout": {"grid-template-columns": "1fr", "grid-gap": "10px", "align-content": "start", "margin": "0", "padding-top": "6px",
+                       "position": "sticky", "top": "16px", "z-index": "5"},
+            "view_layout": {"grid-area": "rail", "show": {"mediaquery": WALL}}, "v9_keep_cols": True}
     pcards = json.loads(json.dumps(cards))
     for b in pcards:
         bb = b.get("card", b)
         bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "width" not in x and "height" not in x] + [{"width": "100%"}, {"min-width": "0"}, {"height": "38px"}]
+    # Phone/tablet: a fixed bottom tab bar, so navigation stays reachable on long scrolling views.
+    n = len(pcards)
+    for i, b in enumerate(pcards):
+        bb = b.get("card", b)
+        bb.pop("extra_styles", None)
+        bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "border-radius" not in x and "height" not in x and not ("background" in x and x["background"] == "transparent")] + [{"border-radius": "0"}, {"height": "58px"}] + ([] if any(x.get("background") == TEAL for x in bb["styles"]["card"]) else [{"background": "rgba(18,20,21,.97)"}])
+        bb["extra_styles"] = (f":host{{position:fixed !important;bottom:0 !important;left:calc({i} * 100vw / {n}) !important;width:calc(100vw / {n}) !important;"
+                              f"height:58px !important;max-width:none !important;z-index:6 !important;background:rgba(18,20,21,.97);display:block !important;"
+                              f"border-top:1px solid rgba(255,255,255,.06)}}")
+    # Wall rail stays put while long views (Energy, All rooms, Cameras, room pages) scroll: each button is pinned to
+    # the viewport at its own slot; the grid's 64 px rail column keeps the space.
+    for i, b in enumerate(cards):
+        bb = b.get("card", b)
+        bb["extra_styles"] = f":host{{position:fixed !important;top:{22 + i * 54}px !important;left:10px !important;width:44px !important;z-index:6 !important}}"
     phone = {"type": "horizontal-stack", "cards": pcards, "view_layout": {"grid-area": "rail", "show": {"mediaquery": COMPACT}},
              "card_mod": {"style": "#root { gap: 2px !important; justify-content: space-between; }"}}
     return [wall, phone]
@@ -172,6 +195,11 @@ def _tablet_areas(areas, order, full):
     return rows
 
 
+def vscale(v):
+    """Scale fixed px sizes with viewport width like fonts (design size at 1280, up to 1.35x)."""
+    return re.sub(r"(?<![\w.])(\d+(?:\.\d+)?)px", lambda m: f"clamp({m.group(1)}px, {float(m.group(1)) / 12.8:.3f}vw, {round(float(m.group(1)) * 1.35, 1)}px)", v)
+
+
 def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100vh", phone_hide=(), tablet_full=()):
     order = [a for a in _phone_areas(areas) if a not in phone_hide]
     for c in cards:
@@ -182,11 +210,11 @@ def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100
         "layout_type": "custom:grid-layout",
         "layout": {
             "grid-template-columns": "64px " + cols,
-            "grid-template-rows": rows,
+            "grid-template-rows": re.sub(r"(?<!, )(?<![\w.])(\d+(?:\.\d+)?fr)\b", r"minmax(0, \1)", vscale(rows)) if not scroll else vscale(rows),
             "grid-template-areas": "\n".join(f'"rail {a}"' for a in areas),
             "grid-gap": "12px",
             "padding": "16px 16px 16px 0",
-            "height": height if not scroll else "auto",
+            "height": (f"calc({height} - 32px)" if height == "100vh" else height) if not scroll else "auto",
             "box-sizing": "border-box",
             "margin": "0",
             "mediaquery": {PHONE: {
@@ -194,14 +222,14 @@ def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100
                 "grid-template-rows": "auto",
                 "grid-auto-rows": "auto",
                 "grid-template-areas": "\n".join(f'"{a}"' for a in ["rail"] + order),
-                "padding": "10px 10px 24px",
+                "padding": "10px 10px 76px",
                 "height": "auto",
             }, TABLET: {
                 "grid-template-columns": "minmax(0, 1fr) minmax(0, 1fr)",
                 "grid-template-rows": "auto",
                 "grid-auto-rows": "auto",
                 "grid-template-areas": "\n".join(['"rail rail"'] + _tablet_areas(areas, order, set(tablet_full))),
-                "padding": "12px 14px 28px",
+                "padding": "12px 14px 80px",
                 "height": "auto",
             }},
         },
@@ -231,6 +259,8 @@ def home(R):
         opn=R.ura_entity("sensor.ura_security_coordinator_security_open_entries"),
         lk1=R.ext("lock.doorlock_kwikset_zwave_frontentry"), lk2=R.ext("lock.garage_hallway_doorlock_kwikset916_zwave_garagehallway"),
         lk3=R.ext("lock.master_bedroom_lock"),
+        covers=[[R.ext(f"cover.patio_{i}"), f"Patio {i}"] for i in range(1, 6)],
+        garages=[[R.ext("cover.konnected_f0f5bd523b00_garage_door"), "Garage A"], [R.ext("cover.ratgdov25i_dbfe2a_door"), "Garage B"]],
         census=R.ura_entity("sensor.universal_room_automation_total_persons_on_property"),
         guests=R.ura_entity("sensor.ura_census_guests_around"),
         rooms=R.ura_entity("sensor.universal_room_automation_rooms_occupied"),
@@ -269,19 +299,18 @@ def home(R):
                        "qa": (qas, [{"position": "absolute"}, {"left": "26px"}, {"bottom": "26px"}, {"z-index": "2"}])})
     needs = tile("needs", js.HOME_NEEDS, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/health"},
                  css=[{"padding": "12px 14px"}, {"background": "linear-gradient(165deg,#33261b,#221d19)"}, {"border": "1px solid #5a3d22"}])
-    nxt = tile("next", js.HOME_NEXT, E=E, OWNER=owner, css=[{"padding": "14px"}])
+    nxt = tile("next", js.HOME_NEXT, E=E, OWNER=owner, css=[{"padding": "12px 14px"}])
     energy = tile("energy", js.HOME_ENERGY, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/energy"})
     climate = tile("climate", js.HOME_CLIMATE, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/climate"})
     security = tile("security", js.HOME_SECURITY, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/security"})
     people = tile("people", js.HOME_PEOPLE, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/people"})
     cars = tile("cars", js.HOME_CARS, E=E, OWNER=owner, tap={"action": "more-info", "entity": E["cx_range"]})
-    fc = {"type": "weather-forecast", "entity": E["wx"], "show_current": False, "show_forecast": True, "forecast_type": "hourly", "forecast_slots": 5,
+    fc = {"type": "weather-forecast", "entity": E["wx"], "show_current": False, "show_forecast": True, "forecast_type": "hourly", "forecast_slots": 3,
           "card_mod": {"style": "ha-card { background: none !important; box-shadow: none !important; border: none !important; padding: 0 !important; --primary-text-color:#eceff1; --secondary-text-color:#8a9299; } .forecast { padding: 0 !important; }"}}
-    weather = tile("weather", js.HOME_WEATHER, E=E, OWNER=owner, tap={"action": "more-info", "entity": E["wx"]},
-                   extra={"fc": (fc, [{"position": "absolute"}, {"left": "6px"}, {"right": "6px"}, {"bottom": "34px"}, {"z-index": "2"}])})
+    weather = tile("weather", js.HOME_WEATHER, E=E, OWNER=owner, tap={"action": "more-info", "entity": E["wx"]}, timer=60)
     music = tile("music", js.HOME_MUSIC, E=E, OWNER=owner, css=[{"padding": "0"}])
     return view("home", "Home", ['hero needs next next music', 'hero energy climate security music', 'hero people cars weather music'],
-                "452px 1fr 1fr 1fr 44px", "128px 1fr 1fr",
+                "452px 1fr 1fr 1fr 44px", "122px 1.15fr 1fr",
                 [hero, needs, nxt, energy, climate, security, people, cars, weather, music], owner, phone_hide=("music",),
                 tablet_full=("hero",))
 
@@ -297,6 +326,10 @@ def _phone_cols(cols):
 def phoneify(node, top=True):
     """Add a phone breakpoint to every nested grid (top-level view grids carry their own)."""
     if isinstance(node, dict):
+        if node.pop("v9_keep_cols", False):
+            for v in node.values():
+                phoneify(v, False)
+            return
         if node.get("layout_type") == "custom:grid-layout" and "grid-template-areas" not in node.get("layout", {}):
             lay = node["layout"]
             mq = {"grid-template-columns": _phone_cols(lay.get("grid-template-columns", "1fr")), "height": "auto"}
@@ -320,6 +353,6 @@ def build(R):
     import rooms
     import pages
     vs = ([home(R), pages.actions(R)] + rooms.rooms_views(R) + [pages.climate(R), pages.energy(R)] + pages.security(R)
-          + [pages.people(R), pages.health(R)])
+          + [pages.people(R)] + (lambda h: h if isinstance(h, list) else [h])(pages.health(R)))
     phoneify(vs)
     return {"kiosk_mode": {"hide_header": True, "hide_sidebar": True}, "button_card_templates": TEMPLATES, "views": vs}

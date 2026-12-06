@@ -406,6 +406,8 @@ DEFAULT_SOLCAST_PEAK_TIME_ENTITY: Final = None
 # Weather
 DEFAULT_WEATHER_ENTITY: Final = None
 # v4.7.x Cycle A: WeatherProviderManager — ranked-list provider with failover
+# Hours since a provider last REPORTED (last_reported/last_updated), not since
+# its condition string changed (URA-WEATHER-PROVIDERS-ALL-STALE-1).
 DEFAULT_WEATHER_STALENESS_MAX_HOURS: Final = 6
 DEFAULT_WEATHER_DIVERGENCE_THRESHOLD_F: Final = 5.0
 

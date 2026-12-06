@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "399",
+  "author": "ojiudezue",
+  "session_id": "claude_20261206_224956_ship_v5_108_54",
+  "timestamp": "2026-12-06T22:49:56Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.54 shipped: fix: weather provider staleness from last report, not last condition change",
+  "summary": "fix: weather provider staleness from last report, not last condition change",
+  "why": "The provider health check read last_changed, which moves only when the weather condition string changes, so steady weather looked like a dead provider. The hourly path had already documented and avoided this; the daily path and the storm-condition elector had not. Freshness must come from the last report (last_reported/last_updated). Bouncing the integration could not help because last_changed would not move. Tier 1: one review SHIP, suite name-diff clean, 5/6 new tests red on revert.",
+  "implications": "Shipped URA-WEATHER-PROVIDERS-ALL-STALE-1 at v5.108.54; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.54.md (Live criteria).",
+  "revisit_trigger": "If a weather integration is seen writing cached data from a dead upstream (reporting but frozen), add a freshness check on the forecast payload itself (review MEDIUM #1).",
+  "refs": {
+    "cards": [
+      "URA-WEATHER-PROVIDERS-ALL-STALE-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.54.md"
+    ],
+    "release_notes": "URA judged weather providers stale by when the condition text last changed; a steady 'sunny' for 6 h marked all three stale (live 2026-12-06 22:00 UTC) although they report every 30 min. That dropped the daily forecast high and would have hidden a steady storm from the inclement condition check. Staleness now runs from the provider's last report. See docs/readmes/README_v5.108.54.md."
+  }
+}

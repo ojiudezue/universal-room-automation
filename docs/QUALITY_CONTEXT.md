@@ -324,6 +324,7 @@ This motivated an entire 4-version repair cycle (v3.13.0-v3.13.3) with unnecessa
 - [ ] Before any DB repair work: verify the MCP/tool data source is current (check mtime, file size)
 - [ ] Cross-validate diagnostics against live HA instance (use ha-mcp, not just ura-sqlite)
 - [ ] Never trust cached data for production diagnosis without freshness check
+- [ ] Runtime form (v5.108.54): an entity's `last_changed` moves only when its STATE string changes. It is not a freshness signal for polled entities (a weather provider stuck on "sunny" read 6 h stale while reporting every 30 min). Use `last_reported` / `last_updated`.
 - [ ] If data source is a mount (Samba/NFS), verify mount is active before querying
 - [ ] Document data source paths in project memory so stale configs are caught early
 

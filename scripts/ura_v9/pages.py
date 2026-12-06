@@ -1,19 +1,22 @@
 """ura-v9 Climate, Energy, Security, People, House health, Quick actions, Cameras, Devices offline (plan D3)."""
 from __future__ import annotations
 
-from views import tile, view, small_btn, TEMPLATES
+import re
+
+from views import tile, view, small_btn, TEMPLATES, vscale
 import js
 
 
-def sw_row(entity, label, tap=None, conf=None):
-    """Row with a switch drawn from the entity state; tap toggles (optional confirmation)."""
-    TEMPLATES.setdefault("v9_swrow", {"custom_fields": {"b": r"""[[[ const s=entity?entity.state:'unavailable';const on=['on','open','unlocked','opening'].includes(s);
-const lab=variables.label;const sub=variables.sub||'';
-return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%"><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${lab} <span style="color:#8a9299;font-weight:400">${sub?sub:(['on','off'].includes(s)?'':s)}</span></span><span style="flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative"><span style="position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%;background:${on?'#5fc4cf':'#8a9299'}"></span></span></div>` ]]]"""}})
+def sw_row(entity, label, tap=None, conf=None, icon=None, txt=None):
+    """Row with a switch drawn from the entity state; tap toggles (optional confirmation). icon = optional leading glyph."""
+    TEMPLATES.setdefault("v9_swrow", {"custom_fields": {"b": "[[[ " + js.ICONS + r""" const s=entity?entity.state:'unavailable';const on=['on','open','unlocked','opening'].includes(s);
+const lab=variables.label;const sub=variables.sub||'';const tx=variables.txt||null;
+const g=variables.icon?`<span style="flex-shrink:0;width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:${on?'rgba(95,196,207,.16)':'rgba(255,255,255,.05)'};color:${on?'#5fc4cf':'#aab2b8'}">${ic(variables.icon,18)}</span>`:'';
+return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%">${g}<span style="flex:1;text-align:left;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${lab} <span style="color:#8a9299;font-weight:400">${tx?'':(sub?sub:(['on','off'].includes(s)?'':s))}</span></span>${tx?`<span style="flex-shrink:0;font-size:13px;color:${(tx[s]||[s,'#8a9299'])[1]}">${(tx[s]||[s])[0]}</span>`:`<span style="flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative"><span style="position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%;background:${on?'#5fc4cf':'#8a9299'}"></span></span>`}</div>` ]]]"""}})
     t = tap or {"action": "toggle"}
     if conf:
         t = dict(t, confirmation={"text": conf})
-    return {"type": "custom:button-card", "template": "v9_swrow", "entity": entity, "variables": {"label": label},
+    return {"type": "custom:button-card", "template": "v9_swrow", "entity": entity, "variables": {"label": label, "icon": icon or "", **({"txt": txt} if txt else {})},
             "show_name": False, "show_icon": False, "show_state": False, "tap_action": t, "hold_action": {"action": "more-info"},
             "styles": {"card": [{"background": "#16181a"}, {"border-radius": "12px"}, {"padding": "9px 12px"}, {"box-shadow": "none"}, {"border": "none"},
                                 {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
@@ -29,15 +32,15 @@ def stack(cards, gap=6, cols=None):
 
 def at(top, left="18px", right="18px", bottom=None):
     s = [{"position": "absolute"}, {"left": left}, {"right": right}, {"z-index": "2"}]
-    s.append({"top": top} if top else {"bottom": bottom})
+    s.append({"top": vscale(top)} if top else {"bottom": bottom})
     return s
 
 
-HDR = r"""return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300;line-height:1.2">${E.title}</div><div class="s" style="font-size:14px;margin-top:4px">${E.sub}</div></div></div>`;"""
+HDR = r"""return CSS+`<div class="row" style="align-items:flex-start"><div><div style="font-size:28px;font-weight:300;line-height:1.2">${E.title}</div>${E.sub?`<div class="s" style="font-size:14px;margin-top:4px">${E.sub}</div>`:''}</div>${E.note?`<div class="sm gold" style="text-align:right;padding-top:8px">${E.note}</div>`:''}</div>`;"""
 
 
-def header(area, title, sub):
-    return tile(area, HDR, E={"title": title, "sub": sub}, css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}])
+def header(area, title, sub, note=""):
+    return tile(area, HDR, E={"title": title, "sub": sub, "note": note}, css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}, {"overflow": "visible"}, {"height": "auto"}])
 
 
 # ======================================================================= CLIMATE
@@ -112,11 +115,11 @@ def climate(R):
     for k, name, swe, s1, s2 in B:
         e = {"kind": k, "name": name, "sw": R.ura_entity(swe), "hvac": hv, "s1": R.ura_entity(s1) if s1 else None, "s2": R.ura_entity(s2) if s2 else None}
         c = tile("auto", CL_BEHAV, E=e, tap={"action": "toggle", "entity": e["sw"]}, entity=e["sw"],
-                 css=[{"background": "#16181a"}, {"border": "none"}, {"padding": "12px 14px"}, {"border-radius": "14px"}])
+                 css=[{"background": "#16181a"}, {"border": "none"}, {"padding": "10px 12px"}, {"border-radius": "14px"}])
         c.pop("view_layout")
         bcards.append(c)
     feats = tile("feat", r"""return CSS+`${hd('auto','What URA does for comfort','10 behaviours')}`;""",
-                 extra={"g": (stack(bcards, 8, 5), at("74px", bottom=None))}, css=[{"cursor": "default"}])
+                 extra={"g": (stack(bcards, 6, 5), at("68px", bottom=None))}, css=[{"cursor": "default"}])
     saved = tile("saved", CL_SAVED, E={"cyc": R.ura_entity("sensor.ura_hvac_coordinator_77_ac_ramp_savings_this_cycle"),
                                        "day": R.ura_entity("sensor.ura_hvac_coordinator_76_ac_ramp_savings_today"),
                                        "kwh": R.ura_entity("sensor.ura_hvac_coordinator_ac_kwh_avoided_total")})
@@ -129,7 +132,7 @@ def climate(R):
                     pressed_js=f"states['{sel}'].state==='vacation'", h="44px", radius="12px")
     vac = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": vac, "view_layout": {"grid-area": "vac"}}
     hdr = header("hdr", "Climate", "Zones run on presets and ranges · tap a zone for its thermostat")
-    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "56px 262px 1fr",
+    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "64px 252px 1fr",
                 [hdr, vac] + zones + [saved, feats, watch], owner, tablet_full=("vac",))
 
 
@@ -137,7 +140,7 @@ def climate(R):
 EN_POSTURE = r"""
 const rate=parseFloat(A(E.tou,'import_rate'));const nxt=A(E.tou,'next_period');const hrs=A(E.tou,'hours_until_transition');
 const cost=parseFloat(V(E.cost)),sv=parseFloat(V(E.saved));const sit=V(E.sit);const grid=V(E.grid)==='on';const inc=V(E.inc);
-const reason=A(E.bs,'reason')||'';const nb=A(E.bs,'next_decision_boundary')||{};
+const reason=EW(A(E.bs,'reason')||'').replace(/\.$/,'');const nb=A(E.bs,'next_decision_boundary')||{};
 const chipT=(t)=>`<span class="pchip" style="background:#1f3033;color:#5fc4cf">${t}</span>`;
 const cell=(a,b,u='',c='')=>`<div><div class="xs dim">${a}</div><div class="mid ${c}">${b}${u?` <span class="u">${u}</span>`:''}</div></div>`;
 return CSS+`<div class="row"><div class="cap">Energy posture</div><div class="pw" style="display:flex;gap:6px">${chipT(grid?'Grid connected':'Off grid')}${chipT('Situation '+(sit||'—'))}${chipT(inc&&inc!=='none'?'Storm: '+inc:'No storm hold')}</div></div>
@@ -165,7 +168,7 @@ const b=E.bs;const ct=A(b,'command_trail')||{};const rs=(ct.reserve_soc)||{};
 const cell=(a,v)=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:2px"><span class="xs dim">${a}</span><span style="font-weight:600">${v}</span></div>`;
 const cw=A(b,'charge_window_opens_at');
 const agree=rs.commanded&&rs.hardware_enforced?`Reserve check: URA ${rs.commanded.value} · battery ${Math.round(rs.hardware_enforced.value)}${rs.cloud_oracle?' · Enphase cloud '+Math.round(parseFloat(rs.cloud_oracle.value)):''}`:'';
-return CSS+`${hd('bolt','Battery strategy',`${cap(V(b))} | ${cap(A(b,'arbitrage_phase')||'')}`,'g')}
+return CSS+`${hd('bolt','Battery strategy',`${cap(V(b))}${(()=>{const p=A(b,'arbitrage_phase');return p&&!['n/a','none','idle'].includes(String(p).toLowerCase())?' | arbitrage '+cap(p):''})()}`,'g')}
 <div class="mg" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px">
 ${cell('Reserve now',(A(b,'current_commanded_reserve')??'—')+'%')}${cell('Peak buffer',(A(b,'buffer_need_pct')??A(b,'peak_buffer_target')??'—')+'%')}${cell('Charge window',cw?T12(cw):'—')}
 ${cell('Tonight’s drain',(A(b,'current_offpeak_drain_target')??'—')+'%')}${cell('Battery',(N(A(b,'soc'))??'—')+'%')}${cell('Arbitrage','$'+(N(V(E.arb),2)??'—')+' today · $'+(N(V(E.arbc),2)??'—')+' cycle')}
@@ -236,6 +239,51 @@ def grid2(cards, cols="2fr 1fr", h="auto"):
             "layout": {"grid-template-columns": cols, "grid-gap": "12px", "margin": "0", "grid-auto-rows": h}, "cards": cards}
 
 
+EN_CHART = r"""
+// Recorder statistics for today (5-minute means), fetched once per page every 5 min and shared by both charts.
+const ST=window.__v9st=window.__v9st||{els:new Set(),data:{},at:0,busy:false,day:''};
+try{if(this&&this.setConfig)ST.els.add(this)}catch(e){}
+const d0=new Date();d0.setHours(0,0,0,0);const dk=d0.toDateString();
+if(hass&&hass.connection&&!ST.busy&&(ST.day!==dk||Date.now()-ST.at>300000)){ST.busy=true;
+ hass.connection.sendMessagePromise({type:'recorder/statistics_during_period',start_time:d0.toISOString(),period:'5minute',statistic_ids:E.all,types:['mean']})
+ .then(r=>{ST.data=r||{};ST.at=Date.now();ST.day=dk;ST.busy=false;ST.els.forEach(el=>{if(el.isConnected){try{el.setConfig(el._config)}catch(e){}}else ST.els.delete(el)})})
+ .catch(()=>{ST.busy=false;ST.at=Date.now()-240000});}
+const hrs=ms=>(ms-d0.getTime())/3600e3;
+const ser=(id,k=1)=>{const b={};(ST.data[id]||[]).forEach(p=>{if(p.mean==null)return;const h=hrs(p.start);const s=Math.floor(h*2)/2;(b[s]=b[s]||[]).push(p.mean*k)});return Object.keys(b).map(Number).sort((a,c)=>a-c).map(h=>[h+0.25,b[h].reduce((a,c)=>a+c,0)/b[h].length])};
+const W=E.w,H=170,PL=46,PR=8,PT=8,PB=20;const X=t=>PL+(W-PL-PR)*Math.max(0,Math.min(24,t))/24;
+let MAX=1;const Y=v=>PT+(H-PT-PB)*(1-Math.max(0,v)/MAX);
+const line=(pts,col,dash='',wd=2,op=1)=>pts.length?`<path d="${pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${wd}" stroke-dasharray="${dash}" stroke-linejoin="round" opacity="${op}"/>`:'';
+const area=(pts,col,op)=>pts.length?`<path d="M${X(pts[0][0]).toFixed(1)} ${Y(0)} ${pts.map(p=>'L'+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ')} L${X(pts[pts.length-1][0]).toFixed(1)} ${Y(0)} Z" fill="${col}" opacity="${op}"/>`:'';
+const step=(pts,col,dash)=>{if(!pts.length)return '';let d='M'+X(pts[0][0]-0.25).toFixed(1)+' '+Y(pts[0][1]).toFixed(1);pts.forEach(p=>{d+=' H'+X(p[0]-0.25).toFixed(1)+' V'+Y(p[1]).toFixed(1)+' H'+X(p[0]+0.25).toFixed(1)});return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="${dash}"/>`};
+const sch=A(E.tou,'schedule_today')||[];const hm=s=>{const [h,m]=String(s).split(':').map(Number);return h+(m||0)/60};
+const bands=()=>sch.filter(r=>r.period&&r.period!=='off_peak').map(r=>{const a=hm(r.start),b=hm(r.end)||24;const e=b>a?b:24;const pk=r.period==='peak';return `<rect x="${X(a)}" y="${PT}" width="${X(e)-X(a)}" height="${H-PT-PB}" fill="${pk?'rgba(216,140,60,.16)':'rgba(216,140,60,.08)'}"/><text x="${(X(a)+X(e))/2}" y="${PT+11}" fill="#b98a55" font-size="10" text-anchor="middle">${pk?'Peak':'Mid-peak'}</text>`}).join('');
+const nowH=hrs(Date.now());
+const axis=(ticks,fmt)=>[0,6,12,18,24].map(i=>`<text x="${X(i)}" y="${H-5}" fill="#8a9299" font-size="11" text-anchor="${i===0?'start':i===24?'end':'middle'}">${String(i).padStart(2,'0')}</text>`).join('')+ticks.map(v=>`<line x1="${PL}" x2="${W-PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.06)"/><text x="${PL-4}" y="${Y(v)+4}" fill="#6b737a" font-size="10" text-anchor="end">${fmt(v)}</text>`).join('')+`<line x1="${X(nowH)}" x2="${X(nowH)}" y1="${PT}" y2="${H-PB}" stroke="#eceff1" stroke-dasharray="2 3" opacity=".35"/>`;
+const leg=(items)=>`<div class="pw" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end">${items.map(([c,t,d])=>`<span class="xs dim" style="display:inline-flex;align-items:center;gap:5px">${d==='band'?`<span style="width:12px;height:12px;border-radius:3px;background:rgba(216,140,60,.35)"></span>`:`<span style="width:14px;height:0;border-top:2px ${d?'dashed':'solid'} ${c}"></span>`}${t}</span>`).join('')}</div>`;
+let body='',capn='',lg='';
+if(E.kind==='solar'){
+ const sol=ser(E.sol),house=ser(E.house,0.001);const fc=(A(E.fc,'detailedForecast')||[]).map(p=>[hrs(new Date(p.period_start).getTime())+0.25,p.pv_estimate]);
+ MAX=Math.max(2.5,...sol.map(p=>p[1]),...house.map(p=>p[1]),...fc.map(p=>p[1]))*1.08;MAX=Math.ceil(MAX/2.5)*2.5;
+ const tk=[MAX/3,2*MAX/3].map(v=>Math.round(v*2)/2);
+ body=bands()+axis(tk,v=>v+' kW')+area(sol,'#e3b45f',.22)+line(sol,'#e3b45f','',2.2)+line(fc,'#c9a25a','5 4',1.6,.9)+line(house,'#eceff1','',1.6,.8);
+ const sofar=sol.reduce((a,p)=>a+p[1]*0.5,0),fsofar=fc.filter(p=>p[0]<=nowH).reduce((a,p)=>a+p[1]*0.5,0);
+ const tot=N(A(E.cls,'forecast_today_kwh')),tm=N(V(E.tmr));
+ capn=sol.length&&fsofar>0.5?`${sofar>=fsofar?'Ahead of':'Behind'} the forecast: ${sofar.toFixed(1)} kWh so far vs ${fsofar.toFixed(1)} expected${tot!=null?`; ${tot} kWh today (${V(E.cls)})`:''}${tm!=null?`, ${tm} kWh tomorrow`:''}.`:'Solar has not started yet today.';
+ lg=leg([['#e3b45f','Solar'],['#c9a25a','Forecast',1],['#eceff1','House'],['','Peak rates','band']]);
+}else{
+ const soc=ser(E.soc),res=ser(E.res);MAX=100;
+ body=bands()+axis([25,50,75],v=>v+'%')+area(soc,'#5fc4cf',.16)+line(soc,'#5fc4cf','',2.2)+step(res,'#7cc68d','4 3');
+ if(soc.length){const lo=soc.reduce((a,p)=>p[1]<a[1]?p:a),hi=soc.reduce((a,p)=>p[1]>a[1]?p:a);const t=h=>{const d=new Date(d0.getTime()+h*3600e3);return T12(d)};
+  capn=`Low ${Math.round(lo[1])}% at ${t(lo[0]-0.25)}, high ${Math.round(hi[1])}%; reserve ${Math.round(res.length?res[res.length-1][1]:0)}% now.`;}
+ lg=leg([['#5fc4cf','Battery'],['#7cc68d','Reserve',1],['','Peak rates','band']]);
+}
+const loading=!Object.keys(ST.data).length;
+return CSS+`<div class="row" style="align-items:flex-start;flex-wrap:wrap;row-gap:8px"><div style="flex:1 0 auto">${hd(E.kind==='solar'?'sun':'bolt',E.title,E.sub)}</div>${lg}</div>
+<div style="margin-top:8px">${loading?'<div class="sm dim" style="padding:40px 0">Loading today’s statistics…</div>':`<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;font-family:'Open Sans',sans-serif">${body}</svg>`}</div>
+<div class="grow"></div><div class="why" style="margin-top:6px">${capn}</div>`;
+"""
+
+
 def energy(R):
     owner = R.owner_id()
     U = R.ura_entity
@@ -251,8 +299,16 @@ def energy(R):
                 css=[{"height": "200px"}])
     gcard = lambda title, ents: {"type": "statistics-graph", "title": title, "entities": ents, "days_to_show": 1, "period": "5minute", "chart_type": "line",
                                  "stat_types": ["mean"], "card_mod": {"style": "ha-card { background: linear-gradient(165deg,#272a2d 0%,#1d1f21 100%) !important; border-radius: 18px !important; border: 1px solid rgba(255,255,255,.04) !important; box-shadow:none !important; height: 100%; } .card-header { font-family: 'Open Sans'; font-size: 16.5px; font-weight: 600; color: #eceff1; }"}}
-    g1 = gcard("Solar vs house · today", [R.ext("sensor.envoy_482543015950_production_ct_power"), R.ext("sensor.span_panel_current_power")])
-    g2 = gcard("Battery + reserve · today", [R.ext("sensor.envoy_482543015950_battery"), R.ext("sensor.envoy_482543015950_reserve_battery_level")])
+    ids = dict(sol=R.ext("sensor.envoy_482543015950_production_ct_power"), house=R.ext("sensor.span_panel_current_power"),
+               soc=R.ext("sensor.envoy_482543015950_battery"), res=R.ext("sensor.envoy_482543015950_reserve_battery_level"))
+    allids = [v for v in ids.values() if v]
+    # V9-ENERGY-GRAPHS-SVG-1 option A: static SVG from recorder statistics + Solcast forecast + TOU bands (no chart library)
+    g1 = tile("auto", EN_CHART, E=dict(kind="solar", title="Solar vs house · today", sub="kW | 30-min", w=600, all=allids, tou=tou, sol=ids["sol"], house=ids["house"],
+                                      fc=R.ext("sensor.solcast_pv_forecast_forecast_today", required=False), tmr=R.ext("sensor.solcast_pv_forecast_forecast_tomorrow", required=False),
+                                      cls=U("sensor.ura_energy_coordinator_solar_day_class", required=False)),
+              timer=60, css=[{"height": "320px"}], tap={"action": "more-info", "entity": ids["sol"]})
+    g2 = tile("auto", EN_CHART, E=dict(kind="batt", title="Battery today", sub="% | reserve floor", w=380, all=allids, tou=tou, soc=ids["soc"], res=ids["res"]),
+              timer=60, css=[{"height": "320px"}], tap={"action": "more-info", "entity": ids["soc"]})
     strat = tile("auto", EN_STRAT, E=dict(bs=bs, arb=U("sensor.ura_energy_coordinator_arbitrage_savings_today"), arbc=U("sensor.ura_energy_coordinator_arbitrage_savings_this_cycle"),
                                           eff=U("sensor.ura_energy_coordinator_battery_efficiency_measured")), css=[{"height": "300px"}])
     storm = tile("auto", EN_STORM, E=dict(inc=U("sensor.ura_energy_coordinator_inclement_state")), css=[{"height": "300px"}])
@@ -294,7 +350,7 @@ def energy(R):
                     extra={"g": (stack(rows, 8, 5), at("74px"))}, css=[{"height": "260px"}, {"cursor": "default"}])
     for c in (post, flow):
         c.pop("view_layout")
-    cards = [post, flow, section("Graphs", "Today · 5-minute statistics"), grid2([g1, g2], "2fr 1fr"),
+    cards = [post, flow, section("Graphs", "Today, 30-minute buckets from the recorder · shaded bands = mid-peak and peak rate windows"), grid2([g1, g2], "2fr 1fr"),
              section("Battery strategy", "What the battery is doing and why"), grid2([strat, storm]),
              section("EV charging + rates"), grid2([ev, rates]),
              section("Grid + microgrid", "Hardware health, top to bottom"), grid2([infra, saved]),
@@ -310,8 +366,9 @@ def energy(R):
 SEC_HERO = r"""
 const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=A(E.opn,'entries')||[];const nm=V(E.nm);
 const silent=E.locks.filter(l=>!ok(V(l))).length;const lp=V(E.peri);
+const ex=[...(E.gar||[]),...(E.cov||[])].filter(([e])=>e&&['open','opening'].includes(V(e))).map(([e,nm])=>nm);const exs=ex.length>2?`${ex.slice(0,2).join(', ')} +${ex.length-2}`:ex.join(' and ');
 return CSS+`<div><div style="font-size:28px;font-weight:300">Security</div><div class="s" style="font-size:14px">${cap(arm)} · ${cap(V(E.hs))}</div></div><div class="grow"></div>
-<div style="font-size:38px;font-weight:300;line-height:1.15">${n?`${n} open`:'Nothing open.'}</div>${n?`<div class="sm orange" style="margin-top:6px">${ents.slice(0,3).join(', ')}</div>`:''}
+<div style="font-size:38px;font-weight:300;line-height:1.15">${n?`${n} open`:(ex.length?`Nothing open but ${exs}.`:'Nothing open.')}</div>${n?`<div class="sm orange" style="margin-top:6px">${ents.slice(0,3).join(', ')}</div>`:''}
 ${nm&&!['idle','clear','none','ok'].includes(nm)?`<div class="sm orange" style="margin-top:10px">Alert ${nm}${A(E.nm,'active_alert_hazard_type')?' · '+cap(A(E.nm,'active_alert_hazard_type')):''}</div>`:''}
 <div class="why" style="margin-top:10px">${silent?`${silent} lock${silent>1?'s':''} not reporting. `:''}${ok(lp)?`Last perimeter alert ${T12(lp)}.`:''}</div>
 <div style="height:150px"></div>`;
@@ -325,23 +382,24 @@ const cv=E.covers.map(e=>V(e));const open=E.covers.filter(e=>V(e)==='open');
 const W=E.windows.map(e=>V(e));const wr=W.filter(s=>s==='on'||s==='off');const wo=W.filter(s=>s==='on').length;const wn=W.length-wr.length;
 return CSS+`${hd('door','Openings',`Doors, covers, windows | ${open.length+wo} open`,open.length+wo?'o':'g')}<div style="margin-top:8px">
 <div class="cap" style="margin:4px 0">Doors</div>${L}${G}
-<div class="cap" style="margin:8px 0 4px">Covers</div>${open.map(e=>row('blinds',A(e,'friendly_name')||e,'open','orange',T12(S(e).last_changed))).join('')}${row('blinds',`${E.covers.length-open.length} others`,'closed','green')}
+<div class="cap" style="margin:8px 0 4px">Covers</div>${open.map(e=>row('blinds','Patio '+(E.covers.indexOf(e)+1),'open','orange',T12(S(e).last_changed))).join('')}${(()=>{const sh=E.covers.map((e,i)=>V(e)!=='open'?i+1:0).filter(Boolean);return sh.length?row('blinds',open.length?`Patio ${sh.length===E.covers.length-1&&sh[sh.length-1]-sh[0]===sh.length-1?sh[0]+'–'+sh[sh.length-1]:sh.join(', ')}`:'All patio covers','closed','green'):''})()}
 <div class="cap" style="margin:8px 0 4px">Windows</div>${row('window',`${wr.length} reporting`,wo?`${wo} open`:'all closed',wo?'orange':'green')}${wn?row('window',`${wn} window sensors`,'no signal','dim'):''}</div>`;
 """
 
 SEC_TL = r"""
+const camn=c=>{const k=(c||'').split('.').pop().replace(/_person.*$/,'');return (E.cn||{})[k]||cap(k.replace(/_/g,' '))};
 const ev=[];const en=A(E.inn,'entries')||[],ex=A(E.out,'entries')||[];
-en.forEach(x=>ev.push({t:x.time,a:'Came in · '+(x.person_id==='unidentified'?'unidentified':cap(x.person_id).split(' ')[0]),s:cap((x.egress_camera||'').split('.').pop().replace(/_person.*$/,'')),c:x.person_id==='unidentified'?'#f0a35a':'#5fc4cf'}));
-ex.forEach(x=>ev.push({t:x.time,a:'Went out · '+(x.person_id==='unidentified'?'unidentified':cap(x.person_id).split(' ')[0]),s:cap((x.egress_camera||'').split('.').pop().replace(/_person.*$/,'')),c:'#5b6166'}));
+en.forEach(x=>ev.push({t:x.time,a:'Came in · '+(x.person_id==='unidentified'?'unidentified':cap(x.person_id).split(' ')[0]),s:camn(x.egress_camera),c:x.person_id==='unidentified'?'#f0a35a':'#5fc4cf'}));
+ex.forEach(x=>ev.push({t:x.time,a:'Went out · '+(x.person_id==='unidentified'?'unidentified':cap(x.person_id).split(' ')[0]),s:camn(x.egress_camera),c:'#5b6166'}));
 if(ok(V(E.peri)))ev.push({t:V(E.peri),a:'Person outside',s:'perimeter alert',c:'#e5645a'});
 ev.sort((a,b)=>TD(b.t)-TD(a.t));
-return CSS+`${hd('eye','Today at the doors',`Perimeter + crossings | ${ev.length} events`)}<div style="margin-top:8px">${ev.slice(0,6).map(x=>`<div class="row" style="padding:6px 0;border-top:1px solid rgba(255,255,255,.05);justify-content:flex-start;gap:10px"><span class="xs" style="width:58px;font-weight:600">${T12(x.t)}</span><span style="width:8px;height:8px;border-radius:50%;background:${x.c};flex-shrink:0"></span><span class="xs" style="flex:1">${x.a}<br><span class="dim">${x.s}</span></span></div>`).join('')}</div>
+return CSS+`${hd('eye','Today at the doors',`Perimeter + crossings | ${ev.length} events`)}<div style="margin-top:8px">${ev.slice(0,5).map(x=>`<div class="row" style="padding:6px 0;border-top:1px solid rgba(255,255,255,.05);justify-content:flex-start;gap:10px"><span class="xs" style="width:58px;font-weight:600">${T12(x.t)}</span><span style="width:8px;height:8px;border-radius:50%;background:${x.c};flex-shrink:0"></span><span class="xs" style="flex:1">${x.a}<br><span class="dim">${x.s}</span></span></div>`).join('')}</div>
 <div class="grow"></div><div class="xs dim">Water: ${V(E.leak)==='on'?'LEAK':'dry'} · Arrivals expected: ${V(E.arr)??0}</div>`;
 """
 
 CAM_STRIP = r"""
-const tiles=E.cams.slice(0,E.n||8).map(([c,n])=>{const p=A(c,'entity_picture');return `<div style="border-radius:10px;overflow:hidden;position:relative;background:#1d2226 ${p?`url('${p}') center/cover`:''};height:${E.h||74}px"><span class="xs" style="position:absolute;left:6px;bottom:4px;font-weight:600;text-shadow:0 1px 3px #000">${n}</span></div>`}).join('');
-return CSS+`${hd('eye','Cameras',`${E.cams.length} doors + outside | stills, tap for all`)}<div class="mg" style="display:grid;grid-template-columns:repeat(${E.cols||4},1fr);gap:6px;margin-top:10px">${tiles}</div>`;
+const tiles=E.cams.slice(0,E.n||8).map(([c,n])=>{const p=A(c,'entity_picture');return `<div style="border-radius:10px;overflow:hidden;position:relative;background:#1d2226 ${p?`url('${p}') center/cover`:''};height:${E.h||74}px"><span style="position:absolute;left:0;right:0;bottom:0;height:60%;background:linear-gradient(180deg,transparent,rgba(0,0,0,.78))"></span><span class="sm" style="position:absolute;left:8px;bottom:5px;font-weight:600;text-shadow:0 1px 3px #000">${n}</span></div>`}).join('');
+return CSS+`<div class="row">${hd('eye','Cameras',`${E.cams.length} doors + outside | stills, tap for live`)}<span class="btn" style="flex-shrink:0;white-space:nowrap">All ${E.cams.length} cameras ↓</span></div><div class="mg" style="display:grid;grid-template-columns:repeat(${E.cols||4},1fr);gap:6px;margin-top:10px">${tiles}</div>`;
 """
 
 CAMS = [("camera.madrone_g6_entry_high_resolution_channel", "Entry"), ("camera.madrone_g6_entry_package_camera", "Entry package"),
@@ -374,7 +432,8 @@ def security(R):
     wins = [w for w in wins if w]
     E0 = dict(arm=U("sensor.ura_security_coordinator_security_armed_state"), opn=U("sensor.ura_security_coordinator_security_open_entries"),
               nm=U("sensor.ura_notification_manager_nm_alert_state"), hs=U("sensor.ura_presence_coordinator_presence_house_state"),
-              peri=U("sensor.universal_room_automation_last_perimeter_alert"), locks=[l[0] for l in locks])
+              peri=U("sensor.universal_room_automation_last_perimeter_alert"), locks=[l[0] for l in locks],
+              gar=garages, cov=[[c, f"Patio {i}"] for i, c in enumerate(covers, 1)])
     lockout = U("switch.ura_security_coordinator_garage_lockout")
     awayl = U("switch.ura_security_coordinator_away_lock")
     arm_sel = None
@@ -382,16 +441,21 @@ def security(R):
                 extra={"r": (stack([sw_row(lockout, "Auto garage lockout", conf="Turn the automatic garage remote lockout on or off?"),
                                     sw_row(awayl, "Away lock (bedroom)", conf="Turn Away Lock on or off?")], 6), at(None, left="22px", right="22px", bottom="22px"))})
     opn = tile("open", SEC_OPEN, E=dict(locks=locks, garages=garages, covers=covers, windows=wins))
-    tl = tile("tl", SEC_TL, E=dict(inn=U("sensor.universal_room_automation_persons_entered_today"), out=U("sensor.universal_room_automation_persons_exited_today"),
+    cam_names = {}
+    for c, n in CAMS:
+        cam_names.setdefault(re.sub(r"_(high|low)_resolution_channel$|_package_camera$", "", c.split(".", 1)[1]), n)
+    tl = tile("tl", SEC_TL, E=dict(cn=cam_names, inn=U("sensor.universal_room_automation_persons_entered_today"), out=U("sensor.universal_room_automation_persons_exited_today"),
                                    peri=U("sensor.universal_room_automation_last_perimeter_alert"), leak=U("binary_sensor.ura_safety_coordinator_safety_water_leak"),
                                    arr=U("sensor.ura_security_coordinator_security_expected_arrivals")))
-    rem = stack([sw_row(R.ext("lock.konnected_f0f5bd523b00_lock"), "Garage A remotes", conf="Toggle the Garage A remote lockout?"),
-                 sw_row(R.ext("lock.ratgdov25i_dbfe2a_lock_remotes"), "Garage B remotes", conf="Toggle the Garage B remote lockout?"),
-                 small_btn("Close both garages", {"action": "perform-action", "perform_action": "script.ura_qa_garage_doors_close", "confirmation": {"text": "Close both garage doors?"}}, h="40px", radius="12px"),
-                 small_btn("Lock all doors", {"action": "perform-action", "perform_action": "lock.lock", "target": {"entity_id": [l[0] for l in locks if l[0]]}, "confirmation": {"text": "Lock the doors?"}}, h="40px", radius="12px")], 6)
-    remotes = tile("rem", r"""return CSS+`${hd('garage','Garages + locks','Remote lockouts · actions')}`;""", extra={"s": (rem, at("74px"))})
+    rlocks = [R.ext("lock.konnected_f0f5bd523b00_lock"), R.ext("lock.ratgdov25i_dbfe2a_lock_remotes")]
+    rem = stack([sw_row(rlocks[0], "Garage A remotes", conf="Toggle the Garage A remote lockout?", txt=REMOTE_TXT),
+                 sw_row(rlocks[1], "Garage B remotes", conf="Toggle the Garage B remote lockout?", txt=REMOTE_TXT)], 6)
+    rem_bot = stack([act_btn("Close both", {"action": "perform-action", "perform_action": "script.ura_qa_garage_doors_close", "confirmation": {"text": "Close both garage doors?"}}),
+                     act_btn("Lock all", {"action": "perform-action", "perform_action": "lock.lock", "target": {"entity_id": [l[0] for l in locks if l[0]]}, "confirmation": {"text": "Lock the doors?"}}, "lock", teal=True)], 8, cols=2)
+    remotes = tile("rem", r"""const w=E.r.filter(e=>V(e)==='unlocked').length;return CSS+`${hd('garage','Garage remotes',`Lockout | ${w?'remotes work':'remotes locked out'}`,w?'o':'g')}`;""",
+                   E={"r": rlocks}, extra={"s": (rem, at("74px")), "z": (rem_bot, at(None, bottom="18px"))})
     cams = [[R.ext(c), n] for c, n in CAMS]
-    strip = tile("cams", CAM_STRIP, E=dict(cams=cams, n=8, h=74, cols=4), tap={"action": "navigate", "navigation_path": "/ura-v9/cameras"})
+    strip = tile("cams", CAM_STRIP, E=dict(cams=cams, n=4, h=86, cols=4), tap={"action": "navigate", "navigation_path": "/ura-v9/cameras"})
     v = view("security", "Security", ["hero open tl rem", "hero open tl rem", "hero open cams cams"], "330px 1fr 1fr 1fr", "1fr 1fr 1fr",
              [hero, opn, tl, remotes, strip], owner)
     # all cameras subview
@@ -422,7 +486,7 @@ PE_PERSON = r"""
 const own=user&&user.id===OWNER;const st=V(E.p);const home=st==='home';const n=(A(E.p,'friendly_name')||'').split(' ')[0];
 const loc=V(E.loc);const conf=A(E.loc,'confidence');const src=A(E.loc,'tracker_sources')||{};const sig=Object.entries(src).filter(([k,v])=>v&&v!=='MISSING'&&v!=='indeterminate').map(([k])=>k.toUpperCase()).join(' + ');
 const last=V(E.prev);const left=E.left?V(E.left)==='on':false;
-let place='';if(own&&!home){const pn=V(E.pname),pc=V(E.pcity),pd=parseFloat(V(E.pdist));place=`<div class="row" style="margin-top:14px;justify-content:flex-start;gap:8px"><span class="teal">${ic('home',20)}</span><div><div style="font-size:16px;font-weight:600">${ok(pn)?pn.trim():'Away'}</div><div class="sm dim">${ok(pc)?pc.trim():''}${isNaN(pd)?'':` · ${Math.round(pd/5280).toLocaleString()} mi`}</div></div></div>`;}
+let place='';if(own&&!home){const pn=V(E.pname),pc=V(E.pcity),pd=parseFloat(V(E.pdist));place=`<div class="row" style="margin-top:14px;justify-content:flex-start;gap:8px"><span class="teal">${ic('home',20)}</span><div style="min-width:0"><div class="ell" style="font-size:16px;font-weight:600">${ok(pn)?pn.trim():'Away'}</div><div class="sm dim">${ok(pc)?pc.trim():''}${isNaN(pd)?'':` · ${Math.round(pd/5280).toLocaleString()} mi`}</div></div></div>`;}
 const cam=own?A(E.nxt,'camera_last_room'):null;const camT=own?A(E.nxt,'camera_last_seen'):null;
 const camNote=own&&!home&&cam&&camT&&(Date.now()-new Date(camT))<6*3600e3?`<div class="sm orange" style="margin-top:8px">Camera tagged “${n}” in ${cam} ${T12(camT)} · not trusted</div>`:'';
 return CSS+`<div class="row" style="justify-content:flex-start;gap:12px"><div style="width:48px;height:48px;border-radius:50%;background:${home?'#3a3222':'#1f2225'};border:2px solid ${home?'#eac578':'transparent'};display:flex;align-items:center;justify-content:center;color:${home?'#eac578':'#aab2b8'};font-weight:600;font-size:18px">${n[0]||''}</div><div class="t" style="font-size:19px">${n}</div></div>
@@ -437,7 +501,7 @@ const pr=V(E.trk)||'—';const ba=V(E.bta),bt=V(E.btt);const dark=S(E.cam);const
 if(!own){const rooms=A(E.rooms,'rooms')||[];return CSS+`${hd('door','Rooms in use',`Now | ${rooms.length} room${rooms.length===1?'':'s'}`,'w')}<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">${rooms.map(r=>`<span class="li" style="margin:0">${r}</span>`).join('')||'<span class="sm dim">All rooms are empty.</span>'}</div>`;}
 const ev=[];(A(E.inn,'entries')||[]).forEach(x=>ev.push([x.time,'in',x.person_id]));(A(E.out,'entries')||[]).forEach(x=>ev.push([x.time,'out',x.person_id]));ev.sort((a,b)=>TD(b[0])-TD(a[0]));
 return CSS+`${hd('pulse','How URA knows','Signals | today')}<div class="mg" style="display:grid;grid-template-columns:repeat(4,1fr) 2.2fr;gap:8px;margin-top:12px">
-${cell('Phones',pr)}${cell('Bluetooth',`${ba??'—'} of ${bt??'—'} up`)}${cell('Cameras',den!=null?`${den-(un||0)} of ${den} up`:'—',un?'orange':'green')}${cell('Headcount',cap(conf)+' confidence',conf==='high'?'green':'orange')}
+${cell('Phones',pr)}${cell('Bluetooth',`${ba??'—'} of ${bt??'—'} up`)}${cell('Cameras',den!=null?`${den-(un||0)} of ${den} up`:'—',un?'orange':'green')}${cell('Headcount',ok(conf)&&conf!=='none'?cap(conf)+' confidence':'Not sure yet',conf==='high'?'green':'orange')}
 <div class="li" style="margin:0;flex-direction:column;align-items:stretch;gap:4px"><span class="sm dim">Last 3 door crossings</span>${ev.slice(0,3).map(x=>`<span class="sm"><b>${T12(x[0])}</b> ${x[1]} · ${x[2]==='unidentified'?'unidentified':cap(x[2]).split(' ')[0]}</span>`).join('')}</div></div>`;
 """
 
@@ -470,26 +534,36 @@ def people(R):
                                                      btt=R.ext("sensor.bermuda_global_total_proxy_count"), cam=U("binary_sensor.ura_coordinator_manager_camera_input_dark"),
                                                      conf=U("sensor.universal_room_automation_census_confidence"), inn=U("sensor.universal_room_automation_persons_entered_today"),
                                                      out=U("sensor.universal_room_automation_persons_exited_today"), rooms=U("sensor.universal_room_automation_rooms_occupied")))
-    hdr = header("hdr", "People", "Places and distances show on Oji’s account only; everyone else sees Away")
+    hdr = header("hdr", "People", "", "Places and distances: Oji’s account only. Other accounts and wall panels see “Away”.")
     return view("people", "People", ["hdr hdr hdr hdr", "census census census census", "p0 p1 p2 p3", "know know know know"],
-                "1fr 1fr 1fr 1fr", "72px 120px 1fr 176px", [hdr, census] + cards + [know], owner)
+                "1fr 1fr 1fr 1fr", "44px 128px 1fr 212px", [hdr, census] + cards + [know], owner)
 
 
 # ======================================================================= HEALTH (owner)
-HE_ROWS = r"""
-const col={red:'#e5645a',orange:'#f0a35a',green:'#7cc68d'};const R=[];
-const nm=V(E.nm);R.push([nm&&!['idle','clear','none'].includes(nm)?'red':'green','Notifications',`${nm&&!['idle','clear','none'].includes(nm)?`Alert ${nm}${A(E.nm,'active_alert_hazard_type')?' · '+cap(A(E.nm,'active_alert_hazard_type')):''} · `:''}${V(E.nmc)??0} sent today · ${N(V(E.nmd))??'—'}% delivered`]);
+HE_CALC = r"""
+const R=[];const bad0=s=>s&&!['idle','clear','none','ok'].includes(s);
+const nm=V(E.nm);R.push({k:'nm',c:bad0(nm)?'red':'green',i:'bell',t:'Notifications',d:`${bad0(nm)?`Alert ${nm}${A(E.nm,'active_alert_hazard_type')?' · '+cap(A(E.nm,'active_alert_hazard_type')):''} · `:''}${V(E.nmc)??0} sent today · ${N(V(E.nmd))??'—'}% delivered`,a:bad0(nm)?'Acknowledge':''});
 const cs=A(E.coord,'status_per_coordinator')||{};const adv=Object.entries(cs).filter(([k,v])=>v.status!=='nominal').map(([k,v])=>`${cap(k)} ${v.status}`);
-R.push([adv.length?'orange':'green','URA coordinators',`${A(E.coord,'coordinators_active')??'—'} of ${A(E.coord,'coordinators_registered')??'—'} running${adv.length?' · '+adv.join(', '):''} · ${A(E.coord,'decisions_today')??0} decisions today`]);
-const ly=A(E.hahm,'layers')||[];R.push([V(E.hahm)==='ok'?'green':'orange','Home Assistant',ly.map(l=>`${l.name} ${l.status}`).join(' · ')||cap(V(E.hahm))]);
-if(E.off){const n=parseInt(V(E.off)||0);R.push([n?'orange':'green','Devices offline',n?`${n} offline · ${A(E.off,'device_count')??'—'} devices`:'none']);}
-const gs=V(E.gen);const u2=V(E.ups2);R.push([(gs&&!gs.toLowerCase().includes('ready'))||u2==='COMMLOST'?'orange':'green','Backup power',`Generac ${gs||'—'} · AV UPS ${V(E.ups1)||'—'} · network UPS ${ok(u2)&&u2!=='COMMLOST'?u2:'not reporting'}`]);
-const la=V(E.last);R.push(['green','Last URA activity',ok(la)?la:'—']);
-R.push([V(E.safety)==='normal'?'green':'red','Safety',`${A(E.safety,'sensors_monitored')??'—'} sensors · ${A(E.safety,'active_hazards')??0} hazards`]);
-R.push(['green','Database + memory',`write queue ${A(E.mem,'db_queue_current')??'—'} (peak ${A(E.mem,'db_queue_peak')??'—'}) · ${A(E.mem,'db_writes_total')??'—'} writes`]);
-const bad=R.filter(r=>r[0]!=='green').length;
-return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300">House health</div><div class="s" style="font-size:14px">${bad} to look at · ${R.length-bad} fine</div></div><span class="xs gold">Oji’s account only · not on wall panels</span></div>
-<div style="margin-top:8px">${R.map(r=>`<div class="row pw" style="padding:10px 14px;border-radius:12px;background:#16181a;margin-top:6px;gap:12px;justify-content:flex-start"><span style="width:10px;height:10px;border-radius:50%;background:${col[r[0]]};flex-shrink:0"></span><span class="sm" style="font-weight:600;width:170px;flex-shrink:0">${r[1]}</span><span class="xs dim" style="flex:1 1 220px;min-width:0">${r[2]}</span></div>`).join('')}</div>`;
+R.push({k:'coord',c:adv.length?'orange':'green',i:'auto',t:'URA coordinators',d:`${A(E.coord,'coordinators_active')??'—'} of ${A(E.coord,'coordinators_registered')??'—'} running${adv.length?' · '+adv.join(', '):''} · ${A(E.coord,'decisions_today')??0} decisions today`,a:'Open'});
+const ly=A(E.hahm,'layers')||[];const lw=ly.filter(l=>l.status!=='ok');R.push({k:'ha',c:V(E.hahm)==='ok'?'green':'orange',i:'pulse',t:'Home Assistant',d:lw.length?`${lw.map(l=>l.name).join(', ')} warn · ${ly.length-lw.length} layers ok`:(ly.length?'All layers ok':cap(V(E.hahm))),a:'Open'});
+if(E.off){const n=parseInt(V(E.off)||0);const rm=A(E.off,'rooms')||[];R.push({k:'off',c:n?'orange':'green',i:'wifi_off',t:'Devices offline',d:n?`${A(E.off,'device_count')??n} devices: ${rm.slice(0,3).map(r=>r.room).join(', ')}${rm.length>3?` +${rm.length-3} more`:''}`:'none',a:n?'List':''});}
+const gs=V(E.gen);const u2=V(E.ups2);R.push({k:'gen',c:(gs&&!gs.toLowerCase().includes('ready'))||u2==='COMMLOST'?'orange':'green',i:'bolt',t:'Backup power',d:`Generac ${gs||'—'} · AV UPS ${V(E.ups1)||'—'} · network UPS ${ok(u2)&&u2!=='COMMLOST'?u2:'not reporting'}`,a:'Open'});
+R.push({k:'saf',c:V(E.safety)==='normal'?'green':'red',i:'shield',t:'Safety',d:`${A(E.safety,'sensors_monitored')??'—'} sensors · ${A(E.safety,'active_hazards')??0} hazards`,a:''});
+const la=V(E.last);R.push({k:'last',c:'green',i:'clock',t:'Last URA activity',d:ok(la)?la:'—',a:''});
+R.push({k:'db',c:'green',i:'chart',t:'Database + memory',d:`write queue ${A(E.mem,'db_queue_current')??'—'} (peak ${A(E.mem,'db_queue_peak')??'—'}) · ${A(E.mem,'db_writes_total')??'—'} writes`,a:''});
+const col={red:'#e5645a',orange:'#f0a35a',green:'#7cc68d'};
+"""
+HE_HEAD = HE_CALC + r"""const nr=R.filter(r=>r.c==='red').length,no=R.filter(r=>r.c==='orange').length;
+return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300">House health</div><div class="s" style="font-size:14px">${nr?nr+' urgent · ':''}${no} to look at · ${R.length-nr-no} fine</div></div><span class="xs gold">${ic('lock',14)} Oji’s account only · not on wall panels</span></div>`;"""
+HE_ROW = HE_CALC + r"""const r=R.find(x=>x.k===E.k);if(!r)return '';
+return CSS+`<div class="row pw" style="gap:12px;justify-content:flex-start;min-height:30px"><span style="width:10px;height:10px;border-radius:50%;background:${col[r.c]};flex-shrink:0"></span><span style="color:${col[r.c]};flex-shrink:0">${ic(r.i,18)}</span>
+<span class="sm" style="font-weight:600;width:160px;flex-shrink:0">${r.t}</span><span class="xs dim" style="flex:1 1 200px;min-width:0">${r.d}</span>${r.a?`<span class="btn" style="padding:6px 12px;min-height:32px;flex-shrink:0">${r.a}</span>`:''}</div>`;"""
+
+OFF_LIST = r"""
+const rm=(A(E.off,'rooms')||[]).slice().sort((a,b)=>(b.count||0)-(a.count||0));const nd=rm.reduce((a,r)=>a+(r.devices||[]).length,0);
+const pretty=n=>(n||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
+return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300">Devices offline</div><div class="s" style="font-size:14px">${nd} devices in ${rm.length} rooms · from each room’s offline list · ${T12(new Date())}</div></div></div>
+<div style="margin-top:14px;display:flex;flex-direction:column;gap:6px">${rm.map(r=>{const ne=(r.devices||[]).reduce((a,d)=>a+(d.entities||[]).length,0);return `<div class="row" style="padding:10px 14px;border-radius:12px;background:#16181a;gap:12px"><span class="sm" style="min-width:0"><b>${r.room}</b> <span class="dim">· ${(r.devices||[]).map(d=>pretty(d.name)||pretty(((d.entities||[])[0]||'').split('.').pop())).join(' · ')}</span></span><span class="sm red" style="flex-shrink:0">${ne} reading${ne===1?'':'s'} offline</span></div>`}).join('')||'<div class="sm dim">Nothing offline.</div>'}</div>`;
 """
 
 
@@ -497,12 +571,29 @@ def health(R):
     owner = R.owner_id()
     U = R.ura_entity
     vis = [{"condition": "user", "users": [owner]}]
-    rows = tile("rows", HE_ROWS, E=dict(nm=U("sensor.ura_notification_manager_nm_alert_state"), nmc=U("sensor.ura_notification_manager_notifications_today"),
-                                        nmd=U("sensor.ura_notification_manager_notification_delivery_rate"), coord=U("sensor.ura_coordinator_manager_coordinator_summary"),
-                                        hahm=R.ext("sensor.hahm_layers"), off=U("sensor.ura_coordinator_manager_devices_offline", required=False),
-                                        gen=R.ext("sensor.generac_2325624_status_2"), ups1=R.ext("sensor.av_closet_madrone_av_ups_status"), ups2=R.ext("sensor.phalanxu8_423_ups_my_ups_status"),
-                                        last=U("sensor.ura_coordinator_manager_last_activity"), safety=U("sensor.ura_safety_coordinator_safety_status"),
-                                        mem=U("sensor.ura_coordinator_manager_memory_usage")), vis=vis, css=[{"cursor": "default"}, {"height": "calc(100vh - 32px)"}])
+    E = dict(nm=U("sensor.ura_notification_manager_nm_alert_state"), nmc=U("sensor.ura_notification_manager_notifications_today"),
+             nmd=U("sensor.ura_notification_manager_notification_delivery_rate"), coord=U("sensor.ura_coordinator_manager_coordinator_summary"),
+             hahm=R.ext("sensor.hahm_layers"), off=U("sensor.ura_coordinator_manager_devices_offline", required=False),
+             gen=R.ext("sensor.generac_2325624_status_2"), ups1=R.ext("sensor.av_closet_madrone_av_ups_status"), ups2=R.ext("sensor.phalanxu8_423_ups_my_ups_status"),
+             last=U("sensor.ura_coordinator_manager_last_activity"), safety=U("sensor.ura_safety_coordinator_safety_status"),
+             mem=U("sensor.ura_coordinator_manager_memory_usage"))
+    taps = {
+        "nm": {"action": "perform-action", "perform_action": "button.press", "target": {"entity_id": U("button.ura_notification_manager_acknowledge_alert")},
+               "confirmation": {"text": "Acknowledge the active alert?"}},
+        "coord": {"action": "more-info", "entity": E["coord"]}, "ha": {"action": "more-info", "entity": E["hahm"]},
+        "off": {"action": "navigate", "navigation_path": "/ura-v9/devices-offline"}, "gen": {"action": "more-info", "entity": E["gen"]},
+        "saf": {"action": "more-info", "entity": E["safety"]}, "last": {"action": "more-info", "entity": E["last"]}, "db": {"action": "more-info", "entity": E["mem"]},
+    }
+    row_cards = []
+    for k in ["nm", "coord", "ha", "off", "gen", "saf", "last", "db"]:
+        if k == "off" and not E["off"]:
+            continue
+        c = tile("x", HE_ROW, E=dict(E, k=k), tap=taps[k], hold={"action": "more-info", "entity": E["nm"] if k == "nm" else taps[k].get("entity", E["off"])},
+                 css=[{"background": "#16181a"}, {"border": "none"}, {"border-radius": "12px"}, {"padding": "8px 14px"}, {"height": "auto"}, {"min-height": "0"}])
+        c.pop("view_layout", None)
+        row_cards.append(c)
+    rows = tile("rows", HE_HEAD, E=E, vis=vis, extra={"r": (stack(row_cards, 6), at("80px"))},
+                css=[{"cursor": "default"}, {"height": "calc(100vh - 32px)"}])
     sw = stack([sw_row(U("switch.ura_security_coordinator_enabled"), "Security system", conf="Turn the security system on or off?"),
                 sw_row(U("switch.ura_notification_manager_enabled"), "Notifications on", conf="Turn notifications on or off?"),
                 sw_row(U("switch.ura_notification_manager_messaging_suppressed"), "Mute all messaging", conf="Mute or unmute all messaging?"),
@@ -510,38 +601,126 @@ def health(R):
     ctl = tile("ctl", r"""return CSS+`${hd('heart','Owner controls','URA systems')}`;""", vis=vis, extra={"s": (sw, at("74px"))}, css=[{"cursor": "default"}, {"height": "calc(100vh - 32px)"}])
     deny = tile("rows", r"""return CSS+`<div class="mid dim">House health is on Oji’s account only.</div>`;""",
                 vis=[{"condition": "user", "users": [u["id"] for u in R.users if u["id"] != owner and not u.get("system_generated")]}])
-    return view("health", "House health", ["rows ctl"], "1fr 300px", "1fr", [rows, ctl, deny], owner)
+    v = view("health", "House health", ["rows ctl"], "1fr 300px", "1fr", [rows, ctl, deny], owner)
+    # Devices offline subview (owner)
+    lst = tile("x", OFF_LIST, E={"off": E["off"]}, vis=vis, css=[{"cursor": "default"}, {"height": "calc(100vh - 92px)"}, {"overflow-y": "auto"}])
+    lst.pop("view_layout", None)
+    off_v = {"title": "Devices offline", "path": "devices-offline", "subview": True, "back_path": "/ura-v9/health", "type": "panel",
+             "background": v["background"], "cards": [{"type": "vertical-stack", "cards": [{"type": "custom:layout-card", "layout_type": "custom:grid-layout", "layout": {"grid-template-columns": "1fr auto", "margin": "0"},
+                                                       "cards": [{"type": "markdown", "content": " ", "card_mod": {"style": "ha-card { background: none; border: none; }"}},
+                                                                 small_btn("← House health", {"action": "navigate", "navigation_path": "/ura-v9/health"}, h="44px", radius="12px")]}, lst],
+                                  "card_mod": {"style": "#root { padding: 16px; gap: 8px; }"}}]}
+    return [v, off_v] if E["off"] else v
 
 
 # ======================================================================= QUICK ACTIONS
+PICT_JS = r"""[[[ const s=entity?entity.state:'unavailable';const k=variables.kind;const G='#7cc68d',O='#f0a35a',D='#8a9299';
+const cap=x=>x?x.charAt(0).toUpperCase()+x.slice(1):'';let svg='',lab=cap(s),col=D;
+if(k==='garage'){const f=s==='open'?1:(['opening','closing'].includes(s)?0.5:0);let sl='';for(let i=0;i<5;i++){const y=20+i*13;if(y>20+f*65)sl+=`<rect x="12" y="${y}" width="72" height="10" rx="2" fill="#3a3f44"/>`;}
+ svg=`<svg width="96" height="78" viewBox="0 0 96 78" style="display:block;margin:0 auto"><path d="M4 76 V18 L48 4 L92 18 V76" fill="none" stroke="#4b5157" stroke-width="3"/><rect x="12" y="20" width="72" height="54" fill="#121416"/>${sl}</svg>`;
+ col=s==='closed'?G:(s==='open'?O:D);}
+else if(k==='cover'){const op=s!=='closed';let inner='';if(!op){for(let i=0;i<8;i++)inner+=`<div style="height:5px;margin:4px 5px 0;border-radius:2px;background:#4b5157"></div>`;}else{inner=`<div style="position:absolute;inset:0;background:linear-gradient(180deg,#556779,#2e3a44)"></div><div style="height:6px;margin:3px 5px;border-radius:2px;background:#4b5157;position:relative"></div>`;}
+ svg=`<div style="width:44px;height:58px;border-radius:6px;background:#16181a;margin:0 auto;position:relative;overflow:hidden">${inner}</div>`;col=s==='open'?O:D;lab=s==='closed'?'Shut':lab;}
+else if(k==='lock'){const c=s==='locked'?G:(s==='unlocked'?O:D);const sh=s==='locked'?'M17 26V17a10 10 0 0 1 20 0v9':'M17 26V17a10 10 0 0 1 19-4';
+ svg=`<svg width="54" height="54" viewBox="0 0 54 54" style="display:block;margin:0 auto"><path d="${sh}" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><rect x="10" y="25" width="34" height="24" rx="6" fill="#2b2f33" stroke="${c}" stroke-width="2"/><circle cx="27" cy="37" r="3.5" fill="${c}"/></svg>`;
+ col=c;const lc=entity&&entity.last_changed?new Date(entity.last_changed):null;const tm=lc?`${lc.getHours()%12||12}:${String(lc.getMinutes()).padStart(2,'0')}`:'';
+ lab=s==='unavailable'?'Offline':(s==='unknown'?'No report':(s==='locked'&&tm?`Locked<br>${tm}`:cap(s)));}
+else if(k==='pendant'){const n=Object.keys(states).filter(e=>e.startsWith('light.')&&states[e].state==='on').length;const on=n>0;
+ svg=`<svg width="160" height="100" viewBox="0 0 160 100" style="display:block;margin:0 auto">${on?`<defs><linearGradient id="pcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d6" stop-opacity=".55"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></linearGradient></defs><path d="M52 47 L10 100 L150 100 L108 47 Z" fill="url(#pcg)"/>`:''}<line x1="80" y1="0" x2="80" y2="24" stroke="#555b61" stroke-width="1.5"/><path d="M74 24 h12 l22 22 h-56 z" fill="${on?'#c9ccce':'#5b6166'}"/><ellipse cx="80" cy="47" rx="26" ry="4" fill="${on?'#fff6df':'#3a3f44'}"/></svg>`;
+ lab=`${n} light${n===1?'':'s'} on`;col=on?'#eac578':D;}
+return k==='pendant'?`<div style="width:100%">${svg}</div>`:`<div style="text-align:center;width:100%">${svg}<div style="font-size:calc(14px);font-weight:500;margin-top:6px;line-height:1.2;white-space:normal;overflow-wrap:anywhere">${variables.label}</div><div style="font-size:calc(13px);line-height:1.2;color:${col}">${lab}</div></div>` ]]]"""
+
+
+def act_btn(label, a, glyph=None, teal=False, center=False):
+    """Full-width action button (design .btn / .btn.t)."""
+    b = small_btn(label, a, h="42px", radius="12px", glyph=glyph, w="100%")
+    st = b["styles"]
+    if teal:
+        st["card"] = [x for x in st["card"] if "background" not in x and "color" not in x] + [{"background": "#1d3a3d"}, {"color": "#5fc4cf"}]
+    st["custom_fields"]["b"] = [{"display": "flex"}, {"align-items": "center"}, {"justify-content": "center" if center else "flex-start"}, {"width": "100%"}]
+    return b
+
+
+REMOTE_TXT = {"unlocked": ["work", "#f0a35a"], "locked": ["locked out", "#7cc68d"], "unavailable": ["offline", "#8a9299"]}
+
+
+def pict(entity, label, kind, conf=None, bg=True):
+    """Live illustration (garage door / patio cover / padlock / pendant); tap toggles, hold = more-info."""
+    TEMPLATES.setdefault("v9_pict", {"custom_fields": {"b": PICT_JS}})
+    t = {"action": "toggle"} if entity else {"action": "none"}
+    if conf and entity:
+        t = dict(t, confirmation={"text": conf})
+    c = {"type": "custom:button-card", "template": "v9_pict", "variables": {"label": label, "kind": kind},
+         "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
+         "tap_action": t, "hold_action": {"action": "more-info"} if entity else {"action": "none"},
+         "styles": {"card": [{"background": "#16181a" if bg else "transparent"}, {"border-radius": "14px"}, {"padding": "12px 6px" if bg else "4px 0"}, {"overflow": "visible"},
+                             {"box-shadow": "none"}, {"border": "none"}, {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}],
+                    "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}]}}}
+    if entity:
+        c["entity"] = entity
+    return c
+
+
+def note(text):
+    return {"type": "custom:button-card", "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
+            "tap_action": {"action": "none"}, "custom_fields": {"b": text},
+            "styles": {"card": [{"background": "rgba(95,196,207,.08)"}, {"border-radius": "10px"}, {"padding": "8px 12px"}, {"box-shadow": "none"},
+                                {"border": "none"}, {"color": "#aab2b8"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "12px"}],
+                       "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"text-align": "left"}, {"white-space": "normal"}, {"justify-self": "start"}]}}}
+
+
+QA_HDR = r"""
+let sub=E.s,c='';
+if(E.k==='garage'){const o=E.ids.filter(e=>!['closed'].includes(V(e))).length;sub=`A + B | ${o?o+' open':'Closed'}`;c=o?'o':'';}
+else if(E.k==='patio'){const o=E.ids.filter(e=>V(e)==='open').length;sub=`Patio | ${o?o+' open':'All closed'}`;c=o?'o':'';}
+else if(E.k==='doors'){const u=E.ids.filter(e=>V(e)==='unlocked').length,x=E.ids.filter(e=>!['locked','unlocked'].includes(V(e))).length;sub=`Locks | ${u?u+' unlocked':'All locked'}${x?` · ${x} offline`:''}`;c=u?'o':'';}
+else if(E.k==='lights'){const n=Object.keys(states).filter(e=>e.startsWith('light.')&&states[e].state==='on').length;sub=`House | ${n} light${n===1?'':'s'} on`;c='w';}
+return CSS+`${hd(E.i,E.t,sub,c)}`;"""
+
+
 def actions(R):
     owner = R.owner_id()
     U = R.ura_entity
-    def grp(area, icon, title, sub, rows):
-        return tile(area, r"""return CSS+`${hd(E.i,E.t,E.s)}`;""", E={"i": icon, "t": title, "s": sub}, extra={"r": (stack(rows, 6), at("74px"))}, css=[{"cursor": "default"}])
+    def grp(area, icon, title, kind, ids, rows, bottom):
+        extra = {"r": (stack(rows, 8), at("74px"))}
+        if bottom:
+            extra["z"] = (bottom, at(None, bottom="18px"))
+        return tile(area, QA_HDR, E={"i": icon, "t": title, "s": "", "k": kind, "ids": [e for e in ids if e]}, extra=extra, css=[{"cursor": "default"}])
     act = lambda svc, conf=None, target=None: dict({"action": "perform-action", "perform_action": svc}, **({"confirmation": {"text": conf}} if conf else {}), **({"target": target} if target else {}))
-    garage = grp("g1", "garage", "Garage", "A + B", [
-        sw_row(R.ext("cover.konnected_f0f5bd523b00_garage_door"), "Garage A", conf="Move Garage A?"),
-        sw_row(R.ext("cover.ratgdov25i_dbfe2a_door"), "Garage B", conf="Move Garage B?"),
-        sw_row(R.ext("lock.konnected_f0f5bd523b00_lock"), "A remote lockout", conf="Toggle the Garage A remote lockout?"),
-        sw_row(R.ext("lock.ratgdov25i_dbfe2a_lock_remotes"), "B remote lockout", conf="Toggle the Garage B remote lockout?"),
-        sw_row(U("switch.ura_security_coordinator_garage_lockout"), "Auto lockout at night", conf="Turn the automatic garage remote lockout on or off?"),
-        small_btn("Open both", act("script.ura_qa_garage_doors_open", "Open both garage doors?"), h="40px", radius="12px"),
-        small_btn("Close both", act("script.ura_qa_garage_doors_close", "Close both garage doors?"), h="40px", radius="12px")])
-    patio = grp("g2", "blinds", "Patio covers", "Patio", [sw_row(R.ext(f"cover.patio_{i}"), f"Patio {i}") for i in range(1, 6)] + [
-        small_btn("Open all", act("script.ura_qa_patio_covers_open"), h="40px", radius="12px"),
-        small_btn("Close all", act("script.ura_qa_patio_covers_close"), h="40px", radius="12px")])
+    btn = act_btn
+    pair = lambda a, b: stack([a, b], 8, cols=2)
+    gA, gB = R.ext("cover.konnected_f0f5bd523b00_garage_door"), R.ext("cover.ratgdov25i_dbfe2a_door")
+    remote_txt = {"unlocked": ["Remotes work", "#f0a35a"], "locked": ["Remotes locked", "#7cc68d"], "unavailable": ["Offline", "#8a9299"]}  # noqa
+    garage = grp("g1", "garage", "Garage", "garage", [gA, gB], [
+        stack([pict(gA, "Garage A", "garage", conf="Move Garage A?"), pict(gB, "Garage B", "garage", conf="Move Garage B?")], 10, cols=2),
+        sw_row(R.ext("lock.konnected_f0f5bd523b00_lock"), "Garage A", conf="Toggle the Garage A remote lockout?", txt=remote_txt),
+        sw_row(R.ext("lock.ratgdov25i_dbfe2a_lock_remotes"), "Garage B", conf="Toggle the Garage B remote lockout?", txt=remote_txt),
+        sw_row(U("switch.ura_security_coordinator_garage_lockout"), "Auto lockout at night", conf="Turn the automatic garage remote lockout on or off?")],
+        pair(btn("Open both", act("script.ura_qa_garage_doors_open", "Open both garage doors?")),
+             btn("Close both", act("script.ura_qa_garage_doors_close", "Close both garage doors?"))))
+    covers = [R.ext(f"cover.patio_{i}") for i in range(1, 6)]
+    solar = U("switch.ura_hvac_coordinator_solar_cover_management", required=False)
+    solar_line = {"type": "custom:button-card", "entity": solar, "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
+                  "tap_action": {"action": "more-info"}, "hold_action": {"action": "more-info"},
+                  "custom_fields": {"b": "[[[ const on=entity&&entity.state==='on';return `<span style=\"color:${on?'#5fc4cf':'#8a9299'}\">Solar cover control is ${on?'on':'off'}.</span>` ]]]"},
+                  "styles": {"card": [{"background": "transparent"}, {"padding": "2px 0"}, {"box-shadow": "none"}, {"border": "none"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "13px"}],
+                             "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"justify-self": "start"}, {"text-align": "left"}]}}}
+    patio = grp("g2", "blinds", "Patio covers", "patio", covers, [
+        dict(stack([pict(c, str(i), "cover", bg=False) for i, c in enumerate(covers, 1)], 4, cols=5), v9_keep_cols=True)] + ([solar_line] if solar else []),
+        pair(btn("Open all", act("script.ura_qa_patio_covers_open")), btn("Close all", act("script.ura_qa_patio_covers_close"))))
     locks = [R.ext("lock.doorlock_kwikset_zwave_frontentry"), R.ext("lock.garage_hallway_doorlock_kwikset916_zwave_garagehallway"), R.ext("lock.master_bedroom_lock")]
-    doors = grp("g3", "lock", "Doors", "Locks", [
-        sw_row(locks[0], "Front door", conf="Lock or unlock the front door?"), sw_row(locks[1], "Garage hallway", conf="Lock or unlock the garage hallway door?"),
-        sw_row(locks[2], "Master (passage)", conf="Lock or unlock the master bedroom door?"),
-        sw_row(U("switch.ura_security_coordinator_away_lock"), "Away lock (bedroom)", conf="Turn Away Lock on or off?"),
-        small_btn("Lock all", act("lock.lock", "Lock the doors?", {"entity_id": locks}), h="40px", radius="12px")])
-    lights = grp("g4", "bulb", "Lights, fans, blinds", "House", [
-        small_btn("Common areas off", act("script.ura_qa_common_areas_off"), h="44px", radius="12px"),
-        small_btn("Whole house off", act("script.ura_qa_house_off", "Turn off every light and fan in the house?"), h="44px", radius="12px"),
-        small_btn("Close common blinds", act("script.ura_qa_common_blinds_close"), h="44px", radius="12px"),
-        small_btn("Close all blinds", act("script.ura_qa_all_blinds_close", "Close every blind in the house?"), h="44px", radius="12px"),
-        small_btn("Guest left", act("button.press", "End guest mode now?", {"entity_id": U("button.ura_presence_coordinator_guest_left")}), h="44px", radius="12px")])
+    doors = grp("g3", "lock", "Doors", "doors", locks, [
+        stack([pict(locks[0], "Front", "lock", conf="Lock or unlock the front door?", bg=False),
+               pict(locks[1], "Garage hall", "lock", conf="Lock or unlock the garage hallway door?", bg=False),
+               pict(locks[2], "Master", "lock", conf="Lock or unlock the master bedroom door?", bg=False)], 6, cols=3),
+        sw_row(U("switch.ura_security_coordinator_away_lock"), "Away lock (bedroom)", conf="Turn Away Lock on or off?")],
+        btn("Lock all", act("lock.lock", "Lock the doors?", {"entity_id": locks}), "lock", teal=True, center=True))
+    lights = grp("g4", "bulb", "Lights, fans, blinds", "lights", [], [
+        pict(None, "", "pendant", bg=False),
+        btn("Common areas off", act("script.ura_qa_common_areas_off"), "sofa"),
+        btn("Whole house off", act("script.ura_qa_house_off", "Turn off every light and fan in the house?"), "power"),
+        btn("Close common blinds", act("script.ura_qa_common_blinds_close"), "blinds"),
+        btn("Close all blinds", act("script.ura_qa_all_blinds_close", "Close every blind in the house?"), "blinds"),
+        btn("Guest left", act("button.press", "End guest mode now?", {"entity_id": U("button.ura_presence_coordinator_guest_left")}), "exit")], None)
     hdr = header("hdr", "Quick actions", "Garage, patio, doors, lights and blinds · one tap each")
     return view("actions", "Quick actions", ["hdr hdr hdr hdr", "g1 g2 g3 g4"], "1fr 1fr 1fr 1fr", "72px 1fr", [hdr, garage, patio, doors, lights], owner)

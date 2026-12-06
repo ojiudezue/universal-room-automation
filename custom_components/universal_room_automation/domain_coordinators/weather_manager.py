@@ -375,20 +375,37 @@ class WeatherProviderManager:
             return None
 
     def _check_provider_health(self, entity_id: str) -> WeatherProviderHealth:
-        """Derive health status for a single provider from current HA state."""
+        """Derive health status for a single provider from current HA state.
+
+        Staleness is time since the provider last REPORTED (the most recent
+        of ``last_reported`` (HA >= 2024.3), ``last_updated`` and
+        ``last_changed``), NOT time since its condition string changed.
+        ``last_changed`` alone moves only when the condition changes, so a
+        provider steady on ``sunny`` for 6h was marked STALE while still
+        reporting every 30 min (URA-WEATHER-PROVIDERS-ALL-STALE-1, 2026-12-06).
+        """
         try:
             state = self.hass.states.get(entity_id)
             if state is None or state.state in ("unavailable", "unknown"):
                 return WeatherProviderHealth.UNAVAILABLE
 
-            # Staleness check — entity's last_changed timestamp
-            last_changed = state.last_changed
-            if last_changed is not None:
+            # Staleness check — time since the provider last reported.
+            stamps = [
+                ts for ts in (
+                    getattr(state, "last_reported", None),
+                    getattr(state, "last_updated", None),
+                    getattr(state, "last_changed", None),
+                )
+                if isinstance(ts, datetime)
+            ]
+            stamps = [
+                ts if ts.tzinfo is not None else ts.replace(tzinfo=dt_util.UTC)
+                for ts in stamps
+            ]
+            if stamps:
+                last_seen = max(stamps)
                 now = dt_util.utcnow()
-                # Make last_changed timezone-aware for comparison
-                if last_changed.tzinfo is None:
-                    last_changed = last_changed.replace(tzinfo=dt_util.UTC)
-                age_hours = (now - last_changed).total_seconds() / 3600
+                age_hours = (now - last_seen).total_seconds() / 3600
                 if age_hours > self._staleness_max_hours():
                     return WeatherProviderHealth.STALE
 
@@ -889,12 +906,11 @@ class WeatherProviderManager:
 
     def _hourly_provider_reachable(self, entity_id: str) -> bool:
         """Hourly-path health gate (Review A A-MED-1): refuse only an
-        UNAVAILABLE provider. `STALE` (condition `last_changed` older than
-        weather_staleness_max_hours) is NOT a freshness signal for hourly
-        rows: `last_changed` moves only when the condition STRING changes,
-        so a provider steady on `cloudy` all night would be refused exactly
-        in long pre-storm conditions. Hourly freshness is FORECAST_STALE_MIN
-        on each provider's own `fetched_at`."""
+        UNAVAILABLE provider. `STALE` (no report — last_reported /
+        last_updated — within weather_staleness_max_hours; it used to be
+        condition `last_changed`, fixed by URA-WEATHER-PROVIDERS-ALL-STALE-1)
+        is still not the hourly freshness signal: hourly freshness is
+        FORECAST_STALE_MIN on each provider's own `fetched_at`."""
         return self._check_provider_health(entity_id) != WeatherProviderHealth.UNAVAILABLE
 
     async def _fetch_provider_hourly(self, entity_id: str) -> dict[datetime, dict]:
