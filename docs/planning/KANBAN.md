@@ -2,14 +2,14 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T17:30:39-06:00_ - _Data commit: `7f75734fcf54`_ - _last_reconciled: 2026-12-05_
+_Generated: 2026-12-05T17:31:18-06:00_ - _Data commit: `e9345b6b8039`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
 
 | Column | Count |
 |---|---:|
-| 📥 Inbox | 1 |
+| 📥 Inbox | 2 |
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 26 |
@@ -21,7 +21,7 @@ _Generated: 2026-12-05T17:30:39-06:00_ - _Data commit: `7f75734fcf54`_ - _last_r
 | 🅿️ Parked | 156 |
 | ✅ Done | 523 |
 
-## 📥 Inbox (1)
+## 📥 Inbox (2)
 _raw capture_
 
 ### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
@@ -30,6 +30,14 @@ _created 2026-11-30 12:00_
 - **Origin:** 2026-11-30 - Cross-session from Factotum 1126: Oji had it run Google's Modern Web Guidance audit on its board (derived from Homelab's renderer) and asked URA to absorb and adjust. Audit: ~/Code/Factotum/docs/reviews/board-web-standards-a...
 - **Why:** Candidate items, each to be checked against scripts/kanban_render.py before porting: (1) controls with only placeholder/aria-label need <label for>; (2) tap targets <24px, 44px under pointer:coarse; (3) dark mode only on [data-theme=dark...
 - **Next:** Verify each item against our renderer output (kanban_board.html + kanban_decisions.html); port the ones that apply; Tier 1 review; re-render.
+- **Forensic keys (1):**
+  - `tier`: 1
+
+### `V9-ZONE1-PRESET-VS-SUMMARY-1` - v9 Climate zone 1: preset pill reads Home while decision_summary says Away since 18:14 — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **inbox**
+_created 2026-12-05 18:25_
+- **Origin:** 2026-12-05 - Seen in the phone pass of ura-v9 Climate: Main + Master pill Home, summary Away since 18:14; no one in this zone. Builder noted zone 1 thermostat falsely reports home while URA re-sends away every 10 min.
+- **Next:** Investigate which source each reads (CL_ZONE E.p vs adapter preset_of_for) and make the pill and sentence agree on the URA-intended preset, labelling a thermostat that disagrees.
 - **Forensic keys (1):**
   - `tier`: 1
 

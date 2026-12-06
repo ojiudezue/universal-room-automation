@@ -23,6 +23,16 @@ NAV = [("home", "home", "Home"), ("actions", "power", "Quick actions"), ("rooms"
 
 
 TEMPLATES: dict = {}
+PHONE = "(max-width: 900px)"
+WALL = "(min-width: 901px)"
+# Phone: content defines tile height and absolutely placed blocks (buttons, switch rows, nested cards)
+# flow below the tile body instead of overlapping it. Wall panels (1280 px) never match.
+PHONE_TILE_CSS = ("@media " + PHONE + " { ha-card { height: auto !important; min-height: 96px; } "
+                  "#container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } "
+                  "#container > div { width: auto !important; } #container > #b { height: auto !important; } "
+                  "#container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; "
+                  "left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; "
+                  "justify-self: stretch !important; width: auto !important; min-width: 0; } }")
 
 
 def _tmpl(body_js):
@@ -43,6 +53,7 @@ def _slim(E, body_js):
 
 def tile(area, body_js, tap=None, hold=None, entity=None, css=None, timer=None, vis=None, extra=None, E=None, OWNER=None):
     TEMPLATES.setdefault("v9_tile", {
+        "extra_styles": PHONE_TILE_CSS,
         "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
         "styles": {"card": TILE_CSS,
                    "grid": [{"grid-template-areas": '"b"'}, {"grid-template-columns": "1fr"}, {"grid-template-rows": "1fr"}],
@@ -108,11 +119,31 @@ def rail(active, owner):
         if path == "health":
             b = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": b}
         cards.append(b)
-    return {"type": "vertical-stack", "cards": cards, "view_layout": {"grid-area": "rail"},
+    wall = {"type": "vertical-stack", "cards": cards, "view_layout": {"grid-area": "rail", "show": {"mediaquery": WALL}},
             "card_mod": {"style": "#root { gap: 10px !important; padding-top: 6px; }"}}
+    pcards = json.loads(json.dumps(cards))
+    for b in pcards:
+        bb = b.get("card", b)
+        bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "width" not in x and "height" not in x] + [{"width": "38px"}, {"height": "38px"}]
+    phone = {"type": "horizontal-stack", "cards": pcards, "view_layout": {"grid-area": "rail", "show": {"mediaquery": PHONE}},
+             "card_mod": {"style": "#root { gap: 2px !important; justify-content: space-between; }"}}
+    return [wall, phone]
 
 
-def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100vh"):
+def _phone_areas(areas):
+    seen = []
+    for row in areas:
+        for a in row.split():
+            if a not in seen and a != ".":
+                seen.append(a)
+    return seen
+
+
+def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100vh", phone_hide=()):
+    order = [a for a in _phone_areas(areas) if a not in phone_hide]
+    for c in cards:
+        if c.get("view_layout", {}).get("grid-area") in phone_hide:
+            c["view_layout"]["show"] = {"mediaquery": WALL}
     grid = {
         "type": "custom:layout-card",
         "layout_type": "custom:grid-layout",
@@ -125,8 +156,16 @@ def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100
             "height": height if not scroll else "auto",
             "box-sizing": "border-box",
             "margin": "0",
+            "mediaquery": {PHONE: {
+                "grid-template-columns": "minmax(0, 1fr)",
+                "grid-template-rows": "auto",
+                "grid-auto-rows": "auto",
+                "grid-template-areas": "\n".join(f'"{a}"' for a in ["rail"] + order),
+                "padding": "10px 10px 24px",
+                "height": "auto",
+            }},
         },
-        "cards": [rail(path, owner)] + cards,
+        "cards": rail(path, owner) + cards,
     }
     return {"title": title, "path": path, "type": "panel", "background": BG, "cards": [grid]}
 
@@ -203,7 +242,31 @@ def home(R):
     music = tile("music", js.HOME_MUSIC, E=E, OWNER=owner, css=[{"padding": "0"}])
     return view("home", "Home", ['hero needs next next music', 'hero energy climate security music', 'hero people cars weather music'],
                 "452px 1fr 1fr 1fr 44px", "128px 1fr 1fr",
-                [hero, needs, nxt, energy, climate, security, people, cars, weather, music], owner)
+                [hero, needs, nxt, energy, climate, security, people, cars, weather, music], owner, phone_hide=("music",))
+
+
+def _phone_cols(cols):
+    import re as _re
+    m = _re.match(r"repeat\((\d+),", cols.replace(" ", ""))
+    if m:
+        return "repeat(2, minmax(0, 1fr))" if int(m.group(1)) >= 2 else cols
+    return "minmax(0, 1fr)"
+
+
+def phoneify(node, top=True):
+    """Add a phone breakpoint to every nested grid (top-level view grids carry their own)."""
+    if isinstance(node, dict):
+        if node.get("layout_type") == "custom:grid-layout" and "grid-template-areas" not in node.get("layout", {}):
+            lay = node["layout"]
+            mq = {"grid-template-columns": _phone_cols(lay.get("grid-template-columns", "1fr")), "height": "auto"}
+            if lay.get("grid-auto-rows") in ("1fr", "150px"):
+                mq["grid-auto-rows"] = "minmax(150px, auto)"
+            lay.setdefault("mediaquery", {})[PHONE] = mq
+        for v in node.values():
+            phoneify(v, False)
+    elif isinstance(node, list):
+        for v in node:
+            phoneify(v, False)
 
 
 def build(R):
@@ -211,4 +274,5 @@ def build(R):
     import pages
     vs = ([home(R), pages.actions(R)] + rooms.rooms_views(R) + [pages.climate(R), pages.energy(R)] + pages.security(R)
           + [pages.people(R), pages.health(R)])
+    phoneify(vs)
     return {"kiosk_mode": {"hide_header": True, "hide_sidebar": True}, "button_card_templates": TEMPLATES, "views": vs}

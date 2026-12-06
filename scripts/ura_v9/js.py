@@ -36,7 +36,7 @@ ICONS = "const I=" + __import__("json").dumps(ICON_PATHS) + ";" + r"""
 const ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="display:block">${I[n]||''}</svg>`;
 """
 
-CSS = r"""<style>
+CSS = r"""<style>@media (max-width:900px){.mg{grid-template-columns:repeat(2,minmax(0,1fr))!important}.pw{flex-wrap:wrap!important;row-gap:6px}.wo{display:none!important}.po{display:block!important}.ph{font-size:19px!important}}.po{display:none}
 .t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}
 .hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}
 .chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}

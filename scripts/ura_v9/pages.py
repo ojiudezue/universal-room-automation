@@ -140,9 +140,9 @@ const cost=parseFloat(V(E.cost)),sv=parseFloat(V(E.saved));const sit=V(E.sit);co
 const reason=A(E.bs,'reason')||'';const nb=A(E.bs,'next_decision_boundary')||{};
 const chipT=(t)=>`<span class="pchip" style="background:#1f3033;color:#5fc4cf">${t}</span>`;
 const cell=(a,b,u='',c='')=>`<div><div class="xs dim">${a}</div><div class="mid ${c}">${b}${u?` <span class="u">${u}</span>`:''}</div></div>`;
-return CSS+`<div class="row"><div class="cap">Energy posture</div><div style="display:flex;gap:6px">${chipT(grid?'Grid connected':'Off grid')}${chipT('Situation '+(sit||'—'))}${chipT(inc&&inc!=='none'?'Storm: '+inc:'No storm hold')}</div></div>
-<div style="font-size:25px;font-weight:300;line-height:1.35;margin-top:10px">${reason}${nb.expected_action?`. Next: ${nb.expected_action}`:''}</div>
-<div style="display:flex;gap:28px;margin-top:14px">${cell('Now',isNaN(rate)?'—':(rate*100).toFixed(1)+'¢',cap(V(E.tou)))}${cell('Next',nxt?cap(nxt):'—',hrs?`in ${hrs} h`:'')}
+return CSS+`<div class="row"><div class="cap">Energy posture</div><div class="pw" style="display:flex;gap:6px">${chipT(grid?'Grid connected':'Off grid')}${chipT('Situation '+(sit||'—'))}${chipT(inc&&inc!=='none'?'Storm: '+inc:'No storm hold')}</div></div>
+<div class="ph" style="font-size:25px;font-weight:300;line-height:1.35;margin-top:10px">${reason}${nb.expected_action?`. Next: ${nb.expected_action}`:''}</div>
+<div class="pw" style="display:flex;gap:28px;margin-top:14px">${cell('Now',isNaN(rate)?'—':(rate*100).toFixed(1)+'¢',cap(V(E.tou)))}${cell('Next',nxt?cap(nxt):'—',hrs?`in ${hrs} h`:'')}
 ${cell('Spent today','$'+(isNaN(cost)?'—':cost.toFixed(2)),isNaN(sv)?'':`$${(cost+sv).toFixed(2)} without URA`)}${cell('Saved today','$'+(isNaN(sv)?'—':sv.toFixed(2)),'','green')}
 ${cell('This cycle','$'+(N(V(E.cyc_saved),2)??'—'),`saved · $${N(V(E.cyc_cost),0)??'—'} spent`)}${cell('Bill forecast','$'+(N(V(E.bill),2)??'—'))}</div>`;
 """
@@ -151,7 +151,9 @@ EN_FLOW = r"""
 const pv=parseFloat(V(E.pv));const bd=parseFloat(V(E.bd));const soc=N(V(E.soc));const L=(parseFloat(V(E.l1))||0)+(parseFloat(V(E.l2))||0);
 const net=parseFloat(V(E.net));const evs=V(E.evs);
 const box=(x,t,v,c)=>`<g><rect x="${x}" y="40" width="150" height="70" rx="16" fill="#16181a" stroke="${c}" stroke-opacity=".5"/><text x="${x+75}" y="68" fill="#eceff1" font-size="14" font-weight="600" text-anchor="middle" font-family="Open Sans">${t}</text><text x="${x+75}" y="90" fill="${c}" font-size="13" text-anchor="middle" font-family="Open Sans">${v}</text></g>`;
-return CSS+`${hd('bolt','Power right now','Envoy + SPAN | live')}<svg width="100%" height="128" viewBox="0 0 1150 128" preserveAspectRatio="xMidYMid meet" style="margin-top:4px">
+const prow=(a,v,c)=>`<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="sm" style="font-weight:600;color:${c}">${a}</span><span class="sm">${v}</span></div>`;
+const plist=`<div class="po" style="margin-top:8px">${prow('Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${prow('Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'discharging ':'charging ')+Math.abs(bd).toFixed(1)+' kW'}`,'#7cc68d')}${prow('House',(L/1000).toFixed(1)+' kW','#eceff1')}${prow('Grid',isNaN(net)?'—':(net>=0?net.toFixed(1)+' kW import':(-net).toFixed(1)+' kW export'),'#5fc4cf')}${prow('EV',cap(evs||'—'),'#8a9299')}</div>`;
+return CSS+`${hd('bolt','Power right now','Envoy + SPAN | live')}${plist}<svg class="wo" width="100%" height="128" viewBox="0 0 1150 128" preserveAspectRatio="xMidYMid meet" style="margin-top:4px">
 <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5fc4cf"/></marker></defs>
 ${box(0,'Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${box(250,'Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'−':'+')+Math.abs(bd).toFixed(1)} kW`,'#7cc68d')}${box(500,'House',(L/1000).toFixed(1)+' kW','#eceff1')}
 ${box(750,'Grid',isNaN(net)?'—':(net>=0?'+'+net.toFixed(1)+' kW import':net.toFixed(1)+' kW export'),'#5fc4cf')}${box(1000,'EV',cap(evs||'—'),'#8a9299')}
@@ -164,7 +166,7 @@ const cell=(a,v)=>`<div class="li" style="margin:0;flex-direction:column;align-i
 const cw=A(b,'charge_window_opens_at');
 const agree=rs.commanded&&rs.hardware_enforced?`Reserve check: URA ${rs.commanded.value} · battery ${Math.round(rs.hardware_enforced.value)}${rs.cloud_oracle?' · Enphase cloud '+Math.round(parseFloat(rs.cloud_oracle.value)):''}`:'';
 return CSS+`${hd('bolt','Battery strategy',`${cap(V(b))} | ${cap(A(b,'arbitrage_phase')||'')}`,'g')}
-<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px">
+<div class="mg" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px">
 ${cell('Reserve now',(A(b,'current_commanded_reserve')??'—')+'%')}${cell('Peak buffer',(A(b,'buffer_need_pct')??A(b,'peak_buffer_target')??'—')+'%')}${cell('Charge window',cw?T12(cw):'—')}
 ${cell('Tonight’s drain',(A(b,'current_offpeak_drain_target')??'—')+'%')}${cell('Battery',(N(A(b,'soc'))??'—')+'%')}${cell('Arbitrage','$'+(N(V(E.arb),2)??'—')+' today · $'+(N(V(E.arbc),2)??'—')+' cycle')}
 ${cell('Efficiency',(N(parseFloat(V(E.eff))*100,1)??'—')+'% measured')}${cell('Hardware',(A(b,'hardware_noncompliance_state')||{}).reserve_soc&&(A(b,'hardware_noncompliance_state')).reserve_soc.active?'not obeying':'obeying commands')}${cell('Grid charge',A(b,'grid_charge_withheld_untrusted')?'withheld':'allowed')}</div>
@@ -181,7 +183,7 @@ EN_EV = r"""
 const rng=N(V(E.cx_range));const soc=N(V(E.cx_soc));const plan=V(E.plan);const evs=V(E.evs);
 const cell=(a,b,c)=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px;position:relative;overflow:hidden">${a}${b}${c}</div>`;
 return CSS+`${hd('car','EV charging',`${cap(evs)} | plan ${cap(plan)}`)}
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.2fr;gap:12px;margin-top:12px">
+<div class="mg" style="display:grid;grid-template-columns:1fr 1fr 1fr 1.2fr;gap:12px;margin-top:12px">
 ${cell(`<span class="xs dim">CX-90 · Garage A</span>`,`<span class="mid">${soc??'—'}%</span>`,`<span class="xs dim">${rng??'—'} mi range</span><img src="/local/ura_vehicles/cx90_3.png" style="position:absolute;right:-40px;bottom:-4px;width:110px;opacity:.9">`)}
 ${cell(`<span class="xs dim">BMW X5 · not connected</span>`,`<span class="mid dim">—</span>`,`<span class="xs dim">placeholder until it’s linked</span>`)}
 ${cell(`<span class="xs dim">Chargers</span>`,`<span class="sm">A ${N(V(E.ra),1)??0} kW · B ${N(V(E.rb),1)??0} kW</span>`,'')}
@@ -214,7 +216,7 @@ ${row('power','Network UPS',ok(ups2)&&ups2!=='COMMLOST'?ups2:'Not reporting',ok(
 EN_SAVED = r"""
 const cell=(a,b)=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start"><span class="xs dim">${a}</span><span style="font-weight:600">${b}</span></div>`;
 return CSS+`${hd('check','What URA has saved','Peak avoidance + arbitrage','g')}<div class="big green" style="margin-top:14px">$${N(V(E.life),2)??'—'}</div><div class="xs dim">lifetime</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px">${cell('This cycle','$'+(N(V(E.cyc),2)??'—'))}${cell('Today','$'+(N(V(E.today),2)??'—')+' saved · $'+(N(V(E.cost),2)??'—')+' spent')}
+<div class="mg" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px">${cell('This cycle','$'+(N(V(E.cyc),2)??'—'))}${cell('Today','$'+(N(V(E.today),2)??'—')+' saved · $'+(N(V(E.cost),2)??'—')+' spent')}
 ${cell('kWh avoided',(N(V(E.kwh))??'—')+' this cycle')}${cell('Tomorrow','$'+(N(V(E.tom),2)??'—')+' cost forecast')}</div>`;
 """
 
@@ -339,7 +341,7 @@ return CSS+`${hd('eye','Today at the doors',`Perimeter + crossings | ${ev.length
 
 CAM_STRIP = r"""
 const tiles=E.cams.slice(0,E.n||8).map(([c,n])=>{const p=A(c,'entity_picture');return `<div style="border-radius:10px;overflow:hidden;position:relative;background:#1d2226 ${p?`url('${p}') center/cover`:''};height:${E.h||74}px"><span class="xs" style="position:absolute;left:6px;bottom:4px;font-weight:600;text-shadow:0 1px 3px #000">${n}</span></div>`}).join('');
-return CSS+`${hd('eye','Cameras',`${E.cams.length} doors + outside | stills, tap for all`)}<div style="display:grid;grid-template-columns:repeat(${E.cols||4},1fr);gap:6px;margin-top:10px">${tiles}</div>`;
+return CSS+`${hd('eye','Cameras',`${E.cams.length} doors + outside | stills, tap for all`)}<div class="mg" style="display:grid;grid-template-columns:repeat(${E.cols||4},1fr);gap:6px;margin-top:10px">${tiles}</div>`;
 """
 
 CAMS = [("camera.madrone_g6_entry_high_resolution_channel", "Entry"), ("camera.madrone_g6_entry_package_camera", "Entry package"),
@@ -412,7 +414,7 @@ def security(R):
 PE_CENSUS = r"""
 const inside=A(E.census,'inside_count')??'—',outside=A(E.census,'outside_count')??'—';const res=A(E.hs,'residents_home')??0;const g=V(E.guests)??0;const hs=V(E.hs);
 const c=(a,b,cl='')=>`<div><div class="cap">${a}</div><div class="big ${cl}" style="font-size:44px">${b}</div></div>`;
-return CSS+`<div class="row" style="justify-content:flex-start;gap:28px">${c('In the house',inside)}${c('Residents home',`${res}<span class="u">of ${E.persons.length}</span>`)}${c('Guests',g,'gold')}${c('Outside',outside)}
+return CSS+`<div class="row pw" style="justify-content:flex-start;gap:28px">${c('In the house',inside)}${c('Residents home',`${res}<span class="u">of ${E.persons.length}</span>`)}${c('Guests',g,'gold')}${c('Outside',outside)}
 <div><div class="cap">Mode</div><div class="mid gold" style="margin-top:6px">${cap(hs)}</div><div class="sm dim">since ${T12(A(E.hs,'state_since'))}</div></div></div>`;
 """
 
@@ -434,7 +436,7 @@ const cell=(a,b,c='')=>`<div class="li" style="margin:0;flex-direction:column;al
 const pr=V(E.trk)||'—';const ba=V(E.bta),bt=V(E.btt);const dark=S(E.cam);const den=dark?dark.attributes.denominator:null,un=dark?dark.attributes.unavailable_count:null;const conf=V(E.conf);
 if(!own){const rooms=A(E.rooms,'rooms')||[];return CSS+`${hd('door','Rooms in use',`Now | ${rooms.length} room${rooms.length===1?'':'s'}`,'w')}<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">${rooms.map(r=>`<span class="li" style="margin:0">${r}</span>`).join('')||'<span class="sm dim">All rooms are empty.</span>'}</div>`;}
 const ev=[];(A(E.inn,'entries')||[]).forEach(x=>ev.push([x.time,'in',x.person_id]));(A(E.out,'entries')||[]).forEach(x=>ev.push([x.time,'out',x.person_id]));ev.sort((a,b)=>new Date(b[0])-new Date(a[0]));
-return CSS+`${hd('pulse','How URA knows','Signals | today')}<div style="display:grid;grid-template-columns:repeat(4,1fr) 2.2fr;gap:8px;margin-top:12px">
+return CSS+`${hd('pulse','How URA knows','Signals | today')}<div class="mg" style="display:grid;grid-template-columns:repeat(4,1fr) 2.2fr;gap:8px;margin-top:12px">
 ${cell('Phones',pr)}${cell('Bluetooth',`${ba??'—'} of ${bt??'—'} up`)}${cell('Cameras',den!=null?`${den-(un||0)} of ${den} up`:'—',un?'orange':'green')}${cell('Headcount',cap(conf)+' confidence',conf==='high'?'green':'orange')}
 <div class="li" style="margin:0;flex-direction:column;align-items:stretch;gap:4px"><span class="sm dim">Last 3 door crossings</span>${ev.slice(0,3).map(x=>`<span class="sm"><b>${T12(x[0])}</b> ${x[1]} · ${x[2]==='unidentified'?'unidentified':cap(x[2]).split(' ')[0]}</span>`).join('')}</div></div>`;
 """
