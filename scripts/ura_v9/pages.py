@@ -256,10 +256,10 @@ const line=(pts,col,dash='',wd=2,op=1)=>pts.length?`<path d="${pts.map((p,i)=>(i
 const area=(pts,col,op)=>pts.length?`<path d="M${X(pts[0][0]).toFixed(1)} ${Y(0)} ${pts.map(p=>'L'+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ')} L${X(pts[pts.length-1][0]).toFixed(1)} ${Y(0)} Z" fill="${col}" opacity="${op}"/>`:'';
 const step=(pts,col,dash)=>{if(!pts.length)return '';let d='M'+X(pts[0][0]-0.25).toFixed(1)+' '+Y(pts[0][1]).toFixed(1);pts.forEach(p=>{d+=' H'+X(p[0]-0.25).toFixed(1)+' V'+Y(p[1]).toFixed(1)+' H'+X(p[0]+0.25).toFixed(1)});return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="${dash}"/>`};
 const sch=A(E.tou,'schedule_today')||[];const hm=s=>{const [h,m]=String(s).split(':').map(Number);return h+(m||0)/60};
-const bands=()=>sch.filter(r=>r.period&&r.period!=='off_peak').map(r=>{const a=hm(r.start),b=hm(r.end)||24;return `<rect x="${X(a)}" y="${PT}" width="${X(b>a?b:24)-X(a)}" height="${H-PT-PB}" fill="${r.period==='peak'?'rgba(216,140,60,.16)':'rgba(216,140,60,.08)'}"/>`}).join('');
+const bands=()=>sch.filter(r=>r.period&&r.period!=='off_peak').map(r=>{const a=hm(r.start),b=hm(r.end)||24;const e=b>a?b:24;const pk=r.period==='peak';return `<rect x="${X(a)}" y="${PT}" width="${X(e)-X(a)}" height="${H-PT-PB}" fill="${pk?'rgba(216,140,60,.16)':'rgba(216,140,60,.08)'}"/><text x="${(X(a)+X(e))/2}" y="${PT+11}" fill="#b98a55" font-size="10" text-anchor="middle">${pk?'Peak':'Mid-peak'}</text>`}).join('');
 const nowH=hrs(Date.now());
 const axis=(ticks,fmt)=>[0,6,12,18,24].map(i=>`<text x="${X(i)}" y="${H-5}" fill="#8a9299" font-size="11" text-anchor="${i===0?'start':i===24?'end':'middle'}">${String(i).padStart(2,'0')}</text>`).join('')+ticks.map(v=>`<line x1="${PL}" x2="${W-PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.06)"/><text x="${PL-4}" y="${Y(v)+4}" fill="#6b737a" font-size="10" text-anchor="end">${fmt(v)}</text>`).join('')+`<line x1="${X(nowH)}" x2="${X(nowH)}" y1="${PT}" y2="${H-PB}" stroke="#eceff1" stroke-dasharray="2 3" opacity=".35"/>`;
-const leg=(items)=>`<div class="pw" style="display:flex;gap:12px;flex-wrap:wrap">${items.map(([c,t,d])=>`<span class="xs dim" style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:0;border-top:2px ${d?'dashed':'solid'} ${c}"></span>${t}</span>`).join('')}</div>`;
+const leg=(items)=>`<div class="pw" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end">${items.map(([c,t,d])=>`<span class="xs dim" style="display:inline-flex;align-items:center;gap:5px">${d==='band'?`<span style="width:12px;height:12px;border-radius:3px;background:rgba(216,140,60,.35)"></span>`:`<span style="width:14px;height:0;border-top:2px ${d?'dashed':'solid'} ${c}"></span>`}${t}</span>`).join('')}</div>`;
 let body='',capn='',lg='';
 if(E.kind==='solar'){
  const sol=ser(E.sol),house=ser(E.house,0.001);const fc=(A(E.fc,'detailedForecast')||[]).map(p=>[hrs(new Date(p.period_start).getTime())+0.25,p.pv_estimate]);
@@ -269,16 +269,16 @@ if(E.kind==='solar'){
  const sofar=sol.reduce((a,p)=>a+p[1]*0.5,0),fsofar=fc.filter(p=>p[0]<=nowH).reduce((a,p)=>a+p[1]*0.5,0);
  const tot=N(A(E.cls,'forecast_today_kwh')),tm=N(V(E.tmr));
  capn=sol.length&&fsofar>0.5?`${sofar>=fsofar?'Ahead of':'Behind'} the forecast: ${sofar.toFixed(1)} kWh so far vs ${fsofar.toFixed(1)} expected${tot!=null?`; ${tot} kWh today (${V(E.cls)})`:''}${tm!=null?`, ${tm} kWh tomorrow`:''}.`:'Solar has not started yet today.';
- lg=leg([['#e3b45f','Solar'],['#c9a25a','Forecast',1],['#eceff1','House']]);
+ lg=leg([['#e3b45f','Solar'],['#c9a25a','Forecast',1],['#eceff1','House'],['','Peak rates','band']]);
 }else{
  const soc=ser(E.soc),res=ser(E.res);MAX=100;
  body=bands()+axis([25,50,75],v=>v+'%')+area(soc,'#5fc4cf',.16)+line(soc,'#5fc4cf','',2.2)+step(res,'#7cc68d','4 3');
  if(soc.length){const lo=soc.reduce((a,p)=>p[1]<a[1]?p:a),hi=soc.reduce((a,p)=>p[1]>a[1]?p:a);const t=h=>{const d=new Date(d0.getTime()+h*3600e3);return T12(d)};
   capn=`Low ${Math.round(lo[1])}% at ${t(lo[0]-0.25)}, high ${Math.round(hi[1])}%; reserve ${Math.round(res.length?res[res.length-1][1]:0)}% now.`;}
- lg=leg([['#5fc4cf','Battery'],['#7cc68d','Reserve',1]]);
+ lg=leg([['#5fc4cf','Battery'],['#7cc68d','Reserve',1],['','Peak rates','band']]);
 }
 const loading=!Object.keys(ST.data).length;
-return CSS+`<div class="row" style="align-items:flex-start">${hd(E.kind==='solar'?'sun':'bolt',E.title,E.sub)}${lg}</div>
+return CSS+`<div class="row" style="align-items:flex-start;flex-wrap:wrap;row-gap:8px"><div style="flex:1 0 auto">${hd(E.kind==='solar'?'sun':'bolt',E.title,E.sub)}</div>${lg}</div>
 <div style="margin-top:8px">${loading?'<div class="sm dim" style="padding:40px 0">Loading today’s statistics…</div>':`<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;font-family:'Open Sans',sans-serif">${body}</svg>`}</div>
 <div class="grow"></div><div class="why" style="margin-top:6px">${capn}</div>`;
 """
@@ -350,7 +350,7 @@ def energy(R):
                     extra={"g": (stack(rows, 8, 5), at("74px"))}, css=[{"height": "260px"}, {"cursor": "default"}])
     for c in (post, flow):
         c.pop("view_layout")
-    cards = [post, flow, section("Graphs", "Today, 30-minute buckets from the recorder · shaded = mid-peak and peak"), grid2([g1, g2], "2fr 1fr"),
+    cards = [post, flow, section("Graphs", "Today, 30-minute buckets from the recorder · shaded bands = mid-peak and peak rate windows"), grid2([g1, g2], "2fr 1fr"),
              section("Battery strategy", "What the battery is doing and why"), grid2([strat, storm]),
              section("EV charging + rates"), grid2([ev, rates]),
              section("Grid + microgrid", "Hardware health, top to bottom"), grid2([infra, saved]),
