@@ -5,15 +5,16 @@ from views import tile, view, small_btn, TEMPLATES
 import js
 
 
-def sw_row(entity, label, tap=None, conf=None):
-    """Row with a switch drawn from the entity state; tap toggles (optional confirmation)."""
-    TEMPLATES.setdefault("v9_swrow", {"custom_fields": {"b": r"""[[[ const s=entity?entity.state:'unavailable';const on=['on','open','unlocked','opening'].includes(s);
+def sw_row(entity, label, tap=None, conf=None, icon=None):
+    """Row with a switch drawn from the entity state; tap toggles (optional confirmation). icon = optional leading glyph."""
+    TEMPLATES.setdefault("v9_swrow", {"custom_fields": {"b": "[[[ " + js.ICONS + r""" const s=entity?entity.state:'unavailable';const on=['on','open','unlocked','opening'].includes(s);
 const lab=variables.label;const sub=variables.sub||'';
-return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%"><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${lab} <span style="color:#8a9299;font-weight:400">${sub?sub:(['on','off'].includes(s)?'':s)}</span></span><span style="flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative"><span style="position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%;background:${on?'#5fc4cf':'#8a9299'}"></span></span></div>` ]]]"""}})
+const g=variables.icon?`<span style="flex-shrink:0;width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:${on?'rgba(95,196,207,.16)':'rgba(255,255,255,.05)'};color:${on?'#5fc4cf':'#aab2b8'}">${ic(variables.icon,18)}</span>`:'';
+return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%">${g}<span style="flex:1;text-align:left;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${lab} <span style="color:#8a9299;font-weight:400">${sub?sub:(['on','off'].includes(s)?'':s)}</span></span><span style="flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative"><span style="position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%;background:${on?'#5fc4cf':'#8a9299'}"></span></span></div>` ]]]"""}})
     t = tap or {"action": "toggle"}
     if conf:
         t = dict(t, confirmation={"text": conf})
-    return {"type": "custom:button-card", "template": "v9_swrow", "entity": entity, "variables": {"label": label},
+    return {"type": "custom:button-card", "template": "v9_swrow", "entity": entity, "variables": {"label": label, "icon": icon or ""},
             "show_name": False, "show_icon": False, "show_state": False, "tap_action": t, "hold_action": {"action": "more-info"},
             "styles": {"card": [{"background": "#16181a"}, {"border-radius": "12px"}, {"padding": "9px 12px"}, {"box-shadow": "none"}, {"border": "none"},
                                 {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
@@ -521,27 +522,27 @@ def actions(R):
         return tile(area, r"""return CSS+`${hd(E.i,E.t,E.s)}`;""", E={"i": icon, "t": title, "s": sub}, extra={"r": (stack(rows, 6), at("74px"))}, css=[{"cursor": "default"}])
     act = lambda svc, conf=None, target=None: dict({"action": "perform-action", "perform_action": svc}, **({"confirmation": {"text": conf}} if conf else {}), **({"target": target} if target else {}))
     garage = grp("g1", "garage", "Garage", "A + B", [
-        sw_row(R.ext("cover.konnected_f0f5bd523b00_garage_door"), "Garage A", conf="Move Garage A?"),
-        sw_row(R.ext("cover.ratgdov25i_dbfe2a_door"), "Garage B", conf="Move Garage B?"),
-        sw_row(R.ext("lock.konnected_f0f5bd523b00_lock"), "A remote lockout", conf="Toggle the Garage A remote lockout?"),
-        sw_row(R.ext("lock.ratgdov25i_dbfe2a_lock_remotes"), "B remote lockout", conf="Toggle the Garage B remote lockout?"),
-        sw_row(U("switch.ura_security_coordinator_garage_lockout"), "Auto lockout at night", conf="Turn the automatic garage remote lockout on or off?"),
-        small_btn("Open both", act("script.ura_qa_garage_doors_open", "Open both garage doors?"), h="40px", radius="12px"),
-        small_btn("Close both", act("script.ura_qa_garage_doors_close", "Close both garage doors?"), h="40px", radius="12px")])
-    patio = grp("g2", "blinds", "Patio covers", "Patio", [sw_row(R.ext(f"cover.patio_{i}"), f"Patio {i}") for i in range(1, 6)] + [
-        small_btn("Open all", act("script.ura_qa_patio_covers_open"), h="40px", radius="12px"),
-        small_btn("Close all", act("script.ura_qa_patio_covers_close"), h="40px", radius="12px")])
+        sw_row(R.ext("cover.konnected_f0f5bd523b00_garage_door"), "Garage A", conf="Move Garage A?", icon="garage"),
+        sw_row(R.ext("cover.ratgdov25i_dbfe2a_door"), "Garage B", conf="Move Garage B?", icon="garage"),
+        sw_row(R.ext("lock.konnected_f0f5bd523b00_lock"), "A remote lockout", conf="Toggle the Garage A remote lockout?", icon="lock"),
+        sw_row(R.ext("lock.ratgdov25i_dbfe2a_lock_remotes"), "B remote lockout", conf="Toggle the Garage B remote lockout?", icon="lock"),
+        sw_row(U("switch.ura_security_coordinator_garage_lockout"), "Auto lockout at night", conf="Turn the automatic garage remote lockout on or off?", icon="moon"),
+        small_btn("Open both", act("script.ura_qa_garage_doors_open", "Open both garage doors?"), h="40px", radius="12px", glyph="garage"),
+        small_btn("Close both", act("script.ura_qa_garage_doors_close", "Close both garage doors?"), h="40px", radius="12px", glyph="garage")])
+    patio = grp("g2", "blinds", "Patio covers", "Patio", [sw_row(R.ext(f"cover.patio_{i}"), f"Patio {i}", icon="blinds") for i in range(1, 6)] + [
+        small_btn("Open all", act("script.ura_qa_patio_covers_open"), h="40px", radius="12px", glyph="blinds"),
+        small_btn("Close all", act("script.ura_qa_patio_covers_close"), h="40px", radius="12px", glyph="blinds")])
     locks = [R.ext("lock.doorlock_kwikset_zwave_frontentry"), R.ext("lock.garage_hallway_doorlock_kwikset916_zwave_garagehallway"), R.ext("lock.master_bedroom_lock")]
     doors = grp("g3", "lock", "Doors", "Locks", [
-        sw_row(locks[0], "Front door", conf="Lock or unlock the front door?"), sw_row(locks[1], "Garage hallway", conf="Lock or unlock the garage hallway door?"),
-        sw_row(locks[2], "Master (passage)", conf="Lock or unlock the master bedroom door?"),
-        sw_row(U("switch.ura_security_coordinator_away_lock"), "Away lock (bedroom)", conf="Turn Away Lock on or off?"),
-        small_btn("Lock all", act("lock.lock", "Lock the doors?", {"entity_id": locks}), h="40px", radius="12px")])
+        sw_row(locks[0], "Front door", conf="Lock or unlock the front door?", icon="door"), sw_row(locks[1], "Garage hallway", conf="Lock or unlock the garage hallway door?", icon="door"),
+        sw_row(locks[2], "Master (passage)", conf="Lock or unlock the master bedroom door?", icon="door"),
+        sw_row(U("switch.ura_security_coordinator_away_lock"), "Away lock (bedroom)", conf="Turn Away Lock on or off?", icon="shield"),
+        small_btn("Lock all", act("lock.lock", "Lock the doors?", {"entity_id": locks}), h="40px", radius="12px", glyph="lock")])
     lights = grp("g4", "bulb", "Lights, fans, blinds", "House", [
-        small_btn("Common areas off", act("script.ura_qa_common_areas_off"), h="44px", radius="12px"),
-        small_btn("Whole house off", act("script.ura_qa_house_off", "Turn off every light and fan in the house?"), h="44px", radius="12px"),
-        small_btn("Close common blinds", act("script.ura_qa_common_blinds_close"), h="44px", radius="12px"),
-        small_btn("Close all blinds", act("script.ura_qa_all_blinds_close", "Close every blind in the house?"), h="44px", radius="12px"),
-        small_btn("Guest left", act("button.press", "End guest mode now?", {"entity_id": U("button.ura_presence_coordinator_guest_left")}), h="44px", radius="12px")])
+        small_btn("Common areas off", act("script.ura_qa_common_areas_off"), h="44px", radius="12px", glyph="bulb"),
+        small_btn("Whole house off", act("script.ura_qa_house_off", "Turn off every light and fan in the house?"), h="44px", radius="12px", glyph="power"),
+        small_btn("Close common blinds", act("script.ura_qa_common_blinds_close"), h="44px", radius="12px", glyph="blinds"),
+        small_btn("Close all blinds", act("script.ura_qa_all_blinds_close", "Close every blind in the house?"), h="44px", radius="12px", glyph="window"),
+        small_btn("Guest left", act("button.press", "End guest mode now?", {"entity_id": U("button.ura_presence_coordinator_guest_left")}), h="44px", radius="12px", glyph="exit")])
     hdr = header("hdr", "Quick actions", "Garage, patio, doors, lights and blinds · one tap each")
     return view("actions", "Quick actions", ["hdr hdr hdr hdr", "g1 g2 g3 g4"], "1fr 1fr 1fr 1fr", "72px 1fr", [hdr, garage, patio, doors, lights], owner)

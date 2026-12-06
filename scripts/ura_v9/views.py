@@ -90,9 +90,13 @@ def tile(area, body_js, tap=None, hold=None, entity=None, css=None, timer=None, 
     return c
 
 
-def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", radius="999px", icon=None, pad="0 14px"):
-    TEMPLATES.setdefault("v9_btn", {"custom_fields": {"b": "[[[ " + js.ICONS + " return variables.icon ? ic(variables.icon,22) : variables.label; ]]]"}})
-    return {"type": "custom:button-card", "template": "v9_btn", "variables": {"icon": icon or "", "label": label},
+V9_BTN_TMPL = {"custom_fields": {"b": "[[[ " + js.ICONS + " return variables.icon ? ic(variables.icon,22) : (variables.glyph ? `<span style=\"display:flex;align-items:center;gap:8px\">${ic(variables.glyph,17)}${variables.label}</span>` : variables.label); ]]]"}}
+
+
+def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", radius="999px", icon=None, pad="0 14px", glyph=None):
+    """icon = icon-only button; glyph = leading icon + label."""
+    TEMPLATES.setdefault("v9_btn", V9_BTN_TMPL)
+    return {"type": "custom:button-card", "template": "v9_btn", "variables": {"icon": icon or "", "label": label, **({"glyph": glyph} if glyph else {})},
             "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
             "tap_action": tap, "hold_action": hold or {"action": "none"},
             "styles": {"card": [{"height": h}, {"width": w}, {"min-width": h if icon else "0"}, {"border-radius": radius}, {"padding": pad if not icon else "0"},
@@ -109,7 +113,7 @@ def rail(active, owner):
     cards = []
     for path, icon, label in NAV:
         on = path == active
-        TEMPLATES.setdefault("v9_btn", {"custom_fields": {"b": "[[[ " + js.ICONS + " return variables.icon ? ic(variables.icon,22) : variables.label; ]]]"}})
+        TEMPLATES.setdefault("v9_btn", V9_BTN_TMPL)
         b = {
             "type": "custom:button-card", "template": "v9_btn", "variables": {"icon": icon, "label": ""}, "show_name": False, "show_state": False, "show_label": False, "show_icon": False,
             "tap_action": {"action": "navigate", "navigation_path": f"/ura-v9/{path}"},
