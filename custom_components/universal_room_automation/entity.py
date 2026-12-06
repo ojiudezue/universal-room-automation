@@ -54,7 +54,7 @@ def gate_room_input_entity(
                 stale, entry.entry_id, input_key,
             )
     except Exception:  # noqa: BLE001 — cleanup must never break setup
-        _LOGGER.warning(
+        _LOGGER.error(
             "Stale %s cleanup failed for room %s", entity_type, entry.entry_id,
             exc_info=True,
         )

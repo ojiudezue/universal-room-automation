@@ -7011,6 +7011,7 @@ MEMORY_NM_CONDITIONING_ENABLED: Final = True
 # Baseline writer allowlist. Study-A-plus-4-siblings on ship; go house-wide
 # only after a full-day live write-volume check (write-flood postmortem).
 # Room slugs (snake_case). Empty tuple means "no rooms" — writer no-ops.
+# Allowlisted rooms MUST have temperature_sensor + humidity_sensor configured: since URA-UNAVAILABLE-ENTITY-HYGIENE-1 those entities are not created without inputs, so room_entities.resolve_room_entity_id misses and pages HIGH (room_entity_unresolved).
 MEMORY_BASELINE_ALLOWLIST: Final = (
     "study_a",
     "study_b",

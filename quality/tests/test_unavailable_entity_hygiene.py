@@ -156,3 +156,29 @@ async def test_other_rooms_row_untouched(hass, platform, domain, etype, key):
     entry = _entry(hass)
     await _setup(hass, entry, platform)
     assert reg.async_get(other_row.entity_id) is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("empty", ["", []], ids=["empty_str", "empty_list"])
+@pytest.mark.parametrize("platform,domain,etype,key", CASES)
+async def test_empty_value_counts_as_unconfigured(hass, platform, domain, etype, key, empty):
+    entry = _entry(hass, data={key: empty})
+    reg = _er(hass)
+    uid = f"{entry.entry_id}_{etype}"
+    row = reg.async_get_or_create(domain, DOMAIN, uid, config_entry=entry)
+    uids = await _setup(hass, entry, platform)
+    assert uid not in uids
+    assert reg.async_get(row.entity_id) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("platform,domain,etype,key", CASES)
+async def test_options_empty_overrides_data_value(hass, platform, domain, etype, key):
+    """Options win: options {key: ""} over a data value = unconfigured."""
+    entry = _entry(hass, data={key: f"{domain}.src_{etype}"}, options={key: ""})
+    reg = _er(hass)
+    uid = f"{entry.entry_id}_{etype}"
+    row = reg.async_get_or_create(domain, DOMAIN, uid, config_entry=entry)
+    uids = await _setup(hass, entry, platform)
+    assert uid not in uids
+    assert reg.async_get(row.entity_id) is None
