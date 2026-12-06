@@ -210,7 +210,7 @@ def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100
         "layout_type": "custom:grid-layout",
         "layout": {
             "grid-template-columns": "64px " + cols,
-            "grid-template-rows": re.sub(r"(?<![\w(,] )\b1fr\b", "minmax(0, 1fr)", vscale(rows)) if not scroll else vscale(rows),
+            "grid-template-rows": re.sub(r"(?<!, )(?<![\w.])(\d+(?:\.\d+)?fr)\b", r"minmax(0, \1)", vscale(rows)) if not scroll else vscale(rows),
             "grid-template-areas": "\n".join(f'"rail {a}"' for a in areas),
             "grid-gap": "12px",
             "padding": "16px 16px 16px 0",
@@ -311,7 +311,7 @@ def home(R):
                    extra={"fc": (fc, [{"position": "absolute"}, {"left": "6px"}, {"right": "6px"}, {"bottom": "34px"}, {"z-index": "2"}])})
     music = tile("music", js.HOME_MUSIC, E=E, OWNER=owner, css=[{"padding": "0"}])
     return view("home", "Home", ['hero needs next next music', 'hero energy climate security music', 'hero people cars weather music'],
-                "452px 1fr 1fr 1fr 44px", "118px 1fr 1fr",
+                "452px 1fr 1fr 1fr 44px", "122px 1.15fr 1fr",
                 [hero, needs, nxt, energy, climate, security, people, cars, weather, music], owner, phone_hide=("music",),
                 tablet_full=("hero",))
 

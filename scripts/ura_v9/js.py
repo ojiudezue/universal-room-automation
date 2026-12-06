@@ -112,7 +112,7 @@ if(E.offline&&parseInt(V(E.offline))>0)L.push(['#f0a35a',`${V(E.offline)} device
 const gs=V(E.gen);if(gs&&!['off','standby','ready'].includes(gs))L.push(['#f0a35a',`Generator ${gs}`]);
 const an=V(E.anom);if(an&&!['normal','nominal','ok'].includes(an))L.push(['#f0a35a',`HVAC ${an}`]);
 if(!L.length)return CSS+`<div class="cap" style="color:#7cc68d">All clear</div><div class="sm dim" style="margin-top:8px">Nothing needs you</div>`;
-return CSS+`<div class="row"><div class="cap" style="color:#f0a35a">Needs you · ${L.length}</div><span class="xs teal">Health →</span></div>
+return CSS+`<div class="row"><div class="cap" style="color:#f0a35a">Needs you · ${L.length}</div><span class="teal" style="font-weight:600">→</span></div>
 <div style="margin-top:2px;line-height:1.2">${L.slice(0,3).map(x=>`<div class="row" style="justify-content:flex-start;gap:8px;padding:1px 0"><span style="width:8px;height:8px;border-radius:50%;background:${x[0]};flex-shrink:0"></span><span class="xs ell" style="font-weight:600">${x[1]}</span></div>`).join('')}${L.length>3?`<div class="xs dim">+${L.length-3} more</div>`:''}</div>`;
 """
 
@@ -148,7 +148,7 @@ HOME_CLIMATE = r"""
 const Z=[[E.z1,E.p1],[E.z2,E.p2],[E.z3,E.p3]];
 const rows=Z.map(([z,p])=>{const n=A(p,'zone_name')||'Zone';const t=N(A(z,'current_temperature'));const pr=V(p);return `<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="sm ell">${n.replace('Entertainment + Master Suite','Main + Master').replace('Back Hallway','Back Hall')}</span><span class="sm" style="white-space:nowrap"><b>${t??'—'}°</b> <span class="${pr==='home'?'gold':'dim'}">${cap(pr)}</span></span></div>`}).join('');
 const ds=Z.map(([z])=>A(z,'decision_summary')).filter(Boolean)[0];
-return CSS+`${hd('thermo','Climate',`${cap(A(E.hvac,'season')||'')} | ${cap(V(E.z1)).replace('Heat cool','Heat-cool')}`)}<div style="margin-top:12px">${rows}</div><div class="grow"></div>${ds?`<div class="why" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${ds}</div>`:''}`;
+return CSS+`${hd('thermo','Climate',`${cap(V(E.z1)).replace('Heat cool','Heat-cool')}`)}<div style="margin-top:12px">${rows}</div><div class="grow"></div>${ds?`<div class="why" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${ds}</div>`:''}`;
 """
 
 HOME_SECURITY = r"""
@@ -156,7 +156,7 @@ const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=A(E.opn,'entries')||
 const silent=[E.lk1,E.lk2,E.lk3].filter(l=>!ok(V(l))).length;
 const ex=[...(E.garages||[]),...(E.covers||[])].filter(([e])=>e&&['open','opening'].includes(V(e))).map(([e,nm])=>nm);
 const exs=ex.length>2?`${ex.slice(0,2).join(', ')} +${ex.length-2}`:ex.join(' and ');
-return CSS+`${hd('shield','Security',`${cap(arm)} | ${cap(V(E.hs))}`,(n||ex.length)?'o':'g')}
+return CSS+`${hd('shield','Security',`${cap(arm)}`,(n||ex.length)?'o':'g')}
 <div style="margin-top:16px" class="mid">${n?`${n} open`:'Nothing open'}</div>${n?`<div class="sm orange" style="margin-top:4px">${ents.slice(0,2).join(', ')}${ex.length?' · '+exs:''}</div>`:(ex.length?`<div class="sm orange" style="margin-top:4px;font-size:18px">but ${exs}</div>`:'')}
 <div class="grow"></div>${silent?`<div class="sm orange">${silent} lock${silent>1?'s':''} not reporting</div>`:'<div class="sm green">All locks reporting</div>'}`;
 """
@@ -184,8 +184,8 @@ ${panel('BMW X5','not connected','—','','placeholder until it’s linked',null
 HOME_WEATHER = r"""
 const t=N(A(E.wx,'temperature'));const f=N(A(E.wx,'apparent_temperature'));const hum=N(A(E.wx,'humidity'));const ws=N(A(E.wx,'wind_speed'));
 const ins=N(V(E.inside),1);const inc=V(E.inc);
-return CSS+`${hd('cloud','Weather',`Feels ${f??'—'}° | humid ${hum??'—'}%`)}
-<div class="row" style="margin-top:8px;align-items:flex-end"><div class="big" style="font-size:36px">${t??'—'}<sup>°</sup></div><div class="xs dim" style="text-align:right;line-height:1.5">Inside ${ins??'—'}°<br>Wind ${ws??'—'} mph</div></div>
+return CSS+`${hd('cloud','Weather',`Feels ${f??'—'}° · ${hum??'—'}%`)}
+<div class="row" style="margin-top:4px;align-items:flex-end"><div class="big" style="font-size:36px">${t??'—'}<sup>°</sup></div><div class="xs dim" style="text-align:right;line-height:1.5">Inside ${ins??'—'}°<br>Wind ${ws??'—'} mph</div></div>
 <div class="grow"></div><div class="why" style="font-size:12.5px">${inc&&inc!=='none'?`Storm watch: ${cap(inc)}`:'No storm hold needed.'}</div>`;
 """
 

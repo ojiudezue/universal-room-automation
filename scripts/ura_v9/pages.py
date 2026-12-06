@@ -115,11 +115,11 @@ def climate(R):
     for k, name, swe, s1, s2 in B:
         e = {"kind": k, "name": name, "sw": R.ura_entity(swe), "hvac": hv, "s1": R.ura_entity(s1) if s1 else None, "s2": R.ura_entity(s2) if s2 else None}
         c = tile("auto", CL_BEHAV, E=e, tap={"action": "toggle", "entity": e["sw"]}, entity=e["sw"],
-                 css=[{"background": "#16181a"}, {"border": "none"}, {"padding": "12px 14px"}, {"border-radius": "14px"}])
+                 css=[{"background": "#16181a"}, {"border": "none"}, {"padding": "10px 12px"}, {"border-radius": "14px"}])
         c.pop("view_layout")
         bcards.append(c)
     feats = tile("feat", r"""return CSS+`${hd('auto','What URA does for comfort','10 behaviours')}`;""",
-                 extra={"g": (stack(bcards, 8, 5), at("74px", bottom=None))}, css=[{"cursor": "default"}])
+                 extra={"g": (stack(bcards, 6, 5), at("68px", bottom=None))}, css=[{"cursor": "default"}])
     saved = tile("saved", CL_SAVED, E={"cyc": R.ura_entity("sensor.ura_hvac_coordinator_77_ac_ramp_savings_this_cycle"),
                                        "day": R.ura_entity("sensor.ura_hvac_coordinator_76_ac_ramp_savings_today"),
                                        "kwh": R.ura_entity("sensor.ura_hvac_coordinator_ac_kwh_avoided_total")})
@@ -132,7 +132,7 @@ def climate(R):
                     pressed_js=f"states['{sel}'].state==='vacation'", h="44px", radius="12px")
     vac = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": vac, "view_layout": {"grid-area": "vac"}}
     hdr = header("hdr", "Climate", "Zones run on presets and ranges · tap a zone for its thermostat")
-    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "64px 262px 1fr",
+    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "64px 252px 1fr",
                 [hdr, vac] + zones + [saved, feats, watch], owner, tablet_full=("vac",))
 
 
@@ -402,7 +402,7 @@ def security(R):
     remotes = tile("rem", r"""const w=E.r.filter(e=>V(e)==='unlocked').length;return CSS+`${hd('garage','Garage remotes',`Lockout | ${w?'remotes work':'remotes locked out'}`,w?'o':'g')}`;""",
                    E={"r": rlocks}, extra={"s": (rem, at("74px")), "z": (rem_bot, at(None, bottom="18px"))})
     cams = [[R.ext(c), n] for c, n in CAMS]
-    strip = tile("cams", CAM_STRIP, E=dict(cams=cams, n=8, h=74, cols=4), tap={"action": "navigate", "navigation_path": "/ura-v9/cameras"})
+    strip = tile("cams", CAM_STRIP, E=dict(cams=cams, n=4, h=86, cols=4), tap={"action": "navigate", "navigation_path": "/ura-v9/cameras"})
     v = view("security", "Security", ["hero open tl rem", "hero open tl rem", "hero open cams cams"], "330px 1fr 1fr 1fr", "1fr 1fr 1fr",
              [hero, opn, tl, remotes, strip], owner)
     # all cameras subview
@@ -433,7 +433,7 @@ PE_PERSON = r"""
 const own=user&&user.id===OWNER;const st=V(E.p);const home=st==='home';const n=(A(E.p,'friendly_name')||'').split(' ')[0];
 const loc=V(E.loc);const conf=A(E.loc,'confidence');const src=A(E.loc,'tracker_sources')||{};const sig=Object.entries(src).filter(([k,v])=>v&&v!=='MISSING'&&v!=='indeterminate').map(([k])=>k.toUpperCase()).join(' + ');
 const last=V(E.prev);const left=E.left?V(E.left)==='on':false;
-let place='';if(own&&!home){const pn=V(E.pname),pc=V(E.pcity),pd=parseFloat(V(E.pdist));place=`<div class="row" style="margin-top:14px;justify-content:flex-start;gap:8px"><span class="teal">${ic('home',20)}</span><div><div style="font-size:16px;font-weight:600">${ok(pn)?pn.trim():'Away'}</div><div class="sm dim">${ok(pc)?pc.trim():''}${isNaN(pd)?'':` · ${Math.round(pd/5280).toLocaleString()} mi`}</div></div></div>`;}
+let place='';if(own&&!home){const pn=V(E.pname),pc=V(E.pcity),pd=parseFloat(V(E.pdist));place=`<div class="row" style="margin-top:14px;justify-content:flex-start;gap:8px"><span class="teal">${ic('home',20)}</span><div style="min-width:0"><div class="ell" style="font-size:16px;font-weight:600">${ok(pn)?pn.trim():'Away'}</div><div class="sm dim">${ok(pc)?pc.trim():''}${isNaN(pd)?'':` · ${Math.round(pd/5280).toLocaleString()} mi`}</div></div></div>`;}
 const cam=own?A(E.nxt,'camera_last_room'):null;const camT=own?A(E.nxt,'camera_last_seen'):null;
 const camNote=own&&!home&&cam&&camT&&(Date.now()-new Date(camT))<6*3600e3?`<div class="sm orange" style="margin-top:8px">Camera tagged “${n}” in ${cam} ${T12(camT)} · not trusted</div>`:'';
 return CSS+`<div class="row" style="justify-content:flex-start;gap:12px"><div style="width:48px;height:48px;border-radius:50%;background:${home?'#3a3222':'#1f2225'};border:2px solid ${home?'#eac578':'transparent'};display:flex;align-items:center;justify-content:center;color:${home?'#eac578':'#aab2b8'};font-weight:600;font-size:18px">${n[0]||''}</div><div class="t" style="font-size:19px">${n}</div></div>
@@ -483,7 +483,7 @@ def people(R):
                                                      out=U("sensor.universal_room_automation_persons_exited_today"), rooms=U("sensor.universal_room_automation_rooms_occupied")))
     hdr = header("hdr", "People", "", "Places and distances: Oji’s account only. Other accounts and wall panels see “Away”.")
     return view("people", "People", ["hdr hdr hdr hdr", "census census census census", "p0 p1 p2 p3", "know know know know"],
-                "1fr 1fr 1fr 1fr", "52px 120px 1fr 196px", [hdr, census] + cards + [know], owner)
+                "1fr 1fr 1fr 1fr", "44px 128px 1fr 212px", [hdr, census] + cards + [know], owner)
 
 
 # ======================================================================= HEALTH (owner)
@@ -567,15 +567,15 @@ if(k==='garage'){const f=s==='open'?1:(['opening','closing'].includes(s)?0.5:0);
  svg=`<svg width="96" height="78" viewBox="0 0 96 78" style="display:block;margin:0 auto"><path d="M4 76 V18 L48 4 L92 18 V76" fill="none" stroke="#4b5157" stroke-width="3"/><rect x="12" y="20" width="72" height="54" fill="#121416"/>${sl}</svg>`;
  col=s==='closed'?G:(s==='open'?O:D);}
 else if(k==='cover'){const op=s!=='closed';let inner='';if(!op){for(let i=0;i<8;i++)inner+=`<div style="height:5px;margin:4px 5px 0;border-radius:2px;background:#4b5157"></div>`;}else{inner=`<div style="position:absolute;inset:0;background:linear-gradient(180deg,#556779,#2e3a44)"></div><div style="height:6px;margin:3px 5px;border-radius:2px;background:#4b5157;position:relative"></div>`;}
- svg=`<div style="width:44px;height:58px;border-radius:6px;background:#16181a;margin:0 auto;position:relative;overflow:hidden">${inner}</div>`;col=s==='open'?O:D;}
+ svg=`<div style="width:44px;height:58px;border-radius:6px;background:#16181a;margin:0 auto;position:relative;overflow:hidden">${inner}</div>`;col=s==='open'?O:D;lab=s==='closed'?'Shut':lab;}
 else if(k==='lock'){const c=s==='locked'?G:(s==='unlocked'?O:D);const sh=s==='locked'?'M17 26V17a10 10 0 0 1 20 0v9':'M17 26V17a10 10 0 0 1 19-4';
  svg=`<svg width="54" height="54" viewBox="0 0 54 54" style="display:block;margin:0 auto"><path d="${sh}" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><rect x="10" y="25" width="34" height="24" rx="6" fill="#2b2f33" stroke="${c}" stroke-width="2"/><circle cx="27" cy="37" r="3.5" fill="${c}"/></svg>`;
  col=c;const lc=entity&&entity.last_changed?new Date(entity.last_changed):null;const tm=lc?`${lc.getHours()%12||12}:${String(lc.getMinutes()).padStart(2,'0')}`:'';
- lab=s==='unavailable'?'Offline':(s==='unknown'?'No report':(s==='locked'&&tm?`Locked ${tm}`:cap(s)));}
+ lab=s==='unavailable'?'Offline':(s==='unknown'?'No report':(s==='locked'&&tm?`Locked<br>${tm}`:cap(s)));}
 else if(k==='pendant'){const n=Object.keys(states).filter(e=>e.startsWith('light.')&&states[e].state==='on').length;const on=n>0;
  svg=`<svg width="160" height="100" viewBox="0 0 160 100" style="display:block;margin:0 auto">${on?`<defs><linearGradient id="pcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d6" stop-opacity=".55"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></linearGradient></defs><path d="M52 47 L10 100 L150 100 L108 47 Z" fill="url(#pcg)"/>`:''}<line x1="80" y1="0" x2="80" y2="24" stroke="#555b61" stroke-width="1.5"/><path d="M74 24 h12 l22 22 h-56 z" fill="${on?'#c9ccce':'#5b6166'}"/><ellipse cx="80" cy="47" rx="26" ry="4" fill="${on?'#fff6df':'#3a3f44'}"/></svg>`;
  lab=`${n} light${n===1?'':'s'} on`;col=on?'#eac578':D;}
-return k==='pendant'?`<div style="width:100%">${svg}</div>`:`<div style="text-align:center;width:100%">${svg}<div style="font-size:13px;font-weight:500;margin-top:6px">${variables.label}</div><div style="font-size:12px;color:${col}">${lab}</div></div>` ]]]"""
+return k==='pendant'?`<div style="width:100%">${svg}</div>`:`<div style="text-align:center;width:100%">${svg}<div style="font-size:calc(14px);font-weight:500;margin-top:6px;line-height:1.2;white-space:normal;overflow-wrap:anywhere">${variables.label}</div><div style="font-size:calc(13px);line-height:1.2;color:${col}">${lab}</div></div>` ]]]"""
 
 
 def act_btn(label, a, glyph=None, teal=False, center=False):
@@ -600,7 +600,7 @@ def pict(entity, label, kind, conf=None, bg=True):
     c = {"type": "custom:button-card", "template": "v9_pict", "variables": {"label": label, "kind": kind},
          "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
          "tap_action": t, "hold_action": {"action": "more-info"} if entity else {"action": "none"},
-         "styles": {"card": [{"background": "#16181a" if bg else "transparent"}, {"border-radius": "14px"}, {"padding": "12px 6px" if bg else "4px 0"},
+         "styles": {"card": [{"background": "#16181a" if bg else "transparent"}, {"border-radius": "14px"}, {"padding": "12px 6px" if bg else "4px 0"}, {"overflow": "visible"},
                              {"box-shadow": "none"}, {"border": "none"}, {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}],
                     "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}]}}}
     if entity:
@@ -640,8 +640,8 @@ def actions(R):
     remote_txt = {"unlocked": ["Remotes work", "#f0a35a"], "locked": ["Remotes locked", "#7cc68d"], "unavailable": ["Offline", "#8a9299"]}  # noqa
     garage = grp("g1", "garage", "Garage", "garage", [gA, gB], [
         stack([pict(gA, "Garage A", "garage", conf="Move Garage A?"), pict(gB, "Garage B", "garage", conf="Move Garage B?")], 10, cols=2),
-        sw_row(R.ext("lock.konnected_f0f5bd523b00_lock"), "A remote lockout", conf="Toggle the Garage A remote lockout?", txt=remote_txt),
-        sw_row(R.ext("lock.ratgdov25i_dbfe2a_lock_remotes"), "B remote lockout", conf="Toggle the Garage B remote lockout?", txt=remote_txt),
+        sw_row(R.ext("lock.konnected_f0f5bd523b00_lock"), "Garage A", conf="Toggle the Garage A remote lockout?", txt=remote_txt),
+        sw_row(R.ext("lock.ratgdov25i_dbfe2a_lock_remotes"), "Garage B", conf="Toggle the Garage B remote lockout?", txt=remote_txt),
         sw_row(U("switch.ura_security_coordinator_garage_lockout"), "Auto lockout at night", conf="Turn the automatic garage remote lockout on or off?")],
         pair(btn("Open both", act("script.ura_qa_garage_doors_open", "Open both garage doors?")),
              btn("Close both", act("script.ura_qa_garage_doors_close", "Close both garage doors?"))))

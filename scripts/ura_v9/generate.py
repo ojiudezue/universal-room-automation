@@ -57,16 +57,20 @@ async def ws_run(msgs):
     return out
 
 
-FONT_FLOOR_PX = 13      # smallest text on any view (glanceable detail lines)
-FONT_MAX_SCALE = 1.35   # cap on growth above the 1280 px design width
+FONT_FLOOR_PX = 14      # smallest text on any view (glanceable detail lines)
+FONT_BASE = 1.12        # detail/body text (<=14 px in the design) at the 1280 wall width; operator: bigger where it fits
+FONT_BASE_MID = 1.05    # 15-19 px labels and titles
+# >= 20 px display numbers/headlines stay at design size at 1280 (they already read across a room)
+FONT_MAX_SCALE = 1.5    # cap relative to the design size on large screens
 _FS = re.compile(r'font-size:\s*(\d+(?:\.\d+)?)px')
 
 
 def _fs(m):
     n = float(m.group(1))
-    lo = max(n, FONT_FLOOR_PX)
+    k = FONT_BASE if n <= 14 else (FONT_BASE_MID if n < 20 else 1.0)
+    lo = max(round(n * k, 1), FONT_FLOOR_PX)
     hi = max(lo, round(n * FONT_MAX_SCALE, 1))
-    return f"font-size:clamp({lo:g}px, {n / 12.8:.3f}vw, {hi:g}px)"
+    return f"font-size:clamp({lo:g}px, {n * k / 12.8:.3f}vw, {hi:g}px)"
 
 
 def scale_fonts(o):
