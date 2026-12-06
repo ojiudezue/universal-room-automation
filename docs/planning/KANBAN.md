@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-06T09:49:57-06:00_ - _Data commit: `c9ecba399862`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-06T10:04:33-06:00_ - _Data commit: `803919a4b869`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -737,7 +737,7 @@ _created 2026-12-05 02:10 · updated 2026-12-05 16:55_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
 - **Next:** APPROVE: build start (D0 probes, then D1 URA release + D2 generator) -> I drive D0-D4; PICK only if you disagree with P1/P2.
 - **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (18):**
+- **Forensic keys (19):**
   - `tier`: 2
   - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
   - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
@@ -756,6 +756,7 @@ _created 2026-12-05 02:10 · updated 2026-12-05 16:55_
   - `operator_2026_12_05_rooms_ranges`: Operator: 'ROOMS - sorry no hum and temp slider. That was for the ROOM detail view. Restore the same version you had before + any feedback I gave minus the sliders. Update it in place' -> Rooms cards back to the temp·humidity pill (keepi...
   - `operator_2026_12_05_room_detail_people_names`: Operator: 'For People you can use names in the non Oji Mode' / 'add Hum and Temp range to the Room detail page... comfort ranges set of the room if set... sensor view of occupancy - mmwave, motion, ble. Optional additions, adjacent rooms...
   - `d1_shipped_v5_108_51`: Only D1 (display attrs) shipped; card stays open for remaining sheets, D4 CPU gate + trip-wire, D5 phone, D6 Master rollout. All wall views live on ura-v9 (generator scripts/ura_v9).
+  - `audit_2026_12_06`: Operator asked for an audit (design match, glanceable fonts at any size, nav/flow, spacing). Done in 3 commits 89bf6e3ca/5d6386b32/740685876 + revert of thermostat mode buttons: every wall view now exactly 1280x720 (was 752: 100vh + 32px...
 
 ### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#4 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**

@@ -280,23 +280,6 @@ def blinds_row(covers):
             "custom_fields": {"b": body}}
 
 
-def mode_btns(R, climate):
-    """Thermostat mode buttons from the thermostat's own hvac_modes (registry state, not names)."""
-    st = R.state(climate) or {}
-    have = st.get("attributes", {}).get("hvac_modes") or []
-    modes = [m for m in ("heat_cool", "heat", "cool", "off") if m in have]
-    icon = {"heat": "flame", "cool": "snow", "off": "ban"}
-    out = []
-    for m in modes:
-        pressed = "states['%s']&&states['%s'].state==='%s'" % (climate, climate, m)
-        act = {"action": "perform-action", "perform_action": "climate.set_hvac_mode", "target": {"entity_id": climate}, "data": {"hvac_mode": m},
-               "confirmation": {"text": f"Set this zone's thermostat to {m.replace('_', '-')}?"}}
-        if m == "heat_cool":
-            out.append(small_btn("Heat-cool", act, pressed_js=pressed, h="40px", radius="12px", pad="0 10px", w="88px"))
-        else:
-            out.append(small_btn("", act, icon=icon[m], pressed_js=pressed, h="40px", w="40px", radius="12px"))
-    return out
-
 
 def nice(R, eid, fallback):
     s = R.state(eid)
@@ -335,9 +318,11 @@ def room_page(R, e, owner):
     here = tile("here", ROOM_HERE, E=e, extra={"rows": ({"type": "vertical-stack", "cards": rows[:5], "card_mod": {"style": "#root { gap: 6px; }"}},
                                                     [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"top": "74px"}, {"z-index": "2"}])} if rows else None)
     music = tile("music", ROOM_MUSIC, E=e, tap={"action": "more-info", "entity": e["media"]}) if e["media"] else tile("music", "return CSS+`" + "${hd('music','Music','No speaker in this room')}`;")
-    mb = mode_btns(R, e["climate"]) if e["climate"] else []
+    # Plan default P1 (URA-V9-DASHBOARD-1, HVAC-ZONE-PRESET-CONTROL-1 parked): no direct mode/preset writes from v9;
+    # a raw thermostat write is reclaimed by S1 or booked by the arrester. The thermostat's own dialog is the control.
     comfort_mode = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True,
-                    "cards": mb, "layout": {"grid-template-columns": " ".join(["auto"] * len(mb)), "grid-gap": "6px", "margin": "0", "justify-content": "start"}} if mb else None
+                    "cards": [small_btn("Thermostat", {"action": "more-info", "entity": e["climate"]}, h="40px", radius="12px", pad="0 16px")],
+                    "layout": {"grid-template-columns": "auto", "justify-content": "end", "margin": "0"}} if e["climate"] else None
     comfort = tile("comfort", ROOM_COMFORT, E=e, tap={"action": "more-info", "entity": e["climate"]} if e["climate"] else None, extra={"cm": (comfort_mode, [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"bottom": "18px"}, {"z-index": "2"}])} if comfort_mode else None)
     v = view(f"room-{e['slug']}", e["name"], ["hero sensors memory comfort", "hero here music comfort"], "380px 1fr 1fr 300px", "1fr 1fr",
              [hero, sensors, memory, here, music, comfort], owner)
