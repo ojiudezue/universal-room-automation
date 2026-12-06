@@ -301,6 +301,10 @@ def _phone_cols(cols):
 def phoneify(node, top=True):
     """Add a phone breakpoint to every nested grid (top-level view grids carry their own)."""
     if isinstance(node, dict):
+        if node.pop("v9_keep_cols", False):
+            for v in node.values():
+                phoneify(v, False)
+            return
         if node.get("layout_type") == "custom:grid-layout" and "grid-template-areas" not in node.get("layout", {}):
             lay = node["layout"]
             mq = {"grid-template-columns": _phone_cols(lay.get("grid-template-columns", "1fr")), "height": "auto"}
