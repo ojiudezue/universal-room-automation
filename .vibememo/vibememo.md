@@ -111,3 +111,5 @@ With two release windows already missed, Oji cleared a restart that evening, and
 **2026-12-02, a summer export stop chosen by a rubric rather than a number.** Build 1 held live on its first night: the battery stopped at the sized 39% and never refilled to 91. Build 2's summer export first failed its own peak-import bound, because the stop counted the 10% reserve as usable. Fixing that showed the bound itself was a false anchor. Under PEC's symmetric credit, re-buying a peak kWh costs only about 4.3c, so Oji set a rubric instead: no loss at 75% credit, 30% left at 20:00, few floor evenings, small worst days. That picked margin 2.0 over the higher-earning economic stop → [377](users/ojiudezue/entries/377_ec_export_stop_rubric_margin_2_0.json).
 
 - 2026-12-05: energy-strategy arc closed (export test passed, summer export armed); ura-v9 dashboard live on HA with all main pages, fed by v5.108.51 display attributes. Rule kept: the dashboard shows what URA publishes and never re-derives it.
+
+- 2026-12-05: ura-v9 is responsive; phone and wall share one generated config, so fixes land once.

@@ -1,0 +1,31 @@
+{
+  "format_version": "2.1",
+  "entry_id": "396",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ura_v9_live",
+  "timestamp": "2026-12-06T00:30:00Z",
+  "type": "decision",
+  "weight": "significant",
+  "category": "ux",
+  "title": "ura-v9 phone = one responsive dashboard with a 900px breakpoint, not a separate phone dashboard",
+  "summary": "The operator opened ura-v9 on a phone and got the wall grid squeezed to ~60px columns. Instead of building the planned D5 phone dashboard, added a phone breakpoint inside the same config: layout-card mediaquery (one column, areas in reading order, top nav bar), every nested grid to two minmax(0,1fr) columns, and a button-card extra_styles rule that turns each tile into a flex column so absolutely-placed controls flow below the body. Inline HTML grids and the Energy flow get phone classes (.mg/.pw/.po/.wo).",
+  "why": "One generator and one entity set mean the phone never drifts from the wall; a second dashboard would duplicate 57 views and every future fix. layout-card and button-card already support media queries (verified in the installed bundles), so the cost was a post-processing pass, not a rewrite. Wall panels are 1280px so the breakpoint cannot touch them.",
+  "alternatives_considered": [
+    "Separate phone dashboard (plan D5 as written)",
+    "Per-tile hand-tuned phone min-heights (tried implicitly; absolute children don't size rows)",
+    "CSS grid auto-placement for flowed controls (overlapped on Home; flex column was robust)"
+  ],
+  "implications": "D5 shrinks to polish on this breakpoint. Any new tile with absolute extras works on phone automatically; any new inline multi-column HTML grid needs class mg. Grid columns on phone must be minmax(0,1fr) or content widens the page.",
+  "confidence": "high",
+  "revisit_trigger": "If the phone needs a different information hierarchy (not just reflow), e.g. a Today summary first, that justifies a separate phone view.",
+  "refs": {
+    "entries": [
+      "395"
+    ],
+    "files": [
+      "scripts/ura_v9/views.py",
+      "scripts/ura_v9/js.py",
+      "scripts/ura_v9/pages.py"
+    ]
+  }
+}
