@@ -1,6 +1,6 @@
 """Binary sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.52
+# Universal Room Automation vv5.108.53
 # Build: 2026-01-02
 # File: binary_sensor.py
 # v3.2.6: Renamed "Presence" to "Sensor Presence" for clarity
@@ -236,10 +236,6 @@ async def async_setup_entry(
         AutomationConflictBinarySensor(coordinator),
         # v4.0.0-B2: Bayesian occupancy anomaly
         OccupancyAnomalyBinarySensor(coordinator),
-        # v4.7.8 D5: per-room egress window open (reads room's window_sensor
-        # state through coordinator config — graceful no-op when window_sensor
-        # unset for this room).
-        RoomEgressWindowOpenSensor(coordinator),
         # Fan-noise Mode-2: per-room "recheck in progress" diagnostic.
         # Always registered (disabled-by-default) so operators can flip
         # opt-in rooms without a config-flow round-trip. is_on reads
@@ -252,6 +248,15 @@ async def async_setup_entry(
         # operator enables per room / per zone as needed.
         HVACOccupiedBinarySensor(coordinator),
     ])
+
+    # v4.7.8 D5: per-room egress window open. URA-UNAVAILABLE-ENTITY-HYGIENE-1:
+    # created only when the room has a window_sensor configured (it was
+    # permanently unavailable otherwise); a stale row is removed by unique_id.
+    from .entity import gate_room_input_entity
+    if gate_room_input_entity(
+        hass, entry, "binary_sensor", "egress_window_open", CONF_WINDOW_SENSORS,
+    ):
+        entities.append(RoomEgressWindowOpenSensor(coordinator))
 
     async_add_entities(entities)
     _LOGGER.info(

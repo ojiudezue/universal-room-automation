@@ -42,3 +42,12 @@ rows, so no raw DB timestamp reaches an attribute there.
 ## Live
 After restart, every `entries[].time` on both sensors carries a UTC offset, and the latest entry
 time is at or before now.
+
+## Validated 2026-12-05 (restart 18:48 CST, house state guest)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Restored entries carry an offset | PASS | entered 12 of 12 and exited 13 of 13 `time` values end in `-06:00` |
+| Same instant, local wall time | PASS | latest entered `2026-12-05T17:19:01.741629-06:00`; it was `2026-12-05T23:19:01.741629` before the fix |
+| Latest entry ≤ now | PASS | 17:19 and 16:59 against now 18:49 |
+| Display | PASS | ura-v9 Security "Today at the doors" lists 5:50 / 5:19 / 4:59 PM, in order |

@@ -1,6 +1,6 @@
 """Constants for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.52
+# Universal Room Automation vv5.108.53
 # Build: 2026-03-20
 # File: const.py
 # v3.3.5.1: Fixed OptionsFlow abort messages (no_zones_configured), expanded device sensors,
@@ -31,7 +31,7 @@ DOMAIN: Final = "universal_room_automation"
 
 # Integration info
 NAME: Final = "Universal Room Automation"
-VERSION: Final = "v5.108.52"
+VERSION: Final = "v5.108.53"
 
 # EC-LOADED-VS-INSTALLED-VERSION-1 — how often the on-disk manifest is re-read
 # to detect an installed-but-not-restarted deploy. Rung 1 (module constant):
@@ -7011,6 +7011,7 @@ MEMORY_NM_CONDITIONING_ENABLED: Final = True
 # Baseline writer allowlist. Study-A-plus-4-siblings on ship; go house-wide
 # only after a full-day live write-volume check (write-flood postmortem).
 # Room slugs (snake_case). Empty tuple means "no rooms" — writer no-ops.
+# Allowlisted rooms MUST have temperature_sensor + humidity_sensor configured: since URA-UNAVAILABLE-ENTITY-HYGIENE-1 those entities are not created without inputs, so room_entities.resolve_room_entity_id misses and pages HIGH (room_entity_unresolved).
 MEMORY_BASELINE_ALLOWLIST: Final = (
     "study_a",
     "study_b",

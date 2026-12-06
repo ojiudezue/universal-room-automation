@@ -1,0 +1,30 @@
+{
+  "format_version": "2.1",
+  "entry_id": "397",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ura_v9_live",
+  "timestamp": "2026-12-06T01:05:00Z",
+  "type": "counseling",
+  "weight": "significant",
+  "category": "process",
+  "title": "Verify UI with real device emulation, not a narrow desktop window; three layout tiers; a kiosk needs an exit",
+  "summary": "Operator: 'You should have checked that. View port' and 'I don't know how to escape to the rest of ha'. The first phone check used a 390px desktop browser context; the real check (Playwright iPhone 15 / iPad Pro 11 profiles, DSF 3, touch, scroll-stitched every page) found iPad landscape crushed by the wall grid, overlapping nav icons, cramped health rows, and a real URA producer bug (crossing times naive UTC after restart, shipped as v5.108.52). Added a tablet tier (701-1200 two columns) and an exit button to the nav.",
+  "why": "Kiosk mode hides HA chrome, so a dashboard without its own way out traps anyone who opens it on a phone. Device emulation with full-page scroll capture is the only check that shows what the operator actually sees; it also surfaced a data bug that desktop screenshots had hidden because they happened to run before a restart.",
+  "alternatives_considered": [
+    "Keep checking at a narrow desktop viewport",
+    "Make tablets use the phone single column"
+  ],
+  "implications": "Every v9 change gets the three-device scroll capture (scratchpad pw/dev.js + sheet builder) before reporting done. Wall panels stay at >1200 px; if a panel is ever narrower it falls into the tablet tier.",
+  "confidence": "high",
+  "revisit_trigger": "If a wall panel narrower than 1201 px is added.",
+  "refs": {
+    "entries": [
+      "396"
+    ],
+    "files": [
+      "scripts/ura_v9/views.py",
+      "custom_components/universal_room_automation/sensor.py",
+      "docs/readmes/README_v5.108.52.md"
+    ]
+  }
+}

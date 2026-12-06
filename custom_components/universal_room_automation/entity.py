@@ -1,6 +1,6 @@
 """Base entity for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.52
+# Universal Room Automation vv5.108.53
 # Build: 2026-01-02
 # File: entity.py
 #
@@ -14,6 +14,51 @@ from .const import DOMAIN, MANUFACTURER, MODEL, VERSION
 from .coordinator import UniversalRoomCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def room_input_configured(entry, key: str) -> bool:
+    """URA-UNAVAILABLE-ENTITY-HYGIENE-1: is the room's ``key`` input set?
+
+    Same merge as ``UniversalRoomCoordinator._get_config`` (options win over
+    data). Answers CONFIGURED, never AVAILABLE: a configured-but-dead source
+    keeps its entity (a dead sensor is faulty equipment, not "no input").
+    """
+    merged = {**entry.data, **entry.options}
+    return bool(merged.get(key))
+
+
+def gate_room_input_entity(
+    hass, entry, platform_domain: str, entity_type: str, input_key: str,
+) -> bool:
+    """Return True when the room entity should be created.
+
+    When the input is unset, removes any stale registry row for this room's
+    entity, looked up by unique_id (``<entry_id>_<entity_type>``, the
+    UniversalRoomEntity rule) — never by entity_id string. Adding the input
+    later goes through the options-flow update listener, which reloads the
+    ROOM entry (these keys are not in ``_ROOM_SUPPRESS_KEYS``), so the entity
+    is created on that reload.
+    """
+    if room_input_configured(entry, input_key):
+        return True
+    try:
+        from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+        reg = er.async_get(hass)
+        stale = reg.async_get_entity_id(
+            platform_domain, DOMAIN, f"{entry.entry_id}_{entity_type}",
+        )
+        if stale is not None:
+            reg.async_remove(stale)
+            _LOGGER.info(
+                "Removed %s: room %s has no %s configured",
+                stale, entry.entry_id, input_key,
+            )
+    except Exception:  # noqa: BLE001 — cleanup must never break setup
+        _LOGGER.error(
+            "Stale %s cleanup failed for room %s", entity_type, entry.entry_id,
+            exc_info=True,
+        )
+    return False
 
 
 class UniversalRoomEntity(CoordinatorEntity[UniversalRoomCoordinator]):

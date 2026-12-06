@@ -113,3 +113,5 @@ With two release windows already missed, Oji cleared a restart that evening, and
 - 2026-12-05: energy-strategy arc closed (export test passed, summer export armed); ura-v9 dashboard live on HA with all main pages, fed by v5.108.51 display attributes. Rule kept: the dashboard shows what URA publishes and never re-derives it.
 
 - 2026-12-05: ura-v9 is responsive; phone and wall share one generated config, so fixes land once.
+
+- 2026-12-05: v9 UI work is verified on emulated iPhone and iPad with scroll capture before it is called done.

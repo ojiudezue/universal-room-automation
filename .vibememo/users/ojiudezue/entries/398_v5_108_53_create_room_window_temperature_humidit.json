@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "398",
+  "author": "ojiudezue",
+  "session_id": "claude_20261206_154956_ship_v5_108_53",
+  "timestamp": "2026-12-06T15:49:56Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.53 shipped: Create room window/temperature/humidity entities only when their input is set",
+  "summary": "Create room window/temperature/humidity entities only when their input is set",
+  "why": "166 unavailable URA entities after HA 2026.12.0: 55 were per-room entities created for every room with no possible input. Gated on configured (not available) so a dead device stays visible; cleanup by unique_id per the registry-not-names rule; a full plan sweep found no plan needing them per room. Orphans (82) were removed by hand earlier; Z2M-3 restart handled the dead-source share.",
+  "implications": "Shipped URA-UNAVAILABLE-ENTITY-HYGIENE-1 at v5.108.53; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.53.md (Live criteria).",
+  "revisit_trigger": "entity registry: universal_room_automation rows with unique_id ending _egress_window_open = 8 (rooms with window_sensor), _temperature/_humidity = 39 each; URA restored/unavailable count down by 55 after restart",
+  "refs": {
+    "cards": [
+      "URA-UNAVAILABLE-ENTITY-HYGIENE-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.53.md"
+    ],
+    "release_notes": "- Per-room egress_window_open, temperature and humidity entities are created only when their input is configured; stale registry rows are removed at setup (55 always-unavailable entities). Tier 1, review SHIP."
+  }
+}

@@ -1,6 +1,6 @@
 """Sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.52
+# Universal Room Automation vv5.108.53
 # Build: 2026-01-04
 # File: sensor.py
 # v3.3.1.3: Fixed PersonLikelyNextRoomSensor/PersonCurrentPathSensor __init__ signature
@@ -597,9 +597,23 @@ async def async_setup_entry(
     coordinator: UniversalRoomCoordinator = hass.data[DOMAIN][entry.entry_id]
     
     # === ENVIRONMENTAL (Always Visible) ===
-    entities = [
-        TemperatureSensor(coordinator),
-        HumiditySensor(coordinator),
+    # URA-UNAVAILABLE-ENTITY-HYGIENE-1: temperature / humidity are created
+    # only when their input is configured (STATE_TEMPERATURE/HUMIDITY come
+    # solely from these inputs, so they were permanently unavailable
+    # otherwise). Gate is CONFIGURED, not available: a dead source keeps its
+    # entity. Stale rows are removed by unique_id.
+    from .const import CONF_HUMIDITY_SENSOR
+    from .entity import gate_room_input_entity
+    entities = []
+    if gate_room_input_entity(
+        hass, entry, "sensor", "temperature", CONF_TEMPERATURE_SENSOR,
+    ):
+        entities.append(TemperatureSensor(coordinator))
+    if gate_room_input_entity(
+        hass, entry, "sensor", "humidity", CONF_HUMIDITY_SENSOR,
+    ):
+        entities.append(HumiditySensor(coordinator))
+    entities += [
         IlluminanceSensor(coordinator),
         # v4.7.34 Phase 1 D7: per-room optimization health sensor.
         # Registers with placeholder state so Bug Class #5 (block setup
