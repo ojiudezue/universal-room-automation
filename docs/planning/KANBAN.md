@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T18:50:09-06:00_ - _Data commit: `67fe163cfa64`_ - _last_reconciled: 2026-12-05_
+_Generated: 2026-12-06T02:03:06-06:00_ - _Data commit: `f194a39bf962`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
@@ -343,7 +343,8 @@ _created 2026-10-05 · updated 2026-10-18 02:02_
 - **Why:** A Wigton-side session reported URA deprecation warnings in the Wigton HA log that become hard failures in HA 2027.8-2027.9; it deliberately left URA untouched. Main-house system_log (2026-10-05) shows no deprecation entries, but boot-tim...
 - **Next:** Form half: see FORM-CONDITIONAL-FIELDS-1 (joint A+B plan, after the HA 2026.11.x upgrade). Device-registry half stays parked behind TEST-HARNESS-REAL-HA-DEFAULT-1.
 - **Tags:** tier-1, multi-home
-- **Forensic keys (10):**
+- **Forensic keys (11):**
+  - `verified_2026_12_06_ha_2026_12_0`: Main house moved to HA 2026.12.0 on 12-06 08:04. URA loaded clean: 0 URA ERROR lines, all 50 entries up, 166 unavailable URA entities all already unavailable or historyless before the update (recorder cross-check), Powder Shelly fan stil...
   - `triage_2026_10_17`: Default A taken: collapsible Advanced sections.
   - `DEDUPE_2026_10_14`: Folded in URA-DEPRECATED-DEVICE-REGISTRY-CALLS-1 (created 10-13, a duplicate of this card's device-registry half; my adjacency sweep missed it). Carried over verbatim (the union): STILL-REAL. Live HA 2026.10.1 system_log (10-14 01:16 boo...
   - `paged_2026_10_05_overnight`: Paged 2026-10-05 02:34 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1; sent directly, not through URA NM routing, so it does not wake anyone).
