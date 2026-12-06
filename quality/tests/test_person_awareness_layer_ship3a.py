@@ -655,7 +655,9 @@ async def test_exit_backfill_display_equal(mods, hass, monkeypatch, case):
     assert cap.payloads == [{"role": "exit_backfilled", "source_ref": None, "row_id": 7,
                              "person_id": "oji_udezue", "egress_camera": None}]
     # Display oracle (hand-written): the row named, both displays follow.
-    assert exited._entries == [{"person_id": "oji_udezue", "time": ts_iso,
+    # CROSSING-RESTORE-TZ: DB naive-UTC rows surface as aware LOCAL (live shape).
+    assert exited._entries == [{"person_id": "oji_udezue",
+                                "time": dt_util.as_local(cross).isoformat(),
                                 "egress_camera": "garage_a"}]
     assert last.extra_state_attributes == {"person_id": "oji_udezue",
                                            "egress_camera": "garage_a"}
@@ -667,7 +669,8 @@ async def test_exit_backfill_reader_ignores_other_roles(mods, hass, monkeypatch)
     db = _ExitDB("2026-11-14T12:00:00")
     hass.data[DOMAIN] = {"database": db}
     exited, last, unsubs = await _exit_displays(mods, hass, monkeypatch)
-    before = [{"person_id": "unidentified", "time": "2026-11-14T12:00:00",
+    # CROSSING-RESTORE-TZ: 12:00 naive UTC -> 04:00 harness-local (US/Pacific, PST).
+    before = [{"person_id": "unidentified", "time": "2026-11-14T04:00:00-08:00",
                "egress_camera": "garage_a"}]
     assert exited._entries == before
     db.row["person_id"] = "oji_udezue"   # named by someone, but no exit_backfilled notice
