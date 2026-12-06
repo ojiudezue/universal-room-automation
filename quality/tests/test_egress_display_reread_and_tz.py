@@ -598,3 +598,121 @@ def test_last_exit_sensor_ignores_backfill_of_older_row():
     _fire_backfill(captured, hass, {"row_id": 1, "person_id": "jaya"})
 
     assert s.extra_state_attributes["person_id"] == "unidentified"
+
+
+# ---------------------------------------------------------------------------
+# CROSSING-RESTORE-TZ (v5.108.52): restored entries[].time must be tz-aware
+# LOCAL isoformat (the live-append shape), not the naive-UTC DB string.
+# Oracle: 2026-12-05T23:19:01 UTC == 17:19:01-06:00 America/Chicago (CST).
+# ---------------------------------------------------------------------------
+
+from contextlib import contextmanager as _cm
+
+from custom_components.universal_room_automation.sensor import (
+    PersonsEnteredTodaySensor,
+    _db_ts_to_local_iso,
+)
+
+_ROW_UTC = "2026-12-05T23:19:01.741629"
+_EXPECT_LOCAL = "2026-12-05T17:19:01.741629-06:00"
+_FAKE_NOW = datetime(2026, 12, 5, 18, 0, 0, tzinfo=timezone(timedelta(hours=-6)))
+
+
+@_cm
+def _chicago():
+    from homeassistant.util import dt as _dtu
+    orig_tz = _dtu.DEFAULT_TIME_ZONE
+    orig_now = sensor_mod.dt_util.now
+    _dtu.set_default_time_zone(_dtu.get_time_zone("America/Chicago"))
+    sensor_mod.dt_util.now = lambda: _FAKE_NOW
+    try:
+        yield
+    finally:
+        sensor_mod.dt_util.now = orig_now
+        _dtu.set_default_time_zone(orig_tz)
+
+
+def _make_entry_sensor(hass):
+    s = object.__new__(PersonsEnteredTodaySensor)
+    s.hass = hass
+    s._count = 0
+    s._entries = []
+    s._last_reset = None
+    s._restoring = False
+    s._egress_identities_stamped = 0
+    s.async_write_ha_state = lambda: None
+    s.async_schedule_update_ha_state = lambda: None
+    s.async_on_remove = lambda unsub: None
+    return s
+
+
+def _db_with_row(hass, direction):
+    db = _StubDatabase()
+    db.add(_ROW_UTC, direction, "person.a")
+    hass.data[ura_const.DOMAIN] = {"database": db}
+    return db
+
+
+def _restore_via_added(s):
+    _ensure_event_helpers()
+    _agg, _orig = _install_agg_noop()
+    try:
+        with _chicago():
+            _run(s.async_added_to_hass())
+    finally:
+        _restore_agg(_agg, _orig)
+
+
+def test_helper_converts_naive_utc_and_tolerates_bad_values():
+    with _chicago():
+        assert _db_ts_to_local_iso(_ROW_UTC) == _EXPECT_LOCAL
+        assert _db_ts_to_local_iso("2026-12-05T23:19:01+00:00") == "2026-12-05T17:19:01-06:00"
+        assert _db_ts_to_local_iso(None) is None
+        assert _db_ts_to_local_iso("") is None
+        assert _db_ts_to_local_iso("not-a-time") is None
+
+
+def test_entered_initial_restore_time_is_local_aware():
+    _ensure_loop()
+    hass = make_hass()
+    _db_with_row(hass, "entry")
+    s = _make_entry_sensor(hass)
+    _restore_via_added(s)
+    assert [e["time"] for e in s._entries] == [_EXPECT_LOCAL]
+    assert datetime.fromisoformat(s._entries[0]["time"]) == datetime(
+        2026, 12, 5, 23, 19, 1, 741629, tzinfo=UTC)
+
+
+def test_exited_initial_restore_time_is_local_aware():
+    _ensure_loop()
+    hass = make_hass()
+    _db_with_row(hass, "exit")
+    s = _make_exit_sensor(hass, None)
+    _restore_via_added(s)
+    assert [e["time"] for e in s._entries] == [_EXPECT_LOCAL]
+
+
+def test_exited_reread_time_is_local_aware():
+    _ensure_loop()
+    hass = make_hass()
+    _db_with_row(hass, "exit")
+    s = _make_exit_sensor(hass, None)
+    with _chicago():
+        _run(s._async_reread_exits())
+    assert [e["time"] for e in s._entries] == [_EXPECT_LOCAL]
+
+
+def test_entered_restore_then_live_offsets_consistent():
+    _ensure_loop()
+    hass = make_hass()
+    _db_with_row(hass, "entry")
+    s = _make_entry_sensor(hass)
+    _restore_via_added(s)
+    ev = MagicMock()
+    ev.data = {"direction": "entry", "person_id": "person.b",
+               "timestamp": "2026-12-05T17:40:00.000001-06:00",
+               "egress_camera": "front_door"}
+    s._handle_egress_event(ev)
+    parsed = [datetime.fromisoformat(e["time"]) for e in s._entries]
+    assert all(p.utcoffset() == timedelta(hours=-6) for p in parsed)
+    assert parsed == sorted(parsed)

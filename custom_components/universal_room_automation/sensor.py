@@ -1,6 +1,6 @@
 """Sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.51
+# Universal Room Automation vv5.108.52
 # Build: 2026-01-04
 # File: sensor.py
 # v3.3.1.3: Fixed PersonLikelyNextRoomSensor/PersonCurrentPathSensor __init__ signature
@@ -5028,6 +5028,27 @@ class PerimeterCirclingZeroDispatch24hSensor(AggregationEntity, SensorEntity):
 # ============================================================================
 
 
+def _db_ts_to_local_iso(value):
+    """Convert a person_entry_exit_events.timestamp to the live-append shape.
+
+    CROSSING-RESTORE-TZ (v5.108.52): the DB column is naive UTC
+    (datetime.utcnow().isoformat()); the live path carries tz-aware LOCAL
+    isoformat (transit_validator egress_timestamp). Naive -> attach UTC ->
+    as_local -> isoformat. Unparseable/None -> None, never raises.
+    """
+    if not value:
+        return None
+    try:
+        parsed = dt_util.parse_datetime(str(value))
+    except (TypeError, ValueError):
+        return None
+    if parsed is None:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return dt_util.as_local(parsed).isoformat()
+
+
 class PersonsEnteredTodaySensor(AggregationEntity, SensorEntity):
     """Count of confirmed entry events via egress cameras since midnight.
 
@@ -5074,11 +5095,11 @@ class PersonsEnteredTodaySensor(AggregationEntity, SensorEntity):
             # Normalize DB rows to the LIVE-append shape (keys
             # {person_id, time, egress_camera}; unnamed → "unidentified")
             # so the initial-restore path and _handle_egress_event
-            # produce byte-identical entry dicts.
+            # produce matching entry dicts (time via _db_ts_to_local_iso).
             self._entries = [
                 {
                     "person_id": row.get("person_id") or "unidentified",
-                    "time": row.get("timestamp"),
+                    "time": _db_ts_to_local_iso(row.get("timestamp")),
                     "egress_camera": row.get("egress_camera"),
                 }
                 for row in events[-20:]
@@ -5207,11 +5228,11 @@ class PersonsExitedTodaySensor(AggregationEntity, SensorEntity):
             self._count = len(events)
             # Normalize DB rows to the LIVE-append shape (see the twin
             # comment on PersonsEnteredTodaySensor) so initial-restore
-            # and _handle_egress_event produce byte-identical dicts.
+            # and _handle_egress_event produce matching dicts (time via _db_ts_to_local_iso).
             self._entries = [
                 {
                     "person_id": row.get("person_id") or "unidentified",
-                    "time": row.get("timestamp"),
+                    "time": _db_ts_to_local_iso(row.get("timestamp")),
                     "egress_camera": row.get("egress_camera"),
                 }
                 for row in events[-20:]
@@ -5282,11 +5303,11 @@ class PersonsExitedTodaySensor(AggregationEntity, SensorEntity):
             events = await database.get_entry_exit_events_since(today_start, direction="exit")
             # Normalize to the LIVE-append shape (keys {person_id, time,
             # egress_camera}; unnamed → "unidentified") so re-read and
-            # live append produce byte-identical entry dicts.
+            # live append produce matching entry dicts (time via _db_ts_to_local_iso).
             self._entries = [
                 {
                     "person_id": row.get("person_id") or "unidentified",
-                    "time": row.get("timestamp"),
+                    "time": _db_ts_to_local_iso(row.get("timestamp")),
                     "egress_camera": row.get("egress_camera"),
                 }
                 for row in events[-20:]

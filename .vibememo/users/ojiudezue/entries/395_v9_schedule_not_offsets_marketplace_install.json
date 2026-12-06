@@ -1,0 +1,29 @@
+{
+  "format_version": "2.1",
+  "entry_id": "395",
+  "author": "ojiudezue",
+  "session_id": "claude_20261205_ura_v9_live",
+  "timestamp": "2026-12-05T23:58:00Z",
+  "type": "decision",
+  "weight": "notable",
+  "category": "process",
+  "title": "v9 consumes URA's published schedule, never re-derives time; Marketplace install fallback via update.install(version)",
+  "summary": "Live validation of v5.108.51 exposed the Home Next-up chip computing 'off peak' as now + next_decision_boundary.in_minutes, which drifted (9:25 then 9:51 PM for a 9:00 PM boundary). Switched it to read the next run from the new schedule_today attribute. Separately, with the HA MCP down, installed the release via update.install with an explicit version, which bypasses the Marketplace's stale latest_version.",
+  "why": "The whole point of D1 was that the dashboard says what URA publishes instead of deriving it in JS; the drifting chip was exactly the kind of re-derivation the rule forbids, and a fixed schedule is authoritative where a relative minutes-until is only as fresh as its last compute. The install path matters because the Marketplace polls custom repos ~48h and the MCP refresh tool was unavailable; update.install(version=...) is supported (features 23) and worked first try.",
+  "alternatives_considered": [
+    "Keep in_minutes and add the attribute's own timestamp (still a re-derivation)",
+    "Wait for the MCP to reconnect or ask the operator to install via the UI"
+  ],
+  "implications": "Any v9 tile showing a future time should read an absolute time from URA, not add offsets. Deploy skill step 5 can list update.install(version) as the MCP-down fallback. next_decision_boundary.in_minutes looks stale on the strategy sensor; worth checking if anything else consumes it.",
+  "confidence": "high",
+  "revisit_trigger": "If the TOU schedule ever diverges from the live period, or the Marketplace stops honouring the version field.",
+  "refs": {
+    "entries": [
+      "394"
+    ],
+    "files": [
+      "scripts/ura_v9/js.py",
+      "docs/readmes/README_v5.108.51.md"
+    ]
+  }
+}

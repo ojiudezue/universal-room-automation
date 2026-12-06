@@ -1040,6 +1040,7 @@
  "sensor.upstairs_hallway_unavailable_entities": "room 01KZVZZ9PX1J1ZN7FBKHC1C1M7 suffix unavailable_entities",
  "sensor.ura_census_guests_around": "ura entity (registry platform check)",
  "sensor.ura_coordinator_manager_coordinator_summary": "ura entity (registry platform check)",
+ "sensor.ura_coordinator_manager_devices_offline": "ura entity (registry platform check)",
  "sensor.ura_coordinator_manager_last_activity": "ura entity (registry platform check)",
  "sensor.ura_coordinator_manager_memory_usage": "ura entity (registry platform check)",
  "sensor.ura_energy_coordinator_arbitrage_savings_this_cycle": "ura entity (registry platform check)",

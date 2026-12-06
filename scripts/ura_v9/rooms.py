@@ -60,7 +60,7 @@ const pill=`<span style="display:inline-flex;height:24px;align-items:center;padd
 return CSS+`<div class="row"><span class="ell" style="font-size:15px;font-weight:600">${E.name}</span>${pill}</div>
 <div class="row" style="justify-content:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600">${occ?'In use':'Empty'+nx}</span></div>
 <div style="display:flex;gap:4px;overflow:hidden;min-height:22px;margin-top:7px">${al}</div>
-<div class="grow"></div><div style="display:flex;gap:5px">${st}</div>`;
+<div class="grow"></div><div class="pw" style="display:flex;gap:5px">${st}</div>`;
 """
 
 
@@ -150,7 +150,7 @@ return CSS+`${hd('eye','Sensors',`${on} of ${n} see someone`,on?'w':'')}<div sty
 ROOM_MEMORY = r"""
 const nx=ok(V(E.nxt))?T12(V(E.nxt)):'—';const sl=E.sleep[0]!=null?` · sleep ${T12(new Date(2000,0,1,E.sleep[0]))}–${T12(new Date(2000,0,1,E.sleep[1]))}`:'';
 const cell=(a,b,c='')=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:2px"><span class="xs dim">${a}</span><span style="font-size:17px;font-weight:600" class="${c}">${b}</span></div>`;
-return CSS+`${hd('clock','Room memory','Last 7 days')}<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
+return CSS+`${hd('clock','Room memory','Last 7 days')}<div class="mg" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
 ${cell('In use this week',(N(V(E.occ7))??'—')+'%')}${cell('Today so far',(N(V(E.today),1)??'—')+' h')}${cell('Usually back','~'+nx,'teal')}${cell('Comfort score',N(V(E.comfort))??'—')}</div>
 <div class="sm dim" style="margin-top:8px">Last trigger: ${cap(V(E.trig)||'—')}${sl}</div>`;
 """

@@ -59,3 +59,16 @@ and the CM registration line, was mutated and turned a named test red.
 ## Validated
 
 (write-back after restart)
+
+## Validated 2026-12-05 (restart 17:48 CST, house state guest)
+
+Install: Marketplace `update.install` with version v5.108.51 (the HA MCP was disconnected); the manifest on disk reads v5.108.51 and `class DevicesOfflineSensor` is present. The config check was valid; the fan warnings predate this release.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Zone `decision_summary` present, one sentence | PASS | zone 1 "Home; in use: Living Room, Master Bedroom." · zone 2 "Away; no one in this zone." · zone 3 "Home; in use: Guest Bedroom 1, Kitchen." |
+| Away time after restart | as expected | zone 2 shows no "since" time; the stamp starts at the next applied away write (documented) |
+| `schedule_today` on `sensor.ura_energy_coordinator_tou_period` | PASS | 5 runs from 00:00 to 24:00, current `mid_peak` 17:00–21:00 at 0.086442, matching the live period |
+| `sensor.ura_coordinator_manager_devices_offline` | PASS | 71 offline across 31 devices; rooms_reporting 21 of 47 = every room that has a per-room `_unavailable_entities` sensor (21 exist, all numeric) |
+| `rooms` attribute kept out of the recorder | in suite | proven by `test_devices_offline_parity`; recorder exclusion is not observable from the states API |
+| No boot zero | PASS | the first non-unknown reading after restart was 71, not 0 |

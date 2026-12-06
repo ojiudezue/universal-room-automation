@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "397",
+  "author": "ojiudezue",
+  "session_id": "claude_20261206_004515_ship_v5_108_52",
+  "timestamp": "2026-12-06T00:45:15Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.52 shipped: Crossing entries restored at boot carry local timezone",
+  "summary": "Crossing entries restored at boot carry local timezone",
+  "why": "The DB column is naive UTC by design (utcnow); the restore path copied it into an attribute whose live path is aware local, so every restart produced a mixed list that every display misread. Converting at the boundary keeps the DB untouched and gives consumers one format.",
+  "implications": "Shipped EGRESS-CROSSING-RESTORE-TZ-1 at v5.108.52; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.52.md (Live criteria).",
+  "revisit_trigger": "If any consumer starts reading person_entry_exit_events.timestamp directly into an attribute",
+  "refs": {
+    "cards": [
+      "EGRESS-CROSSING-RESTORE-TZ-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.52.md"
+    ],
+    "release_notes": "persons_entered/exited_today restored entries were naive UTC while live entries were local with offset; displays showed restored crossings 5-6 h late. Restore now converts to local ISO at all three sites."
+  }
+}
