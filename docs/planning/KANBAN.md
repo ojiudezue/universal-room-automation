@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-06T16:54:53-06:00_ - _Data commit: `72fdc1656aa5`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-06T17:00:27-06:00_ - _Data commit: `749a09fc45e2`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -3725,10 +3725,11 @@ thread: **identity** - status: **parked**
 _created 2026-12-06 16:20_
 - **Origin:** 2026-12-06 - Operator: 'For later Protect can now produce faces across every single camera. It's still being tuned. What will you do with it alongside Frigate?'
 - **Next:** On revival: measure first (per-camera named-hit rate, Protect-vs-Frigate agreement and disagreement on the same crossings, name latency), then plan Tier 2+ against the F1-F5 model: Protect API (not the dead webhook) as a second face engi...
-- **Forensic keys (3):**
+- **Forensic keys (4):**
   - `tier`: 2
   - `revival_trigger`: Operator says Protect face tuning is done (enrollment incl. Jaya + Ezinne, cluster merges).
   - `readiness_2026_12_06`: Operator 2026-12-06: 'I added both an AI Key and Port so cameras without edge detection now have it including 4 of the Onvif cams. Only one left out, the battery ptultra. Some tuning and calibration still being done with homelab but I wa...
+  - `vision_arc_adds_2026_12_06`: Operator 12-06: 'Even lazy face production can be used in the new Vision arc we build. Take a look at that and come back with anything that protect could add as well.' Read: PLANNING_crossing_vision.md, PLANNING_vision_interior_sightings...
 
 ### `HVAC-OPTIMIZER-CLIMATE-FUNNEL-ROUTING-1` - The optimizer can dispatch climate.* actions around the W1-A funnels — route them through the funnels before any L2+ promotion — _#138 · WSJF 1.8 · v5 tc2 u2 /e5_
 thread: **hvac** - status: **parked**
