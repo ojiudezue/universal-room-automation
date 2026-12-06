@@ -106,7 +106,7 @@ def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", rad
                                 {"font-family": "'Open Sans',sans-serif"}, {"font-weight": "600"}, {"font-size": "13px"}],
                        "grid": [{"grid-template-areas": '"b"'}],
                        "custom_fields": {"b": [{"display": "flex"}, {"align-items": "center"}, {"justify-content": "center"}]}},
-            "custom_fields": {}}
+            "custom_fields": {}, **({"extra_styles": ":host{max-width:none !important;width:100%}"} if w == "100%" else {})}
 
 
 def rail(active, owner):
