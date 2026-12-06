@@ -200,15 +200,15 @@ return CSS+`<div style="position:absolute;inset:0;background:linear-gradient(180
 """
 
 ROOM_SENSORS = r"""
-const row=(icon,kind,name,on,t)=>`<div class="row" style="padding:5px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="row" style="gap:8px;justify-content:flex-start;min-width:0"><span style="width:24px;height:24px;border-radius:7px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'}">${ic(icon,14)}</span><span class="sm" style="font-weight:600;white-space:nowrap">${kind}</span><span class="xs dim ell">${name}</span></span><span class="sm ${on?'gold':'dim'}">${t}</span></div>`;
+const pn=n=>String(n||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();const row=(icon,kind,name,on,t)=>`<div class="row" style="padding:3px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="row" style="gap:8px;justify-content:flex-start;min-width:0"><span style="width:24px;height:24px;border-radius:7px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'}">${ic(icon,14)}</span><span class="sm" style="font-weight:600;white-space:nowrap">${kind}</span><span class="xs dim ell">${name}</span></span><span class="sm ${on?'gold':'dim'}">${t}</span></div>`;
 const L=[];
-E.msens.forEach(s=>{const on=V(s)==='on';L.push(row('pulse','Motion',(A(s,'friendly_name')||s).slice(0,22),on,ok(V(s))?(on?'on':'off'):'offline'))});
-E.psens.forEach(s=>{const on=V(s)==='on';L.push(row('eye','Presence',(A(s,'friendly_name')||s).slice(0,22),on,ok(V(s))?(on?'on':'off'):'offline'))});
+E.msens.forEach(s=>{const on=V(s)==='on';L.push(row('pulse','Motion',pn(A(s,'friendly_name')||s),on,ok(V(s))?(on?'on':'off'):'offline'))});
+E.psens.forEach(s=>{const on=V(s)==='on';L.push(row('eye','Presence',pn(A(s,'friendly_name')||s),on,ok(V(s))?(on?'on':'off'):'offline'))});
 if(E.cam){const on=V(E.cam)==='on';L.push(row('eye','Camera','',on,on?'on':'off'))}
 L.push(row('pulse','Bluetooth',E.scanner?'scanner here':'no scanner',false,E.scanner?'—':'—'));
 const n=L.length-1;const on=[...E.msens,...E.psens,E.cam].filter(s=>s&&V(s)==='on').length;
 return CSS+`${hd('eye','Sensors',`${on} of ${n} see someone`,on?'w':'')}<div style="margin-top:8px">${L.join('')}</div>
-<div class="grow"></div><div class="xs dim">Empties ${E.timeout?Math.round(E.timeout/60)+' min':''} after the last signal</div><div class="cap" style="margin:8px 0 44px">Hold the room</div>`;
+<div class="grow"></div><div style="height:${E.hold?54:0}px"></div><div class="xs dim ell">Empties ${E.timeout?Math.round(E.timeout/60)+' min ':''}after last signal</div>`;
 """
 
 ROOM_MEMORY = r"""
@@ -225,7 +225,7 @@ const lo=parseFloat(V(E.tmin))||E.heat||68,hi=parseFloat(V(E.tmax))||E.cool||76,
 const rng=(v,a,b,b0,b1,unit,label,set)=>{if(isNaN(v))return `<div><div class="row"><span class="sm" style="font-weight:600">${label}</span><span class="sm dim">${set}</span></div><div class="xs orange" style="margin-top:4px">not reporting</div></div>`;
  const x=Math.max(0,Math.min(100,(v-a)/(b-a)*100)),l=(b0-a)/(b-a)*100,r=(b1-a)/(b-a)*100,okv=v>=b0&&v<=b1;
  return `<div><div class="row"><span class="sm" style="font-weight:600">${label}</span><span class="sm dim">${set}</span></div><div class="xs ${okv?'':'orange'}" style="font-weight:600;margin-top:6px">${Math.round(v)}${unit}</div><div style="position:relative;height:6px;border-radius:3px;background:#2b2f33;margin-top:4px"><div style="position:absolute;left:${l}%;width:${r-l}%;top:0;bottom:0;background:#2c4a3a;border-radius:3px"></div><div style="position:absolute;left:calc(${x}% - 2px);top:-4px;width:4px;height:14px;border-radius:2px;background:${okv?'#eceff1':'#f0a35a'}"></div></div></div>`};
-const over=!isNaN(t)&&(t>hi?`${Math.round(t-hi)}° over the room’s comfort range`:t<lo?`${Math.round(lo-t)}° under the room’s comfort range`:'Within the room’s comfort range');
+const tr=Math.round(t);const over=!isNaN(t)&&(tr>hi?`${tr-hi}° over the room’s comfort range`:tr<lo?`${lo-tr}° under the room’s comfort range`:'Within the room’s comfort range');
 const zn=E.zone?E.zone+' zone':'';
 return CSS+`${hd('thermo','Comfort',zn?zn:'No zone thermostat')}<div style="display:flex;align-items:flex-end;gap:16px;margin-top:10px"><div class="${isNaN(t)?'mid orange':'big'}">${isNaN(t)?'Temperature not reporting':Math.round(t)+'<sup>°</sup>'}</div><div class="sm dim" style="padding-bottom:6px">${isNaN(h)?'—':Math.round(h)}% humidity</div></div>
 <div style="display:flex;flex-direction:column;gap:16px;margin-top:16px">${rng(t,60,90,lo,hi,'°','Temperature',`room comfort ${lo}–${hi}°`)}${rng(h,20,80,30,hm,'%','Humidity',`comfort below ${hm}%`)}</div>
@@ -235,7 +235,7 @@ ${E.fan_t?`<div class="li" style="margin-top:16px"><span>Fans</span><span class=
 
 ROOM_HERE = r"""
 const au=E.auto?V(E.auto):null;
-return CSS+`${hd('bulb','In this room',au==='off'?'URA paused':'URA running',au==='off'?'o':'')}`;
+return CSS+`${hd('bulb','In this room',au==='off'?'URA paused':'URA running',au==='off'?'o':'')}<div class="grow"></div><div class="xs dim">Tap a row to switch it · hold for brightness, speed or position</div>`;
 """
 
 ROOM_MUSIC = r"""
@@ -253,7 +253,7 @@ def ctl_row(entity, label, kind):
     """A full-width row button: label + state, tap = toggle, hold = more-info."""
     state_js = {"light": "s==='on'?'on':'off'", "fan": "s==='on'?'on':'off'", "cover": "s", "switch": "s==='on'?'on':'off'"}[kind]
     body = ("[[[ const s=states['%s']?states['%s'].state:'unavailable';const on=['on','open','opening','playing'].includes(s);"
-            "return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%%\"><span style=\"font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0\">%s <span style=\"color:#8a9299;font-weight:400\">${%s}</span></span>"
+            "return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%%\"><span style=\"font-weight:600;white-space:normal;text-align:left;line-height:1.25;min-width:0\">%s <span style=\"color:#8a9299;font-weight:400\">${%s}</span></span>"
             "<span style=\"flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative\"><span style=\"position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%%;background:${on?'#5fc4cf':'#8a9299'}\"></span></span></div>` ]]]"
             ) % (entity, entity, label.replace("`", ""), state_js)
     return {"type": "custom:button-card", "entity": entity, "show_name": False, "show_icon": False, "show_state": False,
@@ -262,6 +262,40 @@ def ctl_row(entity, label, kind):
                                 {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
                        "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}]}},
             "custom_fields": {"b": body}}
+
+
+def blinds_row(covers):
+    """All of a room's covers in one row: 'Blinds 2/4 open' with a Close/Open pill; tap closes if any are open, else opens."""
+    ids = json.dumps(covers)
+    body = ("[[[ const C=%s;const o=C.filter(c=>states[c]&&['open','opening'].includes(states[c].state)).length;"
+            "return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%%\"><span style=\"font-weight:600;text-align:left\">Blinds <span style=\"color:#8a9299;font-weight:400\">${o}/${C.length} open</span></span>"
+            "<span style=\"flex-shrink:0;padding:6px 12px;border-radius:10px;background:#0e0f10;font-size:13px;font-weight:600\">${o?'Close':'Open'}</span></div>` ]]]") % ids
+    svc = "[[[ return %s.some(c=>states[c]&&['open','opening'].includes(states[c].state)) ? 'cover.close_cover' : 'cover.open_cover' ]]]" % ids
+    return {"type": "custom:button-card", "show_name": False, "show_icon": False, "show_state": False,
+            "tap_action": {"action": "perform-action", "perform_action": svc, "target": {"entity_id": covers}},
+            "hold_action": {"action": "more-info", "entity": covers[0]},
+            "styles": {"card": [{"background": "#16181a"}, {"border-radius": "12px"}, {"padding": "8px 12px"}, {"box-shadow": "none"}, {"border": "none"},
+                                {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
+                       "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}]}},
+            "custom_fields": {"b": body}}
+
+
+def mode_btns(R, climate):
+    """Thermostat mode buttons from the thermostat's own hvac_modes (registry state, not names)."""
+    st = R.state(climate) or {}
+    have = st.get("attributes", {}).get("hvac_modes") or []
+    modes = [m for m in ("heat_cool", "heat", "cool", "off") if m in have]
+    icon = {"heat": "flame", "cool": "snow", "off": "ban"}
+    out = []
+    for m in modes:
+        pressed = "states['%s']&&states['%s'].state==='%s'" % (climate, climate, m)
+        act = {"action": "perform-action", "perform_action": "climate.set_hvac_mode", "target": {"entity_id": climate}, "data": {"hvac_mode": m},
+               "confirmation": {"text": f"Set this zone's thermostat to {m.replace('_', '-')}?"}}
+        if m == "heat_cool":
+            out.append(small_btn("Heat-cool", act, pressed_js=pressed, h="40px", radius="12px", pad="0 10px", w="88px"))
+        else:
+            out.append(small_btn("", act, icon=icon[m], pressed_js=pressed, h="40px", w="40px", radius="12px"))
+    return out
 
 
 def nice(R, eid, fallback):
@@ -282,12 +316,12 @@ def room_page(R, e, owner):
         scenes["cards"].append(small_btn("", {"action": "perform-action", "perform_action": "cover.close_cover", "target": {"entity_id": e["covers"]}}, icon="blinds", w="52px", h="52px", radius="15px"))
     hero = tile("hero", ROOM_HERO, E=e, tap=back, css=[{"padding": "0"}], entity=e["occ"],
                 extra={"sc": (scenes, [{"position": "absolute"}, {"left": "24px"}, {"bottom": "24px"}, {"z-index": "2"}])} if scenes["cards"] else None)
-    holds = {"type": "horizontal-stack", "cards": [
-        small_btn("In use", {"action": "toggle", "entity": e["hold_occ"]}, pressed_js=f"states['{e['hold_occ']}']&&states['{e['hold_occ']}'].state==='on'", h="32px", radius="10px", pad="0 4px"),
-        small_btn("Empty", {"action": "toggle", "entity": e["hold_vac"]}, pressed_js=f"states['{e['hold_vac']}']&&states['{e['hold_vac']}'].state==='on'", h="32px", radius="10px", pad="0 4px"),
-    ] + ([small_btn("Manual", {"action": "toggle", "entity": e["manual"]}, pressed_js=f"states['{e['manual']}']&&states['{e['manual']}'].state==='on'", h="32px", radius="10px", pad="0 4px")] if e["manual"] else []),
-        "card_mod": {"style": "#root { gap: 6px; }"}}
-    sensors = tile("sensors", ROOM_SENSORS, E=e, extra={"holds": (holds, [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"bottom": "16px"}, {"z-index": "2"}])} if e["hold_occ"] and e["hold_vac"] else None)
+    holds = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True, "cards": [
+        small_btn("Hold in use", {"action": "toggle", "entity": e["hold_occ"]}, pressed_js=f"states['{e['hold_occ']}']&&states['{e['hold_occ']}'].state==='on'", h="44px", radius="12px", pad="0 6px", w="100%", wrap=True),
+        small_btn("Hold empty", {"action": "toggle", "entity": e["hold_vac"]}, pressed_js=f"states['{e['hold_vac']}']&&states['{e['hold_vac']}'].state==='on'", h="44px", radius="12px", pad="0 6px", w="100%", wrap=True),
+    ] + ([small_btn("Manual", {"action": "toggle", "entity": e["manual"]}, pressed_js=f"states['{e['manual']}']&&states['{e['manual']}'].state==='on'", h="44px", radius="12px", pad="0 6px", w="100%", wrap=True)] if e["manual"] else []),
+        "layout": {"grid-template-columns": "repeat(auto-fit, minmax(0, 1fr))", "grid-gap": "6px", "margin": "0"}}
+    sensors = tile("sensors", ROOM_SENSORS, E=dict(e, hold=bool(e["hold_occ"] and e["hold_vac"])), extra={"holds": (holds, [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"bottom": "40px"}, {"z-index": "2"}])} if e["hold_occ"] and e["hold_vac"] else None)
     memory = tile("memory", ROOM_MEMORY, E=e)
     rows = []
     for i, l in enumerate(e["lights"][:3]):
@@ -295,14 +329,16 @@ def room_page(R, e, owner):
     for f in e["fans"][:1]:
         rows.append(ctl_row(f, "Fan", "fan"))
     if e["covers"]:
-        rows.append(ctl_row(e["covers"][0], "Blinds", "cover"))
+        rows.append(blinds_row(e["covers"]))
     if e["auto"]:
         rows.append(ctl_row(e["auto"], "URA automation", "switch"))
     here = tile("here", ROOM_HERE, E=e, extra={"rows": ({"type": "vertical-stack", "cards": rows[:5], "card_mod": {"style": "#root { gap: 6px; }"}},
                                                     [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"top": "74px"}, {"z-index": "2"}])} if rows else None)
     music = tile("music", ROOM_MUSIC, E=e, tap={"action": "more-info", "entity": e["media"]}) if e["media"] else tile("music", "return CSS+`" + "${hd('music','Music','No speaker in this room')}`;")
-    comfort_mode = {"type": "horizontal-stack", "cards": [small_btn("Thermostat", {"action": "more-info", "entity": e["climate"]}, h="40px", radius="12px")]} if e["climate"] else None
-    comfort = tile("comfort", ROOM_COMFORT, E=e, extra={"cm": (comfort_mode, [{"position": "absolute"}, {"right": "18px"}, {"bottom": "18px"}, {"z-index": "2"}])} if comfort_mode else None)
+    mb = mode_btns(R, e["climate"]) if e["climate"] else []
+    comfort_mode = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True,
+                    "cards": mb, "layout": {"grid-template-columns": " ".join(["auto"] * len(mb)), "grid-gap": "6px", "margin": "0", "justify-content": "start"}} if mb else None
+    comfort = tile("comfort", ROOM_COMFORT, E=e, tap={"action": "more-info", "entity": e["climate"]} if e["climate"] else None, extra={"cm": (comfort_mode, [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"bottom": "18px"}, {"z-index": "2"}])} if comfort_mode else None)
     v = view(f"room-{e['slug']}", e["name"], ["hero sensors memory comfort", "hero here music comfort"], "380px 1fr 1fr 300px", "1fr 1fr",
              [hero, sensors, memory, here, music, comfort], owner)
     v["subview"] = True

@@ -95,7 +95,7 @@ def tile(area, body_js, tap=None, hold=None, entity=None, css=None, timer=None, 
 V9_BTN_TMPL = {"custom_fields": {"b": "[[[ " + js.ICONS + " return variables.icon ? ic(variables.icon,22) : (variables.glyph ? `<span style=\"display:flex;align-items:center;gap:8px\">${ic(variables.glyph,17)}${variables.label}</span>` : variables.label); ]]]"}}
 
 
-def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", radius="999px", icon=None, pad="0 14px", glyph=None):
+def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", radius="999px", icon=None, pad="0 14px", glyph=None, wrap=False):
     """icon = icon-only button; glyph = leading icon + label."""
     TEMPLATES.setdefault("v9_btn", V9_BTN_TMPL)
     return {"type": "custom:button-card", "template": "v9_btn", "variables": {"icon": icon or "", "label": label, **({"glyph": glyph} if glyph else {})},
@@ -107,8 +107,8 @@ def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", rad
                                 {"color": "[[[ return (" + pressed_js + ") ? '#121415' : '#eceff1' ]]]"},
                                 {"font-family": "'Open Sans',sans-serif"}, {"font-weight": "600"}, {"font-size": "13px"}],
                        "grid": [{"grid-template-areas": '"b"'}],
-                       "custom_fields": {"b": [{"display": "flex"}, {"align-items": "center"}, {"justify-content": "center"}]}},
-            "custom_fields": {}, **({"extra_styles": ":host{max-width:none !important;width:100%}"} if w == "100%" else {})}
+                       "custom_fields": {"b": [{"display": "flex"}, {"align-items": "center"}, {"justify-content": "center"}] + ([{"white-space": "normal"}, {"line-height": "1.15"}, {"text-align": "center"}] if wrap else [])}},
+            "custom_fields": {}, **({"extra_styles": ":host{max-width:none !important;width:100%}"} if w == "100%" else ({"extra_styles": f":host{{max-width:none !important;width:{w};flex-shrink:0}}"} if w.endswith("px") else {}))}
 
 
 def rail(active, owner):
@@ -354,6 +354,6 @@ def build(R):
     import rooms
     import pages
     vs = ([home(R), pages.actions(R)] + rooms.rooms_views(R) + [pages.climate(R), pages.energy(R)] + pages.security(R)
-          + [pages.people(R), pages.health(R)])
+          + [pages.people(R)] + (lambda h: h if isinstance(h, list) else [h])(pages.health(R)))
     phoneify(vs)
     return {"kiosk_mode": {"hide_header": True, "hide_sidebar": True}, "button_card_templates": TEMPLATES, "views": vs}

@@ -40,7 +40,7 @@ HDR = r"""return CSS+`<div class="row" style="align-items:flex-start"><div><div 
 
 
 def header(area, title, sub, note=""):
-    return tile(area, HDR, E={"title": title, "sub": sub, "note": note}, css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}])
+    return tile(area, HDR, E={"title": title, "sub": sub, "note": note}, css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}, {"overflow": "visible"}, {"height": "auto"}])
 
 
 # ======================================================================= CLIMATE
@@ -132,7 +132,7 @@ def climate(R):
                     pressed_js=f"states['{sel}'].state==='vacation'", h="44px", radius="12px")
     vac = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": vac, "view_layout": {"grid-area": "vac"}}
     hdr = header("hdr", "Climate", "Zones run on presets and ranges · tap a zone for its thermostat")
-    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "56px 262px 1fr",
+    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "64px 262px 1fr",
                 [hdr, vac] + zones + [saved, feats, watch], owner, tablet_full=("vac",))
 
 
@@ -487,20 +487,30 @@ def people(R):
 
 
 # ======================================================================= HEALTH (owner)
-HE_ROWS = r"""
-const col={red:'#e5645a',orange:'#f0a35a',green:'#7cc68d'};const R=[];
-const nm=V(E.nm);R.push([nm&&!['idle','clear','none'].includes(nm)?'red':'green','Notifications',`${nm&&!['idle','clear','none'].includes(nm)?`Alert ${nm}${A(E.nm,'active_alert_hazard_type')?' · '+cap(A(E.nm,'active_alert_hazard_type')):''} · `:''}${V(E.nmc)??0} sent today · ${N(V(E.nmd))??'—'}% delivered`]);
+HE_CALC = r"""
+const R=[];const bad0=s=>s&&!['idle','clear','none','ok'].includes(s);
+const nm=V(E.nm);R.push({k:'nm',c:bad0(nm)?'red':'green',i:'bell',t:'Notifications',d:`${bad0(nm)?`Alert ${nm}${A(E.nm,'active_alert_hazard_type')?' · '+cap(A(E.nm,'active_alert_hazard_type')):''} · `:''}${V(E.nmc)??0} sent today · ${N(V(E.nmd))??'—'}% delivered`,a:bad0(nm)?'Acknowledge':''});
 const cs=A(E.coord,'status_per_coordinator')||{};const adv=Object.entries(cs).filter(([k,v])=>v.status!=='nominal').map(([k,v])=>`${cap(k)} ${v.status}`);
-R.push([adv.length?'orange':'green','URA coordinators',`${A(E.coord,'coordinators_active')??'—'} of ${A(E.coord,'coordinators_registered')??'—'} running${adv.length?' · '+adv.join(', '):''} · ${A(E.coord,'decisions_today')??0} decisions today`]);
-const ly=A(E.hahm,'layers')||[];R.push([V(E.hahm)==='ok'?'green':'orange','Home Assistant',ly.map(l=>`${l.name} ${l.status}`).join(' · ')||cap(V(E.hahm))]);
-if(E.off){const n=parseInt(V(E.off)||0);R.push([n?'orange':'green','Devices offline',n?`${n} offline · ${A(E.off,'device_count')??'—'} devices`:'none']);}
-const gs=V(E.gen);const u2=V(E.ups2);R.push([(gs&&!gs.toLowerCase().includes('ready'))||u2==='COMMLOST'?'orange':'green','Backup power',`Generac ${gs||'—'} · AV UPS ${V(E.ups1)||'—'} · network UPS ${ok(u2)&&u2!=='COMMLOST'?u2:'not reporting'}`]);
-const la=V(E.last);R.push(['green','Last URA activity',ok(la)?la:'—']);
-R.push([V(E.safety)==='normal'?'green':'red','Safety',`${A(E.safety,'sensors_monitored')??'—'} sensors · ${A(E.safety,'active_hazards')??0} hazards`]);
-R.push(['green','Database + memory',`write queue ${A(E.mem,'db_queue_current')??'—'} (peak ${A(E.mem,'db_queue_peak')??'—'}) · ${A(E.mem,'db_writes_total')??'—'} writes`]);
-const bad=R.filter(r=>r[0]!=='green').length;
-return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300">House health</div><div class="s" style="font-size:14px">${bad} to look at · ${R.length-bad} fine</div></div><span class="xs gold">Oji’s account only · not on wall panels</span></div>
-<div style="margin-top:8px">${R.map(r=>`<div class="row pw" style="padding:10px 14px;border-radius:12px;background:#16181a;margin-top:6px;gap:12px;justify-content:flex-start"><span style="width:10px;height:10px;border-radius:50%;background:${col[r[0]]};flex-shrink:0"></span><span class="sm" style="font-weight:600;width:170px;flex-shrink:0">${r[1]}</span><span class="xs dim" style="flex:1 1 220px;min-width:0">${r[2]}</span></div>`).join('')}</div>`;
+R.push({k:'coord',c:adv.length?'orange':'green',i:'auto',t:'URA coordinators',d:`${A(E.coord,'coordinators_active')??'—'} of ${A(E.coord,'coordinators_registered')??'—'} running${adv.length?' · '+adv.join(', '):''} · ${A(E.coord,'decisions_today')??0} decisions today`,a:'Open'});
+const ly=A(E.hahm,'layers')||[];const lw=ly.filter(l=>l.status!=='ok');R.push({k:'ha',c:V(E.hahm)==='ok'?'green':'orange',i:'pulse',t:'Home Assistant',d:lw.length?`${lw.map(l=>l.name).join(', ')} warn · ${ly.length-lw.length} layers ok`:(ly.length?'All layers ok':cap(V(E.hahm))),a:'Open'});
+if(E.off){const n=parseInt(V(E.off)||0);const rm=A(E.off,'rooms')||[];R.push({k:'off',c:n?'orange':'green',i:'wifi_off',t:'Devices offline',d:n?`${A(E.off,'device_count')??n} devices: ${rm.slice(0,3).map(r=>r.room).join(', ')}${rm.length>3?` +${rm.length-3} more`:''}`:'none',a:n?'List':''});}
+const gs=V(E.gen);const u2=V(E.ups2);R.push({k:'gen',c:(gs&&!gs.toLowerCase().includes('ready'))||u2==='COMMLOST'?'orange':'green',i:'bolt',t:'Backup power',d:`Generac ${gs||'—'} · AV UPS ${V(E.ups1)||'—'} · network UPS ${ok(u2)&&u2!=='COMMLOST'?u2:'not reporting'}`,a:'Open'});
+R.push({k:'saf',c:V(E.safety)==='normal'?'green':'red',i:'shield',t:'Safety',d:`${A(E.safety,'sensors_monitored')??'—'} sensors · ${A(E.safety,'active_hazards')??0} hazards`,a:''});
+const la=V(E.last);R.push({k:'last',c:'green',i:'clock',t:'Last URA activity',d:ok(la)?la:'—',a:''});
+R.push({k:'db',c:'green',i:'chart',t:'Database + memory',d:`write queue ${A(E.mem,'db_queue_current')??'—'} (peak ${A(E.mem,'db_queue_peak')??'—'}) · ${A(E.mem,'db_writes_total')??'—'} writes`,a:''});
+const col={red:'#e5645a',orange:'#f0a35a',green:'#7cc68d'};
+"""
+HE_HEAD = HE_CALC + r"""const nr=R.filter(r=>r.c==='red').length,no=R.filter(r=>r.c==='orange').length;
+return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300">House health</div><div class="s" style="font-size:14px">${nr?nr+' urgent · ':''}${no} to look at · ${R.length-nr-no} fine</div></div><span class="xs gold">${ic('lock',14)} Oji’s account only · not on wall panels</span></div>`;"""
+HE_ROW = HE_CALC + r"""const r=R.find(x=>x.k===E.k);if(!r)return '';
+return CSS+`<div class="row pw" style="gap:12px;justify-content:flex-start;min-height:30px"><span style="width:10px;height:10px;border-radius:50%;background:${col[r.c]};flex-shrink:0"></span><span style="color:${col[r.c]};flex-shrink:0">${ic(r.i,18)}</span>
+<span class="sm" style="font-weight:600;width:160px;flex-shrink:0">${r.t}</span><span class="xs dim" style="flex:1 1 200px;min-width:0">${r.d}</span>${r.a?`<span class="btn" style="padding:6px 12px;min-height:32px;flex-shrink:0">${r.a}</span>`:''}</div>`;"""
+
+OFF_LIST = r"""
+const rm=(A(E.off,'rooms')||[]).slice().sort((a,b)=>(b.count||0)-(a.count||0));const nd=rm.reduce((a,r)=>a+(r.devices||[]).length,0);
+const pretty=n=>(n||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
+return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300">Devices offline</div><div class="s" style="font-size:14px">${nd} devices in ${rm.length} rooms · from each room’s offline list · ${T12(new Date())}</div></div></div>
+<div style="margin-top:14px;display:flex;flex-direction:column;gap:6px">${rm.map(r=>{const ne=(r.devices||[]).reduce((a,d)=>a+(d.entities||[]).length,0);return `<div class="row" style="padding:10px 14px;border-radius:12px;background:#16181a;gap:12px"><span class="sm" style="min-width:0"><b>${r.room}</b> <span class="dim">· ${(r.devices||[]).map(d=>pretty(d.name)||pretty(((d.entities||[])[0]||'').split('.').pop())).join(' · ')}</span></span><span class="sm red" style="flex-shrink:0">${ne} reading${ne===1?'':'s'} offline</span></div>`}).join('')||'<div class="sm dim">Nothing offline.</div>'}</div>`;
 """
 
 
@@ -508,12 +518,29 @@ def health(R):
     owner = R.owner_id()
     U = R.ura_entity
     vis = [{"condition": "user", "users": [owner]}]
-    rows = tile("rows", HE_ROWS, E=dict(nm=U("sensor.ura_notification_manager_nm_alert_state"), nmc=U("sensor.ura_notification_manager_notifications_today"),
-                                        nmd=U("sensor.ura_notification_manager_notification_delivery_rate"), coord=U("sensor.ura_coordinator_manager_coordinator_summary"),
-                                        hahm=R.ext("sensor.hahm_layers"), off=U("sensor.ura_coordinator_manager_devices_offline", required=False),
-                                        gen=R.ext("sensor.generac_2325624_status_2"), ups1=R.ext("sensor.av_closet_madrone_av_ups_status"), ups2=R.ext("sensor.phalanxu8_423_ups_my_ups_status"),
-                                        last=U("sensor.ura_coordinator_manager_last_activity"), safety=U("sensor.ura_safety_coordinator_safety_status"),
-                                        mem=U("sensor.ura_coordinator_manager_memory_usage")), vis=vis, css=[{"cursor": "default"}, {"height": "calc(100vh - 32px)"}])
+    E = dict(nm=U("sensor.ura_notification_manager_nm_alert_state"), nmc=U("sensor.ura_notification_manager_notifications_today"),
+             nmd=U("sensor.ura_notification_manager_notification_delivery_rate"), coord=U("sensor.ura_coordinator_manager_coordinator_summary"),
+             hahm=R.ext("sensor.hahm_layers"), off=U("sensor.ura_coordinator_manager_devices_offline", required=False),
+             gen=R.ext("sensor.generac_2325624_status_2"), ups1=R.ext("sensor.av_closet_madrone_av_ups_status"), ups2=R.ext("sensor.phalanxu8_423_ups_my_ups_status"),
+             last=U("sensor.ura_coordinator_manager_last_activity"), safety=U("sensor.ura_safety_coordinator_safety_status"),
+             mem=U("sensor.ura_coordinator_manager_memory_usage"))
+    taps = {
+        "nm": {"action": "perform-action", "perform_action": "button.press", "target": {"entity_id": U("button.ura_notification_manager_acknowledge_alert")},
+               "confirmation": {"text": "Acknowledge the active alert?"}},
+        "coord": {"action": "more-info", "entity": E["coord"]}, "ha": {"action": "more-info", "entity": E["hahm"]},
+        "off": {"action": "navigate", "navigation_path": "/ura-v9/devices-offline"}, "gen": {"action": "more-info", "entity": E["gen"]},
+        "saf": {"action": "more-info", "entity": E["safety"]}, "last": {"action": "more-info", "entity": E["last"]}, "db": {"action": "more-info", "entity": E["mem"]},
+    }
+    row_cards = []
+    for k in ["nm", "coord", "ha", "off", "gen", "saf", "last", "db"]:
+        if k == "off" and not E["off"]:
+            continue
+        c = tile("x", HE_ROW, E=dict(E, k=k), tap=taps[k], hold={"action": "more-info", "entity": E["nm"] if k == "nm" else taps[k].get("entity", E["off"])},
+                 css=[{"background": "#16181a"}, {"border": "none"}, {"border-radius": "12px"}, {"padding": "8px 14px"}, {"height": "auto"}, {"min-height": "0"}])
+        c.pop("view_layout", None)
+        row_cards.append(c)
+    rows = tile("rows", HE_HEAD, E=E, vis=vis, extra={"r": (stack(row_cards, 6), at("80px"))},
+                css=[{"cursor": "default"}, {"height": "calc(100vh - 32px)"}])
     sw = stack([sw_row(U("switch.ura_security_coordinator_enabled"), "Security system", conf="Turn the security system on or off?"),
                 sw_row(U("switch.ura_notification_manager_enabled"), "Notifications on", conf="Turn notifications on or off?"),
                 sw_row(U("switch.ura_notification_manager_messaging_suppressed"), "Mute all messaging", conf="Mute or unmute all messaging?"),
@@ -521,7 +548,16 @@ def health(R):
     ctl = tile("ctl", r"""return CSS+`${hd('heart','Owner controls','URA systems')}`;""", vis=vis, extra={"s": (sw, at("74px"))}, css=[{"cursor": "default"}, {"height": "calc(100vh - 32px)"}])
     deny = tile("rows", r"""return CSS+`<div class="mid dim">House health is on Oji’s account only.</div>`;""",
                 vis=[{"condition": "user", "users": [u["id"] for u in R.users if u["id"] != owner and not u.get("system_generated")]}])
-    return view("health", "House health", ["rows ctl"], "1fr 300px", "1fr", [rows, ctl, deny], owner)
+    v = view("health", "House health", ["rows ctl"], "1fr 300px", "1fr", [rows, ctl, deny], owner)
+    # Devices offline subview (owner)
+    lst = tile("x", OFF_LIST, E={"off": E["off"]}, vis=vis, css=[{"cursor": "default"}, {"height": "calc(100vh - 92px)"}, {"overflow-y": "auto"}])
+    lst.pop("view_layout", None)
+    off_v = {"title": "Devices offline", "path": "devices-offline", "subview": True, "back_path": "/ura-v9/health", "type": "panel",
+             "background": v["background"], "cards": [{"type": "vertical-stack", "cards": [{"type": "custom:layout-card", "layout_type": "custom:grid-layout", "layout": {"grid-template-columns": "1fr auto", "margin": "0"},
+                                                       "cards": [{"type": "markdown", "content": " ", "card_mod": {"style": "ha-card { background: none; border: none; }"}},
+                                                                 small_btn("← House health", {"action": "navigate", "navigation_path": "/ura-v9/health"}, h="44px", radius="12px")]}, lst],
+                                  "card_mod": {"style": "#root { padding: 16px; gap: 8px; }"}}]}
+    return [v, off_v] if E["off"] else v
 
 
 # ======================================================================= QUICK ACTIONS

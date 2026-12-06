@@ -270,6 +270,7 @@
  "binary_sensor.ziri_bedroom_bedroom_5_occupied": "room 01KJJN92CZ4KEM6WXB3168N8YW suffix occupied",
  "binary_sensor.ziri_bedroom_bedroom_5_sensor_presence": "room 01KJJN92CZ4KEM6WXB3168N8YW suffix presence",
  "button.ura_energy_coordinator_evse_force_charge_30_min": "ura entity (registry platform check)",
+ "button.ura_notification_manager_acknowledge_alert": "ura entity (registry platform check)",
  "button.ura_presence_coordinator_guest_left": "ura entity (registry platform check)",
  "camera.back_yard_high_resolution_channel": "explicit, exists in registry/states",
  "camera.balcony_amcrest_ip5m_t1277eb_ai_high_resolution_channel": "explicit, exists in registry/states",
