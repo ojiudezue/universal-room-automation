@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-06T15:52:53-06:00_ - _Data commit: `ecc53ee39e69`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-06T16:49:56-06:00_ - _Data commit: `cbbf5dd3b37a`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2026-12-06T15:52:53-06:00_ - _Data commit: `ecc53ee39e69`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 1 |
-| 🔬 Investigating | 1 |
+| 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 27 |
 | 🔨 In progress | 4 |
@@ -19,7 +19,7 @@ _Generated: 2026-12-06T15:52:53-06:00_ - _Data commit: `ecc53ee39e69`_ - _last_r
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 6 |
 | 🅿️ Parked | 157 |
-| ✅ Done | 525 |
+| ✅ Done | 526 |
 
 ## 📥 Inbox (1)
 _raw capture_
@@ -33,16 +33,10 @@ _created 2026-11-30 12:00_
 - **Forensic keys (1):**
   - `tier`: 1
 
-## 🔬 Investigating (1)
+## 🔬 Investigating (0)
 _measuring; truth not yet known_
 
-### `URA-WEATHER-PROVIDERS-ALL-STALE-1` - URA weather failover reports all 3 providers stale (0/3 healthy) while the providers return current forecasts — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **energy** - status: **investigating**
-_created 2026-12-06 16:20_
-- **Origin:** 2026-12-06 - Mid-turn find while checking weather sources for the v9 forecast rows: sensor.ura_energy_coordinator_weather_active_provider = all_stale since 22:00 UTC, provider_health all 'stale'; weather_apparent_forecast_high unavailabl...
-- **Next:** Measure: read the staleness rule (last_updated age vs threshold?) against each provider's last_updated; decide whether the providers are stale or the detector is wrong (weather entities whose state does not change keep an old last_changed).
-- **Forensic keys (1):**
-  - `tier`: 1
+_(none)_
 
 ## 🧭 Pre-planning (14)
 _idea being decomposed_
@@ -3730,9 +3724,10 @@ thread: **identity** - status: **parked**
 _created 2026-12-06 16:20_
 - **Origin:** 2026-12-06 - Operator: 'For later Protect can now produce faces across every single camera. It's still being tuned. What will you do with it alongside Frigate?'
 - **Next:** On revival: measure first (per-camera named-hit rate, Protect-vs-Frigate agreement and disagreement on the same crossings, name latency), then plan Tier 2+ against the F1-F5 model: Protect API (not the dead webhook) as a second face engi...
-- **Forensic keys (2):**
+- **Forensic keys (3):**
   - `tier`: 2
   - `revival_trigger`: Operator says Protect face tuning is done (enrollment incl. Jaya + Ezinne, cluster merges).
+  - `readiness_2026_12_06`: Operator 2026-12-06: 'I added both an AI Key and Port so cameras without edge detection now have it including 4 of the Onvif cams. Only one left out, the battery ptultra. Some tuning and calibration still being done with homelab but I wa...
 
 ### `HVAC-OPTIMIZER-CLIMATE-FUNNEL-ROUTING-1` - The optimizer can dispatch climate.* actions around the W1-A funnels — route them through the funnels before any L2+ promotion — _#138 · WSJF 1.8 · v5 tc2 u2 /e5_
 thread: **hvac** - status: **parked**
@@ -4081,8 +4076,17 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (525)
+## ✅ Done (526)
 _closed, evidence in refs_
+
+### `URA-WEATHER-PROVIDERS-ALL-STALE-1` - URA weather failover reports all 3 providers stale (0/3 healthy) while the providers return current forecasts — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **done**
+_created 2026-12-06 16:20_
+- **Origin:** 2026-12-06 - Mid-turn find while checking weather sources for the v9 forecast rows: sensor.ura_energy_coordinator_weather_active_provider = all_stale since 22:00 UTC, provider_health all 'stale'; weather_apparent_forecast_high unavailabl...
+- **Next:** Measure: read the staleness rule (last_updated age vs threshold?) against each provider's last_updated; decide whether the providers are stale or the detector is wrong (weather entities whose state does not change keep an old last_changed).
+- **Forensic keys (2):**
+  - `tier`: 1
+  - `disposed_2026_12_06`: DONE: live after v5.108.54 restart - active provider weather.phalanxmadrone, healthy 3/3, apparent forecast high 73.0 (was all_stale / unavailable). Root cause: _check_provider_health aged providers by last_changed (condition string), 6 ...
 
 ### `URA-UNAVAILABLE-ENTITY-HYGIENE-1` - 166 URA entities show unavailable: 82 orphaned registry rows from removed features, 39 egress-window sensors with no window configured, 16 temp/humidity sensors with no input, 19 with dead Zigbee sources — _WSJF 4.0 · v3 tc3 u2 /e2_
 thread: **diagnostics** - status: **done** - approval: **approved**
