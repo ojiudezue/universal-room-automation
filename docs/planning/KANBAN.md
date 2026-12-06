@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-05T17:31:18-06:00_ - _Data commit: `e9345b6b8039`_ - _last_reconciled: 2026-12-05_
+_Generated: 2026-12-05T18:20:16-06:00_ - _Data commit: `0896c8cbcd0b`_ - _last_reconciled: 2026-12-05_
 
 
 ## Columns
@@ -13,7 +13,7 @@ _Generated: 2026-12-05T17:31:18-06:00_ - _Data commit: `e9345b6b8039`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 26 |
-| 🔨 In progress | 4 |
+| 🔨 In progress | 5 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 41 |
 | ⏳ Waiting on me (Claude) | 3 |
@@ -680,7 +680,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (4)
+## 🔨 In progress (5)
 _being built_
 
 ### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
@@ -749,7 +749,15 @@ _created 2026-12-05 02:10 · updated 2026-12-05 16:55_
   - `operator_2026_12_05_room_detail_people_names`: Operator: 'For People you can use names in the non Oji Mode' / 'add Hum and Temp range to the Room detail page... comfort ranges set of the room if set... sensor view of occupancy - mmwave, motion, ble. Optional additions, adjacent rooms...
   - `d1_shipped_v5_108_51`: Only D1 (display attrs) shipped; card stays open for remaining sheets, D4 CPU gate + trip-wire, D5 phone, D6 Master rollout. All wall views live on ura-v9 (generator scripts/ura_v9).
 
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#4 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `EGRESS-CROSSING-RESTORE-TZ-1` - Crossing entries restored from the DB at boot carry naive-UTC time while live appends carry local tz — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **identity** - status: **in_progress**
+_created 2026-12-05 18:40 · updated 2026-12-05 18:50_
+- **Origin:** 2026-12-05 - Found in the v9 phone screenshot pass: Security door timeline showed 11:19 PM at 6:22 PM. persons_entered/exited_today entries mixed naive-UTC (restored) and aware-local (live).
+- **Next:** Ship v5.108.52 and live-validate entries[].time all carry an offset after restart.
+- **Forensic keys (1):**
+  - `tier`: 1
+
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#5 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
