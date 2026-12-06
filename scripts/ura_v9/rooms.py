@@ -57,7 +57,7 @@ if(E.media)st+=(ms===null||!ok(ms))?`<span style="display:inline-flex;align-item
 if(au!==null&&ok(au))st+=`<span style="display:inline-flex;align-items:center;height:26px;padding:0 8px;border-radius:8px;font-size:12px;font-weight:700;background:${au==='on'?'#1f3033':'rgba(200,116,12,.2)'};color:${au==='on'?'#5fc4cf':'#f0a35a'}">${au==='on'?'Auto':'Paused'}</span>`;
 let al='';if(off)al+=chip('wifi_off',String(off),'alert');if(eg==='on'||eg==='off')al+=chip('window',eg==='on'?'window open':'window shut',eg==='on'?'warn':'n');
 const pill=`<span style="display:inline-flex;height:24px;align-items:center;padding:0 9px;border-radius:8px;background:${occ?'rgba(234,197,120,.25)':'rgba(255,255,255,.07)'};color:${occ?'#eac578':'#c4cbd0'};font-size:13px;font-weight:600;white-space:nowrap">${t??'—'}° · ${h??'—'}%</span>`;
-return CSS+`<div class="row"><span class="ell" style="font-size:15px;font-weight:600">${E.name}</span>${pill}</div>
+return CSS+`<div class="row" style="flex-wrap:wrap;row-gap:4px;align-items:flex-start"><span style="font-size:15px;font-weight:600;flex:1 1 auto;min-width:0;line-height:1.3">${E.name}</span>${pill}</div>
 <div class="row" style="justify-content:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600">${occ?'In use':'Empty'+nx}</span></div>
 <div style="display:flex;gap:4px;overflow:hidden;min-height:22px;margin-top:7px">${al}</div>
 <div class="grow"></div><div class="pw" style="display:flex;gap:5px">${st}</div>`;
@@ -86,16 +86,80 @@ def rooms_views(R):
             return float(s["state"]) if s else 0
         except ValueError:
             return 0
-    prim = sorted(prim, key=occ7, reverse=True)[:16]
-    prim = sorted(prim, key=lambda r: (ZONE_ORDER.index(r["zone"]) if r["zone"] in ZONE_ORDER else 9, r["title"]))
-    hdr = tile("hdr", r"""return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">${V(E.n)} of 47 in use · tap for the room · hold for details</div></div><div class="xs dim">● in use · ○ empty · Auto / Paused = URA automation</div></div>`;""".replace("V(E.n)", "V('%s')" % R.ura_entity("sensor.universal_room_automation_rooms_occupied")),
-               css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}])
+    prim = sorted(prim, key=occ7, reverse=True)
+    top16 = prim[:16]
+    all_e = [ents[r["entry_id"]] for r in allr]
+    # In use first: every room is drawn twice with complementary visibility, so occupied rooms float to the top
+    # (pure Lovelace, no helper entity). The grid shows 4 rows; anything past 16 visible cards is cut off.
+    def vis_card(e, occ_state):
+        c = room_card(R, e)
+        c.pop("view_layout", None)
+        return {"type": "conditional", "conditions": [{"condition": "state", "entity": e["occ"], "state": occ_state}], "card": c}
+    cards = [vis_card(ents[r["entry_id"]], "on") for r in prim] + [vis_card(ents[r["entry_id"]], "off") for r in top16]
+    attn_js = r"""const rooms=E.rooms;let n=0;for(const r of rooms){const off=parseInt(V(r[0])||0)||0;const au=r[1]?V(r[1]):'on';const mm=r[2]?V(r[2]):'off';if(off>0||au==='off'||mm==='on')n++;}"""
+    pills = [("In use first", "/ura-v9/rooms", True)] + [(z, f"/ura-v9/rooms-z-{slug(z)}", False) for z in ZONE_ORDER if z and any((r["zone"] or "") == z for r in allr) and z != "Outside"]
+    pills_html = "".join(f'<span class="btn{" t" if on else ""}" style="pointer-events:none">{t}</span>' for t, _, on in pills)
+    hdr = tile("hdr", attn_js + r"""const now=new Date();return CSS+`<div class="row" style="align-items:flex-start"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">${V(E.n)} of 47 in use · tap for the room · hold for details · ${T12(now)}</div></div></div>`;""",
+               E={"n": R.ura_entity("sensor.universal_room_automation_rooms_occupied"),
+                  "rooms": [[e["off"], e["auto"], e["manual"]] for e in all_e]},
+               css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}, {"height": "62px"}, {"overflow": "visible"}])
+    def pill(label, path, on=False, js_label=None):
+        b = small_btn(label, {"action": "navigate", "navigation_path": path}, h="40px", radius="12px", pressed_js="false", w="100%")
+        st = b["styles"]["card"]
+        b["styles"]["card"] = [x for x in st if "background" not in x and "color" not in x] + [{"background": "#1f3033" if on else "#16181a"}, {"color": "#5fc4cf" if on else "#eceff1"}]
+        return b
+    attn_btn = tile("x", attn_js + r"""return `<div style="height:40px;display:flex;align-items:center;font-weight:600;font-size:13px;white-space:nowrap;color:${n?'#f0a35a':'#eceff1'}">Needs attention · ${n}</div>`;""",
+                    E={"rooms": [[e["off"], e["auto"], e["manual"]] for e in all_e]}, tap={"action": "navigate", "navigation_path": "/ura-v9/rooms-attn"},
+                    css=[{"height": "40px"}, {"min-height": "0"}, {"padding": "0 12px"}, {"border-radius": "12px"}, {"background": "#16181a"}, {"border": "none"}, {"justify-content": "center"}])
+    attn_btn.pop("view_layout", None)
+    pill_row = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "view_layout": {"grid-area": "pills"},
+                "layout": {"grid-template-columns": " ".join(["auto"] * (len(pills) + 1)), "grid-gap": "8px", "justify-content": "end", "align-content": "start", "margin": "0",
+                           "mediaquery": {"(max-width: 700px)": {"grid-template-columns": "repeat(2, minmax(0, 1fr))", "justify-content": "stretch"},
+                                          "(min-width: 701px) and (max-width: 1200px)": {"grid-template-columns": "repeat(3, minmax(0, 1fr))", "justify-content": "stretch"}}},
+                "cards": [pill(t, p, on) for t, p, on in pills] + [attn_btn], "v9_keep_cols": True}
     grid = {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
-            "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-auto-rows": "1fr", "grid-gap": "9px", "height": "100%", "margin": "0"},
-            "cards": [room_card(R, ents[r["entry_id"]]) for r in prim], "view_layout": {"grid-area": "grid"}}
+            "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-template-rows": "repeat(4, minmax(0, 1fr))", "grid-auto-rows": "0", "grid-gap": "8px",
+                       "height": "100%", "margin": "0", "overflow": "hidden"},
+            "cards": cards, "view_layout": {"grid-area": "grid"}}
+    legend = tile("x", r"""return CSS+`<div class="xs dim" style="padding-top:6px">● in use · ○ empty (URA’s call) · status: lights on/total · fan · blinds open · music (gold playing, red speaker offline) · Auto = URA runs this room, Paused = you turned it off</div>`;""",
+                  css=[{"background": "none"}, {"border": "none"}, {"padding": "0 4px"}, {"cursor": "default"}, {"height": "auto"}, {"min-height": "0"}])
+    legend.pop("view_layout", None)
     allbtn = small_btn("All 47 rooms ↓", {"action": "navigate", "navigation_path": "/ura-v9/rooms-all"}, h="44px", radius="12px")
-    allbtn["view_layout"] = {"grid-area": "foot"}
-    v_rooms = view("rooms", "Rooms", ["hdr", "grid", "foot"], "1fr", "70px 1fr 44px", [hdr, grid, allbtn], owner)
+    foot = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "view_layout": {"grid-area": "foot"},
+            "layout": {"grid-template-columns": "1fr auto", "grid-gap": "12px", "margin": "0", "align-items": "center"}, "cards": [legend, allbtn]}
+    v_rooms = view("rooms", "Rooms", ["hdr pills", "grid grid", "foot foot"], "1fr auto", "62px minmax(0, 1fr) auto", [hdr, pill_row, grid, foot], owner)
+
+    # zone + needs-attention subviews
+    def sub_grid(title, sub, cards_):
+        for c in cards_:
+            c.pop("view_layout", None)
+        head = tile("auto", "return CSS+`<div class=\"row\"><div><div style=\"font-size:28px;font-weight:300\">" + title + "</div><div class=\"s\" style=\"font-size:14px\">" + sub + "</div></div></div>`;",
+                    css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"height": "70px"}])
+        head.pop("view_layout", None)
+        back = small_btn("← Rooms", {"action": "navigate", "navigation_path": "/ura-v9/rooms"}, h="40px", radius="12px")
+        g = {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
+             "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-auto-rows": "150px", "grid-gap": "9px", "margin": "0"}, "cards": cards_}
+        return [{"type": "custom:layout-card", "layout_type": "custom:grid-layout", "layout": {"grid-template-columns": "1fr auto", "margin": "0", "align-items": "center"}, "cards": [head, back]}, g]
+    subs = []
+    for t, p, on in pills[1:]:
+        zr = [r for r in allr if (r["zone"] or "") == t]
+        cs = [vis_card(ents[r["entry_id"]], "on") for r in zr] + [vis_card(ents[r["entry_id"]], "off") for r in zr]
+        subs.append({"title": t, "path": p.rsplit("/", 1)[1], "subview": True, "back_path": "/ura-v9/rooms", "type": "panel",
+                     "background": view("x", "x", ["a"], "1fr", "1fr", [], owner)["background"],
+                     "cards": [{"type": "vertical-stack", "cards": sub_grid(t, f"{len(zr)} rooms · in use first", cs), "card_mod": {"style": "#root { gap: 8px; padding: 16px; }"}}]})
+    attn_cards = []
+    for e in all_e:
+        c = room_card(R, e)
+        c.pop("view_layout", None)
+        conds = [{"condition": "numeric_state", "entity": e["off"], "above": 0}]
+        if e.get("auto"):
+            conds.append({"condition": "state", "entity": e["auto"], "state": "off"})
+        if e.get("manual"):
+            conds.append({"condition": "state", "entity": e["manual"], "state": "on"})
+        attn_cards.append({"type": "conditional", "conditions": [{"condition": "or", "conditions": conds}], "card": c})
+    subs.append({"title": "Needs attention", "path": "rooms-attn", "subview": True, "back_path": "/ura-v9/rooms", "type": "panel",
+                 "background": view("x", "x", ["a"], "1fr", "1fr", [], owner)["background"],
+                 "cards": [{"type": "vertical-stack", "cards": sub_grid("Needs attention", "Devices offline, automation paused or manual mode", attn_cards), "card_mod": {"style": "#root { gap: 8px; padding: 16px; }"}}]})
 
     # all rooms (scroll)
     zones = {}
@@ -115,7 +179,7 @@ def rooms_views(R):
             "cards": [{"type": "vertical-stack", "cards": cards, "card_mod": {"style": "#root { gap: 6px; padding: 16px; }"}}]}
 
     pages = [room_page(R, ents[r["entry_id"]], owner) for r in allr]
-    return [v_rooms, allv] + pages
+    return [v_rooms, allv] + subs + pages
 
 
 # ------------------------------------------------------------------ room page

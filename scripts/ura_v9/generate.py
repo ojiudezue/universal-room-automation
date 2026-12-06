@@ -16,6 +16,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import re
 import os
 import sys
 from pathlib import Path
@@ -56,6 +57,36 @@ async def ws_run(msgs):
     return out
 
 
+FONT_FLOOR_PX = 13      # smallest text on any view (glanceable detail lines)
+FONT_MAX_SCALE = 1.35   # cap on growth above the 1280 px design width
+_FS = re.compile(r'font-size:\s*(\d+(?:\.\d+)?)px')
+
+
+def _fs(m):
+    n = float(m.group(1))
+    lo = max(n, FONT_FLOOR_PX)
+    hi = max(lo, round(n * FONT_MAX_SCALE, 1))
+    return f"font-size:clamp({lo:g}px, {n / 12.8:.3f}vw, {hi:g}px)"
+
+
+def scale_fonts(o):
+    """Every px font size becomes a viewport-scaled clamp: design size at 1280 wide, never under FONT_FLOOR_PX,
+    growing with width up to FONT_MAX_SCALE. One pass over the generated config, so no template carries its own rule."""
+    if isinstance(o, dict):
+        out = {}
+        for k, v in o.items():
+            if k == "font-size" and isinstance(v, str) and re.fullmatch(r"\d+(?:\.\d+)?px", v):
+                out[k] = _fs(re.match(r"(\d+(?:\.\d+)?)px", v)).split(":", 1)[1]
+            else:
+                out[k] = scale_fonts(v)
+        return out
+    if isinstance(o, list):
+        return [scale_fonts(v) for v in o]
+    if isinstance(o, str) and "font-size" in o:
+        return _FS.sub(_fs, o)
+    return o
+
+
 def chash(cfg) -> str:
     return hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
 
@@ -75,6 +106,7 @@ async def main():
             if e["domain"] == "universal_room_automation"}
     R = Resolver(reg[0]["result"], reg[1]["result"], reg[2]["result"], reg[3]["result"], opts)
     cfg = views.build(R)
+    cfg = scale_fonts(cfg)
     missing = R.missing()
     OUT.mkdir(exist_ok=True)
     (OUT / "ura_v9.json").write_text(json.dumps(cfg, indent=1))

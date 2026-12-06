@@ -1,7 +1,9 @@
 """ura-v9 Climate, Energy, Security, People, House health, Quick actions, Cameras, Devices offline (plan D3)."""
 from __future__ import annotations
 
-from views import tile, view, small_btn, TEMPLATES
+import re
+
+from views import tile, view, small_btn, TEMPLATES, vscale
 import js
 
 
@@ -30,15 +32,15 @@ def stack(cards, gap=6, cols=None):
 
 def at(top, left="18px", right="18px", bottom=None):
     s = [{"position": "absolute"}, {"left": left}, {"right": right}, {"z-index": "2"}]
-    s.append({"top": top} if top else {"bottom": bottom})
+    s.append({"top": vscale(top)} if top else {"bottom": bottom})
     return s
 
 
-HDR = r"""return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300;line-height:1.2">${E.title}</div><div class="s" style="font-size:14px;margin-top:4px">${E.sub}</div></div></div>`;"""
+HDR = r"""return CSS+`<div class="row" style="align-items:flex-start"><div><div style="font-size:28px;font-weight:300;line-height:1.2">${E.title}</div>${E.sub?`<div class="s" style="font-size:14px;margin-top:4px">${E.sub}</div>`:''}</div>${E.note?`<div class="sm gold" style="text-align:right;padding-top:8px">${E.note}</div>`:''}</div>`;"""
 
 
-def header(area, title, sub):
-    return tile(area, HDR, E={"title": title, "sub": sub}, css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}])
+def header(area, title, sub, note=""):
+    return tile(area, HDR, E={"title": title, "sub": sub, "note": note}, css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}])
 
 
 # ======================================================================= CLIMATE
@@ -138,7 +140,7 @@ def climate(R):
 EN_POSTURE = r"""
 const rate=parseFloat(A(E.tou,'import_rate'));const nxt=A(E.tou,'next_period');const hrs=A(E.tou,'hours_until_transition');
 const cost=parseFloat(V(E.cost)),sv=parseFloat(V(E.saved));const sit=V(E.sit);const grid=V(E.grid)==='on';const inc=V(E.inc);
-const reason=A(E.bs,'reason')||'';const nb=A(E.bs,'next_decision_boundary')||{};
+const reason=EW(A(E.bs,'reason')||'').replace(/\.$/,'');const nb=A(E.bs,'next_decision_boundary')||{};
 const chipT=(t)=>`<span class="pchip" style="background:#1f3033;color:#5fc4cf">${t}</span>`;
 const cell=(a,b,u='',c='')=>`<div><div class="xs dim">${a}</div><div class="mid ${c}">${b}${u?` <span class="u">${u}</span>`:''}</div></div>`;
 return CSS+`<div class="row"><div class="cap">Energy posture</div><div class="pw" style="display:flex;gap:6px">${chipT(grid?'Grid connected':'Off grid')}${chipT('Situation '+(sit||'—'))}${chipT(inc&&inc!=='none'?'Storm: '+inc:'No storm hold')}</div></div>
@@ -166,7 +168,7 @@ const b=E.bs;const ct=A(b,'command_trail')||{};const rs=(ct.reserve_soc)||{};
 const cell=(a,v)=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:2px"><span class="xs dim">${a}</span><span style="font-weight:600">${v}</span></div>`;
 const cw=A(b,'charge_window_opens_at');
 const agree=rs.commanded&&rs.hardware_enforced?`Reserve check: URA ${rs.commanded.value} · battery ${Math.round(rs.hardware_enforced.value)}${rs.cloud_oracle?' · Enphase cloud '+Math.round(parseFloat(rs.cloud_oracle.value)):''}`:'';
-return CSS+`${hd('bolt','Battery strategy',`${cap(V(b))} | ${cap(A(b,'arbitrage_phase')||'')}`,'g')}
+return CSS+`${hd('bolt','Battery strategy',`${cap(V(b))}${(()=>{const p=A(b,'arbitrage_phase');return p&&!['n/a','none','idle'].includes(String(p).toLowerCase())?' | arbitrage '+cap(p):''})()}`,'g')}
 <div class="mg" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px">
 ${cell('Reserve now',(A(b,'current_commanded_reserve')??'—')+'%')}${cell('Peak buffer',(A(b,'buffer_need_pct')??A(b,'peak_buffer_target')??'—')+'%')}${cell('Charge window',cw?T12(cw):'—')}
 ${cell('Tonight’s drain',(A(b,'current_offpeak_drain_target')??'—')+'%')}${cell('Battery',(N(A(b,'soc'))??'—')+'%')}${cell('Arbitrage','$'+(N(V(E.arb),2)??'—')+' today · $'+(N(V(E.arbc),2)??'—')+' cycle')}
@@ -252,8 +254,8 @@ def energy(R):
                 css=[{"height": "200px"}])
     gcard = lambda title, ents: {"type": "statistics-graph", "title": title, "entities": ents, "days_to_show": 1, "period": "5minute", "chart_type": "line",
                                  "stat_types": ["mean"], "card_mod": {"style": "ha-card { background: linear-gradient(165deg,#272a2d 0%,#1d1f21 100%) !important; border-radius: 18px !important; border: 1px solid rgba(255,255,255,.04) !important; box-shadow:none !important; height: 100%; } .card-header { font-family: 'Open Sans'; font-size: 16.5px; font-weight: 600; color: #eceff1; }"}}
-    g1 = gcard("Solar vs house · today", [R.ext("sensor.envoy_482543015950_production_ct_power"), R.ext("sensor.span_panel_current_power")])
-    g2 = gcard("Battery + reserve · today", [R.ext("sensor.envoy_482543015950_battery"), R.ext("sensor.envoy_482543015950_reserve_battery_level")])
+    g1 = gcard("Solar vs house · today", [{"entity": R.ext("sensor.envoy_482543015950_production_ct_power"), "name": "Solar"}, {"entity": R.ext("sensor.span_panel_current_power"), "name": "House draw"}])
+    g2 = gcard("Battery + reserve · today", [{"entity": R.ext("sensor.envoy_482543015950_battery"), "name": "Battery"}, {"entity": R.ext("sensor.envoy_482543015950_reserve_battery_level"), "name": "Reserve"}])
     strat = tile("auto", EN_STRAT, E=dict(bs=bs, arb=U("sensor.ura_energy_coordinator_arbitrage_savings_today"), arbc=U("sensor.ura_energy_coordinator_arbitrage_savings_this_cycle"),
                                           eff=U("sensor.ura_energy_coordinator_battery_efficiency_measured")), css=[{"height": "300px"}])
     storm = tile("auto", EN_STORM, E=dict(inc=U("sensor.ura_energy_coordinator_inclement_state")), css=[{"height": "300px"}])
@@ -311,8 +313,9 @@ def energy(R):
 SEC_HERO = r"""
 const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=A(E.opn,'entries')||[];const nm=V(E.nm);
 const silent=E.locks.filter(l=>!ok(V(l))).length;const lp=V(E.peri);
+const ex=[...(E.gar||[]),...(E.cov||[])].filter(([e])=>e&&['open','opening'].includes(V(e))).map(([e,nm])=>nm);const exs=ex.length>2?`${ex.slice(0,2).join(', ')} +${ex.length-2}`:ex.join(' and ');
 return CSS+`<div><div style="font-size:28px;font-weight:300">Security</div><div class="s" style="font-size:14px">${cap(arm)} · ${cap(V(E.hs))}</div></div><div class="grow"></div>
-<div style="font-size:38px;font-weight:300;line-height:1.15">${n?`${n} open`:'Nothing open.'}</div>${n?`<div class="sm orange" style="margin-top:6px">${ents.slice(0,3).join(', ')}</div>`:''}
+<div style="font-size:38px;font-weight:300;line-height:1.15">${n?`${n} open`:(ex.length?`Nothing open but ${exs}.`:'Nothing open.')}</div>${n?`<div class="sm orange" style="margin-top:6px">${ents.slice(0,3).join(', ')}</div>`:''}
 ${nm&&!['idle','clear','none','ok'].includes(nm)?`<div class="sm orange" style="margin-top:10px">Alert ${nm}${A(E.nm,'active_alert_hazard_type')?' · '+cap(A(E.nm,'active_alert_hazard_type')):''}</div>`:''}
 <div class="why" style="margin-top:10px">${silent?`${silent} lock${silent>1?'s':''} not reporting. `:''}${ok(lp)?`Last perimeter alert ${T12(lp)}.`:''}</div>
 <div style="height:150px"></div>`;
@@ -326,23 +329,24 @@ const cv=E.covers.map(e=>V(e));const open=E.covers.filter(e=>V(e)==='open');
 const W=E.windows.map(e=>V(e));const wr=W.filter(s=>s==='on'||s==='off');const wo=W.filter(s=>s==='on').length;const wn=W.length-wr.length;
 return CSS+`${hd('door','Openings',`Doors, covers, windows | ${open.length+wo} open`,open.length+wo?'o':'g')}<div style="margin-top:8px">
 <div class="cap" style="margin:4px 0">Doors</div>${L}${G}
-<div class="cap" style="margin:8px 0 4px">Covers</div>${open.map(e=>row('blinds',A(e,'friendly_name')||e,'open','orange',T12(S(e).last_changed))).join('')}${row('blinds',`${E.covers.length-open.length} others`,'closed','green')}
+<div class="cap" style="margin:8px 0 4px">Covers</div>${open.map(e=>row('blinds','Patio '+(E.covers.indexOf(e)+1),'open','orange',T12(S(e).last_changed))).join('')}${(()=>{const sh=E.covers.map((e,i)=>V(e)!=='open'?i+1:0).filter(Boolean);return sh.length?row('blinds',open.length?`Patio ${sh.length===E.covers.length-1&&sh[sh.length-1]-sh[0]===sh.length-1?sh[0]+'–'+sh[sh.length-1]:sh.join(', ')}`:'All patio covers','closed','green'):''})()}
 <div class="cap" style="margin:8px 0 4px">Windows</div>${row('window',`${wr.length} reporting`,wo?`${wo} open`:'all closed',wo?'orange':'green')}${wn?row('window',`${wn} window sensors`,'no signal','dim'):''}</div>`;
 """
 
 SEC_TL = r"""
+const camn=c=>{const k=(c||'').split('.').pop().replace(/_person.*$/,'');return (E.cn||{})[k]||cap(k.replace(/_/g,' '))};
 const ev=[];const en=A(E.inn,'entries')||[],ex=A(E.out,'entries')||[];
-en.forEach(x=>ev.push({t:x.time,a:'Came in · '+(x.person_id==='unidentified'?'unidentified':cap(x.person_id).split(' ')[0]),s:cap((x.egress_camera||'').split('.').pop().replace(/_person.*$/,'')),c:x.person_id==='unidentified'?'#f0a35a':'#5fc4cf'}));
-ex.forEach(x=>ev.push({t:x.time,a:'Went out · '+(x.person_id==='unidentified'?'unidentified':cap(x.person_id).split(' ')[0]),s:cap((x.egress_camera||'').split('.').pop().replace(/_person.*$/,'')),c:'#5b6166'}));
+en.forEach(x=>ev.push({t:x.time,a:'Came in · '+(x.person_id==='unidentified'?'unidentified':cap(x.person_id).split(' ')[0]),s:camn(x.egress_camera),c:x.person_id==='unidentified'?'#f0a35a':'#5fc4cf'}));
+ex.forEach(x=>ev.push({t:x.time,a:'Went out · '+(x.person_id==='unidentified'?'unidentified':cap(x.person_id).split(' ')[0]),s:camn(x.egress_camera),c:'#5b6166'}));
 if(ok(V(E.peri)))ev.push({t:V(E.peri),a:'Person outside',s:'perimeter alert',c:'#e5645a'});
 ev.sort((a,b)=>TD(b.t)-TD(a.t));
-return CSS+`${hd('eye','Today at the doors',`Perimeter + crossings | ${ev.length} events`)}<div style="margin-top:8px">${ev.slice(0,6).map(x=>`<div class="row" style="padding:6px 0;border-top:1px solid rgba(255,255,255,.05);justify-content:flex-start;gap:10px"><span class="xs" style="width:58px;font-weight:600">${T12(x.t)}</span><span style="width:8px;height:8px;border-radius:50%;background:${x.c};flex-shrink:0"></span><span class="xs" style="flex:1">${x.a}<br><span class="dim">${x.s}</span></span></div>`).join('')}</div>
+return CSS+`${hd('eye','Today at the doors',`Perimeter + crossings | ${ev.length} events`)}<div style="margin-top:8px">${ev.slice(0,5).map(x=>`<div class="row" style="padding:6px 0;border-top:1px solid rgba(255,255,255,.05);justify-content:flex-start;gap:10px"><span class="xs" style="width:58px;font-weight:600">${T12(x.t)}</span><span style="width:8px;height:8px;border-radius:50%;background:${x.c};flex-shrink:0"></span><span class="xs" style="flex:1">${x.a}<br><span class="dim">${x.s}</span></span></div>`).join('')}</div>
 <div class="grow"></div><div class="xs dim">Water: ${V(E.leak)==='on'?'LEAK':'dry'} · Arrivals expected: ${V(E.arr)??0}</div>`;
 """
 
 CAM_STRIP = r"""
-const tiles=E.cams.slice(0,E.n||8).map(([c,n])=>{const p=A(c,'entity_picture');return `<div style="border-radius:10px;overflow:hidden;position:relative;background:#1d2226 ${p?`url('${p}') center/cover`:''};height:${E.h||74}px"><span class="xs" style="position:absolute;left:6px;bottom:4px;font-weight:600;text-shadow:0 1px 3px #000">${n}</span></div>`}).join('');
-return CSS+`${hd('eye','Cameras',`${E.cams.length} doors + outside | stills, tap for all`)}<div class="mg" style="display:grid;grid-template-columns:repeat(${E.cols||4},1fr);gap:6px;margin-top:10px">${tiles}</div>`;
+const tiles=E.cams.slice(0,E.n||8).map(([c,n])=>{const p=A(c,'entity_picture');return `<div style="border-radius:10px;overflow:hidden;position:relative;background:#1d2226 ${p?`url('${p}') center/cover`:''};height:${E.h||74}px"><span style="position:absolute;left:0;right:0;bottom:0;height:60%;background:linear-gradient(180deg,transparent,rgba(0,0,0,.78))"></span><span class="sm" style="position:absolute;left:8px;bottom:5px;font-weight:600;text-shadow:0 1px 3px #000">${n}</span></div>`}).join('');
+return CSS+`<div class="row">${hd('eye','Cameras',`${E.cams.length} doors + outside | stills, tap for live`)}<span class="btn" style="flex-shrink:0;white-space:nowrap">All ${E.cams.length} cameras ↓</span></div><div class="mg" style="display:grid;grid-template-columns:repeat(${E.cols||4},1fr);gap:6px;margin-top:10px">${tiles}</div>`;
 """
 
 CAMS = [("camera.madrone_g6_entry_high_resolution_channel", "Entry"), ("camera.madrone_g6_entry_package_camera", "Entry package"),
@@ -375,7 +379,8 @@ def security(R):
     wins = [w for w in wins if w]
     E0 = dict(arm=U("sensor.ura_security_coordinator_security_armed_state"), opn=U("sensor.ura_security_coordinator_security_open_entries"),
               nm=U("sensor.ura_notification_manager_nm_alert_state"), hs=U("sensor.ura_presence_coordinator_presence_house_state"),
-              peri=U("sensor.universal_room_automation_last_perimeter_alert"), locks=[l[0] for l in locks])
+              peri=U("sensor.universal_room_automation_last_perimeter_alert"), locks=[l[0] for l in locks],
+              gar=garages, cov=[[c, f"Patio {i}"] for i, c in enumerate(covers, 1)])
     lockout = U("switch.ura_security_coordinator_garage_lockout")
     awayl = U("switch.ura_security_coordinator_away_lock")
     arm_sel = None
@@ -383,14 +388,19 @@ def security(R):
                 extra={"r": (stack([sw_row(lockout, "Auto garage lockout", conf="Turn the automatic garage remote lockout on or off?"),
                                     sw_row(awayl, "Away lock (bedroom)", conf="Turn Away Lock on or off?")], 6), at(None, left="22px", right="22px", bottom="22px"))})
     opn = tile("open", SEC_OPEN, E=dict(locks=locks, garages=garages, covers=covers, windows=wins))
-    tl = tile("tl", SEC_TL, E=dict(inn=U("sensor.universal_room_automation_persons_entered_today"), out=U("sensor.universal_room_automation_persons_exited_today"),
+    cam_names = {}
+    for c, n in CAMS:
+        cam_names.setdefault(re.sub(r"_(high|low)_resolution_channel$|_package_camera$", "", c.split(".", 1)[1]), n)
+    tl = tile("tl", SEC_TL, E=dict(cn=cam_names, inn=U("sensor.universal_room_automation_persons_entered_today"), out=U("sensor.universal_room_automation_persons_exited_today"),
                                    peri=U("sensor.universal_room_automation_last_perimeter_alert"), leak=U("binary_sensor.ura_safety_coordinator_safety_water_leak"),
                                    arr=U("sensor.ura_security_coordinator_security_expected_arrivals")))
-    rem = stack([sw_row(R.ext("lock.konnected_f0f5bd523b00_lock"), "Garage A remotes", conf="Toggle the Garage A remote lockout?"),
-                 sw_row(R.ext("lock.ratgdov25i_dbfe2a_lock_remotes"), "Garage B remotes", conf="Toggle the Garage B remote lockout?"),
-                 small_btn("Close both garages", {"action": "perform-action", "perform_action": "script.ura_qa_garage_doors_close", "confirmation": {"text": "Close both garage doors?"}}, h="40px", radius="12px"),
-                 small_btn("Lock all doors", {"action": "perform-action", "perform_action": "lock.lock", "target": {"entity_id": [l[0] for l in locks if l[0]]}, "confirmation": {"text": "Lock the doors?"}}, h="40px", radius="12px")], 6)
-    remotes = tile("rem", r"""return CSS+`${hd('garage','Garages + locks','Remote lockouts · actions')}`;""", extra={"s": (rem, at("74px"))})
+    rlocks = [R.ext("lock.konnected_f0f5bd523b00_lock"), R.ext("lock.ratgdov25i_dbfe2a_lock_remotes")]
+    rem = stack([sw_row(rlocks[0], "Garage A remotes", conf="Toggle the Garage A remote lockout?", txt=REMOTE_TXT),
+                 sw_row(rlocks[1], "Garage B remotes", conf="Toggle the Garage B remote lockout?", txt=REMOTE_TXT)], 6)
+    rem_bot = stack([act_btn("Close both", {"action": "perform-action", "perform_action": "script.ura_qa_garage_doors_close", "confirmation": {"text": "Close both garage doors?"}}),
+                     act_btn("Lock all", {"action": "perform-action", "perform_action": "lock.lock", "target": {"entity_id": [l[0] for l in locks if l[0]]}, "confirmation": {"text": "Lock the doors?"}}, "lock", teal=True)], 8, cols=2)
+    remotes = tile("rem", r"""const w=E.r.filter(e=>V(e)==='unlocked').length;return CSS+`${hd('garage','Garage remotes',`Lockout | ${w?'remotes work':'remotes locked out'}`,w?'o':'g')}`;""",
+                   E={"r": rlocks}, extra={"s": (rem, at("74px")), "z": (rem_bot, at(None, bottom="18px"))})
     cams = [[R.ext(c), n] for c, n in CAMS]
     strip = tile("cams", CAM_STRIP, E=dict(cams=cams, n=8, h=74, cols=4), tap={"action": "navigate", "navigation_path": "/ura-v9/cameras"})
     v = view("security", "Security", ["hero open tl rem", "hero open tl rem", "hero open cams cams"], "330px 1fr 1fr 1fr", "1fr 1fr 1fr",
@@ -438,7 +448,7 @@ const pr=V(E.trk)||'—';const ba=V(E.bta),bt=V(E.btt);const dark=S(E.cam);const
 if(!own){const rooms=A(E.rooms,'rooms')||[];return CSS+`${hd('door','Rooms in use',`Now | ${rooms.length} room${rooms.length===1?'':'s'}`,'w')}<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">${rooms.map(r=>`<span class="li" style="margin:0">${r}</span>`).join('')||'<span class="sm dim">All rooms are empty.</span>'}</div>`;}
 const ev=[];(A(E.inn,'entries')||[]).forEach(x=>ev.push([x.time,'in',x.person_id]));(A(E.out,'entries')||[]).forEach(x=>ev.push([x.time,'out',x.person_id]));ev.sort((a,b)=>TD(b[0])-TD(a[0]));
 return CSS+`${hd('pulse','How URA knows','Signals | today')}<div class="mg" style="display:grid;grid-template-columns:repeat(4,1fr) 2.2fr;gap:8px;margin-top:12px">
-${cell('Phones',pr)}${cell('Bluetooth',`${ba??'—'} of ${bt??'—'} up`)}${cell('Cameras',den!=null?`${den-(un||0)} of ${den} up`:'—',un?'orange':'green')}${cell('Headcount',cap(conf)+' confidence',conf==='high'?'green':'orange')}
+${cell('Phones',pr)}${cell('Bluetooth',`${ba??'—'} of ${bt??'—'} up`)}${cell('Cameras',den!=null?`${den-(un||0)} of ${den} up`:'—',un?'orange':'green')}${cell('Headcount',ok(conf)&&conf!=='none'?cap(conf)+' confidence':'Not sure yet',conf==='high'?'green':'orange')}
 <div class="li" style="margin:0;flex-direction:column;align-items:stretch;gap:4px"><span class="sm dim">Last 3 door crossings</span>${ev.slice(0,3).map(x=>`<span class="sm"><b>${T12(x[0])}</b> ${x[1]} · ${x[2]==='unidentified'?'unidentified':cap(x[2]).split(' ')[0]}</span>`).join('')}</div></div>`;
 """
 
@@ -471,9 +481,9 @@ def people(R):
                                                      btt=R.ext("sensor.bermuda_global_total_proxy_count"), cam=U("binary_sensor.ura_coordinator_manager_camera_input_dark"),
                                                      conf=U("sensor.universal_room_automation_census_confidence"), inn=U("sensor.universal_room_automation_persons_entered_today"),
                                                      out=U("sensor.universal_room_automation_persons_exited_today"), rooms=U("sensor.universal_room_automation_rooms_occupied")))
-    hdr = header("hdr", "People", "Places and distances show on Oji’s account only; everyone else sees Away")
+    hdr = header("hdr", "People", "", "Places and distances: Oji’s account only. Other accounts and wall panels see “Away”.")
     return view("people", "People", ["hdr hdr hdr hdr", "census census census census", "p0 p1 p2 p3", "know know know know"],
-                "1fr 1fr 1fr 1fr", "72px 120px 1fr 176px", [hdr, census] + cards + [know], owner)
+                "1fr 1fr 1fr 1fr", "52px 120px 1fr 196px", [hdr, census] + cards + [know], owner)
 
 
 # ======================================================================= HEALTH (owner)
@@ -532,6 +542,19 @@ else if(k==='pendant'){const n=Object.keys(states).filter(e=>e.startsWith('light
 return k==='pendant'?`<div style="width:100%">${svg}</div>`:`<div style="text-align:center;width:100%">${svg}<div style="font-size:13px;font-weight:500;margin-top:6px">${variables.label}</div><div style="font-size:12px;color:${col}">${lab}</div></div>` ]]]"""
 
 
+def act_btn(label, a, glyph=None, teal=False, center=False):
+    """Full-width action button (design .btn / .btn.t)."""
+    b = small_btn(label, a, h="42px", radius="12px", glyph=glyph, w="100%")
+    st = b["styles"]
+    if teal:
+        st["card"] = [x for x in st["card"] if "background" not in x and "color" not in x] + [{"background": "#1d3a3d"}, {"color": "#5fc4cf"}]
+    st["custom_fields"]["b"] = [{"display": "flex"}, {"align-items": "center"}, {"justify-content": "center" if center else "flex-start"}, {"width": "100%"}]
+    return b
+
+
+REMOTE_TXT = {"unlocked": ["work", "#f0a35a"], "locked": ["locked out", "#7cc68d"], "unavailable": ["offline", "#8a9299"]}
+
+
 def pict(entity, label, kind, conf=None, bg=True):
     """Live illustration (garage door / patio cover / padlock / pendant); tap toggles, hold = more-info."""
     TEMPLATES.setdefault("v9_pict", {"custom_fields": {"b": PICT_JS}})
@@ -575,16 +598,10 @@ def actions(R):
             extra["z"] = (bottom, at(None, bottom="18px"))
         return tile(area, QA_HDR, E={"i": icon, "t": title, "s": "", "k": kind, "ids": [e for e in ids if e]}, extra=extra, css=[{"cursor": "default"}])
     act = lambda svc, conf=None, target=None: dict({"action": "perform-action", "perform_action": svc}, **({"confirmation": {"text": conf}} if conf else {}), **({"target": target} if target else {}))
-    def btn(label, a, glyph=None, teal=False, center=False):
-        b = small_btn(label, a, h="42px", radius="12px", glyph=glyph, w="100%")
-        st = b["styles"]
-        if teal:
-            st["card"] = [x for x in st["card"] if "background" not in x and "color" not in x] + [{"background": "#1d3a3d"}, {"color": "#5fc4cf"}]
-        st["custom_fields"]["b"] = [{"display": "flex"}, {"align-items": "center"}, {"justify-content": "center" if center else "flex-start"}, {"width": "100%"}]
-        return b
+    btn = act_btn
     pair = lambda a, b: stack([a, b], 8, cols=2)
     gA, gB = R.ext("cover.konnected_f0f5bd523b00_garage_door"), R.ext("cover.ratgdov25i_dbfe2a_door")
-    remote_txt = {"unlocked": ["Remotes work", "#f0a35a"], "locked": ["Remotes locked", "#7cc68d"], "unavailable": ["Offline", "#8a9299"]}
+    remote_txt = {"unlocked": ["Remotes work", "#f0a35a"], "locked": ["Remotes locked", "#7cc68d"], "unavailable": ["Offline", "#8a9299"]}  # noqa
     garage = grp("g1", "garage", "Garage", "garage", [gA, gB], [
         stack([pict(gA, "Garage A", "garage", conf="Move Garage A?"), pict(gB, "Garage B", "garage", conf="Move Garage B?")], 10, cols=2),
         sw_row(R.ext("lock.konnected_f0f5bd523b00_lock"), "A remote lockout", conf="Toggle the Garage A remote lockout?", txt=remote_txt),

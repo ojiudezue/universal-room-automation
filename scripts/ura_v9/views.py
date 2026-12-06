@@ -5,6 +5,8 @@ Visual target: the FINAL boards (docs/dashboard-prototypes/ura-v9/genF.py).
 """
 from __future__ import annotations
 
+import re
+
 import json
 
 import js  # noqa: E402  (shared JS/CSS prelude)
@@ -134,12 +136,29 @@ def rail(active, owner):
     ex["styles"]["card"] = [x for x in ex["styles"]["card"] if "background" not in x] + [{"background": "transparent"}]
     ex["styles"]["custom_fields"]["b"] = [x for x in ex["styles"]["custom_fields"]["b"] if "color" not in x] + [{"color": "#7c858c"}]
     cards.append(ex)
-    wall = {"type": "vertical-stack", "cards": cards, "view_layout": {"grid-area": "rail", "show": {"mediaquery": WALL}},
-            "card_mod": {"style": "#root { gap: 10px !important; padding-top: 6px; }"}}
+    # layout-card root carries the CSS: sticky keeps the rail on screen on long (scrolling) views
+    wall = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "cards": cards,
+            "layout": {"grid-template-columns": "1fr", "grid-gap": "10px", "align-content": "start", "margin": "0", "padding-top": "6px",
+                       "position": "sticky", "top": "16px", "z-index": "5"},
+            "view_layout": {"grid-area": "rail", "show": {"mediaquery": WALL}}, "v9_keep_cols": True}
     pcards = json.loads(json.dumps(cards))
     for b in pcards:
         bb = b.get("card", b)
         bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "width" not in x and "height" not in x] + [{"width": "100%"}, {"min-width": "0"}, {"height": "38px"}]
+    # Phone/tablet: a fixed bottom tab bar, so navigation stays reachable on long scrolling views.
+    n = len(pcards)
+    for i, b in enumerate(pcards):
+        bb = b.get("card", b)
+        bb.pop("extra_styles", None)
+        bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "border-radius" not in x and "height" not in x and not ("background" in x and x["background"] == "transparent")] + [{"border-radius": "0"}, {"height": "58px"}] + ([] if any(x.get("background") == TEAL for x in bb["styles"]["card"]) else [{"background": "rgba(18,20,21,.97)"}])
+        bb["extra_styles"] = (f":host{{position:fixed !important;bottom:0 !important;left:calc({i} * 100vw / {n}) !important;width:calc(100vw / {n}) !important;"
+                              f"height:58px !important;max-width:none !important;z-index:6 !important;background:rgba(18,20,21,.97);display:block !important;"
+                              f"border-top:1px solid rgba(255,255,255,.06)}}")
+    # Wall rail stays put while long views (Energy, All rooms, Cameras, room pages) scroll: each button is pinned to
+    # the viewport at its own slot; the grid's 64 px rail column keeps the space.
+    for i, b in enumerate(cards):
+        bb = b.get("card", b)
+        bb["extra_styles"] = f":host{{position:fixed !important;top:{22 + i * 54}px !important;left:10px !important;width:44px !important;z-index:6 !important}}"
     phone = {"type": "horizontal-stack", "cards": pcards, "view_layout": {"grid-area": "rail", "show": {"mediaquery": COMPACT}},
              "card_mod": {"style": "#root { gap: 2px !important; justify-content: space-between; }"}}
     return [wall, phone]
@@ -176,6 +195,11 @@ def _tablet_areas(areas, order, full):
     return rows
 
 
+def vscale(v):
+    """Scale fixed px sizes with viewport width like fonts (design size at 1280, up to 1.35x)."""
+    return re.sub(r"(?<![\w.])(\d+(?:\.\d+)?)px", lambda m: f"clamp({m.group(1)}px, {float(m.group(1)) / 12.8:.3f}vw, {round(float(m.group(1)) * 1.35, 1)}px)", v)
+
+
 def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100vh", phone_hide=(), tablet_full=()):
     order = [a for a in _phone_areas(areas) if a not in phone_hide]
     for c in cards:
@@ -186,11 +210,11 @@ def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100
         "layout_type": "custom:grid-layout",
         "layout": {
             "grid-template-columns": "64px " + cols,
-            "grid-template-rows": rows,
+            "grid-template-rows": re.sub(r"(?<![\w(,] )\b1fr\b", "minmax(0, 1fr)", vscale(rows)) if not scroll else vscale(rows),
             "grid-template-areas": "\n".join(f'"rail {a}"' for a in areas),
             "grid-gap": "12px",
             "padding": "16px 16px 16px 0",
-            "height": height if not scroll else "auto",
+            "height": (f"calc({height} - 32px)" if height == "100vh" else height) if not scroll else "auto",
             "box-sizing": "border-box",
             "margin": "0",
             "mediaquery": {PHONE: {
@@ -198,14 +222,14 @@ def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100
                 "grid-template-rows": "auto",
                 "grid-auto-rows": "auto",
                 "grid-template-areas": "\n".join(f'"{a}"' for a in ["rail"] + order),
-                "padding": "10px 10px 24px",
+                "padding": "10px 10px 76px",
                 "height": "auto",
             }, TABLET: {
                 "grid-template-columns": "minmax(0, 1fr) minmax(0, 1fr)",
                 "grid-template-rows": "auto",
                 "grid-auto-rows": "auto",
                 "grid-template-areas": "\n".join(['"rail rail"'] + _tablet_areas(areas, order, set(tablet_full))),
-                "padding": "12px 14px 28px",
+                "padding": "12px 14px 80px",
                 "height": "auto",
             }},
         },
@@ -235,6 +259,8 @@ def home(R):
         opn=R.ura_entity("sensor.ura_security_coordinator_security_open_entries"),
         lk1=R.ext("lock.doorlock_kwikset_zwave_frontentry"), lk2=R.ext("lock.garage_hallway_doorlock_kwikset916_zwave_garagehallway"),
         lk3=R.ext("lock.master_bedroom_lock"),
+        covers=[[R.ext(f"cover.patio_{i}"), f"Patio {i}"] for i in range(1, 6)],
+        garages=[[R.ext("cover.konnected_f0f5bd523b00_garage_door"), "Garage A"], [R.ext("cover.ratgdov25i_dbfe2a_door"), "Garage B"]],
         census=R.ura_entity("sensor.universal_room_automation_total_persons_on_property"),
         guests=R.ura_entity("sensor.ura_census_guests_around"),
         rooms=R.ura_entity("sensor.universal_room_automation_rooms_occupied"),
@@ -273,7 +299,7 @@ def home(R):
                        "qa": (qas, [{"position": "absolute"}, {"left": "26px"}, {"bottom": "26px"}, {"z-index": "2"}])})
     needs = tile("needs", js.HOME_NEEDS, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/health"},
                  css=[{"padding": "12px 14px"}, {"background": "linear-gradient(165deg,#33261b,#221d19)"}, {"border": "1px solid #5a3d22"}])
-    nxt = tile("next", js.HOME_NEXT, E=E, OWNER=owner, css=[{"padding": "14px"}])
+    nxt = tile("next", js.HOME_NEXT, E=E, OWNER=owner, css=[{"padding": "12px 14px"}])
     energy = tile("energy", js.HOME_ENERGY, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/energy"})
     climate = tile("climate", js.HOME_CLIMATE, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/climate"})
     security = tile("security", js.HOME_SECURITY, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/security"})
@@ -285,7 +311,7 @@ def home(R):
                    extra={"fc": (fc, [{"position": "absolute"}, {"left": "6px"}, {"right": "6px"}, {"bottom": "34px"}, {"z-index": "2"}])})
     music = tile("music", js.HOME_MUSIC, E=E, OWNER=owner, css=[{"padding": "0"}])
     return view("home", "Home", ['hero needs next next music', 'hero energy climate security music', 'hero people cars weather music'],
-                "452px 1fr 1fr 1fr 44px", "128px 1fr 1fr",
+                "452px 1fr 1fr 1fr 44px", "118px 1fr 1fr",
                 [hero, needs, nxt, energy, climate, security, people, cars, weather, music], owner, phone_hide=("music",),
                 tablet_full=("hero",))
 
