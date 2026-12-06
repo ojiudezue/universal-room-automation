@@ -284,6 +284,9 @@ return CSS+`<div class="row" style="align-items:flex-start;flex-wrap:wrap;row-ga
 """
 
 
+LAB_VIEW = []
+
+
 def energy(R):
     owner = R.owner_id()
     U = R.ura_entity
@@ -307,6 +310,24 @@ def energy(R):
                                       fc=R.ext("sensor.solcast_pv_forecast_forecast_today", required=False), tmr=R.ext("sensor.solcast_pv_forecast_forecast_tomorrow", required=False),
                                       cls=U("sensor.ura_energy_coordinator_solar_day_class", required=False)),
               timer=60, css=[{"height": "320px"}], tap={"action": "more-info", "entity": ids["sol"]})
+    # V9-ENERGY-GRAPHS-SVG-1 option B lab (hidden subview /ura-v9/energy-lab): ECharts Raw Card, same sources where it can read them
+    lab_b = {"type": "custom:echarts-raw-card", "title": "B · ECharts Raw Card · solar vs house (today)", "height": "300px", "renderer": "svg",
+             "option": {"animation": False, "backgroundColor": "transparent", "grid": {"left": 44, "right": 12, "top": 36, "bottom": 28},
+                        "legend": {"textStyle": {"color": "#aab2b8"}}, "tooltip": {"trigger": "axis"},
+                        "xAxis": {"type": "time", "axisLabel": {"color": "#8a9299"}}, "yAxis": {"type": "value", "name": "W", "axisLabel": {"color": "#8a9299"}, "splitLine": {"lineStyle": {"color": "rgba(255,255,255,.06)"}}},
+                        "series": {"$statistics": {"entities": [ids["sol"], ids["house"]], "period": "5minute", "stat_type": "mean", "days": 1, "mode": "series", "series_type": "line",
+                                                   "cache_seconds": 300}}}}
+    lab_note = tile("x", r"""return CSS+`<div class="sm dim">Lab: option B rendered from the same recorder statistics. Forecast overlay and peak bands need the Solcast and TOU attribute arrays turned into [time,value] pairs, which this card cannot do without a new template sensor per series.</div>`;""",
+                    css=[{"height": "auto"}])
+    lab_note.pop("view_layout", None)
+    LAB_VIEW.clear()
+    LAB_VIEW.append({"title": "Energy lab", "path": "energy-lab", "subview": True, "back_path": "/ura-v9/energy", "type": "panel",
+                     "cards": [{"type": "vertical-stack", "cards": [lab_note, lab_b]}]})
+    import copy as _copy
+    lab_a = _copy.deepcopy(g1)
+    lab_a.pop("view_layout", None)
+    LAB_VIEW.append({"title": "Energy lab A", "path": "energy-lab-a", "subview": True, "back_path": "/ura-v9/energy", "type": "panel",
+                     "cards": [{"type": "vertical-stack", "cards": [lab_a]}]})
     g2 = tile("auto", EN_CHART, E=dict(kind="batt", title="Battery today", sub="% | reserve floor", w=380, all=allids, tou=tou, soc=ids["soc"], res=ids["res"]),
               timer=60, css=[{"height": "320px"}], tap={"action": "more-info", "entity": ids["soc"]})
     strat = tile("auto", EN_STRAT, E=dict(bs=bs, arb=U("sensor.ura_energy_coordinator_arbitrage_savings_today"), arbc=U("sensor.ura_energy_coordinator_arbitrage_savings_this_cycle"),
