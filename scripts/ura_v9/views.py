@@ -305,7 +305,7 @@ def home(R):
     security = tile("security", js.HOME_SECURITY, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/security"})
     people = tile("people", js.HOME_PEOPLE, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/people"})
     cars = tile("cars", js.HOME_CARS, E=E, OWNER=owner, tap={"action": "more-info", "entity": E["cx_range"]})
-    fc = {"type": "weather-forecast", "entity": E["wx"], "show_current": False, "show_forecast": True, "forecast_type": "hourly", "forecast_slots": 5,
+    fc = {"type": "weather-forecast", "entity": E["wx"], "show_current": False, "show_forecast": True, "forecast_type": "hourly", "forecast_slots": 3,
           "card_mod": {"style": "ha-card { background: none !important; box-shadow: none !important; border: none !important; padding: 0 !important; --primary-text-color:#eceff1; --secondary-text-color:#8a9299; } .forecast { padding: 0 !important; }"}}
     weather = tile("weather", js.HOME_WEATHER, E=E, OWNER=owner, tap={"action": "more-info", "entity": E["wx"]},
                    extra={"fc": (fc, [{"position": "absolute"}, {"left": "6px"}, {"right": "6px"}, {"bottom": "34px"}, {"z-index": "2"}])})

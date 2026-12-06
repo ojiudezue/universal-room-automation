@@ -43,7 +43,7 @@ ICONS = "const I=" + __import__("json").dumps(ICON_PATHS) + ";" + r"""
 const ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="display:block">${I[n]||''}</svg>`;
 """
 
-CSS = r"""<style>@media (max-width:1200px){.pw{flex-wrap:wrap!important;row-gap:6px}}@media (max-width:700px){.mg{grid-template-columns:repeat(2,minmax(0,1fr))!important}.wo{display:none!important}.po{display:block!important}.ph{font-size:19px!important}}.po{display:none}
+CSS = r"""<style>.pt{display:none}@media (max-width:1200px){.pw{flex-wrap:wrap!important;row-gap:6px}.pt{display:block!important}}@media (max-width:700px){.mg{grid-template-columns:repeat(2,minmax(0,1fr))!important}.wo{display:none!important}.po{display:block!important}.ph{font-size:19px!important}}.po{display:none}
 .t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}
 .hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}
 .chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}
@@ -96,7 +96,7 @@ return CSS+`<div style="position:absolute;left:0;top:0;right:0;height:62%;backgr
 <div style="position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:26px;box-sizing:border-box">
  <div style="font-size:60px;font-weight:300;line-height:1">${h}:${mm}</div>
  <div class="s" style="font-size:14px;margin-top:6px;color:#dfe3e6">${days[now.getDay()]} ${now.getDate()} ${mons[now.getMonth()]}${t?` · ${t}° ${cond?cond.replace('partlycloudy','partly cloudy').replace('clear-night','clear'):''}`:''}${set?` · sunset ${set}`:''}</div>
- <div class="po" style="height:170px"></div><div class="grow"></div>
+ <div class="pt" style="height:170px"></div><div class="grow"></div>
  <div class="cap" style="color:#eac578">${cap(hs)}${since?` · since ${since}`:''}</div>
  <div style="font-size:22px;font-weight:300;line-height:1.35;margin-top:10px">${s1}${who} ${s2}</div>
  <div class="why" style="margin-top:10px">${why}</div>
@@ -113,7 +113,7 @@ const gs=V(E.gen);if(gs&&!['off','standby','ready'].includes(gs))L.push(['#f0a35
 const an=V(E.anom);if(an&&!['normal','nominal','ok'].includes(an))L.push(['#f0a35a',`HVAC ${an}`]);
 if(!L.length)return CSS+`<div class="cap" style="color:#7cc68d">All clear</div><div class="sm dim" style="margin-top:8px">Nothing needs you</div>`;
 return CSS+`<div class="row"><div class="cap" style="color:#f0a35a">Needs you · ${L.length}</div><span class="xs teal">Health →</span></div>
-<div style="margin-top:4px">${L.slice(0,3).map(x=>`<div class="row" style="justify-content:flex-start;gap:8px;padding:2px 0"><span style="width:8px;height:8px;border-radius:50%;background:${x[0]};flex-shrink:0"></span><span class="xs ell" style="font-weight:600">${x[1]}</span></div>`).join('')}${L.length>3?`<div class="xs dim">+${L.length-3} more</div>`:''}</div>`;
+<div style="margin-top:2px;line-height:1.2">${L.slice(0,3).map(x=>`<div class="row" style="justify-content:flex-start;gap:8px;padding:1px 0"><span style="width:8px;height:8px;border-radius:50%;background:${x[0]};flex-shrink:0"></span><span class="xs ell" style="font-weight:600">${x[1]}</span></div>`).join('')}${L.length>3?`<div class="xs dim">+${L.length-3} more</div>`:''}</div>`;
 """
 
 HOME_NEXT = r"""
@@ -136,7 +136,7 @@ const per=V(E.tou)||'';const rate=parseFloat(A(E.tou,'import_rate'));const nxt=A
 const sch=A(E.tou,'schedule_today');
 let bar='';const W=196;
 if(Array.isArray(sch)&&sch.length){const now=new Date();const nh=now.getHours()+now.getMinutes()/60;
- bar=`<svg width="${W}" height="54" viewBox="0 0 ${W} 54">`+sch.map(p=>{const a=parseFloat(String(p.start).split(':')[0])+parseFloat(String(p.start).split(':')[1]||0)/60,b=parseFloat(String(p.end).split(':')[0]||24)+parseFloat(String(p.end).split(':')[1]||0)/60||24;return `<rect x="${(W*a/24+1).toFixed(1)}" y="10" width="${(W*((b||24)-a)/24-2).toFixed(1)}" height="8" rx="4" fill="${p.period==='off_peak'?'#3a6b52':'#b9853f'}"/>`}).join('')+`<rect x="${(W*nh/24-2).toFixed(1)}" y="2" width="4" height="24" rx="2" fill="#eceff1"/>`+[0,6,12,18,24].map(i=>`<text x="${Math.min(Math.max(W*i/24,8),W-8)}" y="48" fill="#8a9299" font-size="11" text-anchor="middle" font-family="Open Sans">${String(i).padStart(2,'0')}</text>`).join('')+`</svg>`;}
+ bar=`<svg width="100%" viewBox="0 0 ${W} 54" style="display:block;max-height:80px">`+sch.map(p=>{const a=parseFloat(String(p.start).split(':')[0])+parseFloat(String(p.start).split(':')[1]||0)/60,b=parseFloat(String(p.end).split(':')[0]||24)+parseFloat(String(p.end).split(':')[1]||0)/60||24;return `<rect x="${(W*a/24+1).toFixed(1)}" y="10" width="${(W*((b||24)-a)/24-2).toFixed(1)}" height="8" rx="4" fill="${p.period==='off_peak'?'#3a6b52':'#b9853f'}"/>`}).join('')+`<rect x="${(W*nh/24-2).toFixed(1)}" y="2" width="4" height="24" rx="2" fill="#eceff1"/>`+[0,6,12,18,24].map(i=>`<text x="${Math.min(Math.max(W*i/24,8),W-8)}" y="48" fill="#8a9299" font-size="11" text-anchor="middle" font-family="Open Sans">${String(i).padStart(2,'0')}</text>`).join('')+`</svg>`;}
 const cost=N(V(E.cost),2),sv=N(V(E.saved),2),soc=N(A(E.bs,'soc'));
 return CSS+`${hd('bolt','Energy',`${cap(per)}`)}
 <div style="margin-top:8px;display:flex;align-items:flex-end;gap:12px"><div class="big">${isNaN(rate)?'—':(rate*100).toFixed(1)}<sup>¢</sup></div><div class="sm dim" style="padding-bottom:4px">${nxt?`→ ${cap(nxt)} in ${hrs}h`:''}</div></div>
@@ -148,7 +148,7 @@ HOME_CLIMATE = r"""
 const Z=[[E.z1,E.p1],[E.z2,E.p2],[E.z3,E.p3]];
 const rows=Z.map(([z,p])=>{const n=A(p,'zone_name')||'Zone';const t=N(A(z,'current_temperature'));const pr=V(p);return `<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="sm ell">${n.replace('Entertainment + Master Suite','Main + Master').replace('Back Hallway','Back Hall')}</span><span class="sm" style="white-space:nowrap"><b>${t??'—'}°</b> <span class="${pr==='home'?'gold':'dim'}">${cap(pr)}</span></span></div>`}).join('');
 const ds=Z.map(([z])=>A(z,'decision_summary')).filter(Boolean)[0];
-return CSS+`${hd('thermo','Climate',`${cap(A(E.hvac,'season')||'')} | ${cap(V(E.z1)).replace('Heat cool','Heat-cool')}`)}<div style="margin-top:12px">${rows}</div><div class="grow"></div>${ds?`<div class="why">${ds}</div>`:''}`;
+return CSS+`${hd('thermo','Climate',`${cap(A(E.hvac,'season')||'')} | ${cap(V(E.z1)).replace('Heat cool','Heat-cool')}`)}<div style="margin-top:12px">${rows}</div><div class="grow"></div>${ds?`<div class="why" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${ds}</div>`:''}`;
 """
 
 HOME_SECURITY = r"""
@@ -164,10 +164,10 @@ return CSS+`${hd('shield','Security',`${cap(arm)} | ${cap(V(E.hs))}`,(n||ex.leng
 HOME_PEOPLE = r"""
 const inside=A(E.census,'inside_count')||0;const res=A(E.hs,'residents_home')||0;const g=parseInt(V(E.guests)||0);const own=user&&user.id===OWNER;
 const P=E.persons.map(p=>({n:(A(p,'friendly_name')||'').split(' ')[0],home:V(p)==='home'}));
-const av=(on,gold)=>`<div style="width:36px;height:36px;border-radius:50%;background:${on?(gold?'#3a3222':'#2a2e31'):'#1f2225'};border:2px solid ${on?(gold?'#eac578':'#5fc4cf'):'transparent'};display:flex;align-items:center;justify-content:center;color:${on?(gold?'#eac578':'#5fc4cf'):'#6b737a'}">${ic('user',20)}</div>`;
+const av=(on,gold)=>`<div style="width:28px;height:28px;flex-shrink:0;box-sizing:border-box;border-radius:50%;background:${on?(gold?'#3a3222':'#2a2e31'):'#1f2225'};border:2px solid ${on?(gold?'#eac578':'#5fc4cf'):'transparent'};display:flex;align-items:center;justify-content:center;color:${on?(gold?'#eac578':'#5fc4cf'):'#6b737a'}">${ic('user',16)}</div>`;
 const row=[...Array(Math.min(g,3)).fill(0).map(()=>av(true,true)),...P.map(p=>av(p.home,false))].join('');
 const out=P.filter(p=>!p.home).length;const guestMode=(V(E.hs)||'').startsWith('guest');
-return CSS+`${hd('users','People',`${cap(V(E.hs))} · ${inside} inside`,'w')}<div style="margin-top:14px;display:flex;gap:6px;flex-wrap:wrap">${row}</div><div class="grow"></div>
+return CSS+`${hd('users','People',`${cap(V(E.hs))} · ${inside} inside`,'w')}<div style="margin-top:14px;display:flex;gap:4px">${row}</div><div class="grow"></div>
 <div class="sm">${g?`${g} guest${g>1?'s':''} · `:''}${res} home · ${out} out</div><div class="xs dim" style="margin-top:2px">${own?(P.filter(p=>p.home).map(p=>p.n).join(', ')||'Everyone is out'):(guestMode?'Names hidden on wall panels in Guest mode':(res?'':'Everyone is out'))}</div>`;
 """
 
