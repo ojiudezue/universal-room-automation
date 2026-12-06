@@ -184,9 +184,21 @@ ${panel('BMW X5','not connected','—','','placeholder until it’s linked',null
 HOME_WEATHER = r"""
 const t=N(A(E.wx,'temperature'));const f=N(A(E.wx,'apparent_temperature'));const hum=N(A(E.wx,'humidity'));const ws=N(A(E.wx,'wind_speed'));
 const ins=N(V(E.inside),1);const inc=V(E.inc);
+// Forecasts come from HA's own weather/subscribe_forecast feed for this entity (one subscription per page, shared);
+// the tile re-renders on its update timer.
+const WX=window.__v9wx=window.__v9wx||{};const key=E.wx;
+WX.els=WX.els||new Set();try{if(this&&this.setConfig)WX.els.add(this)}catch(e){}
+if(hass&&hass.connection&&!WX[key]){WX[key]={};['hourly','daily'].forEach(ty=>hass.connection.subscribeMessage(m=>{WX[key][ty]=m.forecast||[];WX.els.forEach(el=>{if(el.isConnected){try{el.setConfig(el._config)}catch(e){}}else WX.els.delete(el)})},{type:'weather/subscribe_forecast',forecast_type:ty,entity_id:key}).catch(()=>{}));}
+const H=((WX[key]||{}).hourly||[]).filter(x=>new Date(x.datetime)>Date.now()-3600e3).slice(0,5);
+const today=new Date().toDateString();const D=((WX[key]||{}).daily||[]).filter(x=>new Date(x.datetime).toDateString()!==today).slice(0,2);
+const hl=d=>{const h=new Date(d).getHours();return (h%12||12)+(h<12?'a':'p')};const dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const cond=c=>cap(String(c||'').replace('partlycloudy','partly cloudy').replace('clear-night','clear').replace('lightning-rainy','storms').replace(/-/g,' '));
+const hrs=H.length?`<div style="display:grid;grid-template-columns:repeat(${H.length},1fr);gap:2px;margin-top:8px;text-align:center">${H.map(x=>`<div><div class="xs dim">${hl(x.datetime)}</div><div class="sm" style="font-weight:600">${Math.round(x.temperature)}°</div>${(x.precipitation_probability||0)>=20?`<div class="xs teal">${Math.round(x.precipitation_probability)}%</div>`:''}</div>`).join('')}</div>`:'';
+const days=D.map(x=>{const r=(x.precipitation_probability||0)>=30;return `<div class="row" style="padding:2px 0;border-top:1px solid rgba(255,255,255,.06);flex-wrap:nowrap"><span class="sm" style="width:36px;flex-shrink:0">${dn[new Date(x.datetime).getDay()]}</span><span class="sm ell ${r?'teal':'dim'}" style="flex:1;min-width:0">${r?`<span style="display:inline-flex;align-items:center;gap:3px">${ic('cloud',14)}${Math.round(x.precipitation_probability)}%</span>`:cond(x.condition)}</span><span class="sm" style="flex-shrink:0;white-space:nowrap"><b>${Math.round(x.temperature)}°</b> <span class="dim">${x.templow!=null?Math.round(x.templow)+'°':''}</span></span></div>`}).join('');
 return CSS+`${hd('cloud','Weather',`Feels ${f??'—'}° · ${hum??'—'}%`)}
 <div class="row" style="margin-top:4px;align-items:flex-end"><div class="big" style="font-size:36px">${t??'—'}<sup>°</sup></div><div class="xs dim" style="text-align:right;line-height:1.5">Inside ${ins??'—'}°<br>Wind ${ws??'—'} mph</div></div>
-<div class="grow"></div><div class="why" style="font-size:12.5px">${inc&&inc!=='none'?`Storm watch: ${cap(inc)}`:'No storm hold needed.'}</div>`;
+${hrs}<div style="margin-top:4px">${days}</div>
+<div class="grow"></div>${inc&&inc!=='none'?`<div class="why" style="font-size:12.5px">Storm watch: ${cap(inc)}</div>`:''}`;
 """
 
 HOME_MUSIC = r"""
