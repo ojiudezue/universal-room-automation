@@ -187,3 +187,5 @@ The clean final boards traced every value to an entity, and the Tier 2 plan revi
 - 2026-12-05 evening: v5.108.51 live; v9 Home now reads URA's published TOU schedule rather than adding minutes-until offsets (the chip had drifted 51 min). Battery export B0 v3 passed and Summer Peak Export is on, inert until summer. → [395](users/ojiudezue/entries/395_v9_schedule_not_offsets_marketplace_install.json)
 
 - 2026-12-05 late: ura-v9 phone handled by a 900px breakpoint inside the same dashboard (one column, top nav, controls flow below tiles) instead of a second phone dashboard. → [396](users/ojiudezue/entries/396_v9_phone_responsive_breakpoint.json)
+
+- 2026-12-05 night: operator flagged no way out of the kiosk and an unchecked viewport. Real device emulation found the tablet crush and a crossing-time UTC bug (v5.108.52). v9 now has phone/tablet/wall tiers and an exit button. → [397](users/ojiudezue/entries/397_v9_device_emulation_tablet_tier_exit.json)
