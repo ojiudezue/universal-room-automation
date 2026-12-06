@@ -1,5 +1,7 @@
 # v5.108.52 — Crossing list restore timezone fix (Tier 1)
 
+Card: **EGRESS-CROSSING-RESTORE-TZ-1** (found in the ura-v9 phone screenshot pass, 2026-12-05). Tier 1, one review (SHIP): `docs/reviews/code-review/v5.108.52_crossing_restore_tz.md`.
+
 ## What
 `sensor.universal_room_automation_persons_entered_today` and `_persons_exited_today` keep an
 `entries` list of `{person_id, time, egress_camera}`. Entries rebuilt from the database now carry
