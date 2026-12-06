@@ -23,11 +23,15 @@ NAV = [("home", "home", "Home"), ("actions", "power", "Quick actions"), ("rooms"
 
 
 TEMPLATES: dict = {}
-PHONE = "(max-width: 900px)"
-WALL = "(min-width: 901px)"
-# Phone: content defines tile height and absolutely placed blocks (buttons, switch rows, nested cards)
+# Three tiers. Wall panels are 1280 px and keep the designed grid. Tablets get two columns,
+# phones one. COMPACT (phone + tablet) gets the top nav bar and content-sized tiles.
+PHONE = "(max-width: 700px)"
+TABLET = "(min-width: 701px) and (max-width: 1200px)"
+COMPACT = "(max-width: 1200px)"
+WALL = "(min-width: 1201px)"
+# Compact: content defines tile height and absolutely placed blocks (buttons, switch rows, nested cards)
 # flow below the tile body instead of overlapping it. Wall panels (1280 px) never match.
-PHONE_TILE_CSS = ("@media " + PHONE + " { ha-card { height: auto !important; min-height: 96px; } "
+PHONE_TILE_CSS = ("@media " + COMPACT + " { ha-card { height: auto !important; min-height: 96px; } "
                   "#container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } "
                   "#container > div { width: auto !important; } #container > #b { height: auto !important; } "
                   "#container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; "
@@ -119,13 +123,20 @@ def rail(active, owner):
         if path == "health":
             b = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": b}
         cards.append(b)
+    # Way out of the kiosk: kiosk_mode only applies to this dashboard, so the default dashboard has the sidebar.
+    ex = json.loads(json.dumps(cards[0]))
+    ex["variables"]["icon"] = "exit"
+    ex["tap_action"] = {"action": "navigate", "navigation_path": "/"}
+    ex["styles"]["card"] = [x for x in ex["styles"]["card"] if "background" not in x] + [{"background": "transparent"}]
+    ex["styles"]["custom_fields"]["b"] = [x for x in ex["styles"]["custom_fields"]["b"] if "color" not in x] + [{"color": "#7c858c"}]
+    cards.append(ex)
     wall = {"type": "vertical-stack", "cards": cards, "view_layout": {"grid-area": "rail", "show": {"mediaquery": WALL}},
             "card_mod": {"style": "#root { gap: 10px !important; padding-top: 6px; }"}}
     pcards = json.loads(json.dumps(cards))
     for b in pcards:
         bb = b.get("card", b)
-        bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "width" not in x and "height" not in x] + [{"width": "38px"}, {"height": "38px"}]
-    phone = {"type": "horizontal-stack", "cards": pcards, "view_layout": {"grid-area": "rail", "show": {"mediaquery": PHONE}},
+        bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "width" not in x and "height" not in x] + [{"width": "100%"}, {"min-width": "0"}, {"height": "38px"}]
+    phone = {"type": "horizontal-stack", "cards": pcards, "view_layout": {"grid-area": "rail", "show": {"mediaquery": COMPACT}},
              "card_mod": {"style": "#root { gap: 2px !important; justify-content: space-between; }"}}
     return [wall, phone]
 
@@ -139,7 +150,29 @@ def _phone_areas(areas):
     return seen
 
 
-def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100vh", phone_hide=()):
+def _tablet_areas(areas, order, full):
+    """Two columns: an area spans both if it is in `full` or covers at least half of its first desktop row."""
+    width = {}
+    for row in areas:
+        cells = row.split()
+        for a in set(cells):
+            width.setdefault(a, cells.count(a) / len(cells))
+    rows, pending = [], None
+    for a in order:
+        if a in full or width.get(a, 0) >= 0.5:
+            if pending:
+                rows.append(f'"{pending} ."'); pending = None
+            rows.append(f'"{a} {a}"')
+        elif pending:
+            rows.append(f'"{pending} {a}"'); pending = None
+        else:
+            pending = a
+    if pending:
+        rows.append(f'"{pending} {pending}"')
+    return rows
+
+
+def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100vh", phone_hide=(), tablet_full=()):
     order = [a for a in _phone_areas(areas) if a not in phone_hide]
     for c in cards:
         if c.get("view_layout", {}).get("grid-area") in phone_hide:
@@ -162,6 +195,13 @@ def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100
                 "grid-auto-rows": "auto",
                 "grid-template-areas": "\n".join(f'"{a}"' for a in ["rail"] + order),
                 "padding": "10px 10px 24px",
+                "height": "auto",
+            }, TABLET: {
+                "grid-template-columns": "minmax(0, 1fr) minmax(0, 1fr)",
+                "grid-template-rows": "auto",
+                "grid-auto-rows": "auto",
+                "grid-template-areas": "\n".join(['"rail rail"'] + _tablet_areas(areas, order, set(tablet_full))),
+                "padding": "12px 14px 28px",
                 "height": "auto",
             }},
         },
@@ -242,7 +282,8 @@ def home(R):
     music = tile("music", js.HOME_MUSIC, E=E, OWNER=owner, css=[{"padding": "0"}])
     return view("home", "Home", ['hero needs next next music', 'hero energy climate security music', 'hero people cars weather music'],
                 "452px 1fr 1fr 1fr 44px", "128px 1fr 1fr",
-                [hero, needs, nxt, energy, climate, security, people, cars, weather, music], owner, phone_hide=("music",))
+                [hero, needs, nxt, energy, climate, security, people, cars, weather, music], owner, phone_hide=("music",),
+                tablet_full=("hero",))
 
 
 def _phone_cols(cols):
@@ -259,9 +300,15 @@ def phoneify(node, top=True):
         if node.get("layout_type") == "custom:grid-layout" and "grid-template-areas" not in node.get("layout", {}):
             lay = node["layout"]
             mq = {"grid-template-columns": _phone_cols(lay.get("grid-template-columns", "1fr")), "height": "auto"}
+            tq = {"height": "auto"}
+            import re as _re
+            m = _re.match(r"repeat\((\d+),", lay.get("grid-template-columns", "").replace(" ", ""))
+            if m:
+                tq["grid-template-columns"] = f"repeat({min(int(m.group(1)), 3)}, minmax(0, 1fr))"
             if lay.get("grid-auto-rows") in ("1fr", "150px"):
-                mq["grid-auto-rows"] = "minmax(150px, auto)"
+                mq["grid-auto-rows"] = tq["grid-auto-rows"] = "minmax(150px, auto)"
             lay.setdefault("mediaquery", {})[PHONE] = mq
+            lay["mediaquery"][TABLET] = tq
         for v in node.values():
             phoneify(v, False)
     elif isinstance(node, list):

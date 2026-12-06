@@ -130,7 +130,7 @@ def climate(R):
     vac = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": vac, "view_layout": {"grid-area": "vac"}}
     hdr = header("hdr", "Climate", "Zones run on presets and ranges · tap a zone for its thermostat")
     return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "56px 262px 1fr",
-                [hdr, vac] + zones + [saved, feats, watch], owner)
+                [hdr, vac] + zones + [saved, feats, watch], owner, tablet_full=("vac",))
 
 
 # ======================================================================= ENERGY
@@ -334,7 +334,7 @@ const ev=[];const en=A(E.inn,'entries')||[],ex=A(E.out,'entries')||[];
 en.forEach(x=>ev.push({t:x.time,a:'Came in · '+(x.person_id==='unidentified'?'unidentified':cap(x.person_id).split(' ')[0]),s:cap((x.egress_camera||'').split('.').pop().replace(/_person.*$/,'')),c:x.person_id==='unidentified'?'#f0a35a':'#5fc4cf'}));
 ex.forEach(x=>ev.push({t:x.time,a:'Went out · '+(x.person_id==='unidentified'?'unidentified':cap(x.person_id).split(' ')[0]),s:cap((x.egress_camera||'').split('.').pop().replace(/_person.*$/,'')),c:'#5b6166'}));
 if(ok(V(E.peri)))ev.push({t:V(E.peri),a:'Person outside',s:'perimeter alert',c:'#e5645a'});
-ev.sort((a,b)=>new Date(b.t)-new Date(a.t));
+ev.sort((a,b)=>TD(b.t)-TD(a.t));
 return CSS+`${hd('eye','Today at the doors',`Perimeter + crossings | ${ev.length} events`)}<div style="margin-top:8px">${ev.slice(0,6).map(x=>`<div class="row" style="padding:6px 0;border-top:1px solid rgba(255,255,255,.05);justify-content:flex-start;gap:10px"><span class="xs" style="width:58px;font-weight:600">${T12(x.t)}</span><span style="width:8px;height:8px;border-radius:50%;background:${x.c};flex-shrink:0"></span><span class="xs" style="flex:1">${x.a}<br><span class="dim">${x.s}</span></span></div>`).join('')}</div>
 <div class="grow"></div><div class="xs dim">Water: ${V(E.leak)==='on'?'LEAK':'dry'} · Arrivals expected: ${V(E.arr)??0}</div>`;
 """
@@ -435,7 +435,7 @@ const own=user&&user.id===OWNER;
 const cell=(a,b,c='')=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:2px"><span class="sm dim">${a}</span><span style="font-size:16px;font-weight:600" class="${c}">${b}</span></div>`;
 const pr=V(E.trk)||'—';const ba=V(E.bta),bt=V(E.btt);const dark=S(E.cam);const den=dark?dark.attributes.denominator:null,un=dark?dark.attributes.unavailable_count:null;const conf=V(E.conf);
 if(!own){const rooms=A(E.rooms,'rooms')||[];return CSS+`${hd('door','Rooms in use',`Now | ${rooms.length} room${rooms.length===1?'':'s'}`,'w')}<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">${rooms.map(r=>`<span class="li" style="margin:0">${r}</span>`).join('')||'<span class="sm dim">All rooms are empty.</span>'}</div>`;}
-const ev=[];(A(E.inn,'entries')||[]).forEach(x=>ev.push([x.time,'in',x.person_id]));(A(E.out,'entries')||[]).forEach(x=>ev.push([x.time,'out',x.person_id]));ev.sort((a,b)=>new Date(b[0])-new Date(a[0]));
+const ev=[];(A(E.inn,'entries')||[]).forEach(x=>ev.push([x.time,'in',x.person_id]));(A(E.out,'entries')||[]).forEach(x=>ev.push([x.time,'out',x.person_id]));ev.sort((a,b)=>TD(b[0])-TD(a[0]));
 return CSS+`${hd('pulse','How URA knows','Signals | today')}<div class="mg" style="display:grid;grid-template-columns:repeat(4,1fr) 2.2fr;gap:8px;margin-top:12px">
 ${cell('Phones',pr)}${cell('Bluetooth',`${ba??'—'} of ${bt??'—'} up`)}${cell('Cameras',den!=null?`${den-(un||0)} of ${den} up`:'—',un?'orange':'green')}${cell('Headcount',cap(conf)+' confidence',conf==='high'?'green':'orange')}
 <div class="li" style="margin:0;flex-direction:column;align-items:stretch;gap:4px"><span class="sm dim">Last 3 door crossings</span>${ev.slice(0,3).map(x=>`<span class="sm"><b>${T12(x[0])}</b> ${x[1]} · ${x[2]==='unidentified'?'unidentified':cap(x[2]).split(' ')[0]}</span>`).join('')}</div></div>`;

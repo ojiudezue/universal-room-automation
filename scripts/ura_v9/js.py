@@ -29,6 +29,7 @@ ICON_PATHS = {
     "pulse": '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
     "eye": '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     "window": '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M4 12h16"/>',
+    "exit": '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/>',
     "auto": '<path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z"/>',
     "wifi_off": '<path d="M2 8.8a15 15 0 0 1 4.2-2.7"/><path d="M10.7 5.1A15 15 0 0 1 22 8.8"/><path d="M5 12.5a10 10 0 0 1 5.2-2.4"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r=".8"/><path d="M2 2l20 20"/>',
 }
@@ -36,7 +37,7 @@ ICONS = "const I=" + __import__("json").dumps(ICON_PATHS) + ";" + r"""
 const ic=(n,s=20,c='currentColor',w=1.8)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="display:block">${I[n]||''}</svg>`;
 """
 
-CSS = r"""<style>@media (max-width:900px){.mg{grid-template-columns:repeat(2,minmax(0,1fr))!important}.pw{flex-wrap:wrap!important;row-gap:6px}.wo{display:none!important}.po{display:block!important}.ph{font-size:19px!important}}.po{display:none}
+CSS = r"""<style>@media (max-width:1200px){.pw{flex-wrap:wrap!important;row-gap:6px}}@media (max-width:700px){.mg{grid-template-columns:repeat(2,minmax(0,1fr))!important}.wo{display:none!important}.po{display:block!important}.ph{font-size:19px!important}}.po{display:none}
 .t{font-size:16.5px;font-weight:600;line-height:1.2}.s{font-size:13.5px;color:#8a9299;margin-top:2px;line-height:1.3}
 .hd{display:flex;gap:12px;align-items:center}.chip{width:40px;height:40px;border-radius:12px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#5fc4cf;flex-shrink:0}
 .chip.w{color:#eac578}.chip.g{color:#7cc68d}.chip.o{color:#f0a35a}
@@ -54,7 +55,8 @@ PRE = ICONS + "const CSS=" + __import__("json").dumps(CSS) + ";" + r"""
 const S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:null};const A=(e,a)=>{const s=S(e);return s?s.attributes[a]:undefined};
 const ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';
 const N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};
-const T12=(d)=>{if(!d)return '';const t=new Date(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};
+const TD=(d)=>(typeof d==='string'&&/T\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(d))?new Date(d+'Z'):new Date(d);
+const T12=(d)=>{if(!d)return '';const t=TD(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};
 const hd=(i,t,s,c='')=>`<div class="hd"><div class="chip ${c}">${ic(i)}</div><div style="min-width:0"><div class="t">${t}</div><div class="s ell">${s}</div></div></div>`;
 const CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};
 const chip=(i,t='',k='n')=>`<span class="pchip" style="background:${CH[k][0]};color:${CH[k][1]}">${ic(i,13)}${t}</span>`;
