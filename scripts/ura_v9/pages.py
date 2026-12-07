@@ -186,16 +186,16 @@ ${col('Saved vs grid prices',li('Today',$(E.saved),'green')+li('This cycle',$(E.
 """
 
 EN_FLOW = r"""
-const L1=()=>{const on=(E.l1s||[]).some(x=>V(x)==='on');const car=E.cxp&&V(E.cxp)==='on'&&E.cxc&&V(E.cxc)==='on';return on?(car?'drawing':'ready'):'off'};
+const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};
 const pv=parseFloat(V(E.pv));const bd=parseFloat(V(E.bd));const soc=N(V(E.soc));const L=(parseFloat(V(E.l1))||0)+(parseFloat(V(E.l2))||0);
 const net=parseFloat(V(E.net));const evs=V(E.evs);
 const box=(x,t,v,c)=>`<g><rect x="${x}" y="40" width="150" height="70" rx="16" fill="#16181a" stroke="${c}" stroke-opacity=".5"/><text x="${x+75}" y="68" fill="#eceff1" font-size="14" font-weight="600" text-anchor="middle" font-family="Open Sans">${t}</text><text x="${x+75}" y="90" fill="${c}" font-size="13" text-anchor="middle" font-family="Open Sans">${v}</text></g>`;
 const prow=(a,v,c)=>`<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="sm" style="font-weight:600;color:${c}">${a}</span><span class="sm">${v}</span></div>`;
-const plist=`<div class="po" style="margin-top:8px">${prow('House',(L/1000).toFixed(1)+' kW','#eceff1')}${prow('Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${prow('Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'discharging ':'charging ')+Math.abs(bd).toFixed(1)+' kW'}`,'#7cc68d')}${prow('Grid',isNaN(net)?'—':(net>=0?net.toFixed(1)+' kW import':(-net).toFixed(1)+' kW export'),'#5fc4cf')}${prow('EV',(L1()==='drawing'?'L1 ~1.4 kW':(evs==='charging'&&L1()==='ready'?'Idle':cap(evs||'—'))),'#8a9299')}</div>`;
+const plist=`<div class="po" style="margin-top:8px">${prow('House',(L/1000).toFixed(1)+' kW','#eceff1')}${prow('Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${prow('Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'discharging ':'charging ')+Math.abs(bd).toFixed(1)+' kW'}`,'#7cc68d')}${prow('Grid',isNaN(net)?'—':(net>=0?net.toFixed(1)+' kW import':(-net).toFixed(1)+' kW export'),'#5fc4cf')}${prow('EV',(L1()==='drawing'?'L1 '+L1KW()+' kW':(evs==='charging'&&L1()==='ready'?'Idle':cap(evs||'—'))),'#8a9299')}</div>`;
 return CSS+`${hd('bolt','Power right now','Envoy + SPAN | live')}${plist}<svg class="wo" width="100%" height="128" viewBox="0 0 1150 128" preserveAspectRatio="xMidYMid meet" style="margin-top:4px">
 <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5fc4cf"/></marker></defs>
 ${box(0,'Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${box(250,'Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'−':'+')+Math.abs(bd).toFixed(1)} kW`,'#7cc68d')}${box(500,'House',(L/1000).toFixed(1)+' kW','#eceff1')}
-${box(750,'Grid',isNaN(net)?'—':(net>=0?'+'+net.toFixed(1)+' kW import':net.toFixed(1)+' kW export'),'#5fc4cf')}${box(1000,'EV',(L1()==='drawing'?'L1 ~1.4 kW':(evs==='charging'&&L1()==='ready'?'Idle':cap(evs||'—'))),'#8a9299')}
+${box(750,'Grid',isNaN(net)?'—':(net>=0?'+'+net.toFixed(1)+' kW import':net.toFixed(1)+' kW export'),'#5fc4cf')}${box(1000,'EV',(L1()==='drawing'?'L1 '+L1KW()+' kW':(evs==='charging'&&L1()==='ready'?'Idle':cap(evs||'—'))),'#8a9299')}
 <path d="M150 75 H245" stroke="#e9b85c" stroke-width="3" marker-end="url(#ah)"/><path d="M400 75 H495" stroke="#7cc68d" stroke-width="3" marker-end="url(#ah)"/><path d="M745 75 H655" stroke="#5fc4cf" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#ah)"/><path d="M995 75 H655" stroke="#3a3f44" stroke-width="2" stroke-dasharray="2 6"/></svg>`;
 """
 
@@ -219,13 +219,13 @@ return CSS+`${hd('cloud','Inclement weather',`NWS + forecast | ${clear?'clear':s
 """
 
 EN_EV = r"""
-const rng=N(V(E.cx_range));const soc=N(V(E.cx_soc));const plan=V(E.plan);const evs=V(E.evs);const L1=()=>{const on=(E.l1s||[]).some(x=>V(x)==='on');const car=E.cxp&&V(E.cxp)==='on'&&E.cxc&&V(E.cxc)==='on';return on?(car?'drawing':'ready'):'off'};const l1=L1();const l2kw=(parseFloat(V(E.ra))||0)+(parseFloat(V(E.rb))||0);const evst=l2kw>0.1||l1==='drawing'?'Charging':(evs==='charging'?'Idle':cap(evs));
+const rng=N(V(E.cx_range));const soc=N(V(E.cx_soc));const plan=V(E.plan);const evs=V(E.evs);const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};const l1=L1();const l2kw=(parseFloat(V(E.ra))||0)+(parseFloat(V(E.rb))||0);const evst=l2kw>0.1||l1==='drawing'?'Charging':(evs==='charging'?'Idle':cap(evs));
 const cell=(a,b,c)=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px;position:relative;overflow:hidden">${a}${b}${c}</div>`;
 return CSS+`${hd('car','EV charging',`${evst} | plan ${cap(plan)}`)}
 <div class="mg" style="display:grid;grid-template-columns:1fr 1fr 1fr 1.2fr;gap:12px;margin-top:12px">
 ${cell(`<span class="xs dim">CX-90 · Garage A</span>`,`<span class="mid">${soc??'—'}%</span>`,`<span class="xs dim">${rng??'—'} mi range</span><img src="/local/ura_vehicles/cx90_3.png" style="position:absolute;right:-40px;bottom:-4px;width:110px;opacity:.9">`)}
 ${cell(`<span class="xs dim">BMW X5 · not connected</span>`,`<span class="mid dim">—</span>`,`<span class="xs dim">placeholder until it’s linked</span>`)}
-${cell(`<span class="xs dim">Chargers</span>`,`<span class="sm">L2 · A <b>${N(V(E.ra),1)??0}</b> · B <b>${N(V(E.rb),1)??0}</b> kW</span>`,`<span class="sm ${l1==='drawing'?'gold':''}">L1 · Garage A <b>${l1==='drawing'?'~1.4 kW':l1==='ready'?'on, not drawing':'off'}</b></span><span class="xs dim">${l1==='drawing'?'CX-90 plugged in and charging':l1==='ready'?'plugs on, no car charging':'wall plugs'}</span>`)}
+${cell(`<span class="xs dim">Chargers</span>`,`<span class="sm">L2 · A <b>${N(V(E.ra),1)??0}</b> · B <b>${N(V(E.rb),1)??0}</b> kW</span>`,`<span class="sm ${l1==='drawing'?'gold':''}">L1 · Garage A <b>${l1==='drawing'?L1KW()+' kW':l1==='ready'?'on, not drawing':'off'}</b></span><span class="xs dim">${l1==='drawing'?'measured on the garage plugs circuit':l1==='ready'?'plugs on, nothing charging':'wall plugs'}</span>`)}
 ${cell(`<span class="xs dim">Rules</span>`,`<span class="sm">EV waits until battery ${N(V(E.fill))??'—'}%</span>`,`<span class="xs dim">resumes at ${N(V(E.resume))??'—'}%</span>`)}</div>`;
 """
 
@@ -349,7 +349,7 @@ def energy(R):
                 css=[{"background": "linear-gradient(135deg,#1d3a3d 0%,#1f2224 65%)"}, {"padding": "22px"}, {"height": "auto"}])
     flow = tile("auto", EN_FLOW, E=dict(pv=R.ext("sensor.envoy_482543015950_current_power_production"), bd=R.ext("sensor.envoy_482543015950_current_battery_discharge"),
                                         soc=R.ext("sensor.envoy_482543015950_battery"), l1=R.ext("sensor.span_panel_current_power"), l2=R.ext("sensor.span_panel_current_power_2"),
-                                        net=U("sensor.ura_energy_coordinator_net_consumption"), evs=U("sensor.ura_energy_coordinator_ev_charging_status"), l1s=l1s, cxp=R.ext("binary_sensor.garage_a_2025_cx_90_phev_preferred_plugged_in", required=False), cxc=R.ext("switch.garage_a_2025_cx_90_phev_preferred_charging", required=False)),
+                                        net=U("sensor.ura_energy_coordinator_net_consumption"), evs=U("sensor.ura_energy_coordinator_ev_charging_status"), l1s=l1s, gp=R.ext("sensor.garage_plugs_power_minute_average", required=False)),
                 css=[{"height": "200px"}], extra={"td": (small_btn("Top draws →", {"action": "navigate", "navigation_path": "/ura-v9/energy-draws"}, h="40px", radius="12px"),
                                                          [{"position": "absolute"}, {"right": "18px"}, {"top": "18px"}, {"z-index": "2"}])})
     gcard = lambda title, ents: {"type": "statistics-graph", "title": title, "entities": ents, "days_to_show": 1, "period": "5minute", "chart_type": "line",
@@ -386,7 +386,7 @@ def energy(R):
                                           eff=U("sensor.ura_energy_coordinator_battery_efficiency_measured")), css=[{"height": "300px"}])
     storm = tile("auto", EN_STORM, E=dict(inc=U("sensor.ura_energy_coordinator_inclement_state")), css=[{"height": "300px"}])
     ev = tile("auto", EN_EV, E=dict(cx_range=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_fuel_distance_remaining"), cx_soc=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_charge_level"),
-                                    plan=U("sensor.ura_energy_coordinator_ev_charging_plan"), evs=U("sensor.ura_energy_coordinator_ev_charging_status"), l1s=l1s, cxp=R.ext("binary_sensor.garage_a_2025_cx_90_phev_preferred_plugged_in", required=False), cxc=R.ext("switch.garage_a_2025_cx_90_phev_preferred_charging", required=False),
+                                    plan=U("sensor.ura_energy_coordinator_ev_charging_plan"), evs=U("sensor.ura_energy_coordinator_ev_charging_status"), l1s=l1s, gp=R.ext("sensor.garage_plugs_power_minute_average", required=False),
                                     ra=U("sensor.ura_energy_coordinator_ev_charge_rate_garage_a"), rb=U("sensor.ura_energy_coordinator_ev_charge_rate_garage_b"),
                                     fill=U("number.ura_energy_coordinator_fill_priority_soc"), resume=U("number.ura_energy_coordinator_resume_ev_at_battery_soc")),
               css=[{"height": "auto"}, {"min-height": "230px"}], extra={"cn": (small_btn("Charge now 30 min", {"action": "perform-action", "perform_action": "button.press", "target": {"entity_id": U("button.ura_energy_coordinator_evse_force_charge_30_min")}},
@@ -445,15 +445,15 @@ def energy(R):
 EN_DRAWS = r"""
 const house=(parseFloat(V(E.l1))||0)+(parseFloat(V(E.l2))||0);
 let C=E.c.map(([e,n])=>[e,n,parseFloat(V(e))]).filter(x=>!isNaN(x[2])&&x[2]>=1);
-const L1=()=>{const on=(E.l1s||[]).some(x=>V(x)==='on');const car=E.cxp&&V(E.cxp)==='on'&&E.cxc&&V(E.cxc)==='on';return on?(car?'drawing':'ready'):'off'};const l1=L1();
+const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};const l1=L1();
 C.sort((a,b)=>b[2]-a[2]);const top=C.slice(0,16);const mx=Math.max(1,...top.map(x=>x[2]));const shown=top.reduce((a,x)=>a+x[2],0);
 const kw=w=>w>=1000?(w/1000).toFixed(2)+' kW':Math.round(w)+' W';
 const rows=top.map(([e,n,w,est])=>`<div onclick="this.dispatchEvent(new CustomEvent('hass-more-info',{bubbles:true,composed:true,detail:{entityId:'${e}'}}));event.stopPropagation()" style="pointer-events:auto;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.06)">
 <span class="sm ell" style="font-weight:600">${n}</span><span class="sm" style="text-align:right;font-weight:600">${kw(w)}</span>
 <div style="grid-column:1/3;height:6px;border-radius:3px;background:#16181a;overflow:hidden"><div style="height:100%;width:${(w/mx*100).toFixed(1)}%;border-radius:3px;background:${w>1500?'#e3b45f':'#5fc4cf'}"></div></div>
-${e===E.sub&&l1==='drawing'?`<span class="xs gold" style="grid-column:1/3">↳ includes Garage A L1 car charging, about 1.4 kW</span>`:''}</div>`).join('');
+${e===E.sub&&l1==='drawing'?`<span class="xs gold" style="grid-column:1/3">↳ includes Garage A L1 car charging, ${L1KW()} kW</span>`:''}</div>`).join('');
 return CSS+`<div class="row" style="align-items:flex-start"><div><div style="font-size:28px;font-weight:300">Top draws now</div><div class="s" style="font-size:14px">House ${kw(house)} · the ${top.length} biggest circuits make up ${kw(shown)} · tap one for its history</div></div></div>
-<div style="margin-top:12px">${rows||'<div class="sm dim">Nothing drawing power</div>'}</div><div class="xs dim" style="margin-top:10px">SPAN circuit meters, live. Panel totals left out. Garage A L1 plugs: ${l1==='drawing'?'charging the CX-90, inside Subpanel':l1==='ready'?'on, no car charging':'off'}.</div>`;
+<div style="margin-top:12px">${rows||'<div class="sm dim">Nothing drawing power</div>'}</div><div class="xs dim" style="margin-top:10px">SPAN circuit meters, live. Panel totals left out. Garage A L1 plugs: ${l1==='drawing'?'charging a car, '+L1KW()+' kW inside Subpanel':l1==='ready'?'on, nothing charging':'off'}.</div>`;
 """
 
 
@@ -473,7 +473,7 @@ def draws_view(R):
             continue
         circ.append([R.ext(e["entity_id"]), n])
     l1s = [R.ext(x, required=False) for x in next((o.get("energy_l1_charger_entities") for o in R.entry_opts.values() if o.get("energy_l1_charger_entities")), [])]
-    t = tile("auto", EN_DRAWS, E=dict(c=circ, l1s=[x for x in l1s if x], sub=R.ext("sensor.span_panel_subpanel_power", required=False), cxp=R.ext("binary_sensor.garage_a_2025_cx_90_phev_preferred_plugged_in", required=False), cxc=R.ext("switch.garage_a_2025_cx_90_phev_preferred_charging", required=False), l1=R.ext("sensor.span_panel_current_power"), l2=R.ext("sensor.span_panel_current_power_2")), timer=30,
+    t = tile("auto", EN_DRAWS, E=dict(c=circ, l1s=[x for x in l1s if x], sub=R.ext("sensor.span_panel_subpanel_power", required=False), gp=R.ext("sensor.garage_plugs_power_minute_average", required=False), l1=R.ext("sensor.span_panel_current_power"), l2=R.ext("sensor.span_panel_current_power_2")), timer=30,
              css=[{"height": "auto"}, {"cursor": "default"}])
     t.pop("view_layout", None)
     return {"title": "Top draws", "path": "energy-draws", "subview": True, "back_path": "/ura-v9/energy", "type": "panel",

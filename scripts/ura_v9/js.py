@@ -98,7 +98,8 @@ let who=(res===0||res==='0')?' The family is out.':(res?` ${res} resident${res==
 // Synthesis policy: energy, presence, security and health each say something ONLY when it matters.
 // Priority 3 = act now (red), 2 = worth knowing now (orange); priority 1 context is elided. Max 3 lines, highest first.
 const IT=[];const quiet=['sleep','away','vacation'].includes(hs)||el<-6;const mins=e=>S(e)?(Date.now()-new Date(S(e).last_changed))/60000:0;
-E.garages.forEach(([g,n])=>{if(V(g)==='open'){const m=mins(g);const p=quiet?3:(m>20?2:0);if(p)IT.push([p,`${n} is open${m>2?' · '+Math.round(m)+' min':''}.`]);}});
+// Garage: night (sun below the horizon or house asleep) -> severe after 5 min; away -> warning after 5 min; day -> warning after 15 min.
+const night=el<-6||hs==='sleep';E.garages.forEach(([g,n])=>{if(V(g)==='open'){const m=mins(g);const p=night?(m>=5?3:0):(['away','vacation'].includes(hs)?(m>=5?2:0):(m>=15?2:0));if(p)IT.push([p,`${n} has been open ${Math.round(m)} min.`]);}});
 [[E.lk1,'Front door'],[E.lk2,'Garage hallway door']].forEach(([l,n])=>{if(V(l)==='unlocked'&&quiet)IT.push([3,`${n} is unlocked.`]);});
 const oe=parseInt(V(E.opn))||0;if(oe)IT.push([quiet?3:2,`${oe} door${oe>1?'s or windows':' or window'} open${(A(E.opn,'entries')||[]).length?': '+(A(E.opn,'entries')||[]).slice(0,2).map(x=>x.name||x).join(', '):''}.`]);
 const arm=V(E.arm);if(A(E.arm,'active_alert')||['triggered','alarm','pending'].includes(arm))IT.push([3,`Security alert: ${cap(arm)}.`]);
