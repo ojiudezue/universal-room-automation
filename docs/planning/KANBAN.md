@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-07T02:05:33-06:00_ - _Data commit: `018c75efb3f6`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-07T02:26:43-06:00_ - _Data commit: `96deac1b9006`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -733,11 +733,11 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 
 ### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
-_created 2026-12-05 02:10 · updated 2026-12-07 02:45_
+_created 2026-12-05 02:10 · updated 2026-12-07 03:00_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
 - **Next:** APPROVE: build start (D0 probes, then D1 URA release + D2 generator) -> I drive D0-D4; PICK only if you disagree with P1/P2.
 - **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (20):**
+- **Forensic keys (21):**
   - `tier`: 2
   - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
   - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
@@ -758,6 +758,7 @@ _created 2026-12-05 02:10 · updated 2026-12-07 02:45_
   - `d1_shipped_v5_108_51`: Only D1 (display attrs) shipped; card stays open for remaining sheets, D4 CPU gate + trip-wire, D5 phone, D6 Master rollout. All wall views live on ura-v9 (generator scripts/ura_v9).
   - `audit_2026_12_06`: Operator asked for an audit (design match, glanceable fonts at any size, nav/flow, spacing). Done in 3 commits 89bf6e3ca/5d6386b32/740685876 + revert of thermostat mode buttons: every wall view now exactly 1280x720 (was 752: 100vh + 32px...
   - `operator_2026_12_07_zones`: Operator: 'The room occupancy timers on the room cards are useful. Add them. The scroll on the room grid is off. I can see it on the right hand side. There is no zone detail. Look at URA 8 and design zone detail that does this new design...
+  - `operator_2026_12_07_timer_occupancy_hvac`: Operator: 'Room occupancy timer: "Empty in 7m" is too much text. A simple count down timer fed by our existing signals is fine and more flexible and simple. In the room view focus in presence occupancy data. In the climate tab, in Ura v8...
 
 ### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#4 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**

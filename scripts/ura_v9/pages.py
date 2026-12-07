@@ -53,13 +53,25 @@ const X=(v)=>Math.max(0,Math.min(100,(v-60)/25*100));const tc=parseFloat(t);
 let why=A(E.z,'decision_summary');if(!why){const rr=A(E.p,'retreat_reason');const es=A(E.z,'hvac_empty_since');const occ=A(E.z,'occupied_rooms')||[];
  why=pr==='home'&&occ.length?`${cap(pr)} · ${occ.slice(0,2).join(', ')} in use`:(es?`${cap(pr)} · empty since ${T12(es)}`:cap(pr));}
 return CSS+`<div class="row">${hd('thermo',name,`${t??'—'}° · ${hum??'—'}% · ${act||'idle'}`,pr==='home'?'w':'')}<span style="font-size:24px;font-weight:300;color:${col}">${cap(pr)}</span></div>
-<div style="display:flex;gap:5px;margin-top:12px">${pills}</div>
+
 ${isNaN(lo)||isNaN(hi)?'':`<div style="position:relative;height:34px;margin:10px 6px 0"><div style="position:absolute;left:0;right:0;top:13px;height:8px;border-radius:4px;background:#16181a"></div>
 <div style="position:absolute;left:${X(lo)}%;width:${X(hi)-X(lo)}%;top:13px;height:8px;border-radius:4px;background:${col}"></div>
 <div style="position:absolute;left:calc(${X(lo)}% - 11px);top:6px;width:22px;height:22px;border-radius:50%;background:#fff"></div><div style="position:absolute;left:calc(${X(hi)}% - 11px);top:6px;width:22px;height:22px;border-radius:50%;background:#fff"></div>
 ${isNaN(tc)?'':`<div style="position:absolute;left:calc(${X(tc)}% - 1px);top:0;width:2px;height:34px;background:#eceff1;opacity:.6"></div>`}</div>
 <div class="row sm dim" style="margin:2px 6px 0"><span>heat ${lo}°</span><span>now ${t}°</span><span>cool ${hi}°</span></div>`}
-<div class="grow"></div><div class="why" style="margin-top:8px">${why}</div>`;
+${HV()}<div class="grow"></div><div class="why" style="margin-top:8px">${why}</div>`;
+"""
+
+# HVAC occupancy (its own machinery, not presence): zone rollup + per-room hvac_occupied (v8 Climate parity)
+CL_HVOCC = r"""
+const HV=()=>{const z=S(E.z)?S(E.z).attributes:{};const pend=z.pending_arm_rooms||[];const ho=z.any_room_hvac_occupied;const rel=z.hvac_release_at,es=z.hvac_empty_since,ad=z.away_due_at;
+ const R=E.hr.filter(r=>V(r[1])==='on');
+ let st=pend.length?`<span class="orange">Confirming ${pend.join(', ')}</span>`:ho&&!rel?'<span class="gold">In use</span>':ho&&rel?`<span class="gold">Frees ${T12(rel)}</span>`:es?`<span class="dim">Empty since ${T12(es)}</span>`:'<span class="dim">Empty</span>';
+ if(ad){const m=Math.max(0,Math.round((TD(ad)-Date.now())/60000));st+=` <span class="orange">· away ${T12(ad)} (${m} min)</span>`;}
+ const KN={nudge:'AC nudge',compromise:'Halfway hold',banking:'Pre-cool',preheat:'Pre-heat',egress_pause:'Window pause'};
+ const bw=(A(E.bw,'active_borrows')||[]).filter(x=>x.zone===z.zone_id).map(x=>`<span class="teal"> · ${KN[x.kind]||cap(x.kind)} to ${T12(x.expires_at)}</span>`).join('');
+ const ch=R.map(r=>{const a=S(r[1]).attributes;const h=a.hold_expires_at;const ev=a.source==='evidence'||a.evidence_active;return `<span class="gold">${r[2]}${!ev&&ok(h)?' <span class="dim">to '+T12(h)+'</span>':''}</span>`}).join('<span class="dim"> · </span>');
+ return `<div class="sm" style="margin-top:8px"><b>Heating & cooling sees</b> ${st}</div>${ch||bw?`<div class="xs ell" style="margin-top:3px">${ch}${bw}</div>`:''}`};
 """
 
 CL_BEHAV = r"""
@@ -96,11 +108,17 @@ def climate(R):
     hv = R.ura_entity("sensor.ura_hvac_coordinator_mode")
     sel = R.ura_entity("select.ura_presence_coordinator_house_state_override")
     zones = []
+    import rooms as _rooms
+    # room -> HVAC zone by config (room zone -> zone manager zone_thermostat -> zone_N_status.climate_entity), never by name
+    zcfg = next((o for o in R.entry_opts.values() if isinstance(o.get("zones"), dict)), {}).get("zones", {})
+    HR = [[r["title"], R.room(r["entry_id"], "hvac_occupied"), _rooms.short(r["title"]), (zcfg.get(r["zone"] or "", {}) or {}).get("zone_thermostat")]
+          for r in R.rooms() if R.room(r["entry_id"], "hvac_occupied")]
+    BW = R.ura_entity("sensor.ura_hvac_coordinator_governed_thermostat_borrows", required=False)
     for n in (1, 2, 3):
         z = R.ura_entity(f"sensor.ura_hvac_coordinator_zone_{n}_status")
         p = R.ura_entity(f"sensor.ura_hvac_coordinator_hvac_zone_preset_zone_{n}")
         clim = (R.state(z) or {}).get("attributes", {}).get("climate_entity")
-        zones.append(tile(f"z{n}", CL_ZONE, E={"z": z, "p": p}, tap={"action": "more-info", "entity": R.ext(clim) if clim else z}))
+        zones.append(tile(f"z{n}", CL_HVOCC + CL_ZONE, E={"z": z, "p": p, "hr": [h[:3] for h in HR if clim and h[3] == clim], "bw": BW}, tap={"action": "more-info", "entity": R.ext(clim) if clim else z}))
     B = [("fast", "Quick room response", "switch.ura_hvac_coordinator_31_fast_room_response", None, None),
          ("presets", "Presets follow the house", "switch.ura_energy_coordinator_dynamic_preset_overrides", "sensor.ura_hvac_coordinator_active_preset_overrides", None),
          ("sweep", "Empty-zone setback", "switch.ura_hvac_coordinator_zone_sweep", None, None),

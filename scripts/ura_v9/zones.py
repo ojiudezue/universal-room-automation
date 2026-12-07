@@ -38,7 +38,7 @@ def zone_ents(R, zone, cfg, rooms):
             break
     E["cams"] = [c for c in (cfg.get("zone_cameras") or []) if R.ext(c, required=False)]
     E["ac"] = R.ext(cfg["hvac_ac_load_sensor"], required=False) if cfg.get("hvac_ac_load_sensor") else None
-    E["rooms"] = [dict(title=r["title"], name=e["name"], slug=e["slug"], occ=e["occ"], tmo=e["tmo"], t=e["t"], nxt=e["nxt"], off=e["off"],
+    E["rooms"] = [dict(title=r["title"], name=e["name"], slug=e["slug"], occ=e["occ"], tmo=e["tmo"], tov=e["tov"], t=e["t"], nxt=e["nxt"], off=e["off"],
                        lights=e["lights"], fans=e["fans"], covers=e["covers"], media=e["media"], auto=e["auto"]) for r, e in rooms]
     return E
 
@@ -96,7 +96,7 @@ const KI={motion:'pulse',mmwave:'eye',presence:'eye',ble:'user',camera:'eye',fac
 const dur=ms=>{const m=Math.max(1,Math.round(ms/60000));return m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+(m%60)+'m':'')};
 const R=[...E.rooms].sort((a,b)=>(V(b.occ)==='on')-(V(a.occ)==='on')||a.name.localeCompare(b.name));
 const row=r=>{const occ=V(r.occ)==='on';const t=N(V(r.t));const lo=r.lights.filter(l=>V(l)==='on').length;const off=parseInt(V(r.off)||0)||0;
- let tm='';if(occ){const x=r.tmo?parseInt(V(r.tmo)):NaN;if(x>0)tm='empty in '+Math.max(1,Math.ceil(x/60))+'m';else{const lc=S(r.occ)&&S(r.occ).last_changed;tm=lc?dur(Date.now()-new Date(lc)):''}}
+ let tm='';if(occ){const x=CD(r.occ,r.tmo);tm=x?`<span style="display:inline-flex;align-items:center;gap:4px">${RING(x,parseFloat(V(r.tov))||300,12)}${MM(x)}</span>`:'in use';}
  else if(ok(V(r.nxt))){const d=new Date(V(r.nxt));if(d>new Date())tm='back ~'+T12(d).replace(':00','');}
  const p=prov[r.title]||{};const sig=Object.keys(p).filter(k=>p[k]).map(k=>`<span title="${k}" style="color:#eac578;display:inline-flex">${ic(KI[k]||'pulse',13)}</span>`).join('');
  return `<div ${go('/ura-v9/room-'+r.slug)} style="cursor:pointer;pointer-events:auto;display:flex;align-items:center;gap:8px;padding:0 10px;min-height:0;height:100%;border-radius:10px;background:${occ?'rgba(234,197,120,.12)':'#16181a'}">
@@ -108,7 +108,7 @@ ${r.lights.length?`<span class="xs ${lo?'gold':'dim'}" style="display:inline-fle
 const half=Math.ceil(R.length/2);const rows=Math.max(half,1);
 return CSS+`<style>@media (max-width:700px){.zr{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important;grid-auto-rows:52px!important}}</style>${hd('door','Rooms',`${R.filter(r=>V(r.occ)==='on').length} in use · in use first · tap a room`)}
 <div class="zr" style="flex:1 1 auto;min-height:0;display:grid;grid-template-columns:${R.length>6?'minmax(0,1fr) minmax(0,1fr)':'minmax(0,1fr)'};grid-template-rows:repeat(${R.length>6?rows:R.length},minmax(0,58px));align-content:start;grid-auto-flow:column;gap:6px;margin-top:12px">${R.map(row).join('')}</div>
-<div class="xs dim" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center">${[['pulse','motion'],['eye','radar or camera'],['user','phone or face']].map(([i,t])=>`<span style="display:inline-flex;align-items:center;gap:4px">${ic(i,12)}${t}</span>`).join('')}<span>Times show when URA lets a room go</span></div>`;
+<div class="xs dim" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center">${[['pulse','motion'],['eye','radar or camera'],['user','phone or face']].map(([i,t])=>`<span style="display:inline-flex;align-items:center;gap:4px">${ic(i,12)}${t}</span>`).join('')}<span>Ring = time until URA lets the room go</span></div>`;
 """
 
 ZONE_CLIMATE = r"""

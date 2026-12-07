@@ -73,6 +73,9 @@ const hd=(i,t,s,c='')=>`<div class="hd"><div class="chip ${c}">${ic(i)}</div><di
 const CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};
 const chip=(i,t='',k='n')=>`<span class="pchip" style="background:${CH[k][0]};color:${CH[k][1]}">${ic(i,13)}${t}</span>`;
 const cap=(s)=>s?String(s).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';
+const CD=(o,t)=>{const ta=A(o,'timeout_at');let r=NaN;if(ok(ta)){r=(TD(ta)-Date.now())/1000}else if(t&&S(t)){const x=parseInt(V(t));if(x>0)r=x-(Date.now()-new Date(S(t).last_updated))/1000}return r>0?r:null};
+const RING=(r,tot,sz=16,c='#eac578')=>{const C=50.27,f=Math.max(0,Math.min(1,r/(tot||r)));return `<svg width="${sz}" height="${sz}" viewBox="0 0 20 20" style="flex-shrink:0"><style>@keyframes v9cd{to{stroke-dashoffset:${C}}}</style><circle cx="10" cy="10" r="8" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="3"/><circle cx="10" cy="10" r="8" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C}" transform="rotate(-90 10 10)" style="stroke-dashoffset:${(C*(1-f)).toFixed(2)};animation:v9cd ${Math.round(r)}s linear forwards"/></svg>`};
+const MM=(r)=>r<60?'<1m':Math.ceil(r/60)+'m';
 """
 
 # ----------------------------------------------------------------- HOME

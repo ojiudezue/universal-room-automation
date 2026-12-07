@@ -26,7 +26,8 @@ def room_ents(R, r):
         return [R.ext(x, required=False) for x in (cfg.get(key) or []) if R.ext(x, required=False)]
     return dict(
         name=short(r["title"]), type=r["type"] or "", zone=r["zone"] or "",
-        occ=R.room(eid, "occupied", True), tmo=R.room(eid, "timeout_remaining"), t=R.room(eid, "temperature"), h=R.room(eid, "humidity"),
+        occ=R.room(eid, "occupied", True), tmo=R.room(eid, "timeout_remaining"), tov=R.room(eid, "timeout_override"),
+        hocc=R.room(eid, "hvac_occupied"), tsm=R.room(eid, "time_since_motion"), who=R.room(eid, "identified_people"), t=R.room(eid, "temperature"), h=R.room(eid, "humidity"),
         off=R.room(eid, "unavailable_entities"), auto=R.room(eid, "automation"), egress=R.room(eid, "egress_window_open"),
         nxt=R.room(eid, "next_occupancy_time"), occ7=R.room(eid, "occupancy_percentage_7d"), today=R.room(eid, "time_occupied_today"),
         comfort=R.room(eid, "comfort_score"), trig=R.room(eid, "last_automation_trigger"),
@@ -49,8 +50,8 @@ ROOM_CARD = r"""
 const occ=V(E.occ)==='on';const t=N(V(E.t));const h=N(V(E.h));const off=parseInt(V(E.off)||0)||0;
 const au=E.auto?V(E.auto):null;const eg=E.egress?V(E.egress):null;
 let nx='';if(!occ&&ok(V(E.nxt))){const d=new Date(V(E.nxt));if(d>new Date())nx=' · back ~'+T12(d).replace(':00','');}
-const dur=ms=>{const m=Math.max(1,Math.round(ms/60000));return m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+(m%60)+'m':'')};
-let ot='';if(occ){const r=E.tmo?parseInt(V(E.tmo)):NaN;if(r>0)ot=' · empty in '+Math.max(1,Math.ceil(r/60))+' min';else{const lc=S(E.occ)&&S(E.occ).last_changed;if(lc)ot=' · '+dur(Date.now()-new Date(lc));}}
+const rem=occ?CD(E.occ,E.tmo):null;const tot=parseFloat(V(E.tov))||E.timeout||300;
+const ot=rem?`<span style="display:inline-flex;align-items:center;gap:5px;margin-left:8px">${RING(rem,tot,15)}${MM(rem)}</span>`:'';
 const lo=E.lights.filter(l=>V(l)==='on').length;const co=E.covers.filter(c=>V(c)==='open').length;const fo=E.fans.filter(f=>V(f)==='on').length;
 const ms=E.media?V(E.media):null;
 const icon=(n,on,txt='')=>`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 ${txt?'7px':'0'};min-width:26px;justify-content:center;border-radius:8px;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'};font-size:12px;font-weight:600">${ic(n,14)}${txt}</span>`;
@@ -61,7 +62,7 @@ if(au!==null&&ok(au))st+=`<span style="display:inline-flex;align-items:center;he
 let al='';if(off)al+=`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 7px;border-radius:8px;background:rgba(217,58,58,.85);color:#fff;font-size:12px;font-weight:700">${ic('wifi_off',13)}${off}</span>`;if(eg==='on')al+=`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 7px;border-radius:8px;background:#c8740c;color:#fff;font-size:12px;font-weight:700">${ic('window',13)}open</span>`;
 const pill=`<span style="display:inline-flex;height:24px;align-items:center;padding:0 9px;border-radius:8px;background:${occ?'rgba(234,197,120,.25)':'rgba(255,255,255,.07)'};color:${occ?'#eac578':'#c4cbd0'};font-size:13px;font-weight:600;white-space:nowrap">${t??'—'}° · ${h??'—'}%</span>`;
 return CSS+`<div class="row" style="flex-wrap:wrap;row-gap:4px;align-items:flex-start"><span style="font-size:15px;font-weight:600;flex:1 1 auto;min-width:0;line-height:1.3">${E.name}</span>${pill}</div>
-<div class="row" style="justify-content:flex-start;align-items:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;margin-top:4px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600">${occ?'In use'+ot:'Empty'+nx}</span></div>
+<div class="row" style="justify-content:flex-start;align-items:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;margin-top:4px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600;display:inline-flex;align-items:center;flex-wrap:wrap">${occ?'In use'+ot:'Empty'+nx}</span></div>
 <div class="grow"></div><div class="pw" style="display:flex;gap:5px;overflow:hidden">${al}${st}</div>`;
 """
 
@@ -71,7 +72,7 @@ def room_card(R, e, area=None):
                {"border": "[[[ return states['%s']&&states['%s'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]" % (e["occ"], e["occ"])},
                {"padding": "10px 14px"}]
     c = tile(area or "auto", ROOM_CARD, E=e, tap={"action": "navigate", "navigation_path": f"/ura-v9/room-{e['slug']}"},
-             hold={"action": "more-info", "entity": e["occ"]}, entity=e["occ"], css=occ_css, timer=60)
+             hold={"action": "more-info", "entity": e["occ"]}, entity=e["occ"], css=occ_css, timer=30)
     # Rooms past the 16 grid cells sit in 0px auto rows; their content overflowed and layout-card's #root (overflow-y auto
     # whenever a layout height is set) showed a scrollbar. Clip the card host on the wall layout.
     c["extra_styles"] = PHONE_TILE_CSS + " @media (min-width: 1201px) { :host { height: 100%; overflow: hidden; } }"
@@ -193,7 +194,7 @@ def rooms_views(R):
 # ------------------------------------------------------------------ room page
 ROOM_HERO = r"""
 const occ=V(E.occ)==='on';const t=N(V(E.t));const h=N(V(E.h));const off=parseInt(V(E.off)||0)||0;
-let since='';if(occ){const lc=S(E.occ).last_changed;since=' since '+T12(lc);}const rr=E.tmo?parseInt(V(E.tmo)):NaN;const cd=occ&&rr>0?' · empty in '+Math.max(1,Math.ceil(rr/60))+' min':'';
+let since='';if(occ){const lc=S(E.occ).last_changed;since=' since '+T12(lc);}const cd='';
 const eg=E.egress?V(E.egress):null;
 const chips=[chip('door',cap(E.type)), E.guest?chip('user','Guest room','gold'):'', (eg==='on'||eg==='off')?chip('window',eg==='on'?'Egress open':'Egress shut',eg==='on'?'warn':'n'):'',
  E.zone?chip('thermo',E.zone+' zone'):'', chip('door','Next to: '+(E.adj.length?E.adj.length+' rooms':'none set')), off?chip('wifi_off',off+' offline','alert'):chip('check','0 offline')].join('');
@@ -208,15 +209,29 @@ return CSS+`<div style="position:absolute;inset:0;background:linear-gradient(180
 """
 
 ROOM_SENSORS = r"""
-const pn=n=>String(n||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();const row=(icon,kind,name,on,t)=>`<div class="row" style="padding:3px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="row" style="gap:8px;justify-content:flex-start;min-width:0"><span style="width:24px;height:24px;border-radius:7px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'}">${ic(icon,14)}</span><span class="sm" style="font-weight:600;white-space:nowrap">${kind}</span><span class="xs dim ell">${name}</span></span><span class="sm ${on?'gold':'dim'}">${t}</span></div>`;
+const occ=V(E.occ)==='on';const oa=S(E.occ)?S(E.occ).attributes:{};
+const ago=d=>{if(!d)return '';const m=Math.round((Date.now()-new Date(d))/60000);return m<1?'now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
+const pn=n=>String(n||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
+const row=(icon,kind,name,on,t)=>`<div class="row" style="padding:4px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="row" style="gap:8px;justify-content:flex-start;min-width:0"><span style="width:24px;height:24px;border-radius:7px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'}">${ic(icon,14)}</span><span class="sm" style="font-weight:600;white-space:nowrap">${kind}</span><span class="xs dim ell">${name}</span></span><span class="xs ${on?'gold':'dim'}" style="white-space:nowrap">${t}</span></div>`;
+const st=s=>{const v=V(s);return ok(v)?(v==='on'?'on':'off · '+ago(S(s).last_changed)):'offline'};
 const L=[];
-E.msens.forEach(s=>{const on=V(s)==='on';L.push(row('pulse','Motion',pn(A(s,'friendly_name')||s),on,ok(V(s))?(on?'on':'off'):'offline'))});
-E.psens.forEach(s=>{const on=V(s)==='on';L.push(row('eye','Presence',pn(A(s,'friendly_name')||s),on,ok(V(s))?(on?'on':'off'):'offline'))});
-if(E.cam){const on=V(E.cam)==='on';L.push(row('eye','Camera','',on,on?'on':'off'))}
-L.push(row('pulse','Bluetooth',E.scanner?'scanner here':'no scanner',false,E.scanner?'—':'—'));
-const n=L.length-1;const on=[...E.msens,...E.psens,E.cam].filter(s=>s&&V(s)==='on').length;
-return CSS+`${hd('eye','Sensors',`${on} of ${n} see someone`,on?'w':'')}<div style="margin-top:8px">${L.join('')}</div>
-<div class="grow"></div><div style="height:${E.hold?54:0}px"></div><div class="xs dim ell">Empties ${E.timeout?Math.round(E.timeout/60)+' min ':''}after last signal</div>`;
+E.msens.forEach(s=>L.push(row('pulse','Motion',pn(A(s,'friendly_name')||s),V(s)==='on',st(s))));
+E.psens.forEach(s=>L.push(row('eye','Radar',pn(A(s,'friendly_name')||s),V(s)==='on',st(s))));
+if(E.cam)L.push(row('eye','Camera','',V(E.cam)==='on',st(E.cam)));
+const bp=[...(oa.ble_persons||[]),...(oa.current_persons||[])].map(p=>cap(String(p).replace(/^person\./,'').split('_')[0]));const bpu=[...new Set(bp)];
+L.push(row('user','Phones',E.scanner?(bpu.length?bpu.join(', '):'scanner here'):'no scanner',bpu.length>0,bpu.length?'here':'—'));
+let hv='';if(E.hocc&&S(E.hocc)){const ha=S(E.hocc).attributes;const on=V(E.hocc)==='on';const src=ha.source;const he=ha.hold_expires_at;
+ const t=ha.exempt_reason||src==='hallway_excluded'?'not counted':on?(ok(he)&&src!=='evidence'?'holds to '+T12(he):'in use'):src==='pending'?'confirming':'empty';
+ hv=row('thermo','Climate','HVAC occupancy',on,t+(on&&ha.rule==='night'?' · night':''));}
+const rem=occ?CD(E.occ,E.tmo):null;const tot=parseFloat(V(E.tov))||E.timeout||300;
+const live=[...E.msens,...E.psens,E.cam].filter(s=>s&&V(s)==='on').length;
+const lk=oa.last_kind_to_fire;
+const big=occ?(rem?`<div style="display:flex;align-items:center;gap:12px">${RING(rem,tot,40)}<div><div class="mid gold">${MM(rem)}</div><div class="xs dim">until URA lets the room go</div></div></div>`
+ :`<div class="mid gold">${live?'Sensing now':'Held'}</div><div class="xs dim">${live?live+' signal'+(live>1?'s':'')+' see someone':'by '+(cap(oa.occupancy_source)||'the last signal')+', no live signal'}</div>`)
+ :`<div class="mid dim">Empty</div><div class="xs dim">since ${T12(S(E.occ)&&S(E.occ).last_changed)}</div>`;
+return CSS+`${hd('eye','Occupancy',occ?'In use'+(oa.became_occupied_time?' since '+T12(oa.became_occupied_time):''):'Nobody here',occ?'w':'')}
+<div style="margin-top:12px">${big}</div><div style="margin-top:10px">${L.join('')}${hv}</div>
+<div class="grow"></div><div style="height:${E.hold?54:0}px"></div><div class="xs dim ell">${lk?'Last signal: '+cap(lk)+' · ':''}lets go ${Math.round(tot/60)} min after the last signal</div>`;
 """
 
 ROOM_MEMORY = r"""
@@ -236,9 +251,9 @@ const rng=(v,a,b,b0,b1,unit,label,set)=>{if(isNaN(v))return `<div><div class="ro
 const tr=Math.round(t);const over=!isNaN(t)&&(tr>hi?`${tr-hi}° over the room’s comfort range`:tr<lo?`${lo-tr}° under the room’s comfort range`:'Within the room’s comfort range');
 const zn=E.zone?E.zone+' zone':'';
 return CSS+`${hd('thermo','Comfort',zn?zn:'No zone thermostat')}<div style="display:flex;align-items:flex-end;gap:16px;margin-top:10px"><div class="${isNaN(t)?'mid orange':'big'}">${isNaN(t)?'Temperature not reporting':Math.round(t)+'<sup>°</sup>'}</div><div class="sm dim" style="padding-bottom:6px">${isNaN(h)?'—':Math.round(h)}% humidity</div></div>
-<div style="display:flex;flex-direction:column;gap:16px;margin-top:16px">${rng(t,60,90,lo,hi,'°','Temperature',`room comfort ${lo}–${hi}°`)}${rng(h,20,80,30,hm,'%','Humidity',`comfort below ${hm}%`)}</div>
-${E.fan_t?`<div class="li" style="margin-top:16px"><span>Fans</span><span class="sm dim">run above ${E.fan_t}°</span></div>`:''}
-<div class="grow"></div><div class="sm ${over&&over.startsWith('Within')?'green':'orange'}" style="margin-bottom:56px">${over||''}</div>`;
+<div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">${rng(t,60,90,lo,hi,'°','Temperature',`${lo}–${hi}°`)}${rng(h,20,80,30,hm,'%','Humidity',`below ${hm}%`)}</div>
+${E.fan_t&&!E.media?`<div class="li" style="margin-top:16px"><span>Fans</span><span class="sm dim">run above ${E.fan_t}°</span></div>`:''}
+<div class="grow"></div><div class="sm ${over&&over.startsWith('Within')?'green':'orange'}" style="margin-bottom:56px">${E.media?'':(over||'')}</div>`;
 """
 
 ROOM_HERE = r"""
@@ -332,8 +347,9 @@ def room_page(R, e, owner):
                     "cards": [small_btn("Thermostat", {"action": "more-info", "entity": e["climate"]}, h="40px", radius="12px", pad="0 16px")],
                     "layout": {"grid-template-columns": "auto", "justify-content": "end", "margin": "0"}} if e["climate"] else None
     comfort = tile("comfort", ROOM_COMFORT, E=e, tap={"action": "more-info", "entity": e["climate"]} if e["climate"] else None, extra={"cm": (comfort_mode, [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"bottom": "18px"}, {"z-index": "2"}])} if comfort_mode else None)
-    v = view(f"room-{e['slug']}", e["name"], ["hero sensors memory comfort", "hero here music comfort"], "320px 1fr 1fr 280px", "1fr 1fr",
-             [hero, sensors, memory, here, music, comfort], owner)
+    areas = ["hero sensors memory comfort", "hero sensors here music"] if e["media"] else ["hero sensors memory comfort", "hero sensors here comfort"]
+    v = view(f"room-{e['slug']}", e["name"], areas, "300px 1fr 1fr 280px", "1fr 1fr",
+             [hero, sensors, memory, here] + ([music] if e["media"] else []) + [comfort], owner)
     v["subview"] = True
     v["back_path"] = "/ura-v9/rooms"
     return v
