@@ -449,6 +449,9 @@ const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawi
 // L1 charger = the Garage A smart outlet (one meter-less device, one charger). Its draw is inferred from the Emporia
 // garage plugs circuit (minus ~200 W base) and lives inside SPAN Subpanel: show it as its own row and take it out of Subpanel.
 if(l1==='drawing'){const lw=parseFloat(L1KW())*1000;C=C.map(x=>x[0]===E.sub?[x[0],'Subpanel (other loads)',Math.max(0,x[2]-lw)]:x);C.push([E.gp,'Garage A L1 charger (inferred)',lw,1]);}
+// Garage B EVSE: SPAN meters it together with Garage B lights and plugs; the Emporia EVSE sensor isolates it.
+const gb=parseFloat(V(E.gbe));if(!isNaN(gb)&&gb>=50){C=C.map(x=>x[0]===E.gbs?[x[0],'Garage B lights + plugs',Math.max(0,x[2]-gb)]:x);C.push([E.gbe,'Garage B EVSE',gb]);}
+C=C.map(x=>x[0]===E.gae?[x[0],'Garage A EVSE',x[2]]:x);
 C.sort((a,b)=>b[2]-a[2]);const top=C.slice(0,16);const mx=Math.max(1,...top.map(x=>x[2]));const shown=top.reduce((a,x)=>a+x[2],0);
 const kw=w=>w>=1000?(w/1000).toFixed(2)+' kW':Math.round(w)+' W';
 const rows=top.map(([e,n,w,est])=>`<div onclick="this.dispatchEvent(new CustomEvent('hass-more-info',{bubbles:true,composed:true,detail:{entityId:'${e}'}}));event.stopPropagation()" style="pointer-events:auto;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.06)">
@@ -456,7 +459,7 @@ const rows=top.map(([e,n,w,est])=>`<div onclick="this.dispatchEvent(new CustomEv
 <div style="grid-column:1/3;height:6px;border-radius:3px;background:#16181a;overflow:hidden"><div style="height:100%;width:${(w/mx*100).toFixed(1)}%;border-radius:3px;background:${est?'repeating-linear-gradient(90deg,#e3b45f 0 6px,rgba(227,180,95,.35) 6px 10px)':w>1500?'#e3b45f':'#5fc4cf'}"></div></div>
 </div>`).join('');
 return CSS+`<div class="row" style="align-items:flex-start"><div><div style="font-size:28px;font-weight:300">Top draws now</div><div class="s" style="font-size:14px">House ${kw(house)} · the ${top.length} biggest circuits make up ${kw(shown)} · tap one for its history</div></div></div>
-<div style="margin-top:12px">${rows||'<div class="sm dim">Nothing drawing power</div>'}</div><div class="xs dim" style="margin-top:10px">SPAN circuit meters, live. Panel totals left out. Garage A L1 charger: ${l1==='drawing'?'drawing '+L1KW()+' kW, inferred from the Emporia garage plugs circuit and taken out of Subpanel':l1==='ready'?'on, not drawing':'off'}.</div>`;
+<div style="margin-top:12px">${rows||'<div class="sm dim">Nothing drawing power</div>'}</div><div class="xs dim" style="margin-top:10px">SPAN circuit meters, live. Panel totals left out. Garage B EVSE is isolated from SPAN’s shared Garage B circuit by its Emporia meter. Garage A L1 charger: ${l1==='drawing'?'drawing '+L1KW()+' kW, inferred from the Emporia garage plugs circuit and taken out of Subpanel':l1==='ready'?'on, not drawing':'off'}.</div>`;
 """
 
 
@@ -476,7 +479,9 @@ def draws_view(R):
             continue
         circ.append([R.ext(e["entity_id"]), n])
     l1s = [R.ext(x, required=False) for x in next((o.get("energy_l1_charger_entities") for o in R.entry_opts.values() if o.get("energy_l1_charger_entities")), [])]
-    t = tile("auto", EN_DRAWS, E=dict(c=circ, l1s=[x for x in l1s if x], sub=R.ext("sensor.span_panel_subpanel_power", required=False), gp=R.ext("sensor.garage_plugs_power_minute_average", required=False), l1=R.ext("sensor.span_panel_current_power"), l2=R.ext("sensor.span_panel_current_power_2")), timer=30,
+    t = tile("auto", EN_DRAWS, E=dict(c=circ, l1s=[x for x in l1s if x], sub=R.ext("sensor.span_panel_subpanel_power", required=False),
+                                              gbe=R.ext("sensor.garage_b_power_minute_average", required=False), gbs=R.ext("sensor.span_panel_garage_b_evse_power", required=False),
+                                              gae=R.ext("sensor.span_panel_garage_a_evse_power", required=False), gp=R.ext("sensor.garage_plugs_power_minute_average", required=False), l1=R.ext("sensor.span_panel_current_power"), l2=R.ext("sensor.span_panel_current_power_2")), timer=30,
              css=[{"height": "auto"}, {"cursor": "default"}])
     t.pop("view_layout", None)
     return {"title": "Top draws", "path": "energy-draws", "subview": True, "back_path": "/ura-v9/energy", "type": "panel",
