@@ -5,7 +5,7 @@ import json
 import re
 
 import js
-from views import tile, view, small_btn, TEAL
+from views import tile, view, small_btn, TEAL, PHONE_TILE_CSS
 
 PRIMARY_TYPES = {"bedroom", "common_area", "generic", "media_room", "utility"}
 ZONE_ORDER = ["Back Hallway", "Master Suite", "Entertainment", "Upstairs", "Outside", None, ""]
@@ -25,7 +25,7 @@ def room_ents(R, r):
         return [R.ext(x, required=False) for x in (cfg.get(key) or []) if R.ext(x, required=False)]
     return dict(
         name=short(r["title"]), type=r["type"] or "", zone=r["zone"] or "",
-        occ=R.room(eid, "occupied", True), t=R.room(eid, "temperature"), h=R.room(eid, "humidity"),
+        occ=R.room(eid, "occupied", True), tmo=R.room(eid, "timeout_remaining"), t=R.room(eid, "temperature"), h=R.room(eid, "humidity"),
         off=R.room(eid, "unavailable_entities"), auto=R.room(eid, "automation"), egress=R.room(eid, "egress_window_open"),
         nxt=R.room(eid, "next_occupancy_time"), occ7=R.room(eid, "occupancy_percentage_7d"), today=R.room(eid, "time_occupied_today"),
         comfort=R.room(eid, "comfort_score"), trig=R.room(eid, "last_automation_trigger"),
@@ -48,6 +48,8 @@ ROOM_CARD = r"""
 const occ=V(E.occ)==='on';const t=N(V(E.t));const h=N(V(E.h));const off=parseInt(V(E.off)||0)||0;
 const au=E.auto?V(E.auto):null;const eg=E.egress?V(E.egress):null;
 let nx='';if(!occ&&ok(V(E.nxt))){const d=new Date(V(E.nxt));if(d>new Date())nx=' · back ~'+T12(d).replace(':00','');}
+const dur=ms=>{const m=Math.max(1,Math.round(ms/60000));return m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+(m%60)+'m':'')};
+let ot='';if(occ){const r=E.tmo?parseInt(V(E.tmo)):NaN;if(r>0)ot=' · empty in '+Math.max(1,Math.ceil(r/60))+' min';else{const lc=S(E.occ)&&S(E.occ).last_changed;if(lc)ot=' · '+dur(Date.now()-new Date(lc));}}
 const lo=E.lights.filter(l=>V(l)==='on').length;const co=E.covers.filter(c=>V(c)==='open').length;const fo=E.fans.filter(f=>V(f)==='on').length;
 const ms=E.media?V(E.media):null;
 const icon=(n,on,txt='')=>`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 ${txt?'7px':'0'};min-width:26px;justify-content:center;border-radius:8px;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'};font-size:12px;font-weight:600">${ic(n,14)}${txt}</span>`;
@@ -58,7 +60,7 @@ if(au!==null&&ok(au))st+=`<span style="display:inline-flex;align-items:center;he
 let al='';if(off)al+=chip('wifi_off',String(off),'alert');if(eg==='on'||eg==='off')al+=chip('window',eg==='on'?'window open':'window shut',eg==='on'?'warn':'n');
 const pill=`<span style="display:inline-flex;height:24px;align-items:center;padding:0 9px;border-radius:8px;background:${occ?'rgba(234,197,120,.25)':'rgba(255,255,255,.07)'};color:${occ?'#eac578':'#c4cbd0'};font-size:13px;font-weight:600;white-space:nowrap">${t??'—'}° · ${h??'—'}%</span>`;
 return CSS+`<div class="row" style="flex-wrap:wrap;row-gap:4px;align-items:flex-start"><span style="font-size:15px;font-weight:600;flex:1 1 auto;min-width:0;line-height:1.3">${E.name}</span>${pill}</div>
-<div class="row" style="justify-content:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600">${occ?'In use':'Empty'+nx}</span></div>
+<div class="row" style="justify-content:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600">${occ?'In use'+ot:'Empty'+nx}</span></div>
 <div style="display:flex;gap:4px;overflow:hidden;min-height:22px;margin-top:7px">${al}</div>
 <div class="grow"></div><div class="pw" style="display:flex;gap:5px">${st}</div>`;
 """
@@ -69,7 +71,10 @@ def room_card(R, e, area=None):
                {"border": "[[[ return states['%s']&&states['%s'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]" % (e["occ"], e["occ"])},
                {"padding": "10px 14px"}]
     c = tile(area or "auto", ROOM_CARD, E=e, tap={"action": "navigate", "navigation_path": f"/ura-v9/room-{e['slug']}"},
-             hold={"action": "more-info", "entity": e["occ"]}, entity=e["occ"], css=occ_css)
+             hold={"action": "more-info", "entity": e["occ"]}, entity=e["occ"], css=occ_css, timer=60)
+    # Rooms past the 16 grid cells sit in 0px auto rows; their content overflowed and layout-card's #root (overflow-y auto
+    # whenever a layout height is set) showed a scrollbar. Clip the card host on the wall layout.
+    c["extra_styles"] = PHONE_TILE_CSS + " @media (min-width: 1201px) { :host { height: 100%; overflow: hidden; } }"
     if area is None:
         c.pop("view_layout")
     return c
@@ -119,7 +124,7 @@ def rooms_views(R):
                 "cards": [pill(t, p, on) for t, p, on in pills] + [attn_btn], "v9_keep_cols": True}
     grid = {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
             "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-template-rows": "repeat(4, minmax(0, 1fr))", "grid-auto-rows": "0", "grid-gap": "8px",
-                       "height": "100%", "margin": "0", "overflow": "hidden"},
+                       "height": "100%", "margin": "0", "padding": "0"},
             "cards": cards, "view_layout": {"grid-area": "grid"}}
     legend = tile("x", r"""return CSS+`<div class="xs dim" style="padding-top:6px">● in use · ○ empty (URA’s call) · lights on/total · fan · blinds open · music (red = speaker offline) · Paused = URA off</div>`;""",
                   css=[{"background": "none"}, {"border": "none"}, {"padding": "0 4px"}, {"cursor": "default"}, {"height": "auto"}, {"min-height": "0"}])
@@ -185,7 +190,7 @@ def rooms_views(R):
 # ------------------------------------------------------------------ room page
 ROOM_HERO = r"""
 const occ=V(E.occ)==='on';const t=N(V(E.t));const h=N(V(E.h));const off=parseInt(V(E.off)||0)||0;
-let since='';if(occ){const lc=S(E.occ).last_changed;since=' since '+T12(lc);}
+let since='';if(occ){const lc=S(E.occ).last_changed;since=' since '+T12(lc);}const rr=E.tmo?parseInt(V(E.tmo)):NaN;const cd=occ&&rr>0?' · empty in '+Math.max(1,Math.ceil(rr/60))+' min':'';
 const eg=E.egress?V(E.egress):null;
 const chips=[chip('door',cap(E.type)), E.guest?chip('user','Guest room','gold'):'', (eg==='on'||eg==='off')?chip('window',eg==='on'?'Egress open':'Egress shut',eg==='on'?'warn':'n'):'',
  E.zone?chip('thermo',E.zone+' zone'):'', chip('door','Next to: '+(E.adj.length?E.adj.length+' rooms':'none set')), off?chip('wifi_off',off+' offline','alert'):chip('check','0 offline')].join('');
@@ -194,7 +199,7 @@ const why=occ?(act.length?`${act.join(', ')} ${act.length>1?'agree':'sees'} some
 return CSS+`<div style="position:absolute;inset:0;background:linear-gradient(180deg,#22262c 0%,#16191c 100%)"></div>
 <div style="position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:24px;box-sizing:border-box">
 <div class="sm dim">← Rooms</div><div style="font-size:30px;font-weight:300;margin-top:8px">${E.name}</div>
-<div class="sm ${occ?'gold':'dim'}" style="margin-top:4px">${occ?'In use'+since:'Empty'} · ${t??'—'}° · ${h??'—'}%</div>
+<div class="sm ${occ?'gold':'dim'}" style="margin-top:4px">${occ?'In use'+since+cd:'Empty'} · ${t??'—'}° · ${h??'—'}%</div>
 <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:10px">${chips}</div><div class="grow"></div>
 <div class="why" style="font-size:15px;margin-bottom:84px">${why}</div></div>`;
 """
