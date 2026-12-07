@@ -213,7 +213,7 @@ ${cell(`<span class="xs dim">Rules</span>`,`<span class="sm">EV waits until batt
 
 EN_RATES = r"""
 const sch=A(E.tou,'schedule_today');const W=360;let bar='<div class="sm dim">Schedule appears after the next URA release.</div>';
-if(Array.isArray(sch)&&sch.length){const now=new Date();const nh=now.getHours()+now.getMinutes()/60;const hh=(x)=>{const p=String(x).split(':');return parseFloat(p[0])+(parseFloat(p[1])||0)/60};
+if(Array.isArray(sch)&&sch.length){const now=HD(new Date());const nh=now.getHours()+now.getMinutes()/60;const hh=(x)=>{const p=String(x).split(':');return parseFloat(p[0])+(parseFloat(p[1])||0)/60};
  bar=`<svg width="100%" height="54" viewBox="0 0 ${W} 54">`+sch.map(p=>{const a=hh(p.start),b=hh(p.end)||24;return `<rect x="${(W*a/24+1).toFixed(1)}" y="10" width="${(W*(b-a)/24-2).toFixed(1)}" height="8" rx="4" fill="${p.period==='off_peak'?'#3a6b52':'#b9853f'}"/>`}).join('')+`<rect x="${(W*nh/24-2).toFixed(1)}" y="2" width="4" height="24" rx="2" fill="#eceff1"/>`+[0,6,12,18,24].map(i=>`<text x="${Math.min(Math.max(W*i/24,8),W-8)}" y="48" fill="#8a9299" font-size="11" text-anchor="middle" font-family="Open Sans">${String(i).padStart(2,'0')}</text>`).join('')+`</svg>`;}
 return CSS+`${hd('bolt','Rates today',cap(A(E.tou,'season')||'')+' TOU')}<div style="margin-top:14px">${bar}</div>
 <div class="sm dim" style="margin-top:8px">Now ${(parseFloat(A(E.tou,'import_rate'))*100).toFixed(1)}¢ · with delivery ${(parseFloat(A(E.tou,'effective_import_rate'))*100).toFixed(1)}¢</div><div class="xs dim">${parseInt(V(E.mo))>0?`Meter feed down ${V(E.mo)} days: billing from URA counters`:''}</div>`;
@@ -261,7 +261,7 @@ EN_CHART = r"""
 // Recorder statistics for today (5-minute means), fetched once per page every 5 min and shared by both charts.
 const ST=window.__v9st=window.__v9st||{els:new Set(),data:{},at:0,busy:false,day:''};
 try{if(this&&this.setConfig)ST.els.add(this)}catch(e){}
-const d0=new Date();d0.setHours(0,0,0,0);const dk=d0.toDateString();
+const _n=new Date(),_w=HD(_n),_off=_w.getTime()-_n.getTime();const _w0=new Date(_w);_w0.setHours(0,0,0,0);const d0=new Date(_w0.getTime()-_off);const dk=_w0.toDateString();
 if(hass&&hass.connection&&!ST.busy&&(ST.day!==dk||Date.now()-ST.at>300000)){ST.busy=true;
  hass.connection.sendMessagePromise({type:'recorder/statistics_during_period',start_time:d0.toISOString(),period:'5minute',statistic_ids:E.all,types:['mean']})
  .then(r=>{ST.data=r||{};ST.at=Date.now();ST.day=dk;ST.busy=false;ST.els.forEach(el=>{if(el.isConnected){try{el.setConfig(el._config)}catch(e){}}else ST.els.delete(el)})})
@@ -662,7 +662,7 @@ else if(k==='cover'){const op=s!=='closed';let inner='';if(!op){for(let i=0;i<8;
  svg=`<div style="width:44px;height:58px;border-radius:6px;background:#16181a;margin:0 auto;position:relative;overflow:hidden">${inner}</div>`;col=s==='open'?O:D;lab=s==='closed'?'Shut':lab;}
 else if(k==='lock'){const c=s==='locked'?G:(s==='unlocked'?O:D);const sh=s==='locked'?'M17 26V17a10 10 0 0 1 20 0v9':'M17 26V17a10 10 0 0 1 19-4';
  svg=`<svg width="54" height="54" viewBox="0 0 54 54" style="display:block;margin:0 auto"><path d="${sh}" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><rect x="10" y="25" width="34" height="24" rx="6" fill="#2b2f33" stroke="${c}" stroke-width="2"/><circle cx="27" cy="37" r="3.5" fill="${c}"/></svg>`;
- col=c;const lc=entity&&entity.last_changed?new Date(entity.last_changed):null;const tm=lc?`${lc.getHours()%12||12}:${String(lc.getMinutes()).padStart(2,'0')}`:'';
+ col=c;const lc=entity&&entity.last_changed?HD(new Date(entity.last_changed)):null;const tm=lc?`${lc.getHours()%12||12}:${String(lc.getMinutes()).padStart(2,'0')}`:'';
  lab=s==='unavailable'?'Offline':(s==='unknown'?'No report':(s==='locked'&&tm?`Locked<br>${tm}`:cap(s)));}
 else if(k==='pendant'){const n=Object.keys(states).filter(e=>e.startsWith('light.')&&states[e].state==='on').length;const on=n>0;
  svg=`<svg width="160" height="100" viewBox="0 0 160 100" style="display:block;margin:0 auto">${on?`<defs><linearGradient id="pcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d6" stop-opacity=".55"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></linearGradient></defs><path d="M52 47 L10 100 L150 100 L108 47 Z" fill="url(#pcg)"/>`:''}<line x1="80" y1="0" x2="80" y2="24" stroke="#555b61" stroke-width="1.5"/><path d="M74 24 h12 l22 22 h-56 z" fill="${on?'#c9ccce':'#5b6166'}"/><ellipse cx="80" cy="47" rx="26" ry="4" fill="${on?'#fff6df':'#3a3f44'}"/></svg>`;

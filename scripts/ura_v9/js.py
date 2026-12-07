@@ -68,7 +68,9 @@ const S=(e)=>e?states[e]:undefined;const V=(e)=>{const s=S(e);return s?s.state:n
 const ok=(x)=>x!==null&&x!==undefined&&x!=='unknown'&&x!=='unavailable'&&x!=='None';
 const N=(x,d=0)=>{const n=parseFloat(x);return isNaN(n)?null:n.toFixed(d)};
 const TD=(d)=>(typeof d==='string'&&/T\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(d))?new Date(d+'Z'):new Date(d);
-const T12=(d)=>{if(!d)return '';const t=TD(d);if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};
+const TZ=(hass&&hass.config&&hass.config.time_zone)||undefined;
+const HD=(d)=>{const t=d instanceof Date?d:TD(d);if(isNaN(t))return t;const k='__v9F_'+TZ;const F=window[k]||(window[k]=new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}));const p={};F.formatToParts(t).forEach(x=>p[x.type]=x.value);return new Date(+p.year,p.month-1,+p.day,(+p.hour)%24,+p.minute,+p.second)};
+const T12=(d)=>{if(!d)return '';const t=HD(TD(d));if(isNaN(t))return '';let h=t.getHours(),m=t.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`};
 const hd=(i,t,s,c='')=>`<div class="hd"><div class="chip ${c}">${ic(i)}</div><div style="min-width:0"><div class="t">${t}</div><div class="s" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${s}</div></div></div>`;
 const CH={alert:['#d93a3a','#fff'],warn:['#c8740c','#fff'],n:['rgba(255,255,255,.08)','#cfd5da'],teal:['#1f3033','#5fc4cf'],gold:['rgba(234,197,120,.18)','#eac578']};
 const chip=(i,t='',k='n')=>`<span class="pchip" style="background:${CH[k][0]};color:${CH[k][1]}">${ic(i,13)}${t}</span>`;
@@ -80,7 +82,7 @@ const MM=(r)=>r<60?'<1m':Math.ceil(r/60)+'m';
 
 # ----------------------------------------------------------------- HOME
 HOME_HERO = r"""
-const now=new Date();let h=now.getHours()%12||12;const mm=String(now.getMinutes()).padStart(2,'0');
+const now=HD(new Date());let h=now.getHours()%12||12;const mm=String(now.getMinutes()).padStart(2,'0');
 const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],mons=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const t=N(A(E.wx,'temperature'));const cond=V(E.wx);const set=T12(A(E.sun,'next_setting'));
 const el=parseFloat(A(E.sun,'elevation'));const rising=A(E.sun,'rising');
@@ -91,9 +93,27 @@ const hs=V(E.hs)||'';const since=T12(A(E.hs,'state_since'));const res=A(E.hs,'re
 const inuse=A(E.rooms,'rooms')||[];const g=parseInt(V(E.guests)||0);
 const PH={home_day:'Home for the day.',home_evening:'Home for the evening.',home_night:'Home for the night.',sleep:'The house is asleep.',waking:'The house is waking up.',away:'Nobody is home.',arriving:'Someone is arriving.',guest:'Guest mode.',vacation:'Vacation mode.'};
 let s1=PH[hs]||cap(hs)+'.';
-let s2=inuse.length?(inuse.length===1?`${inuse[0]} is the only room in use.`:`${inuse.length} rooms in use: ${inuse.slice(0,3).join(', ')}${inuse.length>3?'…':''}.`):'No rooms in use.';
+let s2=inuse.length?(inuse.length===1?`${inuse[0]} is the only room in use.`:(inuse.length===2?`${inuse[0]} and ${inuse[1]} are in use.`:`${inuse.length} rooms in use.`)):'No rooms in use.';
 let who=(res===0||res==='0')?' The family is out.':(res?` ${res} resident${res==1?'':'s'} home.`:'');
-const why=EW(A(E.bs,'reason')||'');
+// Synthesis policy: energy, presence, security and health each say something ONLY when it matters.
+// Priority 3 = act now (red), 2 = worth knowing now (orange); priority 1 context is elided. Max 3 lines, highest first.
+const IT=[];const quiet=['sleep','away','vacation'].includes(hs)||el<-6;const mins=e=>S(e)?(Date.now()-new Date(S(e).last_changed))/60000:0;
+E.garages.forEach(([g,n])=>{if(V(g)==='open'){const m=mins(g);const p=quiet?3:(m>20?2:0);if(p)IT.push([p,`${n} is open${m>2?' · '+Math.round(m)+' min':''}.`]);}});
+[[E.lk1,'Front door'],[E.lk2,'Garage hallway door']].forEach(([l,n])=>{if(V(l)==='unlocked'&&quiet)IT.push([3,`${n} is unlocked.`]);});
+const oe=parseInt(V(E.opn))||0;if(oe)IT.push([quiet?3:2,`${oe} door${oe>1?'s or windows':' or window'} open${(A(E.opn,'entries')||[]).length?': '+(A(E.opn,'entries')||[]).slice(0,2).map(x=>x.name||x).join(', '):''}.`]);
+const arm=V(E.arm);if(A(E.arm,'active_alert')||['triggered','alarm','pending'].includes(arm))IT.push([3,`Security alert: ${cap(arm)}.`]);
+const nm=V(E.nm);const hz=A(E.nm,'active_alert_hazard_type');const sev=A(E.nm,'active_alert_severity');
+if(nm&&['alerting','active','repeating'].includes(nm))IT.push([3,`${cap(hz||'alert')} alert${sev?' ('+String(sev).toLowerCase()+')':''}.`]);
+else if(nm==='cooldown'&&hz)IT.push([2,`${cap(hz)} alert sent a few minutes ago.`]);
+if(g>0)IT.push([2,`${g} guest${g>1?'s':''} on the property.`]);
+if(hs==='arriving')IT.push([2,'Someone is arriving.']);
+const soc=parseFloat(V(E.soc));
+if(E.grid&&V(E.grid)==='off')IT.push([3,`Off grid: running on the battery${isNaN(soc)?'':' at '+Math.round(soc)+'%'}.`]);
+const gs=V(E.gen);if(gs&&!['off','standby','ready','unknown','unavailable'].includes(gs))IT.push([3,`Generator ${gs}.`]);
+const inc=V(E.inc);if(inc&&!['none','unknown','unavailable'].includes(inc))IT.push([2,`Storm watch: holding the battery${isNaN(soc)?'':' at '+Math.round(soc)+'%'}.`]);
+if(V(E.tou)==='peak'&&!isNaN(soc)&&soc<25)IT.push([2,`Peak rates and the battery is down to ${Math.round(soc)}%.`]);
+IT.sort((a,b)=>b[0]-a[0]);
+const lines=IT.slice(0,3).map(([p,t])=>`<div style="display:flex;gap:10px;align-items:baseline;margin-top:6px"><span style="width:10px;height:10px;border-radius:50%;flex-shrink:0;background:${p>=3?'#e5645a':'#f0a35a'};transform:translateY(-2px)"></span><span style="font-size:20px;line-height:1.3;color:${p>=3?'#ff8a80':'#f5c08a'}">${t}</span></div>`).join('');
 return CSS+`<div style="position:absolute;left:0;top:0;right:0;height:62%;background:url('${img}') center/cover no-repeat"></div>
 <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,20,21,.35) 0%,rgba(18,20,21,0) 25%,rgba(18,20,21,0) 40%,rgba(29,31,33,1) 62%,rgba(29,31,33,1) 100%)"></div>
 <div style="position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:26px;box-sizing:border-box">
@@ -101,8 +121,8 @@ return CSS+`<div style="position:absolute;left:0;top:0;right:0;height:62%;backgr
  <div class="s" style="font-size:14px;margin-top:6px;color:#dfe3e6">${days[now.getDay()]} ${now.getDate()} ${mons[now.getMonth()]}${t?` · ${t}° ${cond?cond.replace('partlycloudy','partly cloudy').replace('clear-night','clear'):''}`:''}${set?` · sunset ${set}`:''}</div>
  <div class="pt" style="height:170px"></div><div class="grow"></div>
  <div class="cap" style="color:#eac578">${cap(hs)}${since?` · since ${since}`:''}</div>
- <div style="font-size:22px;font-weight:300;line-height:1.35;margin-top:10px">${s1}${who} ${s2}</div>
- <div class="why" style="margin-top:10px">${why}</div>
+ <div class="ph" style="font-size:28px;font-weight:300;line-height:1.3;margin-top:10px">${s1}${who} ${s2}</div>
+ <div style="margin-top:8px">${lines||`<div style="font-size:18px;color:#7cc68d;margin-top:4px">Nothing needs you.</div>`}</div>
  <div style="height:126px"></div>
 </div>`;
 """
@@ -123,9 +143,9 @@ HOME_NEXT = r"""
 const nb=A(E.bs,'next_decision_boundary')||{};const cw=A(E.bs,'charge_window_opens_at');
 const chips=[];
 if(cw){const d=new Date(cw);if(d>new Date())chips.push(['clock','#5fc4cf',T12(cw),'Battery charges']);}
-const sch=E.tou?A(E.tou,'schedule_today'):null;const now=new Date();const hm=now.getHours()*60+now.getMinutes();
+const sch=E.tou?A(E.tou,'schedule_today'):null;const now=HD(new Date());const hm=now.getHours()*60+now.getMinutes();
 const nx=sch?sch.find(r=>{const [h,m]=r.start.split(':').map(Number);return h*60+m>hm;}):null;
-if(nx){const [h,m]=nx.start.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);chips.push(['bolt','#5fc4cf',T12(d),cap(nx.period)+' starts']);}
+if(nx){const [h,m]=nx.start.split(':').map(Number);const hh=h%12||12;chips.push(['bolt','#5fc4cf',m?`${hh}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`:`${hh} ${h>=12?'PM':'AM'}`,cap(nx.period)+' starts']);}
 else if(nb.event&&nb.at){chips.push(['bolt','#5fc4cf',T12(nb.at),cap(nb.event)]);}
 const zs=[E.z1,E.z2,E.z3].map(z=>A(z,'decision_summary')).filter(Boolean);
 if(zs.length)chips.push(['thermo','#5fc4cf','Now',zs[0]]);
@@ -138,7 +158,7 @@ HOME_ENERGY = r"""
 const per=V(E.tou)||'';const rate=parseFloat(A(E.tou,'import_rate'));const nxt=A(E.tou,'next_period');const hrs=A(E.tou,'hours_until_transition');
 const sch=A(E.tou,'schedule_today');
 let bar='';const W=196;
-if(Array.isArray(sch)&&sch.length){const now=new Date();const nh=now.getHours()+now.getMinutes()/60;
+if(Array.isArray(sch)&&sch.length){const now=HD(new Date());const nh=now.getHours()+now.getMinutes()/60;
  bar=`<svg width="100%" viewBox="0 0 ${W} 54" style="display:block;max-height:80px">`+sch.map(p=>{const a=parseFloat(String(p.start).split(':')[0])+parseFloat(String(p.start).split(':')[1]||0)/60,b=parseFloat(String(p.end).split(':')[0]||24)+parseFloat(String(p.end).split(':')[1]||0)/60||24;return `<rect x="${(W*a/24+1).toFixed(1)}" y="10" width="${(W*((b||24)-a)/24-2).toFixed(1)}" height="8" rx="4" fill="${p.period==='off_peak'?'#3a6b52':'#b9853f'}"/>`}).join('')+`<rect x="${(W*nh/24-2).toFixed(1)}" y="2" width="4" height="24" rx="2" fill="#eceff1"/>`+[0,6,12,18,24].map(i=>`<text x="${Math.min(Math.max(W*i/24,8),W-8)}" y="48" fill="#8a9299" font-size="11" text-anchor="middle" font-family="Open Sans">${String(i).padStart(2,'0')}</text>`).join('')+`</svg>`;}
 const cost=N(V(E.cost),2),sv=N(V(E.saved),2),soc=N(A(E.bs,'soc'));
 return CSS+`${hd('bolt','Energy',`${cap(per)}`)}
@@ -193,11 +213,11 @@ const WX=window.__v9wx=window.__v9wx||{};const key=E.wx;
 WX.els=WX.els||new Set();try{if(this&&this.setConfig)WX.els.add(this)}catch(e){}
 if(hass&&hass.connection&&!WX[key]){WX[key]={};['hourly','daily'].forEach(ty=>hass.connection.subscribeMessage(m=>{WX[key][ty]=m.forecast||[];WX.els.forEach(el=>{if(el.isConnected){try{el.setConfig(el._config)}catch(e){}}else WX.els.delete(el)})},{type:'weather/subscribe_forecast',forecast_type:ty,entity_id:key}).catch(()=>{}));}
 const H=((WX[key]||{}).hourly||[]).filter(x=>new Date(x.datetime)>Date.now()-3600e3).slice(0,5);
-const today=new Date().toDateString();const D=((WX[key]||{}).daily||[]).filter(x=>new Date(x.datetime).toDateString()!==today).slice(0,2);
-const hl=d=>{const h=new Date(d).getHours();return (h%12||12)+(h<12?'a':'p')};const dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const today=HD(new Date()).toDateString();const D=((WX[key]||{}).daily||[]).filter(x=>HD(new Date(x.datetime)).toDateString()!==today).slice(0,2);
+const hl=d=>{const h=HD(new Date(d)).getHours();return (h%12||12)+(h<12?'a':'p')};const dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const cond=c=>cap(String(c||'').replace('partlycloudy','partly cloudy').replace('clear-night','clear').replace('lightning-rainy','storms').replace(/-/g,' '));
 const hrs=H.length?`<div style="display:grid;grid-template-columns:repeat(${H.length},1fr);gap:2px;margin-top:8px;text-align:center">${H.map(x=>`<div><div class="xs dim">${hl(x.datetime)}</div><div class="sm" style="font-weight:600">${Math.round(x.temperature)}°</div>${(x.precipitation_probability||0)>=20?`<div class="xs teal">${Math.round(x.precipitation_probability)}%</div>`:''}</div>`).join('')}</div>`:'';
-const days=D.map(x=>{const r=(x.precipitation_probability||0)>=30;return `<div class="row" style="padding:2px 0;border-top:1px solid rgba(255,255,255,.06);flex-wrap:nowrap"><span class="sm" style="width:36px;flex-shrink:0">${dn[new Date(x.datetime).getDay()]}</span><span class="sm ell ${r?'teal':'dim'}" style="flex:1;min-width:0">${r?`<span style="display:inline-flex;align-items:center;gap:3px">${ic('cloud',14)}${Math.round(x.precipitation_probability)}%</span>`:cond(x.condition)}</span><span class="sm" style="flex-shrink:0;white-space:nowrap"><b>${Math.round(x.temperature)}°</b> <span class="dim">${x.templow!=null?Math.round(x.templow)+'°':''}</span></span></div>`}).join('');
+const days=D.map(x=>{const r=(x.precipitation_probability||0)>=30;return `<div class="row" style="padding:2px 0;border-top:1px solid rgba(255,255,255,.06);flex-wrap:nowrap"><span class="sm" style="width:36px;flex-shrink:0">${dn[HD(new Date(x.datetime)).getDay()]}</span><span class="sm ell ${r?'teal':'dim'}" style="flex:1;min-width:0">${r?`<span style="display:inline-flex;align-items:center;gap:3px">${ic('cloud',14)}${Math.round(x.precipitation_probability)}%</span>`:cond(x.condition)}</span><span class="sm" style="flex-shrink:0;white-space:nowrap"><b>${Math.round(x.temperature)}°</b> <span class="dim">${x.templow!=null?Math.round(x.templow)+'°':''}</span></span></div>`}).join('');
 return CSS+`${hd('cloud','Weather',`Feels ${f??'—'}° · ${hum??'—'}%`)}
 <div class="row" style="margin-top:4px;align-items:flex-end"><div class="big" style="font-size:36px">${t??'—'}<sup>°</sup></div><div class="xs dim" style="text-align:right;line-height:1.5">Inside ${ins??'—'}°<br>Wind ${ws??'—'} mph</div></div>
 ${hrs}<div style="margin-top:4px">${days}</div>

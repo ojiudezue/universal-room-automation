@@ -272,6 +272,7 @@ def home(R):
         cx_soc=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_charge_level"),
         cx_fuel=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_fuel_remaining_percentage"),
         inc=R.ura_entity("sensor.ura_energy_coordinator_inclement_state"),
+        soc=R.ext("sensor.envoy_482543015950_battery"), grid=R.ext("binary_sensor.enpower_482348004678_grid_status"),
         persons=[R.ext(p) for p in ("person.oji_udezue", "person.ezinne", "person.jaya", "person.ziri")],
     )
     E["offline"] = R.ura_entity("sensor.ura_coordinator_manager_devices_offline", required=False)
