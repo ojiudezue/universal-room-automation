@@ -249,7 +249,7 @@ ${row('sun','Envoy + microinverters',V(E.envoy)==='on'?`Online · ${N(V(E.pv),1)
 ${row('pulse','Emporia mains (cross-check)',`${N(V(E.emp),1)??'—'} kWh from grid today`,'green')}
 ${row('bolt','Generac',`${gs||'—'}${gt&&gs!=='Ready to run'?' · '+gt.split('.')[0]:''}`,gs&&gs.toLowerCase().includes('ready')?'green':'orange')}
 ${row('power','AV closet UPS',`${ups1||'—'} · ${N(V(E.ups1c))??'—'}%`,ups1==='Online'?'green':'orange')}
-${(()=>{const okk=ok(ups2);const rt=parseFloat(V(E.ups2r));return row('power','Network cabinet UPS',okk?`${ups2} · ${N(V(E.ups2b))??'—'}% · ${N(V(E.ups2l))??'—'}% load${isNaN(rt)?'':' · '+Math.round(rt/60)+' min'}`:'Not reporting',ups2==='Online'?'green':'orange')})()}`;
+${(()=>{const okk=ok(ups2);const rt=parseFloat(V(E.ups2r));return row('power','Study A closet UPS',okk?`${ups2} · ${N(V(E.ups2b))??'—'}% · ${N(V(E.ups2l))??'—'}% load${isNaN(rt)?'':' · '+Math.round(rt/60)+' min'}`:'Not reporting',ups2==='Online'?'green':'orange')})()}`;
 """
 
 EN_SAVED = r"""
