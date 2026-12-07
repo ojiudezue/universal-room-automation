@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from views import tile, view, small_btn
+from views import tile, view, small_btn, back_btn
 
 ZONE_SUFFIX = dict(occ="occupied", anyone="anyone", active="active_rooms", t="avg_temp", h="avg_humidity", dt="temp_delta",
                    safety="safety_alert", pw="total_power", kwh="energy_today", cost="energy_cost_today", cph="cost_per_hour",
@@ -80,7 +80,7 @@ const chips=[ok(mode)?chip('home',cap(mode)+(held?' · set by hand':''),held?'go
 const why=E.hst&&ok(A(E.hst,'decision_summary'))?A(E.hst,'decision_summary'):'';
 return CSS+`<div style="position:absolute;inset:0;background:linear-gradient(180deg,#22262c 0%,#16191c 100%)"></div>
 <div style="position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:24px;box-sizing:border-box">
-<div class="sm dim">← Rooms</div><div style="font-size:30px;font-weight:300;margin-top:8px">${E.name}</div>
+<div style="height:52px"></div><div style="font-size:30px;font-weight:300;margin-top:12px">${E.name}</div>
 <div class="sm ${n?'gold':'dim'}" style="margin-top:4px">${n?`${n} of ${R.length} rooms in use`:`Nobody here · ${R.length} rooms`}</div>
 <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:10px">${chips}</div>
 <div class="sm" style="margin-top:14px">${who.length?`<b>${who.join(', ')}</b> <span class="dim">here now</span>`:'<span class="dim">Nobody identified here</span>'}</div>
@@ -161,8 +161,10 @@ def zone_page(R, E, owner):
                                                          "target": {"entity_id": E["mode"]}, "data": {"option": o}},
                                         pressed_js=f"states['{E['mode']}']&&states['{E['mode']}'].state==='{o}'", h="44px", radius="12px",
                                         pad="0 4px", w="100%", wrap=True) for o in opts]}
-    hero = tile("hero", ZONE_THINGS + ZONE_HERO_BODY, E=E, tap=back, css=[{"padding": "0"}],
-                extra={"mc": (mode_ctl, [{"position": "absolute"}, {"left": "24px"}, {"right": "24px"}, {"bottom": "24px"}, {"z-index": "2"}])} if mode_ctl else None)
+    hx = {"bk": (back_btn("Rooms", "/ura-v9/rooms"), [{"position": "absolute"}, {"left": "18px"}, {"top": "18px"}, {"z-index": "3"}])}
+    if mode_ctl:
+        hx["mc"] = (mode_ctl, [{"position": "absolute"}, {"left": "24px"}, {"right": "24px"}, {"bottom": "24px"}, {"z-index": "2"}])
+    hero = tile("hero", ZONE_THINGS + ZONE_HERO_BODY, E=E, css=[{"padding": "0"}], extra=hx)
     rooms = tile("rooms", ZONE_ROOMS, E=E, timer=60)
     clim = tile("climate", ZONE_CLIMATE, E=E, tap={"action": "more-info", "entity": E["stat"]} if E["stat"] else None)
     en = tile("energy", ZONE_ENERGY, E=E, tap={"action": "more-info", "entity": E["pw"]} if E["pw"] else None)

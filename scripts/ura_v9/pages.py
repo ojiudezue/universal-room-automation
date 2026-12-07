@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from views import tile, view, small_btn, TEMPLATES, vscale
+from views import tile, view, small_btn, TEMPLATES, vscale, back_bar
 import js
 
 
@@ -162,9 +162,25 @@ const chipT=(t,w)=>`<span class="pchip" style="background:${w?'rgba(200,116,12,.
 const $=e=>{const x=parseFloat(V(e));return isNaN(x)?'—':'$'+x.toFixed(2)};
 const li=(a,b,c='')=>`<div class="row" style="padding:5px 0;border-top:1px solid rgba(255,255,255,.06)"><span class="sm dim">${a}</span><span class="${c}" style="font-size:19px;font-weight:600">${b}</span></div>`;
 const col=(t,body)=>`<div style="min-width:0"><div class="xs dim" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600;margin-bottom:4px">${t}</div>${body}</div>`;
+const H=(parseFloat(V(E.l1))||0)+(parseFloat(V(E.l2))||0);const net=parseFloat(V(E.net));const pv=parseFloat(V(E.pv));const bp=parseFloat(A(E.bs,'battery_power'));const soc=parseFloat(V(E.soc));
+const kw=x=>isNaN(x)?'—':Math.abs(x).toFixed(1);
+const src=[!isNaN(pv)&&pv>0.05?`solar ${kw(pv)}`:'',!isNaN(bp)&&bp>0.1?`battery ${kw(bp)}`:'',!isNaN(net)&&net>0.05?`grid ${kw(net)}`:''].filter(Boolean);
+// One glanceable line: what the battery is doing and until when (structured attributes, not the engineering reason string)
+const b=S(E.bs)?S(E.bs).attributes:{};const nt=b.next_high_rate_transition,np=b.next_high_rate_transition_period;const cw=b.charge_window_opens_at;const fut=t=>t&&TD(t)>Date.now();
+let syn='';const sc=isNaN(soc)?'':Math.round(soc)+'%';
+if(inc&&inc!=='none')syn=`Storm watch: holding the battery at ${sc}.`;
+else if(!grid)syn=`Off grid: the battery (${sc}) is running the house.`;
+else if(b.attain_state==='holding'||/HOLD|hold/.test(b.reason||''))syn=`Holding the battery at ${sc}${fut(nt)?` for the ${T12(nt)} ${cap(np||'peak').toLowerCase()}`:''}.`;
+else if(!isNaN(bp)&&bp<-0.2)syn=`Charging the battery (${sc})${fut(cw)?'':''}.`;
+else if(!isNaN(bp)&&bp>0.2)syn=`The battery (${sc}) is covering the house.`;
+else syn=EW(b.reason||'').split(/[.;]/)[0];
+const fk=parseFloat(V(E.fc));const sol=b.solar_day_class;
+if(!isNaN(fk))syn+=` Solar today: ${Math.round(fk)} kWh${sol?' ('+sol+')':''}.`;
 return CSS+`<div class="row" style="flex-wrap:wrap;row-gap:6px"><div class="cap">Energy</div><div class="pw" style="display:flex;gap:6px;flex-wrap:wrap">${chipT(grid?'Grid connected':'Off grid',!grid)}${chipT('Situation '+(sit||'—'),sit&&sit!=='normal')}${chipT(inc&&inc!=='none'?'Storm: '+inc:'No storm hold',inc&&inc!=='none')}</div></div>
-<div class="mg" style="display:grid;grid-template-columns:1fr 1.2fr 1.4fr;gap:28px;margin-top:12px">
-${col('Rate now',`<div class="big">${isNaN(rate)?'—':(rate*100).toFixed(1)}<span class="u">¢/kWh</span></div><div class="sm" style="margin-top:6px">${cap(V(E.tou))}</div><div class="sm dim">${nxt?cap(nxt)+(hrs?' in '+hrs+' h':''):''}</div>`)}
+<div class="ph" style="font-size:20px;font-weight:300;line-height:1.35;margin-top:10px">${syn}</div>
+<div class="mg" style="display:grid;grid-template-columns:1fr 0.9fr 1.1fr 1.2fr;gap:24px;margin-top:12px">
+${col('House now',`<div class="big">${kw(H/1000)}<span class="u">kW</span></div><div class="sm" style="margin-top:6px">${src.length?'from '+src.join(' · ')+' kW':''}</div>`)}
+${col('Rate now',`<div class="big">${isNaN(rate)?'—':(rate*100).toFixed(1)}<span class="u">¢</span></div><div class="sm" style="margin-top:6px">${cap(V(E.tou))}</div><div class="sm dim">${nxt?cap(nxt)+(hrs?' in '+hrs+' h':''):''}</div>`)}
 ${col('Spent',li('Today',$(E.cost))+li('This cycle',$(E.cyc_cost))+li('Bill forecast',$(E.bill)))}
 ${col('Saved vs grid prices',li('Today',$(E.saved),'green')+li('This cycle',$(E.cyc_saved),'green')+li('All time',$(E.life),'green'))}</div>`;
 """
@@ -174,7 +190,7 @@ const pv=parseFloat(V(E.pv));const bd=parseFloat(V(E.bd));const soc=N(V(E.soc));
 const net=parseFloat(V(E.net));const evs=V(E.evs);
 const box=(x,t,v,c)=>`<g><rect x="${x}" y="40" width="150" height="70" rx="16" fill="#16181a" stroke="${c}" stroke-opacity=".5"/><text x="${x+75}" y="68" fill="#eceff1" font-size="14" font-weight="600" text-anchor="middle" font-family="Open Sans">${t}</text><text x="${x+75}" y="90" fill="${c}" font-size="13" text-anchor="middle" font-family="Open Sans">${v}</text></g>`;
 const prow=(a,v,c)=>`<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="sm" style="font-weight:600;color:${c}">${a}</span><span class="sm">${v}</span></div>`;
-const plist=`<div class="po" style="margin-top:8px">${prow('Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${prow('Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'discharging ':'charging ')+Math.abs(bd).toFixed(1)+' kW'}`,'#7cc68d')}${prow('House',(L/1000).toFixed(1)+' kW','#eceff1')}${prow('Grid',isNaN(net)?'—':(net>=0?net.toFixed(1)+' kW import':(-net).toFixed(1)+' kW export'),'#5fc4cf')}${prow('EV',cap(evs||'—')+((E.l1s||[]).some(x=>V(x)==='on')?' · L1 on':''),'#8a9299')}</div>`;
+const plist=`<div class="po" style="margin-top:8px">${prow('House',(L/1000).toFixed(1)+' kW','#eceff1')}${prow('Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${prow('Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'discharging ':'charging ')+Math.abs(bd).toFixed(1)+' kW'}`,'#7cc68d')}${prow('Grid',isNaN(net)?'—':(net>=0?net.toFixed(1)+' kW import':(-net).toFixed(1)+' kW export'),'#5fc4cf')}${prow('EV',cap(evs||'—')+((E.l1s||[]).some(x=>V(x)==='on')?' · L1 on':''),'#8a9299')}</div>`;
 return CSS+`${hd('bolt','Power right now','Envoy + SPAN | live')}${plist}<svg class="wo" width="100%" height="128" viewBox="0 0 1150 128" preserveAspectRatio="xMidYMid meet" style="margin-top:4px">
 <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5fc4cf"/></marker></defs>
 ${box(0,'Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${box(250,'Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'−':'+')+Math.abs(bd).toFixed(1)} kW`,'#7cc68d')}${box(500,'House',(L/1000).toFixed(1)+' kW','#eceff1')}
@@ -292,7 +308,10 @@ if(E.kind==='solar'){
  body=bands()+axis(tk,v=>v+' kW')+area(sol,'#e3b45f',.22)+line(sol,'#e3b45f','',2.2)+line(fc,'#c9a25a','5 4',1.6,.9)+line(house,'#eceff1','',1.6,.8);
  const sofar=sol.reduce((a,p)=>a+p[1]*0.5,0),fsofar=fc.filter(p=>p[0]<=nowH).reduce((a,p)=>a+p[1]*0.5,0);
  const tot=N(A(E.cls,'forecast_today_kwh')),tm=N(V(E.tmr));
- capn=sol.length&&fsofar>0.5?`${sofar>=fsofar?'Ahead of':'Behind'} the forecast: ${sofar.toFixed(1)} kWh so far vs ${fsofar.toFixed(1)} expected${tot!=null?`; ${tot} kWh today (${V(E.cls)})`:''}${tm!=null?`, ${tm} kWh tomorrow`:''}.`:'Solar has not started yet today.';
+ const ftot=fc.reduce((a,p)=>a+p[1]*0.5,0),fleft=fc.filter(p=>p[0]>nowH).reduce((a,p)=>a+p[1]*0.5,0);
+ const fk=parseFloat(V(E.fc));const FT=isNaN(fk)?ftot:fk;
+ if(fc.length){const pk=fc.reduce((a,p)=>p[1]>a[1]?p:a);body+=`<text x="${X(pk[0])}" y="${Math.max(PT+22,Y(pk[1])-8)}" fill="#e3c27e" font-size="13" font-weight="700" text-anchor="middle">${Math.round(FT)} kWh forecast</text>`;}
+ capn=`<b style="color:#e3c27e">${Math.round(FT)} kWh forecast today</b>`+(sol.length&&fsofar>0.5?` · ${sofar.toFixed(1)} made so far (${sofar>=fsofar?'ahead of':'behind'} the ${fsofar.toFixed(1)} expected) · ${fleft.toFixed(0)} still to come`:fleft>0.5?` · ${fleft.toFixed(0)} kWh still to come`:'')+(tm!=null?` · tomorrow ${tm} kWh`:'')+'.';
  lg=leg([['#e3b45f','Solar'],['#c9a25a','Forecast',1],['#eceff1','House'],['','Peak rates','band']]);
 }else{
  const soc=ser(E.soc),res=ser(E.res);MAX=100;
@@ -322,7 +341,10 @@ def energy(R):
                                            sit=U("sensor.ura_energy_coordinator_energy_situation"), grid=R.ext("binary_sensor.enpower_482348004678_grid_status"),
                                            inc=U("sensor.ura_energy_coordinator_inclement_state"), cyc_saved=U("sensor.ura_energy_coordinator_energy_savings_total_this_cycle"),
                                            cyc_cost=U("sensor.ura_energy_coordinator_energy_cost_this_cycle"), bill=U("sensor.ura_energy_coordinator_predicted_bill"),
-                                           life=U("sensor.ura_energy_coordinator_energy_savings_total_lifetime")),
+                                           life=U("sensor.ura_energy_coordinator_energy_savings_total_lifetime"),
+                                           l1=R.ext("sensor.span_panel_current_power"), l2=R.ext("sensor.span_panel_current_power_2"), net=U("sensor.ura_energy_coordinator_net_consumption"),
+                                           pv=R.ext("sensor.envoy_482543015950_current_power_production"), soc=R.ext("sensor.envoy_482543015950_battery"),
+                                           fc=R.ext("sensor.solcast_pv_forecast_forecast_today", required=False)),
                 css=[{"background": "linear-gradient(135deg,#1d3a3d 0%,#1f2224 65%)"}, {"padding": "22px"}, {"height": "auto"}])
     flow = tile("auto", EN_FLOW, E=dict(pv=R.ext("sensor.envoy_482543015950_current_power_production"), bd=R.ext("sensor.envoy_482543015950_current_battery_discharge"),
                                         soc=R.ext("sensor.envoy_482543015950_battery"), l1=R.ext("sensor.span_panel_current_power"), l2=R.ext("sensor.span_panel_current_power_2"),
@@ -452,12 +474,10 @@ def draws_view(R):
     t = tile("auto", EN_DRAWS, E=dict(c=circ, l1s=[x for x in l1s if x], l1=R.ext("sensor.span_panel_current_power"), l2=R.ext("sensor.span_panel_current_power_2")), timer=30,
              css=[{"height": "auto"}, {"cursor": "default"}])
     t.pop("view_layout", None)
-    back = small_btn("← Energy", {"action": "navigate", "navigation_path": "/ura-v9/energy"}, h="40px", radius="12px")
     return {"title": "Top draws", "path": "energy-draws", "subview": True, "back_path": "/ura-v9/energy", "type": "panel",
             "background": __import__("views").BG,
-            "cards": [{"type": "vertical-stack", "cards": [{"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True,
-                                                            "layout": {"grid-template-columns": "1fr auto", "margin": "0", "align-items": "start"}, "cards": [t, back]}],
-                       "card_mod": {"style": "#root { padding: 16px; max-width: 900px; }"}}]}
+            "cards": [{"type": "vertical-stack", "cards": [back_bar("Energy", "/ura-v9/energy"), t],
+                       "card_mod": {"style": "#root { padding: 16px; gap: 12px; max-width: 900px; }"}}]}
 
 
 # ======================================================================= SECURITY
@@ -564,7 +584,7 @@ def security(R):
         cards.append({"type": "picture-entity", "entity": c, "name": n, "show_state": False, "camera_view": "auto",
                       "card_mod": {"style": "ha-card { border-radius: 14px !important; overflow: hidden; }"}})
     allc = {"title": "Cameras", "path": "cameras", "subview": True, "back_path": "/ura-v9/security", "type": "panel", "background": v["background"],
-            "cards": [{"type": "vertical-stack", "card_mod": {"style": "#root { gap: 10px; padding: 16px; }"}, "cards": [
+            "cards": [{"type": "vertical-stack", "card_mod": {"style": "#root { gap: 10px; padding: 16px; }"}, "cards": [back_bar("Security", "/ura-v9/security"),
                 header("x", "Cameras", "Tap a still for live · interior cameras on the owner account only"),
                 {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "layout": {"grid-template-columns": "repeat(4,1fr)", "grid-gap": "10px", "margin": "0"}, "cards": cards}]}]}
     for c in allc["cards"][0]["cards"]:
@@ -704,9 +724,7 @@ def health(R):
     lst = tile("x", OFF_LIST, E={"off": E["off"]}, vis=vis, css=[{"cursor": "default"}, {"height": "calc(100vh - 92px)"}, {"overflow-y": "auto"}])
     lst.pop("view_layout", None)
     off_v = {"title": "Devices offline", "path": "devices-offline", "subview": True, "back_path": "/ura-v9/health", "type": "panel",
-             "background": v["background"], "cards": [{"type": "vertical-stack", "cards": [{"type": "custom:layout-card", "layout_type": "custom:grid-layout", "layout": {"grid-template-columns": "1fr auto", "margin": "0"},
-                                                       "cards": [{"type": "markdown", "content": " ", "card_mod": {"style": "ha-card { background: none; border: none; }"}},
-                                                                 small_btn("← House health", {"action": "navigate", "navigation_path": "/ura-v9/health"}, h="44px", radius="12px")]}, lst],
+             "background": v["background"], "cards": [{"type": "vertical-stack", "cards": [back_bar("House health", "/ura-v9/health"), lst],
                                   "card_mod": {"style": "#root { padding: 16px; gap: 8px; }"}}]}
     return [v, off_v] if E["off"] else v
 

@@ -111,6 +111,22 @@ def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", rad
             "custom_fields": {}, **({"extra_styles": ":host{max-width:none !important;width:100%}"} if w == "100%" else ({"extra_styles": f":host{{max-width:none !important;width:{w};flex-shrink:0}}"} if w.endswith("px") else {}))}
 
 
+def back_btn(label, path):
+    """The one back control for every subpage: top-left, 52 px tall, teal, label = where it goes."""
+    b = small_btn("←  " + label, {"action": "navigate", "navigation_path": path}, h="52px", radius="14px", pad="0 22px", w="fit-content")
+    st = b["styles"]["card"]
+    b["styles"]["card"] = [x for x in st if not ({"background", "color", "font-size"} & set(x))] + [{"background": "#1f3033"}, {"color": "#5fc4cf"}, {"font-size": "16px"}]
+    b["extra_styles"] = ":host{max-width:none !important;width:fit-content}"
+    return b
+
+
+def back_bar(label, path, extra=None):
+    """Back button row placed above a subpage's content."""
+    return {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True,
+            "layout": {"grid-template-columns": "auto 1fr", "grid-gap": "12px", "margin": "0", "align-items": "center"},
+            "cards": [back_btn(label, path)] + ([extra] if extra else [])}
+
+
 def rail(active, owner):
     cards = []
     for path, icon, label in NAV:

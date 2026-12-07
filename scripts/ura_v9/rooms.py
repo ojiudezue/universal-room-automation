@@ -6,7 +6,7 @@ import re
 
 import js
 import zones as zmod
-from views import tile, view, small_btn, TEAL, PHONE_TILE_CSS
+from views import tile, view, small_btn, TEAL, PHONE_TILE_CSS, back_bar, back_btn
 
 PRIMARY_TYPES = {"bedroom", "common_area", "generic", "media_room", "utility"}
 ZONE_ORDER = ["Back Hallway", "Master Suite", "Entertainment", "Upstairs", "Outside", None, ""]
@@ -149,10 +149,9 @@ def rooms_views(R):
         head = tile("auto", "return CSS+`<div class=\"row\"><div><div style=\"font-size:28px;font-weight:300\">" + title + "</div><div class=\"s\" style=\"font-size:14px\">" + sub + "</div></div></div>`;",
                     css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"height": "70px"}])
         head.pop("view_layout", None)
-        back = small_btn("← Rooms", {"action": "navigate", "navigation_path": "/ura-v9/rooms"}, h="40px", radius="12px")
         g = {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
              "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-auto-rows": "150px", "grid-gap": "9px", "margin": "0"}, "cards": cards_}
-        return [{"type": "custom:layout-card", "layout_type": "custom:grid-layout", "layout": {"grid-template-columns": "1fr auto", "margin": "0", "align-items": "center"}, "cards": [head, back]}, g]
+        return [back_bar("Rooms", "/ura-v9/rooms", head), g]
     subs = []
     for t, p, on in pills[1:]:
         subs.append(zmod.zone_page(R, ZE[t], owner))
@@ -184,8 +183,8 @@ def rooms_views(R):
         cards.append(g)
     for c in cards:
         c.pop("view_layout", None)
-    allv = {"title": "All rooms", "path": "rooms-all", "subview": True, "type": "panel", "background": view("x", "x", ["a"], "1fr", "1fr", [], owner)["background"],
-            "cards": [{"type": "vertical-stack", "cards": cards, "card_mod": {"style": "#root { gap: 6px; padding: 16px; }"}}]}
+    allv = {"title": "All rooms", "path": "rooms-all", "subview": True, "back_path": "/ura-v9/rooms", "type": "panel", "background": view("x", "x", ["a"], "1fr", "1fr", [], owner)["background"],
+            "cards": [{"type": "vertical-stack", "cards": [back_bar("Rooms", "/ura-v9/rooms")] + cards, "card_mod": {"style": "#root { gap: 6px; padding: 16px; }"}}]}
 
     pages = [room_page(R, ents[r["entry_id"]], owner) for r in allr]
     return [v_rooms, allv] + subs + pages
@@ -202,7 +201,7 @@ const act=[E.motion&&V(E.motion)==='on'?'motion':'',E.presence&&V(E.presence)===
 const why=occ?(act.length?`${act.join(', ')} ${act.length>1?'agree':'sees'} someone here.`:'Held: no live signal, empties after the timeout.'):'Nobody here now.';
 return CSS+`<div style="position:absolute;inset:0;background:linear-gradient(180deg,#22262c 0%,#16191c 100%)"></div>
 <div style="position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:24px;box-sizing:border-box">
-<div class="sm dim">← Rooms</div><div style="font-size:30px;font-weight:300;margin-top:8px">${E.name}</div>
+<div style="height:52px"></div><div style="font-size:30px;font-weight:300;margin-top:12px">${E.name}</div>
 <div class="sm ${occ?'gold':'dim'}" style="margin-top:4px">${occ?'In use'+since+cd:'Empty'} · ${t??'—'}° · ${h??'—'}%</div>
 <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:10px">${chips}</div><div class="grow"></div>
 <div class="why" style="font-size:15px;margin-bottom:84px">${why}</div></div>`;
@@ -250,7 +249,7 @@ const rng=(v,a,b,b0,b1,unit,label,set)=>{if(isNaN(v))return `<div><div class="ro
  return `<div><div class="row"><span class="sm" style="font-weight:600">${label}</span><span class="sm dim">${set}</span></div><div class="xs ${okv?'':'orange'}" style="font-weight:600;margin-top:6px">${Math.round(v)}${unit}</div><div style="position:relative;height:6px;border-radius:3px;background:#2b2f33;margin-top:4px"><div style="position:absolute;left:${l}%;width:${r-l}%;top:0;bottom:0;background:#2c4a3a;border-radius:3px"></div><div style="position:absolute;left:calc(${x}% - 2px);top:-4px;width:4px;height:14px;border-radius:2px;background:${okv?'#eceff1':'#f0a35a'}"></div></div></div>`};
 const tr=Math.round(t);const over=!isNaN(t)&&(tr>hi?`${tr-hi}° over the room’s comfort range`:tr<lo?`${lo-tr}° under the room’s comfort range`:'Within the room’s comfort range');
 const zn=E.zone?E.zone+' zone':'';
-return CSS+`${hd('thermo','Comfort',zn?zn:'No zone thermostat')}<div style="display:flex;align-items:flex-end;gap:16px;margin-top:10px"><div class="${isNaN(t)?'mid orange':'big'}">${isNaN(t)?'Temperature not reporting':Math.round(t)+'<sup>°</sup>'}</div><div class="sm dim" style="padding-bottom:6px">${isNaN(h)?'—':Math.round(h)}% humidity</div></div>
+return CSS+`${hd('thermo','Comfort',zn?zn:'No zone thermostat')}<div style="display:flex;align-items:flex-end;gap:16px;margin-top:10px"><div class="${isNaN(t)?'sm orange':'big'}" style="${isNaN(t)?'font-weight:600;padding-bottom:6px':''}">${isNaN(t)?'No temperature reading':Math.round(t)+'<sup>°</sup>'}</div><div class="sm dim" style="padding-bottom:6px">${isNaN(h)?'—':Math.round(h)}% humidity</div></div>
 <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">${rng(t,60,90,lo,hi,'°','Temperature',`${lo}–${hi}°`)}${rng(h,20,80,30,hm,'%','Humidity',`below ${hm}%`)}</div>
 ${E.fan_t&&!E.media?`<div class="li" style="margin-top:16px"><span>Fans</span><span class="sm dim">run above ${E.fan_t}°</span></div>`:''}
 <div class="grow"></div><div class="sm ${over&&over.startsWith('Within')?'green':'orange'}" style="margin-bottom:56px">${E.media?'':(over||'')}</div>`;
@@ -320,8 +319,10 @@ def room_page(R, e, owner):
         scenes["cards"].append(small_btn("", {"action": "toggle", "entity": f}, icon="fan", w="52px", h="52px", radius="15px"))
     for c in e["covers"][:1]:
         scenes["cards"].append(small_btn("", {"action": "perform-action", "perform_action": "cover.close_cover", "target": {"entity_id": e["covers"]}}, icon="blinds", w="52px", h="52px", radius="15px"))
-    hero = tile("hero", ROOM_HERO, E=e, tap=back, css=[{"padding": "0"}], entity=e["occ"],
-                extra={"sc": (scenes, [{"position": "absolute"}, {"left": "24px"}, {"bottom": "24px"}, {"z-index": "2"}])} if scenes["cards"] else None)
+    hx = {"bk": (back_btn("Rooms", "/ura-v9/rooms"), [{"position": "absolute"}, {"left": "18px"}, {"top": "18px"}, {"z-index": "3"}])}
+    if scenes["cards"]:
+        hx["sc"] = (scenes, [{"position": "absolute"}, {"left": "24px"}, {"bottom": "24px"}, {"z-index": "2"}])
+    hero = tile("hero", ROOM_HERO, E=e, css=[{"padding": "0"}], entity=e["occ"], extra=hx)
     holds = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True, "cards": [
         small_btn("Hold in use", {"action": "toggle", "entity": e["hold_occ"]}, pressed_js=f"states['{e['hold_occ']}']&&states['{e['hold_occ']}'].state==='on'", h="44px", radius="12px", pad="0 6px", w="100%", wrap=True),
         small_btn("Hold empty", {"action": "toggle", "entity": e["hold_vac"]}, pressed_js=f"states['{e['hold_vac']}']&&states['{e['hold_vac']}'].state==='on'", h="44px", radius="12px", pad="0 6px", w="100%", wrap=True),
