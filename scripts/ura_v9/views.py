@@ -371,6 +371,5 @@ def build(R):
     import pages
     vs = ([home(R), pages.actions(R)] + rooms.rooms_views(R) + [pages.climate(R), pages.energy(R), pages.draws_view(R)] + pages.security(R)
           + [pages.people(R)] + (lambda h: h if isinstance(h, list) else [h])(pages.health(R)))
-    vs += pages.LAB_VIEW
     phoneify(vs)
     return {"kiosk_mode": {"hide_header": True, "hide_sidebar": True}, "button_card_templates": TEMPLATES, "views": vs}

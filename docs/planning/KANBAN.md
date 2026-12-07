@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-07T03:45:15-06:00_ - _Data commit: `7086889f460b`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-07T04:01:47-06:00_ - _Data commit: `70cc64f04586`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -14,12 +14,12 @@ _Generated: 2026-12-07T03:45:15-06:00_ - _Data commit: `7086889f460b`_ - _last_r
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 27 |
 | 🔨 In progress | 4 |
-| 🔍 Review | 4 |
+| 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 42 |
 | ⏳ Waiting on me (Claude) | 2 |
 | 🚀 Shipped (organic open) | 2 |
 | 🅿️ Parked | 161 |
-| ✅ Done | 526 |
+| ✅ Done | 527 |
 
 ## 📥 Inbox (2)
 _raw capture_
@@ -828,7 +828,7 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (4)
+## 🔍 Review (3)
 _under review_
 
 ### `PRESENCE-DIAG-SENSOR-FROZEN-1` - The Presence Diagnostics sensor only writes once at boot, so its attributes (veto decision, zone verdicts, path-coverage counters) are hours or days stale — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -895,16 +895,6 @@ _created 2026-11-30 13:00 · updated 2026-12-05 02:16 · refined_
   - `mergeprep_2026_12_05_overnight`: Merge-prep 02:16 CST: still merges cleanly onto develop 8958c3627 (now 85-88 commits past its base, after v5.108.47-49). Combined with the other two review fixes on local branch candidate/overnight-1205, the full suite is 24454 passed, 0...
   - `cost_of_waiting_2026_12_05`: URA DB notification_inbound 12-04 11:43 to 12-05 04:27 UTC: every row is an iMessage echo of a HomeLab alert or a multi-line Perimeter Alert, all parsed 'unknown'. Today each one draws an 'Unknown command' reply; this fix suppresses both...
   - `mergeprep_2026_12_07_overnight`: Merge-prep 02:04 CST: git merge-tree onto develop 51800200d is CLEAN (branch ~180 behind / 4-6 ahead). Ship-ready; review card older than 7 days, so it takes the first slot at the next attended deploy (WIP cap rule 3). Not deployed overn...
-
-### `V9-ENERGY-GRAPHS-SVG-1` - v9 Energy graphs: design's forecast overlay and peak shading, without a heavy chart card — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboard** - status: **review**
-_created 2026-12-06 16:20_
-- **Origin:** 2026-12-06 - Operator: 'Forecast overlay and peak shading on the energy graphs ... Hunt for alternatives of these don't look right. Something that won't burn energy. Apex is deprecated.'
-- **Next:** PICK: (1) keep B for phone/owner exploration (accept the 1.56 MB global load on panels) or (2) uninstall B (recommended until the ha-chart-base variant is tried) -> I remove the lab pages and the resource, or keep them and run the panel ...
-- **Forensic keys (3):**
-  - `tier`: 1
-  - `options`: A (recommended) inline SVG in the existing button-card tile: actuals via recorder/statistics_during_period (same WS call statistics-graph makes, 5-min cadence, cached per page), forecast from sensor.solcast_pv_forecast_forecast_today det...
-  - `eval_b_2026_12_06`: Operator 12-06: 'Pick A but eval B with a variant and see if you can mine the power of the raw without tanking energy spend.' A shipped on /ura-v9/energy (commits 666b8b93c, a1053ff89). B installed (operator-approved) via the built-in ma...
 
 ## ⏸️ Waiting on operator (42)
 _needs a human call — groomed first_
@@ -4111,8 +4101,20 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (526)
+## ✅ Done (527)
 _closed, evidence in refs_
+
+### `V9-ENERGY-GRAPHS-SVG-1` - v9 Energy graphs: design's forecast overlay and peak shading, without a heavy chart card — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **done**
+_created 2026-12-06 16:20 · updated 2026-12-07 13:55_
+- **Origin:** 2026-12-06 - Operator: 'Forecast overlay and peak shading on the energy graphs ... Hunt for alternatives of these don't look right. Something that won't burn energy. Apex is deprecated.'
+- **Next:** PICK: (1) keep B for phone/owner exploration (accept the 1.56 MB global load on panels) or (2) uninstall B (recommended until the ha-chart-base variant is tried) -> I remove the lab pages and the resource, or keep them and run the panel ...
+- **Forensic keys (5):**
+  - `tier`: 1
+  - `options`: A (recommended) inline SVG in the existing button-card tile: actuals via recorder/statistics_during_period (same WS call statistics-graph makes, 5-min cadence, cached per page), forecast from sensor.solcast_pv_forecast_forecast_today det...
+  - `eval_b_2026_12_06`: Operator 12-06: 'Pick A but eval B with a variant and see if you can mine the power of the raw without tanking energy spend.' A shipped on /ura-v9/energy (commits 666b8b93c, a1053ff89). B installed (operator-approved) via the built-in ma...
+  - `lab_sidebar_2026_12_07`: Operator 12-07: 'Show me on the side bar. And after I test well remove.' Created sidebar dashboard /ura-energy-lab (Energy Lab, mdi:chart-line) holding copies of both lab views (B ECharts Raw, A built-in SVG), kiosk mode off. On the oper...
+  - `disposed_2026_12_07`: DONE. Operator 12-07: 'A wins in a walk. Keep the chart control but delete the labs and remove it from the sidebar unless we need it.' Kept option A (inline SVG on /ura-v9/energy). Removed: lab subviews from pages.py/views.py (regenerate...
 
 ### `URA-WEATHER-PROVIDERS-ALL-STALE-1` - URA weather failover reports all 3 providers stale (0/3 healthy) while the providers return current forecasts — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **done**
