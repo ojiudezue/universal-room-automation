@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-07T08:24:45-06:00_ - _Data commit: `868816584fda`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-07T09:52:18-06:00_ - _Data commit: `5e94ece0e27c`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -54,12 +54,13 @@ _measuring; truth not yet known_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **investigating**
-_created 2026-12-07 14:10_
+_created 2026-12-07 14:10 · updated 2026-12-07 14:40_
 - **Origin:** 2026-12-07 - Operator: 'read latest update to kiosk satellite and see if v9 can be ported to kiosk satellite as a native dashboard. And if not the ura v8 Lovelace version' (https://kiosksatellite.com/docs/native-dashboards/)
-- **Next:** Measure (needs one kiosk): Export a starter native dashboard as file and inspect the format (JSON = we can generate it from scripts/ura_v9); test a Markdown and a Template card with one Jinja expression + one attribute. Then decide: gene...
-- **Forensic keys (2):**
+- **Next:** Spike before any port (measure first): on ONE panel (Master), dev-install a file-only plugin with one URA card = the v9 room card (name, 'In use' + countdown ring via arc + minutes_until/now from the occupied sensor's timeout_at, icon ro...
+- **Forensic keys (3):**
   - `tier`: 1
   - `findings_2026_12_07`: KS 2026.12.3 (07 Dec) introduced native dashboards, 2026.12.4 added Gauge/Stack + on-screen-only entity reads. Vendor numbers, Echo Show 8, one dashboard: open 14.3 s vs 0.6 s, CPU 69.5% vs 2.4%, memory 556 vs 215 MB. Model = HA sections...
+  - `plugin_sdk_2026_12_07`: Operator: 'Read this especially the plugin reference. Does that change anything' (KS native dashboards announcement). YES. Plugin SDK (github jxlarrea/kiosk-satellite-plugins docs/dashboard-cards.md, dashboard-templates.md): file-only pl...
 
 ## 🧭 Pre-planning (14)
 _idea being decomposed_
