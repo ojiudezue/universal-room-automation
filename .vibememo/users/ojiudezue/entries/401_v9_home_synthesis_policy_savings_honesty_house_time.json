@@ -1,0 +1,35 @@
+{
+  "format_version": "2.1",
+  "entry_id": "401",
+  "author": "ojiudezue",
+  "session_id": "claude_20261207_v9_zones_energy",
+  "timestamp": "2026-12-07T09:50:00Z",
+  "type": "decision",
+  "weight": "significant",
+  "category": "ux",
+  "title": "ura-v9: Home synthesis elides until it matters; Energy 'saved' relabelled vs grid prices and split into battery timing (URA) vs solar; house time everywhere",
+  "summary": "Home hero headline is state + residents + rooms; up to three ranked lines appear only when security, presence, energy or health crosses a threshold. Energy top card drops the strategy sentence for Rate / Spent / Saved (today, cycle, all time). Every clock time renders in hass.config.time_zone.",
+  "why": "Operator: synthesis must 'count' and information is 'elided until it matters most'; the battery-strategy sentence on Home was always present and rarely mattered. The savings audit showed URA's 'saved' is peak-avoidance (solar used at home x rate, ~69% of the cycle, ~90% of lifetime) plus arbitrage; only arbitrage is URA's own control, so 'without URA' framing overstated URA. Operator travelling (KLM, phone in another zone) saw sunset at 12:33 AM: viewer-local time was wrong for a stationary house.",
+  "alternatives_considered": [
+    "Keep battery reason on Home under the headline",
+    "Show only arbitrage as 'saved by URA'",
+    "Format times with toLocaleTimeString per viewer"
+  ],
+  "implications": "Any new Home line must declare a domain and a priority (3 act now / 2 worth knowing); context-level facts stay off. Savings copy must never claim solar self-use as URA's work. New time displays must go through HD/T12, not Date getters.",
+  "confidence": "medium",
+  "revisit_trigger": "Operator finds a priority-2 line noisy or misses an event that should have surfaced; URA ships a with/without-URA counterfactual.",
+  "refs": {
+    "cards": [
+      "URA-V9-DASHBOARD-1"
+    ],
+    "commits": [
+      "2855831e8",
+      "eb1bf39ab"
+    ],
+    "files": [
+      "scripts/ura_v9/js.py",
+      "scripts/ura_v9/pages.py",
+      "docs/planning/AUDIT_v9_energy_page_facts.md"
+    ]
+  }
+}
