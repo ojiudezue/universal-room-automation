@@ -61,7 +61,7 @@ if(au!==null&&ok(au))st+=`<span style="display:inline-flex;align-items:center;he
 let al='';if(off)al+=`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 7px;border-radius:8px;background:rgba(217,58,58,.85);color:#fff;font-size:12px;font-weight:700">${ic('wifi_off',13)}${off}</span>`;if(eg==='on')al+=`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 7px;border-radius:8px;background:#c8740c;color:#fff;font-size:12px;font-weight:700">${ic('window',13)}open</span>`;
 const pill=`<span style="display:inline-flex;height:24px;align-items:center;padding:0 9px;border-radius:8px;background:${occ?'rgba(234,197,120,.25)':'rgba(255,255,255,.07)'};color:${occ?'#eac578':'#c4cbd0'};font-size:13px;font-weight:600;white-space:nowrap">${t??'—'}° · ${h??'—'}%</span>`;
 return CSS+`<div class="row" style="flex-wrap:wrap;row-gap:4px;align-items:flex-start"><span style="font-size:15px;font-weight:600;flex:1 1 auto;min-width:0;line-height:1.3">${E.name}</span>${pill}</div>
-<div class="row" style="justify-content:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600">${occ?'In use'+ot:'Empty'+nx}</span></div>
+<div class="row" style="justify-content:flex-start;align-items:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;margin-top:4px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600">${occ?'In use'+ot:'Empty'+nx}</span></div>
 <div class="grow"></div><div class="pw" style="display:flex;gap:5px;overflow:hidden">${al}${st}</div>`;
 """
 
@@ -127,7 +127,11 @@ def rooms_views(R):
                 "cards": [pill(t, p, on) if on else zmod.zone_pill(ZE[t]) for t, p, on in pills] + [attn_btn], "v9_keep_cols": True}
     grid = {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
             "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-template-rows": "repeat(4, minmax(0, 1fr))", "grid-auto-rows": "0", "grid-column-gap": "8px", "grid-row-gap": "0",
-                       "height": "100%", "margin": "0", "padding": "0"},
+                       "height": "100%", "margin": "0", "padding": "0",
+                       # phone/tablet: rows size to the cards, no inner scroll, every visible card shown
+                       "mediaquery": {"(max-width: 700px)": {"grid-template-columns": "repeat(2, minmax(0, 1fr))", "grid-template-rows": "none", "grid-auto-rows": "auto", "grid-row-gap": "8px", "height": "auto"},
+                                      "(min-width: 701px) and (max-width: 1200px)": {"grid-template-columns": "repeat(3, minmax(0, 1fr))", "grid-template-rows": "none", "grid-auto-rows": "auto", "grid-row-gap": "8px", "height": "auto"}}},
+            "v9_keep_cols": True,
             "cards": cards, "view_layout": {"grid-area": "grid"}}
     legend = tile("x", r"""return CSS+`<div class="xs dim" style="padding-top:6px">● in use · ○ empty (URA’s call) · red = devices offline · orange = window open · lights on/total · fan · blinds · music · Paused = URA off</div>`;""",
                   css=[{"background": "none"}, {"border": "none"}, {"padding": "0 4px"}, {"cursor": "default"}, {"height": "auto"}, {"min-height": "0"}])
