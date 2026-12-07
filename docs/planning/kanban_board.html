@@ -264,8 +264,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://KANBAN<span class="gen">GENERATED - do not hand-edit; source is kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-07T02:56:33-06:00</b></span>
-<span>data <b>78d67f211446</b></span>
+<span>generated <b>2026-12-07T03:20:41-06:00</b></span>
+<span>data <b>eb1bf39ab2b7</b></span>
 <span>reconciled <b>2026-12-06</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
@@ -736,7 +736,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <section class="autonomy">
 <div class="hd">
 <span class="lbl">Board progress · last 24h</span>
-<span class="metric">8<span class="den"> / 257</span></span>
+<span class="metric">8<span class="den"> / 258</span></span>
 <span class="sub">cards concluded autonomously in the last 24h · denominator = open cards (all minus done), shrinks as work completes</span>
 </div>
 <details open><summary>recent autonomous work — 38 unacknowledged (acknowledge to retire; auto-archived after 7 days)</summary>
@@ -1010,7 +1010,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </ul></details>
 </section>
 <div class="summary">
-<span>Inbox <b>1</b></span>
+<span>Inbox <b>2</b></span>
 <span>Investigating <b>0</b></span>
 <span>Pre-planning <b>14</b></span>
 <span>Planned <b>27</b></span>
@@ -1024,9 +1024,10 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <main class="board">
 <section class="lane" data-col="inbox">
-<h2>Inbox <span class="count">1</span><span class="hint">raw capture</span></h2>
+<h2>Inbox <span class="count">2</span><span class="hint">raw capture</span></h2>
 <div class="cards">
 <details class="card" data-id="KANBAN-BOARD-WEB-STANDARDS-1" draggable="true"><summary><span class="id">KANBAN-BOARD-WEB-STANDARDS-1</span><span class="wsjf" style="font-size:11px;font-weight:600;color:#c65;background:#c651;border-radius:4px;padding:0 5px;margin-left:4px">#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠</span><span class="title">Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle)</span><div class="tagline">kanban-infra</div></summary><div class="body"><dl class="kv"><div class="cardmeta">created 2026-11-30 12:00</div><dt>Origin</dt><dd>2026-11-30 - Cross-session from Factotum 1126: Oji had it run Google&#x27;s Modern Web Guidance audit on its board (derived from Homelab&#x27;s renderer) and asked URA to absorb and adjust. Audit: ~/Code/Factotum/docs/reviews/board-web-standards-a...</dd><dt>Why</dt><dd>Candidate items, each to be checked against scripts/kanban_render.py before porting: (1) controls with only placeholder/aria-label need &lt;label for&gt;; (2) tap targets &lt;24px, 44px under pointer:coarse; (3) dark mode only on [data-theme=dark...</dd><dt>Next</dt><dd>Verify each item against our renderer output (kanban_board.html + kanban_decisions.html); port the ones that apply; Tier 1 review; re-render.</dd><dt>Forensic (1)</dt><dd><ul class="forensic"><li><code>tier</code>: 1</li></ul></dd></dl><div class="actions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button><button type="button" data-action="approve">▶ approve</button><button type="button" data-action="investigate">🔍 investigate</button></div><div class="instruct"><input type="text" placeholder="comment / instruction for the agent…" aria-label="operator instruction"><button type="button" data-action="instruct">send</button></div></div></details>
+<details class="card" data-id="EV-L1-CHARGING-STATUS-1" draggable="true"><summary><span class="id">EV-L1-CHARGING-STATUS-1</span><span class="wsjf" style="font-size:11px;font-weight:600;color:#c65;background:#c651;border-radius:4px;padding:0 5px;margin-left:4px">#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠</span><span class="title">URA reports EV &#x27;charging&#x27; and counts 1.44 kW per L1 socket whenever a Garage A plug socket is on, even with no car plugged in</span><div class="tagline">energy</div></summary><div class="body"><dl class="kv"><div class="cardmeta">created 2026-12-07 10:45</div><dt>Origin</dt><dd>2026-12-07 - Operator: &#x27;L1 charger. Even though the max draw on the charger is below some thresholds we should be able to know when it&#x27;s drawing separate from when it&#x27;s free to charge ie it can be charge window open and the car full in w...</dd><dt>Why</dt><dd>Status and the EV load estimate feed energy decisions (drain/fill priority, onset gate) and the dashboards; a phantom 2.88 kW EV load and &#x27;charging&#x27; while nothing draws is a stale/assumed data source (bug class #7).</dd><dt>Next</dt><dd>Plan (Tier 2, energy, read ENERGY_COORDINATOR_MANUAL first): gate L1 &#x27;charging&#x27; on a drawing signal - vehicle plugged_in + charging switch (registry-resolved per configured vehicle), corroborated by a configured L1 power proxy (subpanel ...</dd><dt>Parsimony</dt><dd>[BUILD (pending plan)] URA believes the L1 charger draws 2.9 kW whenever its plugs are on.</dd><dt>Forensic (2)</dt><dd><ul class="forensic"><li><code>tier</code>: 2</li><li><code>evidence_2026_12_07</code>: energy_pool.py:4800 charging = is_on and not paused; energy_pool.py:4779 assumes L1_ESTIMATED_POWER_W (1440) per socket on with no power entity -&gt; 2 sockets = 2.88 kW. ev_charging_status flips &#x27;charging&#x27; within ~20 s of every socket-on (...</li></ul></dd></dl><div class="actions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button><button type="button" data-action="approve">▶ approve</button><button type="button" data-action="investigate">🔍 investigate</button></div><div class="instruct"><input type="text" placeholder="comment / instruction for the agent…" aria-label="operator instruction"><button type="button" data-action="instruct">send</button></div></div></details>
 </div>
 </section>
 <section class="lane" data-col="investigating">
@@ -1879,7 +1880,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <li>Memory week-one gate + first coordinator-consumer proposal</li>
 </ul>
 </section>
-<footer>Generated by <code>scripts/kanban_render.py</code> from <code>docs/planning/kanban.data.yaml</code> @ <code>78d67f211446</code>. Regenerate on every commit that touches the data.</footer>
+<footer>Generated by <code>scripts/kanban_render.py</code> from <code>docs/planning/kanban.data.yaml</code> @ <code>eb1bf39ab2b7</code>. Regenerate on every commit that touches the data.</footer>
 <div id="toast"></div>
 <script>
 (function () {

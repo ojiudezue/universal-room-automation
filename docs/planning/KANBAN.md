@@ -2,14 +2,14 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-07T02:56:33-06:00_ - _Data commit: `78d67f211446`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-07T03:20:41-06:00_ - _Data commit: `eb1bf39ab2b7`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
 
 | Column | Count |
 |---|---:|
-| 📥 Inbox | 1 |
+| 📥 Inbox | 2 |
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 27 |
@@ -21,7 +21,7 @@ _Generated: 2026-12-07T02:56:33-06:00_ - _Data commit: `78d67f211446`_ - _last_r
 | 🅿️ Parked | 161 |
 | ✅ Done | 526 |
 
-## 📥 Inbox (1)
+## 📥 Inbox (2)
 _raw capture_
 
 ### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
@@ -32,6 +32,17 @@ _created 2026-11-30 12:00_
 - **Next:** Verify each item against our renderer output (kanban_board.html + kanban_decisions.html); port the ones that apply; Tier 1 review; re-render.
 - **Forensic keys (1):**
   - `tier`: 1
+
+### `EV-L1-CHARGING-STATUS-1` - URA reports EV 'charging' and counts 1.44 kW per L1 socket whenever a Garage A plug socket is on, even with no car plugged in — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **inbox**
+_created 2026-12-07 10:45_
+- **Origin:** 2026-12-07 - Operator: 'L1 charger. Even though the max draw on the charger is below some thresholds we should be able to know when it's drawing separate from when it's free to charge ie it can be charge window open and the car full in w...
+- **Why:** Status and the EV load estimate feed energy decisions (drain/fill priority, onset gate) and the dashboards; a phantom 2.88 kW EV load and 'charging' while nothing draws is a stale/assumed data source (bug class #7).
+- **Next:** Plan (Tier 2, energy, read ENERGY_COORDINATOR_MANUAL first): gate L1 'charging' on a drawing signal - vehicle plugged_in + charging switch (registry-resolved per configured vehicle), corroborated by a configured L1 power proxy (subpanel ...
+- **Parsimony:** [BUILD (pending plan)] URA believes the L1 charger draws 2.9 kW whenever its plugs are on.
+- **Forensic keys (2):**
+  - `tier`: 2
+  - `evidence_2026_12_07`: energy_pool.py:4800 charging = is_on and not paused; energy_pool.py:4779 assumes L1_ESTIMATED_POWER_W (1440) per socket on with no power entity -> 2 sockets = 2.88 kW. ev_charging_status flips 'charging' within ~20 s of every socket-on (...
 
 ## 🔬 Investigating (0)
 _measuring; truth not yet known_
