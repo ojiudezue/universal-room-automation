@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-06T17:02:08-06:00_ - _Data commit: `51800200dd80`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-07T02:05:33-06:00_ - _Data commit: `018c75efb3f6`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -733,11 +733,11 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 
 ### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
-_created 2026-12-05 02:10 · updated 2026-12-05 16:55_
+_created 2026-12-05 02:10 · updated 2026-12-07 02:45_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
 - **Next:** APPROVE: build start (D0 probes, then D1 URA release + D2 generator) -> I drive D0-D4; PICK only if you disagree with P1/P2.
 - **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (19):**
+- **Forensic keys (20):**
   - `tier`: 2
   - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
   - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
@@ -757,6 +757,7 @@ _created 2026-12-05 02:10 · updated 2026-12-05 16:55_
   - `operator_2026_12_05_room_detail_people_names`: Operator: 'For People you can use names in the non Oji Mode' / 'add Hum and Temp range to the Room detail page... comfort ranges set of the room if set... sensor view of occupancy - mmwave, motion, ble. Optional additions, adjacent rooms...
   - `d1_shipped_v5_108_51`: Only D1 (display attrs) shipped; card stays open for remaining sheets, D4 CPU gate + trip-wire, D5 phone, D6 Master rollout. All wall views live on ura-v9 (generator scripts/ura_v9).
   - `audit_2026_12_06`: Operator asked for an audit (design match, glanceable fonts at any size, nav/flow, spacing). Done in 3 commits 89bf6e3ca/5d6386b32/740685876 + revert of thermostat mode buttons: every wall view now exactly 1280x720 (was 752: 100vh + 32px...
+  - `operator_2026_12_07_zones`: Operator: 'The room occupancy timers on the room cards are useful. Add them. The scroll on the room grid is off. I can see it on the right hand side. There is no zone detail. Look at URA 8 and design zone detail that does this new design...
 
 ### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#4 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
@@ -3689,18 +3690,7 @@ _created 2026-12-05 16:10_
   - `tier`: 2
   - `revival_trigger`: Operator asks to change zone presets from v9 and have URA keep them.
 
-### `PROTECT-FACE-ALL-CAMERAS-FUSION-1` - Protect face recognition on every camera: fold it into identity alongside Frigate — _#139 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **identity** - status: **parked**
-_created 2026-12-06 16:20_
-- **Origin:** 2026-12-06 - Operator: 'For later Protect can now produce faces across every single camera. It's still being tuned. What will you do with it alongside Frigate?'
-- **Next:** On revival: measure first (per-camera named-hit rate, Protect-vs-Frigate agreement and disagreement on the same crossings, name latency), then plan Tier 2+ against the F1-F5 model: Protect API (not the dead webhook) as a second face engi...
-- **Forensic keys (4):**
-  - `tier`: 2
-  - `revival_trigger`: Operator says Protect face tuning is done (enrollment incl. Jaya + Ezinne, cluster merges).
-  - `readiness_2026_12_06`: Operator 2026-12-06: 'I added both an AI Key and Port so cameras without edge detection now have it including 4 of the Onvif cams. Only one left out, the battery ptultra. Some tuning and calibration still being done with homelab but I wa...
-  - `vision_arc_adds_2026_12_06`: Operator 12-06: 'Even lazy face production can be used in the new Vision arc we build. Take a look at that and come back with anything that protect could add as well.' Read: PLANNING_crossing_vision.md, PLANNING_vision_interior_sightings...
-
-### `EC-PREONSET-REASON-NARRATION-1` - Battery strategy reason calls the storm pre-onset floor the solar drain target ("SOC 21% <= target 50% (target excellent)") — _#140 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-PREONSET-REASON-NARRATION-1` - Battery strategy reason calls the storm pre-onset floor the solar drain target ("SOC 21% <= target 50% (target excellent)") — _#139 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **parked**
 _created 2026-11-25 23:55 · updated 2026-12-07 02:06 · initial_
 - **Problem / Solution:**
@@ -3724,7 +3714,7 @@ _created 2026-11-25 23:55 · updated 2026-12-07 02:06 · initial_
   - `soak_exit_2026_12_07_overnight`: PARKED at dispose-by (not evaluable). Recorder sensor.ura_energy_coordinator_battery_strategy, 21,090 rows since 11-30: inclement_preonset null in every row, 0 rows with storm floor or + pre-onset floor in the reason. No pre-onset hold f...
   - `revival_trigger`: Next inclement pre-onset hold (inclement_preonset non-null): the reason should read 'storm floor N% (drain target M%, ...)' once.
 
-### `ARRIVAL-ENGINE-S8-1` - Step 8 arrival engine: arrival music in your own room, welcome scene in your bedroom, departure pause (ships as option B) — _#141 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `ARRIVAL-ENGINE-S8-1` - Step 8 arrival engine: arrival music in your own room, welcome scene in your bedroom, departure pause (ships as option B) — _#140 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **parked**
 _created 2026-11-16 03:10 · updated 2026-12-07 02:06_
 - **Origin:** 2026-11-16 - Split for the v5.108.31 deploy; parent keeps the live MA test, the final ownership rule and v6.0.0.
@@ -3742,6 +3732,18 @@ _created 2026-11-16 03:10 · updated 2026-12-07 02:06_
   - `recheck_2026_12_05_overnight`: Still pending (URA DB memory_episodes, 02:10 CST): no Oji arrival since 12-03. The only person_arrival rows are Jaya's (12-02 19:37, 12-03 20:22, 12-04 20:46 CST), and there are no music_follow_decision rows. The discriminator needs an O...
   - `soak_exit_2026_12_07_overnight`: PARKED at dispose-by (Soak Exit rule 3, not evaluable in window). URA DB memory_episodes person_arrival since 12-03: Jaya x6 (last 12-06 22:48Z), none for Oji; no music_follow_decision rows since 11-29. Why: person.oji_udezue has read no...
   - `revival_trigger`: Oji's next arrival home (person.oji_udezue -> home): read memory_episodes music_follow_decision / person_arrival for started then arrived/wait_*, no stopped_then_arrived; met -> done, not met -> back to build.
+
+### `PROTECT-FACE-ALL-CAMERAS-FUSION-1` - Protect face recognition on every camera: fold it into identity alongside Frigate — _#141 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **identity** - status: **parked**
+_created 2026-12-06 16:20 · updated 2026-12-07 02:45_
+- **Origin:** 2026-12-06 - Operator: 'For later Protect can now produce faces across every single camera. It's still being tuned. What will you do with it alongside Frigate?'
+- **Next:** On revival: measure first (per-camera named-hit rate, Protect-vs-Frigate agreement and disagreement on the same crossings, name latency), then plan Tier 2+ against the F1-F5 model: Protect API (not the dead webhook) as a second face engi...
+- **Forensic keys (5):**
+  - `tier`: 2
+  - `revival_trigger`: Operator says Protect face tuning is done (enrollment incl. Jaya + Ezinne, cluster merges).
+  - `readiness_2026_12_06`: Operator 2026-12-06: 'I added both an AI Key and Port so cameras without edge detection now have it including 4 of the Onvif cams. Only one left out, the battery ptultra. Some tuning and calibration still being done with homelab but I wa...
+  - `vision_arc_adds_2026_12_06`: Operator 12-06: 'Even lazy face production can be used in the new Vision arc we build. Take a look at that and come back with anything that protect could add as well.' Read: PLANNING_crossing_vision.md, PLANNING_vision_interior_sightings...
+  - `operator_2026_12_07_lpr`: Operator 12-07: 'Protect has LPR' -> vision_arc_adds item (7) is confirmed by the operator, not 'to verify': Protect license-plate detections are a candidate vehicle-arrival signal (F5) and a vehicle tag for crossings at the garage/drive...
 
 ### `HVAC-OPTIMIZER-CLIMATE-FUNNEL-ROUTING-1` - The optimizer can dispatch climate.* actions around the W1-A funnels — route them through the funnels before any L2+ promotion — _#142 · WSJF 1.8 · v5 tc2 u2 /e5_
 thread: **hvac** - status: **parked**

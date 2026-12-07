@@ -5,6 +5,7 @@ import json
 import re
 
 import js
+import zones as zmod
 from views import tile, view, small_btn, TEAL, PHONE_TILE_CSS
 
 PRIMARY_TYPES = {"bedroom", "common_area", "generic", "media_room", "utility"}
@@ -57,12 +58,11 @@ let st='';if(E.lights.length)st+=icon('bulb',lo>0,`${lo}/${E.lights.length}`);if
 if(E.covers.length)st+=icon('blinds',co>0,co?`${co}/${E.covers.length}`:'');
 if(E.media)st+=(ms===null||!ok(ms))?`<span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:rgba(217,58,58,.18);color:#e5645a">${ic('music',14)}</span>`:icon('music',ms==='playing');
 if(au!==null&&ok(au))st+=`<span style="display:inline-flex;align-items:center;height:26px;padding:0 8px;border-radius:8px;font-size:12px;font-weight:700;background:${au==='on'?'#1f3033':'rgba(200,116,12,.2)'};color:${au==='on'?'#5fc4cf':'#f0a35a'}">${au==='on'?'Auto':'Paused'}</span>`;
-let al='';if(off)al+=chip('wifi_off',String(off),'alert');if(eg==='on'||eg==='off')al+=chip('window',eg==='on'?'window open':'window shut',eg==='on'?'warn':'n');
+let al='';if(off)al+=`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 7px;border-radius:8px;background:rgba(217,58,58,.85);color:#fff;font-size:12px;font-weight:700">${ic('wifi_off',13)}${off}</span>`;if(eg==='on')al+=`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 7px;border-radius:8px;background:#c8740c;color:#fff;font-size:12px;font-weight:700">${ic('window',13)}open</span>`;
 const pill=`<span style="display:inline-flex;height:24px;align-items:center;padding:0 9px;border-radius:8px;background:${occ?'rgba(234,197,120,.25)':'rgba(255,255,255,.07)'};color:${occ?'#eac578':'#c4cbd0'};font-size:13px;font-weight:600;white-space:nowrap">${t??'—'}° · ${h??'—'}%</span>`;
 return CSS+`<div class="row" style="flex-wrap:wrap;row-gap:4px;align-items:flex-start"><span style="font-size:15px;font-weight:600;flex:1 1 auto;min-width:0;line-height:1.3">${E.name}</span>${pill}</div>
 <div class="row" style="justify-content:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600">${occ?'In use'+ot:'Empty'+nx}</span></div>
-<div style="display:flex;gap:4px;overflow:hidden;min-height:22px;margin-top:7px">${al}</div>
-<div class="grow"></div><div class="pw" style="display:flex;gap:5px">${st}</div>`;
+<div class="grow"></div><div class="pw" style="display:flex;gap:5px;overflow:hidden">${al}${st}</div>`;
 """
 
 
@@ -99,34 +99,37 @@ def rooms_views(R):
     def vis_card(e, occ_state):
         c = room_card(R, e)
         c.pop("view_layout", None)
+        # row gap 0 on this grid so the hidden overflow rows cost nothing; the card leaves its own 8px gap
+        c["extra_styles"] = c["extra_styles"].replace(":host { height: 100%;", ":host { height: calc(100% - 8px);")
         return {"type": "conditional", "conditions": [{"condition": "state", "entity": e["occ"], "state": occ_state}], "card": c}
     cards = [vis_card(ents[r["entry_id"]], "on") for r in prim] + [vis_card(ents[r["entry_id"]], "off") for r in top16]
     attn_js = r"""const rooms=E.rooms;let n=0;for(const r of rooms){const off=parseInt(V(r[0])||0)||0;const au=r[1]?V(r[1]):'on';const mm=r[2]?V(r[2]):'off';if(off>0||au==='off'||mm==='on')n++;}"""
     pills = [("In use first", "/ura-v9/rooms", True)] + [(z, f"/ura-v9/rooms-z-{slug(z)}", False) for z in ZONE_ORDER if z and any((r["zone"] or "") == z for r in allr) and z != "Outside"]
+    ZE = zmod.zones(R, [(r, ents[r["entry_id"]]) for r in allr], ZONE_ORDER)
     pills_html = "".join(f'<span class="btn{" t" if on else ""}" style="pointer-events:none">{t}</span>' for t, _, on in pills)
     hdr = tile("hdr", attn_js + r"""const now=new Date();return CSS+`<div class="row" style="align-items:flex-start"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">${V(E.n)} of 47 in use · ${T12(now)}</div></div></div>`;""",
                E={"n": R.ura_entity("sensor.universal_room_automation_rooms_occupied"),
                   "rooms": [[e["off"], e["auto"], e["manual"]] for e in all_e]},
                css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}, {"height": "68px"}, {"overflow": "visible"}])
     def pill(label, path, on=False, js_label=None):
-        b = small_btn(label, {"action": "navigate", "navigation_path": path}, h="40px", radius="12px", pressed_js="false", w="100%")
+        b = small_btn(label, {"action": "navigate", "navigation_path": path}, h="52px", radius="12px", pressed_js="false", w="100%")
         st = b["styles"]["card"]
         b["styles"]["card"] = [x for x in st if "background" not in x and "color" not in x] + [{"background": "#1f3033" if on else "#16181a"}, {"color": "#5fc4cf" if on else "#eceff1"}]
         return b
-    attn_btn = tile("x", attn_js + r"""return `<div style="height:40px;display:flex;align-items:center;font-weight:600;font-size:13px;white-space:nowrap;color:${n?'#f0a35a':'#eceff1'}">Needs attention · ${n}</div>`;""",
+    attn_btn = tile("x", attn_js + r"""return `<div style="height:52px;display:flex;align-items:center;font-weight:600;font-size:13px;white-space:nowrap;color:${n?'#f0a35a':'#eceff1'}">Needs attention · ${n}</div>`;""",
                     E={"rooms": [[e["off"], e["auto"], e["manual"]] for e in all_e]}, tap={"action": "navigate", "navigation_path": "/ura-v9/rooms-attn"},
-                    css=[{"height": "40px"}, {"min-height": "0"}, {"padding": "0 12px"}, {"border-radius": "12px"}, {"background": "#16181a"}, {"border": "none"}, {"justify-content": "center"}])
+                    css=[{"height": "52px"}, {"min-height": "0"}, {"padding": "0 12px"}, {"border-radius": "12px"}, {"background": "#16181a"}, {"border": "none"}, {"justify-content": "center"}])
     attn_btn.pop("view_layout", None)
     pill_row = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "view_layout": {"grid-area": "pills"},
                 "layout": {"grid-template-columns": " ".join(["auto"] * (len(pills) + 1)), "grid-gap": "8px", "justify-content": "end", "align-content": "start", "margin": "0",
                            "mediaquery": {"(max-width: 700px)": {"grid-template-columns": "repeat(2, minmax(0, 1fr))", "justify-content": "stretch"},
                                           "(min-width: 701px) and (max-width: 1200px)": {"grid-template-columns": "repeat(3, minmax(0, 1fr))", "justify-content": "stretch"}}},
-                "cards": [pill(t, p, on) for t, p, on in pills] + [attn_btn], "v9_keep_cols": True}
+                "cards": [pill(t, p, on) if on else zmod.zone_pill(ZE[t]) for t, p, on in pills] + [attn_btn], "v9_keep_cols": True}
     grid = {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
-            "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-template-rows": "repeat(4, minmax(0, 1fr))", "grid-auto-rows": "0", "grid-gap": "8px",
+            "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-template-rows": "repeat(4, minmax(0, 1fr))", "grid-auto-rows": "0", "grid-column-gap": "8px", "grid-row-gap": "0",
                        "height": "100%", "margin": "0", "padding": "0"},
             "cards": cards, "view_layout": {"grid-area": "grid"}}
-    legend = tile("x", r"""return CSS+`<div class="xs dim" style="padding-top:6px">● in use · ○ empty (URA’s call) · lights on/total · fan · blinds open · music (red = speaker offline) · Paused = URA off</div>`;""",
+    legend = tile("x", r"""return CSS+`<div class="xs dim" style="padding-top:6px">● in use · ○ empty (URA’s call) · red = devices offline · orange = window open · lights on/total · fan · blinds · music · Paused = URA off</div>`;""",
                   css=[{"background": "none"}, {"border": "none"}, {"padding": "0 4px"}, {"cursor": "default"}, {"height": "auto"}, {"min-height": "0"}])
     legend.pop("view_layout", None)
     allbtn = small_btn("All 47 rooms ↓", {"action": "navigate", "navigation_path": "/ura-v9/rooms-all"}, h="44px", radius="12px")
@@ -147,11 +150,7 @@ def rooms_views(R):
         return [{"type": "custom:layout-card", "layout_type": "custom:grid-layout", "layout": {"grid-template-columns": "1fr auto", "margin": "0", "align-items": "center"}, "cards": [head, back]}, g]
     subs = []
     for t, p, on in pills[1:]:
-        zr = [r for r in allr if (r["zone"] or "") == t]
-        cs = [vis_card(ents[r["entry_id"]], "on") for r in zr] + [vis_card(ents[r["entry_id"]], "off") for r in zr]
-        subs.append({"title": t, "path": p.rsplit("/", 1)[1], "subview": True, "back_path": "/ura-v9/rooms", "type": "panel",
-                     "background": view("x", "x", ["a"], "1fr", "1fr", [], owner)["background"],
-                     "cards": [{"type": "vertical-stack", "cards": sub_grid(t, f"{len(zr)} rooms · in use first", cs), "card_mod": {"style": "#root { gap: 8px; padding: 16px; }"}}]})
+        subs.append(zmod.zone_page(R, ZE[t], owner))
     attn_cards = []
     for e in all_e:
         c = room_card(R, e)
