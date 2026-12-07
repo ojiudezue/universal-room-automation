@@ -249,7 +249,7 @@ ${row('sun','Envoy + microinverters',V(E.envoy)==='on'?`Online · ${N(V(E.pv),1)
 ${row('pulse','Emporia mains (cross-check)',`${N(V(E.emp),1)??'—'} kWh from grid today`,'green')}
 ${row('bolt','Generac',`${gs||'—'}${gt&&gs!=='Ready to run'?' · '+gt.split('.')[0]:''}`,gs&&gs.toLowerCase().includes('ready')?'green':'orange')}
 ${row('power','AV closet UPS',`${ups1||'—'} · ${N(V(E.ups1c))??'—'}%`,ups1==='Online'?'green':'orange')}
-${(()=>{const cn=V(E.ups2c)==='on';const st=ok(ups2)&&ups2!=='COMMLOST';const okk=cn||st;return row('power','Network UPS',okk?`${st?ups2:'Online'} · ${N(V(E.ups2b))??'—'}% · ${N(V(E.ups2l))??'—'}% load`:'Not reporting',okk?'green':'orange')})()}`;
+${(()=>{const okk=ok(ups2);const rt=parseFloat(V(E.ups2r));return row('power','Network cabinet UPS',okk?`${ups2} · ${N(V(E.ups2b))??'—'}% · ${N(V(E.ups2l))??'—'}% load${isNaN(rt)?'':' · '+Math.round(rt/60)+' min'}`:'Not reporting',ups2==='Online'?'green':'orange')})()}`;
 """
 
 EN_SAVED = r"""
@@ -398,7 +398,8 @@ def energy(R):
                                           envoy=U("binary_sensor.ura_energy_coordinator_energy_envoy_available"), pv=R.ext("sensor.envoy_482543015950_current_power_production"),
                                           emp=R.ext("sensor.mains_vue_3_mainsfromgrid_energy_today"), gen=R.ext("sensor.generac_2325624_status_2"), gentext=R.ext("sensor.generac_2325624_status_text_2"),
                                           ups1=R.ext("sensor.av_closet_madrone_av_ups_status"), ups1c=R.ext("sensor.av_closet_madrone_av_ups_battery_charge"),
-                                          ups2=R.ext("sensor.phalanxu8_423_ups_my_ups_status"), ups2c=R.ext("binary_sensor.phalanxu8_423_ups_my_ups_connected", required=False), ups2b=R.ext("sensor.phalanxu8_423_ups_my_ups_battery", required=False), ups2l=R.ext("sensor.phalanxu8_423_ups_my_ups_load", required=False)), css=[{"height": "auto"}, {"min-height": "520px"}])
+                                          ups2=R.ext("sensor.study_a_closet_cabinet_status"), ups2b=R.ext("sensor.study_a_closet_cabinet_battery_charge", required=False),
+                                          ups2l=R.ext("sensor.study_a_closet_cabinet_load", required=False), ups2r=R.ext("sensor.cabinet_battery_runtime", required=False)), css=[{"height": "auto"}, {"min-height": "520px"}])
     pal = U("sensor.ura_energy_coordinator_energy_savings_peak_avoidance_lifetime", required=False)
     since = ((R.state(pal) or {}).get("attributes", {}).get("baseline_since") or "2026-07-26")[:10] if pal else "2026-07-26"
     import datetime as _dt
@@ -702,7 +703,8 @@ def health(R):
     E = dict(nm=U("sensor.ura_notification_manager_nm_alert_state"), nmc=U("sensor.ura_notification_manager_notifications_today"),
              nmd=U("sensor.ura_notification_manager_notification_delivery_rate"), coord=U("sensor.ura_coordinator_manager_coordinator_summary"),
              hahm=R.ext("sensor.hahm_layers"), off=U("sensor.ura_coordinator_manager_devices_offline", required=False),
-             gen=R.ext("sensor.generac_2325624_status_2"), ups1=R.ext("sensor.av_closet_madrone_av_ups_status"), ups2=R.ext("sensor.phalanxu8_423_ups_my_ups_status"), ups2c=R.ext("binary_sensor.phalanxu8_423_ups_my_ups_connected", required=False), ups2b=R.ext("sensor.phalanxu8_423_ups_my_ups_battery", required=False), ups2l=R.ext("sensor.phalanxu8_423_ups_my_ups_load", required=False),
+             gen=R.ext("sensor.generac_2325624_status_2"), ups1=R.ext("sensor.av_closet_madrone_av_ups_status"), ups2=R.ext("sensor.study_a_closet_cabinet_status"), ups2b=R.ext("sensor.study_a_closet_cabinet_battery_charge", required=False),
+                                          ups2l=R.ext("sensor.study_a_closet_cabinet_load", required=False), ups2r=R.ext("sensor.cabinet_battery_runtime", required=False),
              last=U("sensor.ura_coordinator_manager_last_activity"), safety=U("sensor.ura_safety_coordinator_safety_status"),
              mem=U("sensor.ura_coordinator_manager_memory_usage"))
     taps = {
