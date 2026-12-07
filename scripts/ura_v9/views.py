@@ -353,7 +353,7 @@ def phoneify(node, top=True):
 def build(R):
     import rooms
     import pages
-    vs = ([home(R), pages.actions(R)] + rooms.rooms_views(R) + [pages.climate(R), pages.energy(R)] + pages.security(R)
+    vs = ([home(R), pages.actions(R)] + rooms.rooms_views(R) + [pages.climate(R), pages.energy(R), pages.draws_view(R)] + pages.security(R)
           + [pages.people(R)] + (lambda h: h if isinstance(h, list) else [h])(pages.health(R)))
     vs += pages.LAB_VIEW
     phoneify(vs)
