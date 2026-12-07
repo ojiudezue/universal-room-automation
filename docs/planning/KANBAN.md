@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-07T03:41:37-06:00_ - _Data commit: `989d86fb2cf7`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-07T03:45:15-06:00_ - _Data commit: `7086889f460b`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -35,17 +35,19 @@ _created 2026-11-30 12:00_
 
 ### `EV-L1-CHARGING-STATUS-1` - URA reports EV 'charging' and counts 1.44 kW per L1 socket whenever a Garage A plug socket is on, even with no car plugged in — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **inbox**
-_created 2026-12-07 10:45 · updated 2026-12-07 11:05_
+_created 2026-12-07 10:45 · updated 2026-12-07 11:35_
 - **Origin:** 2026-12-07 - Operator: 'L1 charger. Even though the max draw on the charger is below some thresholds we should be able to know when it's drawing separate from when it's free to charge ie it can be charge window open and the car full in w...
 - **Why:** Status and the EV load estimate feed energy decisions (drain/fill priority, onset gate) and the dashboards; a phantom 2.88 kW EV load and 'charging' while nothing draws is a stale/assumed data source (bug class #7).
 - **Next:** Plan (Tier 2, energy; read ENERGY_COORDINATOR_MANUAL first): L1 charger as one unit fed by a configured circuit power entity; charging = circuit power - base >= threshold (knob, default 1000 W measured); power = circuit - base; drop the ...
 - **Parsimony:** [BUILD (pending plan)] URA believes the L1 charger draws 2.9 kW whenever its plugs are on.
-- **Forensic keys (5):**
+- **Forensic keys (7):**
   - `tier`: 2
   - `evidence_2026_12_07`: energy_pool.py:4800 charging = is_on and not paused; energy_pool.py:4779 assumes L1_ESTIMATED_POWER_W (1440) per socket on with no power entity -> 2 sockets = 2.88 kW. ev_charging_status flips 'charging' within ~20 s of every socket-on (...
   - `operator_2026_12_07_power_only`: Operator: 'Sockets 3 and 4 are usb outlets. Almost never used. Typically only one of the sockets is used at a time too... We don't need to know which plug is where. We can correlate if the charge rate is close to L1 we will know which pl...
   - `measured_2026_12_07`: Emporia sensor.garage_plugs_power_minute_average (emporia_vue unique sensor.emporia_vue.instant.453414-15): base 120-250 W hourly means (spikes to ~550 W) 11-29..12-07; every L1 charge window 1400-1670 W (11-29 16h, 11-30 02-07h, 11-30 1...
   - `config_first_2026_12_07`: Checked: URA L1 plug_config accepts a per-plug power sensor (energy_pool.py ~4760, measured power replaces 1440 W when set) and assume_charging_when_on (default True). Not sufficient by config alone: (a) the one circuit would be mapped t...
+  - `operator_2026_12_07_one_device`: Operator: 'The L1 is a simple 4 port smart wall outlet with 2 plugs and 2 usb. Any power meter it has serves all 4... it's on the garage a plugs circuit on emporia and that smart plug's entire draw (just the single l1 charger) can also b...
+  - `done_2026_12_07`: ENERGY_COORDINATOR_MANUAL.md §2.4 'Chargers on this house' table (one L1 device, Garage Plugs circuit inference, >=1000 W, -200 W base, loose car/charger coupling, URA gap). ura-v9 Top draws: L1 row (inferred) + Subpanel shown as other l...
 
 ## 🔬 Investigating (0)
 _measuring; truth not yet known_

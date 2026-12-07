@@ -174,6 +174,19 @@ On days where forecast says peak-hour need > solar refill, the EC will:
   (default 95%; number entity — see §3), surplus solar routes to the L2
   EVSEs before it exports. Verified firing 2026-07-16 14:00.
 
+#### Chargers on this house — the physical ground truth (operator 2026-12-07)
+
+| Charger | Device | How its draw is known |
+|---|---|---|
+| Garage A L2 | Emporia EVSE (`switch.garage_a`) | Measured: `sensor.garage_a_power_minute_average` |
+| Garage B L2 | Emporia EVSE (`switch.garage_b`) | Measured: `sensor.garage_b_power_minute_average` |
+| Garage A L1 | ONE Tuya Moes smart wall outlet (`switch.smartplug_moes_wifi_garagealeftfront_socket_1..4`): 2 AC plugs + 2 USB ports, one device, NO power meter. Only one car charges on it at a time; sockets 3 and 4 are the USB ports (almost never used, not chargers) | Inferred: the outlet sits on the Emporia **Garage Plugs** circuit (`sensor.garage_plugs_power_minute_average`), base load 120-250 W (brief spikes to ~550 W). Charging = circuit >= 1000 W; L1 draw ≈ circuit − 200 W. Measured 11-29..12-07: every L1 charge ran the circuit at 1400-1670 W (car draw ≈ 1.4 kW) |
+
+Rules that follow:
+- The L1 is **one charger**, whichever socket is used. A socket being on means the charge window is open, not that a car is drawing (car full, unplugged, or nothing there all give 0 W). Drawing is judged from the circuit power alone.
+- Chargers and cars are **loosely coupled**: chargers are represented from their own power; cars from their own integrations. Neither is derived from the other.
+- **Known URA gap (EV-L1-CHARGING-STATUS-1):** `SmartPlugController` counts 1440 W per socket that is on (`energy_pool.py:4779`) and reports `charging` whenever a socket is on (`energy_pool.py:4800`). With sockets 1 and 2 on and no car, URA shows 2.88 kW and "charging". Dashboards (ura-v9, ura-v8 EV cards and Top draws) use the circuit rule above until the fix ships. Probes: `docs/planning/AUDIT_l1_charger_circuit_and_draw.md`.
+
 ### 2.4a Battery-Aware EV Charging (v5.20.0/v5.21.0, ACTIVATED 2026-07-17)
 
 The hold-then-eval night transition. When a car is plugged in at off-peak

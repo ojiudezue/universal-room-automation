@@ -446,14 +446,17 @@ EN_DRAWS = r"""
 const house=(parseFloat(V(E.l1))||0)+(parseFloat(V(E.l2))||0);
 let C=E.c.map(([e,n])=>[e,n,parseFloat(V(e))]).filter(x=>!isNaN(x[2])&&x[2]>=1);
 const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};const l1=L1();
+// L1 charger = the Garage A smart outlet (one meter-less device, one charger). Its draw is inferred from the Emporia
+// garage plugs circuit (minus ~200 W base) and lives inside SPAN Subpanel: show it as its own row and take it out of Subpanel.
+if(l1==='drawing'){const lw=parseFloat(L1KW())*1000;C=C.map(x=>x[0]===E.sub?[x[0],'Subpanel (other loads)',Math.max(0,x[2]-lw)]:x);C.push([E.gp,'Garage A L1 charger (inferred)',lw,1]);}
 C.sort((a,b)=>b[2]-a[2]);const top=C.slice(0,16);const mx=Math.max(1,...top.map(x=>x[2]));const shown=top.reduce((a,x)=>a+x[2],0);
 const kw=w=>w>=1000?(w/1000).toFixed(2)+' kW':Math.round(w)+' W';
 const rows=top.map(([e,n,w,est])=>`<div onclick="this.dispatchEvent(new CustomEvent('hass-more-info',{bubbles:true,composed:true,detail:{entityId:'${e}'}}));event.stopPropagation()" style="pointer-events:auto;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.06)">
-<span class="sm ell" style="font-weight:600">${n}</span><span class="sm" style="text-align:right;font-weight:600">${kw(w)}</span>
-<div style="grid-column:1/3;height:6px;border-radius:3px;background:#16181a;overflow:hidden"><div style="height:100%;width:${(w/mx*100).toFixed(1)}%;border-radius:3px;background:${w>1500?'#e3b45f':'#5fc4cf'}"></div></div>
-${e===E.sub&&l1==='drawing'?`<span class="xs gold" style="grid-column:1/3">↳ includes Garage A L1 car charging, ${L1KW()} kW</span>`:''}</div>`).join('');
+<span class="sm ell" style="font-weight:600">${n}</span><span class="sm" style="text-align:right;font-weight:600">${est?'~':''}${kw(w)}</span>
+<div style="grid-column:1/3;height:6px;border-radius:3px;background:#16181a;overflow:hidden"><div style="height:100%;width:${(w/mx*100).toFixed(1)}%;border-radius:3px;background:${est?'repeating-linear-gradient(90deg,#e3b45f 0 6px,rgba(227,180,95,.35) 6px 10px)':w>1500?'#e3b45f':'#5fc4cf'}"></div></div>
+</div>`).join('');
 return CSS+`<div class="row" style="align-items:flex-start"><div><div style="font-size:28px;font-weight:300">Top draws now</div><div class="s" style="font-size:14px">House ${kw(house)} · the ${top.length} biggest circuits make up ${kw(shown)} · tap one for its history</div></div></div>
-<div style="margin-top:12px">${rows||'<div class="sm dim">Nothing drawing power</div>'}</div><div class="xs dim" style="margin-top:10px">SPAN circuit meters, live. Panel totals left out. Garage A L1 plugs: ${l1==='drawing'?'charging a car, '+L1KW()+' kW inside Subpanel':l1==='ready'?'on, nothing charging':'off'}.</div>`;
+<div style="margin-top:12px">${rows||'<div class="sm dim">Nothing drawing power</div>'}</div><div class="xs dim" style="margin-top:10px">SPAN circuit meters, live. Panel totals left out. Garage A L1 charger: ${l1==='drawing'?'drawing '+L1KW()+' kW, inferred from the Emporia garage plugs circuit and taken out of Subpanel':l1==='ready'?'on, not drawing':'off'}.</div>`;
 """
 
 
