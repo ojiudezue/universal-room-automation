@@ -1,0 +1,1190 @@
+{
+ "icon": "mdi:home-heart",
+ "screen": [
+  1280,
+  800
+ ],
+ "slots": {},
+ "views": [
+  {
+   "path": "rooms",
+   "title": "Rooms",
+   "icon": "mdi:floor-plan",
+   "max_columns": 4,
+   "sections": [
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Back Hallway"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.breakfast_nook_occupied",
+       "name": "Breakfast Nook",
+       "timeout": 480,
+       "nav": "/ura-v9/room-breakfast-nook",
+       "lights": [
+        {
+         "entity": "switch.shelly2pmg3_28372f239274_switch_0"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_breakfast_chandelier"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_breakfast_overhead"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.breakfast_nook_temperature",
+       "hum": "sensor.breakfast_nook_humidity",
+       "timeout_override": "number.breakfast_nook_timeout_override",
+       "auto": "switch.breakfast_nook_automation",
+       "offline": "sensor.breakfast_nook_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.butler_pantry_occupied",
+       "name": "Butler Pantry",
+       "timeout": 300,
+       "nav": "/ura-v9/room-butler-pantry",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_butlerpantry_overheadlights"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_butlerpantry_pucks"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_butlerpantry_pucks"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.butler_pantry_temperature",
+       "hum": "sensor.butler_pantry_humidity",
+       "timeout_override": "number.butler_pantry_timeout_override",
+       "auto": "switch.butler_pantry_automation",
+       "offline": "sensor.butler_pantry_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.dining_room_occupied",
+       "name": "Dining Room",
+       "timeout": 300,
+       "nav": "/ura-v9/room-dining-room",
+       "lights": [
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_jayabath_2"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_jayabath_2"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.dining_room_temperature",
+       "hum": "sensor.dining_room_humidity",
+       "timeout_override": "number.dining_room_timeout_override",
+       "auto": "switch.dining_room_automation",
+       "offline": "sensor.dining_room_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.guest_bedroom_1_occupied",
+       "name": "Guest Bedroom 1",
+       "timeout": 300,
+       "nav": "/ura-v9/room-guest-bedroom-1",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_dnguestroom_light"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.guest_bedroom_1_temperature",
+       "hum": "sensor.guest_bedroom_1_humidity",
+       "timeout_override": "number.guest_bedroom_1_timeout_override",
+       "auto": "switch.guest_bedroom_1_automation",
+       "offline": "sensor.guest_bedroom_1_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.kitchen_occupied",
+       "name": "Kitchen",
+       "timeout": 300,
+       "nav": "/ura-v9/room-kitchen",
+       "lights": [
+        {
+         "entity": "switch.shelly2pmg3_28372f239274_switch_1"
+        },
+        {
+         "entity": "light.dimmer_tapo_wifi_matter_kitchenoverhead"
+        },
+        {
+         "entity": "switch.switch_tapo_wifi_kitchenrange"
+        },
+        {
+         "entity": "switch.shelly2pmg3_28372f239274_switch_1"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.kitchen_temperature",
+       "hum": "sensor.kitchen_humidity",
+       "timeout_override": "number.kitchen_timeout_override",
+       "auto": "switch.kitchen_automation",
+       "offline": "sensor.kitchen_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.kitchen_pantry_occupied",
+       "name": "Kitchen Pantry",
+       "timeout": 500,
+       "nav": "/ura-v9/room-kitchen-pantry",
+       "lights": [
+        {
+         "entity": "light.dimmer_inovelli_zigbee_pantryoverhead"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_pantry"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_pantry"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.kitchen_pantry_temperature",
+       "hum": "sensor.kitchen_pantry_humidity",
+       "timeout_override": "number.kitchen_pantry_timeout_override",
+       "auto": "switch.kitchen_pantry_automation",
+       "offline": "sensor.kitchen_pantry_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.laundry_occupied",
+       "name": "Laundry",
+       "timeout": 300,
+       "nav": "/ura-v9/room-laundry",
+       "lights": [
+        {
+         "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_laundry"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_laundry1_sw1"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_laundry1_sw2"
+        },
+        {
+         "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_laundry"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_laundry1_sw2"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.laundry_temperature",
+       "hum": "sensor.laundry_humidity",
+       "timeout_override": "number.laundry_timeout_override",
+       "auto": "switch.laundry_automation",
+       "offline": "sensor.laundry_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.garage_hallway_occupied",
+       "name": "Garage Hallway",
+       "timeout": 360,
+       "nav": "/ura-v9/room-garage-hallway",
+       "lights": [
+        {
+         "entity": "light.levds_dimmer_c26a_light"
+        },
+        {
+         "entity": "light.dimmer_tapo_wifi_matter_hallwaycabinet"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.garage_hallway_temperature",
+       "hum": "sensor.garage_hallway_humidity",
+       "timeout_override": "number.garage_hallway_timeout_override",
+       "auto": "switch.garage_hallway_automation",
+       "offline": "sensor.garage_hallway_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.down_guest_bathroom_occupied",
+       "name": "Guest Bedroom 1 Bathroom",
+       "timeout": 300,
+       "nav": "/ura-v9/room-guest-bedroom-1-bathroom",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_overheadlights"
+        },
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.down_guest_bathroom_temperature",
+       "timeout_override": "number.down_guest_bathroom_timeout_override",
+       "auto": "switch.guest_bedroom_1_bathroom_automation",
+       "offline": "sensor.down_guest_bathroom_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.guest_bedroom_1_closet_occupied",
+       "name": "Guest Bedroom 1 Closet",
+       "timeout": 120,
+       "nav": "/ura-v9/room-guest-bedroom-1-closet",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly1pmgen3_wifi_dnguest_closet"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.guest_bedroom_1_closet_temperature",
+       "hum": "sensor.guest_bedroom_1_closet_humidity",
+       "timeout_override": "number.guest_bedroom_1_closet_timeout_override",
+       "auto": "switch.guest_bedroom_1_closet_automation",
+       "offline": "sensor.guest_bedroom_1_closet_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.kitchen_hallway_occupied",
+       "name": "Kitchen Hallway",
+       "timeout": 300,
+       "nav": "/ura-v9/room-kitchen-hallway",
+       "lights": [
+        {
+         "entity": "light.dimmer_tapo_wifi_matter_khallway"
+        },
+        {
+         "entity": "light.dimmer_tapo_wifi_matter_khallway"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.kitchen_hallway_temperature",
+       "hum": "sensor.kitchen_hallway_humidity",
+       "timeout_override": "number.kitchen_hallway_timeout_override",
+       "auto": "switch.kitchen_hallway_automation",
+       "offline": "sensor.kitchen_hallway_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.kitchen_hallway_garage_occupied",
+       "name": "Kitchen Hallway Garage",
+       "timeout": 300,
+       "nav": "/ura-v9/room-kitchen-hallway-garage",
+       "lights": [
+        {
+         "entity": "light.dimmer_tapo_wifi_matter_garagekitchenhallway"
+        },
+        {
+         "entity": "light.dimmer_tapo_wifi_matter_garagekitchenhallway"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.kitchen_hallway_garage_temperature",
+       "hum": "sensor.kitchen_hallway_garage_humidity",
+       "timeout_override": "number.kitchen_hallway_garage_timeout_override",
+       "auto": "switch.kitchen_hallway_garage_automation",
+       "offline": "sensor.kitchen_hallway_garage_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.laundry_closet_occupied",
+       "name": "Laundry Closet",
+       "timeout": 300,
+       "nav": "/ura-v9/room-laundry-closet",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_laundry2_sw1"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.laundry_closet_temperature",
+       "hum": "sensor.laundry_closet_humidity",
+       "timeout_override": "number.laundry_closet_timeout_override",
+       "auto": "switch.laundry_closet_automation",
+       "offline": "sensor.laundry_closet_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.powder_occupied",
+       "name": "Powder",
+       "timeout": 300,
+       "nav": "/ura-v9/room-powder",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_guesttoilet1_sw1"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_guesttoilet1_sw2"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_guesttoilet2_sw1"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_powder"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_guesttoilet2_sw1"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_powder"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.powder_temperature",
+       "hum": "sensor.powder_humidity",
+       "timeout_override": "number.powder_timeout_override",
+       "auto": "switch.powder_automation",
+       "offline": "sensor.powder_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.stair_closet_occupied",
+       "name": "Stair Closet",
+       "timeout": 300,
+       "nav": "/ura-v9/room-stair-closet",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly1pmminig3_wifi_staircloset"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_staircloset"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_staircloset"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "timeout_override": "number.stair_closet_timeout_override",
+       "auto": "switch.stair_closet_automation",
+       "offline": "sensor.stair_closet_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.staircase_occupied",
+       "name": "Staircase",
+       "timeout": 240,
+       "nav": "/ura-v9/room-staircase",
+       "lights": [
+        {
+         "entity": "light.staircase_staircase_chandelier_dimmer"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_stairs"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_stairs"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "timeout_override": "number.staircase_timeout_override",
+       "auto": "switch.staircase_automation",
+       "offline": "sensor.staircase_unavailable_entities"
+      }
+     ]
+    },
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Master Suite"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.master_bedroom_occupied",
+       "name": "Master Bedroom",
+       "timeout": 300,
+       "nav": "/ura-v9/room-master-bedroom",
+       "lights": [
+        {
+         "entity": "light.switch_mmwave_inovelli"
+        },
+        {
+         "entity": "light.shellydimmer2_24d7ebe93470"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.master_bedroom_temperature",
+       "hum": "sensor.master_bedroom_humidity",
+       "timeout_override": "number.master_bedroom_timeout_override",
+       "auto": "switch.master_bedroom_automation",
+       "offline": "sensor.master_bedroom_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.study_a_occupied",
+       "name": "Study A",
+       "timeout": 540,
+       "nav": "/ura-v9/room-study-a",
+       "lights": [
+        {
+         "entity": "light.smart_light_23031714641167590a0248e1e9c00955"
+        },
+        {
+         "entity": "light.switch_leviton_thread_studya_pucks"
+        },
+        {
+         "entity": "light.switch_leviton_thread_studya_fancyoverhead"
+        },
+        {
+         "entity": "light.elgato_bw08k1a03085"
+        },
+        {
+         "entity": "light.elgato_cw39j1a00672"
+        },
+        {
+         "entity": "light.smart_light_23031714641167590a0248e1e9c00955"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.study_a_temperature",
+       "hum": "sensor.study_a_humidity",
+       "timeout_override": "number.studya_room_device_timeout_override",
+       "auto": "switch.study_a_automation",
+       "offline": "sensor.studya_room_device_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.study_b_occupied",
+       "name": "Study B",
+       "timeout": 300,
+       "nav": "/ura-v9/room-study-b",
+       "lights": [
+        {
+         "entity": "light.dimmer_shellyplus_wifi_studyb"
+        },
+        {
+         "entity": "light.dimmer_shellyplus_wifi_studyb1"
+        },
+        {
+         "entity": "light.dimmer_shellyplus_wifi_studyb1"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.study_b_temperature",
+       "hum": "sensor.study_b_humidity",
+       "timeout_override": "number.study_b_timeout_override",
+       "auto": "switch.study_b_automation",
+       "offline": "sensor.study_b_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.av_closet_occupied",
+       "name": "AV Closet",
+       "timeout": 300,
+       "nav": "/ura-v9/room-av-closet",
+       "lights": [
+        {
+         "entity": "switch.av_closet_shelly1pmminig4_avcloset"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.av_closet_temperature_2",
+       "hum": "sensor.av_closet_humidity_2",
+       "timeout_override": "number.av_closet_timeout_override",
+       "auto": "switch.av_closet_automation",
+       "offline": "sensor.av_closet_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.master_toilet_master_toilet_occupied",
+       "name": "Master Bath Toilet",
+       "timeout": 300,
+       "nav": "/ura-v9/room-master-bath-toilet",
+       "lights": [
+        {
+         "entity": "switch.switch_sonoffmini4rm_matter_mastertoilet"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_mastertoilet"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_mastertoilet"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "timeout_override": "number.master_toilet_master_toilet_timeout_override",
+       "auto": "switch.master_bath_toilet_automation",
+       "offline": "sensor.master_bath_toilet_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.master_bathroom_occupied",
+       "name": "Master Bathroom",
+       "timeout": 900,
+       "nav": "/ura-v9/room-master-bathroom",
+       "lights": [
+        {
+         "entity": "switch.shelly2pmg3_34cdb07765dc_switch_0"
+        },
+        {
+         "entity": "switch.shelly2pmg3_34cdb07765dc_switch_1"
+        },
+        {
+         "entity": "switch.sonoff_1002197ef7_1"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.master_bathroom_temperature",
+       "hum": "sensor.master_bathroom_humidity",
+       "timeout_override": "number.master_bathroom_timeout_override",
+       "auto": "switch.master_bathroom_automation",
+       "offline": "sensor.master_bathroom_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.master_closet_master_closet_occupied",
+       "name": "Master Closet",
+       "timeout": 420,
+       "nav": "/ura-v9/room-master-closet",
+       "lights": [
+        {
+         "entity": "switch.switch_sonoffm4rm_matter_mastercloset"
+        },
+        {
+         "entity": "light.rgbw_lux_motion_3rdr_wifi_mastercloset"
+        },
+        {
+         "entity": "switch.smartplug_ua_matter_masterclosetoji"
+        },
+        {
+         "entity": "light.rgbw_lux_motion_3rdr_wifi_mastercloset"
+        },
+        {
+         "entity": "switch.smartplug_ua_matter_masterclosetoji"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.master_closet_temperature",
+       "hum": "sensor.master_closet_master_closet_humidity",
+       "timeout_override": "number.master_closet_master_closet_timeout_override",
+       "auto": "switch.master_closet_automation",
+       "offline": "sensor.master_closet_master_closet_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.master_closet_storage_occupied",
+       "name": "Master Closet Storage",
+       "timeout": 180,
+       "nav": "/ura-v9/room-master-closet-storage",
+       "lights": [
+        {
+         "entity": "switch.switch_sonoffm4rm_matter_masterclosetstorage"
+        },
+        {
+         "entity": "switch.smartplug_ua_matter_masterclosetoji"
+        },
+        {
+         "entity": "switch.smartplug_ua_matter_masterclosetoji"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "timeout_override": "number.master_closet_storage_timeout_override",
+       "auto": "switch.master_closet_storage_automation",
+       "offline": "sensor.master_closet_storage_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.master_hallway_master_hallway_occupied",
+       "name": "Master Hallway",
+       "timeout": 300,
+       "nav": "/ura-v9/room-master-hallway",
+       "lights": [],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.master_hallway_temperature",
+       "hum": "sensor.master_hallway_master_hallway_humidity",
+       "timeout_override": "number.master_hallway_master_hallway_timeout_override",
+       "auto": "switch.master_hallway_automation",
+       "offline": "sensor.master_hallway_master_hallway_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.oji_vanity_occupied",
+       "name": "Oji Vanity",
+       "timeout": 600,
+       "nav": "/ura-v9/room-oji-vanity",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly1pmgen3_wifi_ojivanity"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "hum": "sensor.oji_vanity_humidity",
+       "timeout_override": "number.oji_vanity_timeout_override",
+       "auto": "switch.oji_vanity_automation",
+       "offline": "sensor.oji_vanity_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.study_a_closet_occupied",
+       "name": "Study A Closet",
+       "timeout": 300,
+       "nav": "/ura-v9/room-study-a-closet",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly1pmminigen3_wifi_studyacloset"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.study_a_closet_temperature_2",
+       "hum": "sensor.study_a_closet_humidity_2",
+       "timeout_override": "number.study_a_closet_timeout_override",
+       "auto": "switch.study_a_closet_automation",
+       "offline": "sensor.study_a_closet_unavailable_entities"
+      }
+     ]
+    },
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Entertainment"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.living_room_occupied",
+       "name": "Living Room",
+       "timeout": 300,
+       "nav": "/ura-v9/room-living-room",
+       "lights": [
+        {
+         "entity": "light.white_series_smart_2_1_switch_light_1"
+        },
+        {
+         "entity": "light.d2elv"
+        },
+        {
+         "entity": "light.white_series_smart_2_1_switch_light_1"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.living_room_temperature",
+       "hum": "sensor.living_room_humidity",
+       "timeout_override": "number.living_room_timeout_override",
+       "auto": "switch.living_room_automation",
+       "offline": "sensor.living_room_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.receiving_room_occupied",
+       "name": "Receiving Room",
+       "timeout": 300,
+       "nav": "/ura-v9/room-receiving-room",
+       "lights": [
+        {
+         "entity": "light.dimmer_shellyplus_wifi_receiving2"
+        },
+        {
+         "entity": "switch.switch_shelly1pmgen4_wifi_receivingroom"
+        },
+        {
+         "entity": "light.dimmer_shellyplus_wifi_receiving2"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.receiving_room_temperature",
+       "hum": "sensor.receiving_room_humidity",
+       "timeout_override": "number.receiving_room_timeout_override",
+       "auto": "switch.receiving_room_automation",
+       "offline": "sensor.receiving_room_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.foyer_foyer_occupied",
+       "name": "Foyer",
+       "timeout": 900,
+       "nav": "/ura-v9/room-foyer",
+       "lights": [
+        {
+         "entity": "switch.minir4m_foyer_sonoff_100219a71a_1"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.foyer_temperature",
+       "hum": "sensor.foyer_foyer_humidity",
+       "timeout_override": "number.foyer_foyer_timeout_override",
+       "auto": "switch.foyer_automation",
+       "offline": "sensor.foyer_foyer_unavailable_entities"
+      }
+     ]
+    },
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Upstairs"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.exercise_room_occupied",
+       "name": "Exercise Room",
+       "timeout": 900,
+       "nav": "/ura-v9/room-exercise-room",
+       "lights": [
+        {
+         "entity": "switch.switch_sonoffm4rm_matter_exercise"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rd_zigbee_exercise"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rd_zigbee_exercise"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.exercise_room_temperature",
+       "hum": "sensor.exercise_room_humidity",
+       "timeout_override": "number.exercise_room_timeout_override",
+       "auto": "switch.exercise_room_automation",
+       "offline": "sensor.exercise_room_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.game_room_occupied",
+       "name": "Game Room",
+       "timeout": 540,
+       "nav": "/ura-v9/room-game-room",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly1pmgen3_wifi_gamedeskoverhead"
+        },
+        {
+         "entity": "light.game_room_leviton_dimmer_game_room"
+        },
+        {
+         "entity": "switch.switch_shelly1pmgen3_wifi_gamedeskoverhead"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.game_room_temperature",
+       "hum": "sensor.game_room_humidity",
+       "timeout_override": "number.game_room_timeout_override",
+       "auto": "switch.game_room_automation",
+       "offline": "sensor.game_room_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.upstairs_guest_bedroom_occupied",
+       "name": "Guest Bedroom 2",
+       "timeout": 300,
+       "nav": "/ura-v9/room-guest-bedroom-2",
+       "lights": [
+        {
+         "entity": "switch.switch_sonoffm4rm_matter_upguest"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.upstairs_guest_bedroom_temperature",
+       "hum": "sensor.upstairs_guest_bedroom_humidity",
+       "timeout_override": "number.upstairs_guest_bedroom_timeout_override",
+       "auto": "switch.guest_bedroom_2_automation",
+       "offline": "sensor.upstairs_guestroom_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.jaya_bedroom_bedroom_4_occupied",
+       "name": "Jaya Bedroom",
+       "timeout": 500,
+       "nav": "/ura-v9/room-jaya-bedroom",
+       "lights": [
+        {
+         "entity": "switch.switch_sonoffm4rm_matter_jayabedroom"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.jaya_bedroom_bedroom_4_temperature",
+       "hum": "sensor.jaya_bedroom_bedroom_4_humidity",
+       "timeout_override": "number.jaya_bedroom_bedroom_4_timeout_override",
+       "auto": "switch.jaya_bedroom_automation",
+       "offline": "sensor.jaya_bedroom_bedroom_4_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.media_room_occupied",
+       "name": "Media Room",
+       "timeout": 300,
+       "nav": "/ura-v9/room-media-room",
+       "lights": [
+        {
+         "entity": "light.dimmer_d2lv_thread_mediaroom"
+        },
+        {
+         "entity": "switch.switch_shelly_wifi_mediaroom_sw0"
+        },
+        {
+         "entity": "switch.switch_shelly_wifi_mediaroom_sw1"
+        },
+        {
+         "entity": "light.media_room_mediaroomdimmer"
+        },
+        {
+         "entity": "light.media_room_mediaroomdimmer"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.media_room_temperature",
+       "hum": "sensor.media_room_humidity",
+       "timeout_override": "number.media_room_timeout_override",
+       "auto": "switch.media_automation",
+       "offline": "sensor.media_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
+       "name": "Ziri Bedroom",
+       "timeout": 500,
+       "nav": "/ura-v9/room-ziri-bedroom",
+       "lights": [
+        {
+         "entity": "switch.switch_sonoffm4rm_matter_ziribedroom"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.ziri_bedroom_bedroom_5_temperature",
+       "hum": "sensor.ziri_bedroom_bedroom_5_humidity",
+       "timeout_override": "number.ziri_bedroom_bedroom_5_timeout_override",
+       "auto": "switch.ziri_bedroom_bedroom_5_automation",
+       "offline": "sensor.ziri_bedroom_bedroom_5_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.exercise_room_closet_occupied",
+       "name": "Exercise Room Closet",
+       "timeout": 300,
+       "nav": "/ura-v9/room-exercise-room-closet",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly1pmgen3_wifi_exerciseroomcloset"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "timeout_override": "number.exercise_room_closet_timeout_override",
+       "auto": "switch.exercise_room_closet_automation",
+       "offline": "sensor.exercise_room_closet_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.guest_bedroom_2_bathroom_occupied",
+       "name": "Guest Bedroom 2 Bathroom",
+       "timeout": 300,
+       "nav": "/ura-v9/room-guest-bedroom-2-bathroom",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_upguestbathroom_sconce"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.guest_bedroom_2_bathroom_temperature",
+       "hum": "sensor.guest_bedroom_2_bathroom_humidity",
+       "timeout_override": "number.guest_bedroom_2_bathroom_timeout_override",
+       "auto": "switch.guest_bedroom_2_bathroom_automation",
+       "offline": "sensor.guest_bedroom_2_bathroom_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.guest_bedroom_hallway_guest_bedroom_2_hallway_occupied",
+       "name": "Guest Bedroom 2 Hallway",
+       "timeout": 300,
+       "nav": "/ura-v9/room-guest-bedroom-2-hallway",
+       "lights": [
+        {
+         "entity": "switch.sonoff_1002191ef1_1"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "timeout_override": "number.guest_bedroom_hallway_guest_bedroom_2_hallway_timeout_override",
+       "auto": "switch.guest_bedroom_2_hallway_automation",
+       "offline": "sensor.guest_bedroom_hallway_guest_bedroom_2_hallway_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.jaya_bathroom_occupied",
+       "name": "Jaya Bathroom",
+       "timeout": 900,
+       "nav": "/ura-v9/room-jaya-bathroom",
+       "lights": [
+        {
+         "entity": "light.minir4m_jayabath_overhead"
+        },
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_jayabathshower"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.jaya_bathroom_temperature",
+       "hum": "sensor.jaya_bathroom_humidity",
+       "timeout_override": "number.jaya_bathroom_timeout_override",
+       "auto": "switch.jaya_bathroom_automation",
+       "offline": "sensor.jaya_bathroom_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.media_room_closet_occupied",
+       "name": "Media Room Closet",
+       "timeout": 300,
+       "nav": "/ura-v9/room-media-room-closet",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly1pmgen3_wifi_mediacloset"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.media_room_closet_temperature",
+       "hum": "sensor.media_room_closet_humidity",
+       "timeout_override": "number.media_room_closet_timeout_override",
+       "auto": "switch.media_room_closet_automation",
+       "offline": "sensor.media_room_closet_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.guest_bedroom_2_closet_up_guestbedroom_closet_occupied",
+       "name": "Up Guestbedroom Closet",
+       "timeout": 300,
+       "nav": "/ura-v9/room-up-guestbedroom-closet",
+       "lights": [
+        {
+         "entity": "switch.guest_bedroom_2_closet_switch_shelly1pmg4_wifi_upguestcloset"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "timeout_override": "number.guest_bedroom_2_closet_up_guestbedroom_closet_timeout_override",
+       "auto": "switch.up_guestbedroom_closet_automation",
+       "offline": "sensor.guest_bedroom_2_closet_up_guestbedroom_closet_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.upstairs_hallway_occupied",
+       "name": "Upstairs Hallway",
+       "timeout": 300,
+       "nav": "/ura-v9/room-upstairs-hallway",
+       "lights": [
+        {
+         "entity": "switch.upstairs_hallway_switch_sonoffm4rm_matter_upstairshallway"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.upstairs_hallway_temperature",
+       "hum": "sensor.upstairs_hallway_humidity",
+       "timeout_override": "number.upstairs_hallway_timeout_override",
+       "auto": "switch.upstairs_hallway_automation",
+       "offline": "sensor.upstairs_hallway_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.ziri_bathroom_occupied",
+       "name": "Ziri Bathroom",
+       "timeout": 540,
+       "nav": "/ura-v9/room-ziri-bathroom",
+       "lights": [
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_ziribath"
+        },
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_ziribathsconce"
+        },
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_zirioverhead"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_ziribath"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.ziri_bathroom_temperature",
+       "hum": "sensor.ziri_bathroom_humidity",
+       "timeout_override": "number.ziri_bathroom_timeout_override",
+       "auto": "switch.ziri_bathroom_automation",
+       "offline": "sensor.ziri_bathroom_unavailable_entities"
+      }
+     ]
+    },
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Other"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.garage_a_occupied",
+       "name": "Garage A",
+       "timeout": 300,
+       "nav": "/ura-v9/room-garage-a",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly1pmgen3_wifi_garageaoverhead"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.garage_a_temperature",
+       "hum": "sensor.garage_a_humidity",
+       "timeout_override": "number.garage_a_timeout_override",
+       "auto": "switch.garage_a_automation",
+       "offline": "sensor.garage_a_unavailable_entities"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.garage_b_occupied",
+       "name": "Garage B",
+       "timeout": 300,
+       "nav": "/ura-v9/room-garage-b",
+       "lights": [
+        {
+         "entity": "light.ratgdov25i_dbfe2a_light"
+        },
+        {
+         "entity": "switch.switch_sonoffduo_zigbee_garageboverhead"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "temp": "sensor.garage_b_temperature",
+       "hum": "sensor.garage_b_humidity",
+       "timeout_override": "number.garage_b_timeout_override",
+       "auto": "switch.garage_b_automation",
+       "offline": "sensor.garage_b_unavailable_entities"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

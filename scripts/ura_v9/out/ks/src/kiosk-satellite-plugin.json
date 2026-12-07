@@ -1,0 +1,116 @@
+{
+ "schemaVersion": 1,
+ "apiVersion": 1,
+ "id": "ura-cards",
+ "name": "URA cards",
+ "version": "0.1.0",
+ "minAndroidSdk": 24,
+ "minAppVersion": "2026.12.3",
+ "description": "Universal Room Automation cards for native dashboards: room occupancy with a countdown ring.",
+ "author": "URA",
+ "license": "Apache-2.0",
+ "capabilities": [
+  "dashboard.card",
+  "dashboard.template"
+ ],
+ "settings": [],
+ "dashboard": {
+  "cards": [
+   {
+    "key": "room",
+    "name": "URA room",
+    "icon": "mdi:door",
+    "group": "information",
+    "description": "Occupancy, countdown to let go, temperature, lights and automation state.",
+    "template": "cards/room.json",
+    "size": {
+     "columns": 6,
+     "rows": 2
+    },
+    "settings": [
+     {
+      "key": "entity",
+      "type": "entity",
+      "name": "Occupied sensor",
+      "domains": [
+       "binary_sensor"
+      ]
+     },
+     {
+      "key": "name",
+      "type": "text",
+      "name": "Name"
+     },
+     {
+      "key": "temp",
+      "type": "entity",
+      "name": "Temperature",
+      "domains": [
+       "sensor"
+      ]
+     },
+     {
+      "key": "hum",
+      "type": "entity",
+      "name": "Humidity",
+      "domains": [
+       "sensor"
+      ]
+     },
+     {
+      "key": "timeout_override",
+      "type": "entity",
+      "name": "Timeout knob",
+      "domains": [
+       "number"
+      ]
+     },
+     {
+      "key": "timeout",
+      "type": "number",
+      "name": "Timeout (s)",
+      "min": 30,
+      "max": 7200,
+      "step": 30,
+      "default": 300
+     },
+     {
+      "key": "auto",
+      "type": "entity",
+      "name": "Automation switch",
+      "domains": [
+       "switch"
+      ]
+     },
+     {
+      "key": "offline",
+      "type": "entity",
+      "name": "Offline count",
+      "domains": [
+       "sensor"
+      ]
+     },
+     {
+      "key": "lights",
+      "type": "entities",
+      "name": "Lights"
+     },
+     {
+      "key": "nav",
+      "type": "text",
+      "name": "Open on tap",
+      "placeholder": "/ura-v9/rooms"
+     }
+    ]
+   }
+  ],
+  "templates": [
+   {
+    "key": "ura-rooms",
+    "name": "URA rooms",
+    "template": "templates/ura-rooms.json",
+    "description": "Every URA room as a room card, in use first is not possible natively: by zone."
+   }
+  ]
+ }
+}
