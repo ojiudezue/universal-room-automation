@@ -51,7 +51,7 @@ const occ=V(E.occ)==='on';const t=N(V(E.t));const h=N(V(E.h));const off=parseInt
 const au=E.auto?V(E.auto):null;const eg=E.egress?V(E.egress):null;
 let nx='';if(!occ&&ok(V(E.nxt))){const d=new Date(V(E.nxt));if(d>new Date())nx=' · back ~'+T12(d).replace(':00','');}
 const rem=occ?CD(E.occ,E.tmo):null;const tot=parseFloat(V(E.tov))||E.timeout||300;
-const ot=rem?`<span style="display:inline-flex;align-items:center;gap:5px;margin-left:8px">${RING(rem,tot,15)}${MM(rem)}</span>`:'';
+const ot=rem?`<span style="display:inline-flex;align-items:center;gap:4px;margin-left:7px;font-size:.9em">${RING(rem,tot,12)}${MM(rem)}</span>`:'';
 const lo=E.lights.filter(l=>V(l)==='on').length;const co=E.covers.filter(c=>V(c)==='open').length;const fo=E.fans.filter(f=>V(f)==='on').length;
 const ms=E.media?V(E.media):null;
 const icon=(n,on,txt='')=>`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 ${txt?'7px':'0'};min-width:26px;justify-content:center;border-radius:8px;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'};font-size:12px;font-weight:600">${ic(n,14)}${txt}</span>`;
@@ -226,11 +226,11 @@ let hv='';if(E.hocc&&S(E.hocc)){const ha=S(E.hocc).attributes;const on=V(E.hocc)
 const rem=occ?CD(E.occ,E.tmo):null;const tot=parseFloat(V(E.tov))||E.timeout||300;
 const live=[...E.msens,...E.psens,E.cam].filter(s=>s&&V(s)==='on').length;
 const lk=oa.last_kind_to_fire;
-const big=occ?(rem?`<div style="display:flex;align-items:center;gap:12px">${RING(rem,tot,40)}<div><div class="mid gold">${MM(rem)}</div><div class="xs dim">until URA lets the room go</div></div></div>`
- :`<div class="mid gold">${live?'Sensing now':'Held'}</div><div class="xs dim">${live?live+' signal'+(live>1?'s':'')+' see someone':'by '+(cap(oa.occupancy_source)||'the last signal')+', no live signal'}</div>`)
- :`<div class="mid dim">Empty</div><div class="xs dim">since ${T12(S(E.occ)&&S(E.occ).last_changed)}</div>`;
+const big=occ?(rem?`<span style="display:inline-flex;align-items:center;gap:6px">${RING(rem,tot,14)}<b>${MM(rem)}</b> <span class="dim">to let go</span></span>`
+ :(live?`Sensing now <span class="dim">· ${live} signal${live>1?'s':''}</span>`:`Held <span class="dim">· no live signal</span>`))
+ :`<span class="dim">Empty since ${T12(S(E.occ)&&S(E.occ).last_changed)}</span>`;
 return CSS+`${hd('eye','Occupancy',occ?'In use'+(oa.became_occupied_time?' since '+T12(oa.became_occupied_time):''):'Nobody here',occ?'w':'')}
-<div style="margin-top:12px">${big}</div><div style="margin-top:10px">${L.join('')}${hv}</div>
+<div class="sm gold" style="margin-top:10px">${big}</div><div style="margin-top:8px">${L.join('')}${hv}</div>
 <div class="grow"></div><div style="height:${E.hold?54:0}px"></div><div class="xs dim ell">${lk?'Last signal: '+cap(lk)+' · ':''}lets go ${Math.round(tot/60)} min after the last signal</div>`;
 """
 
