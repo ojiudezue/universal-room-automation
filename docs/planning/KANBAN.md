@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-08T02:11:26-06:00_ - _Data commit: `39a3a8c508d9`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-08T02:20:57-06:00_ - _Data commit: `306fd3c94762`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -1373,12 +1373,13 @@ _created 2026-10-24 · updated 2026-12-05 12:50_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#21 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **waiting_operator**
-_created 2026-12-07 14:10 · updated 2026-12-08 02:04_
+_created 2026-12-07 14:10 · updated 2026-12-08 02:50_
 - **Origin:** 2026-12-07 - Operator: 'read latest update to kiosk satellite and see if v9 can be ported to kiosk satellite as a native dashboard. And if not the ura v8 Lovelace version' (https://kiosksatellite.com/docs/native-dashboards/)
-- **Next:** APPROVE: a 5-min clean run with ura-rooms as Master's start dashboard (setDefaultNativeDashboard, then restore the v8 start URL), telling Homelab before and after -> gives the true native-vs-WebView CPU. Then decide the port. Cleanup at ...
-- **Forensic keys (5):**
+- **Next:** APPROVE: port the wall panels to native (recommended: native adds ~1-2 CPU points over the KS floor vs ~10 for v9 rooms and ~20 for v8 rooms, and memory drops to 39-43%) -> ks.py becomes a second generator target pushed with dashboardPut...
+- **Forensic keys (6):**
   - `tier`: 1
   - `findings_2026_12_07`: KS 2026.12.3 (07 Dec) introduced native dashboards, 2026.12.4 added Gauge/Stack + on-screen-only entity reads. Vendor numbers, Echo Show 8, one dashboard: open 14.3 s vs 0.6 s, CPU 69.5% vs 2.4%, memory 556 vs 215 MB. Model = HA sections...
+  - `bench_2026_12_08`: Operator: 'V8 rooms vs V9 rooms vs v9 Native should be ok for 5 mins each?' and 'If it's in the background it negates the test'. Master, 02:18-02:44 CST (house asleep), getStatsHistory 15 s samples, 5-min windows minus first 30 s. CPU me...
   - `plugin_sdk_2026_12_07`: Operator: 'Read this especially the plugin reference. Does that change anything' (KS native dashboards announcement). YES. Plugin SDK (github jxlarrea/kiosk-satellite-plugins docs/dashboard-cards.md, dashboard-templates.md): file-only pl...
   - `spike_2026_12_07`: Master (rk3566, 4 GB, KS 2026.12.4 via Homelab): installPlugin ura-cards 0.1.0 (file-only) + dashboardFromTemplate plugin:ura-cards/ura-rooms -> native dashboard 'ura-rooms', 46 room cards, literal entity IDs kept. Card works on device: ...
   - `lane_fix_2026_12_08_overnight`: Moved investigating -> waiting_operator: the spike is done and the only next step is your APPROVE for the 5-min native start-dashboard run on Master (a live kiosk change, attended + Homelab told before and after). Nothing left to measure...
