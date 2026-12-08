@@ -13,6 +13,7 @@ Scope: dashboard generator + a file-only Kiosk Satellite plugin. The only change
 - **No automatic fallback (operator, 12-08).** If D0 shows the dock cannot open v9 inside the kiosk, the build **stops and reports to the operator**. Compass is not planned.
 - **Plugin first. This reverses your assumption that vendor cards won't help.** KS shipped new built-in cards in every release from 12.4 to 12.6: Gauge, Stack, Swipe, Tabs, Separator, Pill, Popup, Map. Popup, Pill and Mini graph do help us: they replace things we would otherwise draw. They do not carry URA meaning (timeout rings, inferred L1, auto/paused, offline chips), so the plugin stays the spine. Nothing in the 12.3 to 12.6 notes, the plugin docs or the repo discussions mentions list sort, filter or map, or custom chart cards. No reason to wait.
 - **The generator is a second target of `scripts/ura_v9`.** It pushes one full document per panel with `dashboardPut`, using literal entity IDs. The plugin carries cards and a skin only.
+- **Four targets, one release (operator, 12-08: "we would live with v9 limitations on the kiosk native version. We will need to evolve them together anyway because we now have 4 targets - kiosk native, desktop, tablet and phone. Make sure your plan allows for that release matrix").** Kiosk native is a deliberately smaller surface than v9, and the plan accepts that. Every change ships through the release matrix in §16, never to one target alone.
 - **Tier 2.** This is a web/dashboard build that changes a live wall panel's start surface shared with Homelab.
 
 ## 1. Institutional context verified
@@ -188,8 +189,8 @@ On a throwaway dashboard `ura-probe`:
 - **Live:** each answer recorded on the card. `ura-probe` deleted afterwards.
 
 ### D1: Generator package `scripts/ura_v9/native/` (grows out of `ks.py`)
-Same resolver and `E` dicts. Emits the plugin ZIP (cards + skin + template) and one document per panel.
-- **Test:** `test_card_json_under_64kb`, `test_plugin_card_count_le_16`, `test_every_text_block_has_max_lines`, `test_hold_urls_match_v9_paths` (every room/zone hold URL is a path in the generated v9 doc).
+Same resolver and `E` dicts. Emits the plugin ZIP (cards + skin + template) and one document per panel. Structured for the §16 matrix: a shared, target-neutral layer (`scripts/ura_v9/model.py` or equivalent: per-feature data and per-page feature lists, built once from the Resolver) feeds two emitters, v9 Lovelace (desktop, tablet and phone through its existing breakpoints) and KS native. The native emitter never re-derives what the shared layer already has.
+- **Test:** `test_card_json_under_64kb`, `test_plugin_card_count_le_16`, `test_every_text_block_has_max_lines`, `test_hold_urls_match_v9_paths` (every room/zone hold URL is a path in the generated v9 doc), `test_release_matrix_complete` (every feature in the matrix file has a status for all four targets, and every v9 page and native view maps to a matrix row).
 
 ### D2: Cards + skin + room Popup
 - **Verify:** the §7 acceptance at text scale 1.0 and 1.15.
@@ -276,3 +277,31 @@ D0.c walks this runbook once. The plugin may stay installed.
 ## 15. Open questions for the operator
 
 None blocking. Q1 (native start) and Q2 (no automatic Compass, ask first) were answered 12-08. D0.a is the one gate that comes back to you.
+
+## 16. Release matrix (four targets)
+
+**Targets.**
+
+| Target | Emitter | Surface | Verified by |
+|---|---|---|---|
+| Kiosk native | native emitter (`dashboardPut` per panel, plugin ZIP) | wall panels, 1280x720 now, other sizes per panel | `dashboardPreview` PNGs + one on-device screenshot |
+| Desktop | v9 Lovelace, `WALL` breakpoint (min-width 1201px, `views.py:33`) | browser | browser screenshot at 1440x900 |
+| Tablet | v9 Lovelace, `TABLET` breakpoint (701-1200px, `views.py:31`) | browser / HA app | browser screenshot at 1024x768 |
+| Phone | v9 Lovelace, `PHONE` breakpoint (max 700px, `views.py:30`) | HA companion app | browser screenshot at 390x844 |
+
+**The matrix file.** `scripts/ura_v9/release_matrix.yaml`, one row per feature (the §4 inventory rows, by stable key such as `home.hero`, `rooms.card`, `room.detail`, `energy.top_draws`). Each row gives a status per target:
+- `full`: the feature is there in its complete form.
+- `summary`: a reduced form (e.g. native room popup vs the v9 room page). The row says what is missing.
+- `link`: reached by a link into another target (e.g. native hold -> v9 room page).
+- `none`: deliberately absent, with a one-line reason.
+
+**Rules.**
+1. One command builds every target: `generate.py --save` writes v9 (desktop, tablet, phone share one Lovelace document) and the native emitter writes the plugin and each panel document. A target cannot be released alone by the normal path; `--only native` exists for D0/debugging and prints a warning.
+2. A feature change edits the shared layer, then each target's emitter, and updates its matrix row in the same commit. The matrix test fails if a feature exists in an emitter but not in the matrix, or vice versa.
+3. Acceptance per release runs per target: native previews (no clipping at text scale 1.0 and 1.15), and the three v9 widths in the browser. A change that touches one target's layout still re-checks the others it can reach (shared cards).
+4. Release record: each release of the dashboards gets a short entry in `docs/dashboards/RELEASES.md` with the commit, the plugin version, the panels pushed and the per-target check results. Plugin version bumps on any card or skin change; panels get `dashboardPut` only after the previews pass.
+5. Panel rollout: Master first. Other panels only with Homelab's OK (fleet constraints in §8).
+6. Native-specific limits are recorded once, in the matrix, not re-argued per feature: no list sort, no custom charts, no per-user conditionals (§5).
+
+**Phase 1 matrix (initial):** Home, Rooms, Zones, Climate, Energy, Security are `full` or `summary` on all four targets. Room detail is `summary` on native (popup) with `link` to the v9 page. Energy charts and top draws are `link` on native. Health is `none` on native (owner-only, v9). People, cameras and music are `none` on native in phase 1 and `summary` in phase 2.
+
