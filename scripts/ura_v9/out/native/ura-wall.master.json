@@ -10059,7 +10059,8 @@
          "type": "pill",
          "entity": "cover.konnected_f0f5bd523b00_garage_door",
          "name": "Garage door",
-         "button_type": "slider",
+         "icon": "mdi:garage",
+         "button_type": "state",
          "pill_show": [
           "name",
           "icon",
@@ -10068,6 +10069,14 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "tap_action": {
+          "action": "more-info",
+          "entity": "cover.konnected_f0f5bd523b00_garage_door"
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "cover.konnected_f0f5bd523b00_garage_door"
          }
         },
         {
@@ -10236,7 +10245,8 @@
          "type": "pill",
          "entity": "cover.ratgdov25i_dbfe2a_door",
          "name": "Garage door",
-         "button_type": "slider",
+         "icon": "mdi:garage",
+         "button_type": "state",
          "pill_show": [
           "name",
           "icon",
@@ -10245,6 +10255,14 @@
          "grid_options": {
           "columns": 12,
           "rows": 1
+         },
+         "tap_action": {
+          "action": "more-info",
+          "entity": "cover.ratgdov25i_dbfe2a_door"
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "cover.ratgdov25i_dbfe2a_door"
          }
         },
         {
@@ -12327,6 +12345,11 @@
        },
        "sub_entity": "sensor.ura_energy_coordinator_inclement_state",
        "sub_prefix": "Storm watch: ",
+       "sub_labels": {
+        "none": "clear",
+        "unknown": "clear",
+        "unavailable": "clear"
+       },
        "grid_options": {
         "columns": 12,
         "rows": 2

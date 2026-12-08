@@ -3,7 +3,7 @@
  "apiVersion": 1,
  "id": "ura-cards",
  "name": "URA cards",
- "version": "0.3.0",
+ "version": "0.4.0",
  "minAndroidSdk": 24,
  "minAppVersion": "2026.12.3",
  "description": "Universal Room Automation cards and skin for the native wall dashboard.",

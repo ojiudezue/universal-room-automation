@@ -80,6 +80,14 @@ def control(eid, name, cols=6, kind="switch", icon=None, ver=None):
     return tile(eid, name, cols, 1, {"action": "toggle"} if kind == "switch" else None, icon)
 
 
+def door_control(eid, name, cols=6, ver=None):
+    """A cover that is a way into the house: shows its state, a tap opens more-info (the dialog is the control)."""
+    c = control(eid, name, cols, kind="state", icon="mdi:garage", ver=ver) if has("pill", ver) else tile(eid, name, cols, 1, more(eid), "mdi:garage")
+    c["tap_action"] = more(eid)
+    c["hold_action"] = more(eid)
+    return c
+
+
 def separator(name, ver):
     if has("separator", ver):
         return {"type": "separator", "name": name, "separator_style": "line", "spacing": 6, **g(12, 1)}
@@ -95,7 +103,10 @@ def room_popup(e, ver):
     cards = [room_card(e, detail=True, ver=ver)]
     ctl = [control(l, n, ver=ver) for l, n in zip(e["lights"][:8], e["light_names"])]
     ctl += [control(f, n, ver=ver) for f, n in zip(e["fans"][:2], e["fan_names"])]
-    ctl += [control(cv, n, kind="slider", ver=ver) for cv, n in zip(e["covers"][:4], e["cover_names"])]
+    # A1: a garage door, door or gate (registry/state device_class, never the id) is a state Pill that opens its dialog:
+    # never a slider and never one tap. Blinds and shades keep the slider.
+    for cv, n, door in list(zip(e["covers"], e["cover_names"], e["cover_is_door"]))[:4]:
+        ctl.append(door_control(cv, n, ver=ver) if door else control(cv, n, kind="slider", ver=ver))
     if ctl:
         if len(ctl) % 2:
             ctl[-1]["grid_options"]["columns"] = 12
@@ -279,7 +290,7 @@ def v_energy(M, ver):
     saved = kpi("Saved today", "mdi:cash-plus", EN["saved"], more(EN["saved"]), prefix="$", digits=2)
     ev = {"type": P + "ev", "name": "CX-90 · Garage A", "range": EN["cx_range"], "charge": EN["cx_soc"], "fuel": EN["cx_fuel"], "status": EN["evs"],
           "tap_action": more(EN["evs"]), **g(12, 2)}
-    sit = kpi("Situation", "mdi:weather-lightning", EN["sit"], more(EN["inc"]), labels=SITUATION_WORDS, sub_entity=EN["inc"], sub_prefix="Storm watch: ", cols=12)
+    sit = kpi("Situation", "mdi:weather-lightning", EN["sit"], more(EN["inc"]), labels=SITUATION_WORDS, sub_entity=EN["inc"], sub_prefix="Storm watch: ", sub_labels={"none": "clear", "unknown": "clear", "unavailable": "clear"}, cols=12)
     return {"path": "energy", "title": "Energy", "icon": "mdi:lightning-bolt", "max_columns": MAX_COLUMNS_WALL, "margins": MARGINS,
             "sections": [section([flow], 0), section([strat, rate, cost, saved], 1), section([ev, sit], 2)]}
 
@@ -301,17 +312,23 @@ def v_security(M, ver):
             "sections": [section([sec], 0), section(locks + garages, 1), section(patio, 2)]}
 
 
-def probe_document(M, ver, room_slugs=("guest-bedroom-1-bathroom", "kitchen"), zone_slug="back-hallway"):
+def probe_document(M, ver, room_slugs=("guest-bedroom-1-bathroom", "kitchen", "garage-a"), zone_slug="back-hallway"):
     """`ura-wall-probe`: popup contents laid out as plain sections, because dashboardPreview draws the view, not an open
     popup sheet. Two columns approximate the sheet's width. Preview only; never a start surface."""
     views = []
     for s in room_slugs:
-        e = next(x for x in M["rooms"] if x["slug"] == s)
+        e = next((x for x in M["rooms"] if x["slug"] == s), None)
+        if e is None:  # B5: a renamed room must not break the build
+            print(f"WARNING: probe room {s!r} not found; skipped")
+            continue
         views.append({"path": f"popup-{s}", "title": e["name"], "max_columns": 2, "margins": MARGINS,
                       "sections": [{"cards": [heading(e["name"])] + room_popup(e, ver)["cards"], "column_span": 1}]})
-    z = next(x for x in M["zones"] if x["slug"] == zone_slug)
-    views.append({"path": f"popup-zone-{zone_slug}", "title": z["name"], "max_columns": 2, "margins": MARGINS,
-                  "sections": [{"cards": [heading(z["name"])] + zone_popup(z, M, ver)["cards"]}]})
+    z = next((x for x in M["zones"] if x["slug"] == zone_slug), None)
+    if z is None:
+        print(f"WARNING: probe zone {zone_slug!r} not found; skipped")
+    else:
+        views.append({"path": f"popup-zone-{zone_slug}", "title": z["name"], "max_columns": 2, "margins": MARGINS,
+                      "sections": [{"cards": [heading(z["name"])] + zone_popup(z, M, ver)["cards"]}]})
     return {"schema": 1, "id": "ura-wall-probe", "path": "ura-wall-probe", "title": "URA wall probe", "icon": "mdi:test-tube", "views": views,
             "docks": [{"id": "rail", "edge": "left", "size": DOCK_SIZE, "style": "flat", "cards": [{"type": "navigation"}]}]}
 

@@ -97,3 +97,7 @@ data/energy_fit/*.csv
 
 # KS native push state (local, per panel)
 scripts/ura_v9/out/native/.pushed_plugin_*
+scripts/ura_v9/out/snapshots/
+scripts/ura_v9/out/.generate.lock
+scripts/ura_v9/out/native/sim/
+scripts/ura_v9/**/*snapshot*.json

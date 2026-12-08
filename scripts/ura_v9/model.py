@@ -14,6 +14,7 @@ rooms.room_ents / rooms.short / rooms.slug, zones.zone_ents / zones.zslug, Resol
 from __future__ import annotations
 
 import rooms as roomsmod
+from resolve import DOOR_CLASSES
 import zones as zonesmod
 
 V9_BASE = "/ura-v9"
@@ -99,7 +100,7 @@ def labels(R, eids, room, kind):
     for i, n in enumerate(raw):
         k = kind
         if kind == "Blind":  # a cover's own device class names it (a garage door is not a blind)
-            dc = ((R.state(eids[i]) or {}).get("attributes", {}) or {}).get("device_class")
+            dc = R.device_class(eids[i])
             k = {"garage": "Garage door", "door": "Door", "gate": "Gate", "window": "Window", "awning": "Awning"}.get(dc, "Blind")
         if not n or len(n) > 22 or raw.count(n) > 1:
             n = k if len(eids) == 1 else f"{k} {i + 1}"
@@ -154,11 +155,15 @@ def build(R, panel="master"):
     security["lock_all"] = [security["locks"][0][0], security["locks"][1][0]]  # v9 lock-all: front + garage hallway (views.py:308)
 
     hvac = []
+    warnings = []
     for n in (1, 2, 3):
         z = U(f"sensor.ura_hvac_coordinator_zone_{n}_status")
         p = U(f"sensor.ura_hvac_coordinator_hvac_zone_preset_zone_{n}")
         clim = _state(R, z).get("climate_entity")
         name = _state(R, p).get("zone_name") or f"Zone {n}"
+        if not clim or not _state(R, p).get("zone_name"):
+            # B4: read from live attributes; right after an HA restart these can be missing and the build degrades quietly
+            warnings.append(f"HVAC zone {n}: status/preset attributes missing (climate_entity={clim!r}); thermostat popup or name falls back")
         hvac.append(dict(n=n, status=z, preset=p, climate=X(clim, required=False) if clim else None,
                          name=name, short=name.replace("Entertainment + Master Suite", "Main + Master").replace("Back Hallway", "Back Hall")))
 
@@ -184,6 +189,7 @@ def build(R, panel="master"):
         e["light_names"] = labels(R, e["lights"], e["name"], "Light")
         e["fan_names"] = labels(R, e["fans"], e["name"], "Fan")
         e["cover_names"] = labels(R, e["covers"], e["name"], "Blind")
+        e["cover_is_door"] = [R.device_class(c) in DOOR_CLASSES for c in e["covers"]]
         rooms.append(e)
     zones = []
     for z, E in zs.items():
@@ -194,7 +200,7 @@ def build(R, panel="master"):
     # Rooms without a zone (the garages today) form a group of their own, after the zones.
     loose = [e for e in rooms if not e["zone"]]
     groups = [(z["name"], z) for z in zones] + ([("Garages", None)] if loose else [])
-    return dict(panel=panel, house=house, energy=energy, security=security, hvac=hvac, rooms=rooms, zones=zones,
+    return dict(warnings=warnings, panel=panel, house=house, energy=energy, security=security, hvac=hvac, rooms=rooms, zones=zones,
                 loose=loose, groups=groups, pages=PAGES, native_to_v9=NATIVE_TO_V9)
 
 

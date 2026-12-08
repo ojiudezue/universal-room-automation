@@ -1,11 +1,14 @@
 """Push the native target to one kiosk over the KS Remote API (§8 production push, Master only).
 
-Only the commands below are ever sent. Never: setDefaultNativeDashboard, open/closeNativeDashboard, haNavigate,
-loadUrl, loadStartUrl, reload, restartApp, fleet*, /api/settings, installUpdate. Nothing here changes what the panel
-shows; `dashboardPut` saves a document and `dashboardPreview` draws offscreen.
+Only the commands in ALLOWED are ever sent. Never: setDefaultNativeDashboard, open/closeNativeDashboard, haNavigate,
+loadUrl, loadStartUrl, reload, restartApp, fleet*, /api/settings, installUpdate. `dashboardPut` saves a document and
+`dashboardPreview` draws offscreen; neither changes the screen today. Once `ura-wall` is the panel's start dashboard
+(D4), a put DOES change what the panel shows, so a push is all-or-nothing: plugin install + enable must both succeed
+before any document is saved, and any failure raises PushError (the caller exits non-zero).
 
 Token: KS_MASTER_TOKEN, else read from KS_ENV_FILE (default ~/Code/homelab-automation/.env). Never printed.
-Quiet window: no call between 06:55 and 10:40 local (Master benchmarks).
+Quiet window: no call between 06:55 and 10:40 local (Master benchmarks). A push checks it ONCE at the start and then
+runs to completion, so it never stops half-way at 06:55; single calls (previews) check it each time.
 """
 from __future__ import annotations
 
@@ -18,10 +21,22 @@ import urllib.request
 from pathlib import Path
 
 PANELS = {"master": "http://192.168.12.116:2324"}
-ALLOWED = {"installPlugin", "enablePlugin", "listPlugins", "dashboardCreate", "dashboardPut", "dashboardGet", "dashboardList",
-           "dashboardPreview", "dashboardSettings", "nativeDashboardUsage", "dashboardDelete", "dashboardPluginCards"}
-OWN_DASHBOARDS = {"ura-wall", "ura-wall-probe"}
+ALLOWED = frozenset({"installPlugin", "enablePlugin", "listPlugins", "dashboardCreate", "dashboardPut", "dashboardGet", "dashboardList",
+                     "dashboardPreview", "dashboardSettings", "nativeDashboardUsage", "dashboardDelete", "dashboardPluginCards"})
+OWN_DASHBOARDS = frozenset({"ura-wall", "ura-wall-probe"})
 QUIET = (datetime.time(6, 55), datetime.time(10, 40))
+PUSH_MARGIN_MIN = 10   # a push does not start within this many minutes of the quiet window (it takes ~1 min)
+PLUGIN_ID = "ura-cards"
+
+
+class PushError(RuntimeError):
+    pass
+
+
+def in_quiet_window(now: datetime.time | None = None, margin_min: int = 0) -> bool:
+    now = now or datetime.datetime.now().time()
+    start = (datetime.datetime.combine(datetime.date(2000, 1, 1), QUIET[0]) - datetime.timedelta(minutes=margin_min)).time()
+    return start <= now < QUIET[1]
 
 
 def _token():
@@ -32,47 +47,72 @@ def _token():
     for line in env.read_text().splitlines():
         if line.startswith("KS_MASTER_TOKEN="):
             return line.split("=", 1)[1].strip().strip('"').strip("'")
-    raise SystemExit("KS_MASTER_TOKEN not found")
+    raise PushError("KS_MASTER_TOKEN not found")
 
 
-def call(cmd, body=None, panel="master", timeout=90):
+def check_command(cmd, body=None):
     if cmd not in ALLOWED:
-        raise SystemExit(f"KS command {cmd} is not allowed by this build")
-    now = datetime.datetime.now().time()
-    if QUIET[0] <= now < QUIET[1]:
-        raise SystemExit(f"KS quiet window {QUIET[0]:%H:%M}-{QUIET[1]:%H:%M}: no KS calls now ({now:%H:%M})")
+        raise PushError(f"KS command {cmd} is not allowed by this build")
     if cmd == "dashboardDelete" and (body or {}).get("id") not in OWN_DASHBOARDS:
-        raise SystemExit("dashboardDelete only for dashboards this build created")
+        raise PushError("dashboardDelete only for dashboards this build created")
+
+
+def call(cmd, body=None, panel="master", timeout=90, check_window=True):
+    check_command(cmd, body)
+    if check_window and in_quiet_window():
+        raise PushError(f"KS quiet window {QUIET[0]:%H:%M}-{QUIET[1]:%H:%M}: no KS calls now")
     req = urllib.request.Request(f"{PANELS[panel]}/api/commands/{cmd}", data=json.dumps(body or {}).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {_token()}", "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
 
 
-def installed_version(panel="master", plugin_id="ura-cards"):
-    r = call("listPlugins", panel=panel)
-    return next((p.get("version") for p in r.get("data", []) if p.get("id") == plugin_id), None)
+def _ok(r, what):
+    if not (isinstance(r, dict) and r.get("ok")):
+        raise PushError(f"{what} failed: {(r or {}).get('error') if isinstance(r, dict) else r!r}")
+    return r
 
 
-def push(zip_path: Path, docs: list[dict], version: str, panel="master", force_plugin=False, state_dir: Path | None = None):
-    """installPlugin only when the plugin bytes changed (hash kept beside the ZIP), then dashboardPut each document."""
+def plugin_state(panel="master", _call=None):
+    """(version, enabled) of ura-cards on the panel, (None, False) when absent."""
+    _call = _call or call
+    r = _ok(_call("listPlugins", panel=panel, check_window=False), "listPlugins")
+    p = next((p for p in r.get("data", []) if p.get("id") == PLUGIN_ID), None)
+    return (p.get("version"), bool(p.get("enabled"))) if p else (None, False)
+
+
+def push(zip_path: Path, docs: list[dict], version: str, panel="master", force_plugin=False, state_dir: Path | None = None, _call=None):
+    """Install the plugin when its bytes changed or it is not installed+enabled at this version, then save each doc.
+
+    Raises PushError on: the quiet window (checked once, with a margin), a failed install or enable (no document is
+    saved after that), a failed dashboardCreate or dashboardPut. The plugin hash is recorded only after install AND
+    enable both succeed, so a half-done install is retried next run.
+    """
+    _call = _call or call
+    if in_quiet_window(margin_min=PUSH_MARGIN_MIN):
+        raise PushError(f"KS quiet window {QUIET[0]:%H:%M}-{QUIET[1]:%H:%M} (with a {PUSH_MARGIN_MIN} min margin): push not started")
     out = {}
     data = zip_path.read_bytes()
     h = hashlib.sha256(data).hexdigest()
     hf = (state_dir or zip_path.parent) / f".pushed_plugin_{panel}"
-    if force_plugin or not hf.exists() or hf.read_text().strip() != h or installed_version(panel) != version:
-        r = call("installPlugin", {"data": base64.b64encode(data).decode(), "trusted": True}, panel)
-        out["installPlugin"] = r.get("ok"), r.get("error")
-        r = call("enablePlugin", {"id": "ura-cards"}, panel)
-        out["enablePlugin"] = r.get("ok"), r.get("error")
-        if out["installPlugin"][0]:
-            hf.write_text(h)
-    have = {d["id"] for d in call("dashboardList", panel=panel).get("data", [])}
+    have_v, enabled = plugin_state(panel, _call)
+    unchanged = hf.exists() and hf.read_text().strip() == h and have_v == version and enabled
+    if force_plugin or not unchanged:
+        if hf.exists():
+            hf.unlink()  # forget the old hash first: a failure below must lead to a retry, not a skip
+        _ok(_call("installPlugin", {"data": base64.b64encode(data).decode(), "trusted": True}, panel, check_window=False), "installPlugin")
+        out["installPlugin"] = True
+        _ok(_call("enablePlugin", {"id": PLUGIN_ID}, panel, check_window=False), "enablePlugin")
+        out["enablePlugin"] = True
+        hf.write_text(h)
+    else:
+        out["plugin"] = f"unchanged {version}, enabled"
+    have = {d["id"] for d in _ok(_call("dashboardList", panel=panel, check_window=False), "dashboardList").get("data", [])}
     for d in docs:
         if d["id"] not in have:
-            call("dashboardCreate", {"title": d["title"]}, panel)
-        r = call("dashboardPut", {"doc": d}, panel)
-        out[f"dashboardPut {d['id']}"] = r.get("ok"), r.get("error")
+            _ok(_call("dashboardCreate", {"title": d["title"]}, panel, check_window=False), f"dashboardCreate {d['id']}")
+        _ok(_call("dashboardPut", {"doc": d}, panel, check_window=False), f"dashboardPut {d['id']}")
+        out[f"dashboardPut {d['id']}"] = True
     return out
 
 

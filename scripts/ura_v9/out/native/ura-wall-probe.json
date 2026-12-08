@@ -401,6 +401,186 @@
    ]
   },
   {
+   "path": "popup-garage-a",
+   "title": "Garage A",
+   "max_columns": 2,
+   "margins": {
+    "top": 8,
+    "left": 12,
+    "bottom": 16,
+    "right": 12
+   },
+   "sections": [
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Garage A"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.garage_a_occupied",
+       "name": "Garage A",
+       "temp": "sensor.garage_a_temperature",
+       "hum": "sensor.garage_a_humidity",
+       "timeout_override": "number.garage_a_timeout_override",
+       "timeout": 300,
+       "auto": "switch.garage_a_automation",
+       "offline": "sensor.garage_a_unavailable_entities",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly1pmgen3_wifi_garageaoverhead"
+        }
+       ],
+       "detail": true,
+       "motion": "binary_sensor.garage_a_motion_3",
+       "presence": "binary_sensor.garage_a_sensor_presence",
+       "cam": "binary_sensor.garage_a_camera_person_detected",
+       "next": "sensor.garage_a_next_occupancy_time",
+       "tmin": "number.garage_a_comfort_temperature_min",
+       "tmax": "number.garage_a_comfort_temperature_max",
+       "grid_options": {
+        "columns": 12,
+        "rows": 3
+       },
+       "tap_action": {
+        "action": "more-info",
+        "entity": "binary_sensor.garage_a_occupied"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-garage-a"
+       }
+      },
+      {
+       "type": "separator",
+       "name": "In this room",
+       "separator_style": "line",
+       "spacing": 6,
+       "grid_options": {
+        "columns": 12,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.switch_shelly1pmgen3_wifi_garageaoverhead",
+       "name": "Overhead",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "cover.konnected_f0f5bd523b00_garage_door",
+       "name": "Garage door",
+       "icon": "mdi:garage",
+       "button_type": "state",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       },
+       "tap_action": {
+        "action": "more-info",
+        "entity": "cover.konnected_f0f5bd523b00_garage_door"
+       },
+       "hold_action": {
+        "action": "more-info",
+        "entity": "cover.konnected_f0f5bd523b00_garage_door"
+       }
+      },
+      {
+       "type": "separator",
+       "name": "Automation",
+       "separator_style": "line",
+       "spacing": 6,
+       "grid_options": {
+        "columns": 12,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.garage_a_automation",
+       "name": "URA",
+       "icon": "mdi:robot",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.garage_a_override_occupied",
+       "name": "Hold in use",
+       "icon": "mdi:account-lock",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.garage_a_override_vacant",
+       "name": "Hold empty",
+       "icon": "mdi:account-off",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.garage_a_manual_mode",
+       "name": "Manual",
+       "icon": "mdi:hand-back-right",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      }
+     ],
+     "column_span": 1
+    }
+   ]
+  },
+  {
    "path": "popup-zone-back-hallway",
    "title": "Back Hallway",
    "max_columns": 2,

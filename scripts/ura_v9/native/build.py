@@ -43,6 +43,10 @@ def to_png(path: Path):
     return path
 
 
+class NativeBuildError(RuntimeError):
+    pass
+
+
 def previews(docs, panel):
     from . import push
     pv = OUT / "previews" / ("text" + C._os.environ["URA_KS_TEXT_SCALE_SIM"].replace(".", "") if C._K != 1 else "")
@@ -62,28 +66,43 @@ def previews(docs, panel):
 
 
 def build(R, v9cfg, v9_used, a):
+    """Offline: model -> documents + plugin files in out/native/. Raises NativeBuildError; never touches the panel."""
     ver = a.ks_version or PANEL_KS_VERSION[a.panel]
     M = model.build(R, a.panel)
+    for w in M["warnings"]:
+        print("WARNING (native):", w)
     if R.missing():
-        print("NATIVE UNRESOLVED:", R.missing())
-        sys.exit(2)
+        raise NativeBuildError(f"NATIVE UNRESOLVED: {R.missing()}")
     doc = emit.document(M, ver, in_use_first=a.in_use_first)
     probe = emit.probe_document(M, ver)
-    fs = plugin.files(model.NATIVE_TO_V9, emit.HA_BASE)
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"ura-wall.{a.panel}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False))
-    (OUT / "ura-wall-probe.json").write_text(json.dumps(probe, indent=1, ensure_ascii=False))
-    (OUT / "v9_ref.json").write_text(json.dumps(v9_ref(v9cfg, v9_used), indent=1))
-    z = plugin.write(OUT, fs)
+    sim = C._K != 1
+    # a text-scale simulation is a throwaway plugin: own folder and lock, so it never bumps the real version
+    pdir = OUT / "sim" if sim else OUT
+    pdir.mkdir(parents=True, exist_ok=True)
+    lock = pdir / "plugin.lock.json"
+    fs0 = plugin.files(model.NATIVE_TO_V9, emit.HA_BASE, version="0.0.0")
+    version = plugin.resolve_version(plugin.content_hash(fs0), lock)[0]
+    fs = plugin.files(model.NATIVE_TO_V9, emit.HA_BASE, version=version)
+    if not sim:
+        (OUT / f"ura-wall.{a.panel}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False))
+        (OUT / "ura-wall-probe.json").write_text(json.dumps(probe, indent=1, ensure_ascii=False))
+        (OUT / "v9_ref.json").write_text(json.dumps(v9_ref(v9cfg, v9_used), indent=1))
+    z = plugin.write(pdir, fs, lock)
     print(f"native: panel={a.panel} ks={ver} views={len(doc['views'])} cards={sum(len(s['cards']) for v in doc['views'] for s in v['sections'])} "
-          f"plugin={z.name} ({z.stat().st_size} B) doc={len(json.dumps(doc)) // 1024} KB")
-    if a.save:
-        from . import push
-        res = push.push(z, [doc, probe], C.VERSION, a.panel)
-        print("push:", res)
-        if "installPlugin" in res and a.preview:
-            import time
-            time.sleep(10)  # a fresh install keeps drawing the previous templates for a few seconds (12-08)
-    if a.preview:
-        print("previews:", json.dumps(previews([doc, probe], a.panel), indent=1))
-    return doc
+          f"plugin={z.name} ({z.stat().st_size} B) doc={len(json.dumps(doc)) // 1024} KB{' [text-scale simulation]' if sim else ''}")
+    return dict(doc=doc, probe=probe, zip=z, version=version)
+
+
+def release(art, a):
+    """Push to the panel (after v9 is saved). Raises push.PushError on any failure."""
+    from . import push
+    docs = [art["doc"]] + ([art["probe"]] if a.probe else [])
+    res = push.push(art["zip"], docs, art["version"], a.panel, force_plugin=a.force_plugin)
+    print("push:", res)
+    if "installPlugin" in res and a.preview:
+        import time
+        time.sleep(10)  # a fresh install keeps drawing the previous templates for a few seconds (12-08)
+
+
+def preview_all(art, a):
+    print("previews:", json.dumps(previews([art["doc"]] + ([art["probe"]] if a.probe else []), a.panel), indent=1))

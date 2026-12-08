@@ -9,7 +9,7 @@ Rules kept here (tested in scripts/ura_v9/tests/test_native.py):
 from __future__ import annotations
 
 PLUGIN_ID = "ura-cards"
-VERSION = "0.3.0"
+VERSION = "0.4.0"  # base when out/native/plugin.lock.json is absent; plugin.py bumps it from the content hash
 
 # v9 palette (views.py TEAL/GOLD/..., js.py CSS)
 TEXT, MUTED, DIM = "#eceff1", "#8a9299", "#6b737a"
@@ -104,11 +104,12 @@ def lookup(expr, table, default):
 
 
 # ------------------------------------------------------------------ expressions shared by cards
-LEFT = "max(minutes_until(entity.attributes.timeout_at) ?? 0, 0)"
-TOT = "max(((num(state(config.timeout_override)) ?? config.timeout) / 60), 1)"
-COUNTING = "entity.active && entity.attributes.timeout_at != null && (minutes_until(entity.attributes.timeout_at) ?? 0) > 0"
+MINUTE = "now.minute * 0"   # read `now` so the card redraws each minute (see above)
+LEFT = f"max((minutes_until(entity.attributes.timeout_at) ?? 0) + {MINUTE}, 0)"
+TOT = "max((((num(state(config.timeout_override)) ?? 0) > 0 ? num(state(config.timeout_override)) : config.timeout) / 60), 1)"
+COUNTING = f"entity.active && entity.attributes.timeout_at != null && (minutes_until(entity.attributes.timeout_at) ?? 0) + {MINUTE} > 0"
 # minutes since a past time, compact ("2h ago"); minutes_until is negative for the past
-AGO_M = "abs(min(minutes_until({t}) ?? 0, 0))"
+AGO_M = "abs(min((minutes_until({t}) ?? 0) + now.minute * 0, 0))"
 
 
 def ago(t):
@@ -127,14 +128,14 @@ def _room_compact():
     mins = T(f"={LEFT} + 'm'", F_SM, AMBER, "semibold", visible=f"={COUNTING}")
     dot = {"type": "box", "width": 9, "height": 9, "radius": 5, "fill": f"=entity.active ? '{AMBER}' : 'rgba(255,255,255,.18)'"}
     ring = {"type": "arc", "visible": f"={COUNTING}", "size": 14, "width": 3, "start": 270, "sweep": 360, "color": AMBER, "track": TRACK,
-            "animate": 400, "value": f"=clamp({LEFT} / {TOT}, 0, 1)"}
+            "value": f"=clamp({LEFT} / {TOT}, 0, 1)"}
     lights = {"type": "repeat", "items": "=config.lights ?? []", "direction": "row", "gap": 3,
               "template": {"type": "box", "width": 6, "height": 6, "radius": 3, "fill": f"=active(item.entity) ? '{AMBER}' : 'rgba(255,255,255,.16)'"}}
     paused = chip("Paused", ORANGE_BG, ORANGE, visible="=config.auto != null && state(config.auto) == 'off'")
     offline = chip("=state(config.offline)", RED_BG, "#ffffff", "mdi:wifi-off", visible="=(num(state(config.offline)) ?? 0) > 0")
     window = chip("open", "#c8740c", "#ffffff", "mdi:window-open-variant", visible="=config.egress != null && state(config.egress) == 'on'")
     body = col(
-        T("=config.name ?? entity.name", F_MD, TEXT, "semibold", lines=2, line_height=1.15),
+        T("=config.name ?? entity.name ?? ''", F_MD, TEXT, "semibold", lines=2, line_height=1.15),
         spacer(),
         row(dot, status, ring, mins, gap=5),
         row(T(f"={ROOM_TEMP}", F_SM, f"=entity.active ? '{AMBER}' : '#c4cbd0'", "semibold"), lights, spacer(), window, offline, paused, gap=6),
@@ -156,7 +157,7 @@ def _room_detail():
     tmin, tmax = "num(state(config.tmin))", "num(state(config.tmax))"
     comfort = T(f"=({tmin} != null && {tmax} != null) ? 'Comfort ' + round({tmin}) + '–' + round({tmax}) + '°' : ''", F_SM, MUTED)
     body = col(
-        row(T("=config.name ?? entity.name", F_LG, TEXT, "semibold", flex=1),
+        row(T("=config.name ?? entity.name ?? ''", F_LG, TEXT, "semibold", flex=1),
             chip("=entity.active ? 'In use' : 'Empty'", f"=entity.active ? '{AMBER_BG}' : '{CHIP}'", f"=entity.active ? '{AMBER}' : '#c4cbd0'", size=F_SM)),
         T(since, F_SM, f"=entity.active ? '{AMBER}' : '{MUTED}'", lines=2),
         spacer(4),
@@ -184,13 +185,14 @@ ZN = "(num(state(config.entity)) ?? 0)"
 ZR = "(attr(config.entity, 'rooms') ?? [])"
 ZTOT = "(attr(config.entity, 'total_rooms') ?? 0)"
 # "In use: Kitchen, Den" with a hard length bound so the line never ellipsizes (at most two names, else one + "+N").
-ZNAMES = (f"({ZN} == 0 ? 'Nobody here' : ({ZN} == 1 ? 'In use: ' + {ZR}[0] : "
-          f"(len({ZR}[0]) + len({ZR}[1]) <= 28 && {ZN} == 2 ? 'In use: ' + {ZR}[0] + ', ' + {ZR}[1] : 'In use: ' + {ZR}[0] + ' +' + ({ZN} - 1))))")
+ZL = f"len({ZR})"
+ZNAMES = (f"({ZL} == 0 ? 'Nobody here' : ({ZL} == 1 ? 'In use: ' + {ZR}[0] : "
+          f"(len({ZR}[0]) + len({ZR}[1]) <= 28 && {ZL} == 2 ? 'In use: ' + {ZR}[0] + ', ' + {ZR}[1] : 'In use: ' + {ZR}[0] + ' +' + ({ZL} - 1))))")
 
 
 def _zone_header():
     body = col(
-        row(T("=config.name", F_MD, TEXT, "bold", flex=1),
+        row(T("=config.name ?? ''", F_MD, TEXT, "bold", flex=1),
             T(f"={ZN} + ' of ' + {ZTOT}", F_XS, f"={ZN} > 0 ? '{AMBER}' : '{MUTED}'", "semibold", visible="=config.entity != null"),
             T(f"='· ' + {fmt_temp('state(config.temp)')}", F_XS, MUTED, "semibold", visible="=config.temp != null"), gap=6),
         T(f"=config.entity == null ? (config.note ?? '') : {ZNAMES}", F_XS, f"={ZN} > 0 ? '{AMBER}' : '{MUTED}'"),
@@ -201,7 +203,7 @@ def _zone_header():
 def _zone_card():
     mode = "state(config.mode)"
     body = col(
-        row(T("=config.name", F_LG, TEXT, "semibold", flex=1),
+        row(T("=config.name ?? ''", F_LG, TEXT, "semibold", flex=1),
             chip(f"=(attr(config.presence, 'is_overridden') ? 'Set to ' : 'Mode ') + ({lookup(mode, {'auto': 'auto', 'occupied': 'in use', 'away': 'away', 'sleep': 'sleep'}, mode)})",
                  f"=attr(config.presence, 'is_overridden') ? '{AMBER_BG}' : '{TEAL_BG}'", f"=attr(config.presence, 'is_overridden') ? '{AMBER}' : '{TEAL}'",
                  visible="=config.mode != null")),
@@ -255,8 +257,8 @@ def _hero():
     sunset = hm("attr(config.sun, 'next_setting')")
     date_line = (f"=date(now.iso, 'EEEE d MMMM') + ({wx} != null ? ' · ' + {lookup(wx, WX_WORDS, wx)} : '') + "
                  f"(attr(config.sun, 'next_setting') != null ? ' · sunset ' + {sunset} : '')")
-    rooms = "(num(state(config.rooms)) ?? 0)"
     rl = "(attr(config.rooms, 'rooms') ?? [])"
+    rooms = f"len({rl})"  # A7: count and names from the same list
     rooms_s = (f"({rooms} == 0 ? 'No rooms in use.' : ({rooms} == 1 ? {rl}[0] + ' is the only room in use.' : "
                f"({rooms} == 2 ? {rl}[0] + ' and ' + {rl}[1] + ' are in use.' : {rooms} + ' rooms in use.')))")
     res = "attr(config.entity, 'residents_home')"
@@ -300,11 +302,12 @@ def _need_row(visible, text, color):
             "child": row({"type": "box", "width": 8, "height": 8, "radius": 4, "fill": color}, T(text, F_SM, TEXT, "semibold", flex=1), gap=8)}
 
 
-NM_ON = "!contains(['idle', 'clear', 'none', 'ok', 'unknown', 'unavailable'], state(config.nm))"
-LOCKS_SILENT = "(contains(['unknown', 'unavailable'], state(config.locks[0].entity)) ? 1 : 0) + (contains(['unknown', 'unavailable'], state(config.locks[1].entity)) ? 1 : 0) + (contains(['unknown', 'unavailable'], state(config.locks[2].entity)) ? 1 : 0)"
+NM_ON = "state(config.nm) != null && !contains(['idle', 'clear', 'none', 'ok', 'unknown', 'unavailable'], state(config.nm))"
+# silent = configured but null/unknown/unavailable/None, as v9 !ok() (js.py:68,134)
+LOCKS_SILENT = " + ".join(f"(config.locks[{i}] != null && (state(config.locks[{i}].entity) == null || contains(['unknown', 'unavailable', 'None'], state(config.locks[{i}].entity))) ? 1 : 0)" for i in range(3))
 OFFLINE = "(num(state(config.offline)) ?? 0)"
-GEN_ON = "!contains(['off', 'standby', 'ready', 'unknown', 'unavailable'], state(config.gen))"
-ANOM_ON = "!contains(['normal', 'nominal', 'ok', 'unknown', 'unavailable'], state(config.anom))"
+GEN_ON = "state(config.gen) != null && !contains(['off', 'standby', 'ready', 'unknown', 'unavailable'], state(config.gen))"
+ANOM_ON = "state(config.anom) != null && !contains(['normal', 'nominal', 'ok', 'unknown', 'unavailable'], state(config.anom))"
 NEEDS_N = f"(({NM_ON}) ? 1 : 0) + (({LOCKS_SILENT}) > 0 ? 1 : 0) + ({OFFLINE} > 0 ? 1 : 0) + (({GEN_ON}) ? 1 : 0) + (({ANOM_ON}) ? 1 : 0)"
 NEEDS = backdrop(f"=({NEEDS_N}) > 0 ? 'rgba(90,61,34,.35)' : 'rgba(0,0,0,0)'", col(
     {"type": "box", "padding": [0, 0, 6, 0], "child": cap_label(f"=({NEEDS_N}) > 0 ? 'NEEDS YOU · ' + ({NEEDS_N}) : 'ALL CLEAR'", f"=({NEEDS_N}) > 0 ? '{ORANGE}' : '{GREEN}'")},
@@ -399,7 +402,7 @@ ENERGY_FLOW = backdrop("rgba(0,0,0,0)", col(
 # ------------------------------------------------------------------ hvac zone
 PRESET_WORDS = {"home": "Home", "away": "Away", "sleep": "Sleep", "eco": "Eco", "none": "No preset"}
 HVAC_ZONE = backdrop("rgba(0,0,0,0)", col(
-    row(T("=config.name", F_MD, TEXT, "semibold", flex=1),
+    row(T("=config.name ?? ''", F_MD, TEXT, "semibold", flex=1),
         chip(f"={lookup('state(config.preset)', PRESET_WORDS, 'state(config.preset)')}",
              f"=state(config.preset) == 'home' ? '{AMBER_BG}' : '{CHIP}'", f"=state(config.preset) == 'home' ? '{AMBER}' : '#c4cbd0'")),
     row(T("=" + fmt_temp("attr(config.entity, 'current_temperature')"), F_HUGE, TEXT, "light", line_height=1.0),
@@ -413,13 +416,13 @@ HVAC_ZONE = backdrop("rgba(0,0,0,0)", col(
 
 
 # ------------------------------------------------------------------ security
-def _sec_line(list_key, i, on_states, on_text, off_text):
+def _sec_line(list_key, i, safe_state):
     it = f"config.{list_key}[{i}]"
-    on = f"contains({on_states}, state({it}.entity))"
-    silent = f"contains(['unknown', 'unavailable'], state({it}.entity))"
-    return row(T(f"={it}.name", F_SM, TEXT, flex=1),
-               T(f"={silent} ? 'not reporting' : ({on} ? '{on_text}' : '{off_text}')", F_SM,
-                 f"={silent} ? '{ORANGE}' : ({on} ? '{ORANGE}' : '{GREEN}')", "semibold"), gap=8, visible=f"={it} != null")
+    st = f"state({it}.entity)"
+    silent = f"({st} == null || contains(['unknown', 'unavailable', 'None'], {st}))"
+    safe = f"{st} == '{safe_state}'"
+    return row(T(f"={it}.name ?? 'Unnamed'", F_SM, TEXT, flex=1),
+               T(f"={silent} ? 'not reporting' : {st}", F_SM, f"={safe} ? '{GREEN}' : '{ORANGE}'", "semibold"), gap=8, visible=f"={it} != null")
 
 
 PATIO_OPEN = " + ".join(f"(config.patio[{i}] != null && contains(['open', 'opening'], state(config.patio[{i}].entity)) ? 1 : 0)" for i in range(5))
@@ -432,10 +435,10 @@ SECURITY = backdrop("rgba(0,0,0,0)", col(
     T(f"={OPEN_N} > 0 ? ({OPEN_L}[0].name ?? {OPEN_L}[0]) + ({OPEN_N} > 1 ? ' +' + ({OPEN_N} - 1) : '') : ''", F_SM, ORANGE, visible=f"={OPEN_N} > 0"),
     spacer(4),
     cap_label("LOCKS"),
-    *[_sec_line("locks", i, "['unlocked', 'open', 'unlocking']", "unlocked", "locked") for i in range(3)],
+    *[_sec_line("locks", i, "locked") for i in range(3)],
     spacer(4),
     cap_label("GARAGES"),
-    *[_sec_line("garages", i, "['open', 'opening', 'closing']", "open", "closed") for i in range(2)],
+    *[_sec_line("garages", i, "closed") for i in range(2)],
     row(T("Patio covers", F_SM, TEXT, flex=1), T(f"=({PATIO_OPEN}) > 0 ? ({PATIO_OPEN}) + ' open' : 'all closed'", F_SM, f"=({PATIO_OPEN}) > 0 ? '{ORANGE}' : '{GREEN}'", "semibold"), gap=8),
     gap=4, fill=True), pad=(14, 16))
 
