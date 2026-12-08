@@ -183,6 +183,7 @@ On a throwaway dashboard `ura-probe`:
   - Decides T1 (a) or (b).
 - **f. Built-ins (M2):** one each of Pill, Navigation, Tile, Light, Cover, Thermostat, Popup, Clock and weather. `dashboardPreview` renders each, with no unknown-card placeholder.
 - **g. L1:** the `repeat` next-TOU expression renders the right time.
+- **i. Round-trip residue (operator 2026-12-08: "Why would we need the v9 web under the native?"):** after native -> v9 -> back to native, is the v9 WebView page still loaded behind native? Measure CPU for 5 min after the return. If v9 stays alive, pick the unload path: KS idle "return to home" (does it reload the native start and drop the page?) or a return link that first leaves v9. Native must end every round trip with no HA page loaded.
 - **h. Informational only:** CPU of native opened over a loaded v9 home (5-minute window, D4 method). Not a design input; recorded to explain the v9 stack cost.
 - **Live:** each answer recorded on the card. `ura-probe` deleted afterwards.
 
