@@ -954,7 +954,7 @@ class TestInboundProcessing:
         # v3.15.3: unknown commands only reply when there's context
         nm._notifications_today_count = 1
         response = await nm._process_inbound_reply(None, "companion", "foobar")
-        assert "Unknown command" in response
+        assert "didn't understand" in response
         assert nm._inbound_by_command["unknown"] == 1
 
     @pytest.mark.asyncio
