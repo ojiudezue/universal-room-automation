@@ -167,7 +167,7 @@ Surfaces: Home, Rooms, Zones, Climate, Energy, Security, the room popup (three r
 3. **Diff list.** Look at every pair and write every visible difference: position, size, type size and weight, colour, spacing, icon, wording, clipping, alignment. Write it down; "looks close" is not a diff list.
 4. **Fix and repeat** until the diff list for a surface is empty except ledger rows (§5a). No cap on rounds.
 5. **Operator check.** Send the operator the final side-by-side pairs per surface, both sizes, with the ledger rows that apply. The operator's yes closes the surface.
-6. **On device.** After the operator's yes, one on-device screenshot per surface on Master (1280x720) through the KS `screenshot` command, compared with the preview pair. Edit mode can hide differences, so the device screenshot is the last check. 10.1" on-device needs Homelab's OK (Master-only rule); until then the 10.1" proof is the preview.
+6. **On device.** After the operator's yes, one on-device screenshot per surface on Master (1280x720) through the KS `screenshot` command, compared with the preview pair. Edit mode can hide differences, so the device screenshot is the last check. 10.1" on-device runs on **Study B** (operator 12-08: "I can change the limit. We can pick another tablet. Use the Study B Panel"), once Homelab has it on KS 12.5+ with the Remote API on; same rules as Master.
 
 Who: the builder runs the loop and writes the diff lists; the orchestrator inspects every pair independently before anything goes to the operator.
 
