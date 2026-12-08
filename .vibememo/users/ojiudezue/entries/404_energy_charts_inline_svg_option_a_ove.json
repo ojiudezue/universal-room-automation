@@ -1,0 +1,27 @@
+{
+ "format_version": "2.1",
+ "author": "ojiudezue",
+ "session_id": "claude_20261208_ks_native",
+ "timestamp": "2026-12-08T10:10:00Z",
+ "entry_id": "404",
+ "type": "decision",
+ "weight": "significant",
+ "category": "ux",
+ "title": "Energy charts: inline SVG (option A) over the ECharts raw card; labs and ECharts removed",
+ "summary": "Operator: 'A wins in a walk'. Kept the inline SVG charts on /ura-v9/energy, deleted both lab pages and uninstalled the ECharts Raw Card.",
+ "why": "A rendered cleanly with no extra frontend dependency; the ECharts card added a HACS resource and JS weight on low-power panels for no visible gain.",
+ "alternatives_considered": [
+  "ECharts raw card (lab B) - dropped: extra dependency, heavier on rk3566 panels"
+ ],
+ "implications": "Energy charts stay generator-owned SVG; any new chart follows that pattern. Native KS panels cannot show them (no custom chart card), so they are 'link' rows in the release matrix.",
+ "confidence": "high",
+ "revisit_trigger": "A chart need SVG cannot meet (interaction, zoom) or KS ships a chart card.",
+ "refs": {
+  "cards": [
+   "V9-ENERGY-GRAPHS-SVG-1"
+  ],
+  "commits": [
+   "868816584"
+  ]
+ }
+}

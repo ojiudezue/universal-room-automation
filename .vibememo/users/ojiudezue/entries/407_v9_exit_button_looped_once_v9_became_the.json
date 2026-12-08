@@ -1,0 +1,25 @@
+{
+ "format_version": "2.1",
+ "author": "ojiudezue",
+ "session_id": "claude_20261208_ks_native",
+ "timestamp": "2026-12-08T10:10:00Z",
+ "entry_id": "407",
+ "type": "observation",
+ "weight": "notable",
+ "category": "ux",
+ "title": "v9 exit button looped once v9 became the default; now reloads the page with ?disable_km",
+ "summary": "Exit navigated to '/', which is the default dashboard; with v9 as default it lands back in kiosk mode with no sidebar. kiosk_mode only reads ?disable_km on a full load, so the button uses a button-card javascript action (window.location.assign).",
+ "why": "Operator spotted it: 'Right now it exits to the default dash which is v8, so you see the problem'. Verified in the browser: in-app navigate kept the sidebar hidden; full load showed it (255 px).",
+ "alternatives_considered": [
+  "Navigate to /config or /profile (admin-only or off-target)",
+  "ks://ha-kiosk link (KS-only, not for desktop/phone)"
+ ],
+ "implications": "Exit no longer depends on which dashboard is default. Not yet tapped on a panel.",
+ "confidence": "high",
+ "revisit_trigger": "kiosk_mode changes how disable_km is read.",
+ "refs": {
+  "commits": [
+   "237f8da25"
+  ]
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "format_version": "2.1",
+ "author": "ojiudezue",
+ "session_id": "claude_20261208_ks_native",
+ "timestamp": "2026-12-08T10:10:00Z",
+ "entry_id": "405",
+ "type": "pivot",
+ "weight": "critical",
+ "category": "architecture",
+ "title": "Wall panels move to Kiosk Satellite native dashboards via a file-only plugin; Master boots into native",
+ "summary": "KS 2026.12.3 native dashboards + the plugin SDK make v9 portable as JSON card templates. Measured on Master: native-only start dashboard ~1.5 CPU points over the KS floor (27.4% vs 25.8%), v9 rooms ~10, v8 rooms ~20; memory 39% vs 50-60%. Operator chose native as the start screen with v9 one tap away.",
+ "why": "WebView Lovelace (v8/v9) is the dominant panel CPU/memory cost on rk3566 panels and causes the v8 render spin; native drops it to near the floor. The operator asked for the clean measurement ('If it's in the background it negates the test'), so native was benched as the start dashboard with no HA page loaded.",
+ "alternatives_considered": [
+  "Keep v9 in the WebView (dropped: ~10 pts CPU, +11% memory)",
+  "Start on HA and open native over it (dropped: keeps v9 loaded underneath)",
+  "Wait for KS built-in cards (dropped: they never carry URA meaning; plugin is the supported extension)",
+  "Compass swipe layout (operator: ask first)"
+ ],
+ "implications": "Native is a smaller surface than v9 and the operator accepts that. Every round trip into v9 must end with no HA page left loaded behind native (D0.i). Fleet rollout depends on Homelab (Master is fleet leader with auto_update; 12.4 left followers stuck on the install prompt).",
+ "confidence": "medium",
+ "revisit_trigger": "Daytime benches (today 07:xx and 10:00) contradict the night numbers, or D0 shows the dock cannot open v9 inside the kiosk.",
+ "refs": {
+  "cards": [
+   "KIOSK-NATIVE-DASH-PORT-1"
+  ],
+  "docs": [
+   "docs/planning/PLANNING_ks_native_dashboard.md"
+  ],
+  "commits": [
+   "71d93f313",
+   "0c3e85ee0",
+   "ecf361e21",
+   "a9696110f"
+  ]
+ }
+}

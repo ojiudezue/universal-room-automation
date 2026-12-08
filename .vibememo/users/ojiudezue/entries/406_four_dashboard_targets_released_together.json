@@ -1,0 +1,32 @@
+{
+ "format_version": "2.1",
+ "author": "ojiudezue",
+ "session_id": "claude_20261208_ks_native",
+ "timestamp": "2026-12-08T10:10:00Z",
+ "entry_id": "406",
+ "type": "decision",
+ "weight": "significant",
+ "category": "process",
+ "title": "Four dashboard targets released together through one converging release matrix",
+ "summary": "Kiosk native, desktop, tablet, phone. A shared target-neutral model feeds the v9 Lovelace emitter and the KS native emitter; release_matrix.yaml gives each feature a status per target (full/summary/link/none); native gaps carry blocked_on KS-capability tags and the emitter branches on KS_CAPS, with a release watcher matching KS notes to those tags.",
+ "why": "Operator: 'we now have 4 targets... Make sure your plan allows for that release matrix' and 'Kiosk limitations will shrink over time and the matrix will converge. KS ships at a blistering pace.' Without a matrix the native target silently drifts; without capability flags each KS release forces a rewrite.",
+ "alternatives_considered": [
+  "Separate native generator with its own data derivation (dropped: two generators drift)",
+  "Hard-coded per-version workarounds (dropped: KS cadence makes them stale within weeks)"
+ ],
+ "implications": "Every dashboard feature change touches the shared layer, each emitter and its matrix row in one commit; the non-full native count is the convergence metric. v9 moves onto the shared layer later, byte-identical first.",
+ "confidence": "high",
+ "revisit_trigger": "A fifth target (e.g. PWA) or KS gaining full Lovelace parity.",
+ "refs": {
+  "cards": [
+   "KIOSK-NATIVE-DASH-PORT-1"
+  ],
+  "docs": [
+   "docs/planning/PLANNING_ks_native_dashboard.md#16"
+  ],
+  "commits": [
+   "dde22ef6c",
+   "58d2d32f5"
+  ]
+ }
+}
