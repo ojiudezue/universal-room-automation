@@ -6,6 +6,7 @@ import re
 
 import js
 import zones as zmod
+from resolve import DOOR_CLASSES
 from views import tile, view, small_btn, TEAL, PHONE_TILE_CSS, back_bar, back_btn
 
 PRIMARY_TYPES = {"bedroom", "common_area", "generic", "media_room", "utility"}
@@ -312,13 +313,17 @@ def nice(R, eid, fallback):
 
 def room_page(R, e, owner):
     back = {"action": "navigate", "navigation_path": "/ura-v9/rooms"}
+    # Garage doors, doors and gates (device_class from the registry or state, never the id) are not blinds: they never sit
+    # in the one-tap open/close-all row or the close button; each gets a row whose tap opens its dialog (review A1).
+    doors = [c for c in e["covers"] if R.device_class(c) in DOOR_CLASSES]
+    blinds = [c for c in e["covers"] if c not in doors]
     scenes = {"type": "horizontal-stack", "cards": [], "card_mod": {"style": "#root { gap: 10px; width: fit-content; }"}}
     for i, l in enumerate(e["lights"][:1]):
         scenes["cards"].append(small_btn("", {"action": "toggle", "entity": l}, icon="bulb", w="52px", h="52px", radius="15px"))
     for f in e["fans"][:1]:
         scenes["cards"].append(small_btn("", {"action": "toggle", "entity": f}, icon="fan", w="52px", h="52px", radius="15px"))
-    for c in e["covers"][:1]:
-        scenes["cards"].append(small_btn("", {"action": "perform-action", "perform_action": "cover.close_cover", "target": {"entity_id": e["covers"]}}, icon="blinds", w="52px", h="52px", radius="15px"))
+    for c in blinds[:1]:
+        scenes["cards"].append(small_btn("", {"action": "perform-action", "perform_action": "cover.close_cover", "target": {"entity_id": blinds}}, icon="blinds", w="52px", h="52px", radius="15px"))
     hx = {"bk": (back_btn("Rooms", "/ura-v9/rooms"), [{"position": "absolute"}, {"left": "18px"}, {"top": "18px"}, {"z-index": "3"}])}
     if scenes["cards"]:
         hx["sc"] = (scenes, [{"position": "absolute"}, {"left": "24px"}, {"bottom": "24px"}, {"z-index": "2"}])
@@ -335,8 +340,12 @@ def room_page(R, e, owner):
         rows.append(ctl_row(l, "Light" if len(e["lights"]) == 1 else f"Light {i + 1}", "light"))
     for f in e["fans"][:1]:
         rows.append(ctl_row(f, "Fan", "fan"))
-    if e["covers"]:
-        rows.append(blinds_row(e["covers"]))
+    if blinds:
+        rows.append(blinds_row(blinds))
+    for d in doors[:2]:
+        r_ = ctl_row(d, "Garage door" if R.device_class(d) == "garage" else "Door", "cover")
+        r_["tap_action"] = r_["hold_action"] = {"action": "more-info", "entity": d}
+        rows.append(r_)
     if e["auto"]:
         rows.append(ctl_row(e["auto"], "URA automation", "switch"))
     here = tile("here", ROOM_HERE, E=e, extra={"rows": ({"type": "vertical-stack", "cards": rows[:5], "card_mod": {"style": "#root { gap: 6px; }"}},
