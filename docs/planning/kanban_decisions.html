@@ -264,12 +264,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-07T10:48:44-06:00</b></span>
-<span>data <b>df61676735ac</b></span>
+<span>generated <b>2026-12-07T11:37:49-06:00</b></span>
+<span>data <b>20c5edfa4e0b</b></span>
 <span>reconciled <b>2026-12-06</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
-<h2 id="decisions-h">Decisions <span class="count">42</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
+<h2 id="decisions-h">Decisions <span class="count">43</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
 <article class="decision" data-id="CAMERA-SEAM-VALIDATION-1">
 <div class="dhd">
 <span class="id">CAMERA-SEAM-VALIDATION-1</span>
@@ -457,20 +457,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-BLE-PROXY-PLACEMENT-1">Your answer for BLE-PROXY-PLACEMENT-1</label><textarea id="ans-BLE-PROXY-PLACEMENT-1" rows="2" placeholder="Your answer for BLE-PROXY-PLACEMENT-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
-<article class="decision" data-id="PERIMETER-DETECTION-WENT-DARK-1">
-<div class="dhd">
-<span class="id">PERIMETER-DETECTION-WENT-DARK-1</span>
-<span class="since">waiting since 2026-11-12 13:20</span>
-</div>
-<div class="dtitle">Exterior person detection went fully dark for ~26h on 2026-09-14/15 and then recovered on its own — nothing noticed either the outage or the recovery</div>
-<p class="ask"><b>PICK</b> (when back): A (recommended) treat it as a host problem: keep the ping power-cycle automation, and have HomeLab read the Frigate2 host logs for 11-01 03:53 and 11-07 13:14 (kernel/USB/network) plus /api/stats detectors to confirm which detector runs; B swap/reseat the Coral. -&gt; A: I hand the log read to HomeLab and close the Coral framing.</p>
-<div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) treat it as a host problem: keep the ping power-cycle...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>swap/reseat the Coral</button>
-</div>
-<form class="answer"><label for="ans-PERIMETER-DETECTION-WENT-DARK-1">Your answer for PERIMETER-DETECTION-WENT-DARK-1</label><textarea id="ans-PERIMETER-DETECTION-WENT-DARK-1" rows="2" placeholder="Your answer for PERIMETER-DETECTION-WENT-DARK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
 <article class="decision" data-id="NM-BB-CHATGUID-SELFSEND-1">
 <div class="dhd">
 <span class="id">NM-BB-CHATGUID-SELFSEND-1</span>
@@ -622,16 +608,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-EGRESS-ANCHOR-COVERAGE-1">Your answer for EGRESS-ANCHOR-COVERAGE-1</label><textarea id="ans-EGRESS-ANCHOR-COVERAGE-1" rows="2" placeholder="Your answer for EGRESS-ANCHOR-COVERAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
-<article class="decision" data-id="AV-CLOSET-UPS-BATTERY-1">
-<div class="dhd">
-<span class="id">AV-CLOSET-UPS-BATTERY-1</span>
-<span class="since">waiting since 2026-12-05 02:05</span>
-</div>
-<div class="dtitle">AV closet UPS battery is dead (reads 100%, collapses at transfer) so the network drops on every grid outage</div>
-<p class="ask"><b>DO</b>: replace the AV closet UPS battery (check the label; this model typically takes two 12 V lead-acid packs), then run its self-test -&gt; I verify the float voltage is about 27 V and the self-test passes over NUT, then build the monthly test + alert.</p>
-<form class="answer"><label for="ans-AV-CLOSET-UPS-BATTERY-1">Your answer for AV-CLOSET-UPS-BATTERY-1</label><textarea id="ans-AV-CLOSET-UPS-BATTERY-1" rows="2" placeholder="Your answer for AV-CLOSET-UPS-BATTERY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
 <article class="decision" data-id="FOYER-FISHEYE-DEWARP-1">
 <div class="dhd">
 <span class="id">FOYER-FISHEYE-DEWARP-1</span>
@@ -640,66 +616,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Dewarp the Foyer fisheye still before any interior vision read; the Foyer camera also sees the Living Room (cross-room overlap)</div>
 <p class="ask"><b>DO</b> (daylight, someone standing in the foyer, 1 min): send &#x27;describe foyer&#x27; and tell me if the count is right -&gt; right: I close the dewarp leg; wrong: I re-fit INTERIOR_DEWARP_VIEWS_BY_DEVICE (reviewed constant). The overlap zone (residual_overlap_2026_11_25) I do at the next attended session with you on the still.</p>
 <form class="answer"><label for="ans-FOYER-FISHEYE-DEWARP-1">Your answer for FOYER-FISHEYE-DEWARP-1</label><textarea id="ans-FOYER-FISHEYE-DEWARP-1" rows="2" placeholder="Your answer for FOYER-FISHEYE-DEWARP-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="INTERIOR-PATH-ZERO-1120-1">
-<div class="dhd">
-<span class="id">INTERIOR-PATH-ZERO-1120-1</span>
-<span class="since">waiting since 2026-12-05 02:05</span>
-</div>
-<div class="dtitle">Entries seen by the doorbell_lite camera (Garage A door) never get an interior path, because the path map has no inward edge from it, so the &#x27;no path&#x27; alarm fires on days when only that camera sees entries</div>
-<p class="ask"><b>APPROVE</b> (recommended A): A) I add one inward edge {from: camera.doorbell_lite, to: camera.garage_a_2, kind: inward} to /config/universal_room_automation/interior_paths.json in an attended session (backup first; the map revalidates live within 30 s, no restart), then check the next doorbell_lite entry writes an interior_path row; or B) leave the map and stop counting doorbell_lite entries toward the alarm (code, Tier 1). VERIFY with A: a person entering at Garage A passes doorbell_lite (outside the lintel) and then camera.garage_a_2 - correct?</p>
-<form class="answer"><label for="ans-INTERIOR-PATH-ZERO-1120-1">Your answer for INTERIOR-PATH-ZERO-1120-1</label><textarea id="ans-INTERIOR-PATH-ZERO-1120-1" rows="2" placeholder="Your answer for INTERIOR-PATH-ZERO-1120-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="LANDSCAPE-RETRY-POSTFIX-CHECK-1">
-<div class="dhd">
-<span class="id">LANDSCAPE-RETRY-POSTFIX-CHECK-1</span>
-<span class="since">waiting since 2026-12-05 02:05</span>
-</div>
-<div class="dtitle">Landscape Lighting retry loop — post-fix dropout check vs 62/10-day Matter baseline</div>
-<p class="ask"><b>APPROVE</b>: let me add continue_on_error: true to the first step of automation.landscape_lighting_lifx_matter_version (the Dewenwils transformer switch.turn_on). Re-read 10-28: that step still has no continue_on_error; the retry loops already have it. HA automation edit, attended session, reversible. AND DO: check the 7 GK/Hampton fixtures that stayed unavailable through the whole 10-27 evening on-window: GK perimeter 4, 7, 8, side-approach 10, 11, 12, Hampton spot 2 (side-approach 9 lit for about 2 minutes on 10-26 only). Perimeter 1 and 3 came on normally. -&gt; On APPROVE I make the edit and re-measure two nights after.</p>
-<form class="answer"><label for="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1">Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1</label><textarea id="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1" rows="2" placeholder="Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">
-<div class="dhd">
-<span class="id">NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</span>
-<span class="since">waiting since 2026-12-05 02:05</span>
-</div>
-<div class="dtitle">Prove the text &#x27;diag&#x27; menu answers on WhatsApp and the HA app (only iMessage is proven live)</div>
-<p class="ask"><b>DO</b>: reply &#x27;diag&#x27; to any URA notification in the HA app -&gt; a channel=companion row closes this card (WhatsApp proven 11-30).</p>
-<form class="answer"><label for="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</label><textarea id="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1" rows="2" placeholder="Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="PEOPLE-SCREEN-1">
-<div class="dhd">
-<span class="id">PEOPLE-SCREEN-1</span>
-<span class="since">waiting since 2026-12-05 02:05</span>
-</div>
-<div class="dtitle">People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet</div>
-<p class="ask"><b>DO</b> (1 min): in URA -&gt; Coordinator Manager options -&gt; People, clear one room pick on any person and save -&gt; I read person_profiles; the key gone/empty closes this. Profile saving without a reload is already proven.</p>
-<form class="answer"><label for="ans-PEOPLE-SCREEN-1">Your answer for PEOPLE-SCREEN-1</label><textarea id="ans-PEOPLE-SCREEN-1" rows="2" placeholder="Your answer for PEOPLE-SCREEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="SAFETY-SENSOR-FLEET-HEALTH-1">
-<div class="dhd">
-<span class="id">SAFETY-SENSOR-FLEET-HEALTH-1</span>
-<span class="since">waiting since 2026-12-05 02:05</span>
-</div>
-<div class="dtitle">The house&#x27;s only smoke detector has been invisible to Home Assistant since the 10-15 restart, and several leak and gas sensors are dead or misfiled, so Safety cannot see those hazards</div>
-<p class="ask"><b>DO</b> (config, no code): replace the laundry leak puck battery; remove the ghost ziribathroom_water_leak_2 from the Coordinator Manager leak list; point Jaya Bedroom&#x27;s leak key at the live _2 puck. AND APPROVE: a Tier-2 Safety change that pages once when a life-safety sensor stays unavailable/unknown &gt; 1 h (smoke/gas/CO) or &gt; 6 h (leak), reusing the stuck-signal page with a daily latch -&gt; I write the plan, fold it with SAFETY-NO-INITIAL-SENSOR-PASS-1 (same Safety input-health surface) and build it to review. Safety logic, so explicit approval.</p>
-<form class="answer"><label for="ans-SAFETY-SENSOR-FLEET-HEALTH-1">Your answer for SAFETY-SENSOR-FLEET-HEALTH-1</label><textarea id="ans-SAFETY-SENSOR-FLEET-HEALTH-1" rows="2" placeholder="Your answer for SAFETY-SENSOR-FLEET-HEALTH-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="WALLPANEL-URA-NOTIFY-1">
-<div class="dhd">
-<span class="id">WALLPANEL-URA-NOTIFY-1</span>
-<span class="since">waiting since 2026-12-05 02:05</span>
-</div>
-<div class="dtitle">URA drives the wall-panel bezel LEDs and room-targeted announcements (NM surface)</div>
-<p class="ask"><b>DO</b>: when convenient, turn on switch.ura_nm_panel_channel and run a test leak (plan steps 1-7) -&gt; I confirm only the targeted panels lit and that the ack released them, then close Halo S1b. APPROVE S2 (NM drives room alert lights) separately whenever you want it built.</p>
-<form class="answer"><label for="ans-WALLPANEL-URA-NOTIFY-1">Your answer for WALLPANEL-URA-NOTIFY-1</label><textarea id="ans-WALLPANEL-URA-NOTIFY-1" rows="2" placeholder="Your answer for WALLPANEL-URA-NOTIFY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 <article class="decision" data-id="GENERATOR-OVERLOAD-OUTAGE-1">
@@ -725,11 +641,105 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <article class="decision" data-id="WIGTON-G5-BASELINE-WEEK-1">
 <div class="dhd">
 <span class="id">WIGTON-G5-BASELINE-WEEK-1</span>
-<span class="since">waiting since 2026-12-07 02:05</span>
+<span class="since">waiting since 2026-12-08 02:03</span>
 </div>
 <div class="dtitle">Measure the Wigton presence re-trigger baseline over an ordinary week</div>
-<p class="ask"><b>ANSWER</b> + DO: (1) were guests gone 11-30..12-06? Default I take if you do not object: accept this week as the baseline (fleet 2.4/day, Master Bath excluded as a burst). (2) DO: Living Room anti-interference on Wigton went OFF on 12-01 11:41 - turn it back ON, or say if someone switched it off on purpose. -&gt; I mark the runbook baseline confirmed and re-run G5 after G4 is green again. Recorder keeps ~10 days, so this week&#x27;s raw data is gone ~12-10 (the numbers are saved in the audit doc).</p>
+<p class="ask"><b>DO</b>: on Wigton, turn Living Room anti-interference back ON (or tell me it was switched off on purpose). ANSWER only if guests WERE present 11-30..12-06 (I took the default that they were gone). -&gt; I re-baseline Living Room alone and re-run G5 after G4 is green.</p>
 <form class="answer"><label for="ans-WIGTON-G5-BASELINE-WEEK-1">Your answer for WIGTON-G5-BASELINE-WEEK-1</label><textarea id="ans-WIGTON-G5-BASELINE-WEEK-1" rows="2" placeholder="Your answer for WIGTON-G5-BASELINE-WEEK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="AV-CLOSET-UPS-BATTERY-1">
+<div class="dhd">
+<span class="id">AV-CLOSET-UPS-BATTERY-1</span>
+<span class="since">waiting since 2026-12-08 02:04</span>
+</div>
+<div class="dtitle">AV closet UPS battery is dead (reads 100%, collapses at transfer) so the network drops on every grid outage</div>
+<p class="ask"><b>DO</b>: replace the AV closet UPS battery (check the label; this model typically takes two 12 V lead-acid packs), then run its self-test -&gt; I verify the float voltage is about 27 V and the self-test passes over NUT, then build the monthly test + alert.</p>
+<form class="answer"><label for="ans-AV-CLOSET-UPS-BATTERY-1">Your answer for AV-CLOSET-UPS-BATTERY-1</label><textarea id="ans-AV-CLOSET-UPS-BATTERY-1" rows="2" placeholder="Your answer for AV-CLOSET-UPS-BATTERY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="KIOSK-NATIVE-DASH-PORT-1">
+<div class="dhd">
+<span class="id">KIOSK-NATIVE-DASH-PORT-1</span>
+<span class="since">waiting since 2026-12-08 02:04</span>
+</div>
+<div class="dtitle">Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView)</div>
+<p class="ask"><b>APPROVE</b>: a 5-min clean run with ura-rooms as Master&#x27;s start dashboard (setDefaultNativeDashboard, then restore the v8 start URL), telling Homelab before and after -&gt; gives the true native-vs-WebView CPU. Then decide the port. Cleanup at close: removePlugin ura-cards + dashboardDelete ura-rooms on Master.</p>
+<form class="answer"><label for="ans-KIOSK-NATIVE-DASH-PORT-1">Your answer for KIOSK-NATIVE-DASH-PORT-1</label><textarea id="ans-KIOSK-NATIVE-DASH-PORT-1" rows="2" placeholder="Your answer for KIOSK-NATIVE-DASH-PORT-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="LANDSCAPE-RETRY-POSTFIX-CHECK-1">
+<div class="dhd">
+<span class="id">LANDSCAPE-RETRY-POSTFIX-CHECK-1</span>
+<span class="since">waiting since 2026-12-08 02:04</span>
+</div>
+<div class="dtitle">Landscape Lighting retry loop — post-fix dropout check vs 62/10-day Matter baseline</div>
+<p class="ask"><b>APPROVE</b>: let me add continue_on_error: true to the first step of automation.landscape_lighting_lifx_matter_version (the Dewenwils transformer switch.turn_on). Re-read 10-28: that step still has no continue_on_error; the retry loops already have it. HA automation edit, attended session, reversible. AND DO: check the 7 GK/Hampton fixtures that stayed unavailable through the whole 10-27 evening on-window: GK perimeter 4, 7, 8, side-approach 10, 11, 12, Hampton spot 2 (side-approach 9 lit for about 2 minutes on 10-26 only). Perimeter 1 and 3 came on normally. -&gt; On APPROVE I make the edit and re-measure two nights after.</p>
+<form class="answer"><label for="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1">Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1</label><textarea id="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1" rows="2" placeholder="Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">
+<div class="dhd">
+<span class="id">NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</span>
+<span class="since">waiting since 2026-12-08 02:04</span>
+</div>
+<div class="dtitle">Prove the text &#x27;diag&#x27; menu answers on WhatsApp and the HA app (only iMessage is proven live)</div>
+<p class="ask"><b>DO</b>: reply &#x27;diag&#x27; to any URA notification in the HA app -&gt; a channel=companion row closes this card (WhatsApp proven 11-30).</p>
+<form class="answer"><label for="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</label><textarea id="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1" rows="2" placeholder="Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="PEOPLE-SCREEN-1">
+<div class="dhd">
+<span class="id">PEOPLE-SCREEN-1</span>
+<span class="since">waiting since 2026-12-08 02:04</span>
+</div>
+<div class="dtitle">People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet</div>
+<p class="ask"><b>DO</b> (1 min): in URA -&gt; Coordinator Manager options -&gt; People, clear one room pick on any person and save -&gt; I read person_profiles; the key gone/empty closes this. Profile saving without a reload is already proven.</p>
+<form class="answer"><label for="ans-PEOPLE-SCREEN-1">Your answer for PEOPLE-SCREEN-1</label><textarea id="ans-PEOPLE-SCREEN-1" rows="2" placeholder="Your answer for PEOPLE-SCREEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="SAFETY-SENSOR-FLEET-HEALTH-1">
+<div class="dhd">
+<span class="id">SAFETY-SENSOR-FLEET-HEALTH-1</span>
+<span class="since">waiting since 2026-12-08 02:04</span>
+</div>
+<div class="dtitle">The house&#x27;s only smoke detector has been invisible to Home Assistant since the 10-15 restart, and several leak and gas sensors are dead or misfiled, so Safety cannot see those hazards</div>
+<p class="ask"><b>DO</b> (config, no code): replace the laundry leak puck battery; remove the ghost ziribathroom_water_leak_2 from the Coordinator Manager leak list; point Jaya Bedroom&#x27;s leak key at the live _2 puck. AND APPROVE: a Tier-2 Safety change that pages once when a life-safety sensor stays unavailable/unknown &gt; 1 h (smoke/gas/CO) or &gt; 6 h (leak), reusing the stuck-signal page with a daily latch -&gt; I write the plan, fold it with SAFETY-NO-INITIAL-SENSOR-PASS-1 (same Safety input-health surface) and build it to review. Safety logic, so explicit approval.</p>
+<form class="answer"><label for="ans-SAFETY-SENSOR-FLEET-HEALTH-1">Your answer for SAFETY-SENSOR-FLEET-HEALTH-1</label><textarea id="ans-SAFETY-SENSOR-FLEET-HEALTH-1" rows="2" placeholder="Your answer for SAFETY-SENSOR-FLEET-HEALTH-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="WALLPANEL-URA-NOTIFY-1">
+<div class="dhd">
+<span class="id">WALLPANEL-URA-NOTIFY-1</span>
+<span class="since">waiting since 2026-12-08 02:04</span>
+</div>
+<div class="dtitle">URA drives the wall-panel bezel LEDs and room-targeted announcements (NM surface)</div>
+<p class="ask"><b>DO</b>: when convenient, turn on switch.ura_nm_panel_channel and run a test leak (plan steps 1-7) -&gt; I confirm only the targeted panels lit and that the ack released them, then close Halo S1b. APPROVE S2 (NM drives room alert lights) separately whenever you want it built.</p>
+<form class="answer"><label for="ans-WALLPANEL-URA-NOTIFY-1">Your answer for WALLPANEL-URA-NOTIFY-1</label><textarea id="ans-WALLPANEL-URA-NOTIFY-1" rows="2" placeholder="Your answer for WALLPANEL-URA-NOTIFY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="INTERIOR-PATH-ZERO-1120-1">
+<div class="dhd">
+<span class="id">INTERIOR-PATH-ZERO-1120-1</span>
+<span class="since">waiting since 2026-12-08 02:06</span>
+</div>
+<div class="dtitle">Entries seen by the doorbell_lite camera (Garage A door) never get an interior path, because the path map has no inward edge from it, so the &#x27;no path&#x27; alarm fires on days when only that camera sees entries</div>
+<p class="ask"><b>APPROVE</b> (recommended A): A) I add one inward edge {from: camera.doorbell_lite, to: camera.garage_a_2, kind: inward} to /config/universal_room_automation/interior_paths.json in an attended session (backup first; the map revalidates live within 30 s, no restart), then check the next doorbell_lite entry writes an interior_path row; or B) leave the map and stop counting doorbell_lite entries toward the alarm (code, Tier 1). VERIFY with A: a person entering at Garage A passes doorbell_lite (outside the lintel) and then camera.garage_a_2 - correct?</p>
+<form class="answer"><label for="ans-INTERIOR-PATH-ZERO-1120-1">Your answer for INTERIOR-PATH-ZERO-1120-1</label><textarea id="ans-INTERIOR-PATH-ZERO-1120-1" rows="2" placeholder="Your answer for INTERIOR-PATH-ZERO-1120-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="PERIMETER-DETECTION-WENT-DARK-1">
+<div class="dhd">
+<span class="id">PERIMETER-DETECTION-WENT-DARK-1</span>
+<span class="since">waiting since 2026-12-08 02:06</span>
+</div>
+<div class="dtitle">Exterior person detection went fully dark for ~26h on 2026-09-14/15 and then recovered on its own — nothing noticed either the outage or the recovery</div>
+<p class="ask"><b>PICK</b> (when back): A (recommended) treat it as a host problem: keep the ping power-cycle automation, and have HomeLab read the Frigate2 host logs for 11-01 03:53 and 11-07 13:14 (kernel/USB/network) plus /api/stats detectors to confirm which detector runs; B swap/reseat the Coral. -&gt; A: I hand the log read to HomeLab and close the Coral framing.</p>
+<div class="picks">
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) treat it as a host problem: keep the ping power-cycle...</button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>swap/reseat the Coral</button>
+</div>
+<form class="answer"><label for="ans-PERIMETER-DETECTION-WENT-DARK-1">Your answer for PERIMETER-DETECTION-WENT-DARK-1</label><textarea id="ans-PERIMETER-DETECTION-WENT-DARK-1" rows="2" placeholder="Your answer for PERIMETER-DETECTION-WENT-DARK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 </section>
