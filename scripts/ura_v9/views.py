@@ -145,10 +145,12 @@ def rail(active, owner):
         if path == "health":
             b = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": b}
         cards.append(b)
-    # Way out of the kiosk: kiosk_mode only applies to this dashboard, so the default dashboard has the sidebar.
+    # Way out of the kiosk: the same page with kiosk_mode switched off (?disable_km shows HA's header + sidebar).
+    # Not "/": once v9 is the default dashboard, "/" lands back on v9 with the sidebar hidden, a loop with no way out.
     ex = json.loads(json.dumps(cards[0]))
     ex["variables"]["icon"] = "exit"
-    ex["tap_action"] = {"action": "navigate", "navigation_path": "/"}
+    # A full page load: kiosk_mode reads ?disable_km at load, an in-app navigate leaves the sidebar hidden (tested 12-08).
+    ex["tap_action"] = {"action": "javascript", "javascript": f"[[[ window.location.assign('/ura-v9/{active}?disable_km') ]]]"}
     ex["styles"]["card"] = [x for x in ex["styles"]["card"] if "background" not in x] + [{"background": "transparent"}]
     ex["styles"]["custom_fields"]["b"] = [x for x in ex["styles"]["custom_fields"]["b"] if "color" not in x] + [{"color": "#7c858c"}]
     cards.append(ex)
