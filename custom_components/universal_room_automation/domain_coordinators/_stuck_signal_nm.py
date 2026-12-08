@@ -309,6 +309,30 @@ def stuck_signal_notified(kind: str, key: Tuple[Any, ...]) -> bool:
         return False
 
 
+def seed_stuck_signal_notified(kind: str, key: Tuple[Any, ...]) -> None:
+    """CAMERA-STREAM-RECOVERY-LOW-MISSING-1: re-arm the notified set for a
+    page sent before a restart (its owner persisted it), so the paired
+    ``fire_stuck_signal_recovered`` sends the LOW and a repeat send reads
+    ALREADY_SENT. Touches the notified set only (not the per-day latch).
+    Never raises."""
+    try:
+        _STUCK_SIGNAL_NOTIFIED.add((kind, tuple(key)))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def clear_stuck_signal_notified(kind: str, key: Tuple[Any, ...]) -> None:
+    """Drop ``(kind, key)`` from the notified set and the per-day latch
+    WITHOUT a recovery NM (a persisted page whose owner no longer watches
+    the key, so no LOW can truthfully be sent). Never raises."""
+    try:
+        latch_key = (kind, tuple(key))
+        _STUCK_SIGNAL_NOTIFIED.discard(latch_key)
+        _LATCHES.pop(latch_key, None)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def stuck_signal_dispatch_ready(hass: HomeAssistant) -> bool:
     """Ship 3b review B-L6: a stuck-signal NM can dispatch now (the kill
     switch is on and the NotificationManager is present). Callers that
@@ -370,8 +394,16 @@ async def fire_stuck_signal_recovered(
     key: Tuple[Any, ...],
     message: str,
     now: datetime | None = None,
+    retain_unsent: bool = False,
 ) -> bool:
     """Companion to :func:`fire_stuck_signal` for paired recovery events.
+
+    ``retain_unsent`` (CAMERA-STREAM-RECOVERY-LOW-MISSING-1, camera S2 hold
+    page only): keep ``(kind, key)`` in the notified set unless the LOW was
+    actually handed to NM (kill switch on, NM present, ``async_notify`` not
+    ``False``, no exception), so the caller can retry on a later tick.
+    Default False = the original discard-first behaviour for every other
+    caller.
 
     Used by D4-X7 (actuator flap quarantine) when a quarantined entity
     releases — emits a "recovered" NM and CLEARS the corresponding latch
@@ -387,6 +419,8 @@ async def fire_stuck_signal_recovered(
     if latch_key not in _STUCK_SIGNAL_NOTIFIED:
         _LATCHES.pop(latch_key, None)
         return False
+    if retain_unsent and not stuck_signal_dispatch_ready(hass):
+        return False  # NM not up / kill switch off: keep it for a retry
     _STUCK_SIGNAL_NOTIFIED.discard(latch_key)
     # Clear the latch first so a re-arm can fire immediately even if the
     # NM dispatch below fails.
@@ -399,7 +433,7 @@ async def fire_stuck_signal_recovered(
             return False
         from .notification_manager import Severity  # noqa: PLC0415
 
-        await nm.async_notify(
+        delivered = await nm.async_notify(
             coordinator_id=STUCK_SIGNAL_NM_COORDINATOR_ID,
             severity=Severity.LOW,
             title=f"Stuck signal recovered: {kind}",
@@ -407,11 +441,18 @@ async def fire_stuck_signal_recovered(
             hazard_type=STUCK_SIGNAL_NM_HAZARD_TYPE,
             location=str(kind),
         )
+        if retain_unsent and delivered is False:
+            # NM dropped it before delivery (boot-settle, quiet hours...):
+            # re-arm so the caller retries.
+            _STUCK_SIGNAL_NOTIFIED.add(latch_key)
+            return False
         _LOGGER.info(
             "stuck_signal recovery NM fired: kind=%s key=%s", kind, key,
         )
         return True
     except Exception:  # noqa: BLE001
+        if retain_unsent:
+            _STUCK_SIGNAL_NOTIFIED.add(latch_key)
         _LOGGER.debug(
             "stuck_signal recovery fire failed (swallowed): kind=%s key=%s",
             kind, key, exc_info=True,
