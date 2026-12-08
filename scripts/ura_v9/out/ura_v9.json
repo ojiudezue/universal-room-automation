@@ -1049,8 +1049,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/home?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -1708,8 +1708,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/home?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -3581,8 +3581,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/actions?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -4240,8 +4240,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/actions?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -7226,8 +7226,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/rooms?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -7885,8 +7885,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/rooms?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -10240,77 +10240,6 @@
          "conditions": [
           {
            "condition": "state",
-           "entity": "binary_sensor.game_room_occupied",
-           "state": "on"
-          }
-         ],
-         "card": {
-          "template": [
-           "v9_tile",
-           "v9_e7cd3ea834"
-          ],
-          "variables": {
-           "E": {
-            "name": "Game Room",
-            "occ": "binary_sensor.game_room_occupied",
-            "tmo": "sensor.game_room_occupancy_timeout_remaining",
-            "tov": "number.game_room_timeout_override",
-            "t": "sensor.game_room_temperature",
-            "h": "sensor.game_room_humidity",
-            "off": "sensor.game_room_unavailable_entities",
-            "auto": "switch.game_room_automation",
-            "egress": null,
-            "nxt": "sensor.game_room_next_occupancy_time",
-            "lights": [
-             "switch.switch_shelly1pmgen3_wifi_gamedeskoverhead",
-             "light.game_room_leviton_dimmer_game_room",
-             "switch.switch_shelly1pmgen3_wifi_gamedeskoverhead"
-            ],
-            "fans": [
-             "fan.game_room_ceiling_fan_2"
-            ],
-            "covers": [
-             "cover.shade"
-            ],
-            "media": null,
-            "timeout": 540.0
-           },
-           "OWNER": ""
-          },
-          "type": "custom:button-card",
-          "tap_action": {
-           "action": "navigate",
-           "navigation_path": "/ura-v9/room-game-room"
-          },
-          "hold_action": {
-           "action": "more-info",
-           "entity": "binary_sensor.game_room_occupied"
-          },
-          "styles": {
-           "card": [
-            {
-             "background": "[[[ return states['binary_sensor.game_room_occupied']&&states['binary_sensor.game_room_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
-            },
-            {
-             "border": "[[[ return states['binary_sensor.game_room_occupied']&&states['binary_sensor.game_room_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
-            },
-            {
-             "padding": "10px 14px"
-            }
-           ],
-           "custom_fields": {}
-          },
-          "custom_fields": {},
-          "entity": "binary_sensor.game_room_occupied",
-          "update_timer": 30,
-          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
-         }
-        },
-        {
-         "type": "conditional",
-         "conditions": [
-          {
-           "condition": "state",
            "entity": "binary_sensor.breakfast_nook_occupied",
            "state": "on"
           }
@@ -10373,6 +10302,77 @@
           },
           "custom_fields": {},
           "entity": "binary_sensor.breakfast_nook_occupied",
+          "update_timer": 30,
+          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
+         }
+        },
+        {
+         "type": "conditional",
+         "conditions": [
+          {
+           "condition": "state",
+           "entity": "binary_sensor.game_room_occupied",
+           "state": "on"
+          }
+         ],
+         "card": {
+          "template": [
+           "v9_tile",
+           "v9_e7cd3ea834"
+          ],
+          "variables": {
+           "E": {
+            "name": "Game Room",
+            "occ": "binary_sensor.game_room_occupied",
+            "tmo": "sensor.game_room_occupancy_timeout_remaining",
+            "tov": "number.game_room_timeout_override",
+            "t": "sensor.game_room_temperature",
+            "h": "sensor.game_room_humidity",
+            "off": "sensor.game_room_unavailable_entities",
+            "auto": "switch.game_room_automation",
+            "egress": null,
+            "nxt": "sensor.game_room_next_occupancy_time",
+            "lights": [
+             "switch.switch_shelly1pmgen3_wifi_gamedeskoverhead",
+             "light.game_room_leviton_dimmer_game_room",
+             "switch.switch_shelly1pmgen3_wifi_gamedeskoverhead"
+            ],
+            "fans": [
+             "fan.game_room_ceiling_fan_2"
+            ],
+            "covers": [
+             "cover.shade"
+            ],
+            "media": null,
+            "timeout": 540.0
+           },
+           "OWNER": ""
+          },
+          "type": "custom:button-card",
+          "tap_action": {
+           "action": "navigate",
+           "navigation_path": "/ura-v9/room-game-room"
+          },
+          "hold_action": {
+           "action": "more-info",
+           "entity": "binary_sensor.game_room_occupied"
+          },
+          "styles": {
+           "card": [
+            {
+             "background": "[[[ return states['binary_sensor.game_room_occupied']&&states['binary_sensor.game_room_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
+            },
+            {
+             "border": "[[[ return states['binary_sensor.game_room_occupied']&&states['binary_sensor.game_room_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
+            },
+            {
+             "padding": "10px 14px"
+            }
+           ],
+           "custom_fields": {}
+          },
+          "custom_fields": {},
+          "entity": "binary_sensor.game_room_occupied",
           "update_timer": 30,
           "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
          }
@@ -10455,6 +10455,75 @@
          "conditions": [
           {
            "condition": "state",
+           "entity": "binary_sensor.butler_pantry_occupied",
+           "state": "on"
+          }
+         ],
+         "card": {
+          "template": [
+           "v9_tile",
+           "v9_e7cd3ea834"
+          ],
+          "variables": {
+           "E": {
+            "name": "Butler Pantry",
+            "occ": "binary_sensor.butler_pantry_occupied",
+            "tmo": "sensor.butler_pantry_occupancy_timeout_remaining",
+            "tov": "number.butler_pantry_timeout_override",
+            "t": "sensor.butler_pantry_temperature",
+            "h": "sensor.butler_pantry_humidity",
+            "off": "sensor.butler_pantry_unavailable_entities",
+            "auto": "switch.butler_pantry_automation",
+            "egress": null,
+            "nxt": "sensor.butler_pantry_next_occupancy_time",
+            "lights": [
+             "switch.switch_shelly2pmgen3_wifi_butlerpantry_overheadlights",
+             "switch.switch_shelly2pmgen3_wifi_butlerpantry_pucks",
+             "switch.switch_shelly2pmgen3_wifi_butlerpantry_pucks"
+            ],
+            "fans": [],
+            "covers": [
+             "cover.ptry"
+            ],
+            "media": null,
+            "timeout": 300.0
+           },
+           "OWNER": ""
+          },
+          "type": "custom:button-card",
+          "tap_action": {
+           "action": "navigate",
+           "navigation_path": "/ura-v9/room-butler-pantry"
+          },
+          "hold_action": {
+           "action": "more-info",
+           "entity": "binary_sensor.butler_pantry_occupied"
+          },
+          "styles": {
+           "card": [
+            {
+             "background": "[[[ return states['binary_sensor.butler_pantry_occupied']&&states['binary_sensor.butler_pantry_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
+            },
+            {
+             "border": "[[[ return states['binary_sensor.butler_pantry_occupied']&&states['binary_sensor.butler_pantry_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
+            },
+            {
+             "padding": "10px 14px"
+            }
+           ],
+           "custom_fields": {}
+          },
+          "custom_fields": {},
+          "entity": "binary_sensor.butler_pantry_occupied",
+          "update_timer": 30,
+          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
+         }
+        },
+        {
+         "type": "conditional",
+         "conditions": [
+          {
+           "condition": "state",
            "entity": "binary_sensor.upstairs_guest_bedroom_occupied",
            "state": "on"
           }
@@ -10518,75 +10587,6 @@
           },
           "custom_fields": {},
           "entity": "binary_sensor.upstairs_guest_bedroom_occupied",
-          "update_timer": 30,
-          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
-         }
-        },
-        {
-         "type": "conditional",
-         "conditions": [
-          {
-           "condition": "state",
-           "entity": "binary_sensor.butler_pantry_occupied",
-           "state": "on"
-          }
-         ],
-         "card": {
-          "template": [
-           "v9_tile",
-           "v9_e7cd3ea834"
-          ],
-          "variables": {
-           "E": {
-            "name": "Butler Pantry",
-            "occ": "binary_sensor.butler_pantry_occupied",
-            "tmo": "sensor.butler_pantry_occupancy_timeout_remaining",
-            "tov": "number.butler_pantry_timeout_override",
-            "t": "sensor.butler_pantry_temperature",
-            "h": "sensor.butler_pantry_humidity",
-            "off": "sensor.butler_pantry_unavailable_entities",
-            "auto": "switch.butler_pantry_automation",
-            "egress": null,
-            "nxt": "sensor.butler_pantry_next_occupancy_time",
-            "lights": [
-             "switch.switch_shelly2pmgen3_wifi_butlerpantry_overheadlights",
-             "switch.switch_shelly2pmgen3_wifi_butlerpantry_pucks",
-             "switch.switch_shelly2pmgen3_wifi_butlerpantry_pucks"
-            ],
-            "fans": [],
-            "covers": [
-             "cover.ptry"
-            ],
-            "media": null,
-            "timeout": 300.0
-           },
-           "OWNER": ""
-          },
-          "type": "custom:button-card",
-          "tap_action": {
-           "action": "navigate",
-           "navigation_path": "/ura-v9/room-butler-pantry"
-          },
-          "hold_action": {
-           "action": "more-info",
-           "entity": "binary_sensor.butler_pantry_occupied"
-          },
-          "styles": {
-           "card": [
-            {
-             "background": "[[[ return states['binary_sensor.butler_pantry_occupied']&&states['binary_sensor.butler_pantry_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
-            },
-            {
-             "border": "[[[ return states['binary_sensor.butler_pantry_occupied']&&states['binary_sensor.butler_pantry_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
-            },
-            {
-             "padding": "10px 14px"
-            }
-           ],
-           "custom_fields": {}
-          },
-          "custom_fields": {},
-          "entity": "binary_sensor.butler_pantry_occupied",
           "update_timer": 30,
           "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
          }
@@ -10735,73 +10735,6 @@
          "conditions": [
           {
            "condition": "state",
-           "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
-           "state": "on"
-          }
-         ],
-         "card": {
-          "template": [
-           "v9_tile",
-           "v9_e7cd3ea834"
-          ],
-          "variables": {
-           "E": {
-            "name": "Ziri Bedroom",
-            "occ": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
-            "tmo": "sensor.ziri_bedroom_bedroom_5_occupancy_timeout_remaining",
-            "tov": "number.ziri_bedroom_bedroom_5_timeout_override",
-            "t": "sensor.ziri_bedroom_bedroom_5_temperature",
-            "h": "sensor.ziri_bedroom_bedroom_5_humidity",
-            "off": "sensor.ziri_bedroom_bedroom_5_unavailable_entities",
-            "auto": "switch.ziri_bedroom_bedroom_5_automation",
-            "egress": "binary_sensor.ziri_bedroom_bedroom_5_egress_window_open",
-            "nxt": "sensor.ziri_bedroom_bedroom_5_next_occupancy_time",
-            "lights": [
-             "switch.switch_sonoffm4rm_matter_ziribedroom"
-            ],
-            "fans": [
-             "fan.fanswitch_treat_wifi_ziribedroom"
-            ],
-            "covers": [],
-            "media": "media_player.ziris_room_3",
-            "timeout": 500.0
-           },
-           "OWNER": ""
-          },
-          "type": "custom:button-card",
-          "tap_action": {
-           "action": "navigate",
-           "navigation_path": "/ura-v9/room-ziri-bedroom"
-          },
-          "hold_action": {
-           "action": "more-info",
-           "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied"
-          },
-          "styles": {
-           "card": [
-            {
-             "background": "[[[ return states['binary_sensor.ziri_bedroom_bedroom_5_occupied']&&states['binary_sensor.ziri_bedroom_bedroom_5_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
-            },
-            {
-             "border": "[[[ return states['binary_sensor.ziri_bedroom_bedroom_5_occupied']&&states['binary_sensor.ziri_bedroom_bedroom_5_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
-            },
-            {
-             "padding": "10px 14px"
-            }
-           ],
-           "custom_fields": {}
-          },
-          "custom_fields": {},
-          "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
-          "update_timer": 30,
-          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
-         }
-        },
-        {
-         "type": "conditional",
-         "conditions": [
-          {
-           "condition": "state",
            "entity": "binary_sensor.receiving_room_occupied",
            "state": "on"
           }
@@ -10864,6 +10797,73 @@
           },
           "custom_fields": {},
           "entity": "binary_sensor.receiving_room_occupied",
+          "update_timer": 30,
+          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
+         }
+        },
+        {
+         "type": "conditional",
+         "conditions": [
+          {
+           "condition": "state",
+           "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
+           "state": "on"
+          }
+         ],
+         "card": {
+          "template": [
+           "v9_tile",
+           "v9_e7cd3ea834"
+          ],
+          "variables": {
+           "E": {
+            "name": "Ziri Bedroom",
+            "occ": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
+            "tmo": "sensor.ziri_bedroom_bedroom_5_occupancy_timeout_remaining",
+            "tov": "number.ziri_bedroom_bedroom_5_timeout_override",
+            "t": "sensor.ziri_bedroom_bedroom_5_temperature",
+            "h": "sensor.ziri_bedroom_bedroom_5_humidity",
+            "off": "sensor.ziri_bedroom_bedroom_5_unavailable_entities",
+            "auto": "switch.ziri_bedroom_bedroom_5_automation",
+            "egress": "binary_sensor.ziri_bedroom_bedroom_5_egress_window_open",
+            "nxt": "sensor.ziri_bedroom_bedroom_5_next_occupancy_time",
+            "lights": [
+             "switch.switch_sonoffm4rm_matter_ziribedroom"
+            ],
+            "fans": [
+             "fan.fanswitch_treat_wifi_ziribedroom"
+            ],
+            "covers": [],
+            "media": "media_player.ziris_room_3",
+            "timeout": 500.0
+           },
+           "OWNER": ""
+          },
+          "type": "custom:button-card",
+          "tap_action": {
+           "action": "navigate",
+           "navigation_path": "/ura-v9/room-ziri-bedroom"
+          },
+          "hold_action": {
+           "action": "more-info",
+           "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied"
+          },
+          "styles": {
+           "card": [
+            {
+             "background": "[[[ return states['binary_sensor.ziri_bedroom_bedroom_5_occupied']&&states['binary_sensor.ziri_bedroom_bedroom_5_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
+            },
+            {
+             "border": "[[[ return states['binary_sensor.ziri_bedroom_bedroom_5_occupied']&&states['binary_sensor.ziri_bedroom_bedroom_5_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
+            },
+            {
+             "padding": "10px 14px"
+            }
+           ],
+           "custom_fields": {}
+          },
+          "custom_fields": {},
+          "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
           "update_timer": 30,
           "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
          }
@@ -11525,77 +11525,6 @@
          "conditions": [
           {
            "condition": "state",
-           "entity": "binary_sensor.game_room_occupied",
-           "state": "off"
-          }
-         ],
-         "card": {
-          "template": [
-           "v9_tile",
-           "v9_e7cd3ea834"
-          ],
-          "variables": {
-           "E": {
-            "name": "Game Room",
-            "occ": "binary_sensor.game_room_occupied",
-            "tmo": "sensor.game_room_occupancy_timeout_remaining",
-            "tov": "number.game_room_timeout_override",
-            "t": "sensor.game_room_temperature",
-            "h": "sensor.game_room_humidity",
-            "off": "sensor.game_room_unavailable_entities",
-            "auto": "switch.game_room_automation",
-            "egress": null,
-            "nxt": "sensor.game_room_next_occupancy_time",
-            "lights": [
-             "switch.switch_shelly1pmgen3_wifi_gamedeskoverhead",
-             "light.game_room_leviton_dimmer_game_room",
-             "switch.switch_shelly1pmgen3_wifi_gamedeskoverhead"
-            ],
-            "fans": [
-             "fan.game_room_ceiling_fan_2"
-            ],
-            "covers": [
-             "cover.shade"
-            ],
-            "media": null,
-            "timeout": 540.0
-           },
-           "OWNER": ""
-          },
-          "type": "custom:button-card",
-          "tap_action": {
-           "action": "navigate",
-           "navigation_path": "/ura-v9/room-game-room"
-          },
-          "hold_action": {
-           "action": "more-info",
-           "entity": "binary_sensor.game_room_occupied"
-          },
-          "styles": {
-           "card": [
-            {
-             "background": "[[[ return states['binary_sensor.game_room_occupied']&&states['binary_sensor.game_room_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
-            },
-            {
-             "border": "[[[ return states['binary_sensor.game_room_occupied']&&states['binary_sensor.game_room_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
-            },
-            {
-             "padding": "10px 14px"
-            }
-           ],
-           "custom_fields": {}
-          },
-          "custom_fields": {},
-          "entity": "binary_sensor.game_room_occupied",
-          "update_timer": 30,
-          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
-         }
-        },
-        {
-         "type": "conditional",
-         "conditions": [
-          {
-           "condition": "state",
            "entity": "binary_sensor.breakfast_nook_occupied",
            "state": "off"
           }
@@ -11658,6 +11587,77 @@
           },
           "custom_fields": {},
           "entity": "binary_sensor.breakfast_nook_occupied",
+          "update_timer": 30,
+          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
+         }
+        },
+        {
+         "type": "conditional",
+         "conditions": [
+          {
+           "condition": "state",
+           "entity": "binary_sensor.game_room_occupied",
+           "state": "off"
+          }
+         ],
+         "card": {
+          "template": [
+           "v9_tile",
+           "v9_e7cd3ea834"
+          ],
+          "variables": {
+           "E": {
+            "name": "Game Room",
+            "occ": "binary_sensor.game_room_occupied",
+            "tmo": "sensor.game_room_occupancy_timeout_remaining",
+            "tov": "number.game_room_timeout_override",
+            "t": "sensor.game_room_temperature",
+            "h": "sensor.game_room_humidity",
+            "off": "sensor.game_room_unavailable_entities",
+            "auto": "switch.game_room_automation",
+            "egress": null,
+            "nxt": "sensor.game_room_next_occupancy_time",
+            "lights": [
+             "switch.switch_shelly1pmgen3_wifi_gamedeskoverhead",
+             "light.game_room_leviton_dimmer_game_room",
+             "switch.switch_shelly1pmgen3_wifi_gamedeskoverhead"
+            ],
+            "fans": [
+             "fan.game_room_ceiling_fan_2"
+            ],
+            "covers": [
+             "cover.shade"
+            ],
+            "media": null,
+            "timeout": 540.0
+           },
+           "OWNER": ""
+          },
+          "type": "custom:button-card",
+          "tap_action": {
+           "action": "navigate",
+           "navigation_path": "/ura-v9/room-game-room"
+          },
+          "hold_action": {
+           "action": "more-info",
+           "entity": "binary_sensor.game_room_occupied"
+          },
+          "styles": {
+           "card": [
+            {
+             "background": "[[[ return states['binary_sensor.game_room_occupied']&&states['binary_sensor.game_room_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
+            },
+            {
+             "border": "[[[ return states['binary_sensor.game_room_occupied']&&states['binary_sensor.game_room_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
+            },
+            {
+             "padding": "10px 14px"
+            }
+           ],
+           "custom_fields": {}
+          },
+          "custom_fields": {},
+          "entity": "binary_sensor.game_room_occupied",
           "update_timer": 30,
           "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
          }
@@ -11740,6 +11740,75 @@
          "conditions": [
           {
            "condition": "state",
+           "entity": "binary_sensor.butler_pantry_occupied",
+           "state": "off"
+          }
+         ],
+         "card": {
+          "template": [
+           "v9_tile",
+           "v9_e7cd3ea834"
+          ],
+          "variables": {
+           "E": {
+            "name": "Butler Pantry",
+            "occ": "binary_sensor.butler_pantry_occupied",
+            "tmo": "sensor.butler_pantry_occupancy_timeout_remaining",
+            "tov": "number.butler_pantry_timeout_override",
+            "t": "sensor.butler_pantry_temperature",
+            "h": "sensor.butler_pantry_humidity",
+            "off": "sensor.butler_pantry_unavailable_entities",
+            "auto": "switch.butler_pantry_automation",
+            "egress": null,
+            "nxt": "sensor.butler_pantry_next_occupancy_time",
+            "lights": [
+             "switch.switch_shelly2pmgen3_wifi_butlerpantry_overheadlights",
+             "switch.switch_shelly2pmgen3_wifi_butlerpantry_pucks",
+             "switch.switch_shelly2pmgen3_wifi_butlerpantry_pucks"
+            ],
+            "fans": [],
+            "covers": [
+             "cover.ptry"
+            ],
+            "media": null,
+            "timeout": 300.0
+           },
+           "OWNER": ""
+          },
+          "type": "custom:button-card",
+          "tap_action": {
+           "action": "navigate",
+           "navigation_path": "/ura-v9/room-butler-pantry"
+          },
+          "hold_action": {
+           "action": "more-info",
+           "entity": "binary_sensor.butler_pantry_occupied"
+          },
+          "styles": {
+           "card": [
+            {
+             "background": "[[[ return states['binary_sensor.butler_pantry_occupied']&&states['binary_sensor.butler_pantry_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
+            },
+            {
+             "border": "[[[ return states['binary_sensor.butler_pantry_occupied']&&states['binary_sensor.butler_pantry_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
+            },
+            {
+             "padding": "10px 14px"
+            }
+           ],
+           "custom_fields": {}
+          },
+          "custom_fields": {},
+          "entity": "binary_sensor.butler_pantry_occupied",
+          "update_timer": 30,
+          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
+         }
+        },
+        {
+         "type": "conditional",
+         "conditions": [
+          {
+           "condition": "state",
            "entity": "binary_sensor.upstairs_guest_bedroom_occupied",
            "state": "off"
           }
@@ -11803,75 +11872,6 @@
           },
           "custom_fields": {},
           "entity": "binary_sensor.upstairs_guest_bedroom_occupied",
-          "update_timer": 30,
-          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
-         }
-        },
-        {
-         "type": "conditional",
-         "conditions": [
-          {
-           "condition": "state",
-           "entity": "binary_sensor.butler_pantry_occupied",
-           "state": "off"
-          }
-         ],
-         "card": {
-          "template": [
-           "v9_tile",
-           "v9_e7cd3ea834"
-          ],
-          "variables": {
-           "E": {
-            "name": "Butler Pantry",
-            "occ": "binary_sensor.butler_pantry_occupied",
-            "tmo": "sensor.butler_pantry_occupancy_timeout_remaining",
-            "tov": "number.butler_pantry_timeout_override",
-            "t": "sensor.butler_pantry_temperature",
-            "h": "sensor.butler_pantry_humidity",
-            "off": "sensor.butler_pantry_unavailable_entities",
-            "auto": "switch.butler_pantry_automation",
-            "egress": null,
-            "nxt": "sensor.butler_pantry_next_occupancy_time",
-            "lights": [
-             "switch.switch_shelly2pmgen3_wifi_butlerpantry_overheadlights",
-             "switch.switch_shelly2pmgen3_wifi_butlerpantry_pucks",
-             "switch.switch_shelly2pmgen3_wifi_butlerpantry_pucks"
-            ],
-            "fans": [],
-            "covers": [
-             "cover.ptry"
-            ],
-            "media": null,
-            "timeout": 300.0
-           },
-           "OWNER": ""
-          },
-          "type": "custom:button-card",
-          "tap_action": {
-           "action": "navigate",
-           "navigation_path": "/ura-v9/room-butler-pantry"
-          },
-          "hold_action": {
-           "action": "more-info",
-           "entity": "binary_sensor.butler_pantry_occupied"
-          },
-          "styles": {
-           "card": [
-            {
-             "background": "[[[ return states['binary_sensor.butler_pantry_occupied']&&states['binary_sensor.butler_pantry_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
-            },
-            {
-             "border": "[[[ return states['binary_sensor.butler_pantry_occupied']&&states['binary_sensor.butler_pantry_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
-            },
-            {
-             "padding": "10px 14px"
-            }
-           ],
-           "custom_fields": {}
-          },
-          "custom_fields": {},
-          "entity": "binary_sensor.butler_pantry_occupied",
           "update_timer": 30,
           "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
          }
@@ -12020,73 +12020,6 @@
          "conditions": [
           {
            "condition": "state",
-           "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
-           "state": "off"
-          }
-         ],
-         "card": {
-          "template": [
-           "v9_tile",
-           "v9_e7cd3ea834"
-          ],
-          "variables": {
-           "E": {
-            "name": "Ziri Bedroom",
-            "occ": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
-            "tmo": "sensor.ziri_bedroom_bedroom_5_occupancy_timeout_remaining",
-            "tov": "number.ziri_bedroom_bedroom_5_timeout_override",
-            "t": "sensor.ziri_bedroom_bedroom_5_temperature",
-            "h": "sensor.ziri_bedroom_bedroom_5_humidity",
-            "off": "sensor.ziri_bedroom_bedroom_5_unavailable_entities",
-            "auto": "switch.ziri_bedroom_bedroom_5_automation",
-            "egress": "binary_sensor.ziri_bedroom_bedroom_5_egress_window_open",
-            "nxt": "sensor.ziri_bedroom_bedroom_5_next_occupancy_time",
-            "lights": [
-             "switch.switch_sonoffm4rm_matter_ziribedroom"
-            ],
-            "fans": [
-             "fan.fanswitch_treat_wifi_ziribedroom"
-            ],
-            "covers": [],
-            "media": "media_player.ziris_room_3",
-            "timeout": 500.0
-           },
-           "OWNER": ""
-          },
-          "type": "custom:button-card",
-          "tap_action": {
-           "action": "navigate",
-           "navigation_path": "/ura-v9/room-ziri-bedroom"
-          },
-          "hold_action": {
-           "action": "more-info",
-           "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied"
-          },
-          "styles": {
-           "card": [
-            {
-             "background": "[[[ return states['binary_sensor.ziri_bedroom_bedroom_5_occupied']&&states['binary_sensor.ziri_bedroom_bedroom_5_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
-            },
-            {
-             "border": "[[[ return states['binary_sensor.ziri_bedroom_bedroom_5_occupied']&&states['binary_sensor.ziri_bedroom_bedroom_5_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
-            },
-            {
-             "padding": "10px 14px"
-            }
-           ],
-           "custom_fields": {}
-          },
-          "custom_fields": {},
-          "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
-          "update_timer": 30,
-          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
-         }
-        },
-        {
-         "type": "conditional",
-         "conditions": [
-          {
-           "condition": "state",
            "entity": "binary_sensor.receiving_room_occupied",
            "state": "off"
           }
@@ -12149,6 +12082,73 @@
           },
           "custom_fields": {},
           "entity": "binary_sensor.receiving_room_occupied",
+          "update_timer": 30,
+          "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
+         }
+        },
+        {
+         "type": "conditional",
+         "conditions": [
+          {
+           "condition": "state",
+           "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
+           "state": "off"
+          }
+         ],
+         "card": {
+          "template": [
+           "v9_tile",
+           "v9_e7cd3ea834"
+          ],
+          "variables": {
+           "E": {
+            "name": "Ziri Bedroom",
+            "occ": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
+            "tmo": "sensor.ziri_bedroom_bedroom_5_occupancy_timeout_remaining",
+            "tov": "number.ziri_bedroom_bedroom_5_timeout_override",
+            "t": "sensor.ziri_bedroom_bedroom_5_temperature",
+            "h": "sensor.ziri_bedroom_bedroom_5_humidity",
+            "off": "sensor.ziri_bedroom_bedroom_5_unavailable_entities",
+            "auto": "switch.ziri_bedroom_bedroom_5_automation",
+            "egress": "binary_sensor.ziri_bedroom_bedroom_5_egress_window_open",
+            "nxt": "sensor.ziri_bedroom_bedroom_5_next_occupancy_time",
+            "lights": [
+             "switch.switch_sonoffm4rm_matter_ziribedroom"
+            ],
+            "fans": [
+             "fan.fanswitch_treat_wifi_ziribedroom"
+            ],
+            "covers": [],
+            "media": "media_player.ziris_room_3",
+            "timeout": 500.0
+           },
+           "OWNER": ""
+          },
+          "type": "custom:button-card",
+          "tap_action": {
+           "action": "navigate",
+           "navigation_path": "/ura-v9/room-ziri-bedroom"
+          },
+          "hold_action": {
+           "action": "more-info",
+           "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied"
+          },
+          "styles": {
+           "card": [
+            {
+             "background": "[[[ return states['binary_sensor.ziri_bedroom_bedroom_5_occupied']&&states['binary_sensor.ziri_bedroom_bedroom_5_occupied'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%,#1d1f21 100%)' ]]]"
+            },
+            {
+             "border": "[[[ return states['binary_sensor.ziri_bedroom_bedroom_5_occupied']&&states['binary_sensor.ziri_bedroom_bedroom_5_occupied'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]"
+            },
+            {
+             "padding": "10px 14px"
+            }
+           ],
+           "custom_fields": {}
+          },
+          "custom_fields": {},
+          "entity": "binary_sensor.ziri_bedroom_bedroom_5_occupied",
           "update_timer": 30,
           "extra_styles": "@media (max-width: 1200px) { ha-card { height: auto !important; min-height: 96px; } #container { display: flex !important; flex-direction: column !important; align-items: stretch !important; } #container > div { width: auto !important; } #container > #b { height: auto !important; } #container > div:not(#b):not(#name):not(#state):not(#label):not(#icon) { position: static !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; margin-top: 12px; justify-self: stretch !important; width: auto !important; min-width: 0; } } @media (min-width: 1201px) { :host { height: calc(100% - 8px); overflow: hidden; } }"
          }
@@ -16237,8 +16237,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/rooms-z-back-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -16896,8 +16896,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/rooms-z-back-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -18906,8 +18906,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/rooms-z-master-suite?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -19565,8 +19565,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/rooms-z-master-suite?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -21350,8 +21350,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/rooms-z-entertainment?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -22009,8 +22009,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/rooms-z-entertainment?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -23480,8 +23480,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/rooms-z-upstairs?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -24139,8 +24139,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/rooms-z-upstairs?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -30162,8 +30162,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-av-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -30821,8 +30821,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-av-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -32426,8 +32426,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-breakfast-nook?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -33085,8 +33085,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-breakfast-nook?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -35027,8 +35027,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-butler-pantry?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -35686,8 +35686,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-butler-pantry?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -37438,8 +37438,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-dining-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -38097,8 +38097,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-dining-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -39797,8 +39797,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-exercise-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -40456,8 +40456,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-exercise-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -42411,8 +42411,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-exercise-room-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -43070,8 +43070,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-exercise-room-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -44564,8 +44564,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-foyer?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -45223,8 +45223,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-foyer?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -46863,8 +46863,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-game-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -47522,8 +47522,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-game-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -49464,8 +49464,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-garage-a?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -50123,8 +50123,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-garage-a?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -50359,90 +50359,6 @@
             "tap_action": {
              "action": "toggle",
              "entity": "switch.switch_shelly1pmgen3_wifi_garageaoverhead"
-            },
-            "hold_action": {
-             "action": "none"
-            },
-            "styles": {
-             "card": [
-              {
-               "height": "52px"
-              },
-              {
-               "width": "52px"
-              },
-              {
-               "min-width": "52px"
-              },
-              {
-               "border-radius": "15px"
-              },
-              {
-               "padding": "0"
-              },
-              {
-               "box-shadow": "none"
-              },
-              {
-               "border": "none"
-              },
-              {
-               "background": "[[[ return (false) ? '#5fc4cf' : 'rgba(14,15,16,.78)' ]]]"
-              },
-              {
-               "color": "[[[ return (false) ? '#121415' : '#eceff1' ]]]"
-              },
-              {
-               "font-family": "'Open Sans',sans-serif"
-              },
-              {
-               "font-weight": "600"
-              },
-              {
-               "font-size": "clamp(14.6px, 1.138vw, 19.5px)"
-              }
-             ],
-             "grid": [
-              {
-               "grid-template-areas": "\"b\""
-              }
-             ],
-             "custom_fields": {
-              "b": [
-               {
-                "display": "flex"
-               },
-               {
-                "align-items": "center"
-               },
-               {
-                "justify-content": "center"
-               }
-              ]
-             }
-            },
-            "custom_fields": {},
-            "extra_styles": ":host{max-width:none !important;width:52px;flex-shrink:0}"
-           },
-           {
-            "type": "custom:button-card",
-            "template": "v9_btn",
-            "variables": {
-             "icon": "blinds",
-             "label": ""
-            },
-            "show_name": false,
-            "show_icon": false,
-            "show_state": false,
-            "show_label": false,
-            "tap_action": {
-             "action": "perform-action",
-             "perform_action": "cover.close_cover",
-             "target": {
-              "entity_id": [
-               "cover.konnected_f0f5bd523b00_garage_door"
-              ]
-             }
             },
             "hold_action": {
              "action": "none"
@@ -50993,17 +50909,13 @@
            },
            {
             "type": "custom:button-card",
+            "entity": "cover.konnected_f0f5bd523b00_garage_door",
             "show_name": false,
             "show_icon": false,
             "show_state": false,
             "tap_action": {
-             "action": "perform-action",
-             "perform_action": "[[[ return [\"cover.konnected_f0f5bd523b00_garage_door\"].some(c=>states[c]&&['open','opening'].includes(states[c].state)) ? 'cover.close_cover' : 'cover.open_cover' ]]]",
-             "target": {
-              "entity_id": [
-               "cover.konnected_f0f5bd523b00_garage_door"
-              ]
-             }
+             "action": "more-info",
+             "entity": "cover.konnected_f0f5bd523b00_garage_door"
             },
             "hold_action": {
              "action": "more-info",
@@ -51050,7 +50962,7 @@
              }
             },
             "custom_fields": {
-             "b": "[[[ const C=[\"cover.konnected_f0f5bd523b00_garage_door\"];const o=C.filter(c=>states[c]&&['open','opening'].includes(states[c].state)).length;return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%\"><span style=\"font-weight:600;text-align:left\">Blinds <span style=\"color:#8a9299;font-weight:400\">${o}/${C.length} open</span></span><span style=\"flex-shrink:0;padding:6px 12px;border-radius:10px;background:#0e0f10;font-size:clamp(14.6px, 1.138vw, 19.5px);font-weight:600\">${o?'Close':'Open'}</span></div>` ]]]"
+             "b": "[[[ const s=states['cover.konnected_f0f5bd523b00_garage_door']?states['cover.konnected_f0f5bd523b00_garage_door'].state:'unavailable';const on=['on','open','opening','playing'].includes(s);return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%\"><span style=\"font-weight:600;white-space:normal;text-align:left;line-height:1.25;min-width:0\">Garage door <span style=\"color:#8a9299;font-weight:400\">${s}</span></span><span style=\"flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative\"><span style=\"position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%;background:${on?'#5fc4cf':'#8a9299'}\"></span></span></div>` ]]]"
             }
            },
            {
@@ -51764,8 +51676,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-garage-b?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -52423,8 +52335,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-garage-b?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -52659,90 +52571,6 @@
             "tap_action": {
              "action": "toggle",
              "entity": "light.ratgdov25i_dbfe2a_light"
-            },
-            "hold_action": {
-             "action": "none"
-            },
-            "styles": {
-             "card": [
-              {
-               "height": "52px"
-              },
-              {
-               "width": "52px"
-              },
-              {
-               "min-width": "52px"
-              },
-              {
-               "border-radius": "15px"
-              },
-              {
-               "padding": "0"
-              },
-              {
-               "box-shadow": "none"
-              },
-              {
-               "border": "none"
-              },
-              {
-               "background": "[[[ return (false) ? '#5fc4cf' : 'rgba(14,15,16,.78)' ]]]"
-              },
-              {
-               "color": "[[[ return (false) ? '#121415' : '#eceff1' ]]]"
-              },
-              {
-               "font-family": "'Open Sans',sans-serif"
-              },
-              {
-               "font-weight": "600"
-              },
-              {
-               "font-size": "clamp(14.6px, 1.138vw, 19.5px)"
-              }
-             ],
-             "grid": [
-              {
-               "grid-template-areas": "\"b\""
-              }
-             ],
-             "custom_fields": {
-              "b": [
-               {
-                "display": "flex"
-               },
-               {
-                "align-items": "center"
-               },
-               {
-                "justify-content": "center"
-               }
-              ]
-             }
-            },
-            "custom_fields": {},
-            "extra_styles": ":host{max-width:none !important;width:52px;flex-shrink:0}"
-           },
-           {
-            "type": "custom:button-card",
-            "template": "v9_btn",
-            "variables": {
-             "icon": "blinds",
-             "label": ""
-            },
-            "show_name": false,
-            "show_icon": false,
-            "show_state": false,
-            "show_label": false,
-            "tap_action": {
-             "action": "perform-action",
-             "perform_action": "cover.close_cover",
-             "target": {
-              "entity_id": [
-               "cover.ratgdov25i_dbfe2a_door"
-              ]
-             }
             },
             "hold_action": {
              "action": "none"
@@ -53348,17 +53176,13 @@
            },
            {
             "type": "custom:button-card",
+            "entity": "cover.ratgdov25i_dbfe2a_door",
             "show_name": false,
             "show_icon": false,
             "show_state": false,
             "tap_action": {
-             "action": "perform-action",
-             "perform_action": "[[[ return [\"cover.ratgdov25i_dbfe2a_door\"].some(c=>states[c]&&['open','opening'].includes(states[c].state)) ? 'cover.close_cover' : 'cover.open_cover' ]]]",
-             "target": {
-              "entity_id": [
-               "cover.ratgdov25i_dbfe2a_door"
-              ]
-             }
+             "action": "more-info",
+             "entity": "cover.ratgdov25i_dbfe2a_door"
             },
             "hold_action": {
              "action": "more-info",
@@ -53405,7 +53229,7 @@
              }
             },
             "custom_fields": {
-             "b": "[[[ const C=[\"cover.ratgdov25i_dbfe2a_door\"];const o=C.filter(c=>states[c]&&['open','opening'].includes(states[c].state)).length;return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%\"><span style=\"font-weight:600;text-align:left\">Blinds <span style=\"color:#8a9299;font-weight:400\">${o}/${C.length} open</span></span><span style=\"flex-shrink:0;padding:6px 12px;border-radius:10px;background:#0e0f10;font-size:clamp(14.6px, 1.138vw, 19.5px);font-weight:600\">${o?'Close':'Open'}</span></div>` ]]]"
+             "b": "[[[ const s=states['cover.ratgdov25i_dbfe2a_door']?states['cover.ratgdov25i_dbfe2a_door'].state:'unavailable';const on=['on','open','opening','playing'].includes(s);return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%\"><span style=\"font-weight:600;white-space:normal;text-align:left;line-height:1.25;min-width:0\">Garage door <span style=\"color:#8a9299;font-weight:400\">${s}</span></span><span style=\"flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative\"><span style=\"position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%;background:${on?'#5fc4cf':'#8a9299'}\"></span></span></div>` ]]]"
             }
            },
            {
@@ -54148,8 +53972,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-garage-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -54807,8 +54631,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-garage-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -56615,8 +56439,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-1?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -57274,8 +57098,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-1?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -59198,8 +59022,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-1-bathroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -59857,8 +59681,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-1-bathroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -61542,8 +61366,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-1-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -62201,8 +62025,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-1-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -63695,8 +63519,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-2?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -64354,8 +64178,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-2?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -66278,8 +66102,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-2-bathroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -66937,8 +66761,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-2-bathroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -68429,8 +68253,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-2-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -69088,8 +68912,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-guest-bedroom-2-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -70582,8 +70406,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-jaya-bathroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -71241,8 +71065,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-jaya-bathroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -72793,8 +72617,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-jaya-bedroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -73452,8 +73276,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-jaya-bedroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -75370,8 +75194,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-kitchen?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -76029,8 +75853,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-kitchen?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -77913,8 +77737,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-kitchen-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -78572,8 +78396,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-kitchen-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -80122,8 +79946,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-kitchen-hallway-garage?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -80781,8 +80605,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-kitchen-hallway-garage?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -82442,8 +82266,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-kitchen-pantry?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -83101,8 +82925,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-kitchen-pantry?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -84707,8 +84531,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-laundry?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -85366,8 +85190,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-laundry?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -87337,8 +87161,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-laundry-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -87996,8 +87820,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-laundry-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -89490,8 +89314,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-living-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -90149,8 +89973,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-living-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -92135,8 +91959,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-bath-toilet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -92794,8 +92618,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-bath-toilet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -94535,8 +94359,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-bathroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -95194,8 +95018,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-bathroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -97061,8 +96885,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-bedroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -97720,8 +97544,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-bedroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -99667,8 +99491,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -100326,8 +100150,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -101930,8 +101754,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-closet-storage?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -102589,8 +102413,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-closet-storage?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -104197,8 +104021,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -104856,8 +104680,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-master-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -106192,8 +106016,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-media-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -106851,8 +106675,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-media-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -108801,8 +108625,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-media-room-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -109460,8 +109284,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-media-room-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -110954,8 +110778,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-oji-vanity?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -111613,8 +111437,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-oji-vanity?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -113107,8 +112931,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-patio?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -113766,8 +113590,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-patio?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -115527,8 +115351,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-powder?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -116186,8 +116010,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-powder?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -117925,8 +117749,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-receiving-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -118584,8 +118408,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-receiving-room?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -120451,8 +120275,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-stair-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -121110,8 +120934,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-stair-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -122716,8 +122540,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-staircase?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -123375,8 +123199,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-staircase?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -124979,8 +124803,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-study-a?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -125638,8 +125462,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-study-a?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -127610,8 +127434,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-study-a-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -128269,8 +128093,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-study-a-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -129874,8 +129698,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-study-b?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -130533,8 +130357,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-study-b?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -132428,8 +132252,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-up-guestbedroom-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -133087,8 +132911,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-up-guestbedroom-closet?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -134581,8 +134405,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-upstairs-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -135240,8 +135064,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-upstairs-hallway?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -136847,8 +136671,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-ziri-bathroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -137506,8 +137330,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-ziri-bathroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -139247,8 +139071,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-ziri-bedroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -139906,8 +139730,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/room-ziri-bedroom?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -141678,8 +141502,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/climate?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -142337,8 +142161,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/climate?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -144123,8 +143947,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/energy?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -144782,8 +144606,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/energy?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -147656,8 +147480,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/security?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -148315,8 +148139,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/security?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -150186,8 +150010,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/people?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -150845,8 +150669,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/people?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -151882,8 +151706,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/health?disable_km') ]]]"
          },
          "styles": {
           "card": [
@@ -152541,8 +152365,8 @@
          "show_label": false,
          "show_icon": false,
          "tap_action": {
-          "action": "navigate",
-          "navigation_path": "/"
+          "action": "javascript",
+          "javascript": "[[[ window.location.assign('/ura-v9/health?disable_km') ]]]"
          },
          "styles": {
           "card": [
