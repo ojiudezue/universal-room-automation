@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-08T02:47:49-06:00_ - _Data commit: `0c3e85ee05ab`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-08T04:44:40-06:00_ - _Data commit: `942bb013e76b`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -55,9 +55,10 @@ _updated 2026-10-16 02:10_
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#3 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **pre_planning**
 _created 2026-12-07 14:10 · updated 2026-12-08 03:30_
+- **⏰ Due:** 2026-12-15 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
 - **Origin:** 2026-12-07 - Operator: 'read latest update to kiosk satellite and see if v9 can be ported to kiosk satellite as a native dashboard. And if not the ura v8 Lovelace version' (https://kiosksatellite.com/docs/native-dashboards/)
 - **Next:** Plan review (Tier 2: one adversarial plan review) -> build phase 1 in scripts/ura_v9/ks.py -> push to Master with dashboardPut, verify with dashboardPreview + on-device screenshot; report tradeoffs vs v9 and improvements to operator.
-- **Forensic keys (8):**
+- **Forensic keys (9):**
   - `tier`: 1
   - `findings_2026_12_07`: KS 2026.12.3 (07 Dec) introduced native dashboards, 2026.12.4 added Gauge/Stack + on-screen-only entity reads. Vendor numbers, Echo Show 8, one dashboard: open 14.3 s vs 0.6 s, CPU 69.5% vs 2.4%, memory 556 vs 215 MB. Model = HA sections...
   - `bench_2026_12_08`: Operator: 'V8 rooms vs V9 rooms vs v9 Native should be ok for 5 mins each?' and 'If it's in the background it negates the test'. Master, 02:18-02:44 CST (house asleep), getStatsHistory 15 s samples, 5-min windows minus first 30 s. CPU me...
@@ -66,6 +67,7 @@ _created 2026-12-07 14:10 · updated 2026-12-08 03:30_
   - `lane_fix_2026_12_08_overnight`: Moved investigating -> waiting_operator: the spike is done and the only next step is your APPROVE for the 5-min native start-dashboard run on Master (a live kiosk change, attended + Homelab told before and after). Nothing left to measure...
   - `operator_2026_12_08_build`: Operator: 'Do another measurement when you detect Jaya's activity as she exits for school. usually btw 7:10 and 7:30. And another one at around 10am. Then report overall avg and those runs themselves. Schedule this. Start building the na...
   - `progress_2026_12_08`: Scheduled benches: benchrun.py am (Jaya exit trigger person.jaya/direction_of_travel/jaya_place, 07:00-07:45) and ten (09:58); Homelab told. v9 exit fixed (237f8da25): button-card javascript action reloads /ura-v9/<view>?disable_km (in-a...
+  - `operator_2026_12_08_gap_watch`: Operator: 'Kiosk limitations will shrink over time and the matrix will converge. KS ships at a blistering pace' / 'So plan to watch the gap as we go'
 
 ### `STALE-SOURCE-ARRIVAL-CONSUMERS-1` - Other features still treat a stale tracker-fallback 'home' blip as a real arrival (security expected-arrival window first) — _#4 · WSJF 3.3 · v5 tc3 u2 /e3_
 thread: **security** - status: **pre_planning** - approval: **unreviewed**
