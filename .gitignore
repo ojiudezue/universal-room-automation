@@ -94,3 +94,6 @@ docs/dashboard-prototypes/ura-v8-backups/*config_entries*
 data/energy_fit/*.csv
 # Scratch and private media (camera clips, contact sheets, registry backups) - never commit
 .claude/tmp/
+
+# KS native push state (local, per panel)
+scripts/ura_v9/out/native/.pushed_plugin_*

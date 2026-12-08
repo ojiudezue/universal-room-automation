@@ -34,7 +34,8 @@ TITLE = "URA v9"
 
 def ha_conn():
     tok = os.environ.get("URA_V9_HA_TOKEN")
-    cfg = json.load(open(REPO / ".mcp.json"))["mcpServers"]["home-assistant"]["env"]
+    # URA_MCP_JSON lets a git worktree (which has no .mcp.json) read the main checkout's copy.
+    cfg = json.load(open(os.environ.get("URA_MCP_JSON") or (REPO / ".mcp.json")))["mcpServers"]["home-assistant"]["env"]
     url = cfg["HOMEASSISTANT_URL"].rstrip("/") + "/api/websocket"
     return url, tok or cfg["HOMEASSISTANT_TOKEN"]
 
@@ -95,32 +96,24 @@ def chash(cfg) -> str:
     return hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
 
 
-async def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--save", action="store_true")
-    ap.add_argument("--force", action="store_true")
-    ap.add_argument("--dry-run", action="store_true")
-    a = ap.parse_args()
-
+async def load_inputs(snapshot=None, save_snapshot=None):
+    """Registries, states, users and URA config-entry options: live (ws + ssh), or from a snapshot file (offline)."""
+    if snapshot:
+        d = json.loads(Path(snapshot).read_text())
+        return d["entities"], d["entries"], d["states"], d["users"], d["opts"]
     reg = await ws_run([{"type": "config/entity_registry/list"}, {"type": "config_entries/get"},
                         {"type": "get_states"}, {"type": "config/auth/list"}])
     import subprocess
     raw = subprocess.run(["ssh", "ha", "cat /config/.storage/core.config_entries"], capture_output=True, text=True, check=True).stdout
     opts = {e["entry_id"]: {**e.get("data", {}), **e.get("options", {})} for e in json.loads(raw)["data"]["entries"]
             if e["domain"] == "universal_room_automation"}
-    R = Resolver(reg[0]["result"], reg[1]["result"], reg[2]["result"], reg[3]["result"], opts)
-    cfg = views.build(R)
-    cfg = scale_fonts(cfg)
-    missing = R.missing()
-    OUT.mkdir(exist_ok=True)
-    (OUT / "ura_v9.json").write_text(json.dumps(cfg, indent=1))
-    (OUT / "entity_map.json").write_text(json.dumps(R.used_map(), indent=1, sort_keys=True))
-    if missing:
-        print("UNRESOLVED:", missing)
-        sys.exit(2)
-    print(f"views={len(cfg['views'])} entities={len(R.used_map())}")
-    if not a.save:
-        return
+    ins = (reg[0]["result"], reg[1]["result"], reg[2]["result"], reg[3]["result"], opts)
+    if save_snapshot:
+        Path(save_snapshot).write_text(json.dumps(dict(zip(("entities", "entries", "states", "users", "opts"), ins))))
+    return ins
+
+
+async def save_v9(cfg, force):
     state_file = OUT / ".last_saved_hash"
     r = await ws_run([{"type": "lovelace/dashboards/list"}])
     if URL_PATH not in [d["url_path"] for d in r[0]["result"]]:
@@ -129,13 +122,52 @@ async def main():
         print("created", r[0].get("success"), r[0].get("error"))
     else:
         live = (await ws_run([{"type": "lovelace/config", "url_path": URL_PATH}]))[0].get("result")
-        if live and state_file.exists() and chash(live) != state_file.read_text().strip() and not a.force:
+        if live and state_file.exists() and chash(live) != state_file.read_text().strip() and not force:
             print("REFUSING: live ura-v9 config was edited since the last generator save (use --force).")
             sys.exit(3)
     r = await ws_run([{"type": "lovelace/config/save", "url_path": URL_PATH, "config": cfg}])
     print("save", r[0].get("success"), r[0].get("error"))
     live = (await ws_run([{"type": "lovelace/config", "url_path": URL_PATH}]))[0].get("result")
     state_file.write_text(chash(live))
+
+
+async def main():
+    """One command builds every target (PLANNING_ks_native_dashboard.md §16 rule 1):
+    v9 Lovelace (desktop, tablet, phone: one document, three breakpoints) and KS native (plugin + one document per
+    panel). --save releases both: v9 to HA, native to the panel(s). --only is for debugging and says so."""
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--save", action="store_true", help="release: save v9 to HA and push native to the panel")
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--only", choices=["v9", "native"], help="debug: build (and with --save, release) one target only")
+    ap.add_argument("--panel", default="master")
+    ap.add_argument("--ks-version", help="KS version the panel runs (default native.caps.PANEL_KS_VERSION)")
+    ap.add_argument("--in-use-first", action="store_true", help="native T1 option (a): rooms twice with card visibility")
+    ap.add_argument("--preview", action="store_true", help="native: dashboardPreview every view into out/native/previews")
+    ap.add_argument("--snapshot", help="read HA inputs from this JSON instead of live")
+    ap.add_argument("--save-snapshot", help="write the live HA inputs to this JSON (keep it out of the repo)")
+    a = ap.parse_args()
+    if a.only:
+        print(f"WARNING: --only {a.only}: one target only. Releases go through the full build (no --only).")
+
+    ins = await load_inputs(a.snapshot, a.save_snapshot)
+    R = Resolver(*ins)
+    cfg = views.build(R)
+    cfg = scale_fonts(cfg)
+    missing = R.missing()
+    if a.only != "native":
+        OUT.mkdir(exist_ok=True)
+        (OUT / "ura_v9.json").write_text(json.dumps(cfg, indent=1))
+        (OUT / "entity_map.json").write_text(json.dumps(R.used_map(), indent=1, sort_keys=True))
+    if missing:
+        print("UNRESOLVED:", missing)
+        sys.exit(2)
+    print(f"v9: views={len(cfg['views'])} entities={len(R.used_map())}")
+    if a.only != "v9":
+        import native.build as nb
+        nb.build(Resolver(*ins), cfg, R.used_map(), a)
+    if a.save and a.only != "native":
+        await save_v9(cfg, a.force)
 
 
 if __name__ == "__main__":

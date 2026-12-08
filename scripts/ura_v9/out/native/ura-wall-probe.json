@@ -1,0 +1,953 @@
+{
+ "schema": 1,
+ "id": "ura-wall-probe",
+ "path": "ura-wall-probe",
+ "title": "URA wall probe",
+ "icon": "mdi:test-tube",
+ "views": [
+  {
+   "path": "popup-guest-bedroom-1-bathroom",
+   "title": "Guest Bedroom 1 Bathroom",
+   "max_columns": 2,
+   "margins": {
+    "top": 8,
+    "left": 12,
+    "bottom": 16,
+    "right": 12
+   },
+   "sections": [
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Guest Bedroom 1 Bathroom"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.down_guest_bathroom_occupied",
+       "name": "Guest Bedroom 1 Bathroom",
+       "temp": "sensor.down_guest_bathroom_temperature",
+       "timeout_override": "number.down_guest_bathroom_timeout_override",
+       "timeout": 300,
+       "auto": "switch.guest_bedroom_1_bathroom_automation",
+       "offline": "sensor.down_guest_bathroom_unavailable_entities",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_overheadlights"
+        },
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+        }
+       ],
+       "detail": true,
+       "motion": "binary_sensor.down_guest_bathroom_motion",
+       "presence": "binary_sensor.down_guest_bathroom_presence",
+       "cam": "binary_sensor.down_guest_bathroom_camera_person_detected",
+       "next": "sensor.down_guest_bathroom_next_occupancy_time",
+       "tmin": "number.down_guest_bathroom_comfort_temperature_min",
+       "tmax": "number.down_guest_bathroom_comfort_temperature_max",
+       "grid_options": {
+        "columns": 12,
+        "rows": 3
+       },
+       "tap_action": {
+        "action": "more-info",
+        "entity": "binary_sensor.down_guest_bathroom_occupied"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-guest-bedroom-1-bathroom"
+       }
+      },
+      {
+       "type": "separator",
+       "name": "In this room",
+       "separator_style": "line",
+       "spacing": 6,
+       "grid_options": {
+        "columns": 12,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_overheadlights",
+       "name": "Overhead",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce",
+       "name": "Wall sconce",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "fan.switch_shelly2pmg3_wifi_dnguestbathrooom2_humidityfan",
+       "name": "Humidity",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 12,
+        "rows": 1
+       }
+      },
+      {
+       "type": "separator",
+       "name": "Automation",
+       "separator_style": "line",
+       "spacing": 6,
+       "grid_options": {
+        "columns": 12,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.guest_bedroom_1_bathroom_automation",
+       "name": "URA",
+       "icon": "mdi:robot",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.guest_bedroom_1_bathroom_override_occupied",
+       "name": "Hold in use",
+       "icon": "mdi:account-lock",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.guest_bedroom_1_bathroom_override_vacant",
+       "name": "Hold empty",
+       "icon": "mdi:account-off",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.guest_bedroom_1_bathroom_manual_mode",
+       "name": "Manual",
+       "icon": "mdi:hand-back-right",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      }
+     ],
+     "column_span": 1
+    }
+   ]
+  },
+  {
+   "path": "popup-kitchen",
+   "title": "Kitchen",
+   "max_columns": 2,
+   "margins": {
+    "top": 8,
+    "left": 12,
+    "bottom": 16,
+    "right": 12
+   },
+   "sections": [
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Kitchen"
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.kitchen_occupied",
+       "name": "Kitchen",
+       "temp": "sensor.kitchen_temperature",
+       "hum": "sensor.kitchen_humidity",
+       "timeout_override": "number.kitchen_timeout_override",
+       "timeout": 300,
+       "auto": "switch.kitchen_automation",
+       "offline": "sensor.kitchen_unavailable_entities",
+       "lights": [
+        {
+         "entity": "switch.shelly2pmg3_28372f239274_switch_1"
+        },
+        {
+         "entity": "light.dimmer_tapo_wifi_matter_kitchenoverhead"
+        },
+        {
+         "entity": "switch.switch_tapo_wifi_kitchenrange"
+        }
+       ],
+       "detail": true,
+       "motion": "binary_sensor.kitchen_motion",
+       "presence": "binary_sensor.kitchen_sensor_presence",
+       "cam": "binary_sensor.kitchen_camera_person_detected",
+       "next": "sensor.kitchen_next_occupancy_time",
+       "tmin": "number.kitchen_comfort_temperature_min",
+       "tmax": "number.kitchen_comfort_temperature_max",
+       "grid_options": {
+        "columns": 12,
+        "rows": 3
+       },
+       "tap_action": {
+        "action": "more-info",
+        "entity": "binary_sensor.kitchen_occupied"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-kitchen"
+       }
+      },
+      {
+       "type": "separator",
+       "name": "In this room",
+       "separator_style": "line",
+       "spacing": 6,
+       "grid_options": {
+        "columns": 12,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.shelly2pmg3_28372f239274_switch_1",
+       "name": "Globes",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "light.dimmer_tapo_wifi_matter_kitchenoverhead",
+       "name": "Overhead",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.switch_tapo_wifi_kitchenrange",
+       "name": "Range",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "fan.151732606487193_fan",
+       "name": "Breakfast",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "separator",
+       "name": "Automation",
+       "separator_style": "line",
+       "spacing": 6,
+       "grid_options": {
+        "columns": 12,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.kitchen_automation",
+       "name": "URA",
+       "icon": "mdi:robot",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.kitchen_override_occupied",
+       "name": "Hold in use",
+       "icon": "mdi:account-lock",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.kitchen_override_vacant",
+       "name": "Hold empty",
+       "icon": "mdi:account-off",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.kitchen_manual_mode",
+       "name": "Manual",
+       "icon": "mdi:hand-back-right",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      }
+     ],
+     "column_span": 1
+    }
+   ]
+  },
+  {
+   "path": "popup-zone-back-hallway",
+   "title": "Back Hallway",
+   "max_columns": 2,
+   "margins": {
+    "top": 8,
+    "left": 12,
+    "bottom": 16,
+    "right": 12
+   },
+   "sections": [
+    {
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Back Hallway"
+      },
+      {
+       "type": "tile",
+       "entity": "select.back_hallway_presence_mode",
+       "name": "Zone mode",
+       "icon": "mdi:map-marker-radius",
+       "grid_options": {
+        "columns": 12,
+        "rows": 1
+       },
+       "tap_action": {
+        "action": "more-info",
+        "entity": "select.back_hallway_presence_mode"
+       }
+      },
+      {
+       "type": "separator",
+       "name": "Rooms",
+       "separator_style": "line",
+       "spacing": 6,
+       "grid_options": {
+        "columns": 12,
+        "rows": 1
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.breakfast_nook_occupied",
+       "name": "Breakfast Nook",
+       "temp": "sensor.breakfast_nook_temperature",
+       "hum": "sensor.breakfast_nook_humidity",
+       "timeout_override": "number.breakfast_nook_timeout_override",
+       "timeout": 480,
+       "auto": "switch.breakfast_nook_automation",
+       "offline": "sensor.breakfast_nook_unavailable_entities",
+       "lights": [
+        {
+         "entity": "switch.shelly2pmg3_28372f239274_switch_0"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_breakfast_chandelier"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_breakfast_overhead"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-breakfast-nook"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-breakfast-nook"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.butler_pantry_occupied",
+       "name": "Butler Pantry",
+       "temp": "sensor.butler_pantry_temperature",
+       "hum": "sensor.butler_pantry_humidity",
+       "timeout_override": "number.butler_pantry_timeout_override",
+       "timeout": 300,
+       "auto": "switch.butler_pantry_automation",
+       "offline": "sensor.butler_pantry_unavailable_entities",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_butlerpantry_overheadlights"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_butlerpantry_pucks"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-butler-pantry"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-butler-pantry"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.dining_room_occupied",
+       "name": "Dining Room",
+       "temp": "sensor.dining_room_temperature",
+       "hum": "sensor.dining_room_humidity",
+       "timeout_override": "number.dining_room_timeout_override",
+       "timeout": 300,
+       "auto": "switch.dining_room_automation",
+       "offline": "sensor.dining_room_unavailable_entities",
+       "lights": [
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_jayabath_2"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-dining-room"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-dining-room"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.garage_hallway_occupied",
+       "name": "Garage Hallway",
+       "temp": "sensor.garage_hallway_temperature",
+       "hum": "sensor.garage_hallway_humidity",
+       "timeout_override": "number.garage_hallway_timeout_override",
+       "timeout": 360,
+       "auto": "switch.garage_hallway_automation",
+       "offline": "sensor.garage_hallway_unavailable_entities",
+       "egress": "binary_sensor.garage_hallway_egress_window_open",
+       "lights": [
+        {
+         "entity": "light.levds_dimmer_c26a_light"
+        },
+        {
+         "entity": "light.dimmer_tapo_wifi_matter_hallwaycabinet"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-garage-hallway"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-garage-hallway"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.guest_bedroom_1_occupied",
+       "name": "Guest Bedroom 1",
+       "temp": "sensor.guest_bedroom_1_temperature",
+       "hum": "sensor.guest_bedroom_1_humidity",
+       "timeout_override": "number.guest_bedroom_1_timeout_override",
+       "timeout": 300,
+       "auto": "switch.guest_bedroom_1_automation",
+       "offline": "sensor.guest_bedroom_1_unavailable_entities",
+       "egress": "binary_sensor.guest_bedroom_1_egress_window_open",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_dnguestroom_light"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-guest-bedroom-1"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-guest-bedroom-1"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.down_guest_bathroom_occupied",
+       "name": "Guest Bedroom 1 Bathroom",
+       "temp": "sensor.down_guest_bathroom_temperature",
+       "timeout_override": "number.down_guest_bathroom_timeout_override",
+       "timeout": 300,
+       "auto": "switch.guest_bedroom_1_bathroom_automation",
+       "offline": "sensor.down_guest_bathroom_unavailable_entities",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_overheadlights"
+        },
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-guest-bedroom-1-bathroom"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-guest-bedroom-1-bathroom"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.guest_bedroom_1_closet_occupied",
+       "name": "Guest Bedroom 1 Closet",
+       "temp": "sensor.guest_bedroom_1_closet_temperature",
+       "hum": "sensor.guest_bedroom_1_closet_humidity",
+       "timeout_override": "number.guest_bedroom_1_closet_timeout_override",
+       "timeout": 120,
+       "auto": "switch.guest_bedroom_1_closet_automation",
+       "offline": "sensor.guest_bedroom_1_closet_unavailable_entities",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly1pmgen3_wifi_dnguest_closet"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-guest-bedroom-1-closet"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-guest-bedroom-1-closet"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.kitchen_occupied",
+       "name": "Kitchen",
+       "temp": "sensor.kitchen_temperature",
+       "hum": "sensor.kitchen_humidity",
+       "timeout_override": "number.kitchen_timeout_override",
+       "timeout": 300,
+       "auto": "switch.kitchen_automation",
+       "offline": "sensor.kitchen_unavailable_entities",
+       "lights": [
+        {
+         "entity": "switch.shelly2pmg3_28372f239274_switch_1"
+        },
+        {
+         "entity": "light.dimmer_tapo_wifi_matter_kitchenoverhead"
+        },
+        {
+         "entity": "switch.switch_tapo_wifi_kitchenrange"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-kitchen"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-kitchen"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.kitchen_hallway_occupied",
+       "name": "Kitchen Hallway",
+       "temp": "sensor.kitchen_hallway_temperature",
+       "hum": "sensor.kitchen_hallway_humidity",
+       "timeout_override": "number.kitchen_hallway_timeout_override",
+       "timeout": 300,
+       "auto": "switch.kitchen_hallway_automation",
+       "offline": "sensor.kitchen_hallway_unavailable_entities",
+       "lights": [
+        {
+         "entity": "light.dimmer_tapo_wifi_matter_khallway"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-kitchen-hallway"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-kitchen-hallway"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.kitchen_hallway_garage_occupied",
+       "name": "Kitchen Hallway Garage",
+       "temp": "sensor.kitchen_hallway_garage_temperature",
+       "hum": "sensor.kitchen_hallway_garage_humidity",
+       "timeout_override": "number.kitchen_hallway_garage_timeout_override",
+       "timeout": 300,
+       "auto": "switch.kitchen_hallway_garage_automation",
+       "offline": "sensor.kitchen_hallway_garage_unavailable_entities",
+       "lights": [
+        {
+         "entity": "light.dimmer_tapo_wifi_matter_garagekitchenhallway"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-kitchen-hallway-garage"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-kitchen-hallway-garage"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.kitchen_pantry_occupied",
+       "name": "Kitchen Pantry",
+       "temp": "sensor.kitchen_pantry_temperature",
+       "hum": "sensor.kitchen_pantry_humidity",
+       "timeout_override": "number.kitchen_pantry_timeout_override",
+       "timeout": 500,
+       "auto": "switch.kitchen_pantry_automation",
+       "offline": "sensor.kitchen_pantry_unavailable_entities",
+       "lights": [
+        {
+         "entity": "light.dimmer_inovelli_zigbee_pantryoverhead"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_pantry"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-kitchen-pantry"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-kitchen-pantry"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.laundry_occupied",
+       "name": "Laundry",
+       "temp": "sensor.laundry_temperature",
+       "hum": "sensor.laundry_humidity",
+       "timeout_override": "number.laundry_timeout_override",
+       "timeout": 300,
+       "auto": "switch.laundry_automation",
+       "offline": "sensor.laundry_unavailable_entities",
+       "egress": "binary_sensor.laundry_egress_window_open",
+       "lights": [
+        {
+         "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_laundry"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_laundry1_sw1"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_laundry1_sw2"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-laundry"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-laundry"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.laundry_closet_occupied",
+       "name": "Laundry Closet",
+       "temp": "sensor.laundry_closet_temperature",
+       "hum": "sensor.laundry_closet_humidity",
+       "timeout_override": "number.laundry_closet_timeout_override",
+       "timeout": 300,
+       "auto": "switch.laundry_closet_automation",
+       "offline": "sensor.laundry_closet_unavailable_entities",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_laundry2_sw1"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-laundry-closet"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-laundry-closet"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.powder_occupied",
+       "name": "Powder",
+       "temp": "sensor.powder_temperature",
+       "hum": "sensor.powder_humidity",
+       "timeout_override": "number.powder_timeout_override",
+       "timeout": 300,
+       "auto": "switch.powder_automation",
+       "offline": "sensor.powder_unavailable_entities",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_guesttoilet1_sw1"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_guesttoilet1_sw2"
+        },
+        {
+         "entity": "switch.switch_shelly2pmgen3_wifi_guesttoilet2_sw1"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_powder"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-powder"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-powder"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.stair_closet_occupied",
+       "name": "Stair Closet",
+       "timeout_override": "number.stair_closet_timeout_override",
+       "timeout": 300,
+       "auto": "switch.stair_closet_automation",
+       "offline": "sensor.stair_closet_unavailable_entities",
+       "lights": [
+        {
+         "entity": "switch.switch_shelly1pmminig3_wifi_staircloset"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_staircloset"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-stair-closet"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-stair-closet"
+       }
+      },
+      {
+       "type": "plugin:ura-cards/room",
+       "entity": "binary_sensor.staircase_occupied",
+       "name": "Staircase",
+       "timeout_override": "number.staircase_timeout_override",
+       "timeout": 240,
+       "auto": "switch.staircase_automation",
+       "offline": "sensor.staircase_unavailable_entities",
+       "lights": [
+        {
+         "entity": "light.staircase_staircase_chandelier_dimmer"
+        },
+        {
+         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_stairs"
+        }
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 2
+       },
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-staircase"
+       },
+       "hold_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/room-staircase"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "docks": [
+  {
+   "id": "rail",
+   "edge": "left",
+   "size": 76,
+   "style": "flat",
+   "cards": [
+    {
+     "type": "navigation"
+    }
+   ]
+  }
+ ]
+}
