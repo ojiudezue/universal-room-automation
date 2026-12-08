@@ -8,6 +8,9 @@ in entity_map.json with how it was resolved.
 from __future__ import annotations
 
 
+DOOR_CLASSES = {"garage", "door", "gate"}  # covers that open a way into the house: never a one-tap or slider control
+
+
 class Resolver:
     def __init__(self, entities, entries, states, users, entry_opts=None):
         self.entry_opts = entry_opts or {}
@@ -77,6 +80,12 @@ class Resolver:
 
     def state(self, entity_id):
         return self.states.get(entity_id)
+
+    def device_class(self, entity_id):
+        """Registry device class (user override, then integration's), else the state's; never from the id string."""
+        e = self.ent.get(entity_id) or {}
+        dc = e.get("device_class") or e.get("original_device_class")
+        return dc or ((self.states.get(entity_id) or {}).get("attributes", {}) or {}).get("device_class")
 
     def missing(self):
         return self._missing

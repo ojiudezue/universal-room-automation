@@ -1,0 +1,342 @@
+{
+ "format": "jpeg",
+ "width": 1280.0,
+ "height": 1676.0,
+ "ratio": 1.0,
+ "uiScale": 1.0,
+ "rev": "6ff566ec9b8e",
+ "view": "popup-zone-back-hallway",
+ "views": [
+  {
+   "path": "popup-guest-bedroom-1-bathroom",
+   "title": "Guest Bedroom 1 Bathroom"
+  },
+  {
+   "path": "popup-kitchen",
+   "title": "Kitchen"
+  },
+  {
+   "path": "popup-zone-back-hallway",
+   "title": "Back Hallway"
+  }
+ ],
+ "cards": [
+  {
+   "type": "heading",
+   "view": 2,
+   "section": 0,
+   "card": 0,
+   "x": 94.0,
+   "y": 188.0,
+   "w": 564.0,
+   "h": 40.0
+  },
+  {
+   "type": "tile",
+   "view": 2,
+   "section": 0,
+   "card": 1,
+   "x": 94.0,
+   "y": 236.0,
+   "w": 564.0,
+   "h": 56.0
+  },
+  {
+   "type": "separator",
+   "view": 2,
+   "section": 0,
+   "card": 2,
+   "x": 94.0,
+   "y": 300.0,
+   "w": 564.0,
+   "h": 56.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 3,
+   "x": 94.0,
+   "y": 364.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 4,
+   "x": 380.0,
+   "y": 364.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 5,
+   "x": 94.0,
+   "y": 492.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 6,
+   "x": 380.0,
+   "y": 492.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 7,
+   "x": 94.0,
+   "y": 620.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 8,
+   "x": 380.0,
+   "y": 620.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 9,
+   "x": 94.0,
+   "y": 748.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 10,
+   "x": 380.0,
+   "y": 748.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 11,
+   "x": 94.0,
+   "y": 876.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 12,
+   "x": 380.0,
+   "y": 876.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 13,
+   "x": 94.0,
+   "y": 1004.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 14,
+   "x": 380.0,
+   "y": 1004.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 15,
+   "x": 94.0,
+   "y": 1132.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 16,
+   "x": 380.0,
+   "y": 1132.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 17,
+   "x": 94.0,
+   "y": 1260.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "plugin:ura-cards/room",
+   "view": 2,
+   "section": 0,
+   "card": 18,
+   "x": 380.0,
+   "y": 1260.0,
+   "w": 278.0,
+   "h": 120.0
+  },
+  {
+   "type": "navigation",
+   "view": 2,
+   "section": -10,
+   "card": 0,
+   "x": 0.0,
+   "y": 0.0,
+   "w": 76.0,
+   "h": 632.0
+  }
+ ],
+ "addCard": [
+  {
+   "section": -1,
+   "x": 94.0,
+   "y": 58.0,
+   "w": 1168.0,
+   "h": 56.0
+  },
+  {
+   "section": 0,
+   "x": 94.0,
+   "y": 1388.0,
+   "w": 564.0,
+   "h": 56.0
+  },
+  {
+   "section": -2,
+   "x": 94.0,
+   "y": 1598.0,
+   "w": 1168.0,
+   "h": 56.0
+  },
+  {
+   "section": -10,
+   "x": 0.0,
+   "y": 632.0,
+   "w": 76.0,
+   "h": 40.0
+  }
+ ],
+ "sections": [
+  {
+   "section": 0,
+   "x": 82.0,
+   "y": 176.0,
+   "w": 588.0,
+   "h": 1280.0,
+   "tab": {
+    "x": 548.0,
+    "y": 138.0,
+    "w": 92.0,
+    "h": 38.0
+   }
+  }
+ ],
+ "addSection": [
+  {
+   "column": 0,
+   "x": 82.0,
+   "y": 1468.0,
+   "w": 588.0,
+   "h": 56.0
+  },
+  {
+   "column": 1,
+   "x": 686.0,
+   "y": 138.0,
+   "w": 588.0,
+   "h": 56.0
+  }
+ ],
+ "gaps": [
+  {
+   "column": 0,
+   "x": 668.0,
+   "y": 130.0,
+   "w": 20.0,
+   "h": 1452.0
+  }
+ ],
+ "header": {
+  "x": 82.0,
+  "y": 46.0,
+  "w": 1192.0,
+  "h": 80.0
+ },
+ "footer": {
+  "x": 82.0,
+  "y": 1586.0,
+  "w": 1192.0,
+  "h": 80.0
+ },
+ "docks": [
+  {
+   "dock": 0,
+   "section": -10,
+   "vertical": true,
+   "x": 0.0,
+   "y": 0.0,
+   "w": 76.0,
+   "h": 720.0,
+   "settings": {
+    "x": 0.0,
+    "y": 680.0,
+    "w": 76.0,
+    "h": 40.0
+   }
+  }
+ ],
+ "folded": [],
+ "sectionColumns": [
+  0
+ ],
+ "columnCount": 2,
+ "shares": [
+  0.5,
+  0.5
+ ],
+ "usable": 1128.0,
+ "timing": {
+  "draw": 206,
+  "encode": 463,
+  "readback": 227,
+  "pixelRatio": 1.0,
+  "bytes": 122079,
+  "fresh": false
+ }
+}

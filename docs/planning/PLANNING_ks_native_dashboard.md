@@ -186,6 +186,9 @@ On a throwaway dashboard `ura-probe`:
 - **g. L1:** the `repeat` next-TOU expression renders the right time.
 - **i. Round-trip residue (operator 2026-12-08: "Why would we need the v9 web under the native?"):** after native -> v9 -> back to native, is the v9 WebView page still loaded behind native? Measure CPU for 5 min after the return. If v9 stays alive, pick the unload path: KS idle "return to home" (does it reload the native start and drop the page?) or a return link that first leaves v9. Native must end every round trip with no HA page loaded.
 - **h. Informational only:** CPU of native opened over a loaded v9 home (5-minute window, D4 method). Not a design input; recorded to explain the v9 stack cost.
+- **j. Closed popups (review B3, 12-08):** the Rooms view carries 47 room popups and the document references 855 entities on that view, 485 of them only inside popups (Zones: 376, 345 popup-only). Compare `nativeDashboardUsage` and the stats with Rooms on screen against those counts: do closed popups subscribe? If they do, emit popups only for the view on screen or move their contents to a secondary document, before D4 signs off.
+- **k. Minute redraw (review B3):** the SDK redraws a card each minute only when it reads `now` (`dashboard-cards.md`, Names table). The room countdown and "2h ago" read `now.minute * 0` for that reason (build fix-up 12-08). Verify on device that a counting room's minutes step down once a minute, and that the ring has no animation running.
+- **l. Plugin actions (review A4):** tap by hand on Master, record each in the README: (a) `confirmation` inside a plugin block action shows a dialog for Away (hold), Lock, Blinds (hold) and Guests (hold); (b) a whole action given as one expression (`"tap": "=config.actions[i].tap"`, the quick-actions row) runs. If (a) fails, those four move to built-in buttons with confirmation; if (b) fails, the row is generated with literal actions per button.
 - **Live:** each answer recorded on the card. `ura-probe` deleted afterwards.
 
 ### D1: Generator package `scripts/ura_v9/native/` (grows out of `ks.py`)
@@ -208,7 +211,10 @@ Same resolver and `E` dicts. Emits the plugin ZIP (cards + skin + template) and 
 4. **CPU method (I3).** In one daytime session, measure two `getStatsHistory` windows, each 5 minutes at 15 s samples, dropping the first 30 s (about 18 samples):
    - **(1) Floor:** the same blank-view state as the `h2_blank` bench, reached via `loadStartUrl` on a blank start, never `haNavigate`.
    - **(2) Live:** native `ura-wall` as the start dashboard.
-- **Pass:** mean(2) − mean(1) ≤ 3 points and memory ≤ 43%.
+   - **(3) Rooms on screen** (review B3): the same 5-minute window with the Rooms view shown (47 room cards, each redrawing once a minute).
+   - **(4) A room popup open** for 5 minutes.
+   - With (3), read `nativeDashboardUsage` and the stats to settle D0.j (closed-popup subscriptions).
+- **Pass:** mean(2) − mean(1) ≤ 3 points and memory ≤ 43%; (3) and (4) are recorded and each stays within the same +3 points, or the popup layout changes per D0.j before D4 signs off.
 - **Discriminates:** a WebView still painting v9 underneath would show about +10.
 - **Live:** the numbers go in the card and the validation write-back.
 
