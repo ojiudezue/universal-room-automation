@@ -1,0 +1,26 @@
+{
+ "format_version": "2.1",
+ "entry_id": "409",
+ "author": "ojiudezue",
+ "session_id": "claude_20261208_ks_native",
+ "timestamp": "2026-12-08T16:05:00Z",
+ "type": "pivot",
+ "weight": "significant",
+ "category": "ux",
+ "title": "Native wall dashboard must reproduce the v9 look 1:1; stock KS cards only where a plugin card cannot draw it",
+ "summary": "The first native build drew the room popup body with stock KS Pill/Separator/Heading cards, and the operator saw it read as stock Lovelace, though the 12-07 spike had already proved plugin cards can draw v9. Operator: tradeoffs only where the look will not take 1:1; be intentional; two wall form factors; iterate by visual inspection until perfect. Plan amended: deviation ledger, sizes read from v9 CSS, card-by-card side-by-side loop at 1280x720 and 1280x800, operator sees the pairs, then an on-device screenshot.",
+ "why": "The build had treated 'live with v9 limitations' (a capability statement) as licence to accept a different look, and picked stock cards because they already did on/off and confirmation. That was convenience, not a forced limit. v9's multi-form-factor sizing was hard-won; re-guessing sizes per card throws it away. Tests and renders passing say nothing about whether it looks right, so only visual comparison can close a surface.",
+ "alternatives_considered": [
+  "Keep stock pills in the popup body and restyle via skin (rejected: skins cannot make a Pill look like the v9 room page controls)",
+  "Accept 'close enough' after one render pass (rejected by operator: iterate until perfect)"
+ ],
+ "implications": "Every native surface carries a written diff list driven to empty, and every deviation needs a forcing SDK fact in the ledger. A new plugin card, room-controls, takes one of the 16 slots. Panel geometry was nailed down by adb: 15.6in = 1280x720 logical (DPR 1.25), 10.1in = 1280x800, so width is shared and only height differs. The earlier preview at 1280x720 was right for the 15.6in panels by luck.",
+ "confidence": "high",
+ "revisit_trigger": "A KS release adds a styling/theming hook that makes stock cards match v9 exactly, or the operator relaxes fidelity for a specific surface.",
+ "refs": {
+  "cards": ["KIOSK-NATIVE-DASH-PORT-1"],
+  "commits": ["f00d9ab5e"],
+  "docs": ["docs/planning/PLANNING_ks_native_dashboard.md"],
+  "related_entries": ["408"]
+ }
+}
