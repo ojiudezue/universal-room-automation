@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-08T05:15:20-06:00_ - _Data commit: `5b88e1e980ce`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-08T05:46:22-06:00_ - _Data commit: `5298f2817dbb`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -718,13 +718,14 @@ _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
-_created 2026-12-07 14:10 · updated 2026-12-08 05:55_
+_created 2026-12-07 14:10 · updated 2026-12-08 10:05_
 - **⏰ Due:** 2026-12-15 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
 - **Origin:** 2026-12-07 - Operator: 'read latest update to kiosk satellite and see if v9 can be ported to kiosk satellite as a native dashboard. And if not the ura v8 Lovelace version' (https://kiosksatellite.com/docs/native-dashboards/)
-- **Next:** After 10:40 (benches done): push ura-cards 0.4.0 + ura-wall (generate.py --save), re-render previews, then D0 on Master attended (dock Full opens v9 in-kiosk?, hidden-card collapse, closed-popup subscriptions, confirmation in plugin acti...
-- **Forensic keys (10):**
+- **Next:** Visual-fidelity pass (§7b): v9 CSS size table + v9 reference capture at 1280x720/1280x800, plugin room-controls card replacing stock pills; then card-by-card side-by-side loop per surface until the diff list is empty; operator sees pairs...
+- **Forensic keys (11):**
   - `tier`: 1
   - `findings_2026_12_07`: KS 2026.12.3 (07 Dec) introduced native dashboards, 2026.12.4 added Gauge/Stack + on-screen-only entity reads. Vendor numbers, Echo Show 8, one dashboard: open 14.3 s vs 0.6 s, CPU 69.5% vs 2.4%, memory 556 vs 215 MB. Model = HA sections...
+  - `operator_2026_12_08_look_1to1`: Operator: 'I appreciate tradeoff but only after our look will not take 1:1. Be intentional. We also spent a lot of time making sure the sizes and adjustments worked for many form factors. In this case we just need the 2 sizes of the wall...
   - `bench_2026_12_08`: Operator: 'V8 rooms vs V9 rooms vs v9 Native should be ok for 5 mins each?' and 'If it's in the background it negates the test'. Master, 02:18-02:44 CST (house asleep), getStatsHistory 15 s samples, 5-min windows minus first 30 s. CPU me...
   - `plugin_sdk_2026_12_07`: Operator: 'Read this especially the plugin reference. Does that change anything' (KS native dashboards announcement). YES. Plugin SDK (github jxlarrea/kiosk-satellite-plugins docs/dashboard-cards.md, dashboard-templates.md): file-only pl...
   - `spike_2026_12_07`: Master (rk3566, 4 GB, KS 2026.12.4 via Homelab): installPlugin ura-cards 0.1.0 (file-only) + dashboardFromTemplate plugin:ura-cards/ura-rooms -> native dashboard 'ura-rooms', 46 room cards, literal entity IDs kept. Card works on device: ...

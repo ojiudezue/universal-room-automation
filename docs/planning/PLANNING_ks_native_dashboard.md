@@ -14,6 +14,9 @@ Scope: dashboard generator + a file-only Kiosk Satellite plugin. The only change
 - **Plugin first. This reverses your assumption that vendor cards won't help.** KS shipped new built-in cards in every release from 12.4 to 12.6: Gauge, Stack, Swipe, Tabs, Separator, Pill, Popup, Map. Popup, Pill and Mini graph do help us: they replace things we would otherwise draw. They do not carry URA meaning (timeout rings, inferred L1, auto/paused, offline chips), so the plugin stays the spine. Nothing in the 12.3 to 12.6 notes, the plugin docs or the repo discussions mentions list sort, filter or map, or custom chart cards. No reason to wait.
 - **The generator is a second target of `scripts/ura_v9`.** It pushes one full document per panel with `dashboardPut`, using literal entity IDs. The plugin carries cards and a skin only.
 - **Four targets, one release (operator, 12-08: "we would live with v9 limitations on the kiosk native version. We will need to evolve them together anyway because we now have 4 targets - kiosk native, desktop, tablet and phone. Make sure your plan allows for that release matrix").** Kiosk native is a deliberately smaller surface than v9, and the plan accepts that. Every change ships through the release matrix in §16, never to one target alone.
+- **The v9 look, 1:1 (operator, 12-08: "I appreciate tradeoff but only after our look will not take 1:1. Be intentional. We also spent a lot of time making sure the sizes and adjustments worked for many form factors. In this case we just need the 2 sizes of the wall panel form factors (we have 2 sizes). I want to make sure that iterative work is done by visual inspection until its perfect.").** Every native surface reproduces the v9 surface it replaces: layout, type sizes, spacing, colours, icons, states. A stock KS card is used only where a plugin card cannot draw the v9 element. Every such deviation is written in the deviation ledger (§5a) with the SDK fact that forces it, and shown to the operator. "Less work" or "the stock card already does it" is not a reason. "Live with v9 limitations" (the four-target decision below) is about capability gaps, never about the look.
+- **Two form factors (Homelab adb, 12-08).** 15.6" SMT156 (Master, Study A, Kitchen, Entry): 1600x900 physical at DPR 1.25 = **1280x720 logical**. 10.1" SMT101 (Study B, Up Hallway, Media Room): **1280x800 logical** at DPR 1.0. Both are checked; nothing else is.
+- **Done means visual inspection, iterated (§7b).** No surface is done because tests pass or a card renders. It is done when a side-by-side against v9 at both sizes shows no difference outside the ledger, and the operator has seen the pairs.
 - **Tier 2.** This is a web/dashboard build that changes a live wall panel's start surface shared with Homelab.
 
 ## 1. Institutional context verified
@@ -57,7 +60,7 @@ Config-first check: skin, UI scale and text scale are device settings. They fix 
 
 Known strands the design must survive: `haNavigate` from `about:blank` goes off-origin, and the HA page needs one reload after `restartApp`.
 
-**I2 (fit).** At 1280x720, UI scale 1.0 and text scale **1.0 and 1.15**, no text in a phase-1 view is truncated. Text scale above 1.15 is outside the guarantee.
+**I2 (fit).** At 1280x720 and 1280x800, UI scale 1.0 and text scale **1.0 and 1.15**, no text in a phase-1 view is truncated. Text scale above 1.15 is outside the guarantee.
 
 **I3 (cost).** With native as the start surface on Master, daytime CPU stays within **+3 points of the floor** measured in the same session by the method in D4.
 
@@ -82,7 +85,7 @@ Key: **B** = built-in card, **P** = plugin card, **J** = HA Jinja in a plugin `t
 | 1 | Home: weather | B Clock and weather | 1 |
 | 3 | Home: music | B Mini media player | 2 |
 | 1 | **Rooms**: zone headers, room cards, in use first | P `zone` + P `room` (spike card, resized); in-use grouping per §5 T1 | 1 |
-| 1 | **Room detail** (hero, sensors, comfort, lights, blinds) | **B Popup per room**, opened by the room card's tap: built-in Light/Tile/Cover/Pill for controls + P `room` in an expanded mode (`config.detail: true`: sensor strip, timeout ring, auto/paused). Hold = v9 room page (§6) | **1** |
+| 1 | **Room detail** (hero, sensors, comfort, lights, blinds, automation modes) | **B Popup per room** (the container only), opened by the room card's tap. Body = plugin cards drawn as the v9 room page (`pages.py` room page): P `room` in detail mode + P `room-controls` (lights/fans/blinds groups in v9 style, brightness, the automation modes as v9 draws them). No stock Pill/Separator/Heading in the body. Garage/door/gate covers: P control with confirmation if D0.l passes, else the stock control is a ledger entry. Hold = v9 room page (§6) | **1** |
 | 1 | **Zones** cards | P `zone` in a Zones view; tap = zone Popup (rooms of the zone + zone climate kpi); hold = `/ura-v9/rooms-z-<zslug>` | 1 |
 | 1 | **Climate**: per-HVAC-zone status, preset, decision summary | P `hvac-zone` x3; tap = B Thermostat in a Popup | 1 |
 | 2 | Climate: behaviour, saved, watch | V9 | 2 |
@@ -105,11 +108,20 @@ Key: **B** = built-in card, **P** = plugin card, **J** = HA Jinja in a plugin `t
 | T2 | **The JS synthesis lines** (home sentence, next TOU start, inferred L1, "back ~3 PM", top draws) | High for Home | Expression-only where possible (L1 `repeat`). Else J if D0 shows Jinja is subscribed. Else a URA sensor attribute under a separate Tier-2 card; the line shows its raw fallback until that ships |
 | T3 | **No custom HTML charts** | Medium (Energy) | Mini graph for plain lines in phase 2; the banded chart stays V9 |
 | T4 | **No per-HA-user conditionals** | Low | Health stays V9 |
-| T5 | **Room detail is a popup, not a page** | Medium: the room tap is the most frequent wall action | The Popup is in phase 1 with the built-in controls plus the expanded room card; hold goes to the full v9 room page |
+| T5 | **Room detail is a popup, not a page** | Medium: the room tap is the most frequent wall action | The Popup is in phase 1; its body is plugin cards drawn as the v9 room page (§4); hold goes to the full v9 room page |
 | T6 | **v9's fixed rail CSS** | None | Left dock with B Navigation |
 | T7 | **Two generators drift** | Medium | D5 drift test over all three ID forms |
 | T8 | **Plugin install is developer-only** | Low on one panel | Remote API install on Master. Fleet needs Homelab's OK plus a public release or KS fleet-shared dashboards |
 | T9 | **Jinja depends on HA being up** | Low | Each J line has an expression fallback beside it |
+
+## 5a. Deviation ledger (look)
+
+One row per place the native surface does not match v9. Each row: surface, v9 element, what native shows, the SDK or device fact that forces it (cite), and the operator's sight of it. Empty rows are not allowed; a row with no forcing fact is a defect to fix, not a deviation.
+
+| # | Surface | v9 element | Native | Forced by | Shown to operator |
+|---|---|---|---|---|---|
+| L1 | Room card | countdown in minutes and seconds | whole minutes | expression language has `minutes_until` only (SDK `dashboard-cards.md`) | 12-07 (spike) |
+| L2 | All views | v9 rail | KS Navigation dock | dock is the only persistent nav surface in a native dashboard | pending |
 
 ## 6. Navigation and exit
 
@@ -129,7 +141,8 @@ Design:
 
 ## 7. Layout
 
-- **Screen:** `[1280, 720]` logical. Left dock 72 px.
+- **Screens:** `[1280, 720]` logical (15.6") and `[1280, 800]` logical (10.1"). Left dock 72 px. Same width, so the column grid is shared. The 80 px of extra height on the 10.1" is used the way v9 uses it at that viewport, not left as a band at the bottom.
+- **Sizes come from v9, not from guesses.** v9 scales type and fixed px with viewport width (`generate.py:78` font clamp, `views.py:217` px scale, design size at 1280). At 1280 wide both panels get v9's design sizes, so native type sizes, paddings, radii and icon sizes are read from the v9 CSS at 1280 and mapped to plugin `size.*`/px values in one table in the generator. No size is chosen by eye.
 - **Columns:** `max_columns: 3` gives sections of about 390 px, so a room card at `columns: 6, rows: 2` is about 187 px wide. Home uses `max_columns: 3` with explicit `grid_options`.
 - **Text:** every `text` block has `max_lines` and uses `size.*`, never fixed px. Room names use `rooms.short()` with `max_lines: 1`. Temperature and humidity get their own line.
 - **Skin:** plugin skin `ura-dark` with the v9 palette:
@@ -139,10 +152,24 @@ Design:
   - `tapSound: "tock"`
 - **Other panels:** phase 3, one generated document per panel.
 - **Acceptance:**
-  - `dashboardPreview` 1280x720 for every phase-1 view and the room popup.
+  - The §7b loop closed for every surface: empty diff list outside §5a, operator yes, on-device screenshot.
+  - `dashboardPreview` at 1280x720 and 1280x800 for every phase-1 view and the room popup.
   - Plugin card rects `w ≥ 180`.
   - No ellipsis or clipped glyph on the image at text scale 1.0 and 1.15 (I2).
   - One on-device screenshot.
+
+## 7b. Visual iteration loop (how a surface gets to done)
+
+Surfaces: Home, Rooms, Zones, Climate, Energy, Security, the room popup (three rooms: a big one, a bathroom, a garage), the zone popup. Each at 1280x720 and 1280x800.
+
+1. **v9 reference.** Screenshot the v9 page at the same logical viewport: headless Chromium (the ms-playwright cache) with HA auth and kiosk_mode active, at 1280x720 and 1280x800. Same minute as the native capture, so states match.
+2. **Native capture.** `dashboardPreview` at the same size. The preview is edit mode, so compare **card by card**: crop each card using the returned `cards` rects and set it beside the matching v9 widget crop. Edit-mode scaffolding is ignored, not judged.
+3. **Diff list.** Look at every pair and write every visible difference: position, size, type size and weight, colour, spacing, icon, wording, clipping, alignment. Write it down; "looks close" is not a diff list.
+4. **Fix and repeat** until the diff list for a surface is empty except ledger rows (§5a). No cap on rounds.
+5. **Operator check.** Send the operator the final side-by-side pairs per surface, both sizes, with the ledger rows that apply. The operator's yes closes the surface.
+6. **On device.** After the operator's yes, one on-device screenshot per surface on Master (1280x720) through the KS `screenshot` command, compared with the preview pair. Edit mode can hide differences, so the device screenshot is the last check. 10.1" on-device needs Homelab's OK (Master-only rule); until then the 10.1" proof is the preview.
+
+Who: the builder runs the loop and writes the diff lists; the orchestrator inspects every pair independently before anything goes to the operator.
 
 ## 8. Cards, templates, push path
 
@@ -152,7 +179,7 @@ Plugin cards (limit 16), 11 in phase 1:
 - `kpi`, `energy-flow`, `ev`
 - `hvac-zone`, `security`, `qa-row`
 
-Plus `ha-exit`, for 12. Phase 2 adds `person` (13). Three spare.
+Plus `ha-exit` and `room-controls` (the room popup body, §4), for 13. Phase 2 adds `person` (14). Two spare.
 
 Built-ins (each rendered in D0 before use): Pill, Navigation, Tile, Light, Cover, Thermostat, Popup, Clock and weather.
 
