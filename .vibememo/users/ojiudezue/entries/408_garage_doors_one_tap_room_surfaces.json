@@ -1,0 +1,32 @@
+{
+ "format_version": "2.1",
+ "entry_id": "408",
+ "author": "ojiudezue",
+ "session_id": "claude_20261208_ks_native",
+ "timestamp": "2026-12-08T11:50:00Z",
+ "type": "counseling",
+ "weight": "significant",
+ "category": "security",
+ "title": "Garage doors were one tap from opening in v9 room pages (and the first native popup)",
+ "summary": "Review A found native room popups emitted garage covers as slider Pills with no confirmation; v9's room blinds row had the same one-tap open/close-all. Both now classify covers by device_class (registry, then state; never the id) and send garage/door/gate covers to more-info only.",
+ "why": "A wall panel is touched by passers-by and kids; a stray drag opening a garage is a security event. Security view already enforced 'never one stray tap'; the room surfaces broke that rule.",
+ "alternatives_considered": [
+  "Confirmation dialog on the slider (dropped: KS plugin confirmation is unverified, D0.l)"
+ ],
+ "implications": "Every dashboard target treats garage/door/gate covers as security actuators: dialog only. New cover controls must go through Resolver.device_class. v9 byte-identity was deliberately broken for this.",
+ "confidence": "high",
+ "revisit_trigger": "KS confirms confirmation dialogs inside plugin actions and the operator wants a faster close path.",
+ "refs": {
+  "cards": [
+   "KIOSK-NATIVE-DASH-PORT-1"
+  ],
+  "commits": [
+   "ff57d65da",
+   "27019ce83",
+   "ee3f53465"
+  ],
+  "docs": [
+   "docs/reviews/code-review/ks_native_d1d2_A.md"
+  ]
+ }
+}
