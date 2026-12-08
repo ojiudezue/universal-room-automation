@@ -1,201 +1,277 @@
 # PLANNING: KS native wall-panel dashboard (v9 port via file-only plugin)
 
-Card: KIOSK-NATIVE-DASH-PORT-1 (parent URA-V9-DASHBOARD-1). Planner: ura-planner, 2026-12-08.
-Scope: dashboard generator + a file-only Kiosk Satellite plugin. No change to `custom_components/` in phase 1.
+Card: KIOSK-NATIVE-DASH-PORT-1 (parent URA-V9-DASHBOARD-1). Planner: ura-planner, 2026-12-08. Plan review: `docs/reviews/plan-review/PLAN_REVIEW_ks_native_dashboard.md`; this doc carries its fixes.
+Scope: dashboard generator + a file-only Kiosk Satellite plugin. The only change outside the native generator is one rail button added to v9 (`views.rail`).
 
-## 0. Decision summary
+## 0. Decisions
 
-- **Build it.** On Master the native start dashboard costs about 1.5 CPU points over the KS floor; v9 rooms costs about 10 and v8 rooms about 20 (5-minute windows, 02:18 to 02:44 on 12-08). Memory falls from 50% to 39%.
-- **The plugin bet holds, with one correction.** KS has shipped new built-in cards every day since 12-07: 12.4 added Gauge and Stack, 12.5 added Swipe, Tabs, Separator, Pill and Popup, and 12.6 added Map and see-through colors. The operator said vendor cards would not help. They do help in one place: **Popup**, **Pill**, **Tabs** and **Mini graph** replace things we would otherwise draw ourselves. They do not replace URA's own cards, because built-ins cannot show URA meaning (timeout rings, inferred L1, auto/paused, offline chips). So: plugin cards carry URA meaning, built-in cards handle generic controls and layout. Nothing in the 12.3 to 12.6 release notes, the plugin docs or the repo discussions mentions list sort, filter or map in expressions, or custom chart cards. No reason to wait.
-- **The generator is a second target of `scripts/ura_v9`.** It pushes one full dashboard document per panel with `dashboardPut` and literal entity IDs. The plugin carries cards and a skin only. Slot templates are kept only so the dashboard can be reinstalled by hand.
-- **Tier 2** (web/dashboard build; Tier 1 or 2 only by policy). It is Tier 2 because it changes the start surface of a live wall panel shared with Homelab.
+- **Build it.** Measured on Master on 12-08 (5-minute windows, 02:18 to 02:44):
+  - Native as the start dashboard costs about 1.5 CPU points over the KS floor.
+  - v9 rooms costs about 10 points, v8 rooms about 20.
+  - Memory drops from 50% to 39%.
+- **The start screen is native (operator, 12-08).** Master boots into native through `setDefaultNativeDashboard`, which sets `browser.start_url` to `ks://dashboard/ura-wall`. v9 is one tap away, and the v9 rail gets a button back to native. Nothing keeps v9 loaded under native.
+- **No automatic fallback (operator, 12-08).** If D0 shows the dock cannot open v9 inside the kiosk, the build **stops and reports to the operator**. Compass is not planned.
+- **Plugin first. This reverses your assumption that vendor cards won't help.** KS shipped new built-in cards in every release from 12.4 to 12.6: Gauge, Stack, Swipe, Tabs, Separator, Pill, Popup, Map. Popup, Pill and Mini graph do help us: they replace things we would otherwise draw. They do not carry URA meaning (timeout rings, inferred L1, auto/paused, offline chips), so the plugin stays the spine. Nothing in the 12.3 to 12.6 notes, the plugin docs or the repo discussions mentions list sort, filter or map, or custom chart cards. No reason to wait.
+- **The generator is a second target of `scripts/ura_v9`.** It pushes one full document per panel with `dashboardPut`, using literal entity IDs. The plugin carries cards and a skin only.
+- **Tier 2.** This is a web/dashboard build that changes a live wall panel's start surface shared with Homelab.
 
 ## 1. Institutional context verified
 
 | Piece | Verdict | Evidence |
 |---|---|---|
-| Entity resolution (registry, not names) | REUSE `resolve.py` resolver (`R.ura_entity`, `R.ext`, `R.owner_id`) | `scripts/ura_v9/resolve.py` (85 lines); used by `views.home` at `views.py:260-290` |
-| Room data model | REUSE `rooms.room_ents`, `ZONE_ORDER`, `PRIMARY_TYPES` | `rooms.py:11-12, 23` |
-| Zone data model | REUSE `zones.zone_ents`, `ZONE_SUFFIX` | `zones.py:13, 22` |
-| Home tile entity set | REUSE the `E` dict in `views.home` (house state, mode select, battery strategy, TOU, cost, HVAC zones and presets, locks, covers, census, NM, generator, EV, inclement, SOC, grid) | `views.py:262-293` |
-| Live config read | REUSE `ws_run` | `generate.py` (used by `ks.py:113`) |
-| Native generator | EXTEND `ks.py` (plugin `ura-cards` 0.1.0: card `room`, template `ura-rooms`) into a package-level target, not a new repo | `scripts/ura_v9/ks.py:1-148` |
-| Room card expressions (timeout ring, ago, offline chip) | REUSE as is; spike proved them on device | `ks.py:27-66` |
-| v9 navigation set | REUSE the `NAV` list as the native nav order | `views.py:23-24` |
-| v9 exit (way out to full HA) | REUSE: `?disable_km` full reload, commit 237f8da25 | `views.py:148-156` |
-| Server-side summary sensors | NONE found. Greps of `custom_components/universal_room_automation` for summary, headline, top_draw, room_list and sorted-room attributes returned nothing. The v9 synthesis is client JS (`js.py:131-160` HOME_NEEDS, HOME_NEXT). Phase 1 does NOT add URA sensors (§4, item T2) | grep, 12-08 |
-| Zone `decision_summary` attribute | REUSE (already server-side) | read by `js.py:151` |
-| Plugin SDK limits and schema | 16 cards x 64 KB, 8 templates x 128 KB, 8 skins x 64 KB + 4 fonts; blocks, expressions, actions | `kssdk/.../docs/dashboard-cards.md:100-200`, `dashboard-templates.md:40-145`, `dashboard-skins.md` |
-| ks:// links | `ks://dashboard/<path>[/<view>]` opens a native dashboard from any dashboard button or HA link. There is no ks:// link that opens the HA page. Exit, restart and settings are deliberately not offered | KS `docs/dashboard-links.md:16-50` |
-| Built-in card actions | Navigate = another view of the same dashboard only; KS action; perform-action; more-info. Plugin cards also have `url` | KS `docs/native-dashboards.md:178-190`; `dashboard-cards.md:154` |
+| Entity resolution (registry, not names) | REUSE the `resolve.py` resolver (`R.ura_entity`, `R.ext`, `R.owner_id`) | `scripts/ura_v9/resolve.py`; used at `views.py:260-293` |
+| Room data model | REUSE `rooms.room_ents`, `ZONE_ORDER`, `PRIMARY_TYPES`, `slug`, `short` | `rooms.py:11-23` |
+| Zone data model | REUSE `zones.zone_ents`, `ZONE_SUFFIX`, `zslug` | `zones.py:13-22` |
+| Home entity set | REUSE the `E` dict in `views.home`, including the CX-90 range, SOC and fuel | `views.py:262-293` (CX-90 at 284-286) |
+| v9 paths (for the hold and back maps) | REUSE `/ura-v9/<nav>`, `/ura-v9/room-<slug>` (`rooms.py:74`), `/ura-v9/rooms-z-<zslug>` (`zones.py:56`) | as cited |
+| v9 exit to the HA sidebar | REUSE: the `?disable_km` full reload (commit 237f8da25) | `views.py:148-156` |
+| Live config read | REUSE `ws_run` | `generate.py`, `ks.py:113` |
+| Native generator | EXTEND `ks.py` (plugin `ura-cards` 0.1.0, card `room`, template `ura-rooms`) | `ks.py:1-148` |
+| Room card expressions | REUSE (the spike proved them on device) | `ks.py:27-66` |
+| Server-side summary sensors | NONE. A grep of `custom_components/universal_room_automation` for summary, headline, top_draw and room_list found none. The v9 synthesis is client JS (`js.py:131-160`). Phase 1 adds no URA sensors | grep 12-08 |
+| Zone `decision_summary` | REUSE (already computed server-side) | read at `js.py:151` |
+| Plugin SDK (limits, blocks, expressions, actions) | 16 cards x 64 KB, 8 templates x 128 KB, 8 skins x 64 KB; `visible` is a block property; actions toggle/more-info/navigate/url/perform-action | SDK checkout `kssdk/kiosk-satellite-plugins/docs/dashboard-cards.md:100-200`, `dashboard-templates.md:40-145`, `dashboard-skins.md` |
+| ks:// links, built-in Navigate scope, Popup, card-level Visibility, UI/text scale | From the **KS app repo** (not the SDK): `github.com/jxlarrea/kiosk-satellite` `docs/dashboard-links.md:16-50`, `docs/native-dashboards.md:35, 150-215, 240-250`, read via `gh api` on 12-08 at release 2026.12.6. Rated **documented, not device-verified**. D0 verifies each one we depend on | gh 12-08 |
+| Built-in card catalogue | Comes from release notes and app docs only. No read-only command lists card types (`dashboardTemplates` lists only templates). D0 renders each phase-1 built-in | review M2 |
 
-Prior docs consulted: `PLANNING_ura_v9_dashboard_build.md` (v9 page set and design intent), `AUDIT_v9_energy_page_facts.md` and `AUDIT_v9_zone_detail_inventory.md` (which facts each page carries), `ARCHIVE_ura_v9_dashboard_design_history.md` (skim), `AUDIT_ura_v8_dashboard_2026_09_28.md` (skim). Board card fields findings_2026_12_07, plugin_sdk_2026_12_07, spike_2026_12_07, bench_2026_12_08.
+Prior docs consulted:
+- `PLANNING_ura_v9_dashboard_build.md`
+- `AUDIT_v9_energy_page_facts.md`
+- `AUDIT_v9_zone_detail_inventory.md`
+- `ARCHIVE_ura_v9_dashboard_design_history.md` (skim)
+- `AUDIT_ura_v8_dashboard_2026_09_28.md` (skim)
+- Card fields findings_2026_12_07, plugin_sdk_2026_12_07, spike_2026_12_07, bench_2026_12_08
 
-Read-only KS calls made for this plan: `dashboardList` (one dashboard, `ura-rooms`, theme default), `nativeDashboardUsage` (51 cards, types heading + `plugin:ura-cards/room`), `dashboardPreview {ura-rooms, 1280x720}`. The preview explains the clipping. `max_columns: 4` gives 299 px sections, and a room card at `columns: 6` is **133.5 px wide**. Names and temperatures cannot fit in that.
+Read-only KS calls made: `dashboardList`, `nativeDashboardUsage`, `dashboardPreview {ura-rooms, 1280x720}`. The preview explains the spike's clipping: `max_columns: 4` gives sections 299 px wide, so a room card is **133.5 px** wide.
 
-Config-first check: skin, UI scale and text scale are device settings. They fix the light look but not the 133 px cards, which come from section width. Card sizing is set in the dashboard document, so the generator has to change.
+Config-first check: skin, UI scale and text scale are device settings. They fix the light look but not the 133 px cards, which come from section width set in the dashboard document. The generator has to change.
 
-## 2. Falsifiable invariant
+## 2. Falsifiable invariants
 
-**On a panel whose start surface is the native dashboard, a person can always reach full Home Assistant (v9 with sidebar) and get back to the native dashboard. Each direction takes at most two taps, and no reachable path ends somewhere with no way out (a kiosk-mode page with no exit, or `about:blank`).**
+**I1 (navigation).** From any start state, a person can reach full HA (v9 with sidebar) from native, and native from v9, each in at most 2 taps. No reachable path ends on a kiosk-mode page with no exit, on `about:blank`, or off-origin. Start states:
+1. Cold boot into native.
+2. After `restartApp`.
+3. After an HA restart.
+4. v9 opened from native, then the panel sleeps and wakes.
 
-To break it: name a start state (native start, native opened over HA, v9 opened from native, after `restartApp`, after an HA restart) and a tap sequence that strands the person. Two strands are already known: `haNavigate` from `about:blank` goes off-origin, and the HA page needs one reload after `restartApp` (bench_2026_12_08). The design in §6 has to survive both.
+Known strands the design must survive: `haNavigate` from `about:blank` goes off-origin, and the HA page needs one reload after `restartApp`.
 
-Secondary invariant: **no text in a phase-1 view is truncated at 1280x720, UI scale 1.0, text scale 1.0.** To break it: show a `dashboardPreview` image with an ellipsis or a clipped glyph.
+**I2 (fit).** At 1280x720, UI scale 1.0 and text scale **1.0 and 1.15**, no text in a phase-1 view is truncated. Text scale above 1.15 is outside the guarantee.
+
+**I3 (cost).** With native as the start surface on Master, daytime CPU stays within **+3 points of the floor** measured in the same session by the method in D4.
 
 ## 3. Producer and consumer checks
 
-The port moves no URA value. Each value it shows gets a new **consumer** (a native card). Two producer questions matter:
+The port moves no URA value; every native card is a new **consumer**. All of them are display or user-initiated actions (toggle, mode select, lock). None makes a trust decision. They carry v9's confirmations (Away hold-confirm, lock all, close blinds, end guest).
 
-1. **Fire and freshness of what the home hero reads.** `minutes_until(timeout_at)`, `last_occupied_at` and `offline` were proven on device in the spike. Phase 0 must also confirm that a `text` block with `{{ }}` re-renders when its inputs change. The docs say HA renders it "as on the Markdown card". That is not verified on device. **Discriminator:** with a test text block `{{ now().strftime('%H:%M:%S') }} {{ states('sensor.ura_presence_coordinator_presence_house_state') }}`, the house-state part follows a select change within 5 s. If it is static, Jinja is evaluated once, not subscribed, and every T2 mitigation in §4 has to move to URA sensors.
-2. **On-screen-only reads (12.4).** A card that is off screen stops subscribing. Nothing on the native side uses the panel to produce data, so this costs nothing. Trip-wire: none needed, since the panel is display only.
-
-Consumer classes: every native card is **display** or a **user-initiated action** (toggle, select mode, lock). None of them makes a trust decision. The actions carry the same confirmations v9 has (Away hold-confirm, lock-all, close blinds, end guest).
+Producer questions, each settled in D0:
+1. **Jinja `text` blocks.** Are they subscribed or rendered once? **Discriminator:** a block with `{{ states('sensor.ura_presence_coordinator_presence_house_state') }}` follows a mode change within 5 s → subscribed. Stays put → rendered once, and every Jinja mitigation in §5 must move to URA sensors under its own card (the build pauses that line, not the whole build).
+2. **Hidden-card subscriptions.** Does a card whose root block is `visible: false`, or a card hidden by card-level Visibility, still subscribe to its entities? This decides the T1 design. Measure with `nativeDashboardUsage` / the stats on a two-card test.
 
 ## 4. v9 to native inventory
 
-v9 has 64 views. They fall into 8 nav pages, 47 room subviews, zone subviews, and the attn/all-rooms/draws/camera subviews.
+Key: **B** = built-in card, **P** = plugin card, **J** = HA Jinja in a plugin `text` block, **V9** = left in v9 behind the dock button.
 
-Mapping key: **B** = built-in card, **P** = plugin card, **J** = HA Jinja in a plugin `text` block, **S** = URA sensor (none in phase 1), **V9** = left in v9, reached through the exit.
-
-| Wall value | v9 page / widget | Native | Phase |
+| Value | v9 page / widget | Native | Phase |
 |---|---|---|---|
-| 1 | **Home**: hero (house state, inside/outside temp, mode pill Auto/Sleep/Guest/Away, quick actions) | P `now-hero` (state, temps, sun) + B Pill x4 for mode (Away on hold with confirm) + P `qa-row` (garage, lock all, lights off, blinds, guest left) | 1 |
-| 1 | Home: Needs you (NM alert, silent locks, offline, generator, HVAC anomaly) | P `needs`. Conditional rows via `visible`, count via an expression sum. No list building needed; at most 5 fixed rows | 1 |
-| 1 | Home: Next (charge window, next TOU boundary, zone decision summary) | P `next`. Charge window = `attr(bs,'charge_window_opens_at')`. **Next TOU start** needs a find-first over `schedule_today`, which expressions cannot do, so use J | 1 |
-| 1 | Home: Energy / Climate / Security / People / Cars / Weather tiles | P `kpi` (one generic card, config-driven: icon, value expr, sub expr, tap navigate) x5 + B Clock and weather | 1 |
-| 3 | Home: Music | B Mini media player | 2 |
-| 1 | **Rooms**: zone pills, needs-attention chip, room cards, "in use first" | P `zone` header + P `room` (spike card, resized) | 1 |
-| 2 | Room detail subview (hero, sensors, comfort, memory, lights/blinds rows, music) | B **Popup** per room (12.5), opened from the room card, holding B Light/Tile/Cover/Pill + P `room-detail` (sensor strip, timeout ring) | 2 (phase 1 = more-info on the room's main light) |
-| 2 | **Zones** detail (hero, rooms, climate, energy, things) | P `zone` card in a Zones view; zone detail = Popup | 1 (card), 2 (popup) |
-| 1 | **Climate**: per-HVAC-zone status, preset, occupancy, behaviour, saved, watch | P `hvac-zone` x3 (status, preset, `decision_summary`, setpoint) + B Thermostat in the popup | 1 |
-| 2 | Climate: behaviour/saved/watch panels | V9 | 2 (re-evaluate) |
-| 1 | **Energy**: posture, flow, strategy, storm, EV, rates, infra, saved | P `energy-flow` (solar/house/battery/grid with arcs) + P `kpi` (strategy, TOU, cost, saved) + P `ev` | 1 |
-| 3 | Energy: solar vs house chart, battery-today chart | B Mini graph (history from HA) for the battery-SOC and solar lines. The 30-minute TOU-banded chart stays V9 | 2 |
-| 3 | Energy: top draws view (`draws_view`) | V9. Needs sort; J could list the top N, revisit in phase 2 | 2 |
-| 1 | **Security**: armed state, open entries, locks, garages, patio covers | P `security` summary + B Tile per lock and garage (hold-confirm on unlock via perform-action) | 1 |
-| 3 | Security: camera subviews | B Camera card (native, low CPU per the vendor) or `ks://camera/<view>` | 2 |
-| 2 | **People**: persons, census, guests | P `person` chip x4 + `kpi` census | 2 |
-| 3 | **House health** (owner-only) | V9 (owner conditional stays in HA user model; native has no per-HA-user visibility) | never in native |
-| 2 | **Quick actions** page | Folded into Home `qa-row`; rest V9 | 1 |
+| 1 | **Home** hero: house state, inside/outside temperature, mode pill, quick actions | P `now-hero` + B Pill x4 (Away on hold with confirm) + P `qa-row` (garage, lock all, lights off, blinds, guest left) | 1 |
+| 1 | Home: Needs you (NM alert, silent locks, offline, generator, HVAC anomaly) | P `needs`: 5 fixed rows, each with `visible`; count by expression sum | 1 |
+| 1 | Home: Next (charge window, next TOU start, zone decision summary) | P `next`. Next TOU start: first try a `repeat` over `attr(tou,'schedule_today')` with a first-future `visible` guard (L1); else J | 1 |
+| 1 | Home tiles: Energy, Climate, Security, People, Cars | P `kpi` (generic: icon, value expression, sub expression, tap) x4 + P `ev` (CX-90 range, charge %, fuel %, `views.py:284-286`, + EV charging status) | 1 |
+| 1 | Home: weather | B Clock and weather | 1 |
+| 3 | Home: music | B Mini media player | 2 |
+| 1 | **Rooms**: zone headers, room cards, in use first | P `zone` + P `room` (spike card, resized); in-use grouping per §5 T1 | 1 |
+| 1 | **Room detail** (hero, sensors, comfort, lights, blinds) | **B Popup per room**, opened by the room card's tap: built-in Light/Tile/Cover/Pill for controls + P `room` in an expanded mode (`config.detail: true`: sensor strip, timeout ring, auto/paused). Hold = v9 room page (§6) | **1** |
+| 1 | **Zones** cards | P `zone` in a Zones view; tap = zone Popup (rooms of the zone + zone climate kpi); hold = `/ura-v9/rooms-z-<zslug>` | 1 |
+| 1 | **Climate**: per-HVAC-zone status, preset, decision summary | P `hvac-zone` x3; tap = B Thermostat in a Popup | 1 |
+| 2 | Climate: behaviour, saved, watch | V9 | 2 |
+| 1 | **Energy**: posture, flow, strategy, rates, saved, EV | P `energy-flow` (solar/house/battery/grid arcs) + P `kpi` (strategy, TOU, cost, saved) + P `ev` | 1 |
+| 3 | Energy charts | B Mini graph for the SOC and solar lines; the TOU-banded chart stays V9 | 2 |
+| 3 | Energy top draws (`pages.py:448`) | V9 (needs sorting; J top-N in phase 2) | 2 |
+| 1 | **Security**: armed state, open entries, locks, garages, patio covers | P `security` + B Tile per lock and garage (unlock via perform-action with confirm) | 1 |
+| 3 | Cameras (`pages.py:578`) | B Camera / `ks://camera/<view>` | 2 |
+| 2 | **People** | P `person` x4 + `kpi` census | 2 |
+| 3 | **Health** incl. devices-offline (`pages.py:680-719`, owner-only) | V9 | never |
+| 2 | **Quick actions** page | Folded into `qa-row`; the rest stays V9 | 1 |
 
-**Phase 1 scope:** Home (now), Rooms (by zone), Zones, Climate, Energy, Security summary. Everything else stays in v9 behind the exit.
+**Phase 1:** Home, Rooms (with the room Popup), Zones, Climate, Energy, Security summary.
 
 ## 5. Tradeoffs against v9
 
-| # | Tradeoff | Impact | Mitigation (recommended) |
+| # | Tradeoff | Impact | Mitigation |
 |---|---|---|---|
-| T1 | **No list sort**, so no "in use first" ordering | Medium. Occupied rooms are what you look for | Two sections per zone: **In use** (each room card `visible` when occupied) and **Rest** (visible when not). Each room is emitted twice with opposite visibility. Gives grouping with no sort. Zone order stays fixed (generator order) |
-| T2 | **JS synthesis has no home** (home sentence, next TOU boundary, top draws, inferred L1, "back ~3 PM") | High for Home. These lines are what makes v9 smart | Phase 1: HA Jinja in `text` blocks (J), zero URA code, if the §3 discriminator passes. If Jinja is static, or a line is needed on more than 2 surfaces, promote it to a URA sensor attribute in a separate card (Tier 2, has its own plan). Inferred L1 and "back ~3 PM" are J first |
-| T3 | **No custom HTML charts** (TOU-banded solar/battery chart) | Medium on Energy | Mini graph for plain lines (phase 2). The banded chart stays V9 |
-| T4 | **No per-HA-user conditionals** (Health is owner-only) | Low on a wall panel | Health stays V9 (the HA login decides). Native visibility can key on the **person at the kiosk** (Vision Match), but phase 1 does not use it |
-| T5 | **Room detail is a popup, not a page**, and there is no deep scroll | Low. Popups are faster | Phase 1 tap = more-info on the main light, hold = navigate to v9 room page through the exit (§6). Phase 2 = Popup |
-| T6 | **Fixed rail/back-bar CSS goes away** | None. The native dock does it | B Navigation in a left dock (§7) |
-| T7 | **Two generators drift** (v9 and native read the same resolver but render separately) | Medium over time | One `pages` model per page; both renderers take the same `E` dicts. Test: every entity in the native doc is in the v9 doc's entity set (§9, D5) |
-| T8 | **Plugin install is developer-only** (`installPlugin` or ZIP; public release needs their GitHub Actions) | Low with one panel; matters for fleet | Keep Remote API install for Master. A fleet needs Homelab's OK plus either a public GitHub release of `ura-cards` or KS fleet-shared dashboards (12.5 fleet note) |
-| T9 | **Jinja text depends on HA** (no cached value while HA is down; entity cards keep last state) | Low | Jinja lines carry an expression fallback next to them (e.g. raw house state) |
+| T1 | **No list sort**, so no "in use first" | Medium | Chosen by D0 (H3) from the cheapest working one: **(a)** each room emitted twice ("In use" section, "Rest" section), using **card-level** Visibility on the occupancy entity (app docs `native-dashboards.md:190-201`). Valid only if D0 shows a hidden card gives back its grid cell AND does not subscribe (94 cards x about 4 entities). **(b)** If hidden cards keep their cells or subscribe: one card per room in fixed order, with the in-use state as the card's colour and ring (amber fill), plus a zone header line "3 in use: Kitchen, Den, Office" by J. The build does not ship blank holes |
+| T2 | **The JS synthesis lines** (home sentence, next TOU start, inferred L1, "back ~3 PM", top draws) | High for Home | Expression-only where possible (L1 `repeat`). Else J if D0 shows Jinja is subscribed. Else a URA sensor attribute under a separate Tier-2 card; the line shows its raw fallback until that ships |
+| T3 | **No custom HTML charts** | Medium (Energy) | Mini graph for plain lines in phase 2; the banded chart stays V9 |
+| T4 | **No per-HA-user conditionals** | Low | Health stays V9 |
+| T5 | **Room detail is a popup, not a page** | Medium: the room tap is the most frequent wall action | The Popup is in phase 1 with the built-in controls plus the expanded room card; hold goes to the full v9 room page |
+| T6 | **v9's fixed rail CSS** | None | Left dock with B Navigation |
+| T7 | **Two generators drift** | Medium | D5 drift test over all three ID forms |
+| T8 | **Plugin install is developer-only** | Low on one panel | Remote API install on Master. Fleet needs Homelab's OK plus a public release or KS fleet-shared dashboards |
+| T9 | **Jinja depends on HA being up** | Low | Each J line has an expression fallback beside it |
 
-## 6. Navigation and exit design
+## 6. Navigation and exit
 
-Facts: built-in Navigate stays inside the dashboard. `ks://` has no "open HA page". Back closes a native dashboard **opened over** an HA page. `setDefaultNativeDashboard` only rewrites `browser.start_url` to `ks://dashboard/<path>`. Plugin card actions include `url`.
+Facts:
+- Built-in Navigate only moves between views of the same dashboard.
+- Plugin cards have a `url` action. Whether it loads inside the kiosk WebView is **unverified** (D0).
+- HA links to `ks://dashboard/<path>/<view>` open a native dashboard (app docs).
+- `setDefaultNativeDashboard` rewrites only `browser.start_url`.
 
-**Recommended design: keep the HA page as the start URL and open native over it.** Reason: with this shape every exit is "Back", and the invariant holds by construction.
+Design:
+1. **Start.** `setDefaultNativeDashboard ura-wall`, so `browser.start_url` = `ks://dashboard/ura-wall`. Homelab is told before and after.
+2. **Native to v9 (1 tap).** The dock's plugin card `ha-exit` taps `url` = the full v9 URL for the current view, using `http://192.168.12.13:8123`, never `haNavigate`. Views map to `/ura-v9/<nav>`: home→home, rooms→rooms, zones→rooms, climate→climate, energy→energy, security→security.
+3. **Hold maps.** A room card held opens `/ura-v9/room-<slug>`. A zone card held opens `/ura-v9/rooms-z-<zslug>`. The slugs come from the same `rooms.slug`/`zones.zslug` the v9 generator uses, so they cannot diverge.
+4. **v9 to full HA (1 more tap).** The existing v9 exit (`?disable_km`).
+5. **v9 to native (1 tap).** A new v9 rail button navigates to `ks://dashboard/ura-wall/<view>`. v9 page→view map: home/actions→home, rooms and every `room-*`, `rooms-*`→rooms, climate→climate, energy and energy-draws→energy, security and camera subviews→security, people/health→home. Any unmapped path goes to the view root `home`.
+6. **If D0 shows the `url` card does not open v9 inside the kiosk** (hands off to a browser, or fails): **stop and report to the operator.** No automatic fallback.
 
-1. **Start:** leave `browser.start_url` = the v9 URL (`/ura-v9/home`). Set KS Classic **Default dashboard** to the native `ura-wall`. If that turns out to be the same setting as `start_url` (bench says `setDefaultNativeDashboard` = `start_url`), use the fallback below.
-2. **Native to full HA:** the dock carries an **HA** button. It is a plugin card with tap `url` = the v9 URL of the current page, mapped from the view path (home→`/ura-v9/home`, rooms→`/ura-v9/rooms`, …). Phase 0 verifies that `url` loads in the kiosk WebView and does not hand off to a browser app. From v9, the existing exit (`?disable_km`) reaches the sidebar.
-3. **HA/v9 to native:** v9's rail gets a **native** button: tap navigate to `ks://dashboard/ura-wall/<view>`. Links from HA to ks:// are documented to work. This is one small edit in `views.rail`.
-4. **Fallback if (2) fails:** KS **Compass**, with center = native and right = HA v9. Swipe is the exit. This changes the navigation style, so it is a Homelab conversation.
+## 7. Layout
 
-The phase-0 on-device probe (D0) must walk this tap matrix: native start → HA → native; after `restartApp`; after an HA restart; native opened over a not-yet-loaded HA page. The `about:blank` off-origin gotcha means the HA button must use a full URL, not `haNavigate`.
+- **Screen:** `[1280, 720]` logical. Left dock 72 px.
+- **Columns:** `max_columns: 3` gives sections of about 390 px, so a room card at `columns: 6, rows: 2` is about 187 px wide. Home uses `max_columns: 3` with explicit `grid_options`.
+- **Text:** every `text` block has `max_lines` and uses `size.*`, never fixed px. Room names use `rooms.short()` with `max_lines: 1`. Temperature and humidity get their own line.
+- **Skin:** plugin skin `ura-dark` with the v9 palette:
+  - background `#121415`, card `#1b1e20`, text `#eceff1`, muted `#8a9299`
+  - primary teal, amber for in use
+  - flat material, **no blur, no blurred text shadow** (the skins doc warns both cost every frame; Glass ruled out on the rk3566)
+  - `tapSound: "tock"`
+- **Other panels:** phase 3, one generated document per panel.
+- **Acceptance:**
+  - `dashboardPreview` 1280x720 for every phase-1 view and the room popup.
+  - Plugin card rects `w ≥ 180`.
+  - No ellipsis or clipped glyph on the image at text scale 1.0 and 1.15 (I2).
+  - One on-device screenshot.
 
-## 7. Layout spec
+## 8. Cards, templates, push path
 
-Measured cause of clipping: 4 sections of 299 px, room card 6/12 = 133.5 px.
+Plugin cards (limit 16), 11 in phase 1:
+- `room` (with detail mode)
+- `zone`, `now-hero`, `needs`, `next`
+- `kpi`, `energy-flow`, `ev`
+- `hvac-zone`, `security`, `qa-row`
 
-- **Screen:** generate for `[1280, 720]` logical (Master). The dock takes the left 72 px.
-- **Columns:** `max_columns: 3` for Rooms and Zones, which gives sections of about 390 px. Room card `columns: 6, rows: 2` comes to about 187 px wide, 2 per row. Home uses `max_columns: 3` with explicit `grid_options` (hero 12 cols in section 1).
-- **Text:** every `text` block has `max_lines` and sizes from `size.*` (they follow UI and text scale), never hard px. Room name `max_lines: 1` with a short name from `rooms.short()`. Temp/humidity on its own line.
-- **Skin:** plugin skin `ura-dark` in the same `ura-cards` plugin. Colors come from the v9 palette (background `#121415`, card `#1b1e20`, text `#eceff1`, muted `#8a9299`, primary teal, amber for in-use). Flat material, **no blur, no blurred text shadow** (the docs warn this costs every frame on slow kiosks; Glass is ruled out on the rk3566 for the same reason). `tapSound: "tock"`.
-- **Other panels:** phase 1 is Master only. Smaller panels later get `max_columns: "auto"` and `fit: true` on Home. Each panel gets its own generated document; no shared responsive document.
-- **Acceptance:** `dashboardPreview {1280x720}` for every phase-1 view. Every plugin card rect has `w ≥ 180` and nothing has an ellipsis, judged on the image. Then one on-device screenshot.
+Plus `ha-exit`, for 12. Phase 2 adds `person` (13). Three spare.
 
-## 8. Card budget, templates, push path
+Built-ins (each rendered in D0 before use): Pill, Navigation, Tile, Light, Cover, Thermostat, Popup, Clock and weather.
 
-Plugin cards (limit 16): `room`, `zone`, `now-hero`, `needs`, `next`, `kpi`, `energy-flow`, `ev`, `hvac-zone`, `security`, `qa-row`, `ha-exit`. Phase 2 adds `room-detail` and `person`. That makes 14, leaving 2 spare. Built-ins: Pill, Navigation (dock), Clock and weather, Tile, Thermostat, Mini media player, Popup, Mini graph, Camera.
+Template: one, `ura-wall` (slots), kept only for reinstalling by hand.
 
-Templates: one, `ura-wall`, with slots, kept for reinstall by hand. Production push = `dashboardPut` of the generated document (literal IDs), Master only. Steps: generate → build plugin ZIP → `installPlugin` (only when the plugin version changed) → `dashboardPut ura-wall` → `dashboardPreview` checks → on-device screenshot. **No fleet commands; tell Homelab before any default-dashboard or start-URL change and after it.** The spike's `ura-rooms` dashboard is deleted once `ura-wall` is live.
+Production push (Master only, no fleet commands):
+1. Generate.
+2. Build the plugin ZIP.
+3. `installPlugin`, only when the plugin version changed.
+4. `dashboardPut ura-wall`.
+5. `dashboardPreview` checks.
+6. On-device screenshot.
 
-**Per-panel ordering:** the generator takes `--panel master`. For Master, the Rooms view puts Master Suite first and Home's `needs` includes the master lock. This is pure generator ordering through the existing `ZONE_ORDER`.
+The spike's `ura-rooms` is deleted once `ura-wall` is live.
+
+Per panel: the generator takes `--panel master`. Master Suite comes first in Rooms, and `needs` includes the master lock (`ZONE_ORDER` reordered per panel).
 
 ## 9. Deliverables
 
-### D0: On-device navigation and Jinja probe (gate)
-Attended, Master only, Homelab told. Build a two-card throwaway dashboard: a `url` card pointing at `/ura-v9/home`, and a Jinja `text` block.
-- **Verify:** the §6 tap matrix passes in all four start states. Record each state's landing page.
-- **Verify:** the §3 Jinja discriminator. The house state follows a select change within 5 s, which means subscribed. If it stays static, it is evaluated once.
-- **Live:** answers recorded on the card. D3's exit path and T2's mitigation are chosen from them.
+### D0: On-device probe (gate). Attended, Master only, Homelab told.
+On a throwaway dashboard `ura-probe`:
+- **a. Dock exit:** a plugin `url` card to `http://192.168.12.13:8123/ura-v9/home`. **Verify:** it opens v9 inside the kiosk WebView. If not → **stop, report to the operator.**
+- **b. Return:** a v9 link to `ks://dashboard/ura-probe` opens native.
+- **c. I1 matrix:** walk the 4 start states with a temporary `setDefaultNativeDashboard ura-probe`, then restore by the §10 runbook. This also rehearses the runbook once.
+- **d. Jinja:** the §3.1 discriminator.
+- **e. Hidden cards (H3):** a section of two room cards, one hidden by card-level Visibility, one whose root block is `visible: false`.
+  - `dashboardPreview`: does each hidden card's cell collapse?
+  - `nativeDashboardUsage` / the stats: do hidden cards subscribe?
+  - Decides T1 (a) or (b).
+- **f. Built-ins (M2):** one each of Pill, Navigation, Tile, Light, Cover, Thermostat, Popup, Clock and weather. `dashboardPreview` renders each, with no unknown-card placeholder.
+- **g. L1:** the `repeat` next-TOU expression renders the right time.
+- **h. Informational only:** CPU of native opened over a loaded v9 home (5-minute window, D4 method). Not a design input; recorded to explain the v9 stack cost.
+- **Live:** each answer recorded on the card. `ura-probe` deleted afterwards.
 
-### D1: Generator target `ks.py` → `scripts/ura_v9/native/` (package in the same dir)
-Reads the same resolver and `E` dicts. Emits plugin ZIP (cards + skin + template) and one dashboard JSON per panel.
-- **Test:** `test_native_doc_entities_subset_of_v9` (every entity ID in the native doc is in the v9 doc); `test_card_json_under_64kb`; `test_plugin_card_count_le_16`; `test_every_text_block_has_max_lines`.
+### D1: Generator package `scripts/ura_v9/native/` (grows out of `ks.py`)
+Same resolver and `E` dicts. Emits the plugin ZIP (cards + skin + template) and one document per panel.
+- **Test:** `test_card_json_under_64kb`, `test_plugin_card_count_le_16`, `test_every_text_block_has_max_lines`, `test_hold_urls_match_v9_paths` (every room/zone hold URL is a path in the generated v9 doc).
 
-### D2: Cards + skin
-The 12 phase-1 cards and the `ura-dark` skin.
-- **Verify:** `dashboardPreview` of each view at 1280x720: plugin card rects `w ≥ 180`, no truncation on the image.
-- **Live:** on-device screenshot of Home and Rooms, reviewed by the operator.
+### D2: Cards + skin + room Popup
+- **Verify:** the §7 acceptance at text scale 1.0 and 1.15.
+- **Live:** on-device screenshots of Home, Rooms and one room Popup, reviewed by the operator.
 
-### D3: Navigation, exit, return
-Left dock with Navigation + `ha-exit`; v9 rail gains a native button (`views.rail`).
-- **Verify:** the §2 invariant tap matrix, every path at most 2 taps, in both directions.
-- **Live:** walk it on Master after `restartApp`.
+### D3: Navigation (dock, `ha-exit`, hold maps, v9 rail button in `views.rail`)
+- **Verify:** the I1 matrix, at most 2 taps each way.
+- **Test:** `test_v9_to_native_map_total` (every generated v9 path maps to a native view, defaulting to home).
+- **Live:** walk the matrix on Master after `restartApp`.
 
 ### D4: Start-surface switch on Master
-Per D0's answer: either Default dashboard = native with start URL unchanged, or Compass.
-- **Live:** `getStatsHistory`, 5-minute window, daytime: CPU mean within **+3 points of the measured floor** (25.8% night; re-measure the floor in the same daytime session) and memory ≤ 43%. Discriminates: v9 rooms loaded underneath would show about +10.
+1. Tell Homelab.
+2. Record the old start URL (§10).
+3. `setDefaultNativeDashboard ura-wall`, then `restartApp`.
+4. **CPU method (I3).** In one daytime session, measure two `getStatsHistory` windows, each 5 minutes at 15 s samples, dropping the first 30 s (about 18 samples):
+   - **(1) Floor:** the same blank-view state as the `h2_blank` bench, reached via `loadStartUrl` on a blank start, never `haNavigate`.
+   - **(2) Live:** native `ura-wall` as the start dashboard.
+- **Pass:** mean(2) − mean(1) ≤ 3 points and memory ≤ 43%.
+- **Discriminates:** a WebView still painting v9 underneath would show about +10.
+- **Live:** the numbers go in the card and the validation write-back.
 
 ### D5: Drift guard
-The D1 subset test runs in the v9 generator's normal run (not CI-only).
+`test_native_entities_subset_of_v9` extracts entity IDs from three places:
+- `entity` / `entities` fields
+- expression strings (`state("…")`, `attr("…",`, `entity("…")`, `active("…")`)
+- Jinja (`states('…')`, `state_attr('…'`, `is_state('…'`)
 
-## 10. Numbers and knobs
+All must be in the v9 doc's entity set or the resolver's registry. **Negative test:** a typo'd ID inside a Jinja block makes it fail. Runs inside the normal generator run.
 
-Generator constants in `native/` (module constants, rung 1; changing them is a reviewed generator edit): `MAX_COLUMNS_WALL = 3`, `MIN_CARD_W = 180` (preview acceptance), `CPU_BUDGET_OVER_FLOOR = 3`. Device settings (rung 3, operator-tunable on the kiosk): skin, UI scale, text scale, haptics, tap sound. Kill switch: set Default dashboard back to the HA page (or `closeNativeDashboard`). The plugin can stay installed.
+## 10. Knobs and restore runbook
+
+Generator module constants (rung 1, changed only by reviewed edit): `MAX_COLUMNS_WALL = 3`, `MIN_CARD_W = 180`, `CPU_BUDGET_OVER_FLOOR = 3`, `TEXT_SCALES_CHECKED = (1.0, 1.15)`, `HA_BASE = "http://192.168.12.13:8123"`.
+
+Device settings (rung 3, on the kiosk): skin, UI scale, text scale, haptics, tap sound.
+
+**Restore runbook (kill switch).** Master's start URL today is `http://192.168.12.13:8123/ura-v8/now`.
+1. Before any change, confirm the value from the board or Homelab's CONFIGS. Never read it with GET `/api/settings`.
+2. PATCH `/api/settings` `{"browser.start_url": "http://192.168.12.13:8123/ura-v8/now"}`.
+3. `loadStartUrl`.
+4. `closeNativeDashboard`.
+5. Reload the HA page once, which is needed after `restartApp`.
+6. Tell Homelab.
+
+D0.c walks this runbook once. The plugin may stay installed.
 
 ## 11. Improvements over v9
 
 | Improvement | Verdict | Why |
 |---|---|---|
-| On-screen-only entity updates | Yes (free) | Comes with the platform. Part of why CPU sits near the floor |
-| Haptics + tap sound | Yes | A wall panel without feedback feels dead. Skin `tapSound` plus the device setting |
-| Native more-info dialogs | Yes | Faster than HA's, and themed by the skin |
-| Left dock rail | Yes | Replaces v9's fixed-position CSS hacks |
-| Master-suite-first ordering on the Master panel | Yes | Pure generator ordering, zero runtime cost |
-| Room detail as Popup | Yes (phase 2) | Faster than a page load; Back/swipe closes it |
-| Camera card / `ks://camera` for door cams | Phase 2 | The native camera path is cheap; v9 cameras are WebView-heavy |
-| Night mode (dim Home view keyed on house state = sleep) | Yes, phase 2 | A view `visible` on house state sleep with large clock + needs only; cheap and glanceable |
-| Person-at-kiosk visibility (Vision Match) | No | Adds identity coupling to a display surface. Revisit when F1-F5 consumers need it |
-| Glass skin | No | Blur costs every frame on rk3566 |
-| Swipe auto-advance tiles | No | Motion on a wall panel pulls the eye for nothing |
+| On-screen-only entity updates | Yes (free) | Part of why CPU sits near the floor |
+| Haptics + tap sound | Yes | Feedback on a wall panel |
+| Native more-info dialogs | Yes | Faster, and themed by the skin |
+| Room detail as Popup | Yes, phase 1 | The most frequent tap. Faster than a page; swipe or Back closes it |
+| Left dock rail | Yes | Replaces v9's fixed-position CSS |
+| Master Suite first on Master | Yes | Generator ordering only |
+| Night view (house state = sleep: large clock + needs) | Phase 2 | Cheap and easy to read at a glance |
+| Camera card / `ks://camera` | Phase 2 | The native camera path is cheap |
+| Person-at-kiosk visibility | No | Couples identity into a display surface |
+| Glass skin | No | Blur costs every frame on the rk3566 |
+| Auto-advancing swipe tiles | No | Motion pulls the eye for nothing |
 
 ## 12. Non-goals
 
-- No change to `custom_components/` in phase 1. No new URA sensors; T2 promotion is its own card.
-- No fleet rollout, no non-Master panel, no public plugin release.
+- No change to `custom_components/` and no new URA sensors in phase 1 (T2 promotion is its own card).
+- No fleet rollout, no other panel, no public plugin release.
 - Health, draws, cameras, people, music and the actions page are not ported in phase 1.
-- v9 is not retired. It stays the full surface and the phone/tablet dashboard.
-- No v8 port.
+- v9 stays: it is the full surface and the phone/tablet dashboard.
+- No v8 port. No Compass.
 
 ## 13. Tier and review
 
-**Tier 2.** It is a web/dashboard build, and it changes a live wall panel's start surface shared with Homelab. Review A covers correctness of the doc/expressions (entity IDs, null handling in expressions, confirmations on destructive actions). Review B covers the runtime: the §6 navigation matrix across restarts, CPU measurement method, push idempotence. Plus live validation (D3, D4) and the README validation write-back if it ships as a release. The generator lives outside the integration, so there is no `deploy.sh` release unless the `views.rail` edit rides a v9 regen.
+**Tier 2.**
+- **Review A:** document and expression correctness: entity IDs, null handling, confirmations on destructive actions, hold/back maps.
+- **Review B:** runtime and ops: the I1 matrix across restarts, the D4 CPU method, push idempotence, restore runbook.
+- Plus live validation (D3, D4). If the v9 rail edit ships as a release, the README gets the validation write-back.
 
 ## 14. Phases
 
-- **Phase 0:** D0 probe (needs operator OK + Homelab told).
-- **Phase 1:** D1 to D5 for Home, Rooms, Zones, Climate, Energy, Security. Master only.
-- **Phase 2:** popups (room, zone), Mini graph energy lines, people, cameras, night view, top-draws via Jinja.
-- **Phase 3:** other panels (per-panel docs), only with Homelab's OK.
+- **Phase 0:** D0. Stop-and-report on a dock-exit failure.
+- **Phase 1:** D1 to D5. Home, Rooms + room Popup, Zones, Climate, Energy, Security. Master only.
+- **Phase 2:** Mini graph energy lines, people, cameras, night view, top draws.
+- **Phase 3:** other panels, only with Homelab's OK.
 
-## 15. Questions only the operator can answer
+## 15. Open questions for the operator
 
-1. **Start surface:** should Master boot into native, with v9 one tap away (recommended)? Or stay on v9 and open native over it?
-2. If D0 shows a `url` card cannot load the HA page in the kiosk WebView, is **Compass** (swipe between native and v9) acceptable on Master? It changes how the panel navigates for everyone.
+None blocking. Q1 (native start) and Q2 (no automatic Compass, ask first) were answered 12-08. D0.a is the one gate that comes back to you.
