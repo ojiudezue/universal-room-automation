@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-09T10:04:01-06:00_ - _Data commit: `d50d816d555f`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-09T12:01:22-06:00_ - _Data commit: `730093038205`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -12,7 +12,7 @@ _Generated: 2026-12-09T10:04:01-06:00_ - _Data commit: `d50d816d555f`_ - _last_r
 | 📥 Inbox | 0 |
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
-| 📝 Planned | 29 |
+| 📝 Planned | 30 |
 | 🔨 In progress | 5 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 44 |
@@ -232,7 +232,7 @@ _updated 2026-10-21 22:05_
   - `verified_capabilities`: Per-room MQTT identity already fleet-safe: clientId wall-tablet-<room>, topics home/wallpanel/<room>/{led,sensors,status}; LWT availability; self-registers via MQTT Discovery (no YAML).
   - `orchestrator_assessment`: HIGHEST VALUE IS THE SENSORS, NOT THE CONTROL SURFACE. Per-room lux is a first-class input URA's lighting logic already consumes; a tablet in every room is a lux+temp+humidity fleet arriving for free. That likely beats the quick-action U...
 
-## 📝 Planned (29)
+## 📝 Planned (30)
 _has plan / acceptance_
 
 ### `DASH-ANOMALY-COVERAGE-BADGE-1` - PWA badge shows anomaly severity only: add coverage (e.g. HVAC 3/5 partial) so blind coordinators are visible without reading attributes — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
@@ -620,7 +620,19 @@ _created 2026-12-07 10:45 · updated 2026-12-08 02:10_
   - `operator_questions`: Q1: the 'L1 Charger Garage A' sensor is typed 'plugged in' but means 'a socket is on'. Keep, rename, or switch it to 'drawing'? (plan default: keep). Q2: after deploy, do you pick the circuit sensor in settings yourself, or should that s...
   - `plan_review_2026_12_08_overnight`: Adversarial plan review (ura-planner, framing: completeness + builder prediction): FIX-PLAN-FIRST on HIGH-1 (the EVSE status merge at energy_pool.py:3484-3490 would drop the new l1_circuit dict, so it never reaches the sensor). Reviewer ...
 
-### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#26 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `FRIGATE-FACE-FULLNAME-LASTCAMERA-1` - Frigate face rename to full names would silently drop face credit in the census: the per-person last_camera lookup keys on the Frigate face name but searches by first name — _#26 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **vision** - status: **planned**
+_created 2026-12-09 12:00 · initial_
+- **Problem / Solution:**
+  - Problem: camera_census._build_frigate_person_last_camera_map (camera_census.py:3881) keys Frigate sensor_global_face entities by the lowercased face-library name from the unique_id; _resolve_last_camera_entity_id (:3967) looks up by the ...
+- **Origin:** 2026-12-09 - Homelab 1126 cross-session ask: does anything depend on Frigate short face names? Read-only sweep found this one site; everything else canonicalizes; no HA YAML/dashboard matches.
+- **Next:** Build the one-function fix + tests, deploy, then tell Homelab the rename is clear. Homelab told to hold the rename until then.
+- **Forensic keys (3):**
+  - `tier`: 1
+  - `homelab_2026_12_09_hold`: Homelab 1126: Frigate renames on hold until URA confirms this fix shipped (hold recorded in their FaceGraph plan; its rename action stays off). After the rename, cleaning up the orphaned old per-person Frigate sensors in the HA registry ...
+  - `adjacency_2026_12_09`: Swept board for FACE-SOURCE / last_camera: FACE-SOURCE-REGISTRY-DISCOVERY-1 shipped the registry discovery for this map (unique_id token filter) but kept first-name keying. NEW problem (name-shape change), ADJACENT surface.
+
+### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#27 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
 _updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -637,7 +649,7 @@ _updated 2026-09-29 01:05_
   - `d0_impact_2026_08_17`: D0 probe impact: the gate ("D1 identity accurate") CANNOT be met via faces — face coverage at egress is ~7% even post-suffix-fix. So the identity-based interior-count reinforcement is not viable on current sensing. IF cycle 3 rescopes to...
   - `coverage_ceiling_2026_08_18`: CORRECTION 2026-08-18 (operator): the ~7% figure is NOT a coverage ceiling and must not be cited as one. It came from PROBE_protect_face_egress.md which measured the WRONG camera (front door madrone_g6_entry). Most family entries are via...
 
-### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#27 · WSJF 1.6 · v7 tc4 u2 /e8_
+### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#28 · WSJF 1.6 · v7 tc4 u2 /e8_
 thread: **platform** - status: **planned** - approval: **needs_operator**
 _updated 2026-10-15 02:14_
 - **Origin:** 2026-08-21 - Operator, on the governed-excursion primitive: "Especially the restartability. I almost want to generalize that. Ura is not universally restart safe." Correct, and this session produced four independent instances without loo...
@@ -657,7 +669,7 @@ _updated 2026-10-15 02:14_
   - `SCOPE_DECISION_NO_CARD_SPRAY_2026_08_21`: The audit recommends CHECKLIST + one narrow primitive, and I agree with that shape — the existing persistence mechanisms are diverse because each is fitted to its data shape, and a shared library would flatten correct choices. The real g...
   - `INSTANCE_2026_09_16_TEARDOWN_ONLY_BASELINES`: MEASURED INSTANCE of this card's general rule, found while confirming residual B on HVAC-ANOMALY-BLIND-1 (see its MEASURED_2026_09_16 for the evidence and the method, including the immutable=1 freshness validation). Filed here as an inst...
 
-### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#28 · WSJF 1.5 · v9 tc8 u2 /e13_
+### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#29 · WSJF 1.5 · v9 tc8 u2 /e13_
 thread: **platform** - status: **planned** - approval: **explicit**
 _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
 - **Next:** Epic, open: the next slice (what poisons test_v47x_weather_manager.py in suite order) is the same production-stub shadowing class carried by TEST-SUITE-ORDER-INDEP-PRODSTUBS-1; drive it there. Keep this card as the parent of the test-ord...
@@ -698,7 +710,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
 
-### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#29 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#30 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **planned** - approval: **unreviewed**
 _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -12589,4 +12601,3 @@ _created 2026-11-14 15:00_
 - Forecaster wire-up (LightGBM + BatteryStrategy)
 - Dashboarding workstream (ura-v6 rebuild + PWA)
 - Memory week-one gate + first coordinator-consumer proposal
-- {'id': 'FRIGATE-FACE-FULLNAME-LASTCAMERA-1', 'title': 'Frigate face rename to full names would silently drop face credit in the census: the per-person last_camera lookup keys on the Frigate face name but searches by first name', 'thread': 'vision', 'status': 'planned', 'tier': 1, 'created': '2026-12-09 12:00', 'updated': '2026-12-09 12:00', 'refinement_status': 'initial', 'problem_solution': ["Problem: camera_census._build_frigate_person_last_camera_map (camera_census.py:3881) keys Frigate sensor_global_face entities by the lowercased face-library name from the unique_id; _resolve_last_camera_entity_id (:3967) looks up by the URA slug's first token. Homelab plans to rename Frigate faces Ezinne/Jaya/Oji to full names (operator: Protect is the source of truth). After that, keys are 'oji udezue' etc., every lookup misses, and _get_face_recognized_person_names (:6695) fails closed for all three residents (BLE-only census). Solution: key the map through _canonical_person_slug (or first token of the face name) so short and full names both resolve; test both forms."], 'origin': {'date': '2026-12-09', 'gist': 'Homelab 1126 cross-session ask: does anything depend on Frigate short face names? Read-only sweep found this one site; everything else canonicalizes; no HA YAML/dashboard matches.'}, 'next': 'Build the one-function fix + tests, deploy, then tell Homelab the rename is clear. Homelab told to hold the rename until then.', 'links': {'related': ['FACE-SOURCE-REGISTRY-DISCOVERY-1']}, 'homelab_2026_12_09_hold': "Homelab 1126: Frigate renames on hold until URA confirms this fix shipped (hold recorded in their FaceGraph plan; its rename action stays off). After the rename, cleaning up the orphaned old per-person Frigate sensors in the HA registry is URA's job (add to this card's close-out).", 'adjacency_2026_12_09': 'Swept board for FACE-SOURCE / last_camera: FACE-SOURCE-REGISTRY-DISCOVERY-1 shipped the registry discovery for this map (unique_id token filter) but kept first-name keying. NEW problem (name-shape change), ADJACENT surface.'}
