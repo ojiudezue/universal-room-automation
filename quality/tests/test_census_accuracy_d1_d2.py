@@ -401,9 +401,10 @@ def test_d2_last_camera_map_from_registry() -> None:
     }
 
 
-def test_d2_last_camera_map_prefers_canonical_over_suffixed() -> None:
-    """If both `_last_camera` and `_last_camera_2` are registered for the
-    same person, the canonical form wins."""
+def test_d2_last_camera_map_tie_keeps_first_seen() -> None:
+    """Both sensors stateless with no timestamps: the first one seen wins.
+    (The old non-`_2` entity_id preference was removed under
+    REGISTRY-NOT-NAMES-1: no entity_id-string tie-break.)"""
     census = _make_census()
     entries = [
         _make_registry_entry(
@@ -417,7 +418,7 @@ def test_d2_last_camera_map_prefers_canonical_over_suffixed() -> None:
     ]
     _install_registry(census, entries)
     result = census._build_frigate_person_last_camera_map()
-    assert result["oji_udezue"] == "sensor.frigate_oji_last_camera"
+    assert result["oji_udezue"] == "sensor.frigate_oji_last_camera_2"
 
 
 def test_d2_resolves_last_camera_for_ura_person_slug() -> None:
@@ -634,8 +635,8 @@ def test_guest_sharing_first_name_does_not_beat_resident() -> None:
 
 
 def test_stale_pin_rebuilds_after_window(monkeypatch) -> None:
-    """Review Q1: both sensors stateless at build -> the old non-`_2` one is
-    pinned. The new one goes live later; the resolver drops the map (at most
+    """Review Q1: both sensors stateless at build -> the first-seen (old)
+    one is pinned. The new one goes live later; the resolver drops the map (at most
     once per window) and the next call returns the new sensor."""
     import custom_components.universal_room_automation.camera_census as cc
     clock = {"t": 1000.0}

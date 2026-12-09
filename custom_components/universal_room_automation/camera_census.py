@@ -4025,8 +4025,7 @@ class PersonCensus:
           1. a sensor whose state is not `unavailable` (and exists) beats
              one that is `unavailable` or has no state;
           2. else the more recently updated (`last_updated`) wins;
-          3. else the non-`_2` entity_id wins (pre-existing preference);
-          4. else the first one seen is kept.
+          3. else the first one seen is kept (no entity_id-string rule).
         """
 
         def _rank(eid: str) -> tuple[int, datetime | None]:
@@ -4047,9 +4046,9 @@ class PersonCensus:
             return c_lu > e_lu
         if c_lu is not None and e_lu is None:
             return True
-        if e_lu is not None and c_lu is None:
-            return False
-        return existing.endswith("_2") and not candidate.endswith("_2")
+        # Equal liveness and timestamps: keep the first one seen. No
+        # entity_id-string preference (REGISTRY-NOT-NAMES-1).
+        return False
 
     def _maybe_invalidate_stale_last_camera(self, entity_id: str) -> None:
         """Review Q1: drop the memoised map when the resolved sensor is

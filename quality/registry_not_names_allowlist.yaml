@@ -118,7 +118,7 @@ rows:
   - file: camera_census.py
     qualname: "PersonCensus._build_frigate_person_last_camera_map"
     rule: N1_SUFFIX
-    max_count: 3
+    max_count: 2
     reason: "migrate-by:NVR-WITNESS-CONSOLIDATION-1"
     owner: NVR-WITNESS-CONSOLIDATION-1
     note: "audit C1/C2/C3 NVR family / camera stem / sibling"
