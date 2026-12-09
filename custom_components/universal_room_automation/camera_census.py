@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -114,6 +115,14 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# FRIGATE-FACE-FULLNAME-LASTCAMERA-1 review Q1: when the resolved per-person
+# last_camera sensor has no state or is `unavailable` (e.g. an orphan left by
+# a face-library rename that won the build-time tie-break before the new
+# sensor reported), drop the memoised map so the next tick rebuilds it. At
+# most one invalidation per this many seconds (module constant: a rebuild
+# walks the whole entity registry, so the bound should need review to change).
+LAST_CAMERA_STALE_REBUILD_MIN_INTERVAL_S = 60.0
 
 
 async def _fire_camera_stuck_nm(
@@ -3972,6 +3981,29 @@ class PersonCensus:
                     eid,
                 )
                 continue
+            # Review Q2: an EXACT key beats an INFERRED one. A multi-token
+            # face name that reached a tracked slug only via first-token
+            # inference (e.g. guest "Oji Okafor" -> oji_udezue) must not
+            # claim, or beat, the resident's own sensor. Exact = the slug
+            # is a token-prefix of the normalised name ("oji_udezue" ==
+            # "oji_udezue"; "ezinne" prefixes "ezinne_udezue"), a single-
+            # token name ("Oji"), or an explicit face_name_aliases hit.
+            # Trade-off (accepted): "Ezinne Smith" also counts as exact
+            # for the single-token slug `ezinne`. An inferred name keeps
+            # its own normalised key, so it never maps onto the resident.
+            norm = self._norm_face_name(raw_name)
+            if "_" in norm and not (norm == key or norm.startswith(key + "_")):
+                try:
+                    tracked = self._get_tracked_person_slugs()
+                    inferred = key in tracked and (
+                        self._face_alias_target(norm, tracked) != key
+                    )
+                except Exception:  # noqa: BLE001
+                    inferred = False
+                # Only a tracked-slug result is re-keyed; guest:<head> and
+                # pass-through keys are left exactly as before.
+                if inferred:
+                    key = norm
             existing = result.get(key)
             if existing and not self._last_camera_candidate_beats(eid, existing):
                 continue
@@ -4019,6 +4051,25 @@ class PersonCensus:
             return False
         return existing.endswith("_2") and not candidate.endswith("_2")
 
+    def _maybe_invalidate_stale_last_camera(self, entity_id: str) -> None:
+        """Review Q1: drop the memoised map when the resolved sensor is
+        stateless or `unavailable`, so a newer sensor that went live after
+        the build is picked up. Rate-limited by
+        LAST_CAMERA_STALE_REBUILD_MIN_INTERVAL_S (monotonic clock)."""
+        try:
+            st = self.hass.states.get(entity_id)
+        except Exception:  # noqa: BLE001
+            return
+        val = getattr(st, "state", None) if st is not None else None
+        if st is not None and val != "unavailable":
+            return
+        now = time.monotonic()
+        last = getattr(self, "_last_camera_stale_invalidated_at", None)
+        if last is not None and now - last < LAST_CAMERA_STALE_REBUILD_MIN_INTERVAL_S:
+            return
+        self._last_camera_stale_invalidated_at = now
+        self._frigate_person_last_camera_map = None
+
     def _resolve_last_camera_entity_id(self, person_slug: str) -> str | None:
         """Resolve a URA person slug -> Frigate `last_camera` entity_id.
 
@@ -4064,6 +4115,8 @@ class PersonCensus:
         resolved = cmap.get(slug)
         if resolved is None:
             resolved = cmap.get(first_token)
+        if resolved is not None:
+            self._maybe_invalidate_stale_last_camera(resolved)
         if resolved is None:
             # B-LOW-1 (review fix-up 2026-08-18): parallel-path telemetry.
             # The face resolver increments this counter on miss; the

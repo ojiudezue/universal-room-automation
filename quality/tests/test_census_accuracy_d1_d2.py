@@ -608,6 +608,58 @@ def test_ambiguous_first_name_fails_closed() -> None:
     assert census2._resolve_last_camera_entity_id("oji_udezue") is None
 
 
+def test_guest_sharing_first_name_does_not_beat_resident() -> None:
+    """Review Q2: "Oji Okafor" (not tracked) is seen more recently than
+    "Oji Udezue"; it must not claim oji_udezue. "Ezinne Udezue" still maps
+    to the single-token slug `ezinne` (token-prefix = exact)."""
+    t = datetime(2026, 12, 9, 12, 0, 0)
+    ude, oka = "sensor.frigate_oji_udezue_last_camera", "sensor.frigate_oji_okafor_last_camera"
+    ezi = "sensor.frigate_ezinne_udezue_last_camera"
+    states = {ude: _st("garage_a", t), oka: _st("front_door", t + timedelta(minutes=5)),
+              ezi: _st("kitchen", t)}
+    for order in ((ude, "Oji Udezue"), (oka, "Oji Okafor")), ((oka, "Oji Okafor"), (ude, "Oji Udezue")):
+        census = _census_with(_LIVE_TRACKED, states)
+        _install_registry(census, [
+            _make_registry_entry(eid, f"U:sensor_global_face:{name}") for eid, name in order
+        ] + [_make_registry_entry(ezi, "U:sensor_global_face:Ezinne Udezue")])
+        m = census._build_frigate_person_last_camera_map()
+        assert m["oji_udezue"] == ude
+        assert m["oji_okafor"] == oka
+        assert census._resolve_last_camera_entity_id("oji_udezue") == ude
+        assert census._resolve_last_camera_entity_id("ezinne") == ezi
+    # Guest alone: resident gets no credit from a guest's sensor.
+    census = _census_with(_LIVE_TRACKED, states)
+    _install_registry(census, [_make_registry_entry(oka, "U:sensor_global_face:Oji Okafor")])
+    assert census._resolve_last_camera_entity_id("oji_udezue") is None
+
+
+def test_stale_pin_rebuilds_after_window(monkeypatch) -> None:
+    """Review Q1: both sensors stateless at build -> the old non-`_2` one is
+    pinned. The new one goes live later; the resolver drops the map (at most
+    once per window) and the next call returns the new sensor."""
+    import custom_components.universal_room_automation.camera_census as cc
+    clock = {"t": 1000.0}
+    monkeypatch.setattr(cc.time, "monotonic", lambda: clock["t"])
+    old, new = "sensor.frigate_oji_last_camera", "sensor.frigate_oji_udezue_last_camera_2"
+    states: dict = {}
+    census = _census_with(_LIVE_TRACKED, states)
+    census.hass.states.get = lambda eid: states.get(eid)
+    _install_registry(census, [
+        _make_registry_entry(old, "U:sensor_global_face:Oji"),
+        _make_registry_entry(new, "U:sensor_global_face:Oji Udezue"),
+    ])
+    assert census._resolve_last_camera_entity_id("oji_udezue") == old  # pinned, invalidates (t=1000)
+    assert census._resolve_last_camera_entity_id("oji_udezue") == old  # rebuilt, still stateless
+    pinned = census._frigate_person_last_camera_map
+    clock["t"] = 1059.0  # inside 60 s window: no invalidation
+    states[new] = _st("garage_a", datetime(2026, 12, 9, 12, 0, 0))
+    assert census._resolve_last_camera_entity_id("oji_udezue") == old
+    assert census._frigate_person_last_camera_map is pinned
+    clock["t"] = 1061.0  # window elapsed: invalidate, next call rebuilds
+    census._resolve_last_camera_entity_id("oji_udezue")
+    assert census._resolve_last_camera_entity_id("oji_udezue") == new
+
+
 def test_d1_peak_age_seconds_has_real_second_precision() -> None:
     """B-MEDIUM-2: drive the REAL `_compute_peak_age_seconds` staticmethod
     (the exact helper the dispatch site at `_async_update_census_locked`
