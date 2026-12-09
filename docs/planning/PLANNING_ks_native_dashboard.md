@@ -16,6 +16,9 @@ Scope: dashboard generator + a file-only Kiosk Satellite plugin. The only change
 - **Four targets, one release (operator, 12-08: "we would live with v9 limitations on the kiosk native version. We will need to evolve them together anyway because we now have 4 targets - kiosk native, desktop, tablet and phone. Make sure your plan allows for that release matrix").** Kiosk native is a deliberately smaller surface than v9, and the plan accepts that. Every change ships through the release matrix in §16, never to one target alone.
 - **The v9 look, 1:1 (operator, 12-08: "I appreciate tradeoff but only after our look will not take 1:1. Be intentional. We also spent a lot of time making sure the sizes and adjustments worked for many form factors. In this case we just need the 2 sizes of the wall panel form factors (we have 2 sizes). I want to make sure that iterative work is done by visual inspection until its perfect.").** Every native surface reproduces the v9 surface it replaces: layout, type sizes, spacing, colours, icons, states. A stock KS card is used only where a plugin card cannot draw the v9 element. Every such deviation is written in the deviation ledger (§5a) with the SDK fact that forces it, and shown to the operator. "Less work" or "the stock card already does it" is not a reason. "Live with v9 limitations" (the four-target decision below) is about capability gaps, never about the look.
 - **Two form factors (Homelab adb, 12-08).** 15.6" SMT156 (Master, Study A, Kitchen, Entry): 1600x900 physical at DPR 1.25 = **1280x720 logical**. 10.1" SMT101 (Study B, Up Hallway, Media Room): **1280x800 logical** at DPR 1.0. Both are checked; nothing else is.
+- **One shared document for the whole fleet (Homelab, 12-08).** The KS fleet shares native dashboards from the leader (Master): Study B's `dashboardEditable` returns `{"leader":"Master Panel"}`, and KS docs say shared dashboards "are saved on the leader". So a `dashboardPut` on Master changes the copy all 7 panels read. Two consequences:
+  1. Both form factors must live in **one** `ura-wall` document. Per-height page cards (696 px and 760 px) are chosen on the panel by KS screen-size visibility, not by pushing a different document per panel. The "one generated document per panel" idea in §7 is withdrawn.
+  2. Every push to Master is a fleet-wide content change. It's harmless while no follower boots into native, but once D4 makes any panel start on native, a push becomes a release to every panel that starts there. Until then, check once on Study B that a Master push renders there live.
 - **Done means visual inspection, iterated (§7b).** No surface is done because tests pass or a card renders. It is done when a side-by-side against v9 at both sizes shows no difference outside the ledger, and the operator has seen the pairs.
 - **Tier 2.** This is a web/dashboard build that changes a live wall panel's start surface shared with Homelab.
 
@@ -150,7 +153,7 @@ Design:
   - primary teal, amber for in use
   - flat material, **no blur, no blurred text shadow** (the skins doc warns both cost every frame; Glass ruled out on the rk3566)
   - `tapSound: "tock"`
-- **Other panels:** phase 3, one generated document per panel.
+- **Other panels:** they share Master's document (fleet leader); see §0. Per-height variants inside it use screen-size visibility.
 - **Acceptance:**
   - The §7b loop closed for every surface: empty diff list outside §5a, operator yes, on-device screenshot.
   - `dashboardPreview` at 1280x720 and 1280x800 for every phase-1 view and the room popup.
