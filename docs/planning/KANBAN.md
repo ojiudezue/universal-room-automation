@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-08T11:28:59-06:00_ - _Data commit: `800b39798e9a`_ - _last_reconciled: 2026-12-06_
+_Generated: 2026-12-08T23:09:05-06:00_ - _Data commit: `de9df9f18b95`_ - _last_reconciled: 2026-12-06_
 
 
 ## Columns
@@ -721,7 +721,7 @@ thread: **dashboard** - status: **in_progress**
 _created 2026-12-07 14:10 · updated 2026-12-08 10:05_
 - **⏰ Due:** 2026-12-15 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
 - **Origin:** 2026-12-07 - Operator: 'read latest update to kiosk satellite and see if v9 can be ported to kiosk satellite as a native dashboard. And if not the ura v8 Lovelace version' (https://kiosksatellite.com/docs/native-dashboards/)
-- **Next:** Visual-fidelity pass (§7b): v9 CSS size table + v9 reference capture at 1280x720/1280x800, plugin room-controls card replacing stock pills; then card-by-card side-by-side loop per surface until the diff list is empty; operator sees pairs...
+- **Next:** Fidelity pass on branch ks-native-fidelity (worktree agent-acb0646fc7cf8c346): room popup, Home and Rooms close on device (11:41 live shots); zone popup + Climate built, not device-checked; Energy + Security in build (3rd builder). After...
 - **Forensic keys (13):**
   - `tier`: 1
   - `findings_2026_12_07`: KS 2026.12.3 (07 Dec) introduced native dashboards, 2026.12.4 added Gauge/Stack + on-screen-only entity reads. Vendor numbers, Echo Show 8, one dashboard: open 14.3 s vs 0.6 s, CPU 69.5% vs 2.4%, memory 556 vs 215 MB. Model = HA sections...
