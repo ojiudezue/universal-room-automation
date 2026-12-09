@@ -1,5 +1,5 @@
 meta:
-  last_reconciled: '2026-12-06'
+  last_reconciled: '2026-12-09'
   history_file: docs/planning/kanban.history.yaml
   # BOARD-AUTONOMY-PROGRESS-1: append one entry each time a card is concluded
   # autonomously (built / parked / waiting_operator / shipped / done). The
@@ -37249,7 +37249,8 @@ cards:
 - id: FRIGATE-FACE-FULLNAME-LASTCAMERA-1
   title: "Frigate face rename to full names would silently drop face credit in the census: the per-person last_camera lookup keys on the Frigate face name but searches by first name"
   thread: "vision"
-  status: "planned"
+  status: shipped_organic
+  shipped_version: v5.108.55
   tier: 1
   created: "2026-12-09 12:00"
   updated: "2026-12-09 12:00"
