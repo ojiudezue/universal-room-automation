@@ -37263,3 +37263,17 @@ broader_backlog_refs:
 - Forecaster wire-up (LightGBM + BatteryStrategy)
 - Dashboarding workstream (ura-v6 rebuild + PWA)
 - Memory week-one gate + first coordinator-consumer proposal
+- id: FRIGATE-FACE-FULLNAME-LASTCAMERA-1
+  title: "Frigate face rename to full names would silently drop face credit in the census: the per-person last_camera lookup keys on the Frigate face name but searches by first name"
+  thread: "vision"
+  status: "planned"
+  tier: 1
+  created: "2026-12-09 12:00"
+  updated: "2026-12-09 12:00"
+  refinement_status: "initial"
+  problem_solution: ["Problem: camera_census._build_frigate_person_last_camera_map (camera_census.py:3881) keys Frigate sensor_global_face entities by the lowercased face-library name from the unique_id; _resolve_last_camera_entity_id (:3967) looks up by the URA slug's first token. Homelab plans to rename Frigate faces Ezinne/Jaya/Oji to full names (operator: Protect is the source of truth). After that, keys are 'oji udezue' etc., every lookup misses, and _get_face_recognized_person_names (:6695) fails closed for all three residents (BLE-only census). Solution: key the map through _canonical_person_slug (or first token of the face name) so short and full names both resolve; test both forms."]
+  origin: {"date": "2026-12-09", "gist": "Homelab 1126 cross-session ask: does anything depend on Frigate short face names? Read-only sweep found this one site; everything else canonicalizes; no HA YAML/dashboard matches."}
+  next: "Build the one-function fix + tests, deploy, then tell Homelab the rename is clear. Homelab told to hold the rename until then."
+  links: {related: [FACE-SOURCE-REGISTRY-DISCOVERY-1]}
+  homelab_2026_12_09_hold: "Homelab 1126: Frigate renames on hold until URA confirms this fix shipped (hold recorded in their FaceGraph plan; its rename action stays off). After the rename, cleaning up the orphaned old per-person Frigate sensors in the HA registry is URA's job (add to this card's close-out)."
+  adjacency_2026_12_09: "Swept board for FACE-SOURCE / last_camera: FACE-SOURCE-REGISTRY-DISCOVERY-1 shipped the registry discovery for this map (unique_id token filter) but kept first-name keying. NEW problem (name-shape change), ADJACENT surface."
