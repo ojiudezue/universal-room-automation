@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-09T12:30:24-06:00_ - _Data commit: `35734af2602a`_ - _last_reconciled: 2026-12-09_
+_Generated: 2026-12-09T12:40:02-06:00_ - _Data commit: `a14b7f2e6f32`_ - _last_reconciled: 2026-12-09_
 
 
 ## Columns
@@ -17,9 +17,9 @@ _Generated: 2026-12-09T12:30:24-06:00_ - _Data commit: `35734af2602a`_ - _last_r
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 44 |
 | ⏳ Waiting on me (Claude) | 2 |
-| 🚀 Shipped (organic open) | 1 |
+| 🚀 Shipped (organic open) | 0 |
 | 🅿️ Parked | 161 |
-| ✅ Done | 528 |
+| ✅ Done | 529 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -1885,20 +1885,10 @@ _created 2026-10-20 08:30 · updated 2026-11-11 02:05_
   - `verify_2026_11_11_overnight`: CARD-WAS-WRONG + PARTIALLY-DONE. The card's 'APPROVE ESPHome filters + UDM templates + panel/device_time excludes' was stale: the 10-20 attended session already applied that batch as recorder excludes (RUNBOOK_recorder_excludes.md ledger...
   - `staged_2026_11_11_overnight`: Batch 2a staged, NOT applied: recorder exclude globs sensor.span_panel_*_produced_energy and _produced_energy_2 (~9k rows/hr, 92 entities, 84 never change; zero consumers in Energy prefs, all lovelace dashboards, automations.yaml, packag...
 
-## 🚀 Shipped (organic open) (1)
+## 🚀 Shipped (organic open) (0)
 _live, awaiting proof_
 
-### `FRIGATE-FACE-FULLNAME-LASTCAMERA-1` - Frigate face rename to full names would silently drop face credit in the census: the per-person last_camera lookup keys on the Frigate face name but searches by first name — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **vision** - status: **shipped_organic**
-_created 2026-12-09 12:00 · initial_
-- **Problem / Solution:**
-  - Problem: camera_census._build_frigate_person_last_camera_map (camera_census.py:3881) keys Frigate sensor_global_face entities by the lowercased face-library name from the unique_id; _resolve_last_camera_entity_id (:3967) looks up by the ...
-- **Origin:** 2026-12-09 - Homelab 1126 cross-session ask: does anything depend on Frigate short face names? Read-only sweep found this one site; everything else canonicalizes; no HA YAML/dashboard matches.
-- **Next:** Shipped v5.108.55 (live-validated 12-09; Homelab told rename is clear). On Homelab's rename ping: confirm the map resolves the new full-name sensors (revisit discriminator), then remove the orphaned old sensor_global_face entities from t...
-- **Forensic keys (3):**
-  - `tier`: 1
-  - `homelab_2026_12_09_hold`: Homelab 1126: Frigate renames on hold until URA confirms this fix shipped (hold recorded in their FaceGraph plan; its rename action stays off). After the rename, cleaning up the orphaned old per-person Frigate sensors in the HA registry ...
-  - `adjacency_2026_12_09`: Swept board for FACE-SOURCE / last_camera: FACE-SOURCE-REGISTRY-DISCOVERY-1 shipped the registry discovery for this map (unique_id token filter) but kept first-name keying. NEW problem (name-shape change), ADJACENT surface.
+_(none)_
 
 ## 🅿️ Parked (161)
 _revisit-trigger set_
@@ -4185,8 +4175,21 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (528)
+## ✅ Done (529)
 _closed, evidence in refs_
+
+### `FRIGATE-FACE-FULLNAME-LASTCAMERA-1` - Frigate face rename to full names would silently drop face credit in the census: the per-person last_camera lookup keys on the Frigate face name but searches by first name — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **vision** - status: **done**
+_created 2026-12-09 12:00 · updated 2026-12-09 15:00 · initial_
+- **Problem / Solution:**
+  - Problem: camera_census._build_frigate_person_last_camera_map (camera_census.py:3881) keys Frigate sensor_global_face entities by the lowercased face-library name from the unique_id; _resolve_last_camera_entity_id (:3967) looks up by the ...
+- **Origin:** 2026-12-09 - Homelab 1126 cross-session ask: does anything depend on Frigate short face names? Read-only sweep found this one site; everything else canonicalizes; no HA YAML/dashboard matches.
+- **Next:** Closed 12-09: no Frigate rename is coming. Frigate keeps short names (now URA's primary face source); Protect people are renamed to first names instead. Short names resolve live on v5.108.55, and full names are covered in-suite. No orpha...
+- **Forensic keys (4):**
+  - `tier`: 1
+  - `disposition_2026_12_09`: Homelab 1126: operator changed the plan; Protect -> first names, Frigate keeps Ezinne/Jaya/Oji and adds Ojini/Ziri. Sweep: every face-name read (camera_census, person_sighting, transit_validator, perimeter_alert) goes through census.cano...
+  - `homelab_2026_12_09_hold`: Homelab 1126: Frigate renames on hold until URA confirms this fix shipped (hold recorded in their FaceGraph plan; its rename action stays off). After the rename, cleaning up the orphaned old per-person Frigate sensors in the HA registry ...
+  - `adjacency_2026_12_09`: Swept board for FACE-SOURCE / last_camera: FACE-SOURCE-REGISTRY-DISCOVERY-1 shipped the registry discovery for this map (unique_id token filter) but kept first-name keying. NEW problem (name-shape change), ADJACENT surface.
 
 ### `EC-WINTER-PREPEAK-DRAIN-WASTE-1` - Energy strategy revision: one season-branched battery policy derived from the computed optimum (R1 no wasted drain, R2 need-sized fill, R3b summer peak export) — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **done**
