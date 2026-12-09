@@ -394,9 +394,10 @@ def test_d2_last_camera_map_from_registry() -> None:
     ]
     _install_registry(census, entries)
     result = census._build_frigate_person_last_camera_map()
+    # FRIGATE-FACE-FULLNAME-LASTCAMERA-1: keyed by URA slug.
     assert result == {
-        "oji": "sensor.frigate_oji_last_camera_2",
-        "ezinne": "sensor.frigate_ezinne_last_camera_2",
+        "oji_udezue": "sensor.frigate_oji_last_camera_2",
+        "ezinne_udezue": "sensor.frigate_ezinne_last_camera_2",
     }
 
 
@@ -416,7 +417,7 @@ def test_d2_last_camera_map_prefers_canonical_over_suffixed() -> None:
     ]
     _install_registry(census, entries)
     result = census._build_frigate_person_last_camera_map()
-    assert result["oji"] == "sensor.frigate_oji_last_camera"
+    assert result["oji_udezue"] == "sensor.frigate_oji_last_camera"
 
 
 def test_d2_resolves_last_camera_for_ura_person_slug() -> None:
@@ -504,6 +505,109 @@ def test_d2_last_camera_miss_increments_face_lookup_missing_count() -> None:
     assert census._face_lookup_missing_count == 1
 
 
+# ----------------------------------------------------------------------------
+# FRIGATE-FACE-FULLNAME-LASTCAMERA-1: short AND full Frigate face names.
+# Homelab renames the face library "Oji" -> "Oji Udezue"; the map must key by
+# URA slug so both forms resolve. Mutation anchor: reverting the builder key
+# to `parts[2].strip().lower()` MUST fail
+# test_fullname_face_resolves_to_slug and test_mixed_orphan_prefers_live.
+# ----------------------------------------------------------------------------
+
+
+def _census_with(tracked: list[str], states: Optional[dict] = None) -> PersonCensus:
+    census = _make_census(states=states)
+    entry = census.hass.config_entries.async_entries.return_value[0]
+    entry.options = {**entry.options, "tracked_persons": tracked}
+    return census
+
+
+def _st(value: str, ts: datetime) -> SimpleNamespace:
+    return SimpleNamespace(state=value, last_updated=ts)
+
+
+_LIVE_TRACKED = [
+    "person.ezinne", "person.oji_udezue", "person.jaya", "person.ziri",
+]
+
+
+def test_shortname_faces_resolve_to_slug() -> None:
+    census = _census_with(_LIVE_TRACKED)
+    _install_registry(census, [
+        _make_registry_entry("sensor.frigate_oji_last_camera_2", "U:sensor_global_face:Oji"),
+        _make_registry_entry("sensor.frigate_jaya_last_camera_2", "U:sensor_global_face:Jaya"),
+        _make_registry_entry("sensor.frigate_ezinne_last_camera_2", "U:sensor_global_face:Ezinne"),
+    ])
+    assert census._resolve_last_camera_entity_id("oji_udezue") == "sensor.frigate_oji_last_camera_2"
+    assert census._resolve_last_camera_entity_id("jaya") == "sensor.frigate_jaya_last_camera_2"
+    assert census._resolve_last_camera_entity_id("ezinne") == "sensor.frigate_ezinne_last_camera_2"
+    assert census._resolve_last_camera_entity_id("ziri") is None
+
+
+def test_fullname_face_resolves_to_slug() -> None:
+    """Full names, incl. single-token tracked slugs (person.ezinne vs face
+    "Ezinne Udezue", person.jaya vs "Jaya Udezue")."""
+    census = _census_with(_LIVE_TRACKED)
+    _install_registry(census, [
+        _make_registry_entry("sensor.frigate_oji_udezue_last_camera", "U:sensor_global_face:Oji Udezue"),
+        _make_registry_entry("sensor.frigate_ezinne_udezue_last_camera", "U:sensor_global_face:Ezinne Udezue"),
+        _make_registry_entry("sensor.frigate_jaya_udezue_last_camera", "U:sensor_global_face:Jaya Udezue"),
+    ])
+    assert census._build_frigate_person_last_camera_map() == {
+        "oji_udezue": "sensor.frigate_oji_udezue_last_camera",
+        "ezinne": "sensor.frigate_ezinne_udezue_last_camera",
+        "jaya": "sensor.frigate_jaya_udezue_last_camera",
+    }
+    assert census._resolve_last_camera_entity_id("oji_udezue") == "sensor.frigate_oji_udezue_last_camera"
+    assert census._resolve_last_camera_entity_id("ezinne") == "sensor.frigate_ezinne_udezue_last_camera"
+    assert census._resolve_last_camera_entity_id("jaya") == "sensor.frigate_jaya_udezue_last_camera"
+
+
+def test_mixed_orphan_prefers_live() -> None:
+    """Transition: the old short-name sensor is orphaned (unavailable, and
+    it is the non-`_2` form, which the old tie-break preferred); the new
+    full-name `_2` sensor is live -> the live one wins, in both orders."""
+    t = datetime(2026, 12, 9, 12, 0, 0)
+    old, new = "sensor.frigate_oji_last_camera", "sensor.frigate_oji_udezue_last_camera_2"
+    states = {old: _st("unavailable", t + timedelta(hours=1)), new: _st("garage_a", t)}
+    for order in ((old, "Oji"), (new, "Oji Udezue")), ((new, "Oji Udezue"), (old, "Oji")):
+        census = _census_with(_LIVE_TRACKED, states)
+        _install_registry(census, [
+            _make_registry_entry(eid, f"U:sensor_global_face:{name}") for eid, name in order
+        ])
+        assert census._resolve_last_camera_entity_id("oji_udezue") == new
+
+
+def test_mixed_both_live_prefers_most_recent() -> None:
+    t = datetime(2026, 12, 9, 12, 0, 0)
+    a, b = "sensor.frigate_oji_last_camera", "sensor.frigate_oji_udezue_last_camera"
+    states = {a: _st("unknown", t), b: _st("front_door", t + timedelta(seconds=1))}
+    for order in ((a, "Oji"), (b, "Oji Udezue")), ((b, "Oji Udezue"), (a, "Oji")):
+        census = _census_with(_LIVE_TRACKED, states)
+        _install_registry(census, [
+            _make_registry_entry(eid, f"U:sensor_global_face:{name}") for eid, name in order
+        ])
+        assert census._build_frigate_person_last_camera_map()["oji_udezue"] == b
+
+
+def test_ambiguous_first_name_fails_closed() -> None:
+    """Two tracked residents share "oji": a short "Oji" face must attach to
+    neither; a full name still resolves its own resident."""
+    census = _census_with(["person.oji_udezue", "person.oji_smith"])
+    _install_registry(census, [
+        _make_registry_entry("sensor.frigate_oji_last_camera", "U:sensor_global_face:Oji"),
+    ])
+    assert census._resolve_last_camera_entity_id("oji_udezue") is None
+    assert census._resolve_last_camera_entity_id("oji_smith") is None
+    assert census._face_lookup_missing_count == 2
+    census2 = _census_with(["person.oji_udezue", "person.oji_smith"])
+    _install_registry(census2, [
+        _make_registry_entry("sensor.frigate_oji_last_camera", "U:sensor_global_face:Oji"),
+        _make_registry_entry("sensor.frigate_oji_smith_last_camera", "U:sensor_global_face:Oji Smith"),
+    ])
+    assert census2._resolve_last_camera_entity_id("oji_smith") == "sensor.frigate_oji_smith_last_camera"
+    assert census2._resolve_last_camera_entity_id("oji_udezue") is None
+
+
 def test_d1_peak_age_seconds_has_real_second_precision() -> None:
     """B-MEDIUM-2: drive the REAL `_compute_peak_age_seconds` staticmethod
     (the exact helper the dispatch site at `_async_update_census_locked`
@@ -567,7 +671,7 @@ def test_d2_ignores_registry_entries_with_unexpected_unique_id() -> None:
     ]
     _install_registry(census, entries)
     result = census._build_frigate_person_last_camera_map()
-    assert result == {"oji": "sensor.frigate_oji_last_camera_2"}
+    assert result == {"oji_udezue": "sensor.frigate_oji_last_camera_2"}
 
 
 # ============================================================================

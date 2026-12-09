@@ -3886,8 +3886,8 @@ class PersonCensus:
         form `<ULID>:sensor_global_face:<PersonName>` where <PersonName>
         is the frigate face-library name in mixed case (e.g. `Oji`,
         `Ezinne`, `Jaya`, `Ziri`, `Default`). The URA-configured person
-        slug (`oji_udezue`) does NOT match; matching is done by first-name
-        lowercase (see caller). The observed entity_id carries the `_2`
+        name is mapped to the URA slug (`oji_udezue`) by
+        `_canonical_person_slug`, so short and full face names both work. The observed entity_id carries the `_2`
         disambiguation suffix, so DO NOT construct it — enumerate.
         """
         result: dict[str, str] = {}
@@ -3948,12 +3948,32 @@ class PersonCensus:
                     eid,
                 )
                 continue
-            key = parts[2].strip().lower()
-            if not key:
+            raw_name = parts[2].strip()
+            if not raw_name:
                 continue
-            # Prefer the canonical (non-`_2`) form when both are present.
+            # FRIGATE-FACE-FULLNAME-LASTCAMERA-1: key by the URA person slug
+            # via the ONE face-name mapper (`_canonical_person_slug`), so
+            # both short ("Oji") and full ("Oji Udezue") Frigate face-library
+            # names land on `oji_udezue`. The mapper handles spaces/hyphens,
+            # face_name_aliases, first-token match and fail-CLOSED ambiguity
+            # (returns ""). A name it cannot map to a tracked slug passes
+            # through as its normalised form (e.g. "default"), which the
+            # resolver's first-token fallback still reaches.
+            try:
+                key = self._canonical_person_slug(raw_name)
+            except Exception:  # noqa: BLE001 — mapper best-effort
+                key = self._norm_face_name(raw_name)
+            if not key:
+                # Ambiguous first name -> no identity attached (fail-CLOSED).
+                _LOGGER.debug(
+                    "D2: last_camera face %r maps ambiguously; skipped "
+                    "(entity_id=%s)",
+                    raw_name,
+                    eid,
+                )
+                continue
             existing = result.get(key)
-            if existing and not existing.endswith("_2"):
+            if existing and not self._last_camera_candidate_beats(eid, existing):
                 continue
             result[key] = eid
 
@@ -3964,11 +3984,46 @@ class PersonCensus:
         )
         return result
 
+    def _last_camera_candidate_beats(self, candidate: str, existing: str) -> bool:
+        """Tie-break when two `sensor_global_face` sensors map to one key
+        (FRIGATE-FACE-FULLNAME-LASTCAMERA-1). During a face-library rename
+        the old short-name sensor is orphaned (`unavailable`) while the new
+        full-name one is live. Rule, in order:
+
+          1. a sensor whose state is not `unavailable` (and exists) beats
+             one that is `unavailable` or has no state;
+          2. else the more recently updated (`last_updated`) wins;
+          3. else the non-`_2` entity_id wins (pre-existing preference);
+          4. else the first one seen is kept.
+        """
+
+        def _rank(eid: str) -> tuple[int, datetime | None]:
+            try:
+                st = self.hass.states.get(eid)
+            except Exception:  # noqa: BLE001
+                st = None
+            val = getattr(st, "state", None) if st is not None else None
+            live = 1 if isinstance(val, str) and val != "unavailable" else 0
+            lu = getattr(st, "last_updated", None) if st is not None else None
+            return live, (lu if isinstance(lu, datetime) else None)
+
+        c_live, c_lu = _rank(candidate)
+        e_live, e_lu = _rank(existing)
+        if c_live != e_live:
+            return c_live > e_live
+        if c_lu is not None and e_lu is not None and c_lu != e_lu:
+            return c_lu > e_lu
+        if c_lu is not None and e_lu is None:
+            return True
+        if e_lu is not None and c_lu is None:
+            return False
+        return existing.endswith("_2") and not candidate.endswith("_2")
+
     def _resolve_last_camera_entity_id(self, person_slug: str) -> str | None:
         """Resolve a URA person slug -> Frigate `last_camera` entity_id.
 
-        Matching key is `person.name.split()[0].lower()` (first-name
-        lowercase). Fail-CLOSED: returns None if no match; caller must NOT
+        Matching key is the URA slug itself (the map is slug-keyed), with a
+        first-token fallback for non-tracked keys. Fail-CLOSED: returns None if no match; caller must NOT
         grant a face-based `identified` credit via this path.
         """
         # Defensive: some legacy tests construct PersonCensus via
@@ -3997,13 +4052,18 @@ class PersonCensus:
             cached = self._build_frigate_person_last_camera_map()
             self._frigate_person_last_camera_map = cached
             self._frigate_person_last_camera_map_rid = _rid
-        # `person_slug` here is the URA slug (e.g. `oji_udezue`); the
-        # frigate axis is first-name lowercase (e.g. `oji`). Use the leading
-        # underscore-separated token as the match key.
-        first_token = person_slug.split("_", 1)[0].strip().lower()
+        # FRIGATE-FACE-FULLNAME-LASTCAMERA-1: the map is keyed by the URA
+        # slug (via `_canonical_person_slug`), so look up `person_slug`
+        # directly. Fallback: the first token, for a map holding a
+        # non-tracked key (e.g. a pre-populated short-name map).
+        slug = (person_slug or "").strip().lower()
+        first_token = slug.split("_", 1)[0]
         if not first_token:
             return None
-        resolved = self._frigate_person_last_camera_map.get(first_token)
+        cmap = self._frigate_person_last_camera_map or {}
+        resolved = cmap.get(slug)
+        if resolved is None:
+            resolved = cmap.get(first_token)
         if resolved is None:
             # B-LOW-1 (review fix-up 2026-08-18): parallel-path telemetry.
             # The face resolver increments this counter on miss; the
