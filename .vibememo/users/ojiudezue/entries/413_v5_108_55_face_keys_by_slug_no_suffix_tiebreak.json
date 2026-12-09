@@ -1,0 +1,22 @@
+{
+ "format_version": "2.1",
+ "entry_id": "413",
+ "author": "ojiudezue",
+ "session_id": "claude_20261209_ks_native",
+ "timestamp": "2026-12-09T18:45:00Z",
+ "type": "decision",
+ "weight": "notable",
+ "category": "data_model",
+ "title": "v5.108.55: Frigate last_camera map keyed by URA slug; exact name beats first-name inference; no entity-id suffix tie-break",
+ "summary": "Shipped the census fix that clears Homelab's Frigate full-name rename. Keys go through _canonical_person_slug. Three choices made in review: (1) a multi-token face name only claims a resident when the slug is a token-prefix of the name (stops 'Oji Okafor' claiming oji_udezue; accepts 'Ezinne Smith' -> ezinne because two residents have first-name-only slugs); (2) two sensors for one person resolve by live state, then last_updated, then first seen, and the old '_2 suffix loses' rule was dropped because the full-suite registry-not-names ratchet caught it as a new name guess; (3) a pinned unavailable sensor triggers a map rebuild at most once per 60 s.",
+ "why": "The rename leaves orphaned sensors beside new ones, and the map is memoised, so the overlap is exactly where a wrong pick would stick silently. The suffix rule was inherited code, but moving it into a new helper made it a fresh name guess, and the operator's registry-not-names rule is a hard line. Live-state ranking answers the real question (which sensor is reporting) without any string test.",
+ "alternatives_considered": [
+  "Keep the _2 preference with an allowlist reason (rejected: it encodes no real fact once both sensors exist)",
+  "Use registry created_at as tiebreak (deferred: needs registry entries passed into the comparator; first-seen is enough)",
+  "Strict full-name equality only (rejected: person.ezinne and person.jaya would never match 'Ezinne Udezue')"
+ ],
+ "implications": "Face-library names that start with a resident's single-token slug count as that resident. If a guest library ever holds e.g. 'Jaya Smith', rename the HA person to a full slug or add an alias. Map-key validation is in-suite only until the HA MCP is back or the rename lands.",
+ "confidence": "high",
+ "revisit_trigger": "Homelab's rename ping: verify the new sensors resolve, delete the orphans, close the card",
+ "refs": {"entries": ["412"], "files": ["custom_components/universal_room_automation/camera_census.py", "quality/registry_not_names_allowlist.yaml", "docs/readmes/README_v5.108.55.md"], "commits": ["d4efe2e31", "a9bda236a", "70f0041d7", "44c194911"]}
+}
