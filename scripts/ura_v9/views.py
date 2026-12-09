@@ -111,6 +111,22 @@ def small_btn(label, tap, hold=None, pressed_js="false", w="auto", h="40px", rad
             "custom_fields": {}, **({"extra_styles": ":host{max-width:none !important;width:100%}"} if w == "100%" else ({"extra_styles": f":host{{max-width:none !important;width:{w};flex-shrink:0}}"} if w.endswith("px") else {}))}
 
 
+def back_btn(label, path):
+    """The one back control for every subpage: top-left, 52 px tall, teal, label = where it goes."""
+    b = small_btn("←  " + label, {"action": "navigate", "navigation_path": path}, h="52px", radius="14px", pad="0 22px", w="fit-content")
+    st = b["styles"]["card"]
+    b["styles"]["card"] = [x for x in st if not ({"background", "color", "font-size"} & set(x))] + [{"background": "#1f3033"}, {"color": "#5fc4cf"}, {"font-size": "16px"}]
+    b["extra_styles"] = ":host{max-width:none !important;width:fit-content}"
+    return b
+
+
+def back_bar(label, path, extra=None):
+    """Back button row placed above a subpage's content."""
+    return {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True,
+            "layout": {"grid-template-columns": "auto 1fr", "grid-gap": "12px", "margin": "0", "align-items": "center"},
+            "cards": [back_btn(label, path)] + ([extra] if extra else [])}
+
+
 def rail(active, owner):
     cards = []
     for path, icon, label in NAV:
@@ -129,10 +145,12 @@ def rail(active, owner):
         if path == "health":
             b = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": b}
         cards.append(b)
-    # Way out of the kiosk: kiosk_mode only applies to this dashboard, so the default dashboard has the sidebar.
+    # Way out of the kiosk: the same page with kiosk_mode switched off (?disable_km shows HA's header + sidebar).
+    # Not "/": once v9 is the default dashboard, "/" lands back on v9 with the sidebar hidden, a loop with no way out.
     ex = json.loads(json.dumps(cards[0]))
     ex["variables"]["icon"] = "exit"
-    ex["tap_action"] = {"action": "navigate", "navigation_path": "/"}
+    # A full page load: kiosk_mode reads ?disable_km at load, an in-app navigate leaves the sidebar hidden (tested 12-08).
+    ex["tap_action"] = {"action": "javascript", "javascript": f"[[[ window.location.assign('/ura-v9/{active}?disable_km') ]]]"}
     ex["styles"]["card"] = [x for x in ex["styles"]["card"] if "background" not in x] + [{"background": "transparent"}]
     ex["styles"]["custom_fields"]["b"] = [x for x in ex["styles"]["custom_fields"]["b"] if "color" not in x] + [{"color": "#7c858c"}]
     cards.append(ex)
@@ -272,6 +290,7 @@ def home(R):
         cx_soc=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_charge_level"),
         cx_fuel=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_fuel_remaining_percentage"),
         inc=R.ura_entity("sensor.ura_energy_coordinator_inclement_state"),
+        soc=R.ext("sensor.envoy_482543015950_battery"), grid=R.ext("binary_sensor.enpower_482348004678_grid_status"),
         persons=[R.ext(p) for p in ("person.oji_udezue", "person.ezinne", "person.jaya", "person.ziri")],
     )
     E["offline"] = R.ura_entity("sensor.ura_coordinator_manager_devices_offline", required=False)
@@ -352,7 +371,7 @@ def phoneify(node, top=True):
 def build(R):
     import rooms
     import pages
-    vs = ([home(R), pages.actions(R)] + rooms.rooms_views(R) + [pages.climate(R), pages.energy(R)] + pages.security(R)
+    vs = ([home(R), pages.actions(R)] + rooms.rooms_views(R) + [pages.climate(R), pages.energy(R), pages.draws_view(R)] + pages.security(R)
           + [pages.people(R)] + (lambda h: h if isinstance(h, list) else [h])(pages.health(R)))
     phoneify(vs)
     return {"kiosk_mode": {"hide_header": True, "hide_sidebar": True}, "button_card_templates": TEMPLATES, "views": vs}

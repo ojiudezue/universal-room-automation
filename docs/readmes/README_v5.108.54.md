@@ -54,3 +54,15 @@ this card).
 - `sensor.ura_energy_coordinator_weather_active_provider` state is a weather entity id, not `all_stale`.
 - Its `healthy_count` >= 2.
 - `sensor.ura_energy_coordinator_weather_apparent_forecast_high` is numeric.
+
+## Validated 2026-12-06 (restart ~17:00 CST, house state arriving)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Active provider elected (not all_stale) | PASS | `sensor.ura_energy_coordinator_weather_active_provider` = `weather.phalanxmadrone`, failover_reason `previous=none` |
+| Healthy providers >= 2 | PASS | healthy_count 3 of 3 (phalanxmadrone healthy; tracker + madronehaos apparent_unavailable = usable, no apparent-temp attribute) |
+| Apparent forecast high numeric | PASS | `sensor.ura_energy_coordinator_weather_apparent_forecast_high` = 73.0 (was unavailable) |
+| No URA errors | PASS | Core log since restart: 0 ERROR lines from `universal_room_automation`, no WeatherProviderManager warnings |
+| Storm-condition elector sees providers in steady weather | In-suite | `test_v47x_weather_manager.py::TestStalenessFromLastReported` (steady `lightning-rainy` for 10 h counted healthy + stormy); not provable live without a storm |
+
+Pre-fix live state for comparison: all_stale since 22:00 UTC (condition `sunny` unchanged since 16:00 UTC, 6 h limit), providers reporting every 30 min.

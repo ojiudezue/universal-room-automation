@@ -1,0 +1,29 @@
+{
+  "format_version": "2.1",
+  "entry_id": "403",
+  "author": "ojiudezue",
+  "session_id": "claude_20261207_v9_zones_energy",
+  "timestamp": "2026-12-07T11:10:00Z",
+  "type": "pivot",
+  "weight": "significant",
+  "category": "data_model",
+  "title": "L1 'drawing' comes from circuit power, never from car integrations",
+  "summary": "Reversed 402's dashboard approach (CX-90 plugged_in + charging switch). L1 drawing = Emporia garage plugs circuit >= 1000 W; kW = circuit - ~200 W base.",
+  "why": "Operator: car integrations are flaky and it must work for either car; the Emporia garage plugs circuit has a stable 120-250 W base and ran 1400-1670 W in every L1 charge over 8 days.",
+  "alternatives_considered": [
+    "Car plugged_in + charging signals (dropped: flaky, CX-90 only)",
+    "SPAN subpanel step (noisier base, unexplained 1.2 kW steps)"
+  ],
+  "implications": "URA's fix (EV-L1-CHARGING-STATUS-1) must model L1 as one charger on a circuit with base subtraction and a threshold knob; no vehicle dependency.",
+  "confidence": "high",
+  "revisit_trigger": "Garage plugs base load changes (new always-on device on that circuit) or a second L1 location.",
+  "refs": {
+    "cards": [
+      "EV-L1-CHARGING-STATUS-1"
+    ],
+    "commits": [
+      "7086889f4"
+    ],
+    "supersedes": "402"
+  }
+}

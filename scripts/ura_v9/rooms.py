@@ -5,7 +5,9 @@ import json
 import re
 
 import js
-from views import tile, view, small_btn, TEAL
+import zones as zmod
+from resolve import DOOR_CLASSES
+from views import tile, view, small_btn, TEAL, PHONE_TILE_CSS, back_bar, back_btn
 
 PRIMARY_TYPES = {"bedroom", "common_area", "generic", "media_room", "utility"}
 ZONE_ORDER = ["Back Hallway", "Master Suite", "Entertainment", "Upstairs", "Outside", None, ""]
@@ -25,7 +27,8 @@ def room_ents(R, r):
         return [R.ext(x, required=False) for x in (cfg.get(key) or []) if R.ext(x, required=False)]
     return dict(
         name=short(r["title"]), type=r["type"] or "", zone=r["zone"] or "",
-        occ=R.room(eid, "occupied", True), t=R.room(eid, "temperature"), h=R.room(eid, "humidity"),
+        occ=R.room(eid, "occupied", True), tmo=R.room(eid, "timeout_remaining"), tov=R.room(eid, "timeout_override"),
+        hocc=R.room(eid, "hvac_occupied"), tsm=R.room(eid, "time_since_motion"), who=R.room(eid, "identified_people"), t=R.room(eid, "temperature"), h=R.room(eid, "humidity"),
         off=R.room(eid, "unavailable_entities"), auto=R.room(eid, "automation"), egress=R.room(eid, "egress_window_open"),
         nxt=R.room(eid, "next_occupancy_time"), occ7=R.room(eid, "occupancy_percentage_7d"), today=R.room(eid, "time_occupied_today"),
         comfort=R.room(eid, "comfort_score"), trig=R.room(eid, "last_automation_trigger"),
@@ -48,6 +51,8 @@ ROOM_CARD = r"""
 const occ=V(E.occ)==='on';const t=N(V(E.t));const h=N(V(E.h));const off=parseInt(V(E.off)||0)||0;
 const au=E.auto?V(E.auto):null;const eg=E.egress?V(E.egress):null;
 let nx='';if(!occ&&ok(V(E.nxt))){const d=new Date(V(E.nxt));if(d>new Date())nx=' · back ~'+T12(d).replace(':00','');}
+const rem=occ?CD(E.occ,E.tmo):null;const tot=parseFloat(V(E.tov))||E.timeout||300;
+const ot=rem?`<span style="display:inline-flex;align-items:center;gap:4px;margin-left:7px;font-size:.9em">${RING(rem,tot,12)}${MM(rem)}</span>`:'';
 const lo=E.lights.filter(l=>V(l)==='on').length;const co=E.covers.filter(c=>V(c)==='open').length;const fo=E.fans.filter(f=>V(f)==='on').length;
 const ms=E.media?V(E.media):null;
 const icon=(n,on,txt='')=>`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 ${txt?'7px':'0'};min-width:26px;justify-content:center;border-radius:8px;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'};font-size:12px;font-weight:600">${ic(n,14)}${txt}</span>`;
@@ -55,12 +60,11 @@ let st='';if(E.lights.length)st+=icon('bulb',lo>0,`${lo}/${E.lights.length}`);if
 if(E.covers.length)st+=icon('blinds',co>0,co?`${co}/${E.covers.length}`:'');
 if(E.media)st+=(ms===null||!ok(ms))?`<span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:rgba(217,58,58,.18);color:#e5645a">${ic('music',14)}</span>`:icon('music',ms==='playing');
 if(au!==null&&ok(au))st+=`<span style="display:inline-flex;align-items:center;height:26px;padding:0 8px;border-radius:8px;font-size:12px;font-weight:700;background:${au==='on'?'#1f3033':'rgba(200,116,12,.2)'};color:${au==='on'?'#5fc4cf':'#f0a35a'}">${au==='on'?'Auto':'Paused'}</span>`;
-let al='';if(off)al+=chip('wifi_off',String(off),'alert');if(eg==='on'||eg==='off')al+=chip('window',eg==='on'?'window open':'window shut',eg==='on'?'warn':'n');
+let al='';if(off)al+=`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 7px;border-radius:8px;background:rgba(217,58,58,.85);color:#fff;font-size:12px;font-weight:700">${ic('wifi_off',13)}${off}</span>`;if(eg==='on')al+=`<span style="display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 7px;border-radius:8px;background:#c8740c;color:#fff;font-size:12px;font-weight:700">${ic('window',13)}open</span>`;
 const pill=`<span style="display:inline-flex;height:24px;align-items:center;padding:0 9px;border-radius:8px;background:${occ?'rgba(234,197,120,.25)':'rgba(255,255,255,.07)'};color:${occ?'#eac578':'#c4cbd0'};font-size:13px;font-weight:600;white-space:nowrap">${t??'—'}° · ${h??'—'}%</span>`;
 return CSS+`<div class="row" style="flex-wrap:wrap;row-gap:4px;align-items:flex-start"><span style="font-size:15px;font-weight:600;flex:1 1 auto;min-width:0;line-height:1.3">${E.name}</span>${pill}</div>
-<div class="row" style="justify-content:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600">${occ?'In use':'Empty'+nx}</span></div>
-<div style="display:flex;gap:4px;overflow:hidden;min-height:22px;margin-top:7px">${al}</div>
-<div class="grow"></div><div class="pw" style="display:flex;gap:5px">${st}</div>`;
+<div class="row" style="justify-content:flex-start;align-items:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;margin-top:4px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600;display:inline-flex;align-items:center;flex-wrap:wrap">${occ?'In use'+ot:'Empty'+nx}</span></div>
+<div class="grow"></div><div class="pw" style="display:flex;gap:5px;overflow:hidden">${al}${st}</div>`;
 """
 
 
@@ -69,7 +73,10 @@ def room_card(R, e, area=None):
                {"border": "[[[ return states['%s']&&states['%s'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]" % (e["occ"], e["occ"])},
                {"padding": "10px 14px"}]
     c = tile(area or "auto", ROOM_CARD, E=e, tap={"action": "navigate", "navigation_path": f"/ura-v9/room-{e['slug']}"},
-             hold={"action": "more-info", "entity": e["occ"]}, entity=e["occ"], css=occ_css)
+             hold={"action": "more-info", "entity": e["occ"]}, entity=e["occ"], css=occ_css, timer=30)
+    # Rooms past the 16 grid cells sit in 0px auto rows; their content overflowed and layout-card's #root (overflow-y auto
+    # whenever a layout height is set) showed a scrollbar. Clip the card host on the wall layout.
+    c["extra_styles"] = PHONE_TILE_CSS + " @media (min-width: 1201px) { :host { height: 100%; overflow: hidden; } }"
     if area is None:
         c.pop("view_layout")
     return c
@@ -94,34 +101,41 @@ def rooms_views(R):
     def vis_card(e, occ_state):
         c = room_card(R, e)
         c.pop("view_layout", None)
+        # row gap 0 on this grid so the hidden overflow rows cost nothing; the card leaves its own 8px gap
+        c["extra_styles"] = c["extra_styles"].replace(":host { height: 100%;", ":host { height: calc(100% - 8px);")
         return {"type": "conditional", "conditions": [{"condition": "state", "entity": e["occ"], "state": occ_state}], "card": c}
     cards = [vis_card(ents[r["entry_id"]], "on") for r in prim] + [vis_card(ents[r["entry_id"]], "off") for r in top16]
     attn_js = r"""const rooms=E.rooms;let n=0;for(const r of rooms){const off=parseInt(V(r[0])||0)||0;const au=r[1]?V(r[1]):'on';const mm=r[2]?V(r[2]):'off';if(off>0||au==='off'||mm==='on')n++;}"""
     pills = [("In use first", "/ura-v9/rooms", True)] + [(z, f"/ura-v9/rooms-z-{slug(z)}", False) for z in ZONE_ORDER if z and any((r["zone"] or "") == z for r in allr) and z != "Outside"]
+    ZE = zmod.zones(R, [(r, ents[r["entry_id"]]) for r in allr], ZONE_ORDER)
     pills_html = "".join(f'<span class="btn{" t" if on else ""}" style="pointer-events:none">{t}</span>' for t, _, on in pills)
     hdr = tile("hdr", attn_js + r"""const now=new Date();return CSS+`<div class="row" style="align-items:flex-start"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">${V(E.n)} of 47 in use · ${T12(now)}</div></div></div>`;""",
                E={"n": R.ura_entity("sensor.universal_room_automation_rooms_occupied"),
                   "rooms": [[e["off"], e["auto"], e["manual"]] for e in all_e]},
                css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}, {"height": "68px"}, {"overflow": "visible"}])
     def pill(label, path, on=False, js_label=None):
-        b = small_btn(label, {"action": "navigate", "navigation_path": path}, h="40px", radius="12px", pressed_js="false", w="100%")
+        b = small_btn(label, {"action": "navigate", "navigation_path": path}, h="52px", radius="12px", pressed_js="false", w="100%")
         st = b["styles"]["card"]
         b["styles"]["card"] = [x for x in st if "background" not in x and "color" not in x] + [{"background": "#1f3033" if on else "#16181a"}, {"color": "#5fc4cf" if on else "#eceff1"}]
         return b
-    attn_btn = tile("x", attn_js + r"""return `<div style="height:40px;display:flex;align-items:center;font-weight:600;font-size:13px;white-space:nowrap;color:${n?'#f0a35a':'#eceff1'}">Needs attention · ${n}</div>`;""",
+    attn_btn = tile("x", attn_js + r"""return `<div style="height:52px;display:flex;align-items:center;font-weight:600;font-size:13px;white-space:nowrap;color:${n?'#f0a35a':'#eceff1'}">Needs attention · ${n}</div>`;""",
                     E={"rooms": [[e["off"], e["auto"], e["manual"]] for e in all_e]}, tap={"action": "navigate", "navigation_path": "/ura-v9/rooms-attn"},
-                    css=[{"height": "40px"}, {"min-height": "0"}, {"padding": "0 12px"}, {"border-radius": "12px"}, {"background": "#16181a"}, {"border": "none"}, {"justify-content": "center"}])
+                    css=[{"height": "52px"}, {"min-height": "0"}, {"padding": "0 12px"}, {"border-radius": "12px"}, {"background": "#16181a"}, {"border": "none"}, {"justify-content": "center"}])
     attn_btn.pop("view_layout", None)
     pill_row = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "view_layout": {"grid-area": "pills"},
                 "layout": {"grid-template-columns": " ".join(["auto"] * (len(pills) + 1)), "grid-gap": "8px", "justify-content": "end", "align-content": "start", "margin": "0",
                            "mediaquery": {"(max-width: 700px)": {"grid-template-columns": "repeat(2, minmax(0, 1fr))", "justify-content": "stretch"},
                                           "(min-width: 701px) and (max-width: 1200px)": {"grid-template-columns": "repeat(3, minmax(0, 1fr))", "justify-content": "stretch"}}},
-                "cards": [pill(t, p, on) for t, p, on in pills] + [attn_btn], "v9_keep_cols": True}
+                "cards": [pill(t, p, on) if on else zmod.zone_pill(ZE[t]) for t, p, on in pills] + [attn_btn], "v9_keep_cols": True}
     grid = {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
-            "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-template-rows": "repeat(4, minmax(0, 1fr))", "grid-auto-rows": "0", "grid-gap": "8px",
-                       "height": "100%", "margin": "0", "overflow": "hidden"},
+            "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-template-rows": "repeat(4, minmax(0, 1fr))", "grid-auto-rows": "0", "grid-column-gap": "8px", "grid-row-gap": "0",
+                       "height": "100%", "margin": "0", "padding": "0",
+                       # phone/tablet: rows size to the cards, no inner scroll, every visible card shown
+                       "mediaquery": {"(max-width: 700px)": {"grid-template-columns": "repeat(2, minmax(0, 1fr))", "grid-template-rows": "none", "grid-auto-rows": "auto", "grid-row-gap": "8px", "height": "auto"},
+                                      "(min-width: 701px) and (max-width: 1200px)": {"grid-template-columns": "repeat(3, minmax(0, 1fr))", "grid-template-rows": "none", "grid-auto-rows": "auto", "grid-row-gap": "8px", "height": "auto"}}},
+            "v9_keep_cols": True,
             "cards": cards, "view_layout": {"grid-area": "grid"}}
-    legend = tile("x", r"""return CSS+`<div class="xs dim" style="padding-top:6px">● in use · ○ empty (URA’s call) · lights on/total · fan · blinds open · music (red = speaker offline) · Paused = URA off</div>`;""",
+    legend = tile("x", r"""return CSS+`<div class="xs dim" style="padding-top:6px">● in use · ○ empty (URA’s call) · red = devices offline · orange = window open · lights on/total · fan · blinds · music · Paused = URA off</div>`;""",
                   css=[{"background": "none"}, {"border": "none"}, {"padding": "0 4px"}, {"cursor": "default"}, {"height": "auto"}, {"min-height": "0"}])
     legend.pop("view_layout", None)
     allbtn = small_btn("All 47 rooms ↓", {"action": "navigate", "navigation_path": "/ura-v9/rooms-all"}, h="44px", radius="12px")
@@ -136,17 +150,12 @@ def rooms_views(R):
         head = tile("auto", "return CSS+`<div class=\"row\"><div><div style=\"font-size:28px;font-weight:300\">" + title + "</div><div class=\"s\" style=\"font-size:14px\">" + sub + "</div></div></div>`;",
                     css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"height": "70px"}])
         head.pop("view_layout", None)
-        back = small_btn("← Rooms", {"action": "navigate", "navigation_path": "/ura-v9/rooms"}, h="40px", radius="12px")
         g = {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
              "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-auto-rows": "150px", "grid-gap": "9px", "margin": "0"}, "cards": cards_}
-        return [{"type": "custom:layout-card", "layout_type": "custom:grid-layout", "layout": {"grid-template-columns": "1fr auto", "margin": "0", "align-items": "center"}, "cards": [head, back]}, g]
+        return [back_bar("Rooms", "/ura-v9/rooms", head), g]
     subs = []
     for t, p, on in pills[1:]:
-        zr = [r for r in allr if (r["zone"] or "") == t]
-        cs = [vis_card(ents[r["entry_id"]], "on") for r in zr] + [vis_card(ents[r["entry_id"]], "off") for r in zr]
-        subs.append({"title": t, "path": p.rsplit("/", 1)[1], "subview": True, "back_path": "/ura-v9/rooms", "type": "panel",
-                     "background": view("x", "x", ["a"], "1fr", "1fr", [], owner)["background"],
-                     "cards": [{"type": "vertical-stack", "cards": sub_grid(t, f"{len(zr)} rooms · in use first", cs), "card_mod": {"style": "#root { gap: 8px; padding: 16px; }"}}]})
+        subs.append(zmod.zone_page(R, ZE[t], owner))
     attn_cards = []
     for e in all_e:
         c = room_card(R, e)
@@ -175,8 +184,8 @@ def rooms_views(R):
         cards.append(g)
     for c in cards:
         c.pop("view_layout", None)
-    allv = {"title": "All rooms", "path": "rooms-all", "subview": True, "type": "panel", "background": view("x", "x", ["a"], "1fr", "1fr", [], owner)["background"],
-            "cards": [{"type": "vertical-stack", "cards": cards, "card_mod": {"style": "#root { gap: 6px; padding: 16px; }"}}]}
+    allv = {"title": "All rooms", "path": "rooms-all", "subview": True, "back_path": "/ura-v9/rooms", "type": "panel", "background": view("x", "x", ["a"], "1fr", "1fr", [], owner)["background"],
+            "cards": [{"type": "vertical-stack", "cards": [back_bar("Rooms", "/ura-v9/rooms")] + cards, "card_mod": {"style": "#root { gap: 6px; padding: 16px; }"}}]}
 
     pages = [room_page(R, ents[r["entry_id"]], owner) for r in allr]
     return [v_rooms, allv] + subs + pages
@@ -185,7 +194,7 @@ def rooms_views(R):
 # ------------------------------------------------------------------ room page
 ROOM_HERO = r"""
 const occ=V(E.occ)==='on';const t=N(V(E.t));const h=N(V(E.h));const off=parseInt(V(E.off)||0)||0;
-let since='';if(occ){const lc=S(E.occ).last_changed;since=' since '+T12(lc);}
+let since='';if(occ){const lc=S(E.occ).last_changed;since=' since '+T12(lc);}const cd='';
 const eg=E.egress?V(E.egress):null;
 const chips=[chip('door',cap(E.type)), E.guest?chip('user','Guest room','gold'):'', (eg==='on'||eg==='off')?chip('window',eg==='on'?'Egress open':'Egress shut',eg==='on'?'warn':'n'):'',
  E.zone?chip('thermo',E.zone+' zone'):'', chip('door','Next to: '+(E.adj.length?E.adj.length+' rooms':'none set')), off?chip('wifi_off',off+' offline','alert'):chip('check','0 offline')].join('');
@@ -193,22 +202,36 @@ const act=[E.motion&&V(E.motion)==='on'?'motion':'',E.presence&&V(E.presence)===
 const why=occ?(act.length?`${act.join(', ')} ${act.length>1?'agree':'sees'} someone here.`:'Held: no live signal, empties after the timeout.'):'Nobody here now.';
 return CSS+`<div style="position:absolute;inset:0;background:linear-gradient(180deg,#22262c 0%,#16191c 100%)"></div>
 <div style="position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:24px;box-sizing:border-box">
-<div class="sm dim">← Rooms</div><div style="font-size:30px;font-weight:300;margin-top:8px">${E.name}</div>
-<div class="sm ${occ?'gold':'dim'}" style="margin-top:4px">${occ?'In use'+since:'Empty'} · ${t??'—'}° · ${h??'—'}%</div>
+<div style="height:52px"></div><div style="font-size:30px;font-weight:300;margin-top:12px">${E.name}</div>
+<div class="sm ${occ?'gold':'dim'}" style="margin-top:4px">${occ?'In use'+since+cd:'Empty'} · ${t??'—'}° · ${h??'—'}%</div>
 <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:10px">${chips}</div><div class="grow"></div>
 <div class="why" style="font-size:15px;margin-bottom:84px">${why}</div></div>`;
 """
 
 ROOM_SENSORS = r"""
-const pn=n=>String(n||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();const row=(icon,kind,name,on,t)=>`<div class="row" style="padding:3px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="row" style="gap:8px;justify-content:flex-start;min-width:0"><span style="width:24px;height:24px;border-radius:7px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'}">${ic(icon,14)}</span><span class="sm" style="font-weight:600;white-space:nowrap">${kind}</span><span class="xs dim ell">${name}</span></span><span class="sm ${on?'gold':'dim'}">${t}</span></div>`;
+const occ=V(E.occ)==='on';const oa=S(E.occ)?S(E.occ).attributes:{};
+const ago=d=>{if(!d)return '';const m=Math.round((Date.now()-new Date(d))/60000);return m<1?'now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
+const pn=n=>String(n||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
+const row=(icon,kind,name,on,t)=>`<div class="row" style="padding:4px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="row" style="gap:8px;justify-content:flex-start;min-width:0"><span style="width:24px;height:24px;border-radius:7px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:${on?'#3a3222':'#16181a'};color:${on?'#eac578':'#6b737a'}">${ic(icon,14)}</span><span class="sm" style="font-weight:600;white-space:nowrap">${kind}</span><span class="xs dim ell">${name}</span></span><span class="xs ${on?'gold':'dim'}" style="white-space:nowrap">${t}</span></div>`;
+const st=s=>{const v=V(s);return ok(v)?(v==='on'?'on':'off · '+ago(S(s).last_changed)):'offline'};
 const L=[];
-E.msens.forEach(s=>{const on=V(s)==='on';L.push(row('pulse','Motion',pn(A(s,'friendly_name')||s),on,ok(V(s))?(on?'on':'off'):'offline'))});
-E.psens.forEach(s=>{const on=V(s)==='on';L.push(row('eye','Presence',pn(A(s,'friendly_name')||s),on,ok(V(s))?(on?'on':'off'):'offline'))});
-if(E.cam){const on=V(E.cam)==='on';L.push(row('eye','Camera','',on,on?'on':'off'))}
-L.push(row('pulse','Bluetooth',E.scanner?'scanner here':'no scanner',false,E.scanner?'—':'—'));
-const n=L.length-1;const on=[...E.msens,...E.psens,E.cam].filter(s=>s&&V(s)==='on').length;
-return CSS+`${hd('eye','Sensors',`${on} of ${n} see someone`,on?'w':'')}<div style="margin-top:8px">${L.join('')}</div>
-<div class="grow"></div><div style="height:${E.hold?54:0}px"></div><div class="xs dim ell">Empties ${E.timeout?Math.round(E.timeout/60)+' min ':''}after last signal</div>`;
+E.msens.forEach(s=>L.push(row('pulse','Motion',pn(A(s,'friendly_name')||s),V(s)==='on',st(s))));
+E.psens.forEach(s=>L.push(row('eye','Radar',pn(A(s,'friendly_name')||s),V(s)==='on',st(s))));
+if(E.cam)L.push(row('eye','Camera','',V(E.cam)==='on',st(E.cam)));
+const bp=[...(oa.ble_persons||[]),...(oa.current_persons||[])].map(p=>cap(String(p).replace(/^person\./,'').split('_')[0]));const bpu=[...new Set(bp)];
+L.push(row('user','Phones',E.scanner?(bpu.length?bpu.join(', '):'scanner here'):'no scanner',bpu.length>0,bpu.length?'here':'—'));
+let hv='';if(E.hocc&&S(E.hocc)){const ha=S(E.hocc).attributes;const on=V(E.hocc)==='on';const src=ha.source;const he=ha.hold_expires_at;
+ const t=ha.exempt_reason||src==='hallway_excluded'?'not counted':on?(ok(he)&&src!=='evidence'?'holds to '+T12(he):'in use'):src==='pending'?'confirming':'empty';
+ hv=row('thermo','Climate','HVAC occupancy',on,t+(on&&ha.rule==='night'?' · night':''));}
+const rem=occ?CD(E.occ,E.tmo):null;const tot=parseFloat(V(E.tov))||E.timeout||300;
+const live=[...E.msens,...E.psens,E.cam].filter(s=>s&&V(s)==='on').length;
+const lk=oa.last_kind_to_fire;
+const big=occ?(rem?`<span style="display:inline-flex;align-items:center;gap:6px">${RING(rem,tot,14)}<b>${MM(rem)}</b> <span class="dim">to let go</span></span>`
+ :(live?`Sensing now <span class="dim">· ${live} signal${live>1?'s':''}</span>`:`Held <span class="dim">· no live signal</span>`))
+ :`<span class="dim">Empty since ${T12(S(E.occ)&&S(E.occ).last_changed)}</span>`;
+return CSS+`${hd('eye','Occupancy',occ?'In use'+(oa.became_occupied_time?' since '+T12(oa.became_occupied_time):''):'Nobody here',occ?'w':'')}
+<div class="sm gold" style="margin-top:10px">${big}</div><div style="margin-top:8px">${L.join('')}${hv}</div>
+<div class="grow"></div><div style="height:${E.hold?54:0}px"></div><div class="xs dim ell">${lk?'Last signal: '+cap(lk)+' · ':''}lets go ${Math.round(tot/60)} min after the last signal</div>`;
 """
 
 ROOM_MEMORY = r"""
@@ -227,10 +250,10 @@ const rng=(v,a,b,b0,b1,unit,label,set)=>{if(isNaN(v))return `<div><div class="ro
  return `<div><div class="row"><span class="sm" style="font-weight:600">${label}</span><span class="sm dim">${set}</span></div><div class="xs ${okv?'':'orange'}" style="font-weight:600;margin-top:6px">${Math.round(v)}${unit}</div><div style="position:relative;height:6px;border-radius:3px;background:#2b2f33;margin-top:4px"><div style="position:absolute;left:${l}%;width:${r-l}%;top:0;bottom:0;background:#2c4a3a;border-radius:3px"></div><div style="position:absolute;left:calc(${x}% - 2px);top:-4px;width:4px;height:14px;border-radius:2px;background:${okv?'#eceff1':'#f0a35a'}"></div></div></div>`};
 const tr=Math.round(t);const over=!isNaN(t)&&(tr>hi?`${tr-hi}° over the room’s comfort range`:tr<lo?`${lo-tr}° under the room’s comfort range`:'Within the room’s comfort range');
 const zn=E.zone?E.zone+' zone':'';
-return CSS+`${hd('thermo','Comfort',zn?zn:'No zone thermostat')}<div style="display:flex;align-items:flex-end;gap:16px;margin-top:10px"><div class="${isNaN(t)?'mid orange':'big'}">${isNaN(t)?'Temperature not reporting':Math.round(t)+'<sup>°</sup>'}</div><div class="sm dim" style="padding-bottom:6px">${isNaN(h)?'—':Math.round(h)}% humidity</div></div>
-<div style="display:flex;flex-direction:column;gap:16px;margin-top:16px">${rng(t,60,90,lo,hi,'°','Temperature',`room comfort ${lo}–${hi}°`)}${rng(h,20,80,30,hm,'%','Humidity',`comfort below ${hm}%`)}</div>
-${E.fan_t?`<div class="li" style="margin-top:16px"><span>Fans</span><span class="sm dim">run above ${E.fan_t}°</span></div>`:''}
-<div class="grow"></div><div class="sm ${over&&over.startsWith('Within')?'green':'orange'}" style="margin-bottom:56px">${over||''}</div>`;
+return CSS+`${hd('thermo','Comfort',zn?zn:'No zone thermostat')}<div style="display:flex;align-items:flex-end;gap:16px;margin-top:10px"><div class="${isNaN(t)?'sm orange':'big'}" style="${isNaN(t)?'font-weight:600;padding-bottom:6px':''}">${isNaN(t)?'No temperature reading':Math.round(t)+'<sup>°</sup>'}</div><div class="sm dim" style="padding-bottom:6px">${isNaN(h)?'—':Math.round(h)}% humidity</div></div>
+<div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">${rng(t,60,90,lo,hi,'°','Temperature',`${lo}–${hi}°`)}${rng(h,20,80,30,hm,'%','Humidity',`below ${hm}%`)}</div>
+${E.fan_t&&!E.media?`<div class="li" style="margin-top:16px"><span>Fans</span><span class="sm dim">run above ${E.fan_t}°</span></div>`:''}
+<div class="grow"></div><div class="sm ${over&&over.startsWith('Within')?'green':'orange'}" style="margin-bottom:56px">${E.media?'':(over||'')}</div>`;
 """
 
 ROOM_HERE = r"""
@@ -290,15 +313,21 @@ def nice(R, eid, fallback):
 
 def room_page(R, e, owner):
     back = {"action": "navigate", "navigation_path": "/ura-v9/rooms"}
+    # Garage doors, doors and gates (device_class from the registry or state, never the id) are not blinds: they never sit
+    # in the one-tap open/close-all row or the close button; each gets a row whose tap opens its dialog (review A1).
+    doors = [c for c in e["covers"] if R.device_class(c) in DOOR_CLASSES]
+    blinds = [c for c in e["covers"] if c not in doors]
     scenes = {"type": "horizontal-stack", "cards": [], "card_mod": {"style": "#root { gap: 10px; width: fit-content; }"}}
     for i, l in enumerate(e["lights"][:1]):
         scenes["cards"].append(small_btn("", {"action": "toggle", "entity": l}, icon="bulb", w="52px", h="52px", radius="15px"))
     for f in e["fans"][:1]:
         scenes["cards"].append(small_btn("", {"action": "toggle", "entity": f}, icon="fan", w="52px", h="52px", radius="15px"))
-    for c in e["covers"][:1]:
-        scenes["cards"].append(small_btn("", {"action": "perform-action", "perform_action": "cover.close_cover", "target": {"entity_id": e["covers"]}}, icon="blinds", w="52px", h="52px", radius="15px"))
-    hero = tile("hero", ROOM_HERO, E=e, tap=back, css=[{"padding": "0"}], entity=e["occ"],
-                extra={"sc": (scenes, [{"position": "absolute"}, {"left": "24px"}, {"bottom": "24px"}, {"z-index": "2"}])} if scenes["cards"] else None)
+    for c in blinds[:1]:
+        scenes["cards"].append(small_btn("", {"action": "perform-action", "perform_action": "cover.close_cover", "target": {"entity_id": blinds}}, icon="blinds", w="52px", h="52px", radius="15px"))
+    hx = {"bk": (back_btn("Rooms", "/ura-v9/rooms"), [{"position": "absolute"}, {"left": "18px"}, {"top": "18px"}, {"z-index": "3"}])}
+    if scenes["cards"]:
+        hx["sc"] = (scenes, [{"position": "absolute"}, {"left": "24px"}, {"bottom": "24px"}, {"z-index": "2"}])
+    hero = tile("hero", ROOM_HERO, E=e, css=[{"padding": "0"}], entity=e["occ"], extra=hx)
     holds = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True, "cards": [
         small_btn("Hold in use", {"action": "toggle", "entity": e["hold_occ"]}, pressed_js=f"states['{e['hold_occ']}']&&states['{e['hold_occ']}'].state==='on'", h="44px", radius="12px", pad="0 6px", w="100%", wrap=True),
         small_btn("Hold empty", {"action": "toggle", "entity": e["hold_vac"]}, pressed_js=f"states['{e['hold_vac']}']&&states['{e['hold_vac']}'].state==='on'", h="44px", radius="12px", pad="0 6px", w="100%", wrap=True),
@@ -311,8 +340,12 @@ def room_page(R, e, owner):
         rows.append(ctl_row(l, "Light" if len(e["lights"]) == 1 else f"Light {i + 1}", "light"))
     for f in e["fans"][:1]:
         rows.append(ctl_row(f, "Fan", "fan"))
-    if e["covers"]:
-        rows.append(blinds_row(e["covers"]))
+    if blinds:
+        rows.append(blinds_row(blinds))
+    for d in doors[:2]:
+        r_ = ctl_row(d, "Garage door" if R.device_class(d) == "garage" else "Door", "cover")
+        r_["tap_action"] = r_["hold_action"] = {"action": "more-info", "entity": d}
+        rows.append(r_)
     if e["auto"]:
         rows.append(ctl_row(e["auto"], "URA automation", "switch"))
     here = tile("here", ROOM_HERE, E=e, extra={"rows": ({"type": "vertical-stack", "cards": rows[:5], "card_mod": {"style": "#root { gap: 6px; }"}},
@@ -324,8 +357,9 @@ def room_page(R, e, owner):
                     "cards": [small_btn("Thermostat", {"action": "more-info", "entity": e["climate"]}, h="40px", radius="12px", pad="0 16px")],
                     "layout": {"grid-template-columns": "auto", "justify-content": "end", "margin": "0"}} if e["climate"] else None
     comfort = tile("comfort", ROOM_COMFORT, E=e, tap={"action": "more-info", "entity": e["climate"]} if e["climate"] else None, extra={"cm": (comfort_mode, [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"bottom": "18px"}, {"z-index": "2"}])} if comfort_mode else None)
-    v = view(f"room-{e['slug']}", e["name"], ["hero sensors memory comfort", "hero here music comfort"], "320px 1fr 1fr 280px", "1fr 1fr",
-             [hero, sensors, memory, here, music, comfort], owner)
+    areas = ["hero sensors memory comfort", "hero sensors here music"] if e["media"] else ["hero sensors memory comfort", "hero sensors here comfort"]
+    v = view(f"room-{e['slug']}", e["name"], areas, "300px 1fr 1fr 280px", "1fr 1fr",
+             [hero, sensors, memory, here] + ([music] if e["media"] else []) + [comfort], owner)
     v["subview"] = True
     v["back_path"] = "/ura-v9/rooms"
     return v

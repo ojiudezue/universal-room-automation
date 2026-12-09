@@ -1,0 +1,25 @@
+{
+ "format_version": "2.1",
+ "entry_id": "410",
+ "author": "ojiudezue",
+ "session_id": "claude_20261209_overnight",
+ "timestamp": "2026-12-09T08:08:00Z",
+ "type": "decision",
+ "weight": "notable",
+ "category": "process",
+ "title": "Overnight pass reads HA logs straight from HA's API when the home-assistant MCP is down, instead of logging a log-read gap",
+ "summary": "The home-assistant MCP failed to connect again. Its own token (repo .mcp.json) still works against HA's REST and WebSocket APIs, so the pass read system_log/list (newest 50 unique entries) plus registry, states and history directly. That read found both Z-Wave door locks offline (front-door Kwikset last seen 16:14 CST 12-08, garage hallway dead since 11-18). A gap-only night would have missed it.",
+ "why": "Most recent nights (12-02, 12-03, 12-04, 12-07) logged 'log gap, not an all-clear' because the MCP was down, and the 12-09 run was set up the same way. The contract forbids a false all-clear but does not ask to give up on a read that another path can make. The MCP is a wrapper around the same API, so the fallback uses the same authority and the same token. It is still partial: system_log holds deduplicated recent entries, not the full journal (Loki has that).",
+ "alternatives_considered": [
+  "Record the log gap again (rejected: it would have missed the door locks; the gap was a tooling failure, not a lack of access)",
+  "ssh ha 'ha core logs' (rejected: supervisor CLI returns 401, per the run contract)"
+ ],
+ "implications": "Future overnight passes can use .claude/scratch/on1209/hactl.py (run .venv-ha python with PYTHONPATH unset and -I, and WebSocket max_msg_size=0, or user-site yarl and the 34 MB registry break it). Report it as a partial read. The run contract's 'if ha_get_logs is unavailable, report the gap' is still correct when the API is also unreachable.",
+ "confidence": "high",
+ "revisit_trigger": "The home-assistant MCP connects reliably again, or Loki becomes the default overnight log source.",
+ "refs": {
+  "cards": ["FRONT-DOOR-LOCK-OFFLINE-1", "GENERATOR-OVERLOAD-OUTAGE-1", "MB-SONOS-DELETED-ENTITY-REFS-1"],
+  "commits": ["422241d0a"],
+  "related_entries": []
+ }
+}

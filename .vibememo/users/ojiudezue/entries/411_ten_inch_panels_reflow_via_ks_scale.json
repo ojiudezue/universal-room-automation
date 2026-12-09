@@ -1,0 +1,35 @@
+{
+ "format_version": "2.1",
+ "entry_id": "411",
+ "author": "ojiudezue",
+ "session_id": "claude_20261209_ks_native",
+ "timestamp": "2026-12-09T15:50:00Z",
+ "type": "decision",
+ "weight": "significant",
+ "category": "ux",
+ "title": "10.1in wall panels reflow to v9's tablet layout via KS per-device scale, not per-panel cards",
+ "summary": "Operator saw the room grid squeezed on Study B (10.1in) and asked for fewer rooms in view with a longer scroll, 'like responsive design'. Both panel sizes report 1280 logical px; the 10.1in draws at DPR 1.0 so everything is ~0.63x physical size. v9 already has a TABLET layout (701-1200 px, 3 columns, rows grow). Tested on Study B: KS browser.zoom 1.25 flips v9 itself into that layout with no code; KS dashboards.ui_scale 125 makes the native canvas 1024 wide so a screen-width condition picks the native tablet section. Operator chose Study B only for now; native default route = uiscale.",
+ "why": "KS screen conditions test logical width only, so with both panels at 1280 the only setting-free discriminator was a hand-kept list of kiosk ids plus cards hand-scaled 1.25x: brittle (a new panel shows nothing; KS has no `not`) and duplicative. A per-device scale makes width the truth, reuses v9's own responsive rules (no new look, no ledger deviation), and fixes v9 on the same panels for free.",
+ "alternatives_considered": [
+  "Per-kiosk this_kiosk lists with 1.25x-drawn cards (built, kept behind the route flag)",
+  "Squeeze the 15.6in layout onto the 10.1in (operator rejected)",
+  "Separate document per panel (impossible: fleet shares one document from Master)"
+ ],
+ "implications": "Up Hallway and Media Room still squeeze until they get the same two settings; native on them would show the 15.6in section. Any new 10.1in panel needs zoom 1.25 + ui_scale 125 recorded in Homelab CONFIGS. Master's 15.6in selection still needs an on-screen check.",
+ "confidence": "high",
+ "revisit_trigger": "KS adds a DPR/physical-size screen condition, or the operator rolls the settings to all 10.1in panels",
+ "refs": {
+  "entries": [
+   "409"
+  ],
+  "files": [
+   "docs/planning/PLANNING_ks_native_dashboard.md",
+   "scripts/ura_v9/native/tablet.py"
+  ],
+  "commits": [
+   "5f638f52b",
+   "dffd70894",
+   "d50d816d5"
+  ]
+ }
+}

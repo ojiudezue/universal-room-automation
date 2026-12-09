@@ -12,3 +12,4 @@
 - 2026-12-05 18:45 **v5.108.52** — v5.108.52 — Crossing list restore timezone fix (Tier 1) (cards: EGRESS-CROSSING-RESTORE-TZ-1)
 - 2026-12-06 09:49 **v5.108.53** — v5.108.53 — Create room window/temperature/humidity entities only when their input is set (Tier 1) (cards: URA-UNAVAILABLE-ENTITY-HYGIENE-1)
 - 2026-12-06 16:49 **v5.108.54** — v5.108.54 — Weather provider staleness measured from last report, not last condition change (cards: URA-WEATHER-PROVIDERS-ALL-STALE-1)
+- 2026-12-09 12:30 **v5.108.55** — v5.108.55 — Census finds Frigate per-person sensors under full face names (cards: FRIGATE-FACE-FULLNAME-LASTCAMERA-1)

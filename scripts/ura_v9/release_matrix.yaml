@@ -1,0 +1,243 @@
+# URA dashboard release matrix (PLANNING_ks_native_dashboard.md §16).
+# One row per feature (the §4 inventory). Status per target: full | summary | link | none.
+#   summary/link/none carry `why`; every native row that is not `full` carries `blocked_on`:
+#   list_sort | list_filter | chart_card | history_access | per_user_condition | html_card | popup_page_depth | design
+#   (`design` = our own choice, not a KS limit).
+# desktop/tablet/phone are the v9 Lovelace document at its three breakpoints (views.py WALL/TABLET/PHONE).
+# Every feature change edits model.py, then each emitter, then this row, in one commit (test_release_matrix_complete).
+ks_version_seen: "2026.12.6"  # 12.6 notes read via ks_release_watch.py 12-08: Map card + see-through colors, no blocked row matched
+
+targets: [native, desktop, tablet, phone]
+
+features:
+  home.hero:
+    page: home
+    native: {status: summary, blocked_on: html_card, why: "no mood photo behind the clock; the 3-line priority synthesis (garage open N min, storm watch, peak battery) is v9 JS; native shows the house sentence and rooms in use"}
+    desktop: full
+    tablet: full
+    phone: full
+  home.modes:
+    page: home
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  home.quick_actions:
+    page: home
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  home.needs:
+    page: home
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  home.next:
+    page: home
+    native: {status: summary, blocked_on: design, why: "next rate period shown as 'in N h' from hours_until_transition, not a clock time from schedule_today (no list search in expressions)"}
+    desktop: full
+    tablet: full
+    phone: full
+  home.tiles:
+    page: home
+    native: {status: summary, blocked_on: chart_card, why: "energy tile has no TOU bar; people tile has no avatars and no owner-only names"}
+    desktop: full
+    tablet: full
+    phone: full
+  home.cars:
+    page: home
+    native: {status: summary, blocked_on: design, why: "CX-90 only; the unlinked BMW placeholder and car picture are left out"}
+    desktop: full
+    tablet: full
+    phone: full
+  home.weather:
+    page: home
+    native: {status: summary, blocked_on: design, why: "built-in Clock and weather card instead of v9's hourly + two-day tile"}
+    desktop: full
+    tablet: full
+    phone: full
+  home.music:
+    page: home
+    native: {status: none, blocked_on: design, why: "phase 2 (mini media player)"}
+    desktop: {status: summary, why: "a decorative placeholder tile in v9 today"}
+    tablet: {status: summary, why: "a decorative placeholder tile in v9 today"}
+    phone: {status: none, why: "hidden on phones in v9 (phone_hide)"}
+  rooms.zone_header:
+    page: rooms
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  rooms.card:
+    page: rooms
+    native: {status: summary, blocked_on: design, why: "lights as on/off dots instead of n/N; fan, blinds and music chips left out to fit 178 px"}
+    desktop: full
+    tablet: full
+    phone: full
+  rooms.in_use_first:
+    page: rooms
+    native: {status: summary, blocked_on: list_sort, why: "fixed order by zone; in use shown by colour and the zone header's 'In use:' line (T1 option b)"}
+    desktop: full
+    tablet: full
+    phone: full
+  room.detail:
+    page: rooms
+    native: {status: summary, blocked_on: popup_page_depth, why: "room popup: status, signals, comfort, controls; memory (7-day use, usual return), music and comfort bars only on the v9 page (hold a room card)"}
+    desktop: full
+    tablet: full
+    phone: full
+  zones.card:
+    page: zones
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  zones.detail:
+    page: zones
+    native: {status: summary, blocked_on: popup_page_depth, why: "zone popup: mode + its rooms; who is here, energy and provenance icons on the v9 zone page (hold)"}
+    desktop: full
+    tablet: full
+    phone: full
+  climate.zone:
+    page: climate
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  climate.thermostat:
+    page: climate
+    native: full
+    desktop: {status: summary, why: "v9 opens the thermostat's more-info dialog (plan default P1)"}
+    tablet: {status: summary, why: "more-info dialog"}
+    phone: {status: summary, why: "more-info dialog"}
+  climate.behaviour:
+    page: climate
+    native: {status: link, blocked_on: design, why: "behaviour switches stay in v9 (hold a zone card)"}
+    desktop: full
+    tablet: full
+    phone: full
+  climate.saved:
+    page: climate
+    native: {status: link, blocked_on: design, why: "v9 climate page"}
+    desktop: full
+    tablet: full
+    phone: full
+  climate.watch:
+    page: climate
+    native: {status: link, blocked_on: design, why: "anomaly count is on Home 'Needs you'; detail on the v9 climate page"}
+    desktop: full
+    tablet: full
+    phone: full
+  energy.posture:
+    page: energy
+    native: {status: summary, blocked_on: design, why: "situation + storm watch stat; the plain-English strategy sentence (EW() regex) is v9 JS"}
+    desktop: full
+    tablet: full
+    phone: full
+  energy.flow:
+    page: energy
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  energy.kpis:
+    page: energy
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  energy.ev:
+    page: energy
+    native: {status: summary, blocked_on: design, why: "car range/charge/fuel + URA charging state; charge plan, L1 sockets and fill knobs on v9"}
+    desktop: full
+    tablet: full
+    phone: full
+  energy.charts:
+    page: energy
+    native: {status: link, blocked_on: chart_card, why: "TOU-banded solar and battery charts are v9 SVG from recorder statistics"}
+    desktop: full
+    tablet: full
+    phone: full
+  energy.top_draws:
+    page: energy
+    native: {status: link, blocked_on: list_sort, why: "needs a sort over circuits"}
+    desktop: full
+    tablet: full
+    phone: full
+  energy.infra:
+    page: energy
+    native: {status: link, blocked_on: design, why: "battery units, UPS, generator detail on v9"}
+    desktop: full
+    tablet: full
+    phone: full
+  security.summary:
+    page: security
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  security.locks:
+    page: security
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  security.garages:
+    page: security
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  security.patio:
+    page: security
+    native: full
+    desktop: full
+    tablet: full
+    phone: full
+  security.cameras:
+    page: security
+    native: {status: none, blocked_on: design, why: "phase 2 (ks://camera views)"}
+    desktop: full
+    tablet: full
+    phone: full
+  security.timeline:
+    page: security
+    native: {status: link, blocked_on: html_card, why: "event timeline is v9 JS"}
+    desktop: full
+    tablet: full
+    phone: full
+  people.persons:
+    page: people
+    native: {status: none, blocked_on: design, why: "phase 2"}
+    desktop: full
+    tablet: full
+    phone: full
+  health.overview:
+    page: health
+    native: {status: none, blocked_on: per_user_condition, why: "owner-only page"}
+    desktop: full
+    tablet: full
+    phone: full
+  health.devices_offline:
+    page: health
+    native: {status: summary, blocked_on: per_user_condition, why: "count on Home 'Needs you'; the device list is owner-only in v9"}
+    desktop: full
+    tablet: full
+    phone: full
+  actions.page:
+    page: actions
+    native: {status: summary, blocked_on: design, why: "folded into the Home quick-actions row; garage/patio pairs and whole-house off stay in v9"}
+    desktop: full
+    tablet: full
+    phone: full
+
+# native view -> features it carries; every view of the native document must appear here.
+native_views:
+  home: [home.hero, home.modes, home.quick_actions, home.needs, home.next, home.tiles, home.cars, home.weather, health.devices_offline, actions.page]
+  rooms: [rooms.zone_header, rooms.card, rooms.in_use_first, room.detail]
+  zones: [zones.card, zones.detail]
+  climate: [climate.zone, climate.thermostat]
+  energy: [energy.posture, energy.flow, energy.kpis, energy.ev]
+  security: [security.summary, security.locks, security.garages, security.patio]

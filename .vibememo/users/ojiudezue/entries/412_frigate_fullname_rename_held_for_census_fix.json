@@ -1,0 +1,21 @@
+{
+ "format_version": "2.1",
+ "entry_id": "412",
+ "author": "ojiudezue",
+ "session_id": "claude_20261209_ks_native",
+ "timestamp": "2026-12-09T18:00:00Z",
+ "type": "counseling",
+ "weight": "notable",
+ "category": "data_model",
+ "title": "Frigate face rename to full names held until the census last_camera lookup stops keying on first names",
+ "summary": "Homelab plans to rename Frigate faces Ezinne/Jaya/Oji to full names (operator: Protect is the source of truth for names) and asked what would break. Read-only sweep: every URA name path goes through _canonical_person_slug, which already handles 'Oji Udezue', except the per-person last_camera map (camera_census.py:3881-4006), which keys on the raw Frigate face name and looks up by first name. The rename would silently zero face credit in the census for all three residents. No HA YAML, template or dashboard depends on the short names. Homelab holds the rename; Tier-1 fix carded and dispatched.",
+ "why": "The failure is silent (fail-closed to BLE-only, no error), so it would only show up as a census accuracy drop weeks later. A one-function fix that routes the key through the existing mapper is cheaper than coordinating a rename rollback, and it makes the census tolerant of either name form.",
+ "alternatives_considered": [
+  "Rename now and accept BLE-only face credit until the fix ships (rejected: silent degradation)",
+  "Set face_name_aliases (does not help: this map never consults the alias path)"
+ ],
+ "implications": "After the rename the old per-person Frigate sensors stay orphaned in the HA registry; Homelab assigned their cleanup to URA (on the card). Any future face-name source should key through _canonical_person_slug, never a raw-name first-token match.",
+ "confidence": "high",
+ "revisit_trigger": "The fix ships: tell Homelab the rename is clear, then clean the orphans",
+ "refs": {"entries": [], "files": ["custom_components/universal_room_automation/camera_census.py"], "commits": ["730093038"]}
+}

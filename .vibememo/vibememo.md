@@ -115,3 +115,7 @@ With two release windows already missed, Oji cleared a restart that evening, and
 - 2026-12-05: ura-v9 is responsive; phone and wall share one generated config, so fixes land once.
 
 - 2026-12-05: v9 UI work is verified on emulated iPhone and iPad with scroll capture before it is called done.
+
+- 2026-12-06: weather provider freshness now from last report (v5.108.54; steady weather had marked all providers stale and could hide a steady storm); ura-v9 energy charts drawn as SVG without a chart library, ECharts Raw Card evaluated and held back (global 1.56 MB load, cannot map attribute arrays).
+
+- 2026-12-09: when the HA MCP is down, overnight passes read HA logs through HA's own API rather than recording a gap. The first such read caught both Z-Wave door locks offline.

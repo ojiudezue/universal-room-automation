@@ -1,0 +1,32 @@
+{
+  "format_version": "2.1",
+  "entry_id": "402",
+  "author": "ojiudezue",
+  "session_id": "claude_20261207_v9_zones_energy",
+  "timestamp": "2026-12-07T10:50:00Z",
+  "type": "observation",
+  "weight": "significant",
+  "category": "data_model",
+  "title": "L1 charger: socket on is not charging; URA's 1.44 kW-per-socket estimate double-counts and invents load",
+  "summary": "The Garage A L1 plugs are unmetered and sit on the SPAN subpanel; a charging CX-90 adds ~1.4 kW total there. URA marks EV 'charging' and adds 1.44 kW per socket whenever a socket is on, car or not. The dashboard now reads the car's plugged_in + charging signals instead.",
+  "why": "Operator asked to tell 'drawing' from 'free to charge' and found 2.9 kW shown while the house was not supplying it. A recorder probe found 3 clean subpanel steps of about 1.4 kW during the only plugged-in window, and status flipping to charging within 20 s of every socket-on with the car unplugged.",
+  "alternatives_considered": [
+    "Keep the 1.44 kW-per-socket estimate on the dashboard",
+    "Use the subpanel step alone (two unexplained 1.2 kW steps make it inconclusive)"
+  ],
+  "implications": "Any consumer of URA's L1 estimate (drain/fill priority, onset gate, status) sees phantom EV load; fix is a Tier-2 energy plan (EV-L1-CHARGING-STATUS-1), gating on a drawing signal per charger, not per socket.",
+  "confidence": "medium",
+  "revisit_trigger": "BMW charges on L1 (no BMW signals today) or the plugs get a meter.",
+  "refs": {
+    "cards": [
+      "EV-L1-CHARGING-STATUS-1",
+      "URA-V9-DASHBOARD-1"
+    ],
+    "commits": [
+      "989d86fb2"
+    ],
+    "files": [
+      "docs/planning/AUDIT_l1_charger_circuit_and_draw.md"
+    ]
+  }
+}
