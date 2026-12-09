@@ -34,8 +34,13 @@ live in both orders, most recent wins, first seen on a tie, ambiguous fail-close
 name, stale-pin rebuild after the window. Per-site mutation drills: each rank and fix turns a named test red.
 Full suite name-diff vs 1c1f5f4e9: 0 new failing names. One Tier-1 review (SHIP; its two MEDIUMs fixed).
 
-## Live validation
+## Live validation — Validated 2026-12-09 (restart 12:38 CST)
 
-- Prospective: after restart, the census log line "D2 frigate last_camera map built" lists slug keys
-  (`ezinne`, `jaya`, `oji_udezue`) and `sensor.ura_*census*` face-recognized persons still populate when a
-  resident is seen by Frigate.
+| Criterion | Result | Evidence |
+|---|---|---|
+| Installed version | PASS | `update.universal_room_automation_update` installed_version = v5.108.55; `/config/custom_components/.../camera_census.py` carries `LAST_CAMERA_STALE_REBUILD_MIN_INTERVAL_S` |
+| Config check + clean boot | PASS | `/api/config/core/check_config` = valid; HA RUNNING 130 s after restart |
+| No new URA unavailable entities | as-expected | 3 unavailable, all `sensor.ura_hvac_coordinator_85_ac_reset_last_outcome_*` (pre-existing, no reset has run) |
+| Census face path alive | as-expected | `sensor.ura_presence_coordinator_presence_house_state` face_recognized_count = 0; the Frigate per-person sensors `sensor.frigate_{ezinne,jaya,oji}_last_camera_2` read `Unknown` (no resident seen since boot), so 0 is correct |
+| Map keys are slugs | in-suite only | The INFO log line is not visible via the REST API (`/api/error_log` 404, MCP down); proven by `test_shortname_faces_resolve_to_slug` against the live registry shape (faces Ezinne, Jaya, Oji, Ziri, Default, Ojini) |
+| Full names after the Frigate rename | pending | Closes on the `--revisit` discriminator once Homelab renames |
