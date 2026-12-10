@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "415",
+  "author": "ojiudezue",
+  "session_id": "claude_20261210_124318_ship_v5_108_56",
+  "timestamp": "2026-12-10T12:43:18Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.56 shipped: HVAC short-cycle count uses a 5-minute cutoff for heating runs",
+  "summary": "HVAC short-cycle count uses a 5-minute cutoff for heating runs",
+  "why": "The HVAC anomaly sensor read critical every morning since the 12-07 cold front. Recorder history showed the gas furnaces run low stage in near-fixed 9.4-10.2 min bursts to hold the heat setpoint, and the 600 s short-cycle cutoff was chosen from cooling compressor runs (20-22 min medians), so every normal furnace burst counted (zone_2 15-16/day vs a ~2 baseline). Chose a mode-aware cutoff over per-mode baselines: at 300 s heating days give 0-3 counts, the same range the existing baseline learned, so one metric stays honest without blinding it for 14 days (operator: keep baselines). Classified by the starting action so a heat-to-cool switch cannot change the rule mid-run.",
+  "implications": "Shipped HVAC-SHORT-CYCLE-HEAT-MODE-1 at v5.108.56; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.56.md (Live criteria).",
+  "revisit_trigger": "Next local-midnight anomaly_log rows for hvac.short_cycle_rate: heating days 0-3 per zone (not 10-18) and the anomaly sensor no longer critical from short cycles; if a zone still reads >5 on a heating day, look at preset flips cutting runs.",
+  "refs": {
+    "cards": [
+      "HVAC-SHORT-CYCLE-HEAT-MODE-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.56.md"
+    ],
+    "release_notes": "- Heating runs count as short cycles under 300 s (SHORT_CYCLE_THRESHOLD_HEAT_S); cooling keeps 600 s. Run classified by its starting hvac_action.\n- New display attribute short_cycles_today_by_mode on the HVAC anomaly sensor.\n- Read-only probe scripts/probes/hvac_health_indicators_probe.py."
+  }
+}

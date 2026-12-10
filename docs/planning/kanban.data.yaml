@@ -3160,6 +3160,7 @@ cards:
   parsimony: {problem: 'daytime solar forecast possibly consumed by night EC decisions', verdict: BUILD, note: 'read-only trace first; cheap, decisive'}
   links: {related: [HVAC-D5-REFRAME-AND-OCCUPANCY-GATE-1], context: 'D5 fire-frequency audit 2026-09-18; operator: solar_class is a daytime forecast'}
 - id: HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1
+  arc_cut_v5_108_56: "Tier 2 follow-on release in the same batch (plan in second review)"
   disposition_2026_09_29_w3: 'PARKED by W3 G0, operator agreed 2026-09-29. Drift alerts fail the telemetry gate: static-pressure update p95 gap is 64-86 min against a 30 min limit (Q5); superheat has 36 stable buckets, but that is 7 days of autocorrelated samples (Q6). Filter alert DROPPED (the Bryant app already reminds). The 9 history template sensors are not created (no consumer until a drift detector is justified). Reset vs nudge (Q9) is inconclusive at n=6. Operator info: zone 1 static pressure has roughly doubled since April 2026 and its filter reads 40%, so a filter change is advised (not a code item).'
   workstream: HVAC-W3-ENERGY-AWARE
   DOC_2026_09_17: 'Possibilities written up in priority order (P1 health-anomaly -> SC/anomaly->NM;
@@ -25380,6 +25381,7 @@ cards:
     RESTART-SAFETY-DOCTRINE-1 because that card is about state not surviving restarts, whereas this is
     a concurrency defect in the save routine itself; linked instead.'
 - id: HVAC-ANOMALY-BLIND-1
+  arc_cut_v5_108_56: "Tier 2 follow-on release in the same batch (plan in second review)"
   soak_exit_2026_10_01: 'SOAK EXIT -> DONE + RESIDUALS (overnight 10-01, display-only surface; no decision reads the anomaly sensor). Discriminator README_v5.103.25.md:143-151, :191-205. OBSERVED: sensor.ura_hvac_coordinator_hvac_anomaly = partial, metrics_blind {comfort_deviation_hours, egress_pause_frequency: not_wired}, ratio 3/5, short_cycle_rate ok via best_scope zone_1 - PASS; phantom metric_baselines rows still 5 after the 05:04Z rollover save - PASS; the detector now produces (hvac anomaly_log row 2026-09-30T05:00Z short_cycle_rate zone_2 z=6.57; planning had measured 0 in 30 days). RESIDUAL 1: the D6 dashboard patch was never applied - lovelace.ura_v8 has zero ''partial'' and the URA Anomalies filter excludes only nominal/normal/unavailable/unknown/none, so HVAC and Security (both partial) show on the anomalies list as false alarms -> folded into DASHBOARD-V8-FIX-BATCH-1 (same dashboard, same backup-then-patch procedure; procedure in docs/ha-config-snapshots/d6_anomaly_partial_dashboard_patch.py). RESIDUAL 2: the README section 5 follow-ups HVAC-COMFORT-DEVIATION-PRODUCER-1, ANOMALY-UNWIRED-METRIC-DISPOSITION-1, SECURITY-ALERT-TRIGGER-METRIC-SHAPE-1, SAFETY-ANOMALY-STRUCTURALLY-INERT-1, DASH-ANOMALY-COVERAGE-BADGE-1 were never minted -> recorded on DASHBOARD-V8-FIX-BATCH-1 for a grooming pass rather than minting five unswept cards overnight.'
   disposition_2026_09_26_groom_prev1: 'Stale next rewritten (residual B already shipped).'
   disposition_2026_09_26_groom: 'SOAK EXIT: residual B SHIPPED (save_baselines after the per-zone record_observation loop, hvac.py:4782, on develop and live). Residual A remains and needs an operator PICK (RESIDUAL_A_ESCALATED_2026_09_16): what the sensor should SAY while metrics are unfed, and shared-detector vs hvac-only fix. Observed 2026-09-26: zero hvac rows in anomaly_log over the last 3 days — consistent with the detector still being partly blind.'
@@ -37311,7 +37313,8 @@ cards:
 - id: HVAC-SHORT-CYCLE-HEAT-MODE-1
   title: "HVAC short-cycle anomaly reads normal furnace heating runs as short cycles (10-min threshold sits on the furnace's ~9.8-min run)"
   thread: "hvac"
-  status: planned
+  status: shipped_organic
+  shipped_version: v5.108.56
   tier: 1
   created: "2026-12-10 08:30"
   updated: "2026-12-10 08:30"
