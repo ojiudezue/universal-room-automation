@@ -75,6 +75,7 @@ from .hvac_const import (
     FREEZE_TRIGGER_TEMP,
     HVAC_ANOMALY_MIN_SAMPLES,
     HVAC_SHORT_CYCLE_MIN_SAMPLES,
+    SHORT_CYCLE_THRESHOLD_HEAT_S,
     SHORT_CYCLE_THRESHOLD_S,
     HVAC_COORDINATOR_ID,
     HVAC_COORDINATOR_NAME,
@@ -991,7 +992,12 @@ class HVACCoordinator(BaseCoordinator):
         #   be observed as short — its duration is unknowable.
         self._short_cycles_today: dict[str, int] = {}
         self._short_cycles_today_date: str = ""
+        # HVAC-HEALTH-ANOMALY D1: value is (start_ts, start_action); RAM-only.
         self._short_cycle_on_since: dict[str, Any] = {}
+        # D1 display only: today's counts split by starting mode, per zone.
+        # RAM-only (the persisted `__short_cycles_today` side-key keeps its
+        # shape), so after a mid-day restart it holds counts since boot.
+        self._short_cycles_today_by_mode: dict[str, dict[str, int]] = {}
         # Restored from persisted snapshot in _setup_short_cycle_tracker (see
         # async_setup); listener unsubs held on the shared _unsub_listeners
         # (drained by _cancel_listeners in async_teardown).
@@ -7901,9 +7907,11 @@ class HVACCoordinator(BaseCoordinator):
     def _on_zone_climate_state_change(self, event: Any) -> None:
         """Handler for climate.hvac_action transitions.
 
-        idle→active: stamp `_short_cycle_on_since[zone_id] = now()`.
-        active→idle: if on_since is set AND its duration is under
-          SHORT_CYCLE_THRESHOLD_S, increment
+        idle→active: stamp `_short_cycle_on_since[zone_id] = (now(), action)`.
+        active→idle: if on_since is set AND its duration is under the
+          threshold for the STARTING action (heating:
+          SHORT_CYCLE_THRESHOLD_HEAT_S, else SHORT_CYCLE_THRESHOLD_S;
+          a heat→cool switch with no idle keeps the start), increment
           `_short_cycles_today[zone_id]` (clamping the date first if the
           restored counter is from a previous day). Missing on_since ==
           the on-cycle started before this boot: DISCARD.
@@ -7955,23 +7963,29 @@ class HVACCoordinator(BaseCoordinator):
             now_local = dt_util.now()
             if old_action not in active_states and new_action in active_states:
                 # idle → active
-                self._short_cycle_on_since[zone_id] = now_local
+                self._short_cycle_on_since[zone_id] = (now_local, new_action)
                 _LOGGER.debug(
                     "HVAC short-cycle: zone=%s on_since=%s",
                     zone_id, now_local.isoformat(),
                 )
             elif old_action in active_states and new_action not in active_states:
                 # active → idle
-                on_since = self._short_cycle_on_since.pop(zone_id, None)
-                if on_since is None:
+                stamp = self._short_cycle_on_since.pop(zone_id, None)
+                if stamp is None:
                     _LOGGER.debug(
                         "HVAC short-cycle: zone=%s cycle-end with no "
                         "on_since (predates boot?) — DISCARD",
                         zone_id,
                     )
                     return
+                on_since, start_action = stamp
+                threshold_s = (
+                    SHORT_CYCLE_THRESHOLD_HEAT_S
+                    if start_action == "heating"
+                    else SHORT_CYCLE_THRESHOLD_S
+                )
                 duration_s = (now_local - on_since).total_seconds()
-                if duration_s < SHORT_CYCLE_THRESHOLD_S:
+                if duration_s < threshold_s:
                     today = now_local.date().isoformat()
                     # A-C2 / B-MED-1 (review fix-up): the callback used to
                     # schedule `_emit_and_reset_short_cycles` via
@@ -7998,19 +8012,23 @@ class HVACCoordinator(BaseCoordinator):
                     self._short_cycles_today[zone_id] = (
                         self._short_cycles_today.get(zone_id, 0) + 1
                     )
+                    by_mode = self._short_cycles_today_by_mode.setdefault(
+                        zone_id, {},
+                    )
+                    by_mode[start_action] = by_mode.get(start_action, 0) + 1
                     if not self._short_cycles_today_date:
                         self._short_cycles_today_date = today
                     _LOGGER.info(
-                        "HVAC short-cycle: zone=%s duration=%.1fs "
+                        "HVAC short-cycle: zone=%s mode=%s duration=%.1fs "
                         "count_today=%d",
-                        zone_id, duration_s,
+                        zone_id, start_action, duration_s,
                         self._short_cycles_today[zone_id],
                     )
                 else:
                     _LOGGER.debug(
-                        "HVAC short-cycle: zone=%s duration=%.1fs "
-                        "(above threshold, not counted)",
-                        zone_id, duration_s,
+                        "HVAC short-cycle: zone=%s mode=%s duration=%.1fs "
+                        "(above %ds threshold, not counted)",
+                        zone_id, start_action, duration_s, threshold_s,
                     )
         except Exception:
             _LOGGER.debug(
@@ -8051,6 +8069,7 @@ class HVACCoordinator(BaseCoordinator):
             self._short_cycles_today = {
                 zid: 0 for zid in self._zone_manager.zones
             }
+            self._short_cycles_today_by_mode = {}
             return
         # B-MED-2 (review fix-up): multi-day-down restart. Only emit when
         # prev_date is exactly (today - 1 local day). Any larger gap means
@@ -8074,6 +8093,7 @@ class HVACCoordinator(BaseCoordinator):
             self._short_cycles_today = {
                 zid: 0 for zid in self._zone_manager.zones
             }
+            self._short_cycles_today_by_mode = {}
             self._short_cycles_today_date = today
             return
         for zone_id in list(self._zone_manager.zones.keys()):
@@ -8178,6 +8198,7 @@ class HVACCoordinator(BaseCoordinator):
         self._short_cycles_today = {
             zid: 0 for zid in self._zone_manager.zones
         }
+        self._short_cycles_today_by_mode = {}
         self._short_cycles_today_date = today
         # DURABILITY NUDGE (fix-up round, Review A MEDIUM-1): the stamp
         # above is RAM-only. The durable copy lives in the zone-state
@@ -8366,6 +8387,13 @@ class HVACCoordinator(BaseCoordinator):
                     )
             except Exception:
                 _LOGGER.debug("HVAC override_frequency anomaly persist failed", exc_info=True)
+
+    def get_short_cycles_today_by_mode(self) -> dict[str, dict[str, int]]:
+        """Display only (D1): today's short cycles per zone by start mode."""
+        return {
+            zid: dict(counts)
+            for zid, counts in self._short_cycles_today_by_mode.items()
+        }
 
     def get_anomaly_status(self) -> str:
         """Return anomaly status string for sensor."""

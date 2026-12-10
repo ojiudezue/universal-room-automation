@@ -624,3 +624,26 @@ def test_partial_is_not_a_severity_member():
     assert diag.COVERAGE_PARTIAL == "partial"
     assert "partial" not in {s.value for s in diag.AnomalySeverity}
     assert all(getattr(k, "value", k) != "partial" for k in manager_mod._SEVERITY_RANK)
+
+
+
+def test_hvac_anomaly_sensor_shows_short_cycles_by_mode():
+    """HVAC-HEALTH-ANOMALY D1 wire-in: the HVAC anomaly sensor's attributes
+    carry the coordinator's per-mode short-cycle split (real sensor + real
+    HVACCoordinator getter), alongside the detector summary."""
+    det = _blind_only_detector()
+    coord = types.SimpleNamespace(
+        anomaly_detector=det,
+        _short_cycles_today_by_mode={"zone_2": {"heating": 1, "cooling": 2}},
+    )
+    coord.get_short_cycles_today_by_mode = types.MethodType(
+        hvac_mod.HVACCoordinator.get_short_cycles_today_by_mode, coord)
+    hass = types.SimpleNamespace(data={DOMAIN: {
+        "coordinator_manager": types.SimpleNamespace(coordinators={"hvac": coord}),
+    }})
+    attrs = sensor_mod.HVACAnomalySensor.extra_state_attributes.fget(
+        types.SimpleNamespace(hass=hass))
+    assert attrs["short_cycles_today_by_mode"] == {
+        "zone_2": {"heating": 1, "cooling": 2}}
+    for k, v in det.get_status_summary().items():
+        assert attrs[k] == v
