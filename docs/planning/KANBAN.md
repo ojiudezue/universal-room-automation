@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-09T12:40:02-06:00_ - _Data commit: `a14b7f2e6f32`_ - _last_reconciled: 2026-12-09_
+_Generated: 2026-12-09T13:40:10-06:00_ - _Data commit: `aab725b86d21`_ - _last_reconciled: 2026-12-09_
 
 
 ## Columns
@@ -19,7 +19,7 @@ _Generated: 2026-12-09T12:40:02-06:00_ - _Data commit: `a14b7f2e6f32`_ - _last_r
 | ⏳ Waiting on me (Claude) | 2 |
 | 🚀 Shipped (organic open) | 0 |
 | 🅿️ Parked | 161 |
-| ✅ Done | 529 |
+| ✅ Done | 530 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -991,7 +991,8 @@ _created 2026-10-07 03:05 · updated 2026-12-09 02:04 · initial_
 - **Tags:** config-only
 - **Parsimony:** [BUILD] front-entry lock entities unavailable >= 8 days (whole recorder window)
 - **Refs:** HA system_log 2026-10-07: custom_components.universal_room_automation.domain_coordinators WARNING Periodic lock check: 1 device(s) unavailable: lock.doorlock_kwikset_zwave_frontentry
-- **Forensic keys (33):**
+- **Forensic keys (34):**
+  - `evidence_2026_12_09_evening`: Operator saw the v9 Doors card error 12-09 (that was a dashboard bug, fixed separately: V9-LOCK-TILE-TEMPLATE-ERROR-1). Live: node 3 (front) and the garage-hallway lock node are dead; pings at ~01:35Z failed; controller ready, mains node...
   - `resolved_2026_11_07_overnight`: RESOLVED (read 02:02 CST, live HA + recorder). Z-Wave node 3 went dead -> alive at 2026-11-06 13:27:22; lock.doorlock_kwikset_zwave_frontentry has been operated since (unlocked 13:28, locked 13:30, unlocked 16:49, locked 16:49:24) and re...
   - `recheck_2026_11_06_overnight`: Waiting-lane re-check 02:03 CST. All unchanged since the 11-04 19:46 restart: lock.doorlock_kwikset_zwave_frontentry unavailable (node 3 dead), binary_sensor.smoke_sensor_s1_smoke unavailable, BP1_B distance sensor unavailable, switch.ur...
   - `reverified_2026_11_05_overnight`: STILL-REAL 02:01 CST (ha_get_state, after the 11-04 19:46 restart): lock.doorlock_kwikset_zwave_frontentry unavailable, Z-Wave node 3 'dead', kitchen smoke binary_sensor.smoke_sensor_s1_smoke unavailable, BP1_B distance sensor unavailabl...
@@ -4175,8 +4176,18 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (529)
+## ✅ Done (530)
 _closed, evidence in refs_
+
+### `V9-LOCK-TILE-TEMPLATE-ERROR-1` - v9 Quick actions Doors card: every lock tile showed ButtonCardJSTemplateError — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **done**
+_created 2026-12-09 19:30 · updated 2026-12-09 19:45_
+- **Problem / Solution:**
+  - Problem: 2855831e8 (house time zone for clock times) made the lock tile in PICT_JS call HD(), which exists only in js.PRE; PICT_JS is standalone, so every lock tile threw a ReferenceError. Solution: the lock tile formats last_changed its...
+- **Origin:** 2026-12-09 - Operator screenshot of v9 Quick actions Doors card with ButtonCardJSTemplateError; asked whether Z-Wave reachability is broken (it is too: FRONT-DOOR-LOCK-OFFLINE-1).
+- **Next:** Done. ks-native-fidelity carries the old pages.py line; it picks up the fix when develop is merged into it.
+- **Forensic keys (1):**
+  - `tier`: 1
 
 ### `FRIGATE-FACE-FULLNAME-LASTCAMERA-1` - Frigate face rename to full names would silently drop face credit in the census: the per-person last_camera lookup keys on the Frigate face name but searches by first name — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **vision** - status: **done**
