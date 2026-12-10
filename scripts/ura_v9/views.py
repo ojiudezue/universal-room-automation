@@ -285,6 +285,7 @@ def home(R):
         nm=R.ura_entity("sensor.ura_notification_manager_nm_alert_state"),
         gen=R.ura_entity("sensor.ura_energy_coordinator_generator_status"),
         anom=R.ura_entity("sensor.ura_hvac_coordinator_hvac_anomaly"),
+        hh=R.ura_entity("sensor.ura_hvac_coordinator_hvac_health", required=False),
         evs=R.ura_entity("sensor.ura_energy_coordinator_ev_charging_status"),
         cx_range=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_fuel_distance_remaining"),
         cx_soc=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_charge_level"),
@@ -353,12 +354,15 @@ def phoneify(node, top=True):
             lay = node["layout"]
             mq = {"grid-template-columns": _phone_cols(lay.get("grid-template-columns", "1fr")), "height": "auto"}
             tq = {"height": "auto"}
+            tcols = lay.pop("v9_tablet_cols", None)
             import re as _re
             m = _re.match(r"repeat\((\d+),", lay.get("grid-template-columns", "").replace(" ", ""))
             if m:
                 tq["grid-template-columns"] = f"repeat({min(int(m.group(1)), 3)}, minmax(0, 1fr))"
             if lay.get("grid-auto-rows") in ("1fr", "150px"):
                 mq["grid-auto-rows"] = tq["grid-auto-rows"] = "minmax(150px, auto)"
+            if tcols:
+                tq["grid-template-columns"] = tcols
             lay.setdefault("mediaquery", {})[PHONE] = mq
             lay["mediaquery"][TABLET] = tq
         for v in node.values():
