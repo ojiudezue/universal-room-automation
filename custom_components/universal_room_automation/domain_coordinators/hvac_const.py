@@ -1410,67 +1410,50 @@ DECISION_SUMMARY_TEXT: Final = {
 # ============================================================================
 
 HVAC_METRICS: Final = [
-    "zone_call_frequency",
+    # HVAC-HEALTH-ANOMALY D2 (2026-12-10, operator): the ALWAYS-declared set.
+    # `zone_call_frequency` DROPPED: degenerate shape (0..N zones calling,
+    # mean 0.69 std 0.93), suppressed from persistence since v4.6.5, no
+    # consumer. `comfort_deviation_hours` DROPPED: it never had a producer
+    # and a near-always-0 daily value scores CRITICAL on its first bad day
+    # (0.1 std floor); the zone-cannot-hold-temperature check is H7
+    # (hvac_health.py) with a fixed fault signature instead. The orphan
+    # prune in AnomalyDetector.load_baselines drops both metric_baselines
+    # rows at the next boot. `cooling_wh_per_cdh` (D3) is declared at the
+    # detector ctor ONLY when a zone can feed it (HVAC_CDH_METRIC below).
+    # egress_pause_frequency was undeclared earlier (ANOMALY-METRIC-
+    # DISPOSITION-1, 2026-11-06): no producer, too sparse for a z-score.
     "short_cycle_rate",
     "override_frequency",
-    "comfort_deviation_hours",
-    # ANOMALY-METRIC-DISPOSITION-1 (2026-11-06): egress_pause_frequency was
-    # UNDECLARED here. Reserved in v4.7.8 (fix-up C-M1) for a producer that was
-    # never built (egress pauses are rare events, too sparse for a z-score
-    # baseline). A declared-but-unfed metric kept the HVAC anomaly sensor at
-    # `partial` for good. AnomalyDetector.load_baselines drops its persisted
-    # metric_baselines row as an orphan on the next load.
 ]
 
-# v4.6.5.1 P2: Module-level suppression registry — promoted from a local set
-# inside _record_anomaly_observations so the parametric meta-test
-# (test_v465_observability_gap.py::test_every_metric_is_wired_or_suppressed)
-# can introspect it. Every metric in HVAC_METRICS must be EITHER wired (have
-# a record_observation call site in hvac.py) OR listed here with a comment
-# explaining why.
+# HVAC-HEALTH-ANOMALY D3: weather-normalised daily cooling energy per zone
+# (plan name `cooling_kwh_per_cdh`).
+# Declared at the AnomalyDetector ctor only when at least one zone has a
+# supported AC load sensor AND a resolved system outdoor temperature
+# (re-evaluated at every setup), so an install that can never feed it never
+# reads `partial` for it.
 #
-# Reasons each entry is suppressed:
-# - zone_call_frequency: cardinality audit (v4.6.5 pre-deploy) showed
-#   mean=0.378 std=0.678 on a 3-zone install → active_count=2 → z=2.39 →
-#   ADVISORY would fire routinely. Same shape family as the suppressed
-#   census_count (v4.6.3.3). record_observation is still called so the
-#   per-coordinator anomaly sensor keeps counting; only persistence is gated.
-# - comfort_deviation_hours: defined in HVAC_METRICS but no
-#   record_observation call site exists — silent slot. Documented per
-#   v4.6.3.1 doctrine: silent metrics must be explicitly listed rather
-#   than silently absent.
-# - short_cycle_rate: HVAC-ANOMALY-BLIND-1 D2 wired it as an event-driven
-#   per-zone daily observation (see hvac.py `_emit_and_reset_short_cycles`)
-#   and removed it from this frozenset. Kept out of this comment's silent
-#   list to reflect the new reality.
-#
-# egress_pause_frequency (reserved v4.7.8 fix-up C-M1, never wired) was
-# undeclared by ANOMALY-METRIC-DISPOSITION-1 (2026-11-06) — see HVAC_METRICS.
-# HVAC-ANOMALY-BLIND-1 D2: short_cycle_rate is now WIRED (per-zone daily
-# count, event-driven producer) and its per-day cardinality is well-
-# conditioned (measured std 0.78-1.71 across 7-8 days of live data — see
-# PLANNING_hvac_short_cycle_producer.md §Design Decision). It ships
-# PERSISTED — removed from the suppression frozenset — because its shape is
-# nothing like the degenerate zone_call_frequency mean=0.378 that motivated
-# the original v4.6.5 suppression. Worst-case anomaly_log write rate is
-# 3 rows/day (one per zone); typical is zero.
-HVAC_SUPPRESSED_FROM_PERSISTENCE: Final = frozenset({
-    "zone_call_frequency",
-    "comfort_deviation_hours",
-})
+# UNIT (builder deviation, 2026-12-10): the value is Wh per CDH, not kWh.
+# MetricBaseline floors the std at 0.1 (variance floor 0.01). In kWh/CDH the
+# measured std is 0.015-0.016 (§2.5), so the floored z-score would need a day
+# at ~4x the mean to reach ADVISORY: the metric could never fire. In Wh/CDH
+# (mean 35-69, std ~15) the floor is irrelevant and z matches §2.5.
+HVAC_CDH_METRIC: Final = "cooling_wh_per_cdh"
 
-# HVAC-ANOMALY-BLIND-1 residual A (D4): metrics DECLARED on purpose without a
-# producer. Passed to AnomalyDetector(unwired_metric_names=...). With no data
-# they read coverage reason `not_wired` (declared gap) rather than `never_fed`
-# (starved producer = bug); either way they are blind, so the anomaly sensor
-# reads `partial`, not `nominal`. Must be a subset of the SUPPRESSED set and
-# have no record_observation site (meta-test in test_v465_observability_gap.py).
-# egress_pause_frequency was undeclared by ANOMALY-METRIC-DISPOSITION-1
-# (2026-11-06); producer card: HVAC-COMFORT-DEVIATION-PRODUCER-1
-# (comfort_deviation_hours).
-HVAC_UNWIRED_METRICS: Final = frozenset({
-    "comfort_deviation_hours",
-})
+# Every metric in the declared set must be EITHER wired (a record_observation
+# call site in hvac.py) OR listed in this set with a reason
+# (test_v465_observability_gap.py::test_every_metric_is_wired_or_suppressed).
+# HVAC-HEALTH-ANOMALY D2: empty. zone_call_frequency and
+# comfort_deviation_hours, its last two members, are no longer declared
+# (security precedent: SECURITY_SUPPRESSED_FROM_PERSISTENCE is empty too).
+# short_cycle_rate was removed in HVAC-ANOMALY-BLIND-1 D2 (persisted, well
+# shaped: worst case 3 rows/day, one per zone).
+HVAC_SUPPRESSED_FROM_PERSISTENCE: Final = frozenset()
+
+# Metrics DECLARED on purpose without a producer (AnomalyDetector
+# unwired_metric_names). HVAC-HEALTH-ANOMALY D2: empty —
+# comfort_deviation_hours was its last member and is no longer declared.
+HVAC_UNWIRED_METRICS: Final = frozenset()
 
 # Minimum samples before anomaly detection activates (14 days * 24/day)
 HVAC_ANOMALY_MIN_SAMPLES: Final = 336
@@ -1503,6 +1486,49 @@ SHORT_CYCLE_THRESHOLD_S: Final = 600
 # one daily count per zone. Rung: module constant (same governance as
 # SHORT_CYCLE_THRESHOLD_S; retuning should require review).
 SHORT_CYCLE_THRESHOLD_HEAT_S: Final = 300
+
+# ============================================================================
+# HVAC-HEALTH-ANOMALY D3 / D5-D8 — numbers (all rung 1: module constants;
+# changing a limit should require review). Plan
+# PLANNING_hvac_health_indicators_and_anomaly_metrics.md §2 (measurements)
+# and the D8 knob table.
+# ============================================================================
+
+# D3 cooling energy per CDH (§2.5 fit on 96 summer days per zone).
+HVAC_CDH_BASE_F: Final = 65.0          # degree-hour base temperature, °F
+HVAC_CDH_MIN_DAY: Final = 40.0         # record a day only when CDH >= this
+HVAC_DAILY_STATS_MIN_HOURS: Final = 22  # both hourly series need >= this
+HVAC_CDH_SEED_DAYS: Final = 180        # seed window (days) when n == 0
+HVAC_CDH_MIN_SAMPLES: Final = 14       # detector maturation gate (days)
+
+# D5 health checks.
+HVAC_HEALTH_OFFLINE_S: Final = 3600        # H1: above the 12-04 blips (<= 32 min)
+HVAC_HEALTH_SYSTEM_FRESH_S: Final = 300    # §2.6: websocket age (p95 0.15 min)
+HVAC_HEALTH_HEAT_NO_FIRE_S: Final = 600    # H3: 0.0 min observed
+HVAC_HEALTH_BLOWER_MIN_RPM: Final = 100    # H4: running p5 >= 459 rpm
+HVAC_HEALTH_BLOWER_STOP_S: Final = 300     # H4
+HVAC_HEALTH_STATIC_MARGIN: Final = 1.25    # H5: x frozen reference
+HVAC_HEALTH_STATIC_WINDOW_S: Final = 1200  # H5: median window
+HVAC_HEALTH_STATIC_MIN_READINGS: Final = 3  # H5 + D6: distinct readings
+HVAC_HEALTH_STATIC_REF_RUNS: Final = 5     # D6: qualifying runs per stage
+HVAC_HEALTH_STATIC_REF_MIN_RUN_S: Final = 600  # D6: a qualifying run is >= 10 min
+HVAC_HEALTH_FILTER_LOW_PCT: Final = 10     # H6 (operator); 0 = off
+HVAC_HEALTH_COMFORT_MARGIN_F: Final = 4.0  # H7 (§2.4b)
+HVAC_HEALTH_COMFORT_S: Final = 3600        # H7
+HVAC_HEALTH_COMFORT_MAX_PROGRESS_F_PER_H: Final = 0.1  # H7: flat or worse
+HVAC_HEALTH_VOLTAGE_MIN_V: Final = 220.0   # H8: ANSI C84.1 Range B (240 V)
+HVAC_HEALTH_VOLTAGE_MAX_V: Final = 254.0   # H8
+HVAC_HEALTH_VOLTAGE_RANGE_A_MIN_V: Final = 228.0  # H8 attribute only
+HVAC_HEALTH_VOLTAGE_RANGE_A_MAX_V: Final = 252.0  # H8 attribute only
+HVAC_HEALTH_VOLTAGE_S: Final = 600         # H8
+HVAC_HEALTH_RAPID_CYCLES: Final = 4        # H9: base rate 0-3 per DAY
+HVAC_HEALTH_RAPID_WINDOW_S: Final = 3600   # H9
+HVAC_HEALTH_LONG_HEAT_RUN_S: Final = 5400  # H10, display only (R-H2)
+HVAC_HEALTH_CLEAR_S: Final = 1800          # condition false this long -> clear
+HVAC_HEALTH_MAX_NM_PER_DAY: Final = 6      # per local day; rows still written
+HVAC_HEALTH_BOOT_GRACE_S: Final = 900      # no raise this long after setup
+HVAC_HEALTH_RING_MAX: Final = 64           # distinct readings kept per entity
+HVAC_HEALTH_STORE_KEY_SUFFIX: Final = "hvac_health"  # HA Store <DOMAIN>.<suffix>
 
 # ============================================================================
 # Dispatcher signal for HVAC entity updates
