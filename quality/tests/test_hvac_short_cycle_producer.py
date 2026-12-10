@@ -1492,3 +1492,29 @@ def test_by_mode_counts_reset_on_rollover(hvac_ns):
 def test_heat_threshold_constant_value():
     assert _load_hvac_const().SHORT_CYCLE_THRESHOLD_HEAT_S == 300
     assert _load_hvac_const().SHORT_CYCLE_THRESHOLD_S == 600
+
+
+def test_by_mode_counts_reset_on_multi_day_gap(hvac_ns):
+    """D1 review A-L1: the multi-day-gap reset also clears the by-mode split."""
+    stub = _CoordStub(["zone_1"], _make_hvac_stub_with_bound_methods._now)
+    stub._short_cycles_today = {"zone_1": 3}
+    stub._short_cycles_today_by_mode = {"zone_1": {"heating": 2, "cooling": 1}}
+    stub._short_cycles_today_date = "2026-08-20"
+    emit = _bind(hvac_ns, "_emit_and_reset_short_cycles", stub)
+    import asyncio
+    asyncio.run(emit("2026-08-24"))
+    assert stub._short_cycles_today_by_mode == {}
+    assert stub.anomaly_detector.calls == []
+
+
+def test_by_mode_counts_reset_when_detector_none(hvac_ns):
+    """D1 review A-L1: the no-detector reset also clears the by-mode split."""
+    stub = _CoordStub(["zone_1"], _make_hvac_stub_with_bound_methods._now)
+    stub._short_cycles_today = {"zone_1": 4}
+    stub._short_cycles_today_by_mode = {"zone_1": {"heating": 4}}
+    stub._short_cycles_today_date = "2026-08-23"
+    stub.anomaly_detector = None
+    emit = _bind(hvac_ns, "_emit_and_reset_short_cycles", stub)
+    import asyncio
+    asyncio.run(emit("2026-08-24"))
+    assert stub._short_cycles_today_by_mode == {}
