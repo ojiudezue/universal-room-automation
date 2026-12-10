@@ -1,0 +1,47 @@
+{
+  "format_version": "2.1",
+  "entry_id": "414",
+  "author": "ojiudezue",
+  "session_id": "claude_20261209_ks_native",
+  "timestamp": "2026-12-10T05:10:00Z",
+  "type": "decision",
+  "weight": "significant",
+  "category": "process",
+  "title": "v9/native evening: v9 review fixes shipped (person more-info owner-only), D4 trip-wire via Pushover, native plugin 0.5.71 hang -> bisect before any more fidelity work",
+  "summary": "Operator saw ButtonCardJSTemplateError on the v9 Doors card and asked to finish the arc. Root causes split: a v9 regression (2855831e8 made the standalone lock tile call the prelude-only HD()) and two dead Kwikset batteries (front lock hit its low flag ~11 days after the 11-06 swap). Ran the plan's build reviews A/B: A found a CRITICAL privacy leak (person tiles opened more-info with zone/map/history for every account, kiosks included), fixed with owner/non-owner conditional copies and a RED-then-GREEN test. B's 'Cameras subview streams 16 live feeds' was refuted from HA's hui-image source (auto = 10 s stills); the missing knobs were built anyway. D4 trip-wire alerts through notify.MadroneHAPushover. The native 10.1in round 1 closed 4 diffs but plugin 0.5.71 hung Study B's WebView; Homelab disabled the plugin.",
+  "why": "Privacy is a hard line (plan 5.2): template text was gated but the card action was not, so the gate had to move to the card. A reviewer claim about live streams would have driven a needless redesign; checking the frontend source took one curl. Pushover instead of NM: URA exposes no service an HA automation can use to raise an NM alert, and adding one is a URA code change for a single dashboard alarm; the marginal benefit of NM routing over the existing Pushover notifier is small. The plugin hang blocked a panel even on v8, so further fidelity rounds on an unbisected plugin risk repeat outages on a shared device.",
+  "alternatives_considered": [
+    "Templated tap_action for the person tile (rejected: not reliably supported in button-card 7.1.1; conditional copies are proven elsewhere in the generator)",
+    "Add a URA notify service for the trip-wire (deferred: code change for one alarm; revisit if more HA-side alarms need NM routing)",
+    "Re-enable plugin 0.5.68 on Study B tonight (rejected: native is not the start page there, no user value, and a night re-enable adds risk)",
+    "Keep round 2 going while the hang is unexplained (rejected: the preview tool renders on Study B)"
+  ],
+  "implications": "Nothing newer than plugin 0.5.68 reaches any panel until the 0.5.71 hang is bisected in daytime with Homelab's watchdog hold. Generator saves now fail closed (missing hash or failed save) and share one lock across worktrees, so worktree builders need --force deliberately. The trip-wire threshold change takes effect at the next CPU reading (numeric_state does not re-check a pending 'for' on a threshold-entity change).",
+  "confidence": "medium",
+  "revisit_trigger": "Bisect identifies the hang (update this entry's implication); any second HA-side alarm that wants NM routing; D4 CPU gate shows room tiles still over budget at 60 s.",
+  "refs": {
+    "commits": [
+      "a18f564a1",
+      "c1e604bb0",
+      "79ecfec8d",
+      "e1740064b",
+      "dcc2e2049"
+    ],
+    "files": [
+      "scripts/ura_v9/pages.py",
+      "scripts/ura_v9/generate.py",
+      "docs/reviews/code-review/ura_v9_generator_build_reviews_A_B.md",
+      "configs/ha/automations/ura_v9_panel_cpu_tripwire.json"
+    ],
+    "cards": [
+      "V9-LOCK-TILE-TEMPLATE-ERROR-1",
+      "URA-V9-DASHBOARD-1",
+      "V9-GENERATOR-REVIEW-RESIDUALS-1",
+      "KIOSK-NATIVE-DASH-PORT-1",
+      "FRONT-DOOR-LOCK-OFFLINE-1"
+    ],
+    "related_entries": [
+      "413"
+    ]
+  }
+}

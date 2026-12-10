@@ -96,10 +96,10 @@ return CSS+`${hd('check','Saved by climate','AC ease-off | estimate','g')}<div s
 """
 
 CL_WATCH = r"""
-const an=V(E.anom);const n=A(E.anom,'active_anomalies')||0;
+const an=V(E.anom);const n=A(E.anom,'active_anomalies')||0;const bad=!['normal','nominal','ok'].includes(an);
 return CSS+`${hd('pulse','Watch','Manual changes + anomalies','o')}<div class="grow"></div>
 <div class="li" style="margin:0 0 6px"><span>Manual changes today</span><b>${V(E.comp)??0}</b></div>
-<div class="li" style="margin:0 0 6px;${an!=='normal'?'background:rgba(200,116,12,.15)':''}"><span class="${an!=='normal'?'orange':''}">HVAC anomaly · ${cap(an)}</span><b class="${an!=='normal'?'orange':''}">${n}</b></div><div style="height:44px"></div>`;
+<div class="li" style="margin:0 0 6px;${bad?'background:rgba(200,116,12,.15)':''}"><span class="${bad?'orange':''}">HVAC anomaly · ${cap(an)}</span><b class="${bad?'orange':''}">${n}</b></div><div style="height:44px"></div>`;
 """
 
 
@@ -507,8 +507,17 @@ return CSS+`${hd('eye','Today at the doors',`Perimeter + crossings | ${ev.length
 <div class="grow"></div><div class="xs dim">Water: ${V(E.leak)==='on'?'LEAK':'dry'} · Arrivals expected: ${V(E.arr)??0}</div>`;
 """
 
+V9_STILL_REFRESH_S = 60    # plan knob v9_still_refresh_s: Security camera strip still refresh
+V9_LIVE_VIEW_CLOSE_S = 120 # plan knob v9_live_view_close_s: wall accounts leave the Cameras subview after this (0 = never)
+
+# Cameras subview auto-close for wall accounts: a 10 s ticker; a gap over 15 s means the view was left and re-entered.
+CAM_CLOSE_JS = r"""[[[ const C=variables.close;if(!C)return '';const k='__v9CamT',n=Date.now();const t=window[k];
+if(!t||n-t.last>15000)window[k]={start:n,last:n};else t.last=n;
+if(n-window[k].start>C*1000&&location.pathname.endsWith('/cameras')){window[k]=null;history.replaceState(null,'',variables.back);window.dispatchEvent(new CustomEvent('location-changed',{detail:{replace:true}}));}
+return ''; ]]]"""
+
 CAM_STRIP = r"""
-const tiles=E.cams.slice(0,E.n||8).map(([c,n])=>{const p=A(c,'entity_picture');return `<div style="border-radius:10px;overflow:hidden;position:relative;background:#1d2226 ${p?`url('${p}') center/cover`:''};height:${E.h||74}px"><span style="position:absolute;left:0;right:0;bottom:0;height:60%;background:linear-gradient(180deg,transparent,rgba(0,0,0,.78))"></span><span class="sm" style="position:absolute;left:8px;bottom:5px;font-weight:600;text-shadow:0 1px 3px #000">${n}</span></div>`}).join('');
+const tiles=E.cams.slice(0,E.n||8).map(([c,n])=>{const p0=A(c,'entity_picture');const p=p0?`${p0}${p0.includes('?')?'&':'?'}v9=${Math.floor(Date.now()/(E.still*1000))}`:p0;return `<div style="border-radius:10px;overflow:hidden;position:relative;background:#1d2226 ${p?`url('${p}') center/cover`:''};height:${E.h||74}px"><span style="position:absolute;left:0;right:0;bottom:0;height:60%;background:linear-gradient(180deg,transparent,rgba(0,0,0,.78))"></span><span class="sm" style="position:absolute;left:8px;bottom:5px;font-weight:600;text-shadow:0 1px 3px #000">${n}</span></div>`}).join('');
 return CSS+`<div class="row">${hd('eye','Cameras',`${E.cams.length} doors + outside | stills, tap for live`)}<span class="btn" style="flex-shrink:0;white-space:nowrap">All ${E.cams.length} cameras ↓</span></div><div class="mg" style="display:grid;grid-template-columns:repeat(${E.cols||4},1fr);gap:6px;margin-top:10px">${tiles}</div>`;
 """
 
@@ -565,7 +574,8 @@ def security(R):
     remotes = tile("rem", r"""const w=E.r.filter(e=>V(e)==='unlocked').length;return CSS+`${hd('garage','Garage remotes',`Lockout | ${w?'remotes work':'remotes locked out'}`,w?'o':'g')}`;""",
                    E={"r": rlocks}, extra={"s": (rem, at("74px")), "z": (rem_bot, at(None, bottom="18px"))})
     cams = [[R.ext(c), n] for c, n in CAMS]
-    strip = tile("cams", CAM_STRIP, E=dict(cams=cams, n=4, h=86, cols=4), tap={"action": "navigate", "navigation_path": "/ura-v9/cameras"})
+    strip = tile("cams", CAM_STRIP, E=dict(cams=cams, n=4, h=86, cols=4, still=V9_STILL_REFRESH_S), tap={"action": "navigate", "navigation_path": "/ura-v9/cameras"},
+                 timer=V9_STILL_REFRESH_S)
     v = view("security", "Security", ["hero open tl rem", "hero open tl rem", "hero open cams cams"], "330px 1fr 1fr 1fr", "1fr 1fr 1fr",
              [hero, opn, tl, remotes, strip], owner)
     # all cameras subview
@@ -575,8 +585,14 @@ def security(R):
             continue
         cards.append({"type": "picture-entity", "entity": c, "name": n, "show_state": False, "camera_view": "auto",
                       "card_mod": {"style": "ha-card { border-radius: 14px !important; overflow: hidden; }"}})
+    others = [u["id"] for u in R.users if u["id"] != owner and not u.get("system_generated")]
+    closer = {"type": "custom:button-card", "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
+              "variables": {"close": V9_LIVE_VIEW_CLOSE_S, "back": "/ura-v9/security"}, "update_timer": 10,
+              "tap_action": {"action": "none"}, "hold_action": {"action": "none"}, "custom_fields": {"b": CAM_CLOSE_JS},
+              "styles": {"card": [{"height": "0"}, {"padding": "0"}, {"margin": "0"}, {"background": "transparent"}, {"box-shadow": "none"}, {"border": "none"}]},
+              "visibility": [{"condition": "user", "users": others}]}
     allc = {"title": "Cameras", "path": "cameras", "subview": True, "back_path": "/ura-v9/security", "type": "panel", "background": v["background"],
-            "cards": [{"type": "vertical-stack", "card_mod": {"style": "#root { gap: 10px; padding: 16px; }"}, "cards": [back_bar("Security", "/ura-v9/security"),
+            "cards": [{"type": "vertical-stack", "card_mod": {"style": "#root { gap: 10px; padding: 16px; }"}, "cards": [back_bar("Security", "/ura-v9/security"), closer,
                 header("x", "Cameras", "Tap a still for live · interior cameras on the owner account only"),
                 {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "layout": {"grid-template-columns": "repeat(4,1fr)", "grid-gap": "10px", "margin": "0"}, "cards": cards}]}]}
     for c in allc["cards"][0]["cards"]:
@@ -628,18 +644,18 @@ def people(R):
                   extra={"g": (small_btn("Guest left", {"action": "perform-action", "perform_action": "button.press", "target": {"entity_id": U("button.ura_presence_coordinator_guest_left")},
                                                         "confirmation": {"text": "End guest mode now?"}}, h="44px", radius="12px"),
                                [{"position": "absolute"}, {"right": "18px"}, {"top": "28px"}, {"z-index": "2"}])})
+    others = [u["id"] for u in R.users if u["id"] != owner and not u.get("system_generated")]
     cards = []
     for i, (p, k, pl) in enumerate(PERSONS):
         e = dict(p=R.ext(p), loc=U(f"sensor.universal_room_automation_{k}_location"), prev=U(f"sensor.universal_room_automation_{k}_previous_location"),
                  nxt=U(f"sensor.universal_room_automation_{k}_likely_next_room"), left=U(f"binary_sensor.universal_room_automation_{k}_phone_left_behind", required=False),
                  pname=R.ext(f"sensor.{pl}_place_place_name", required=False), pcity=R.ext(f"sensor.{pl}_place_city", required=False),
                  pdist=R.ext(f"sensor.{pl}_place_distance_from_home", required=False))
-        cards.append(tile(f"p{i}", PE_PERSON, E=e, OWNER=owner,
-                          tap={"action": "more-info", "entity": e["p"]}))
-        cards[-1]["tap_action"] = "[[[ return {action: user.id==='" + owner + "' ? 'more-info' : 'none'} ]]]"
-        cards[-1]["tap_action"] = {"action": "more-info", "entity": e["p"]}
-        cards[-1]["visibility"] = None
-        cards[-1].pop("visibility")
+        # Privacy (plan 5.2): the person more-info dialog shows zone, map and history, so only the owner's copy of the
+        # tile opens it; every other account (wall kiosks included) gets the same tile with no tap or hold action.
+        cards.append(tile(f"p{i}", PE_PERSON, E=e, OWNER=owner, tap={"action": "more-info", "entity": e["p"]},
+                          vis=[{"condition": "user", "users": [owner]}]))
+        cards.append(tile(f"p{i}", PE_PERSON, E=e, OWNER=owner, vis=[{"condition": "user", "users": others}]))
     know = tile("know", PE_KNOW, OWNER=owner, E=dict(trk=U("sensor.universal_room_automation_person_tracking_status"), bta=R.ext("sensor.bermuda_global_active_proxy_count"),
                                                      btt=R.ext("sensor.bermuda_global_total_proxy_count"), cam=U("binary_sensor.ura_coordinator_manager_camera_input_dark"),
                                                      conf=U("sensor.universal_room_automation_census_confidence"), inn=U("sensor.universal_room_automation_persons_entered_today"),
@@ -653,7 +669,7 @@ def people(R):
 HE_CALC = r"""
 const R=[];const bad0=s=>s&&!['idle','clear','none','ok'].includes(s);
 const nm=V(E.nm);R.push({k:'nm',c:bad0(nm)?'red':'green',i:'bell',t:'Notifications',d:`${bad0(nm)?`Alert ${nm}${A(E.nm,'active_alert_hazard_type')?' · '+cap(A(E.nm,'active_alert_hazard_type')):''} · `:''}${V(E.nmc)??0} sent today · ${N(V(E.nmd))??'—'}% delivered`,a:bad0(nm)?'Acknowledge':''});
-const cs=A(E.coord,'status_per_coordinator')||{};const adv=Object.entries(cs).filter(([k,v])=>v.status!=='nominal').map(([k,v])=>`${cap(k)} ${v.status}`);
+const cs=A(E.coord,'status_per_coordinator')||{};const adv=Object.entries(cs).filter(([k,v])=>v&&v.status!=='nominal').map(([k,v])=>`${cap(k)} ${v.status}`);
 R.push({k:'coord',c:adv.length?'orange':'green',i:'auto',t:'URA coordinators',d:`${A(E.coord,'coordinators_active')??'—'} of ${A(E.coord,'coordinators_registered')??'—'} running${adv.length?' · '+adv.join(', '):''} · ${A(E.coord,'decisions_today')??0} decisions today`,a:'Open'});
 const ly=A(E.hahm,'layers')||[];const lw=ly.filter(l=>l.status!=='ok');R.push({k:'ha',c:V(E.hahm)==='ok'?'green':'orange',i:'pulse',t:'Home Assistant',d:lw.length?`${lw.map(l=>l.name).join(', ')} warn · ${ly.length-lw.length} layers ok`:(ly.length?'All layers ok':cap(V(E.hahm))),a:'Open'});
 if(E.off){const n=parseInt(V(E.off)||0);const rm=A(E.off,'rooms')||[];R.push({k:'off',c:n?'orange':'green',i:'wifi_off',t:'Devices offline',d:n?`${A(E.off,'device_count')??n} devices: ${rm.slice(0,3).map(r=>r.room).join(', ')}${rm.length>3?` +${rm.length-3} more`:''}`:'none',a:n?'List':''});}
@@ -732,7 +748,7 @@ else if(k==='cover'){const op=s!=='closed';let inner='';if(!op){for(let i=0;i<8;
  svg=`<div style="width:44px;height:58px;border-radius:6px;background:#16181a;margin:0 auto;position:relative;overflow:hidden">${inner}</div>`;col=s==='open'?O:D;lab=s==='closed'?'Shut':lab;}
 else if(k==='lock'){const c=s==='locked'?G:(s==='unlocked'?O:D);const sh=s==='locked'?'M17 26V17a10 10 0 0 1 20 0v9':'M17 26V17a10 10 0 0 1 19-4';
  svg=`<svg width="54" height="54" viewBox="0 0 54 54" style="display:block;margin:0 auto"><path d="${sh}" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><rect x="10" y="25" width="34" height="24" rx="6" fill="#2b2f33" stroke="${c}" stroke-width="2"/><circle cx="27" cy="37" r="3.5" fill="${c}"/></svg>`;
- col=c;const lc=entity&&entity.last_changed?HD(new Date(entity.last_changed)):null;const tm=lc?`${lc.getHours()%12||12}:${String(lc.getMinutes()).padStart(2,'0')}`:'';
+ col=c;const tz=(hass&&hass.config&&hass.config.time_zone)||undefined;const tm=entity&&entity.last_changed?new Date(entity.last_changed).toLocaleTimeString('en-US',{timeZone:tz,hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M$/,''):'';
  lab=s==='unavailable'?'Offline':(s==='unknown'?'No report':(s==='locked'&&tm?`Locked<br>${tm}`:cap(s)));}
 else if(k==='pendant'){const n=Object.keys(states).filter(e=>e.startsWith('light.')&&states[e].state==='on').length;const on=n>0;
  svg=`<svg width="160" height="100" viewBox="0 0 160 100" style="display:block;margin:0 auto">${on?`<defs><linearGradient id="pcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d6" stop-opacity=".55"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></linearGradient></defs><path d="M52 47 L10 100 L150 100 L108 47 Z" fill="url(#pcg)"/>`:''}<line x1="80" y1="0" x2="80" y2="24" stroke="#555b61" stroke-width="1.5"/><path d="M74 24 h12 l22 22 h-56 z" fill="${on?'#c9ccce':'#5b6166'}"/><ellipse cx="80" cy="47" rx="26" ry="4" fill="${on?'#fff6df':'#3a3f44'}"/></svg>`;

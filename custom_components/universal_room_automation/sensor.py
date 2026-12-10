@@ -1,6 +1,6 @@
 """Sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.55
+# Universal Room Automation vv5.108.56
 # Build: 2026-01-04
 # File: sensor.py
 # v3.3.1.3: Fixed PersonLikelyNextRoomSensor/PersonCurrentPathSensor __init__ signature
@@ -13757,7 +13757,16 @@ class HVACAnomalySensor(AggregationEntity, SensorEntity):
             return {}
         if hvac.anomaly_detector is None:
             return {}
-        return hvac.anomaly_detector.get_status_summary()
+        attrs = dict(hvac.anomaly_detector.get_status_summary())
+        # HVAC-HEALTH-ANOMALY D1: display-only split of today's short
+        # cycles by the mode each run started in.
+        try:
+            attrs["short_cycles_today_by_mode"] = (
+                hvac.get_short_cycles_today_by_mode()
+            )
+        except Exception:  # noqa: BLE001 — display attr, never fail the sensor
+            pass
+        return attrs
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
