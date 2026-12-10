@@ -455,3 +455,14 @@ All earlier questions are answered (top table). Remaining:
 - [Pacific Power, power quality standard 1C.2.1 (ANSI C84.1 table reproduction)](https://www.pacificpower.net/content/dam/pcorp/documents/en/pp-rmp/power-quality-standards/1C_2_1_PF.pdf)
 - [CUC, ANSI C84.1 voltage ranges](https://onlineservices.cuc-cayman.com/hc/en-us/article_attachments/4818453024402)
 - [ANSI C84.1-2016 preview](https://webstore.ansi.org/preview-pages/NEMA/preview_ANSI+C84.1-2016.pdf)
+
+## 11. Build deviations (builder, 2026-12-10, branch `feature/hvac-health-indicators`)
+
+1. **D3 unit:** the metric is `cooling_wh_per_cdh` (Wh per CDH), not `cooling_kwh_per_cdh`. `MetricBaseline` floors the std at 0.1; the measured kWh/CDH std is 0.015, so in kWh a day would need ~4x the mean to reach ADVISORY. Live means are ~69 / 52 / 35 Wh/CDH.
+2. **D3 outdoor temperature fallback (orchestrator scope addition):** when the adapter gives no system `outdoor_temperature` (ecobee, generic), the zone uses the house `CONF_OUTSIDE_TEMP_SENSOR` (temperature-class sensor, so it has long-term statistics when it has a state_class), read through `hvac_covers.configured_outdoor_temp_entity` (the cover controller's existing lookup, factored out). Neither → `no_outdoor_temperature`.
+3. **D3 hinge:** not renamed to `_emit_daily_hvac_metrics`; the hinge keeps `_emit_and_reset_short_cycles` and adds one `_schedule_cooling_wh_per_cdh(today)` line (additive; existing tests key on the old name). Load-sensor class comes from the registry device class (state attribute fallback), not statistics metadata.
+4. **H1 grouping:** besides the one-tick rule, a new H1 on an integration entry whose another system's H1 is already raised joins that page. The fixture needs it: on 12-08 two systems crossed the hour 55 min after the first (an on-blip restarted their clocks).
+5. **H6 crossing latch not built:** a raised episode is persisted and clears only after the filter reads above 10 % for 1800 s, which is exactly one alert per downward crossing; a separate latch could never change an outcome (mutation-proved dead).
+6. **INV-GATE:** the gate is `system live`; the plan's "or H1 holds" is implied (H1's condition `online` ≠ on makes the system not live).
+7. **New rung-1 numbers:** `HVAC_HEALTH_STATIC_REF_MIN_RUN_S` 600 (the plan's "run ≥ 10 min"), `HVAC_HEALTH_VOLTAGE_RANGE_A_MIN_V/MAX_V` 228/252, `HVAC_HEALTH_STORE_KEY_SUFFIX`.
+8. **H5 with < 3 readings or idle:** HOLD (no verdict), so a raised H5 does not clear between runs.
