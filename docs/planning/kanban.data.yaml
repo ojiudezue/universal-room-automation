@@ -37328,6 +37328,17 @@ cards:
   batch: HVAC-HEALTH-ANOMALY-1212
   plan: docs/planning/PLANNING_hvac_health_indicators_and_anomaly_metrics.md (a1f847497; D1 Tier 1 building, D2-D5 Tier 2 in plan review 12-10)
   operator_2026_12_10_decisions: 'Plan open questions answered 12-10: (1) enable Carrier lockout + refrigerant/line-voltage sensors -> Enable all 27 (DONE 12-10 via entity_registry/update; damper_position and zone conditioning left disabled); (2) drop zone_call_frequency + comfort_deviation_hours, replace comfort with health check H7 -> Drop + health check; (3) filter alert at 10% -> Yes; (4) reset short-cycle baselines -> Keep them. Q5 (short-cycle NM) defaulted to no.'
+- id: V9-EV-ONSET-AND-HISTORY-1
+  title: "v9 Energy page EV section: overnight charge-start control and 30-day charge history"
+  thread: "dashboard"
+  status: pre_planning
+  tier: 1
+  created: "2026-12-10 07:45"
+  updated: "2026-12-10 07:45"
+  problem_solution: ["Problem: the v9 EV tile has no control for the overnight charge onset (time.ura_energy_coordinator_ev_charge_onset_time, live 01:00) and no history of how much energy went into the cars and when. Solution: mockup https://claude.ai/artifact/X4FFiUkdEfw4fUh79dgNVa - onset stepper (+/-30 min) with tonight's TOU strip, start/finish markers and plain-language note; history tile with 30-day stacked kWh per day (Garage A L2 from SPAN garage A EVSE consumed_energy statistics, L1 estimated from the Emporia garage plugs circuit above its ~4.3 kWh/day baseline, Garage B L2 from Emporia garage_b), totals, and start-hour histogram over TOU bands. Data checked 12-10: 8 L2 sessions ~22 kWh, 7 started at 01:00, 1 midday 11-23; L1 ~51 kWh over 5 days; Garage B 0."]
+  origin: {"date": "2026-12-10", "gist": "Operator: 'the EV section of the energy page on Ura v9 is lacking: The charge onset timer control. I think it set to 1 am. also some history: how much charge was dumped into the EVs and when. Maybe a graph. Mock it up and show it to me.'"}
+  next: "REVIEW: operator looks at the mockup -> build in scripts/ura_v9/pages.py (EN_EV + new history tile reading recorder statistics via the v9 statistics path), D4 CPU check on the wall panel."
+  links: {parent: URA-V9-DASHBOARD-1}
 parked:
 - title: Pre-roll frame buffer
   revisit_if: rising-edge frames look late for fast walkers
