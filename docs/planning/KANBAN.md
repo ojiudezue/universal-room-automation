@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-09T21:46:52-06:00_ - _Data commit: `a18f564a180e`_ - _last_reconciled: 2026-12-09_
+_Generated: 2026-12-09T21:55:01-06:00_ - _Data commit: `c1e604bb0cd3`_ - _last_reconciled: 2026-12-09_
 
 
 ## Columns
@@ -791,11 +791,11 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 
 ### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
-_created 2026-12-05 02:10 · updated 2026-12-09 21:55_
+_created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
 - **Next:** Me: (1) D4 CPU gate on the real build (harness per reference_panel_cpu_gate_harness; Master, Study A, Media; Homelab pauses ks-watchdog first; Master in daytime only); (2) build reviews A + B (plan Reviews) on the v9 generator; (3) READM...
 - **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (24):**
+- **Forensic keys (25):**
   - `tier`: 2
   - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
   - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
@@ -820,6 +820,7 @@ _created 2026-12-05 02:10 · updated 2026-12-09 21:55_
   - `operator_2026_12_07_energy_home_tz`: Operator: 'We have a third car charger the L1 chargers that run off mains. Often used to charge the Mazda when parked with the bmw in garage A... We need to represent it. Check for the energy ground truth doc... The energy synthesis at t...
   - `energy_2026_12_07`: Energy page (facts: docs/planning/AUDIT_v9_energy_page_facts.md): posture sentence removed; top card = chips + Rate now / Spent (today, cycle, bill forecast) / Saved vs grid prices (today, cycle, all time). 'Saved' is NOT cost avoided vs...
   - `status_2026_12_09`: Live on HA (generator scripts/ura_v9, 64 views). Start page ura-v9/home on Master, Study A and Study B (select.*_panel_dashboard_view); Media, Kitchen, Entry and Up Hallway still on v8. 12-09 evening: lock-tile template error fixed (V9-L...
+  - `d4_tripwire_test_2026_12_09`: Forced test (knob 70 -> 10, then back to 70): traces show entry_way 04:00Z, study_a 04:04Z and media_room 04:05Z stopped at the screen-on condition (screens off, correct); kitchen 04:05:14Z (screen on) ran the Pushover action to finish. ...
 
 ### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#5 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
