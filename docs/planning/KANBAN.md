@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-10T08:25:25-06:00_ - _Data commit: `d0a11033f629`_ - _last_reconciled: 2026-12-10_
+_Generated: 2026-12-10T08:31:21-06:00_ - _Data commit: `1e7058bcffda`_ - _last_reconciled: 2026-12-10_
 
 
 ## Columns
@@ -186,9 +186,10 @@ _created 2026-12-10 07:45_
 - **Problem / Solution:**
   - Problem: the v9 EV tile has no control for the overnight charge onset (time.ura_energy_coordinator_ev_charge_onset_time, live 01:00) and no history of how much energy went into the cars and when. Solution: mockup https://claude.ai/artifa...
 - **Origin:** 2026-12-10 - Operator: 'the EV section of the energy page on Ura v9 is lacking: The charge onset timer control. I think it set to 1 am. also some history: how much charge was dumped into the EVs and when. Maybe a graph. Mock it up and sh...
-- **Next:** REVIEW: operator looks at the mockup -> build in scripts/ura_v9/pages.py (EN_EV + new history tile reading recorder statistics via the v9 statistics path), D4 CPU check on the wall panel.
-- **Forensic keys (1):**
+- **Next:** REVIEW: operator approves the full-page lockup (mockup v6, 3 artboards / 4 viewports) -> build in scripts/ura_v9/pages.py: EN_EV gains the Overnight start stepper row (time entity, 30-min steps); EN_RATES gains the EV charging window ban...
+- **Forensic keys (2):**
   - `tier`: 1
+  - `operator_2026_12_10_design`: Operator: "No need to hard couple the charger to the car model in the diagram. The previous labeling was fine. Cars can move btw chargers. Make sure the design is mobile friendly and legends make sense." / "You might have added too much....
 
 ### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#12 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **pre_planning**
