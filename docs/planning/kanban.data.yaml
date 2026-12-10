@@ -3169,7 +3169,8 @@ cards:
     health_observability.md. Operator process: doc-first -> card -> link (this). Live Zone-1 reset A/B is
     CLEARED by operator but deferred (passive-first). Data gap found: no nudge/ramp-named rows for zone_1
     -> first sub-probe = locate nudge logging.'
-  status: shipped_organic
+  status: done
+  validated_2026_12_10: 'v5.108.57 live-validated (README_v5.108.57.md table: 9 PASS). Health sensor ok, coverage ok on 3 systems, anomaly sensor nominal (2+1 metrics), orphan baselines pruned, cooling_wh_per_cdh seeded 138-153/zone, no spurious episodes or errors. Residuals carded: V9-HVAC-HEALTH-ROW-1, D7-PERIMETER-PAIR-DRILL-STALE-1.'
   shipped_version: v5.108.57
   rank: {value: 8, time_criticality: 5, effort: 5}
   thread: hvac
@@ -25609,7 +25610,8 @@ cards:
     and egress_pause_frequency are both event-driven accumulators over rare events, which per RESTART-SAFETY-DOCTRINE-1
     is the hazard class that stays structurally inert; wire them only with an explicit statement of expected
     samples-per-day, or leave them declared-and-suppressed.'
-  status: shipped_organic
+  status: done
+  validated_2026_12_10: 'v5.108.57 live-validated (README_v5.108.57.md table: 9 PASS). Health sensor ok, coverage ok on 3 systems, anomaly sensor nominal (2+1 metrics), orphan baselines pruned, cooling_wh_per_cdh seeded 138-153/zone, no spurious episodes or errors. Residuals carded: V9-HVAC-HEALTH-ROW-1, D7-PERIMETER-PAIR-DRILL-STALE-1.'
   groom_2026_09_29_rank: 'Rank scored during groom (was default-scored): value 5, time_criticality 3, effort 8 - detector partly blind; fix may touch the shared detector (Tier 2-DB).'
   rank: {value: 5, time_criticality: 3, effort: 8}
   groom_2026_09_29_dupkeys: 'HYGIENE: this card carried the key "disposition_2026_09_26_groom" more than once. YAML keeps only the LAST copy, so the earlier text was invisible to the renderer and to every status read. Earlier copies renamed to <key>_prevN (text preserved verbatim). The effective value is unchanged, verified by a before/after parse of status/next/updated for every card.'
@@ -37350,6 +37352,17 @@ cards:
   problem_solution: ["Problem: test_d7_donor_hygiene.py::test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_nm_routing.py] fails on develop and every branch (baseline_rc=0, mutated_rc=0): neutering the donor's `_scheduled.clear()` no longer turns test_exterior_cycle2.py red. TEST-SUITE-PARALLEL-1 (2026-11-10) retired the perimeter victim-side drills (note at :543) but the _PAIR_DRILLS entry (:438) stayed. Seen at the v5.108.56 and v5.108.57 gates. Solution: confirm the donor fix is still needed (residue drill in _DRILLS?) and either re-point the pair drill at a victim that still depends on it or retire the entry with a note."]
   origin: {"date": "2026-12-10", "gist": "ura-validator D7 run on HVAC-HEALTH-ANOMALY-1212 branches; pre-existing, not caused by the branch."}
   next: "Me: verify the donor's residue drill covers it, then retire or re-point the entry."
+- id: V9-HVAC-HEALTH-ROW-1
+  title: "v9: show the new HVAC health sensor (problems + coverage) on the Climate/House health pages and the Needs-you row"
+  thread: "dashboard"
+  status: planned
+  tier: 1
+  created: "2026-12-10 08:40"
+  updated: "2026-12-10 08:40"
+  problem_solution: ["Problem: v5.108.57 added sensor.ura_hvac_coordinator_hvac_health (ok/problem, `problems` one-liners, unrecorded `problem_details`/`coverage`) but no v9 surface reads it, so a raised health problem is visible only via the NM. Solution: add it to the v9 Needs-you row when state=problem and a small HVAC health block on the Climate/House health page (problems list, per-system coverage, re-baseline button)."]
+  origin: {"date": "2026-12-10", "gist": "Planner/plan review loose end on HVAC-HEALTH-ANOMALY-1212."}
+  next: "Me: build in scripts/ura_v9 with the EV section work (V9-EV-ONSET-AND-HISTORY-1) once the operator approves that mockup."
+  links: {parent: URA-V9-DASHBOARD-1, related: HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1}
 parked:
 - title: Pre-roll frame buffer
   revisit_if: rising-edge frames look late for fast walkers
