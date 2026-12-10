@@ -329,7 +329,6 @@ class HVACHealthMonitor:
         self.climate_rings: dict[str, Ring] = {}   # zone_id -> Ring[ClimateSample]
         self.short_runs: dict[str, deque] = {}     # zone_id -> deque[(end_ts, mode)]
         self.episodes: dict[str, Episode] = {}     # "serial|check[|zone]"
-        self.filter_latch: dict[str, bool] = {}
         self.references: dict[str, dict[str, float]] = {}
         self.capture: dict[str, dict[str, dict[str, Any]]] = {}
         self.nm_day: str = ""
@@ -545,11 +544,6 @@ class HVACHealthMonitor:
         sys_ = self.systems.get(serial)
         if sys_ is None:
             return
-        if suffix == "filter_remaining":
-            n = _num(value)
-            if n is not None and n > HVAC_HEALTH_FILTER_LOW_PCT and self.filter_latch.get(serial):
-                self.filter_latch[serial] = False
-                self._dirty = True
         if suffix in ("idu_status", "odu_status"):
             self._track_stage(sys_, changed)
 
@@ -743,6 +737,10 @@ class HVACHealthMonitor:
         return _FALSE
 
     def _h6(self, sys_: System, now: float) -> Verdict:
+        """One alert per downward crossing: the raised episode is persisted
+        and clears only after the value reads above the limit for
+        ``HVAC_HEALTH_CLEAR_S`` (a filter change), so a separate crossing
+        latch would add nothing."""
         if HVAC_HEALTH_FILTER_LOW_PCT <= 0:
             return _FALSE
         r = self._reading(sys_, "filter_remaining")
@@ -872,7 +870,10 @@ class HVACHealthMonitor:
                 live = self.system_live(sys_, now)
                 h1 = self._h1(sys_, now)
                 self._step(f"{sys_.serial}|H1", "H1", h1, now, sys_, None, raised)
-                gate_open = live is True and h1.kind == "false"
+                # INV-GATE: H2-H10 run only while the system is live
+                # (`online` on AND a fresh websocket stamp), which is never
+                # the case while H1's condition (`online` != on) holds.
+                gate_open = live is True
                 per_system = (
                     ("H2", self._h2), ("H3", self._h3), ("H4", self._h4),
                     ("H5", self._h5), ("H6", self._h6), ("H8", self._h8),
@@ -937,8 +938,6 @@ class HVACHealthMonitor:
             return
         if self._in_boot_grace(now):
             return
-        if cid == "H6" and self.filter_latch.get(sys_.serial):
-            return
         ep.raised = True
         ep.raised_at = now
         ep.clear_anchor = None
@@ -946,8 +945,6 @@ class HVACHealthMonitor:
         ep.observed = v.observed
         ep.text = self._sentence(cid, sys_, zone_id, v, now)
         self.last_raised = now
-        if cid == "H6":
-            self.filter_latch[sys_.serial] = True
         self._dirty = True
         raised.append({"key": key, "check": cid, "system": sys_, "zone_id": zone_id,
                        "verdict": v, "now": now, "text": ep.text})
@@ -1187,7 +1184,6 @@ class HVACHealthMonitor:
         return {
             "version": STORE_VERSION,
             "episodes": {k: ep.to_dict() for k, ep in self.episodes.items() if ep.raised},
-            "filter_latch": {k: v for k, v in self.filter_latch.items() if v},
             "nm_day": self.nm_day,
             "nm_count": self.nm_count,
             "references": self.references,
@@ -1213,10 +1209,6 @@ class HVACHealthMonitor:
                 raised=True, raised_at=_num(d.get("raised_at")),
                 observed=_num(d.get("observed")) or 0.0, text=str(d.get("text") or ""),
             )
-        self.filter_latch = {
-            str(k): True for k, v in (blob.get("filter_latch") or {}).items()
-            if v and keep(str(k))
-        }
         self.nm_day = str(blob.get("nm_day") or "")
         try:
             self.nm_count = int(blob.get("nm_count") or 0)
@@ -1266,7 +1258,6 @@ class HVACHealthMonitor:
         except Exception as e:  # noqa: BLE001
             _LOGGER.warning("HVAC health: stored state unusable (%s); starting empty", e)
             self.episodes = {}
-            self.filter_latch = {}
             self.references = {}
             self.capture = {}
 

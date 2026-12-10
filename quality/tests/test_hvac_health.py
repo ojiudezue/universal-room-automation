@@ -678,9 +678,10 @@ def test_restart_does_not_repage_standing_condition(mods):
     r.feed("filter_remaining", "8", T0)
     r.at(T0 + 1)
     assert len(r.notes) == 1 and len(r.rows) == 1
-    # Rebuild: a new monitor restores the Store, the condition still holds.
+    # Rebuild: a new monitor's REAL async_setup restores the Store, the
+    # condition still holds.
     r2 = Rig(mods, store=_Store(store.data))
-    asyncio.run(r2.mon.async_load())
+    asyncio.run(r2.mon.async_setup({r2.zone: r2.climate}))
     r2.feed("filter_remaining", "8", T0 + 100)
     r2.at(T0 + 2000)
     assert r2.raised() == ["H6"]
@@ -696,14 +697,14 @@ def test_cap_survives_restart(mods):
     assert len(r.mon.plan_notifications(raised, T0)) == 6
     asyncio.run(r.mon.async_save())
     r2 = Rig(mods, store=_Store(store.data))
-    asyncio.run(r2.mon.async_load())
+    asyncio.run(r2.mon.async_setup({r2.zone: r2.climate}))
     assert r2.mon.plan_notifications(raised[:1], T0 + 10) == []
 
 
 def test_corrupt_store_starts_empty_with_warning(mods, caplog):
     r = Rig(mods, store=_Store(raise_on_load=True))
     with caplog.at_level("WARNING"):
-        asyncio.run(r.mon.async_load())
+        asyncio.run(r.mon.async_setup({r.zone: r.climate}))
     assert r.mon.episodes == {} and r.mon.references == {}
     assert any("starting empty" in rec.message for rec in caplog.records)
 
@@ -717,9 +718,8 @@ def test_store_prunes_unresolved_serials(mods):
             "capture": {"GONE": {"cool_1": {"runs": 2, "readings": [0.01]}}},
             "nm_day": "1", "nm_count": 2}
     r = Rig(mods, store=_Store(blob))
-    asyncio.run(r.mon.async_load())
+    asyncio.run(r.mon.async_setup({r.zone: r.climate}))
     assert list(r.mon.episodes) == [f"{SER}|H6"]
-    assert r.mon.filter_latch == {SER: True}
     assert r.mon.references == {SER: {"heat_low": 0.02}}
     assert r.mon.capture == {}
     assert r.mon.nm_count == 2

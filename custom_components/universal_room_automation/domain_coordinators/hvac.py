@@ -8085,6 +8085,12 @@ class HVACCoordinator(BaseCoordinator):
         for zid, zone in list((getattr(zm, "zones", None) or {}).items()):
             load = getattr(zone, "ac_load_sensor", "") or ""
             temp = mon.outdoor_temperature_entity(zid) if mon is not None else None
+            if not temp:
+                # Portability: a thermostat with no outdoor sensor (ecobee,
+                # generic) falls back to the house outdoor-temperature
+                # sensor URA already uses (CONF_OUTSIDE_TEMP_SENSOR,
+                # hvac_covers.configured_outdoor_temp_entity).
+                temp = self._house_outdoor_temp_entity()
             if not load:
                 reasons[zid] = "no_load_sensor"
                 continue
@@ -8100,6 +8106,13 @@ class HVACCoordinator(BaseCoordinator):
         if mon is not None:
             mon.cdh_coverage = reasons
         return out
+
+    def _house_outdoor_temp_entity(self) -> str:
+        cc = getattr(self, "_cover_controller", None)
+        try:
+            return (cc.configured_outdoor_temp_entity() if cc is not None else "") or ""
+        except Exception:  # noqa: BLE001
+            return ""
 
     def _schedule_cooling_wh_per_cdh(self, today: str) -> None:
         """D3 hinge (R-M1): start the statistics task for the day being
@@ -8226,8 +8239,6 @@ class HVACCoordinator(BaseCoordinator):
                     )
                 first = (last + timedelta(days=1)) if last is not None else yesterday
                 first = max(first, yesterday - timedelta(days=HVAC_CDH_SEED_DAYS - 1))
-                if first > yesterday:
-                    continue
                 vals = await self._cdh_daily_values(load, temp, cls, first, yesterday)
                 for day_s, v in sorted(vals.items()):
                     # Each completed day replaces the previous day's verdict.

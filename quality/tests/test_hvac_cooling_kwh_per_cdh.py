@@ -460,3 +460,30 @@ def test_record_path_writes_row_for_outlier(mods):
     assert [r.type for r in rows] == ["hvac.cooling_wh_per_cdh"]
     assert rows[0].observed_value == pytest.approx(400.0)
     assert rows[0].payload["zone_id"] == "zone_1"
+
+
+def test_non_carrier_zone_uses_house_outdoor_temperature(mods):
+    """Orchestrator scope addition (portability): a zone whose adapter gives
+    no outdoor temperature (ecobee / generic) falls back to the house
+    CONF_OUTSIDE_TEMP_SENSOR (the REAL hvac_covers lookup), declares the
+    metric and feeds it."""
+    d = date(2026, 7, 17)
+    series = _synthetic([d])
+    series["sensor.house_out"] = series.pop("sensor.outdoor")
+    coord, hass, det, _st = _rig(
+        mods, series=series,
+        kinds={"sensor.ac_load": "mean", "sensor.house_out": "mean"})
+    coord._health_monitor = _Mon({})  # adapter resolved no outdoor temperature
+    integ = types.SimpleNamespace(
+        data={"entry_type": "integration", "outside_temp_sensor": "sensor.house_out"},
+        options={})
+    hass.config_entries.async_entries = lambda *_a: [integ]
+    assert coord._cdh_inputs() == {
+        "zone_1": ("sensor.ac_load", "sensor.house_out", "power")}
+    coord._cdh_last_day = {"zone_1": "2026-07-16"}
+    asyncio.run(coord._async_cooling_wh_per_cdh("2026-07-18"))
+    assert det._peek_baseline(METRIC, "zone_1").mean == pytest.approx(100.0)
+    # Neither source → no_outdoor_temperature.
+    hass.config_entries.async_entries = lambda *_a: []
+    assert coord._cdh_inputs() == {}
+    assert coord._health_monitor.cdh_coverage == {"zone_1": "no_outdoor_temperature"}
