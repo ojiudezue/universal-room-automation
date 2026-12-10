@@ -3193,6 +3193,7 @@ cards:
   operator_2026_12_10_reframe: 'Operator 2026-12-10: "Maybe reframe 2 as just health indicators and disconnect it from ''wearing out'' from resets. That data will tell us when something is wrong, regardless of update speed." / "Ok tackle all 3"'
   batch: HVAC-HEALTH-ANOMALY-1212
   plan: docs/planning/PLANNING_hvac_health_indicators_and_anomaly_metrics.md (a1f847497; D1 Tier 1 building, D2-D5 Tier 2 in plan review 12-10)
+  operator_2026_12_10_decisions: 'Plan open questions answered 12-10: (1) enable Carrier lockout + refrigerant/line-voltage sensors -> Enable all 27 (DONE 12-10 via entity_registry/update; damper_position and zone conditioning left disabled); (2) drop zone_call_frequency + comfort_deviation_hours, replace comfort with health check H7 -> Drop + health check; (3) filter alert at 10% -> Yes; (4) reset short-cycle baselines -> Keep them. Q5 (short-cycle NM) defaulted to no.'
   parsimony: {problem: 'rich HVAC health+duty telemetry unconsumed; open-loop energy claims', verdict: BUILD, note: 'high value, low risk, additive; measure-first before wiring'}
   links: {related: [HVAC-D5-REGROUND-ON-ODU-VAR-1, HVAC-D5-REFRAME-AND-OCCUPANCY-GATE-1, HVAC-HOT-ENTRY-LATENCY-1], context: 'Bryant duty-cycle audit 2026-09-17 + live ODU/IDU telemetry'}
   SUB_IDEAS_2026_09_17: 'Checklist inside this one workstream (do NOT mint separate cards): (a) compressor/
@@ -25905,6 +25906,7 @@ cards:
   operator_2026_12_10_scope: 'Operator 2026-12-10: "1 is fine except add to that to actually wire up all the right metrics." / "Ok tackle all 3"'
   batch: HVAC-HEALTH-ANOMALY-1212
   plan: docs/planning/PLANNING_hvac_health_indicators_and_anomaly_metrics.md (a1f847497; D1 Tier 1 building, D2-D5 Tier 2 in plan review 12-10)
+  operator_2026_12_10_decisions: 'Plan open questions answered 12-10: (1) enable Carrier lockout + refrigerant/line-voltage sensors -> Enable all 27 (DONE 12-10 via entity_registry/update; damper_position and zone conditioning left disabled); (2) drop zone_call_frequency + comfort_deviation_hours, replace comfort with health check H7 -> Drop + health check; (3) filter alert at 10% -> Yes; (4) reset short-cycle baselines -> Keep them. Q5 (short-cycle NM) defaulted to no.'
   RESIDUAL_A_ESCALATED_2026_09_16: 'Residual A stays UNBUILT and is now an explicit operator
     decision rather than an open question, because tonight''s measurement supplied the last missing
     fact and the remaining choices are both operator-facing. GATE_2026_09_15 already established
@@ -37320,6 +37322,7 @@ cards:
   links: {parent: HVAC-ANOMALY-BLIND-1, related: HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1}
   batch: HVAC-HEALTH-ANOMALY-1212
   plan: docs/planning/PLANNING_hvac_health_indicators_and_anomaly_metrics.md (a1f847497; D1 Tier 1 building, D2-D5 Tier 2 in plan review 12-10)
+  operator_2026_12_10_decisions: 'Plan open questions answered 12-10: (1) enable Carrier lockout + refrigerant/line-voltage sensors -> Enable all 27 (DONE 12-10 via entity_registry/update; damper_position and zone conditioning left disabled); (2) drop zone_call_frequency + comfort_deviation_hours, replace comfort with health check H7 -> Drop + health check; (3) filter alert at 10% -> Yes; (4) reset short-cycle baselines -> Keep them. Q5 (short-cycle NM) defaulted to no.'
 parked:
 - title: Pre-roll frame buffer
   revisit_if: rising-edge frames look late for fast walkers
