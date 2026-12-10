@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-10T05:42:31-06:00_ - _Data commit: `7b246c7b0d7b`_ - _last_reconciled: 2026-12-10_
+_Generated: 2026-12-10T06:07:43-06:00_ - _Data commit: `c0ebb58264d0`_ - _last_reconciled: 2026-12-10_
 
 
 ## Columns
@@ -408,12 +408,13 @@ _created 2026-09-17 · updated 2026-09-26 02:40_
 - **Next:** REVIVED 2026-12-10 by operator, REFRAMED: HVAC health indicators (something is wrong NOW: low airflow, high static pressure, abnormal superheat/pressures, line voltage, filter, furnace stage behaviour), decoupled from wear-out trending a...
 - **Tags:** hvac, safety-coordinator, anomaly, telemetry, carrier, measure-first, closed-loop, workstream
 - **Parsimony:** [BUILD] rich HVAC health+duty telemetry unconsumed; open-loop energy claims
-- **Forensic keys (6):**
+- **Forensic keys (7):**
   - `disposition_2026_09_29_w3`: PARKED by W3 G0, operator agreed 2026-09-29. Drift alerts fail the telemetry gate: static-pressure update p95 gap is 64-86 min against a 30 min limit (Q5); superheat has 36 stable buckets, but that is 7 days of autocorrelated samples (Q6...
   - `workstream`: HVAC-W3-ENERGY-AWARE
   - `DOC_2026_09_17`: Possibilities written up in priority order (P1 health-anomaly -> SC/anomaly->NM; P2 reset-vs-nudge -> maybe kill resets; P3 closed-loop energy attribution+tuning; P4 re-ground D5 on stage) + measurements catalog + theory-of-not-great-sta...
   - `operator_priority_2026_09_25`: Operator 2026-09-25: "these all seem high value". value raised to 8.
   - `operator_2026_12_10_reframe`: Operator 2026-12-10: "Maybe reframe 2 as just health indicators and disconnect it from 'wearing out' from resets. That data will tell us when something is wrong, regardless of update speed." / "Ok tackle all 3"
+  - `plan`: docs/planning/PLANNING_hvac_health_indicators_and_anomaly_metrics.md (a1f847497; D1 Tier 1 building, D2-D5 Tier 2 in plan review 12-10)
   - `SUB_IDEAS_2026_09_17`: Checklist inside this one workstream (do NOT mint separate cards): (a) compressor/ refrigerant health anomaly (superheat/discharge/suction) -> SC+anomaly->NM; (b) airflow/dirty-filter (static_pressure + filter_remaining cross-corroborate...
 
 ### `SAFETY-NO-INITIAL-SENSOR-PASS-1` - After a restart or URA reload, Safety does not know about a smoke/CO/leak detector that is still on — _#12 · WSJF 3.0 · v8 tc5 u2 /e5_
@@ -514,7 +515,7 @@ _created 2026-08-20 14:15 · updated 2026-10-01 05:15 · refined ×3_
 - **Next:** REOPENED 2026-12-10 by operator: wire every metric the HVAC anomaly detector should have (comfort_deviation_hours is still not_wired; review the whole metric set, incl. heat vs cool baselines). Batch HVAC-HEALTH-ANOMALY-1212.
 - **Tags:** no-fabrication-verify, measure-before-build
 - **Refs:** docs/BACKLOG.md — CRITICAL "D3 anomaly detection persistence + dispatch"; sensor.ura_hvac_coordinator_hvac_anomaly (live attrs 2026-08-20); HVAC-PRESET-FLAP-1 DETECTOR_WAS_BLIND
-- **Forensic keys (38):**
+- **Forensic keys (39):**
   - `soak_exit_2026_10_01`: SOAK EXIT -> DONE + RESIDUALS (overnight 10-01, display-only surface; no decision reads the anomaly sensor). Discriminator README_v5.103.25.md:143-151, :191-205. OBSERVED: sensor.ura_hvac_coordinator_hvac_anomaly = partial, metrics_blind...
   - `disposition_2026_09_26_groom_prev1`: Stale next rewritten (residual B already shipped).
   - `disposition_2026_09_26_groom`: SOAK EXIT: residual B SHIPPED (save_baselines after the per-zone record_observation loop, hvac.py:4782, on develop and live). Residual A remains and needs an operator PICK (RESIDUAL_A_ESCALATED_2026_09_16): what the sensor should SAY whi...
@@ -549,6 +550,7 @@ _created 2026-08-20 14:15 · updated 2026-10-01 05:15 · refined ×3_
   - `CYCLE_DURATION_PROBE_2026_08_23_DECIDES_THE_REDESIGN`: Measured the on-cycle duration distribution from recorder hvac_action, because ONE number decides event-driven vs poll and nobody had it. RESULT (7d, complete cycles): zone_1 187 cycles median 20.2m, sub-5min 5 (2.7%); zone_2 124 cycles ...
   - `DURATION_ZSCORE_IS_ALSO_BLIND_2026_08_24`: Operator gave the GO on the cheap redesign (per-zone on-cycle duration on the existing 5-min tick). Before dispatching I measured whether a duration z-score would actually FIRE. IT WOULD NOT. The spec I asked them to approve is falsified...
   - `operator_2026_12_10_scope`: Operator 2026-12-10: "1 is fine except add to that to actually wire up all the right metrics." / "Ok tackle all 3"
+  - `plan`: docs/planning/PLANNING_hvac_health_indicators_and_anomaly_metrics.md (a1f847497; D1 Tier 1 building, D2-D5 Tier 2 in plan review 12-10)
   - `RESIDUAL_A_ESCALATED_2026_09_16`: Residual A stays UNBUILT and is now an explicit operator decision rather than an open question, because tonight's measurement supplied the last missing fact and the remaining choices are both operator-facing. GATE_2026_09_15 already esta...
   - `GATE_2026_09_15`: Four-step gate run in full; verdict DO-NOT-BUILD-YET on residual A, reasoning recorded so the next session does not re-derive it. STEP 1 VALIDITY: see VERIFIED_2026_09_15 — A is real and proven live, B is new. STEP 2 PRIOR-ART: no existi...
   - `BUILT_TO_REVIEW_2026_09_16`: Residual B is BUILT and sitting in review on branch feature/hvac-daily-baseline-persist (merged to develop for integration; NOT deployed — a deploy restarts HA and the house is occupied and asleep, which is the contract's hostile-timing ...
@@ -720,8 +722,9 @@ _created 2026-12-10 08:30_
 - **Origin:** 2026-12-10 - Operator: 'HVAC anomaly says critical'; 'look at the extended data in the carrier integration. It possible indoor temps are right at the edge of 70 and riding the edge of our temp range maintenance?'
 - **Why:** Display-only metric (no decision reads it), but a daily false critical trains the operator to ignore the HVAC anomaly sensor all winter.
 - **Next:** Me: read HVAC_ARCHITECTURE_STATE_OF_PLAY.md in full, then Tier 1 build: per-mode threshold constant (_on_zone_climate_state_change hvac.py:7954-7974 already knows the action), test both modes, deploy, record in the state-of-play doc.
-- **Forensic keys (1):**
+- **Forensic keys (2):**
   - `tier`: 1
+  - `plan`: docs/planning/PLANNING_hvac_health_indicators_and_anomaly_metrics.md (a1f847497; D1 Tier 1 building, D2-D5 Tier 2 in plan review 12-10)
 
 ### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#31 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
