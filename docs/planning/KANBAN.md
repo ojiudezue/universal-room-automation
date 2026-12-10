@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-09T22:06:52-06:00_ - _Data commit: `e1740064bba2`_ - _last_reconciled: 2026-12-09_
+_Generated: 2026-12-09T22:12:48-06:00_ - _Data commit: `c5098e2e8907`_ - _last_reconciled: 2026-12-09_
 
 
 ## Columns
@@ -728,11 +728,11 @@ _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
-_created 2026-12-07 14:10 · updated 2026-12-09 22:50_
+_created 2026-12-07 14:10 · updated 2026-12-09 23:05_
 - **⏰ Due:** 2026-12-15 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
 - **Origin:** 2026-12-07 - Operator: 'read latest update to kiosk satellite and see if v9 can be ported to kiosk satellite as a native dashboard. And if not the ura v8 Lovelace version' (https://kiosksatellite.com/docs/native-dashboards/)
-- **Next:** Round 2 on Study B once Homelab recovers it (stuck on HA Loading after a builder loadUrl straight to 192.168.12.13; handed to Homelab 12-09 ~22:45, no KS restart by me): Home Next-up chips boxed and left-aligned, Weather hourly strip + T...
-- **Forensic keys (16):**
+- **Next:** FIRST: bisect the 0.5.71 hang on Study B (daytime; ask Homelab to hold ks-watchdog; 0.5.68 vs 0.5.71 card templates and the document's auto rows, one change at a time), fix, add a guard. THEN round 2: Home Next-up chips boxed and left-al...
+- **Forensic keys (17):**
   - `tier`: 1
   - `findings_2026_12_07`: KS 2026.12.3 (07 Dec) introduced native dashboards, 2026.12.4 added Gauge/Stack + on-screen-only entity reads. Vendor numbers, Echo Show 8, one dashboard: open 14.3 s vs 0.6 s, CPU 69.5% vs 2.4%, memory 556 vs 215 MB. Model = HA sections...
   - `ha_config_2026_12_08_aggregates`: [23:55 update: package regenerated with energy, energy_raw (5-min trigger), energy_series, security and climate sensors; installed via template.reload; attribute sizes 66-2700 B.] RESIDUAL: add a recorder exclude for sensor.ura_wall_* (d...
@@ -749,6 +749,7 @@ _created 2026-12-07 14:10 · updated 2026-12-09 22:50_
   - `operator_2026_12_08_gap_watch`: Operator: 'Kiosk limitations will shrink over time and the matrix will converge. KS ships at a blistering pace' / 'So plan to watch the gap as we go'
   - `build_2026_12_08`: D1+D2 built (fd9e88628), Tier 2 reviews A+B FIX-REQUIRED (A1 HIGH garage covers one-tap in room popups + same in v9 room pages), fix-up ff57d65da + v9 27019ce83, 45 tests pass, merged b94c9d1c8, v9 fix released ee3f53465 (garage pages: n...
   - `round1_2026_12_09`: Builder (ks-native-fidelity 080b1e308 + 76c56256f, not pushed): 10.1in rail replaced by a 58 px bottom bar (dock visibility per size, v9 tablet parity) so tiles get full width; zone hero rows auto (KS 2026.12.5 autoHeight); Rooms visible...
+  - `incident_2026_12_09_plugin_hang`: Plugin 0.5.71 hung Study B's HA WebView (JS thread blocked, CPU ~52%, v8 too, cold start + clearWebCache did not help); Homelab disablePlugin ura-cards -> HA loads in 30 s. Master on 0.5.68 fine. The plugin declares only dashboard.card +...
 
 ### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
