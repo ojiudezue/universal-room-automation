@@ -194,15 +194,9 @@ class CoverController:
         self._hvac_closed.clear()
 
         # Find outdoor temp sensor from room entries (house-level config)
-        for entry in self.hass.config_entries.async_entries(DOMAIN):
-            entry_type = entry.data.get(CONF_ENTRY_TYPE, "")
-            if entry_type == ENTRY_TYPE_ROOM:
-                continue  # Skip room entries
-            merged = {**entry.data, **entry.options}
-            sensor = merged.get(CONF_OUTSIDE_TEMP_SENSOR, "")
-            if sensor:
-                self._outdoor_temp_entity = sensor
-                break
+        sensor = self.configured_outdoor_temp_entity()
+        if sensor:
+            self._outdoor_temp_entity = sensor
 
         # Map of room name → entry's zone_id, for HVAC-zone membership check
         room_to_zone: dict[str, str] = {}
@@ -780,6 +774,20 @@ class CoverController:
             "HVAC Covers: manual override on %s, backoff until %s",
             entity_id, cover.manual_override_until,
         )
+
+    def configured_outdoor_temp_entity(self) -> str:
+        """The house outdoor-temperature sensor (CONF_OUTSIDE_TEMP_SENSOR on
+        a non-room entry), or "". Read live from config; also the D3
+        cooling_wh_per_cdh fallback for zones whose thermostat adapter
+        exposes no outdoor temperature (HVAC-HEALTH-ANOMALY)."""
+        for entry in self.hass.config_entries.async_entries(DOMAIN):
+            if entry.data.get(CONF_ENTRY_TYPE, "") == ENTRY_TYPE_ROOM:
+                continue  # Skip room entries
+            merged = {**entry.data, **entry.options}
+            sensor = merged.get(CONF_OUTSIDE_TEMP_SENSOR, "")
+            if sensor:
+                return str(sensor)
+        return ""
 
     def _get_outdoor_temp(self) -> float | None:
         """Read outdoor temperature from configured sensor."""

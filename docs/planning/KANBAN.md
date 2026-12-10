@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-10T06:17:12-06:00_ - _Data commit: `6ddeab664e2e`_ - _last_reconciled: 2026-12-10_
+_Generated: 2026-12-10T07:24:45-06:00_ - _Data commit: `5a3a57b0e0a1`_ - _last_reconciled: 2026-12-10_
 
 
 ## Columns
@@ -11,13 +11,13 @@ _Generated: 2026-12-10T06:17:12-06:00_ - _Data commit: `6ddeab664e2e`_ - _last_r
 |---|---:|
 | 📥 Inbox | 0 |
 | 🔬 Investigating | 0 |
-| 🧭 Pre-planning | 14 |
+| 🧭 Pre-planning | 15 |
 | 📝 Planned | 34 |
 | 🔨 In progress | 5 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 45 |
 | ⏳ Waiting on me (Claude) | 2 |
-| 🚀 Shipped (organic open) | 0 |
+| 🚀 Shipped (organic open) | 1 |
 | 🅿️ Parked | 160 |
 | ✅ Done | 529 |
 
@@ -31,7 +31,7 @@ _measuring; truth not yet known_
 
 _(none)_
 
-## 🧭 Pre-planning (14)
+## 🧭 Pre-planning (15)
 _idea being decomposed_
 
 ### `EC-TOU-TRANSITION-DOUBLE-CONSUME-1` - Manager and timer both consume the TOU-period change; if the manager wins, the arbitrage chunk reset and transition-into-peak check are skipped for that boundary — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -180,7 +180,17 @@ _updated 2026-10-21 22:05_
   - `adjacency_2026_10_16`: ADJACENT to ROADMAP-STALE-AGENTIC-LAYER-1 (rooms as agents): same vision surface (goals, tools, memory, loops). One vision doc covers both; separate cards for the OC redesign vs room agents.
   - `residual_2026_10_21_never_fires_restart_repeat`: From OC-STUCK-SENSOR-GENERALIZE-1 disposal: the (sensor_never_fires, eid) dedup is in memory and resets each HA restart, so the same silent sensor is re-reported ~18 min after every start. Belongs in the first slice (persistent problem d...
 
-### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#11 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `V9-EV-ONSET-AND-HISTORY-1` - v9 Energy page EV section: overnight charge-start control and 30-day charge history — _#11 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **pre_planning**
+_created 2026-12-10 07:45_
+- **Problem / Solution:**
+  - Problem: the v9 EV tile has no control for the overnight charge onset (time.ura_energy_coordinator_ev_charge_onset_time, live 01:00) and no history of how much energy went into the cars and when. Solution: mockup https://claude.ai/artifa...
+- **Origin:** 2026-12-10 - Operator: 'the EV section of the energy page on Ura v9 is lacking: The charge onset timer control. I think it set to 1 am. also some history: how much charge was dumped into the EVs and when. Maybe a graph. Mock it up and sh...
+- **Next:** REVIEW: operator looks at the mockup -> build in scripts/ura_v9/pages.py (EN_EV + new history tile reading recorder statistics via the v9 statistics path), D4 CPU check on the wall panel.
+- **Forensic keys (1):**
+  - `tier`: 1
+
+### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#12 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **pre_planning**
 _created 2026-11-16 00:20 · updated 2026-11-16 02:25 · refined_
 - **Problem / Solution:**
@@ -191,7 +201,7 @@ _created 2026-11-16 00:20 · updated 2026-11-16 02:25 · refined_
   - `tier`: 1
   - `measured_2026_11_16_overnight`: SPURIOUS, measured (ura-prober, recorder metadata_id 28987 + URA DB, read-only). Episodes CST: 11-11 = 11 (08:45-13:52, median 3 min, longest 25 min); 11-12 = 8 (07:42-12:56, median 6 min, one 112 min 11:04-12:56); 11-10 = 1 (13 min). Gr...
 
-### `OC-SHADOW-SAMPLES-EMPTY-1` - Optimization Coordinator shadow track record never accumulates: optimizer_shadow_samples has 0 rows while OC logged 6,822 findings in 14 days (~90% tier-1 noise), so the v2 promotion gate can never be met — _#12 · WSJF 1.4 · v6 tc3 u2 /e8_
+### `OC-SHADOW-SAMPLES-EMPTY-1` - Optimization Coordinator shadow track record never accumulates: optimizer_shadow_samples has 0 rows while OC logged 6,822 findings in 14 days (~90% tier-1 noise), so the v2 promotion gate can never be met — _#13 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **optimization** - status: **pre_planning**
 _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
 - **Problem / Solution:**
@@ -206,7 +216,7 @@ _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
   - `measured_2026_10_16_overnight`: CONFIRMED, with mechanism (read-only, live URA DB ~02:10 CDT + code trace; orchestrator re-read the key lines). optimizer_shadow_samples: 0 rows ever. optimization_findings: 6,886 rows 09-18..10-16, ~550-576 house + 160-500 room per day;...
   - `verify_2026_11_09_overnight`: STILL-REAL: optimizer_shadow_samples = 0 rows (URA DB, 02:09 CST). CARD-WAS-WRONG on next: it still showed the A/B PICK that was settled 10-17; corrected.
 
-### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#13 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#14 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **energy** - status: **pre_planning**
 _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
 - **Next:** NOT greenfield — ready Tier 2-DB v3 spec exists (PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md supersedes v1.1/v2; BACKLOG B5: P7 strictness, D2 options-flow, D8 Rainbird kill switch). Run marginal-benefit decomposition AGAINST that plan's...
@@ -217,7 +227,7 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
   - `disposition_2026_09_12_sweep4`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL greenfield (~30-40h): no appliance/thinq/rainbird coordinator exists (0 files). Ready v3 spec at PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md. Run marginal-benefit d...
   - `problem`: No appliance_coordinator exists (thinq/rainbird->0 files). Deferring washer/dishwasher starts and skipping sprinkler runs to off-peak/solar windows is recurring-$ value but ~30-40h of work.
 
-### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#14 · WSJF 0.6 · v2 tc1 u2 /e8_
+### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#15 · WSJF 0.6 · v2 tc1 u2 /e8_
 thread: **tablets** - status: **pre_planning** - approval: **unreviewed**
 _updated 2026-10-21 22:05_
 - **Origin:** 2026-08-08 - operator: master tablet upgrades tested and working (sensors, lights, all over MQTT); thinking house-device tablet control, wake on URA room occupancy, conditional room quick-actions. NO ACTION YET - thoughts requested.
@@ -408,7 +418,8 @@ _created 2026-09-17 · updated 2026-09-26 02:40_
 - **Next:** REVIVED 2026-12-10 by operator, REFRAMED: HVAC health indicators (something is wrong NOW: low airflow, high static pressure, abnormal superheat/pressures, line voltage, filter, furnace stage behaviour), decoupled from wear-out trending a...
 - **Tags:** hvac, safety-coordinator, anomaly, telemetry, carrier, measure-first, closed-loop, workstream
 - **Parsimony:** [BUILD] rich HVAC health+duty telemetry unconsumed; open-loop energy claims
-- **Forensic keys (8):**
+- **Forensic keys (9):**
+  - `arc_cut_v5_108_56`: Tier 2 follow-on release in the same batch (plan in second review)
   - `disposition_2026_09_29_w3`: PARKED by W3 G0, operator agreed 2026-09-29. Drift alerts fail the telemetry gate: static-pressure update p95 gap is 64-86 min against a 30 min limit (Q5); superheat has 36 stable buckets, but that is 7 days of autocorrelated samples (Q6...
   - `workstream`: HVAC-W3-ENERGY-AWARE
   - `DOC_2026_09_17`: Possibilities written up in priority order (P1 health-anomaly -> SC/anomaly->NM; P2 reset-vs-nudge -> maybe kill resets; P3 closed-loop energy attribution+tuning; P4 re-ground D5 on stage) + measurements catalog + theory-of-not-great-sta...
@@ -516,7 +527,8 @@ _created 2026-08-20 14:15 · updated 2026-10-01 05:15 · refined ×3_
 - **Next:** REOPENED 2026-12-10 by operator: wire every metric the HVAC anomaly detector should have (comfort_deviation_hours is still not_wired; review the whole metric set, incl. heat vs cool baselines). Batch HVAC-HEALTH-ANOMALY-1212.
 - **Tags:** no-fabrication-verify, measure-before-build
 - **Refs:** docs/BACKLOG.md — CRITICAL "D3 anomaly detection persistence + dispatch"; sensor.ura_hvac_coordinator_hvac_anomaly (live attrs 2026-08-20); HVAC-PRESET-FLAP-1 DETECTOR_WAS_BLIND
-- **Forensic keys (40):**
+- **Forensic keys (41):**
+  - `arc_cut_v5_108_56`: Tier 2 follow-on release in the same batch (plan in second review)
   - `soak_exit_2026_10_01`: SOAK EXIT -> DONE + RESIDUALS (overnight 10-01, display-only surface; no decision reads the anomaly sensor). Discriminator README_v5.103.25.md:143-151, :191-205. OBSERVED: sensor.ura_hvac_coordinator_hvac_anomaly = partial, metrics_blind...
   - `disposition_2026_09_26_groom_prev1`: Stale next rewritten (residual B already shipped).
   - `disposition_2026_09_26_groom`: SOAK EXIT: residual B SHIPPED (save_baselines after the per-zone record_observation loop, hvac.py:4782, on develop and live). Residual A remains and needs an operator PICK (RESIDUAL_A_ESCALATED_2026_09_16): what the sensor should SAY whi...
@@ -716,18 +728,15 @@ _created 2026-12-05 02:00 · updated 2026-12-10 02:09_
   - `recheck_2026_12_09_overnight`: Still waiting (HA REST ~02:03 CST): sensor.ups_battery_voltage 25.7 V, self-test 'No test initiated'. Not replaced.
   - `verified_2026_12_10_overnight`: HARDWARE DONE (recorder + HA REST, ~02:05 CST): sensor.ups_battery_voltage stepped up from 25.7 V to 26.1-26.5 V at 09:48-09:50 CST 12-09 (battery swapped), sensor.ups_self_test_result 'Done and passed' at 10:04 CST, float 27.0 V from 13...
 
-### `HVAC-SHORT-CYCLE-HEAT-MODE-1` - HVAC short-cycle anomaly reads normal furnace heating runs as short cycles (10-min threshold sits on the furnace's ~9.8-min run) — _#30 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **hvac** - status: **planned**
-_created 2026-12-10 08:30_
+### `D7-PERIMETER-PAIR-DRILL-STALE-1` - D7 hygiene: perimeter_alert_nm_routing pair drill stays green (anchor no longer bites), so the D7 gate is never all-pass — _#30 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **test-infra** - status: **planned**
+_created 2026-12-10 09:40_
 - **Problem / Solution:**
-  - Problem: sensor.ura_hvac_coordinator_hvac_anomaly went critical (zone_2 15 short cycles, z=4.9; 12-09 zone_3 18 z=6.7, zone_2 16 z=6.5). Measured 12-10 from recorder history: since the 12-07 cold front (outdoor 44-66F) the gas furnaces r...
-- **Origin:** 2026-12-10 - Operator: 'HVAC anomaly says critical'; 'look at the extended data in the carrier integration. It possible indoor temps are right at the edge of 70 and riding the edge of our temp range maintenance?'
-- **Why:** Display-only metric (no decision reads it), but a daily false critical trains the operator to ignore the HVAC anomaly sensor all winter.
-- **Next:** Me: read HVAC_ARCHITECTURE_STATE_OF_PLAY.md in full, then Tier 1 build: per-mode threshold constant (_on_zone_climate_state_change hvac.py:7954-7974 already knows the action), test both modes, deploy, record in the state-of-play doc.
-- **Forensic keys (3):**
+  - Problem: test_d7_donor_hygiene.py::test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_nm_routing.py] fails on develop and every branch (baseline_rc=0, mutated_rc=0): neutering the donor's `_scheduled.clear()` no longer tu...
+- **Origin:** 2026-12-10 - ura-validator D7 run on HVAC-HEALTH-ANOMALY-1212 branches; pre-existing, not caused by the branch.
+- **Next:** Me: verify the donor's residue drill covers it, then retire or re-point the entry.
+- **Forensic keys (1):**
   - `tier`: 1
-  - `plan`: docs/planning/PLANNING_hvac_health_indicators_and_anomaly_metrics.md (a1f847497; D1 Tier 1 building, D2-D5 Tier 2 in plan review 12-10)
-  - `operator_2026_12_10_decisions`: Plan open questions answered 12-10: (1) enable Carrier lockout + refrigerant/line-voltage sensors -> Enable all 27 (DONE 12-10 via entity_registry/update; damper_position and zone conditioning left disabled); (2) drop zone_call_frequency...
 
 ### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#31 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
@@ -2031,10 +2040,23 @@ _created 2026-10-14 02:50 · updated 2026-12-10 02:10 · refined_
   - `measured_2026_10_14_overnight`: HA Health Monitor diagnostics, ~50 min after the 01:16 CDT restart: gen-2 collections 59 (mean 1,804 ms, max 2,137 ms); gen-1 4,734 (mean 3.9 ms); gen-0 52,079. Stall samples: 44 of 50 are gen-2 GC; burst of one every ~3.5 s at 06:29-06:...
   - `measured_2026_12_10_overnight`: STILL-REAL and worse than the close line (HA REST + recorder, ~02:09 CST). Last 60 min: 18 loop stalls (target under 5/h), 14 of them (78%) attributed to python_gc, longest recent 0.64 s; gen-2 max 476 ms in the hour, 157 gen-2 collectio...
 
-## 🚀 Shipped (organic open) (0)
+## 🚀 Shipped (organic open) (1)
 _live, awaiting proof_
 
-_(none)_
+### `HVAC-SHORT-CYCLE-HEAT-MODE-1` - HVAC short-cycle anomaly reads normal furnace heating runs as short cycles (10-min threshold sits on the furnace's ~9.8-min run) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **hvac** - status: **shipped_organic**
+_created 2026-12-10 08:30_
+- **⏰ Due:** 2026-12-11 00:00
+- **Problem / Solution:**
+  - Problem: sensor.ura_hvac_coordinator_hvac_anomaly went critical (zone_2 15 short cycles, z=4.9; 12-09 zone_3 18 z=6.7, zone_2 16 z=6.5). Measured 12-10 from recorder history: since the 12-07 cold front (outdoor 44-66F) the gas furnaces r...
+- **Origin:** 2026-12-10 - Operator: 'HVAC anomaly says critical'; 'look at the extended data in the carrier integration. It possible indoor temps are right at the edge of 70 and riding the edge of our temp range maintenance?'
+- **Why:** Display-only metric (no decision reads it), but a daily false critical trains the operator to ignore the HVAC anomaly sensor all winter.
+- **Next:** Me: read HVAC_ARCHITECTURE_STATE_OF_PLAY.md in full, then Tier 1 build: per-mode threshold constant (_on_zone_climate_state_change hvac.py:7954-7974 already knows the action), test both modes, deploy, record in the state-of-play doc.
+- **Forensic keys (4):**
+  - `due_check`: Query anomaly_log hvac.short_cycle_rate rows for 2026-12-11 (and short_cycles_today_by_mode before rollover): heating-day counts 0-3 per zone -> done + README row PASS; >5 -> inspect preset-flip cut runs.
+  - `tier`: 1
+  - `plan`: docs/planning/PLANNING_hvac_health_indicators_and_anomaly_metrics.md (a1f847497; D1 Tier 1 building, D2-D5 Tier 2 in plan review 12-10)
+  - `operator_2026_12_10_decisions`: Plan open questions answered 12-10: (1) enable Carrier lockout + refrigerant/line-voltage sensors -> Enable all 27 (DONE 12-10 via entity_registry/update; damper_position and zone conditioning left disabled); (2) drop zone_call_frequency...
 
 ## 🅿️ Parked (160)
 _revisit-trigger set_

@@ -1,6 +1,6 @@
 """Button platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.56
+# Universal Room Automation vv5.108.57
 # Build: 2026-01-04
 # File: button.py
 #
@@ -56,6 +56,8 @@ async def async_setup_entry(
             ClearBayesianBeliefsButton(hass, entry),
             # v4.5.12 D10: diagnostic dump button (house-wide, on HVAC device)
             HVACACRampDiagnosticDumpButton(hass, entry),
+            # HVAC-HEALTH-ANOMALY D6: clear the frozen airflow references
+            HVACRebaselineAirflowButton(hass, entry),
             # v4.6.2 D5: acknowledge all unacknowledged routine shift events
             AcknowledgeRoutineChangesButton(hass, entry),
             # v4.6.3 D13: anomaly subsystem diagnostic dump button
@@ -1156,6 +1158,47 @@ class _ACRampButton(ButtonEntity):
 # button `available` is always True since it doesn't depend on the arrester
 # being up — but the pattern is documented as the standard for ALL new
 # buttons, so applying it consistently here.)
+
+
+class HVACRebaselineAirflowButton(ButtonEntity):
+    """HVAC-HEALTH-ANOMALY D6 — "Re-baseline HVAC Airflow".
+
+    Press after a filter change or duct work: clears every system's frozen
+    static-pressure reference; each stage captures a new one from its next
+    5 qualifying runs (shown as `capturing` on the HVAC Health sensor).
+
+    Entity: button.ura_hvac_coordinator_rebaseline_airflow
+    """
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:air-filter"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        from homeassistant.helpers.device_registry import DeviceInfo
+        from .const import VERSION
+
+        self.hass = hass
+        self._entry = entry
+        self._attr_unique_id = f"{DOMAIN}_hvac_rebaseline_airflow"
+        self._attr_name = "Re-baseline HVAC Airflow"
+        self.entity_id = "button.ura_hvac_coordinator_rebaseline_airflow"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, "hvac_coordinator")},
+            name="URA: HVAC Coordinator",
+            manufacturer="Universal Room Automation",
+            model="HVAC Coordinator",
+            sw_version=VERSION,
+        )
+
+    async def async_press(self) -> None:
+        manager = self.hass.data.get(DOMAIN, {}).get("coordinator_manager")
+        hvac = manager.coordinators.get("hvac") if manager is not None else None
+        if hvac is None:
+            _LOGGER.warning("Re-baseline HVAC Airflow: HVAC coordinator not running")
+            return
+        hvac.rebaseline_airflow()
+        _LOGGER.info("Re-baseline HVAC Airflow: references cleared; capture restarts")
 
 
 class HVACACRampDiagnosticDumpButton(ButtonEntity):

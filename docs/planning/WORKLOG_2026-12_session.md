@@ -14,3 +14,4 @@
 - 2026-12-06 16:49 **v5.108.54** — v5.108.54 — Weather provider staleness measured from last report, not last condition change (cards: URA-WEATHER-PROVIDERS-ALL-STALE-1)
 - 2026-12-09 12:30 **v5.108.55** — v5.108.55 — Census finds Frigate per-person sensors under full face names (cards: FRIGATE-FACE-FULLNAME-LASTCAMERA-1)
 - 2026-12-10 06:43 **v5.108.56** — v5.108.56 — Short-cycle count uses a 5-minute cutoff for heating runs (cards: HVAC-SHORT-CYCLE-HEAT-MODE-1)
+- 2026-12-10 08:25 **v5.108.57** — v5.108.57 — HVAC health checks and a weather-normalised cooling metric (cards: HVAC-ANOMALY-BLIND-1,HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1)

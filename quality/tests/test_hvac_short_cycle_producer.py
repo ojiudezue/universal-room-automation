@@ -382,18 +382,17 @@ def test_short_cycle_rate_desuppression_reaches_worst_severity():
 
 
 def test_hvac_suppressed_from_persistence_no_longer_includes_short_cycle_rate():
-    """The consumer of the de-suppression path — the frozenset itself."""
-    # Parse the literal directly (mirror v465 meta-test approach).
-    m = re.search(
-        r"HVAC_SUPPRESSED_FROM_PERSISTENCE\s*:\s*Final\s*=\s*frozenset\("
-        r"\{([^}]*)\}\)",
-        HVAC_CONST_SRC,
-    )
-    assert m is not None
-    members = set(re.findall(r'["\']([^"\']+)["\']', m.group(1)))
-    assert "short_cycle_rate" not in members
-    assert "zone_call_frequency" in members  # untouched
-    assert "comfort_deviation_hours" in members  # untouched
+    """The consumer of the de-suppression path — the frozenset itself.
+
+    HVAC-HEALTH-ANOMALY D2 (review M-1): read the constant by IMPORT (the
+    old regex could not parse an empty ``frozenset()``). The set is now
+    empty: zone_call_frequency and comfort_deviation_hours are no longer
+    declared at all (their disposition is pinned in
+    test_v465_observability_gap.py)."""
+    suppressed = _load_hvac_const().HVAC_SUPPRESSED_FROM_PERSISTENCE
+    assert isinstance(suppressed, frozenset)
+    assert "short_cycle_rate" not in suppressed
+    assert suppressed == frozenset()
 
 
 # ===========================================================================
@@ -664,6 +663,13 @@ class _CoordStub:
         self.hass = MagicMock()
         # for async_create_task path in the handler defensive rollover
         self.hass.async_create_task = lambda coro: coro.close()
+        # HVAC-HEALTH-ANOMALY D5 H9: the producer's short-run branch calls
+        # `_health_note_short_run`; record the calls (the H9 wire-in anchor
+        # in test_hvac_health.py binds the REAL forwarder instead).
+        self.health_notes = []
+
+    def _health_note_short_run(self, zone_id, end, mode):
+        self.health_notes.append((zone_id, end, mode))
 
 
 def _bind(ns, method_name, stub):

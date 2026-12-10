@@ -91,7 +91,9 @@ def _setup_call(site):
 # is indistinguishable from "kwarg missing" (the ctor default) — Bug Class #63.
 # Patching the constant to a non-empty probe makes the kwarg load-bearing.
 _SITES = {
-    "hvac": (hvac_mod, "HVAC_UNWIRED_METRICS", "comfort_deviation_hours",
+    # HVAC-HEALTH-ANOMALY D2: comfort_deviation_hours is no longer declared;
+    # the probe is a REAL declared HVAC metric.
+    "hvac": (hvac_mod, "HVAC_UNWIRED_METRICS", "override_frequency",
              hvac_const.HVAC_SUPPRESSED_FROM_PERSISTENCE),
     "security": (security_mod, "SECURITY_UNWIRED_METRICS", "alert_trigger_frequency",
                  security_mod.SECURITY_SUPPRESSED_FROM_PERSISTENCE),
@@ -134,8 +136,27 @@ def test_expected_declarations():
     """The declarations themselves (plan D4)."""
     # ANOMALY-METRIC-DISPOSITION-1 (2026-11-06) undeclared
     # egress_pause_frequency and entry_anomaly_score.
-    assert hvac_const.HVAC_UNWIRED_METRICS == frozenset({"comfort_deviation_hours"})
+    # HVAC-HEALTH-ANOMALY D2: comfort_deviation_hours dropped -> empty.
+    assert hvac_const.HVAC_UNWIRED_METRICS == frozenset()
     assert security_mod.SECURITY_UNWIRED_METRICS == frozenset()
     assert presence_mod.PRESENCE_UNWIRED_METRICS == frozenset()
     assert safety_mod.SAFETY_UNWIRED_METRICS == frozenset()
     assert mf_mod.MUSIC_FOLLOWING_UNWIRED_METRICS == frozenset()
+
+
+def test_hvac_ctor_passes_the_empty_unwired_set(monkeypatch):
+    """HVAC-HEALTH-ANOMALY D2: with the constant empty, the HVAC ctor still
+    passes it (the real, unpatched declaration reaches the detector)."""
+    mod_name = diag.__name__
+    targets = {id(diag): diag}
+    live = sys.modules.get(mod_name)
+    if live is not None:
+        targets[id(live)] = live
+    for m in targets.values():
+        monkeypatch.setattr(m, "AnomalyDetector", _capturing_detector)
+    with pytest.raises(_Built) as built:
+        asyncio.run(_setup_call("hvac"))
+    det = built.value.det
+    assert det._unwired_metric_names == frozenset()
+    assert list(det.metric_names) == ["short_cycle_rate", "override_frequency"]
+    assert det._suppressed_metric_names == frozenset()

@@ -104,88 +104,77 @@ def _non_string_src(src: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def test_hvac_override_frequency_wired_zone_call_frequency_suppressed():
-    """D1 (revised pre-deploy after live cardinality audit):
-    - override_frequency: WIRED (well-shaped continuous metric, mean=3.23
-      std=3.43 on live system → suitable for z-score persistence).
-    - zone_call_frequency: SUPPRESSED (degenerate shape, mean=0.38 std=0.68
-      on a 3-zone install → active_count=2 → z=2.39 ADVISORY, same family as
-      the suppressed census_count which produced 1825 emits/24h).
-
-    Asserts override_frequency reaches store_event with a type prefix while
-    zone_call_frequency is in SUPPRESSED_FROM_PERSISTENCE (record_observation
-    kept for in-memory tracking; no store_event/activity_logger emit).
-    """
-    src = _read("hvac.py")
-    live = _non_comment_src(src)
-    assert "store_event(" in live, (
-        "D1: hvac.py must call store_event() (for override_frequency) in live code"
+def _hvac_const_module():
+    """Import hvac_const in isolation (stdlib-only module) — the REAL
+    declarations, not a parse of the source text."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ura_v465_hvac_const", str(_COORD_DIR / "hvac_const.py"),
     )
-    # Quoted type-string so a prose mention can't satisfy the assertion.
-    assert '"hvac.override_frequency"' in live, (
-        "D1: hvac.py must emit type=\"hvac.override_frequency\" to anomaly_log "
-        "(must appear as a quoted string literal in live code, not just a comment)"
-    )
-    # zone_call_frequency MUST be in HVAC_SUPPRESSED_FROM_PERSISTENCE
-    # (v4.6.5.1 P2: constant promoted from inline set in hvac.py to
-    # module-level in hvac_const.py).
-    const_src = _read("hvac_const.py")
-    assert "HVAC_SUPPRESSED_FROM_PERSISTENCE" in const_src, (
-        "D1: hvac_const.py must define HVAC_SUPPRESSED_FROM_PERSISTENCE"
-    )
-    suppressed = _parse_list_literal(const_src, "HVAC_SUPPRESSED_FROM_PERSISTENCE")
-    assert "zone_call_frequency" in suppressed, (
-        "D1: zone_call_frequency must be in HVAC_SUPPRESSED_FROM_PERSISTENCE — "
-        "live cardinality audit (mean=0.378 std=0.678 on 3-zone install) "
-        "showed degenerate-shape risk per v4.6.3.1 doctrine"
-    )
-    # The store_event-related code for zone_call_frequency must not exist
-    # (the emit block was stripped; only record_observation + debug log remain).
-    # Check the non-comment lines so the comment can still cite it.
-    non_comment_lines = [
-        line for line in src.splitlines()
-        if not line.lstrip().startswith("#")
-    ]
-    non_comment_src = "\n".join(non_comment_lines)
-    assert '"hvac.zone_call_frequency"' not in non_comment_src, (
-        "D1: hvac.py must NOT have a live emit using type='hvac.zone_call_frequency' "
-        "(suppressed per cardinality audit)"
-    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
-def test_hvac_metrics_silent_metrics_suppressed():
-    """D1: HVAC silent metrics (short_cycle_rate, comfort_deviation_hours) must
-    appear in HVAC_SUPPRESSED_FROM_PERSISTENCE in hvac_const.py with a justifying
-    comment.
+def _record_observation_metrics(filename: str) -> set[str]:
+    """Metric names passed (as a string literal, or a module constant whose
+    value is resolved from hvac_const) as the FIRST argument of every
+    ``record_observation(...)`` call in a coordinator file (AST)."""
+    import ast
+    const = _hvac_const_module()
+    out: set[str] = set()
+    for n in ast.walk(ast.parse(_read(filename))):
+        if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and n.func.attr == "record_observation" and n.args):
+            continue
+        a0 = n.args[0]
+        if isinstance(a0, ast.Constant) and isinstance(a0.value, str):
+            out.add(a0.value)
+        elif isinstance(a0, ast.Name) and isinstance(getattr(const, a0.id, None), str):
+            out.add(getattr(const, a0.id))
+    return out
 
-    These metrics are defined in HVAC_METRICS but have no record_observation
-    call site — they are permanently silent. Per v4.6.3.1 doctrine, silent
-    metrics must be explicitly documented rather than silently absent.
 
-    v4.6.5.1 P2: constant lives in hvac_const.py (module-level) rather than
-    inline in hvac.py, so the parametric meta-test can introspect it.
-    """
-    const_src = _read("hvac_const.py")
-    assert "HVAC_SUPPRESSED_FROM_PERSISTENCE" in const_src, (
-        "D1: hvac_const.py must define HVAC_SUPPRESSED_FROM_PERSISTENCE for silent metrics"
+def test_hvac_override_frequency_wired_zone_call_frequency_dropped():
+    """HVAC-HEALTH-ANOMALY D2 (operator 2026-12-10) re-anchors the v4.6.5 D1
+    disposition: override_frequency stays WIRED (record_observation site +
+    the quoted `hvac.override_frequency` row type); zone_call_frequency —
+    suppressed since v4.6.5 for its degenerate shape — is now DROPPED: not
+    declared, not suppressed, and no record_observation site left."""
+    const = _hvac_const_module()
+    sites = _record_observation_metrics("hvac.py")
+    assert "override_frequency" in const.HVAC_METRICS
+    assert "override_frequency" in sites
+    live = _non_comment_src(_read("hvac.py"))
+    assert '"hvac.override_frequency"' in live
+    assert "zone_call_frequency" not in const.HVAC_METRICS
+    assert "zone_call_frequency" not in const.HVAC_SUPPRESSED_FROM_PERSISTENCE
+    assert "zone_call_frequency" not in sites, (
+        "D2: the zone_call_frequency record_observation block must be removed"
     )
-    suppressed = _parse_list_literal(const_src, "HVAC_SUPPRESSED_FROM_PERSISTENCE")
-    # HVAC-ANOMALY-BLIND-1 D2: short_cycle_rate is now WIRED (event-driven
-    # per-zone daily producer in hvac.py) and REMOVED from the suppressed
-    # set — its per-day cardinality is well-conditioned (measured std
-    # 0.78-1.71). The forward-compatible `test_every_metric_is_wired_or_suppressed`
-    # holds the invariant that every HVAC_METRICS entry is EITHER wired OR
-    # suppressed, so removing the assertion for a now-wired metric here
-    # does not weaken coverage.
-    assert "short_cycle_rate" not in suppressed, (
-        "HVAC-ANOMALY-BLIND-1 D2: short_cycle_rate is now wired via an "
-        "event-driven per-zone daily producer and must NOT be in "
-        "HVAC_SUPPRESSED_FROM_PERSISTENCE."
-    )
-    assert "comfort_deviation_hours" in suppressed, (
-        "D1: comfort_deviation_hours must appear in HVAC_SUPPRESSED_FROM_PERSISTENCE "
-        "— it has no record_observation call site"
-    )
+
+
+def test_hvac_comfort_deviation_hours_dropped():
+    """HVAC-HEALTH-ANOMALY D2: comfort_deviation_hours (never had a producer,
+    near-always 0 → CRITICAL on its first bad day) is DROPPED: not declared,
+    not suppressed, not declared-unwired, no record_observation site. Comfort
+    is health check H7 instead. short_cycle_rate stays wired."""
+    const = _hvac_const_module()
+    sites = _record_observation_metrics("hvac.py")
+    for coll in (const.HVAC_METRICS, const.HVAC_SUPPRESSED_FROM_PERSISTENCE,
+                 const.HVAC_UNWIRED_METRICS):
+        assert "comfort_deviation_hours" not in coll
+    assert "comfort_deviation_hours" not in sites
+    assert "short_cycle_rate" in const.HVAC_METRICS
+    assert "short_cycle_rate" in sites
+    assert "short_cycle_rate" not in const.HVAC_SUPPRESSED_FROM_PERSISTENCE
+
+
+def test_hvac_cdh_metric_has_record_observation_site():
+    """D3: the conditionally declared cooling_wh_per_cdh is wired."""
+    const = _hvac_const_module()
+    assert const.HVAC_CDH_METRIC == "cooling_wh_per_cdh"
+    assert const.HVAC_CDH_METRIC in _record_observation_metrics("hvac.py")
 
 
 def test_hvac_uses_function_local_anomaly_event_import():
@@ -831,35 +820,16 @@ def _resolve(relpath: str) -> Path:
     return _COORD_DIR / relpath
 
 
-def test_every_metric_is_wired_or_suppressed():
-    """v4.6.5.1 P2 (review C-M1 fix): forward-compatible audit that EVERY
-    metric in EVERY coordinator's METRICS list is either wired or explicitly
-    suppressed.
-
-    For each (coordinator, METRICS constant, SUPPRESSED constant) tuple in
-    _AUDIT_SPEC:
-      - Parse METRICS list and SUPPRESSED frozenset from source
-      - For each metric: it must be in SUPPRESSED OR appear as the first
-        positional argument to a record_observation(...) call in the
-        coordinator source file
-
-    Without this test, a future cycle that adds a new metric to <COORD>_METRICS
-    but forgets to either wire it or suppress it would slip through — exactly
-    the failure mode v4.6.5 review C-M1 flagged. With this test, the cycle
-    has to make an explicit decision and the meta-test holds the line.
-
-    Coordinator source file is read for record_observation site detection
-    (the wire signal). The metric must appear as a quoted string literal
-    in a record_observation call. Live code only — comments stripped via
-    _non_comment_src (line-level filter, preserves string literals).
-    """
+def _metric_audit_failures(coord_dir: Path = _COORD_DIR) -> list[str]:
+    """The wired-or-suppressed audit over the coordinator sources in
+    ``coord_dir`` (the real tree, or a planted copy for the negative case)."""
     import re
     failures: list[str] = []
     for coord_name, metrics_file, metrics_var, supp_file, supp_var in _AUDIT_SPEC:
-        metrics_src = _resolve(metrics_file).read_text()
+        metrics_src = (coord_dir / metrics_file).read_text()
         supp_src = (
             metrics_src if supp_file == metrics_file
-            else _resolve(supp_file).read_text()
+            else (coord_dir / supp_file).read_text()
         )
         metrics = _parse_list_literal(metrics_src, metrics_var)
         suppressed = _parse_list_literal(supp_src, supp_var)
@@ -887,7 +857,7 @@ def test_every_metric_is_wired_or_suppressed():
             "presence": "presence.py",
             "safety": "safety.py",
         }[coord_name]
-        coord_src = _non_comment_src(_read(coord_source_file))
+        coord_src = _non_comment_src((coord_dir / coord_source_file).read_text())
 
         # HVAC-ANOMALY-BLIND-1 residual A (D4): the *_UNWIRED_METRICS
         # declaration must be a subset of the suppression set, and no
@@ -895,7 +865,7 @@ def test_every_metric_is_wired_or_suppressed():
         # producer makes the declaration stale).
         unwired_var = _UNWIRED_SPEC[coord_name]
         unwired_file = "hvac_const.py" if coord_name == "hvac" else coord_source_file
-        unwired_src = _resolve(unwired_file).read_text()
+        unwired_src = (coord_dir / unwired_file).read_text()
         if not re.search(rf"{re.escape(unwired_var)}\s*(?::\s*[\w\[\]., ]+\s*)?=\s*frozenset\(", unwired_src):
             failures.append(f"{coord_name}: {unwired_var} missing (or not a frozenset) in {unwired_file}")
         unwired = _parse_list_literal(unwired_src, unwired_var)
@@ -924,10 +894,57 @@ def test_every_metric_is_wired_or_suppressed():
                     f"is not in {supp_var}. Wire it or suppress it."
                 )
 
+    return failures
+
+
+def test_every_metric_is_wired_or_suppressed():
+    """v4.6.5.1 P2 (review C-M1 fix): forward-compatible audit that EVERY
+    metric in EVERY coordinator's METRICS list is either wired or explicitly
+    suppressed.
+
+    For each (coordinator, METRICS constant, SUPPRESSED constant) tuple in
+    _AUDIT_SPEC:
+      - Parse METRICS list and SUPPRESSED frozenset from source
+      - For each metric: it must be in SUPPRESSED OR appear as the first
+        positional argument to a record_observation(...) call in the
+        coordinator source file
+
+    Without this test, a future cycle that adds a new metric to <COORD>_METRICS
+    but forgets to either wire it or suppress it would slip through — exactly
+    the failure mode v4.6.5 review C-M1 flagged. With this test, the cycle
+    has to make an explicit decision and the meta-test holds the line.
+
+    Coordinator source file is read for record_observation site detection
+    (the wire signal). The metric must appear as a quoted string literal
+    in a record_observation call. Live code only — comments stripped via
+    _non_comment_src (line-level filter, preserves string literals).
+    """
+    failures = _metric_audit_failures()
     assert not failures, (
         "Forward-compat metric audit failed — every metric must be wired or "
         "suppressed (v4.6.3.1 doctrine):\n  - " + "\n  - ".join(failures)
     )
+
+
+def test_metric_audit_fails_on_a_declared_metric_without_producer(tmp_path):
+    """HVAC-HEALTH-ANOMALY D2 negative case: with the suppression sets now
+    EMPTY, a metric declared in HVAC_METRICS with no record_observation site
+    must make the audit FAIL (the audit is not vacuous)."""
+    import shutil
+    for f in ("hvac_const.py", "hvac.py", "security.py", "music_following.py",
+              "presence.py", "safety.py"):
+        shutil.copy(_COORD_DIR / f, tmp_path / f)
+    const = (tmp_path / "hvac_const.py").read_text()
+    planted = const.replace(
+        'HVAC_METRICS: Final = [\n', 'HVAC_METRICS: Final = [\n    "planted_no_producer",\n', 1,
+    )
+    assert planted != const
+    (tmp_path / "hvac_const.py").write_text(planted)
+    failures = _metric_audit_failures(tmp_path)
+    assert any("hvac.planted_no_producer" in f for f in failures), failures
+    # And the unplanted copy is clean.
+    (tmp_path / "hvac_const.py").write_text(const)
+    assert _metric_audit_failures(tmp_path) == []
 
 
 def test_all_suppression_constants_are_frozenset():

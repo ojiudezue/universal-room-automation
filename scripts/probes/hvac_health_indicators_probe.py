@@ -208,13 +208,186 @@ def section_odu_idu_attribute_keys():
 
 
 
-SECTIONS = [section_runs_and_signals, section_online_and_daily_counts, section_call_vs_unit_off, section_anomaly_log, section_short_cycle_rows, section_cannot_hold_setpoint, section_odu_idu_attribute_keys]
+# ---------------------------------------------------------------------------
+# §2.4 / §2.4b / §2.5 (summer long-term statistics) and the D0 fixture
+# ---------------------------------------------------------------------------
+# Hand-written for this install: zone -> (Carrier system entity prefix, SPAN
+# AC load sensor). URA runtime code resolves both through the registry and
+# the zone config instead.
+_SUMMER = {
+    'zone_1': ('office_b', 'sensor.span_panel_ac1_power'),
+    'zone_2': ('thermostat_bryant_wifi_upstairs', 'sensor.span_panel_ac_2_power'),
+    'zone_3': ('thermostat_bryant_wifi_backhallway', 'sensor.span_panel_ac_3_power'),
+}
+_SUMMER_START = (2026, 6, 1)
+_SUMMER_END = (2026, 9, 15)
+_TZ = 'America/Chicago'
+
+
+def _summer_hours():
+    """{zone: {"kw": {hour_start_ts: kW mean}, "of": {hour_start_ts: °F}, "tf": {...}}}.
+
+    Long-term statistics (`statistics`, hourly). The SPAN sensor's unit is
+    read from `statistics_meta` and converted to kW here (W -> /1000).
+    """
+    import sqlite3, datetime
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo(_TZ)
+    c = sqlite3.connect('file:/config/home-assistant_v2.db?mode=ro', uri=True)
+    s0 = datetime.datetime(*_SUMMER_START, tzinfo=tz).timestamp()
+    s1 = datetime.datetime(*_SUMMER_END, tzinfo=tz).timestamp()
+    out = {}
+    for z, (p, ac) in _SUMMER.items():
+        res = {}
+        for key, sid in (('kw', ac), ('of', f'sensor.{p}_outdoor_temperature'),
+                         ('tf', None)):
+            if sid is None:
+                continue
+            meta = c.execute("select id, unit_of_measurement from statistics_meta where statistic_id=?", (sid,)).fetchone()
+            if meta is None:
+                res[key] = {}
+                continue
+            scale = 0.001 if (key == 'kw' and meta[1] == 'W') else 1.0
+            rows = c.execute("select start_ts, mean from statistics where metadata_id=? and start_ts>=? and start_ts<? and mean is not null order by start_ts", (meta[0], s0, s1)).fetchall()
+            res[key] = {int(ts): m * scale for ts, m in rows}
+        out[z] = res
+    return out
+
+
+def section_summer_stats():
+    """§2.5: daily AC kWh, CDH (base 65 °F), kWh per CDH on days CDH >= 40 (>= 22 h of both series)."""
+    import datetime, statistics as S, collections
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo(_TZ)
+    hours = _summer_hours()
+    for z, res in hours.items():
+        days = collections.defaultdict(lambda: {'kwh': 0.0, 'cdh': 0.0, 'nk': 0, 'nt': 0})
+        for ts, kw in res['kw'].items():
+            d = datetime.datetime.fromtimestamp(ts, tz).date()
+            days[d]['kwh'] += kw; days[d]['nk'] += 1
+        for ts, f in res['of'].items():
+            d = datetime.datetime.fromtimestamp(ts, tz).date()
+            days[d]['cdh'] += max(0.0, f - 65.0); days[d]['nt'] += 1
+        full = [v for v in days.values() if v['nk'] >= 22 and v['nt'] >= 22]
+        kwh = [v['kwh'] for v in full]
+        per = [v['kwh'] / v['cdh'] for v in full if v['cdh'] >= 40]
+        if len(per) > 1:
+            m = S.mean(per); sd = S.pstdev(per)
+            print(z, 'days', len(full), 'kWh mean/std', round(S.mean(kwh), 1), round(S.pstdev(kwh), 1),
+                  'per-CDH n', len(per), 'mean/std/CV', round(m, 4), round(sd, 4), round(sd / m, 2),
+                  'abs z>3', sum(abs(x - m) / sd > 3 for x in per), 'abs z>2', sum(abs(x - m) / sd > 2 for x in per))
+
+
+def section_fixture():
+    """D0 acceptance fixture (JSON on stdout). NOT in the default run.
+
+    ssh ha "python3 - section_fixture" < scripts/probes/hvac_health_indicators_probe.py \
+        > quality/tests/fixtures/hvac_health_probe_2026_12.json
+
+    Systems and zones are pseudonymised (sys_a/b/c; zone_1/2/3); entity ids,
+    serials and device ids are NOT written. `house_id_hashes` holds sha256 of
+    each so the INV-PORT test can look for them in runtime code without
+    containing them. Times are epoch seconds (UTC).
+    """
+    import sqlite3, json, hashlib, sys as _sys
+    reg = json.load(open('/config/.storage/core.entity_registry'))['data']['entities']
+    c = sqlite3.connect('file:/config/home-assistant_v2.db?mode=ro', uri=True)
+    cur = c.cursor()
+    suffixes = ['online', 'websocket_last_updated', 'odu_status', 'idu_status',
+                'static_pressure', 'blower_speed', 'filter_remaining',
+                'indoor_unit_lockout', 'outdoor_unit_lockout', 'line_voltage',
+                'outdoor_temperature']
+    zone_of = {'climate.thermostat_bryant_wifi_studyb_zone_1': 'zone_1',
+               'climate.up_hallway_zone_2': 'zone_2',
+               'climate.back_hallway_zone_3': 'zone_3'}
+    hashes = set()
+
+    def h(s):
+        hashes.add(hashlib.sha256(s.encode()).hexdigest())
+
+    def rows(eid):
+        return cur.execute(
+            """select s.last_updated_ts, s.last_changed_ts, s.last_reported_ts, s.state, a.shared_attrs
+               from states s join states_meta m on s.metadata_id=m.metadata_id
+               left join state_attributes a on s.attributes_id=a.attributes_id
+               where m.entity_id=? order by s.last_updated_ts""", (eid,)).fetchall()
+
+    def num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return v
+
+    systems = {}; zones = {}
+    for i, (clim, zid) in enumerate(sorted(zone_of.items(), key=lambda kv: kv[1])):
+        ce = next(e for e in reg if e['entity_id'] == clim)
+        serial = ce['unique_id'].split('_')[0]
+        sk = 'sys_' + 'abc'[i]
+        h(serial); h(ce['device_id']); h(clim); h(ce['unique_id'])
+        ser = {}
+        for suf in suffixes:
+            ent = next((e for e in reg if e['device_id'] == ce['device_id'] and e['unique_id'] == f'{serial}_{suf}'), None)
+            if ent is None:
+                continue
+            h(ent['entity_id'])
+            out = []; last_kept = None
+            raw = rows(ent['entity_id'])
+            for k, (lu, lc, lr, st, _a) in enumerate(raw):
+                lc = lc or lu; lr = lr or lu
+                if suf == 'websocket_last_updated':
+                    # Downsample: keep one row per 60 s, plus both ends of any gap > 60 s.
+                    nxt = raw[k + 1][0] if k + 1 < len(raw) else None
+                    if not (last_kept is None or lu - last_kept >= 60 or nxt is None or nxt - lu > 60
+                            or st in ('unavailable', 'unknown')):
+                        continue
+                    last_kept = lu
+                    try:
+                        import datetime as _d
+                        st = _d.datetime.fromisoformat(st).timestamp()
+                    except Exception:
+                        pass
+                out.append([round(lc, 3), round(lu, 3), round(lr, 3), num(st)])
+            ser[suf] = out
+        systems[sk] = {'zone_ids': [zid], 'series': ser}
+        cl = []; prev = None
+        for lu, lc, lr, st, at in rows(clim):
+            a = json.loads(at or '{}')
+            rec = [st, a.get('hvac_action'), a.get('current_temperature'), a.get('target_temp_low'),
+                   a.get('target_temp_high'), a.get('temperature'), a.get('preset_mode')]
+            if rec == prev:
+                continue
+            prev = rec
+            cl.append([round(lc or lu, 3), round(lu, 3), round(lr or lu, 3)] + rec)
+        zones[zid] = {'system': sk, 'climate_fields': ['last_changed', 'last_updated', 'last_reported', 'state',
+                      'hvac_action', 'current_temperature', 'target_temp_low', 'target_temp_high',
+                      'temperature', 'preset_mode'], 'climate': cl}
+    summer = {}
+    for z, res in _summer_hours().items():
+        summer[z] = {k: sorted([[ts, round(v, 4)] for ts, v in d.items()]) for k, d in res.items()}
+    for z, (p, ac) in _SUMMER.items():
+        h(ac)
+    win = cur.execute("select min(last_updated_ts), max(last_updated_ts) from states").fetchone()
+    json.dump({
+        'meta': {'built': '2026-12-10', 'tz': _TZ, 'window_start': win[0], 'window_end': win[1],
+                 'summer': [list(_SUMMER_START), list(_SUMMER_END)],
+                 'units': {'ac_kw': 'kW', 'outdoor': '°F', 'static_pressure': 'psi'},
+                 'note': 'HVAC health plan D0 acceptance fixture for this house only; no runtime code reads it.'},
+        'house_id_hashes': sorted(hashes),
+        'systems': systems, 'zones': zones, 'summer_hourly': summer,
+    }, _sys.stdout, separators=(',', ':'))
+
+
+SECTIONS = [section_runs_and_signals, section_online_and_daily_counts, section_call_vs_unit_off, section_anomaly_log, section_short_cycle_rows, section_cannot_hold_setpoint, section_odu_idu_attribute_keys, section_summer_stats]
+EXPLICIT_ONLY = [section_fixture]
 
 if __name__ == "__main__":
     import sys
     wanted = [a for a in sys.argv[1:] if a.startswith("section_")]
-    for f in SECTIONS:
+    for f in SECTIONS + EXPLICIT_ONLY:
         if wanted and f.__name__ not in wanted:
             continue
-        print("\n########", f.__name__)
+        if not wanted and f in EXPLICIT_ONLY:
+            continue
+        if f not in EXPLICIT_ONLY:
+            print("\n########", f.__name__)
         f()

@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "417",
+  "author": "ojiudezue",
+  "session_id": "claude_20261210_142524_ship_v5_108_57",
+  "timestamp": "2026-12-10T14:25:24Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.57 shipped: HVAC health indicators H1-H10, cooling Wh per degree-hour metric, two dead HVAC metrics dropped",
+  "summary": "HVAC health indicators H1-H10, cooling Wh per degree-hour metric, two dead HVAC metrics dropped",
+  "why": "Operator reframed equipment health as 'something is wrong now', independent of Carrier update speed, and asked to wire up all the right anomaly metrics. Fixed limits over learned baselines because a slowly clogging filter would become the new normal; static-pressure references freeze per system at runtime so no house IDs live in code. Metrics were kept or dropped by measured shape: comfort hours were ~0 nearly every day (the 0.1 std floor would score the first bad day CRITICAL) so comfort became a fixed-limit check; raw AC kWh tracked weather (r~0.6) so the added metric divides by cooling degree-hours, recorded in Wh because the std floor would mute a kWh-scale metric. Carrier entities only update on change, so liveness is per system (online + websocket timestamp). Two plan reviews removed false-alarm thresholds; two build reviews caught executor-thread listeners and a raise clock that ignored sub-tick flaps, both fixed with mutation-anchored tests.",
+  "implications": "Shipped HVAC-ANOMALY-BLIND-1, HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1 at v5.108.57; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.57.md (Live criteria).",
+  "revisit_trigger": "Post-restart: health sensor ok with coverage ok on 3 systems (H3 ok, not equipment_unknown); anomaly sensor 2+1 metrics, not partial; metric_baselines loses zone_call_frequency/comfort_deviation_hours house rows and gains cooling_wh_per_cdh zone rows after the seed; no hvac.health.* anomaly_log row in the first hour unless a real fault. First summer: H7 false pages on away->home recovery or Wh/CDH firing >3 days/month without a fault -> revisit limits.",
+  "refs": {
+    "cards": [
+      "HVAC-ANOMALY-BLIND-1",
+      "HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.57.md"
+    ],
+    "release_notes": "- New sensor.ura_hvac_coordinator_hvac_health (ok/problem) with fixed-limit health checks from Carrier telemetry: offline, lockout, furnace not firing, blower stopped, static pressure high (per-system frozen reference + re-baseline button), filter <=10%, zone can't hold temperature, line voltage outside ANSI Range B, rapid cycling, long heating run (display only).\n- One HIGH NM per problem episode, persisted across restarts, 6/day cap, kill switch HVAC Health Alerts.\n- New anomaly metric cooling_wh_per_cdh per zone (AC energy per cooling degree-hour from long-term statistics; outdoor temp from Carrier or the house outdoor sensor), seeded from history.\n- Dropped zone_call_frequency and comfort_deviation_hours (degenerate); anomaly sensor no longer reads partial."
+  }
+}

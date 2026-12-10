@@ -182,6 +182,19 @@ async def test_hvac_coordinator_async_setup_does_not_raise(smoke_hass):
 
 
 @pytest.mark.asyncio
+async def test_hvac_coordinator_async_setup_builds_health_monitor(smoke_hass):
+    """HVAC-HEALTH-ANOMALY D5 wire-in: the REAL async_setup builds the health
+    monitor with the discovered zones (no Carrier registry entries here, so
+    no system resolves) and teardown releases its listeners."""
+    coord = await _setup_hvac_and_teardown(smoke_hass)
+    mon = coord._health_monitor
+    assert mon is not None
+    assert sorted(mon._zones) == ["zone_1", "zone_2", "zone_3"]
+    assert mon.systems == {}
+    assert mon._unsubs == [] and mon._state_unsub is None
+
+
+@pytest.mark.asyncio
 async def test_hvac_coordinator_async_setup_with_zero_zones(hass):
     """Edge case: install with no AC zones configured -- setup must still
     complete, and zero zones are discovered."""
