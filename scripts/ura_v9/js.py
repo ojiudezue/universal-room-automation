@@ -135,7 +135,7 @@ const locks=[E.lk1,E.lk2,E.lk3].filter(l=>!ok(V(l))).length;if(locks)L.push(['#f
 if(E.offline&&parseInt(V(E.offline))>0)L.push(['#f0a35a',`${V(E.offline)} devices offline`]);
 const gs=V(E.gen);if(gs&&!['off','standby','ready'].includes(gs))L.push(['#f0a35a',`Generator ${gs}`]);
 const an=V(E.anom);if(an&&!['normal','nominal','ok'].includes(an))L.push(['#f0a35a',`HVAC ${an}`]);
-if(E.hh&&V(E.hh)==='problem'){const hp=A(E.hh,'problems')||[];L.push(['#e5645a',hp.length?`HVAC: ${hp[0]}`:'HVAC equipment problem'])}
+if(E.hh&&V(E.hh)==='problem'){const hp=A(E.hh,'problems')||[];L.push(['#e5645a',hp.length?`HVAC: ${String(hp[0]).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}`:'HVAC equipment problem'])}
 if(!L.length)return CSS+`<div class="cap" style="color:#7cc68d">All clear</div><div class="sm dim" style="margin-top:8px">Nothing needs you</div>`;
 return CSS+`<div class="row"><div class="cap" style="color:#f0a35a">Needs you · ${L.length}</div><span class="teal" style="font-weight:600">→</span></div>
 <div style="margin-top:2px;line-height:1.2">${L.slice(0,3).map(x=>`<div class="row" style="justify-content:flex-start;gap:8px;padding:1px 0"><span style="width:8px;height:8px;border-radius:50%;background:${x[0]};flex-shrink:0"></span><span class="xs ell" style="font-weight:600">${x[1]}</span></div>`).join('')}${L.length>3?`<div class="xs dim">+${L.length-3} more</div>`:''}</div>`;

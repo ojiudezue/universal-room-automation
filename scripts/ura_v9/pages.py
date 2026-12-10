@@ -225,7 +225,7 @@ EV_WIN = r"""
 const _sch=A(E.tou,'schedule_today')||[];const _hh=x=>{const q=String(x).split(':');return parseFloat(q[0])*60+(parseFloat(q[1])||0)};
 const OT=String(V(E.on)||'');const om=(()=>{const q=OT.split(':');const h=parseInt(q[0]),m=parseInt(q[1]);return isNaN(h)?null:h*60+(m||0)})();
 const ovn=V(E.ovn)==='on';const _in=(E.plan&&(A(E.plan,'last_eval_snapshot')||{}).inputs)||{};const _kw=parseFloat(_in.charger_rate_kw);const _need=parseFloat(V(E.need));
-const fm=om!=null&&_kw>0.5&&_need>0?Math.round((om+_need/_kw*60)/15)*15:null;
+const _fm=om!=null&&_kw>0.5&&_need>0?Math.round((om+_need/_kw*60)/15)*15:null;const fm=_fm!=null&&_fm-om<1440?_fm:null;const flong=_fm!=null&&fm==null;
 const perAt=m=>{const x=((m%1440)+1440)%1440;const r=_sch.find(q=>_hh(q.start)<=x&&x<(_hh(q.end)||1440));return r?r.period:''};
 const hm12=m=>{const x=((Math.round(m)%1440)+1440)%1440;let h=Math.floor(x/60);const mm=x%60;const ap=h>=12?'PM':'AM';h=h%12||12;return [h+':'+String(mm).padStart(2,'0'),ap]};
 const PL={off_peak:'Off-peak',mid_peak:'Mid-peak',peak:'Peak'};
@@ -233,12 +233,12 @@ const PL={off_peak:'Off-peak',mid_peak:'Mid-peak',peak:'Peak'};
 
 EN_EV = r"""
 const rng=N(V(E.cx_range));const soc=N(V(E.cx_soc));const plan=V(E.plan);const evs=V(E.evs);const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};const l1=L1();const l2kw=(parseFloat(V(E.ra))||0)+(parseFloat(V(E.rb))||0);const evst=l2kw>0.1||l1==='drawing'?'Charging':(evs==='charging'?'Idle':cap(evs));
-const W9=window.__v9ev=window.__v9ev||{};W9.h=hass;W9.id=E.on;W9.m=om;
-if(!W9.step)W9.step=d=>{const w=window.__v9ev;if(w.m==null||!w.h||!w.id)return;const n=((w.m+d)%1440+1440)%1440;w.m=n;w.h.callService('time','set_value',{entity_id:w.id,time:String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+':00'})};
+const W9=window.__v9ev=window.__v9ev||{};W9.h=hass;W9.id=E.on;if(W9.pend==null||om===W9.pend||Date.now()-(W9.pendAt||0)>5000){W9.pend=null;W9.m=om;}
+if(!W9.step)W9.step=d=>{const w=window.__v9ev;if(w.m==null||!w.h||!w.id)return;const n=((w.m+d)%1440+1440)%1440;w.m=n;w.pend=n;w.pendAt=Date.now();w.h.callService('time','set_value',{entity_id:w.id,time:String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+':00'})};
 const sb=(d,l,a)=>`<button type="button" aria-label="${a}" onclick="window.__v9ev.step(${d});event.stopPropagation()" style="pointer-events:auto;cursor:pointer;border:0;border-radius:12px;min-width:48px;min-height:46px;background:#22262a;color:#eceff1;font:600 20px 'Open Sans',sans-serif;flex-shrink:0">${l}</button>`;
 let note='';if(!ovn)note='<span class="dim">Overnight start is off: cars start charging when they plug in.</span>';
 else if(om!=null){const pr=perAt(om);const fp=fm!=null?perAt(fm):'';const ms=A(E.plan,'must_start_by_dt');const msf=ms&&TD(ms)>Date.now();
- note=`${PL[pr]||cap(pr)}.${fm!=null?` ${Math.round(_need)} kWh done ≈${hm12(fm).join(' ')}.`:''}${fp&&fp!==pr?` <span class="orange">Runs into ${(PL[fp]||fp).toLowerCase()} rates.</span>`:''}${msf?` URA starts it by ${T12(ms)} regardless.`:''}`;}
+ note=`${PL[pr]||cap(pr)}.${fm!=null?` ${Math.round(_need)} kWh done ≈${hm12(fm).join(' ')}.`:(flong?` ${Math.round(_need)} kWh takes over a day at the measured rate.`:'')}${fp&&fp!==pr?` <span class="orange">Runs into ${(PL[fp]||fp).toLowerCase()} rates.</span>`:''}${msf?` URA starts it by ${T12(ms)} regardless.`:''}`;}
 const tv=om!=null?hm12(om):['—',''];
 const ONS=`<style>@media (max-width:700px){.ons{flex-wrap:wrap}.ons .onn{flex-basis:100%!important}.ons .onl{width:100%!important}}</style><div class="ons" style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#16181a;display:flex;align-items:center;gap:14px;row-gap:8px;${ovn?'':'opacity:.7'}">
 <span class="onl" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600;width:92px;line-height:1.3">Overnight start</span>
@@ -278,7 +278,7 @@ const H=window.__v9evh=window.__v9evh||{els:new Set(),r:null,at:0,busy:false,mod
 try{if(this&&this.setConfig)H.els.add(this)}catch(e){}
 const rr=()=>H.els.forEach(el=>{if(el.isConnected){try{el.setConfig(el._config)}catch(e){}}else H.els.delete(el)});
 H.rr=rr;const ids=[E.a,E.b,E.p].filter(Boolean);
-if(hass&&hass.connection&&!H.busy&&Date.now()-H.at>1800000){H.busy=true;
+if(hass&&hass.connection&&ids.length&&!H.busy&&Date.now()-H.at>1800000){H.busy=true;
  hass.connection.sendMessagePromise({type:'recorder/statistics_during_period',start_time:new Date(Date.now()-400*864e5).toISOString(),period:'day',statistic_ids:ids,types:['change'],units:{energy:'kWh'}})
  .then(r=>{H.r=r||{};H.at=Date.now();H.busy=false;rr()}).catch(()=>{H.busy=false;H.at=Date.now()-1500000});}
 const dk=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();const mk=d=>d.getFullYear()+'-'+(d.getMonth()+1);
@@ -288,13 +288,13 @@ const A2=day(E.a),B2=day(E.b),PG=day(E.p);
 const today=HD(new Date());const D=[];for(let i=399;i>=0;i--){const d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-i);D.push(d)}
 const cl=v=>Math.max(0,Math.min(80,v||0));const pv=D.map(d=>PG[dk(d)]);
 const l1=D.map((d,i)=>{const v=pv[i];if(v==null)return 0;const w=pv.slice(Math.max(0,i-15),i+16).filter(x=>x!=null).sort((a,b)=>a-b);if(w.length<7)return 0;const base=w[Math.floor(w.length*0.25)];const x=v-base;return x>2?x:0});
-const rows=D.map((d,i)=>({d,a:cl(A2[dk(d)]),b:cl(B2[dk(d)]),l:l1[i]}));
+const rows=D.map((d,i)=>({d,a:cl(A2[dk(d)]),b:cl(B2[dk(d)]),l:cl(l1[i])}));
 const mode=H.mode==='m'?'m':'d';let bars;
 if(mode==='d')bars=rows.slice(-30).map(x=>({k:`${MO[x.d.getMonth()]} ${x.d.getDate()}`,a:x.a,b:x.b,l:x.l,n:+(x.a>3)+ +(x.b>3)}));
 else{const m={};rows.forEach(x=>{const k=mk(x.d);const o=m[k]=m[k]||{k:MO[x.d.getMonth()]+(x.d.getMonth()===0?' ’'+String(x.d.getFullYear()).slice(2):''),a:0,b:0,l:0,n:0};o.a+=x.a;o.b+=x.b;o.l+=x.l;o.n+=(x.a>3)+(x.b>3)});
  const ks=[];for(let i=11;i>=0;i--)ks.push(mk(new Date(today.getFullYear(),today.getMonth()-i,1)));bars=ks.map(k=>m[k]||{k:MO[Number(k.split('-')[1])-1],a:0,b:0,l:0,n:0});}
 const sum=f=>bars.reduce((s,x)=>s+f(x),0);const ta=sum(x=>x.a),tb=sum(x=>x.b),tl=sum(x=>x.l),tot=ta+tb+tl;
-const sa=rows.slice(mode==='d'?-30:-366).filter(x=>x.a>3).length,sb2=rows.slice(mode==='d'?-30:-366).filter(x=>x.b>3).length;
+const k12=new Set();for(let i=11;i>=0;i--)k12.add(mk(new Date(today.getFullYear(),today.getMonth()-i,1)));const inW=mode==='d'?rows.slice(-30):rows.filter(x=>k12.has(mk(x.d)));const sa=inW.filter(x=>x.a>3).length,sb2=inW.filter(x=>x.b>3).length;
 const rate=Math.min(...(A(E.tou,'schedule_today')||[]).map(q=>parseFloat(q.rate)).filter(x=>!isNaN(x)));
 const mx0=Math.max(1,...bars.map(x=>x.a+x.b+x.l));const step=mode==='d'?10:50;const MX=Math.ceil(mx0/step)*step;
 const loading=!H.r;
@@ -760,7 +760,7 @@ R.push({k:'coord',c:adv.length?'orange':'green',i:'auto',t:'URA coordinators',d:
 const ly=A(E.hahm,'layers')||[];const lw=ly.filter(l=>l.status!=='ok');R.push({k:'ha',c:V(E.hahm)==='ok'?'green':'orange',i:'pulse',t:'Home Assistant',d:lw.length?`${lw.map(l=>l.name).join(', ')} warn · ${ly.length-lw.length} layers ok`:(ly.length?'All layers ok':cap(V(E.hahm))),a:'Open'});
 if(E.off){const n=parseInt(V(E.off)||0);const rm=A(E.off,'rooms')||[];R.push({k:'off',c:n?'orange':'green',i:'wifi_off',t:'Devices offline',d:n?`${A(E.off,'device_count')??n} devices: ${rm.slice(0,3).map(r=>r.room).join(', ')}${rm.length>3?` +${rm.length-3} more`:''}`:'none',a:n?'List':''});}
 const gs=V(E.gen);const u2=V(E.ups2);R.push({k:'gen',c:(gs&&!gs.toLowerCase().includes('ready'))||u2==='COMMLOST'?'orange':'green',i:'bolt',t:'Backup power',d:`Generac ${gs||'—'} · AV UPS ${V(E.ups1)||'—'} · network UPS ${ok(u2)&&u2!=='COMMLOST'?u2:'not reporting'}`,a:'Open'});
-if(E.hh){const hs=V(E.hh);const hp=A(E.hh,'problems')||[];const sy=A(E.hh,'systems')||[];const cv=A(E.hh,'coverage')||{};const dn=sy.filter(x=>(cv[x.name]||{}).live!=='yes').map(x=>x.name);
+if(E.hh){const hs=V(E.hh);const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);const hp=(A(E.hh,'problems')||[]).map(esc);const sy=A(E.hh,'systems')||[];const cv=A(E.hh,'coverage')||{};const dn=sy.filter(x=>(cv[x.name]||{}).live!=='yes').map(x=>x.name);
  R.push({k:'hvac',c:hs==='problem'?'red':(dn.length||!ok(hs)?'orange':'green'),i:'thermo',t:'HVAC equipment',d:hs==='problem'?hp.join(' · '):(!ok(hs)?cap(hs):`${sy.length-dn.length} of ${sy.length} systems reporting${dn.length?' · no data from '+dn.join(', '):''} · all checks ok`),a:'Open'});}
 R.push({k:'saf',c:V(E.safety)==='normal'?'green':'red',i:'shield',t:'Safety',d:`${A(E.safety,'sensors_monitored')??'—'} sensors · ${A(E.safety,'active_hazards')??0} hazards`,a:''});
 const la=V(E.last);R.push({k:'last',c:'green',i:'clock',t:'Last URA activity',d:ok(la)?la:'—',a:''});

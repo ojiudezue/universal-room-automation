@@ -37334,15 +37334,16 @@ cards:
 - id: V9-EV-ONSET-AND-HISTORY-1
   title: "v9 Energy page EV section: overnight charge-start control and 30-day charge history"
   thread: "dashboard"
-  status: pre_planning
+  status: done
   tier: 1
   created: "2026-12-10 07:45"
-  updated: "2026-12-10 07:45"
+  updated: "2026-12-10 16:30"
   problem_solution: ["Problem: the v9 EV tile has no control for the overnight charge onset (time.ura_energy_coordinator_ev_charge_onset_time, live 01:00) and no history of how much energy went into the cars and when. Solution: mockup https://claude.ai/artifact/X4FFiUkdEfw4fUh79dgNVa - onset stepper (+/-30 min) with tonight's TOU strip, start/finish markers and plain-language note; history tile with 30-day stacked kWh per day (Garage A L2 from SPAN garage A EVSE consumed_energy statistics, L1 estimated from the Emporia garage plugs circuit above its ~4.3 kWh/day baseline, Garage B L2 from Emporia garage_b), totals, and start-hour histogram over TOU bands. Data checked 12-10: 8 L2 sessions ~22 kWh, 7 started at 01:00, 1 midday 11-23; L1 ~51 kWh over 5 days; Garage B 0."]
   origin: {"date": "2026-12-10", "gist": "Operator: 'the EV section of the energy page on Ura v9 is lacking: The charge onset timer control. I think it set to 1 am. also some history: how much charge was dumped into the EVs and when. Maybe a graph. Mock it up and show it to me.'"}
   next: "REVIEW: operator approves the full-page lockup (mockup v6, 3 artboards / 4 viewports) -> build in scripts/ura_v9/pages.py: EN_EV gains the Overnight start stepper row (time entity, 30-min steps); EN_RATES gains the EV charging window band + legend; new full-width tile 'EV charge history' after the EV+rates row (recorder statistics, 30 days / 12 months, chargers not cars); the EV+rates grid2 gets a TABLET override to one column; D4 CPU check on the wall panel."
   operator_2026_12_10_design: 'Operator: "No need to hard couple the charger to the car model in the diagram. The previous labeling was fine. Cars can move btw chargers. Make sure the design is mobile friendly and legends make sense." / "You might have added too much. Avg per charge and when charging started feels redundant" / "Charge History > EV Charge History. Make sure this will all fit into the larger Energy page properly. Lock up the full page with the additions. And think about the adjustments we need to make for the 4 viewports we support"'
   links: {parent: URA-V9-DASHBOARD-1}
+  shipped_2026_12_10: 'Built and saved live (commits 39204c346 + review fix-up). Overnight start stepper (time.set_value, 30-min steps, finish from dp_needed_kwh / measured charger rate), EV window + legend on Rates (HTML bar), full-width EV charge history (Emporia per-EVSE daily stats, L1 estimated from garage plugs above rolling 25th-percentile baseline, 30 days / 12 months), EV+rates and microgrid rows stack on tablet (microgrid overflowed 820 by 33 px, pre-existing). Verified headless at 1280x720, 1280x800, 820x1180, 390x844: no horizontal overflow, no clipping. Tier-1 review SHIP-with-fixes: 3 MEDIUM (stepper lost taps, unbounded finish, 12-month count window) + LOW 4/6/7 fixed. Open caveat: L1 estimate reads low when most days are charging days.'
 - id: D7-PERIMETER-PAIR-DRILL-STALE-1
   title: "D7 hygiene: perimeter_alert_nm_routing pair drill stays green (anchor no longer bites), so the D7 gate is never all-pass"
   thread: "test-infra"
@@ -37356,14 +37357,15 @@ cards:
 - id: V9-HVAC-HEALTH-ROW-1
   title: "v9: show the new HVAC health sensor (problems + coverage) on the Climate/House health pages and the Needs-you row"
   thread: "dashboard"
-  status: planned
+  status: done
   tier: 1
   created: "2026-12-10 08:40"
-  updated: "2026-12-10 08:40"
+  updated: "2026-12-10 16:30"
   problem_solution: ["Problem: v5.108.57 added sensor.ura_hvac_coordinator_hvac_health (ok/problem, `problems` one-liners, unrecorded `problem_details`/`coverage`) but no v9 surface reads it, so a raised health problem is visible only via the NM. Solution: add it to the v9 Needs-you row when state=problem and a small HVAC health block on the Climate/House health page (problems list, per-system coverage, re-baseline button)."]
   origin: {"date": "2026-12-10", "gist": "Planner/plan review loose end on HVAC-HEALTH-ANOMALY-1212."}
   next: "Me: build in scripts/ura_v9 with the EV section work (V9-EV-ONSET-AND-HISTORY-1) once the operator approves that mockup."
   links: {parent: URA-V9-DASHBOARD-1, related: HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1}
+  shipped_2026_12_10: 'Built with V9-EV-ONSET-AND-HISTORY-1: House health row HVAC equipment (red on problem, orange when a system is not live), Needs-you line on problem, owner controls HVAC health alerts switch + Re-baseline HVAC airflow button (confirmation). Live render: 3 of 3 systems reporting, all checks ok.'
 parked:
 - title: Pre-roll frame buffer
   revisit_if: rising-edge frames look late for fast walkers
