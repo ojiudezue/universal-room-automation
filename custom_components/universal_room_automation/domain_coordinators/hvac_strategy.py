@@ -317,6 +317,9 @@ class HealthEntities:
     config_entry_id: str = ""
     entities: dict[str, str] = field(default_factory=dict)
     disabled: tuple[str, ...] = ()
+    # Review A-M1: True = heat pump (heats on the outdoor unit), False =
+    # indoor-unit heat only (furnace), None = unknown (H3 stays off).
+    heat_pump: Optional[bool] = None
 
     @property
     def empty(self) -> bool:
@@ -701,6 +704,24 @@ class CarrierStrategy(GenericStrategy):
     app_name: Optional[str] = "Bryant"
 
     # ---- HVAC-HEALTH-ANOMALY D4 --------------------------------------
+    @staticmethod
+    def _heat_pump(hass: Any, select_entry: Any) -> Optional[bool]:
+        """Review A-M1. ha_carrier 3.3.2 `select.py` HeatSourceSelect offers
+        an "outdoor unit only" option ONLY when the profile's
+        outdoor_unit_type is a heat pump (hp1stg / hp2stg / varcaphp /
+        multistghp / GeoHP): 3 options = heat pump, 2 = furnace + AC. No
+        select / no state → None (unknown)."""
+        if select_entry is None or getattr(select_entry, "disabled_by", None) is not None:
+            return None
+        try:
+            st = hass.states.get(select_entry.entity_id)
+            opts = (st.attributes or {}).get("options") if st is not None else None
+        except Exception:  # noqa: BLE001
+            return None
+        if not isinstance(opts, (list, tuple)) or len(opts) < 2:
+            return None
+        return len(opts) >= 3
+
     def health_entities(self, hass: Any, climate_entity: str) -> HealthEntities:
         """Resolve the system's health entities through the REGISTRY.
 
@@ -742,6 +763,7 @@ class CarrierStrategy(GenericStrategy):
                 config_entry_id=str(getattr(entry, "config_entry_id", "") or ""),
                 entities=found,
                 disabled=tuple(disabled),
+                heat_pump=self._heat_pump(hass, by_uid.get(f"{serial}_heat_source")),
             )
         except Exception:  # noqa: BLE001
             _LOGGER.debug("health_entities: registry read failed", exc_info=True)

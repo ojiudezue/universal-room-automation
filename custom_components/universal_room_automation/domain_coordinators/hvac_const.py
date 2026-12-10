@@ -1500,6 +1500,12 @@ HVAC_CDH_MIN_DAY: Final = 40.0         # record a day only when CDH >= this
 HVAC_DAILY_STATS_MIN_HOURS: Final = 22  # both hourly series need >= this
 HVAC_CDH_SEED_DAYS: Final = 180        # seed window (days) when n == 0
 HVAC_CDH_MIN_SAMPLES: Final = 14       # detector maturation gate (days)
+# Review A-L2: record a day only this long after local midnight (the 23:00
+# hourly statistic is compiled after the hour ends).
+HVAC_CDH_RECORD_DELAY_S: Final = 3600
+# Review A-L2: a `partial_day` younger than this many days is retried, not
+# skipped for good (the recorder may still be compiling).
+HVAC_CDH_PARTIAL_RETRY_DAYS: Final = 2
 
 # D5 health checks.
 HVAC_HEALTH_OFFLINE_S: Final = 3600        # H1: above the 12-04 blips (<= 32 min)

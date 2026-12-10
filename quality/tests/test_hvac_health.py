@@ -82,7 +82,7 @@ class Rig:
     """One system, one zone; every input live at T0."""
 
     def __init__(self, mods, *, suffixes=ALL_SUFFIXES, disabled=(), alerts=True,
-                 reload_ineffective=False, store=None, zone="zone_2"):
+                 reload_ineffective=False, store=None, zone="zone_2", heat_pump=False):
         self.HH = mods["hvac_health"]
         S = mods["hvac_strategy"]
         self.t = T0
@@ -97,7 +97,7 @@ class Rig:
         ents = {s: f"sensor.x_{s}" for s in suffixes}
         self.he = S.HealthEntities(system_serial=SER, device_id="dev_x",
                                    config_entry_id="entry_x", entities=ents,
-                                   disabled=tuple(disabled))
+                                   disabled=tuple(disabled), heat_pump=heat_pump)
 
         async def _store_event(ev):
             self.rows.append(ev)
@@ -310,7 +310,8 @@ def test_h7_fires_past_limit(mods):
     r = Rig(mods)
     _h7(r, dur=3660)
     assert r.raised() == ["H7"]
-    assert "below its heat setting (70 °F)" in r.mon.problems()[0]
+    assert "below its heat setting (70 °F)" in r.mon.problem_details()[0]
+    assert r.mon.problems() == ["Upstairs: can't hold temperature"]
 
 
 def test_h7_quiet_inside_limit(mods):
@@ -437,7 +438,8 @@ def test_h10_display_only_no_row_no_nm(mods):
                      low=None, high=None)
     r.at(T0 + 5401)
     assert r.mon.state() == "problem"
-    assert "heating for 1 h 30 min" in r.mon.problems()[0]
+    assert "heating for 1 h 30 min" in r.mon.problem_details()[0]
+    assert r.mon.problems() == ["Upstairs: running far too long"]
     assert r.rows == [] and r.notes == []
     r2 = Rig(mods)
     _firing(r2, T0)
@@ -1018,7 +1020,8 @@ def test_health_sensor_reads_coordinator_status(mods):
     r.at(T0 + 1)
     st = coord.get_health_status()
     assert st["state"] == "problem"
-    assert st["problems"] == ["Filter life is at 7 %. Replace the filter."]
+    assert st["problems"] == ["Upstairs: filter low"]
+    assert st["problem_details"] == ["Filter life is at 7 %. Replace the filter."]
     assert st["last_raised"] == datetime.fromtimestamp(T0 + 1, tz=timezone.utc).isoformat()
     assert st["coverage"]["Upstairs"]["H6"] == "ok"
 
@@ -1079,7 +1082,8 @@ def test_unrecorded_attrs(mods):
                 "_hvac_device_info": lambda: None}
     exec(compile(ast.Module(body=[node], type_ignores=[]), "sensor_health", "exec"), ns)
     cls = ns["HVACHealthSensor"]
-    assert cls._unrecorded_attributes == frozenset({"systems", "coverage", "references"})
+    assert cls._unrecorded_attributes == frozenset(
+        {"systems", "coverage", "references", "problem_details"})
     sen = cls.__new__(cls)
     sen.hass = MagicMock()
     hvac = MagicMock()
@@ -1140,3 +1144,139 @@ def test_inv_port_check_is_not_vacuous():
     assert hashlib.sha256(b"sys_a").hexdigest() not in fx["house_id_hashes"]
     planted = "x " + "1234" + "w" + "567890" + " y"
     assert re.search(r"\b\d{4}w\d{6}\b", planted)
+
+
+# ---------------------------------------------------------------------------
+# Fix-up round (reviews A / B)
+# ---------------------------------------------------------------------------
+
+def test_handlers_are_callbacks(mods):
+    """B-HIGH: listeners run on the event loop, never in the executor."""
+    from homeassistant.core import HassJobType, get_hassjob_callable_job_type
+    r = Rig(mods)
+    assert get_hassjob_callable_job_type(r.mon._on_state_event) is HassJobType.Callback
+    assert get_hassjob_callable_job_type(r.mon._on_registry_event) is HassJobType.Callback
+    coord, _h = H.make_coord(mods)
+    for name in ("_on_ha_started_cdh", "_on_cdh_delay_elapsed",
+                 "_on_ha_started_release_boot_settle", "_on_zone_climate_state_change"):
+        assert get_hassjob_callable_job_type(getattr(coord, name)) is HassJobType.Callback, name
+
+
+def test_h1_subtick_flap_restarts_clock(mods):
+    """A-H1 repro: off T, tick T+60, on T+3000, off T+3060, tick T+3700 →
+    only 640 s continuous: must NOT raise; raises 3600 s after T+3060."""
+    r = Rig(mods)
+    r.feed("online", "off", T0)
+    r.at(T0 + 60)
+    r.feed("online", "on", T0 + 3000)
+    r.feed("online", "off", T0 + 3060)
+    r.at(T0 + 3700)
+    assert r.raised() == []
+    r.at(T0 + 3060 + 3599)
+    assert r.raised() == []
+    r.at(T0 + 3060 + 3600)
+    assert r.raised() == ["H1"]
+
+
+def test_h8_subtick_flap_restarts_clock(mods):
+    r = Rig(mods)
+    r.feed("line_voltage", "210", T0)
+    r.at(T0 + 60)
+    r.feed("line_voltage", "240", T0 + 300)
+    r.feed("line_voltage", "210", T0 + 330)
+    r.at(T0 + 700)
+    assert r.raised() == []
+
+
+def test_clear_clock_restarts_on_subtick_blip(mods):
+    """A LOW: a raised episode whose condition comes back and goes away
+    between two ticks restarts its clear clock at the data time."""
+    r = Rig(mods)
+    r.feed("filter_remaining", "10", T0)
+    r.at(T0 + 1)
+    r.feed("filter_remaining", "100", T0 + 2)
+    r.at(T0 + 300)                                # clear clock starts
+    r.feed("filter_remaining", "9", T0 + 1000)    # blip back (sub-tick)
+    r.feed("filter_remaining", "100", T0 + 1100)
+    r.at(T0 + 300 + 1800)                         # 1100 s since the blip
+    assert r.raised() == ["H6"]
+    r.at(T0 + 1100 + 1800)
+    assert r.raised() == []
+
+
+def test_h3_off_on_heat_pump_and_unknown(mods):
+    """A-M1: heat pump (or unknown equipment) never pages H3."""
+    for hp, cov in ((True, "not_applicable_heat_pump"), (None, "equipment_unknown")):
+        r = Rig(mods, heat_pump=hp)
+        _heat_call_idu_off(r, T0)
+        r.at(T0 + 3600)
+        assert r.raised() == [], hp
+        assert r.mon.coverage(T0)["Upstairs"]["H3"] == cov
+
+
+def test_heat_pump_heating_stage_not_mixed_into_cooling(mods):
+    """A-M1: ODU staged while the zone heats maps to heat_odu_N, not cool_N."""
+    r = Rig(mods, heat_pump=True)
+    r.climate_sample(T0, action="heating", temp=66.0, low=70.0, high=76.0)
+    r.feed("odu_status", "Stage 1", T0 + 1)
+    assert r.mon.systems[SER].stage == "heat_odu_1"
+    r.climate_sample(T0 + 100, action="cooling", temp=80.0, low=70.0, high=76.0)
+    assert r.mon.systems[SER].stage == "cool_1"
+
+
+def test_only_resolved_zones_are_watched(mods):
+    """A-L1: a zone whose climate resolves no health system is not watched."""
+    r = Rig(mods)
+    S = mods["hvac_strategy"]
+    r.mon._resolve_fn = lambda c: r.he if c == r.climate else S.HealthEntities()
+    r.mon.set_zones({r.zone: r.climate, "zone_eco": "climate.eco"})
+    r.mon.resolve()
+    assert "climate.eco" not in r.mon.watched_entities()
+    assert r.climate in r.mon.watched_entities()
+
+
+def test_h3_and_h9_wording(mods):
+    """A-L4: plan wording."""
+    r = Rig(mods)
+    _heat_call_idu_off(r, T0)
+    r.at(T0 + 600)
+    assert r.mon.problem_details()[0].endswith("Zone 66 °F, set to 70 °F.")
+    r2 = Rig(mods)
+    for i in range(4):
+        r2.mon.note_short_run(r2.zone, T0 + 600 * i, "heating")
+    r2.at(T0 + 1800)
+    assert "each run under 5 min" in r2.mon.problem_details()[0]
+
+
+def test_problems_attribute_is_stable_across_ticks(mods):
+    """B-L3: a standing problem does not change the RECORDED attribute."""
+    r = Rig(mods)
+    r.feed("online", "off", T0)
+    r.at(T0 + 3600)
+    first = (list(r.mon.problems()), list(r.mon.problem_details()))
+    r.at(T0 + 3900)
+    assert r.mon.problems() == first[0]
+    assert r.mon.problem_details() != first[1]
+
+
+def test_boot_settle_once_listener_not_on_unsub_list(mods):
+    """B-L1 (pre-existing twin): the boot-settle STARTED once-listener is
+    not on _unsub_listeners and is dropped when it fires."""
+    coord, hass = H.make_coord(mods)
+    coord._boot_settle_started_unsub = lambda: None
+    coord._on_ha_started_release_boot_settle(None)
+    assert coord._boot_settle_started_unsub is None
+
+
+def test_paused_time_dropped_when_run_restarts(mods):
+    """A-H1: when the run restarts, time frozen during an earlier pause is
+    not subtracted from the new run (paused_s resets with the anchor)."""
+    r = Rig(mods)
+    r.feed("line_voltage", "210", T0)
+    r.at(T0 + 60)                                  # TRUE, anchor T0
+    for t in range(400, 4800, 300):
+        r.at(T0 + t, keep_live=False)              # websocket stale -> HOLD
+    r.feed("line_voltage", "240", T0 + 4900)
+    r.feed("line_voltage", "210", T0 + 4910)       # run restarts
+    r.at(T0 + 4910 + 600)
+    assert r.raised() == ["H8"]

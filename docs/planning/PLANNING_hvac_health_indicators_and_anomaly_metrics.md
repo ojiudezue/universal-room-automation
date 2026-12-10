@@ -466,3 +466,16 @@ All earlier questions are answered (top table). Remaining:
 6. **INV-GATE:** the gate is `system live`; the plan's "or H1 holds" is implied (H1's condition `online` ≠ on makes the system not live).
 7. **New rung-1 numbers:** `HVAC_HEALTH_STATIC_REF_MIN_RUN_S` 600 (the plan's "run ≥ 10 min"), `HVAC_HEALTH_VOLTAGE_RANGE_A_MIN_V/MAX_V` 228/252, `HVAC_HEALTH_STORE_KEY_SUFFIX`.
 8. **H5 with < 3 readings or idle:** HOLD (no verdict), so a raised H5 does not clear between runs.
+
+### §11 fix-up round (build reviews A and B, 2026-12-10)
+
+9. **Listeners are `@callback`** (`_on_state_event`, `_on_registry_event`; review B-HIGH); a test checks `HassJobType.Callback` for every new handler.
+10. **Raise clock restarts with the data** (A-H1): a not-yet-raised episode whose TRUE verdict has a later `since` re-anchors (paused time dropped), so a sub-tick flap restarts "continuously ≥ N". The clear clock also restarts at the data time when H1/H6/H8 show a sub-tick return of the condition.
+11. **Heat pumps** (A-M1): ha_carrier 3.3.2 exposes no unit type on the ODU/IDU status sensors, but `select.py` `HeatSourceSelect` offers an outdoor-only option only for heat-pump outdoor units. The adapter reads the `<serial>_heat_source` select's option count (3 = heat pump, 2 = furnace + AC, else unknown). H3 runs only on a known furnace system (coverage `not_applicable_heat_pump` / `equipment_unknown`). A staged ODU while the zone heats maps to `heat_odu_N`, never `cool_N`.
+12. Only zones with a resolved health system are watched (A-L1).
+13. **Wh/CDH timing** (A-L2): the task starts `HVAC_CDH_RECORD_DELAY_S` (3600, rung 1) after local midnight. A `partial_day` younger than `HVAC_CDH_PARTIAL_RETRY_DAYS` (2, rung 1) stops the zone's advance and is retried at the next hinge.
+14. The fallback outdoor sensor must declare a `state_class`; otherwise the coverage reason is `no_statistics` (A-L3).
+15. NM wording (A-L4): H3 ends "Zone X °F, set to Y °F."; H9 says "each run under N min" (N from the D1 threshold of the run's mode).
+16. **Once-listeners** (B-L1): the HA-started once-listeners (D3 and the pre-existing boot-settle one) are kept off `_unsub_listeners`, nulled when they fire, and called at teardown only while still pending. The D3 delay timer is cancelled at teardown.
+17. The D3 task does nothing when `load_baselines` failed this boot (B-L2).
+18. **Recorder churn** (B-L3): `problems` holds stable one-liners ("Upstairs: filter low"). The full sentences with live numbers moved to the unrecorded `problem_details`.

@@ -1019,6 +1019,9 @@ class HVACCoordinator(BaseCoordinator):
         self._cdh_pending_day: str | None = None
         self._cdh_wait_unsub: Any = None
         self._cdh_declared: bool = False
+        self._cdh_delay_unsub: Any = None
+        # Review B-L1: once-listeners kept OUT of _unsub_listeners.
+        self._boot_settle_started_unsub: Any = None
 
     @property
     def zone_manager(self) -> ZoneManager:
@@ -1345,11 +1348,14 @@ class HVACCoordinator(BaseCoordinator):
             except Exception:  # noqa: BLE001
                 EVENT_HOMEASSISTANT_STARTED = "homeassistant_started"
             try:
-                _unsub_started = self.hass.bus.async_listen_once(
+                # Review B-L1: a once-listener removes itself when it fires;
+                # calling its unsub afterwards makes HA log an ERROR. Keep it
+                # apart and drop it on fire; teardown calls it only if still
+                # pending.
+                self._boot_settle_started_unsub = self.hass.bus.async_listen_once(
                     EVENT_HOMEASSISTANT_STARTED,
                     self._on_ha_started_release_boot_settle,
                 )
-                self._unsub_listeners.append(_unsub_started)
             except Exception:  # noqa: BLE001
                 _LOGGER.debug(
                     "HVAC boot-settle: failed to register "
@@ -1943,6 +1949,7 @@ class HVACCoordinator(BaseCoordinator):
     @callback
     def _on_ha_started_release_boot_settle(self, _event: Any) -> None:
         """EVENT_HOMEASSISTANT_STARTED listener — Predicate B path 1."""
+        self._boot_settle_started_unsub = None  # fired: HA already removed it
         self._release_boot_settle("ha_started")
 
     @callback
@@ -8024,7 +8031,7 @@ class HVACCoordinator(BaseCoordinator):
         """D7 sensor read (display only)."""
         mon = self._health_monitor
         if mon is None:
-            return {"state": "ok", "problems": [], "last_raised": None,
+            return {"state": "ok", "problems": [], "problem_details": [], "last_raised": None,
                     "systems": [], "coverage": {}, "references": {}}
         last = mon.last_raised
         try:
@@ -8037,6 +8044,7 @@ class HVACCoordinator(BaseCoordinator):
         return {
             "state": mon.state(),
             "problems": mon.problems(),
+            "problem_details": mon.problem_details(),
             "last_raised": last_iso,
             "systems": mon.systems_attr(),
             "coverage": mon.coverage(),
@@ -8091,6 +8099,11 @@ class HVACCoordinator(BaseCoordinator):
                 # sensor URA already uses (CONF_OUTSIDE_TEMP_SENSOR,
                 # hvac_covers.configured_outdoor_temp_entity).
                 temp = self._house_outdoor_temp_entity()
+                if temp and not self._has_long_term_statistics(temp):
+                    # Review A-L3: a sensor with no state_class has no
+                    # long-term statistics; it could never feed a day.
+                    reasons[zid] = "no_statistics"
+                    continue
             if not load:
                 reasons[zid] = "no_load_sensor"
                 continue
@@ -8106,6 +8119,24 @@ class HVACCoordinator(BaseCoordinator):
         if mon is not None:
             mon.cdh_coverage = reasons
         return out
+
+    def _has_long_term_statistics(self, entity_id: str) -> bool:
+        """True when the sensor declares a state_class (registry
+        capabilities, else the state attribute): HA compiles long-term
+        statistics only for those."""
+        try:
+            from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+            ent = er.async_get(self.hass).async_get(entity_id)
+            caps = getattr(ent, "capabilities", None) or {}
+            if caps.get("state_class"):
+                return True
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            st = self.hass.states.get(entity_id)
+            return bool(st is not None and (st.attributes or {}).get("state_class"))
+        except Exception:  # noqa: BLE001
+            return False
 
     def _house_outdoor_temp_entity(self) -> str:
         cc = getattr(self, "_cover_controller", None)
@@ -8132,12 +8163,22 @@ class HVACCoordinator(BaseCoordinator):
                 except Exception:  # noqa: BLE001
                     EVENT_HOMEASSISTANT_STARTED = "homeassistant_started"
                 try:
+                    # B-L1: not on _unsub_listeners (a once-listener); nulled
+                    # on fire, called at teardown only while still pending.
                     self._cdh_wait_unsub = self.hass.bus.async_listen_once(
                         EVENT_HOMEASSISTANT_STARTED, self._on_ha_started_cdh,
                     )
-                    self._unsub_listeners.append(self._cdh_wait_unsub)
                 except Exception:  # noqa: BLE001
                     _LOGGER.debug("HVAC CDH: start listener failed", exc_info=True)
+            return
+        self._start_cdh_task()
+
+    @callback
+    def _on_cdh_delay_elapsed(self, _now: Any) -> None:
+        self._cdh_delay_unsub = None
+        if getattr(self, "_tearing_down", False):
+            return
+        if self._cdh_task is not None and not self._cdh_task.done():
             return
         self._start_cdh_task()
 
@@ -8151,6 +8192,22 @@ class HVACCoordinator(BaseCoordinator):
     def _start_cdh_task(self) -> None:
         day = self._cdh_pending_day
         if not day:
+            return
+        # Review A-L2: the 23:00 hourly statistic is compiled after midnight;
+        # wait until HVAC_CDH_RECORD_DELAY_S past the start of the rolling day.
+        from .hvac_const import HVAC_CDH_RECORD_DELAY_S  # noqa: PLC0415
+        try:
+            due = dt_util.start_of_local_day(date.fromisoformat(day)) + timedelta(
+                seconds=HVAC_CDH_RECORD_DELAY_S)
+            wait = (due - dt_util.now()).total_seconds()
+        except Exception:  # noqa: BLE001
+            wait = 0.0
+        if wait > 0:
+            if self._cdh_delay_unsub is None:
+                from homeassistant.helpers.event import async_call_later  # noqa: PLC0415
+                self._cdh_delay_unsub = async_call_later(
+                    self.hass, wait, self._on_cdh_delay_elapsed,
+                )
             return
         self._cdh_task = self.hass.async_create_task(
             self._async_cooling_wh_per_cdh(day)
@@ -8177,6 +8234,7 @@ class HVACCoordinator(BaseCoordinator):
 
     async def _cdh_daily_values(
         self, load: str, temp: str, cls: str, first: date, last: date,
+        reasons: dict[str, str] | None = None,
     ) -> dict[str, float | None]:
         """{day_iso: Wh/CDH or None} for local days first..last."""
         from .hvac_const import (  # noqa: PLC0415
@@ -8195,12 +8253,14 @@ class HVACCoordinator(BaseCoordinator):
         while d <= last:
             s = dt_util.start_of_local_day(d).timestamp()
             e = dt_util.start_of_local_day(d + timedelta(days=1)).timestamp()
-            v, _reason = daily_wh_per_cdh(
+            v, reason = daily_wh_per_cdh(
                 load_rows, temp_rows, s, e, cls,
                 base_f=HVAC_CDH_BASE_F, min_cdh=HVAC_CDH_MIN_DAY,
                 min_hours=HVAC_DAILY_STATS_MIN_HOURS,
             )
             out[d.isoformat()] = v
+            if reasons is not None:
+                reasons[d.isoformat()] = reason
             d += timedelta(days=1)
         return out
 
@@ -8212,6 +8272,15 @@ class HVACCoordinator(BaseCoordinator):
             det = self.anomaly_detector
             if det is None:
                 return
+            if not getattr(det, "_baselines_loaded", True):
+                # Review B-L2: baselines did not load this boot, so neither a
+                # seed nor a record could be saved; advancing cdh_last_day
+                # would lose them for good. Retry on the next hinge.
+                _LOGGER.warning(
+                    "HVAC cooling_wh_per_cdh: anomaly baselines not loaded; "
+                    "skipping until they are")
+                return
+            from .hvac_const import HVAC_CDH_PARTIAL_RETRY_DAYS  # noqa: PLC0415
             yesterday = date.fromisoformat(today) - timedelta(days=1)
             changed = False
             for zone_id, (load, temp, cls) in self._cdh_inputs().items():
@@ -8239,8 +8308,16 @@ class HVACCoordinator(BaseCoordinator):
                     )
                 first = (last + timedelta(days=1)) if last is not None else yesterday
                 first = max(first, yesterday - timedelta(days=HVAC_CDH_SEED_DAYS - 1))
-                vals = await self._cdh_daily_values(load, temp, cls, first, yesterday)
+                why: dict[str, str] = {}
+                vals = await self._cdh_daily_values(load, temp, cls, first, yesterday, why)
                 for day_s, v in sorted(vals.items()):
+                    if (why.get(day_s) == "partial_day"
+                            and (yesterday - date.fromisoformat(day_s)).days
+                            < HVAC_CDH_PARTIAL_RETRY_DAYS):
+                        # Review A-L2: a recent day with too few hours may
+                        # still be compiling: do not advance past it; the
+                        # next hinge retries it.
+                        break
                     # Each completed day replaces the previous day's verdict.
                     det.clear_active_anomalies_filtered(
                         metric_name=HVAC_CDH_METRIC, scope=zone_id,
@@ -9085,7 +9162,14 @@ class HVACCoordinator(BaseCoordinator):
                 await self._health_monitor.async_teardown()
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("HVAC health teardown failed", exc_info=True)
-        self._cdh_wait_unsub = None
+        for _attr in ("_cdh_wait_unsub", "_cdh_delay_unsub", "_boot_settle_started_unsub"):
+            _u = getattr(self, _attr, None)
+            setattr(self, _attr, None)
+            if _u is not None:
+                try:
+                    _u()
+                except Exception:  # noqa: BLE001
+                    pass
 
         # UNLOAD-SYMMETRY-TASK-HYGIENE-1: cancel any pending ComplianceTracker
         # ``schedule_check`` callbacks so they cannot fire against a

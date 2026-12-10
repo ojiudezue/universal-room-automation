@@ -261,3 +261,22 @@ def test_coordinator_resolver_goes_through_adapter(mods, monkeypatch):
     assert mon is not None
     assert next(iter(mon.systems.values())).entities == names
     assert mon.outdoor_temperature_entity("zone_1") == names["outdoor_temperature"]
+
+
+@pytest.mark.parametrize("options,expected", [
+    (["Gas Heat Only", "System in Control"], False),
+    (["Gas Heat Only", "Heat Pump Only", "System in Control"], True),
+    (None, None),
+])
+def test_heat_pump_from_heat_source_options(mods, monkeypatch, options, expected):
+    """A-M1: ha_carrier offers an outdoor-only heat source only for a heat
+    pump outdoor unit (select.py HeatSourceSelect): 3 options = heat pump."""
+    entries, _names = _system()
+    entries.append(_e("select.some_heat_source", f"{SER}_heat_source", "dev1"))
+    _install(monkeypatch, mods, entries)
+    S = mods["hvac_strategy"]
+    hass = MagicMock()
+    st = None if options is None else types.SimpleNamespace(attributes={"options": options})
+    hass.states.get = lambda eid: st if eid == "select.some_heat_source" else None
+    he = S.strategy_for(hass, CLIM).health_entities(hass, CLIM)
+    assert he.heat_pump is expected

@@ -13883,7 +13883,8 @@ class HVACHealthSensor(AggregationEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_icon = "mdi:heart-pulse"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _unrecorded_attributes = frozenset({"systems", "coverage", "references"})
+    _unrecorded_attributes = frozenset(
+        {"systems", "coverage", "references", "problem_details"})
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, entry)

@@ -416,7 +416,7 @@ def test_task_cancelled_at_teardown(mods):
     assert task.cancelled()
 
 
-def test_decision_cycle_hinge_schedules_the_task(mods):
+def test_decision_cycle_hinge_schedules_the_task(mods, monkeypatch):
     """Wire-in: the daily hinge in `_run_decision_cycle` schedules the D3
     task for the day being rolled (enclosing-method anchor)."""
     coord, hass, _det, _st = _rig(mods)
@@ -427,6 +427,7 @@ def test_decision_cycle_hinge_schedules_the_task(mods):
         ran.append(day)
     coord._async_cooling_wh_per_cdh = _body
     coord._last_daily_reset = None
+    monkeypatch.setattr(mods["hvac_const"], "HVAC_CDH_RECORD_DELAY_S", -10**9)
     coord._startup_audit_done = True
     from test_hvac_health import _heavy_patches
     ps = _heavy_patches(coord)
@@ -478,6 +479,12 @@ def test_non_carrier_zone_uses_house_outdoor_temperature(mods):
         data={"entry_type": "integration", "outside_temp_sensor": "sensor.house_out"},
         options={})
     hass.config_entries.async_entries = lambda *_a: [integ]
+    # A-L3: without a state_class there are no long-term statistics.
+    hass.states.async_set("sensor.house_out", "70", {"device_class": "temperature"})
+    assert coord._cdh_inputs() == {}
+    assert coord._health_monitor.cdh_coverage == {"zone_1": "no_statistics"}
+    hass.states.async_set("sensor.house_out", "70", {"device_class": "temperature",
+                                                     "state_class": "measurement"})
     assert coord._cdh_inputs() == {
         "zone_1": ("sensor.ac_load", "sensor.house_out", "power")}
     coord._cdh_last_day = {"zone_1": "2026-07-16"}
@@ -487,3 +494,87 @@ def test_non_carrier_zone_uses_house_outdoor_temperature(mods):
     hass.config_entries.async_entries = lambda *_a: []
     assert coord._cdh_inputs() == {}
     assert coord._health_monitor.cdh_coverage == {"zone_1": "no_outdoor_temperature"}
+
+
+
+def test_record_waits_for_last_hour_compile(mods, monkeypatch):
+    """A-L2: before midnight + HVAC_CDH_RECORD_DELAY_S the task is not
+    started; it is armed with async_call_later and starts when it fires."""
+    coord, hass, _det, _st = _rig(mods)
+    hass.is_running = True
+    from homeassistant.util import dt as dt_util
+    today = dt_util.now().date().isoformat()
+    monkeypatch.setattr(mods["hvac_const"], "HVAC_CDH_RECORD_DELAY_S", 10**9)
+    armed: list = []
+    import homeassistant.helpers.event as hev
+    monkeypatch.setattr(hev, "async_call_later",
+                        lambda h, d, cb: (armed.append((d, cb)), lambda: None)[1])
+    ran: list = []
+
+    async def _body(day):
+        ran.append(day)
+    coord._async_cooling_wh_per_cdh = _body
+    coord._schedule_cooling_wh_per_cdh(today)
+    assert coord._cdh_task is None and len(armed) == 1 and armed[0][0] > 0
+    monkeypatch.setattr(mods["hvac_const"], "HVAC_CDH_RECORD_DELAY_S", -10**9)
+
+    async def _fire():
+        armed[0][1](None)
+        await coord._cdh_task
+    asyncio.run(_fire())
+    assert ran == [today]
+
+
+def test_recent_partial_day_is_retried_not_skipped(mods):
+    """A-L2: a recent day with too few hours does not advance cdh_last_day;
+    once complete it is recorded."""
+    d = date(2026, 7, 17)
+    short = {"sensor.ac_load": _hours(d, lambda t: 1.5)[:20],
+             "sensor.outdoor": _hours(d, lambda t: 80.0)}
+    coord, _hass, det, st = _rig(mods, series=short)
+    coord._cdh_last_day = {"zone_1": "2026-07-16"}
+    asyncio.run(coord._async_cooling_wh_per_cdh("2026-07-18"))
+    assert coord._cdh_last_day == {"zone_1": "2026-07-16"}
+    st.series = _synthetic([d])
+    asyncio.run(coord._async_cooling_wh_per_cdh("2026-07-18"))
+    assert coord._cdh_last_day == {"zone_1": "2026-07-17"}
+    assert det._peek_baseline(METRIC, "zone_1").sample_count == 1
+
+
+def test_old_partial_day_is_skipped(mods):
+    d = date(2026, 7, 10)
+    series = _synthetic([date(2026, 7, 11) + timedelta(days=i) for i in range(7)])
+    series["sensor.ac_load"] += _hours(d, lambda t: 1.5)[:20]
+    series["sensor.outdoor"] += _hours(d, lambda t: 80.0)
+    coord, _hass, det, _st = _rig(mods, series=series)
+    coord._cdh_last_day = {"zone_1": "2026-07-09"}
+    asyncio.run(coord._async_cooling_wh_per_cdh("2026-07-18"))
+    assert coord._cdh_last_day == {"zone_1": "2026-07-17"}
+    assert det._peek_baseline(METRIC, "zone_1").sample_count == 7
+
+
+def test_no_progress_when_baselines_not_loaded(mods):
+    """B-L2: a failed load_baselines this boot → no seed, no cdh_last_day."""
+    days = [date(2026, 7, 1) + timedelta(days=i) for i in range(5)]
+    coord, _hass, det, st = _rig(mods, series=_synthetic(days))
+    det._baselines_loaded = False
+    asyncio.run(coord._async_cooling_wh_per_cdh("2026-07-07"))
+    assert coord._cdh_last_day == {} and st.calls == []
+
+
+def test_cdh_once_listener_not_on_unsub_list(mods):
+    """B-L1: the STARTED once-listener is kept off _unsub_listeners and
+    dropped when it fires."""
+    coord, hass, _det, _st = _rig(mods)
+    hass.is_running = False
+    coord._unsub_listeners = []
+    coord._schedule_cooling_wh_per_cdh("2026-07-04")
+    assert coord._cdh_wait_unsub is not None
+    assert coord._unsub_listeners == []
+    coord._async_cooling_wh_per_cdh = AsyncMock()
+
+    async def _fire():
+        coord._on_ha_started_cdh(None)
+        await coord._cdh_task
+    asyncio.run(_fire())
+    assert coord._cdh_wait_unsub is None

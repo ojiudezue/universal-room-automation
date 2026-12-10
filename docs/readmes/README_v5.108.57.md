@@ -18,11 +18,19 @@ Observe only: no thermostat write, and no decision reads any of it.
   low (10 %), zone cannot hold temperature, line voltage outside ANSI C84.1 Range B, rapid cycling; H10
   (heating run > 90 min) is a sensor line only. Each problem writes one `anomaly_log` row and one HIGH
   notification per episode (H1 grouped per integration; 6/day cap), persisted across restarts.
-- **Entities:** `sensor.ura_hvac_coordinator_hvac_health` (ok/problem; `problems`, `last_raised`; unrecorded
-  `systems`, `coverage`, `references`), switch "HVAC Health Alerts" (default on; off mutes pages only),
+- **Entities:** `sensor.ura_hvac_coordinator_hvac_health` (ok/problem; `problems` = stable one-liners,
+  `last_raised`; unrecorded `problem_details` (full sentences), `systems`, `coverage`, `references`), switch "HVAC Health Alerts" (default on; off mutes pages only),
   button "Re-baseline HVAC Airflow".
 - **D0:** probe gains `section_summer_stats` and `section_fixture`; acceptance fixture
   `quality/tests/fixtures/hvac_health_probe_2026_12.json` (pseudonymised; house ids only as sha256).
+
+## Review fix-up (reviews A/B)
+
+The two event listeners are now callbacks (they ran in the executor). "Continuously ≥ N s" restarts on a
+sub-tick flap. H3 is off on heat pumps or unknown equipment (from the ha_carrier heat-source select). The
+cooling metric waits one hour past midnight and retries a recent partial day; a fallback outdoor sensor
+without statistics reads `no_statistics`. Once-listeners are no longer unsubscribed twice; the D3 task
+skips a boot whose baselines failed to load. Details: plan §11 items 9-18.
 
 ## Tests
 
@@ -30,12 +38,13 @@ Observe only: no thermostat write, and no decision reads any of it.
 `test_hvac_health_db_rows.py`, plus re-anchored `test_v465_observability_gap.py`,
 `test_anomaly_coverage_ctor_wiring.py`, `test_anomaly_undeclare_dead_metrics.py`,
 `test_hvac_short_cycle_producer.py`, `test_runtime_smoke.py`. Fixture replay (INV-QUIET): H1 for all three
-systems on 12-08, one notification, nothing else. 82 per-site source mutations, all red.
+systems on 12-08, one notification, nothing else. 82 per-site source mutations plus 21 in the review fix-up, all red.
 
 ## Live validation (prospective)
 
 - After restart + 15 min: `sensor.ura_hvac_coordinator_hvac_health` = `ok`; `coverage` shows every check ok
-  on 3 systems, H5 stages `capturing` until captured; no `hvac.health.*` row in the first hour.
+  on 3 systems (H3 `ok` = furnace detected; `equipment_unknown` would mean the heat-source select was not
+  read), H5 stages `capturing` until captured; no `hvac.health.*` row in the first hour.
 - `sensor.ura_hvac_coordinator_hvac_anomaly` `metrics_silent` = `[]`; no hvac `zone_call_frequency` /
   `comfort_deviation_hours` row in `metric_baselines`.
 - `metrics.cooling_wh_per_cdh.scopes`: zone_1/2/3 with n ≈ 95 and means near 69 / 52 / 35; no

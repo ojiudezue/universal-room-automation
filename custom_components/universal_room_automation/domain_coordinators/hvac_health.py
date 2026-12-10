@@ -38,6 +38,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
+from homeassistant.core import callback
+
 from .hvac_const import (
     HVAC_DECISION_TICK,
     HVAC_HEALTH_BLOWER_MIN_RPM,
@@ -67,6 +69,8 @@ from .hvac_const import (
     HVAC_HEALTH_VOLTAGE_RANGE_A_MAX_V,
     HVAC_HEALTH_VOLTAGE_RANGE_A_MIN_V,
     HVAC_HEALTH_VOLTAGE_S,
+    SHORT_CYCLE_THRESHOLD_HEAT_S,
+    SHORT_CYCLE_THRESHOLD_S,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -144,15 +148,17 @@ def _join(names: list[str]) -> str:
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def stage_of(idu: Any, odu: Any) -> Optional[str]:
-    """IDU `low`/`high` → heat_low / heat_high, else ODU `Stage N` → cool_N,
-    else None (idle or unreadable)."""
+def stage_of(idu: Any, odu: Any, heating: bool = False) -> Optional[str]:
+    """IDU `low`/`high` → heat_low / heat_high, else ODU `Stage N` →
+    cool_N, or heat_odu_N while the zone calls for heat (a heat pump heats
+    on the outdoor unit; review A-M1: never mix heating readings into a
+    cooling reference), else None (idle or unreadable)."""
     if isinstance(idu, str) and idu in ("low", "high"):
         return f"heat_{idu}"
     if isinstance(odu, str) and odu.startswith("Stage "):
         parts = odu.split()
         if len(parts) >= 2:
-            return f"cool_{parts[1]}"
+            return f"{'heat_odu' if heating else 'cool'}_{parts[1]}"
     return None
 
 
@@ -252,11 +258,12 @@ class Episode:
     paused_s: float = 0.0                # frozen time on the running clock
     pause_started: Optional[float] = None
     observed: float = 0.0
-    text: str = ""
+    text: str = ""      # full sentence (NM + unrecorded details)
+    summary: str = ""   # stable line for the RECORDED `problems` (B-L3)
 
     def to_dict(self) -> dict[str, Any]:
         return {"raised_at": self.raised_at, "observed": self.observed,
-                "text": self.text}
+                "text": self.text, "summary": self.summary}
 
 
 @dataclass
@@ -269,6 +276,7 @@ class System:
     zone_ids: list[str] = field(default_factory=list)
     stage: Optional[str] = None
     stage_since: Optional[float] = None
+    heat_pump: Optional[bool] = None
 
 
 # ---------------------------------------------------------------------------
@@ -307,6 +315,8 @@ class HVACHealthMonitor:
         preset_fn: Optional[Callable[[str, Any], Any]] = None,
         now_fn: Optional[Callable[[], float]] = None,
         store: Any = None,
+        heat_pump_fn: Callable[[Any], Optional[bool]] = (
+            lambda he: getattr(he, "heat_pump", None)),
     ) -> None:
         self.hass = hass
         self._resolve_fn = resolve_fn
@@ -321,6 +331,7 @@ class HVACHealthMonitor:
         self._preset_fn = preset_fn
         self._now_fn = now_fn or _wall_now
         self._store = store
+        self._heat_pump_fn = heat_pump_fn
         self._zones: dict[str, str] = {}           # zone_id -> climate entity
         self.systems: dict[str, System] = {}       # serial -> System
         self._entity_index: dict[str, tuple[str, str]] = {}  # eid -> (serial, suffix)
@@ -338,7 +349,7 @@ class HVACHealthMonitor:
         self._setup_at: Optional[float] = None
         self._unsubs: list[Callable[[], None]] = []
         self._state_unsub: Optional[Callable[[], None]] = None
-        self._display: dict[str, str] = {}         # H10 lines by key
+        self._display: dict[str, tuple[str, str]] = {}  # H10 (summary, text)
         self.cdh_coverage: dict[str, str] = {}     # zone -> D3 reason
         self._dirty = False
 
@@ -372,12 +383,20 @@ class HVACHealthMonitor:
                 systems[he.system_serial] = sys_
             if zone_id not in sys_.zone_ids:
                 sys_.zone_ids.append(zone_id)
+            try:
+                sys_.heat_pump = self._heat_pump_fn(he)
+            except Exception:  # noqa: BLE001
+                sys_.heat_pump = None
         self.systems = systems
         self._entity_index = {
             eid: (s.serial, suf)
             for s in systems.values() for suf, eid in s.entities.items()
         }
-        self._climate_index = {e: z for z, e in self._zones.items()}
+        # A-L1: watch only the climates of zones that belong to a resolved
+        # system (an ecobee/Generic zone is never evaluated, so its stateful
+        # adapter read is never called from here).
+        resolved = {z for s in systems.values() for z in s.zone_ids}
+        self._climate_index = {e: z for z, e in self._zones.items() if z in resolved}
         return before != (set(self._entity_index), set(self._climate_index))
 
     def watched_entities(self) -> list[str]:
@@ -387,7 +406,9 @@ class HVACHealthMonitor:
         return {s.device_id for s in self.systems.values()}
 
     def any_disabled(self) -> bool:
-        return any(s.disabled for s in self.systems.values())
+        """Re-resolve each tick while an entry is disabled or the equipment
+        type is still unknown (cheap in-memory registry reads)."""
+        return any(s.disabled or s.heat_pump is None for s in self.systems.values())
 
     def outdoor_temperature_entity(self, zone_id: str) -> Optional[str]:
         """D3: the system outdoor-temperature entity of a zone (or None)."""
@@ -455,6 +476,7 @@ class HVACHealthMonitor:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("health: registry listener install failed", exc_info=True)
 
+    @callback
     def _on_registry_event(self, event: Any) -> None:
         """M-5: an entity on a watched device changed (enable/disable/
         rename/remove) → re-resolve and re-subscribe."""
@@ -494,6 +516,7 @@ class HVACHealthMonitor:
         await self.async_save()
 
     # ---- ingest -------------------------------------------------------
+    @callback
     def _on_state_event(self, event: Any) -> None:
         try:
             data = event.data
@@ -551,6 +574,9 @@ class HVACHealthMonitor:
                        changed: float, reported: float) -> None:
         ring = self.climate_rings.setdefault(zone_id, Ring())
         ring.add(sample, changed, reported)
+        for sys_ in self.systems.values():
+            if zone_id in sys_.zone_ids:
+                self._track_stage(sys_, changed)
 
     def note_short_run(self, zone_id: str, end_ts: float, mode: str) -> None:
         """H9 feed: appended by the D1 short-cycle producer's short-run
@@ -574,8 +600,20 @@ class HVACHealthMonitor:
         ring = self.rings.get(eid) if eid else None
         return ring.last() if ring is not None else None
 
+    def _heating(self, sys_: System, at: Optional[float] = None) -> bool:
+        for z in sys_.zone_ids:
+            ring = self.climate_rings.get(z)
+            r = (ring.last() if at is None else ring.at(at)) if ring is not None else None
+            if r is not None and r.value.action == "heating":
+                return True
+        return False
+
+    def _stage(self, sys_: System, at: Optional[float] = None) -> Optional[str]:
+        return stage_of(self._value(sys_, "idu_status", at),
+                        self._value(sys_, "odu_status", at), self._heating(sys_, at))
+
     def _track_stage(self, sys_: System, t: float) -> None:
-        new = stage_of(self._value(sys_, "idu_status"), self._value(sys_, "odu_status"))
+        new = self._stage(sys_)
         if new == sys_.stage:
             return
         if sys_.stage is not None and sys_.stage_since is not None:
@@ -584,7 +622,7 @@ class HVACHealthMonitor:
         sys_.stage_since = t
 
     def stage_at(self, sys_: System, t: float) -> Optional[str]:
-        return stage_of(self._value(sys_, "idu_status", t), self._value(sys_, "odu_status", t))
+        return self._stage(sys_, t)
 
     def _close_run(self, sys_: System, stage: str, start: float, end: float) -> None:
         """D6: capture the per-(system, stage) static reference from the
@@ -645,7 +683,7 @@ class HVACHealthMonitor:
             return _HOLD
         since = ring.run_since(lambda v: v != "on")
         if since is None:
-            return _FALSE
+            return Verdict("false", since=ring.run_since(lambda v: v == "on") or 0.0)
         return Verdict("true", since=since, observed=now - since,
                        limit=HVAC_HEALTH_OFFLINE_S, entity_id=eid, samples=1)
 
@@ -669,6 +707,11 @@ class HVACHealthMonitor:
         return ring.run_since(lambda s: s.action == action)
 
     def _h3(self, sys_: System, now: float) -> Verdict:
+        # A-M1: "furnace not firing" means the indoor unit should fire. On a
+        # heat pump (or when the equipment type is unknown) heating runs on
+        # the outdoor unit with the IDU off, so H3 does not apply.
+        if sys_.heat_pump is not False:
+            return _HOLD
         idu = self._reading(sys_, "idu_status")
         if idu is None or idu.value in UNREADABLE:
             return _HOLD
@@ -680,14 +723,19 @@ class HVACHealthMonitor:
             if heat_since is None:
                 continue
             since = max(heat_since, idu_since or heat_since)
+            cur = self.climate_rings[zone_id].last().value
+            setting = cur.low if cur.state == "heat_cool" else cur.setpoint
+            extra = ""
+            if cur.temp is not None and setting is not None:
+                extra = f" Zone {cur.temp:.0f} °F, set to {setting:.0f} °F."
             return Verdict("true", since=since, observed=now - since,
                            limit=HVAC_HEALTH_HEAT_NO_FIRE_S,
                            entity_id=sys_.entities.get("idu_status"),
-                           stage="heat", samples=1)
+                           stage="heat", samples=1, text=extra)
         return _FALSE
 
     def _h4(self, sys_: System, now: float) -> Verdict:
-        stage = stage_of(self._value(sys_, "idu_status"), self._value(sys_, "odu_status"))
+        stage = self._stage(sys_)
         if stage is None:
             if self._value(sys_, "idu_status") in UNREADABLE or self._value(sys_, "odu_status") in UNREADABLE:
                 return _HOLD
@@ -713,7 +761,7 @@ class HVACHealthMonitor:
                        entity_id=sys_.entities.get("blower_speed"), stage=stage, samples=1)
 
     def _h5(self, sys_: System, now: float) -> Verdict:
-        stage = stage_of(self._value(sys_, "idu_status"), self._value(sys_, "odu_status"))
+        stage = self._stage(sys_)
         if stage is None:
             return _HOLD  # idle: airflow cannot be judged
         ref = self.references.get(sys_.serial, {}).get(stage)
@@ -750,7 +798,7 @@ class HVACHealthMonitor:
             return Verdict("true", since=r.changed, observed=r.value,
                            limit=HVAC_HEALTH_FILTER_LOW_PCT,
                            entity_id=sys_.entities.get("filter_remaining"), samples=1)
-        return _FALSE
+        return Verdict("false", since=r.changed)
 
     def _h7(self, zone_id: str, now: float) -> Verdict:
         ring = self.climate_rings.get(zone_id)
@@ -825,7 +873,7 @@ class HVACHealthMonitor:
                 v < HVAC_HEALTH_VOLTAGE_MIN_V or v > HVAC_HEALTH_VOLTAGE_MAX_V)
 
         if not out(r.value):
-            return _FALSE
+            return Verdict("false", since=ring.run_since(lambda v: not out(v)) or r.changed)
         since = ring.run_since(out)
         limit = HVAC_HEALTH_VOLTAGE_MIN_V if r.value < HVAC_HEALTH_VOLTAGE_MIN_V else HVAC_HEALTH_VOLTAGE_MAX_V
         return Verdict("true", since=since or r.changed, observed=r.value, limit=limit,
@@ -894,9 +942,10 @@ class HVACHealthMonitor:
               zone_id: Optional[str], raised: list) -> None:
         if cid in DISPLAY_ONLY:
             if v.kind == "true" and zone_id is not None:
+                name = self._zone_name_fn(zone_id)
                 self._display[key] = (
-                    f"{self._zone_name_fn(zone_id)} has been heating for "
-                    f"{_dur(v.observed)} without stopping."
+                    f"{name}: {_NAMES[cid]}",
+                    f"{name} has been heating for {_dur(v.observed)} without stopping.",
                 )
             return
         ep = self.episodes.get(key)
@@ -916,6 +965,11 @@ class HVACHealthMonitor:
             if ep.clear_anchor is None:
                 ep.clear_anchor = now
                 ep.paused_s = 0.0
+            if v.since and v.since > ep.clear_anchor:
+                # Review A LOW: the condition came back and went away again
+                # between two ticks; the clear clock restarts at that time.
+                ep.clear_anchor = v.since
+                ep.paused_s = 0.0
             if now - ep.clear_anchor - ep.paused_s >= HVAC_HEALTH_CLEAR_S:
                 del self.episodes[key]
                 self._dirty = True
@@ -931,9 +985,13 @@ class HVACHealthMonitor:
                 ep.paused_s = 0.0
             ep.observed = v.observed
             ep.text = self._sentence(cid, sys_, zone_id, v, now)
+            ep.summary = self._summary(cid, sys_, zone_id)
             return
-        if ep.anchor is None:
+        if ep.anchor is None or v.since > ep.anchor:
+            # A-H1: "continuously >= N s". When the data says the run
+            # restarted (a sub-tick flap), the raise clock restarts with it.
             ep.anchor = v.since
+            ep.paused_s = 0.0
         if now - ep.anchor - ep.paused_s < self._HOLD_S[cid]:
             return
         if self._in_boot_grace(now):
@@ -944,6 +1002,7 @@ class HVACHealthMonitor:
         ep.paused_s = 0.0
         ep.observed = v.observed
         ep.text = self._sentence(cid, sys_, zone_id, v, now)
+        ep.summary = self._summary(cid, sys_, zone_id)
         self.last_raised = now
         self._dirty = True
         raised.append({"key": key, "check": cid, "system": sys_, "zone_id": zone_id,
@@ -1064,7 +1123,7 @@ class HVACHealthMonitor:
                     f"thermostat's service screen.")
         if cid == "H3":
             return (f"{name} has called for heat for {_dur(now - v.since)} but "
-                    f"the furnace has not started.")
+                    f"the furnace has not started.{v.text}")
         if cid == "H4":
             return (f"{name} is running ({(v.stage or '').replace('_', ' ')}) but "
                     f"the blower has read {v.observed:.0f} rpm for "
@@ -1086,9 +1145,14 @@ class HVACHealthMonitor:
                     f"Low or high voltage strains the compressor.")
         if cid == "H9":
             verb = "heating" if v.stage == "heating" else "cooling"
+            lim = SHORT_CYCLE_THRESHOLD_HEAT_S if v.stage == "heating" else SHORT_CYCLE_THRESHOLD_S
             return (f"{name} started and stopped {verb} {v.observed:.0f} times "
-                    f"in the last hour, each run short.")
+                    f"in the last hour, each run under {lim // 60} min.")
         return ""
+
+    def _summary(self, cid: str, sys_: System, zone_id: Optional[str]) -> str:
+        name = self._zone_name_fn(zone_id) if zone_id else self._system_name(sys_)
+        return f"{name}: {_NAMES[cid]}"
 
     def _system_name(self, sys_: System) -> str:
         return _join([self._zone_name_fn(z) for z in sys_.zone_ids]) or "HVAC"
@@ -1117,8 +1181,16 @@ class HVACHealthMonitor:
 
     # ---- display ------------------------------------------------------------
     def problems(self) -> list[str]:
+        """Stable one-liners (RECORDED attribute; no live numbers, B-L3)."""
+        out = [ep.summary or ep.text for ep in self.episodes.values()
+               if ep.raised and (ep.summary or ep.text)]
+        out.extend(s for s, _t in self._display.values())
+        return out
+
+    def problem_details(self) -> list[str]:
+        """Full current sentences (UNRECORDED attribute)."""
         out = [ep.text for ep in self.episodes.values() if ep.raised and ep.text]
-        out.extend(self._display.values())
+        out.extend(t for _s, t in self._display.values())
         return out
 
     def state(self) -> str:
@@ -1142,6 +1214,10 @@ class HVACHealthMonitor:
                     c[cid] = "ok"
             if HVAC_HEALTH_FILTER_LOW_PCT <= 0:
                 c["H6"] = "off"
+            if sys_.heat_pump is True:
+                c["H3"] = "not_applicable_heat_pump"
+            elif sys_.heat_pump is None:
+                c["H3"] = "equipment_unknown"
             refs = self.references.get(sys_.serial, {})
             seen = set(refs) | set(self.capture.get(sys_.serial, {}))
             c["H5_stages"] = {st: ("ok" if st in refs else "capturing") for st in sorted(seen)}
@@ -1208,6 +1284,7 @@ class HVACHealthMonitor:
             self.episodes[str(k)] = Episode(
                 raised=True, raised_at=_num(d.get("raised_at")),
                 observed=_num(d.get("observed")) or 0.0, text=str(d.get("text") or ""),
+                summary=str(d.get("summary") or ""),
             )
         self.nm_day = str(blob.get("nm_day") or "")
         try:
