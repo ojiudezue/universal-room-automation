@@ -37339,6 +37339,16 @@ cards:
   origin: {"date": "2026-12-10", "gist": "Operator: 'the EV section of the energy page on Ura v9 is lacking: The charge onset timer control. I think it set to 1 am. also some history: how much charge was dumped into the EVs and when. Maybe a graph. Mock it up and show it to me.'"}
   next: "REVIEW: operator looks at the mockup -> build in scripts/ura_v9/pages.py (EN_EV + new history tile reading recorder statistics via the v9 statistics path), D4 CPU check on the wall panel."
   links: {parent: URA-V9-DASHBOARD-1}
+- id: D7-PERIMETER-PAIR-DRILL-STALE-1
+  title: "D7 hygiene: perimeter_alert_nm_routing pair drill stays green (anchor no longer bites), so the D7 gate is never all-pass"
+  thread: "test-infra"
+  status: planned
+  tier: 1
+  created: "2026-12-10 09:40"
+  updated: "2026-12-10 09:40"
+  problem_solution: ["Problem: test_d7_donor_hygiene.py::test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_nm_routing.py] fails on develop and every branch (baseline_rc=0, mutated_rc=0): neutering the donor's `_scheduled.clear()` no longer turns test_exterior_cycle2.py red. TEST-SUITE-PARALLEL-1 (2026-11-10) retired the perimeter victim-side drills (note at :543) but the _PAIR_DRILLS entry (:438) stayed. Seen at the v5.108.56 and v5.108.57 gates. Solution: confirm the donor fix is still needed (residue drill in _DRILLS?) and either re-point the pair drill at a victim that still depends on it or retire the entry with a note."]
+  origin: {"date": "2026-12-10", "gist": "ura-validator D7 run on HVAC-HEALTH-ANOMALY-1212 branches; pre-existing, not caused by the branch."}
+  next: "Me: verify the donor's residue drill covers it, then retire or re-point the entry."
 parked:
 - title: Pre-roll frame buffer
   revisit_if: rising-edge frames look late for fast walkers
