@@ -1492,6 +1492,18 @@ HVAC_SHORT_CYCLE_MIN_SAMPLES: Final = 14
 # threshold captures the 5-min band a shorter knob would miss.
 SHORT_CYCLE_THRESHOLD_S: Final = 600
 
+# HVAC-HEALTH-ANOMALY D1 (2026-12-10): heating runs use their own, shorter
+# threshold. The 600 s value above was fit to COOLING runs (medians 20-22
+# min); the furnaces' normal low-stage run is 9.4-10.2 min (7-day recorder
+# probe, PLANNING_hvac_health_indicators_and_anomaly_metrics.md §2.1), so
+# 600 s counted nearly every heating run and read critical daily. A run is
+# judged by the hvac_action it STARTED with (a heat run that switches to
+# cooling without an idle stays a heating run). Under 300 s a heating day
+# produces 0-3 counts, the cooling baseline's range, so the metric stays
+# one daily count per zone. Rung: module constant (same governance as
+# SHORT_CYCLE_THRESHOLD_S; retuning should require review).
+SHORT_CYCLE_THRESHOLD_HEAT_S: Final = 300
+
 # ============================================================================
 # Dispatcher signal for HVAC entity updates
 # ============================================================================

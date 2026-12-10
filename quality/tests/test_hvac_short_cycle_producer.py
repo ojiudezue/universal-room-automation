@@ -585,7 +585,13 @@ def _make_hvac_stub_with_bound_methods():
         "_LOGGER": _LOG,
         "dt_util": _DtUtil,
         "callback": _callback,
-        "SHORT_CYCLE_THRESHOLD_S": 600,
+        # HVAC-HEALTH-ANOMALY D1: the REAL constants (not literals) so a
+        # mutation of either value in hvac_const.py reaches these tests;
+        # the D1 boundary tests below pin them with hardcoded literals.
+        "SHORT_CYCLE_THRESHOLD_S": _load_hvac_const().SHORT_CYCLE_THRESHOLD_S,
+        "SHORT_CYCLE_THRESHOLD_HEAT_S": (
+            _load_hvac_const().SHORT_CYCLE_THRESHOLD_HEAT_S
+        ),
         # Review fix-up (A-H1/B-HIGH-2): the callback now guards on
         # STATE_UNAVAILABLE/STATE_UNKNOWN — inject them into the exec ns.
         "STATE_UNAVAILABLE": "unavailable",
@@ -649,6 +655,7 @@ class _CoordStub:
         self._short_cycles_today = {}
         self._short_cycles_today_date = ""
         self._short_cycle_on_since = {}
+        self._short_cycles_today_by_mode = {}
         # B4 fix-up: periodic zone-state-save counter (production sets
         # this to 4 on a genuine rollover so the durable snapshot lands
         # in the same decision cycle).
@@ -1337,3 +1344,151 @@ def test_real_anomaly_detector_exposes_async_save_baselines():
         "AnomalyDetector.save_baselines must stay a coroutine — the "
         "rollover site awaits it"
     )
+
+
+# ===========================================================================
+# HVAC-HEALTH-ANOMALY D1 (2026-12-10): heating runs judged at 300 s,
+# cooling at 600 s, by the hvac_action the run STARTED with.
+# Boundaries use hardcoded literals on purpose (DoD item 6).
+# ===========================================================================
+
+def _run(stub, handler, start_action, seconds, *, end_action="idle",
+         start_from="idle"):
+    """Drive one run: start_from -> start_action, advance, -> end_action."""
+    handler(_fake_event("climate.zone_1", start_from, start_action))
+    _make_hvac_stub_with_bound_methods._now = (
+        _make_hvac_stub_with_bound_methods._now + timedelta(seconds=seconds)
+    )
+    handler(_fake_event("climate.zone_1", start_action, end_action))
+
+
+def _d1_stub(hvac_ns):
+    stub = _CoordStub(["zone_1"], _make_hvac_stub_with_bound_methods._now)
+    return stub, _bind(hvac_ns, "_on_zone_climate_state_change", stub)
+
+
+def test_heating_run_under_10min_not_counted_above_5min(hvac_ns):
+    """INV-SC: the furnace's normal 9.8-min low-stage run is NOT a short
+    cycle (it was under the old 600 s cooling-sized threshold)."""
+    stub, handler = _d1_stub(hvac_ns)
+    _run(stub, handler, "heating", 588)  # 9.8 min
+    assert stub._short_cycles_today.get("zone_1", 0) == 0
+    assert stub._short_cycles_today_by_mode == {}
+
+
+def test_heating_run_under_5min_counted(hvac_ns):
+    stub, handler = _d1_stub(hvac_ns)
+    _run(stub, handler, "heating", 240)  # 4 min
+    assert stub._short_cycles_today["zone_1"] == 1
+    assert stub._short_cycles_today_by_mode == {"zone_1": {"heating": 1}}
+
+
+def test_cooling_threshold_unchanged(hvac_ns):
+    """A 9-min cooling run still counts (cooling keeps 600 s)."""
+    stub, handler = _d1_stub(hvac_ns)
+    _run(stub, handler, "cooling", 540)
+    assert stub._short_cycles_today["zone_1"] == 1
+    assert stub._short_cycles_today_by_mode == {"zone_1": {"cooling": 1}}
+
+
+@pytest.mark.parametrize("seconds,counted", [(299, 1), (300, 0), (301, 0)])
+def test_heating_boundary_299_300(hvac_ns, seconds, counted):
+    stub, handler = _d1_stub(hvac_ns)
+    _run(stub, handler, "heating", seconds)
+    assert stub._short_cycles_today.get("zone_1", 0) == counted
+
+
+@pytest.mark.parametrize("seconds,counted", [(599, 1), (600, 0), (601, 0)])
+def test_cooling_boundary_599_600(hvac_ns, seconds, counted):
+    stub, handler = _d1_stub(hvac_ns)
+    _run(stub, handler, "cooling", seconds)
+    assert stub._short_cycles_today.get("zone_1", 0) == counted
+
+
+def test_mode_switch_without_idle_uses_start_action(hvac_ns):
+    """heating -> cooling with no idle keeps the HEATING start: a 400 s
+    run is above the 300 s heating threshold, so it is NOT counted (it
+    would be under the 600 s cooling one)."""
+    stub, handler = _d1_stub(hvac_ns)
+    handler(_fake_event("climate.zone_1", "idle", "heating"))
+    _make_hvac_stub_with_bound_methods._now += timedelta(seconds=200)
+    handler(_fake_event("climate.zone_1", "heating", "cooling"))
+    _make_hvac_stub_with_bound_methods._now += timedelta(seconds=200)
+    handler(_fake_event("climate.zone_1", "cooling", "idle"))
+    assert stub._short_cycles_today.get("zone_1", 0) == 0
+
+
+def test_mode_switch_cool_to_heat_without_idle_uses_cooling(hvac_ns):
+    """Mirror: a cooling-started 400 s run that ends in heating is judged
+    against 600 s and IS counted, booked as cooling."""
+    stub, handler = _d1_stub(hvac_ns)
+    handler(_fake_event("climate.zone_1", "idle", "cooling"))
+    _make_hvac_stub_with_bound_methods._now += timedelta(seconds=200)
+    handler(_fake_event("climate.zone_1", "cooling", "heating"))
+    _make_hvac_stub_with_bound_methods._now += timedelta(seconds=200)
+    handler(_fake_event("climate.zone_1", "heating", "idle"))
+    assert stub._short_cycles_today["zone_1"] == 1
+    assert stub._short_cycles_today_by_mode == {"zone_1": {"cooling": 1}}
+
+
+def test_heating_run_unavailable_gap_drops_run(hvac_ns):
+    """Existing drop logic: an unavailable endpoint mid-run clears the
+    stamp, so a short heating 'run' across the gap is never counted."""
+    stub, handler = _d1_stub(hvac_ns)
+    handler(_fake_event("climate.zone_1", "idle", "heating"))
+    unavail = MagicMock(attributes={}, state="unavailable")
+    ev = MagicMock()
+    ev.data = {
+        "entity_id": "climate.zone_1", "new_state": unavail,
+        "old_state": MagicMock(attributes={"hvac_action": "heating"},
+                               state="heat"),
+    }
+    handler(ev)
+    assert "zone_1" not in stub._short_cycle_on_since
+    ev2 = MagicMock()
+    ev2.data = {
+        "entity_id": "climate.zone_1",
+        "new_state": MagicMock(attributes={"hvac_action": "heating"},
+                               state="heat"),
+        "old_state": unavail,
+    }
+    handler(ev2)
+    _make_hvac_stub_with_bound_methods._now += timedelta(seconds=60)
+    handler(_fake_event("climate.zone_1", "heating", "idle"))
+    assert stub._short_cycles_today.get("zone_1", 0) == 0
+
+
+def test_heating_run_straddling_midnight(hvac_ns):
+    """23:58 -> 00:02 heating run (240 s). With the stored date still
+    yesterday the existing straddle rule DISCARDS it; once the decision
+    tick has rolled the date to today, the same run counts as heating."""
+    stub, handler = _d1_stub(hvac_ns)
+    stub._short_cycles_today_date = "2026-12-09"
+    _make_hvac_stub_with_bound_methods._now = datetime(2026, 12, 9, 23, 58)
+    _run(stub, handler, "heating", 240)
+    assert stub._short_cycles_today.get("zone_1", 0) == 0
+
+    stub2, handler2 = _d1_stub(hvac_ns)
+    stub2._short_cycles_today_date = "2026-12-10"
+    _make_hvac_stub_with_bound_methods._now = datetime(2026, 12, 9, 23, 58)
+    _run(stub2, handler2, "heating", 240)
+    assert stub2._short_cycles_today["zone_1"] == 1
+    assert stub2._short_cycles_today_by_mode == {"zone_1": {"heating": 1}}
+
+
+def test_by_mode_counts_reset_on_rollover(hvac_ns):
+    stub = _CoordStub(["zone_1"], _make_hvac_stub_with_bound_methods._now)
+    stub._short_cycles_today = {"zone_1": 2}
+    stub._short_cycles_today_by_mode = {"zone_1": {"heating": 2}}
+    stub._short_cycles_today_date = "2026-08-23"
+    emit = _bind(hvac_ns, "_emit_and_reset_short_cycles", stub)
+    import asyncio
+    asyncio.run(emit("2026-08-24"))
+    assert stub._short_cycles_today_by_mode == {}
+    # One metric: the rollover still records the combined count.
+    assert stub.anomaly_detector.calls == [("short_cycle_rate", "zone_1", 2.0)]
+
+
+def test_heat_threshold_constant_value():
+    assert _load_hvac_const().SHORT_CYCLE_THRESHOLD_HEAT_S == 300
+    assert _load_hvac_const().SHORT_CYCLE_THRESHOLD_S == 600
