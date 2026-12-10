@@ -3169,7 +3169,8 @@ cards:
     health_observability.md. Operator process: doc-first -> card -> link (this). Live Zone-1 reset A/B is
     CLEARED by operator but deferred (passive-first). Data gap found: no nudge/ramp-named rows for zone_1
     -> first sub-probe = locate nudge logging.'
-  status: planned
+  status: shipped_organic
+  shipped_version: v5.108.57
   rank: {value: 8, time_criticality: 5, effort: 5}
   thread: hvac
   created: '2026-09-17'
@@ -25608,14 +25609,14 @@ cards:
     and egress_pause_frequency are both event-driven accumulators over rare events, which per RESTART-SAFETY-DOCTRINE-1
     is the hazard class that stays structurally inert; wire them only with an explicit statement of expected
     samples-per-day, or leave them declared-and-suppressed.'
-  status: planned
+  status: shipped_organic
   groom_2026_09_29_rank: 'Rank scored during groom (was default-scored): value 5, time_criticality 3, effort 8 - detector partly blind; fix may touch the shared detector (Tier 2-DB).'
   rank: {value: 5, time_criticality: 3, effort: 8}
   groom_2026_09_29_dupkeys: 'HYGIENE: this card carried the key "disposition_2026_09_26_groom" more than once. YAML keeps only the LAST copy, so the earlier text was invisible to the renderer and to every status read. Earlier copies renamed to <key>_prevN (text preserved verbatim). The effective value is unchanged, verified by a before/after parse of status/next/updated for every card.'
   disposition_2026_09_12_sweep: 'VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) PARTIALLY-DONE: short_cycle_rate now wired (hvac.py:4077). NARROW to the 2 still-unproduced metrics: comfort_deviation_hours (no call site, :4160) + egress_pause_frequency (0 hits). 4/5 wired.'
   relane_2026_09_10: Not a soak -> PRE-PLANNING. Plan the short-cycle producer carrying measured distributions
     as acceptance fixture; decide rolling-24h-per-tick vs per-completed-cycle-log.
-  shipped_version: v5.103.25
+  shipped_version: v5.108.57
   created: 2026-08-20 14:15
   updated: '2026-10-01 05:15'
   refinement_status: refined
