@@ -96,10 +96,10 @@ return CSS+`${hd('check','Saved by climate','AC ease-off | estimate','g')}<div s
 """
 
 CL_WATCH = r"""
-const an=V(E.anom);const n=A(E.anom,'active_anomalies')||0;
+const an=V(E.anom);const n=A(E.anom,'active_anomalies')||0;const bad=!['normal','nominal','ok'].includes(an);
 return CSS+`${hd('pulse','Watch','Manual changes + anomalies','o')}<div class="grow"></div>
 <div class="li" style="margin:0 0 6px"><span>Manual changes today</span><b>${V(E.comp)??0}</b></div>
-<div class="li" style="margin:0 0 6px;${an!=='normal'?'background:rgba(200,116,12,.15)':''}"><span class="${an!=='normal'?'orange':''}">HVAC anomaly · ${cap(an)}</span><b class="${an!=='normal'?'orange':''}">${n}</b></div><div style="height:44px"></div>`;
+<div class="li" style="margin:0 0 6px;${bad?'background:rgba(200,116,12,.15)':''}"><span class="${bad?'orange':''}">HVAC anomaly · ${cap(an)}</span><b class="${bad?'orange':''}">${n}</b></div><div style="height:44px"></div>`;
 """
 
 
