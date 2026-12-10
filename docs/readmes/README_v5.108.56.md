@@ -36,9 +36,12 @@ reset point, constant value. `test_anomaly_coverage_blind_metrics.py`: the real 
 attribute. Per-site mutation drills (builder 8, reviewer 2): each turns named tests red.
 One Tier-1 review: SHIP, no CRITICAL/HIGH/MEDIUM (`docs/reviews/code-review/hvac_short_cycle_heat_mode_D1_review.md`).
 
-## Live validation
+## Live validation — Validated 2026-12-10 (restart 06:50 CST)
 
-To be filled after restart: next local-midnight anomaly_log row for `hvac.short_cycle_rate` per zone
-(expected counts 0–3 on heating days, not 10–18), sensor state no longer `critical` from short cycles,
-`short_cycles_today_by_mode` present, log lines `HVAC short-cycle: zone=… mode=heating …` only for runs
-under 300 s.
+| Criterion | Result | Evidence |
+|---|---|---|
+| New code installed | PASS | Marketplace installed_version v5.108.56; `/config/custom_components/.../hvac.py` contains `SHORT_CYCLE_THRESHOLD_HEAT_S` (3 hits) |
+| Coordinator up after restart | PASS | `sensor.ura_hvac_coordinator_hvac_anomaly` = `partial` (in-memory anomalies cleared by the restart; `comfort_deviation_hours` still not_wired until the batch's Tier 2 release), metrics_active_ratio 3/4; house state home_day |
+| By-mode attribute present | PASS | `short_cycles_today_by_mode` = `{}` right after boot (RAM-only, counts since boot) |
+| No URA errors at boot | PASS | `/api/error_log` since 06:50: no universal_room_automation error/exception lines |
+| Heating days count 0–3 per zone, not 10–18 | PENDING (first rollover 12-11 ~00:03 CST) | One-shot check carried as `due:` on HVAC-SHORT-CYCLE-HEAT-MODE-1: `anomaly_log` rows `hvac.short_cycle_rate` dated 2026-12-11 |
