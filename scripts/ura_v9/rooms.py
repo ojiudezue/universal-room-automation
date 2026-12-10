@@ -73,7 +73,7 @@ def room_card(R, e, area=None):
                {"border": "[[[ return states['%s']&&states['%s'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]" % (e["occ"], e["occ"])},
                {"padding": "10px 14px"}]
     c = tile(area or "auto", ROOM_CARD, E=e, tap={"action": "navigate", "navigation_path": f"/ura-v9/room-{e['slug']}"},
-             hold={"action": "more-info", "entity": e["occ"]}, entity=e["occ"], css=occ_css, timer=30)
+             hold={"action": "more-info", "entity": e["occ"]}, entity=e["occ"], css=occ_css, timer=ROOM_TILE_TIMER_S)
     # Rooms past the 16 grid cells sit in 0px auto rows; their content overflowed and layout-card's #root (overflow-y auto
     # whenever a layout height is set) showed a scrollbar. Clip the card host on the wall layout.
     c["extra_styles"] = PHONE_TILE_CSS + " @media (min-width: 1201px) { :host { height: 100%; overflow: hidden; } }"
@@ -234,8 +234,10 @@ return CSS+`${hd('eye','Occupancy',occ?'In use'+(oa.became_occupied_time?' since
 <div class="grow"></div><div style="height:${E.hold?54:0}px"></div><div class="xs dim ell">${lk?'Last signal: '+cap(lk)+' · ':''}lets go ${Math.round(tot/60)} min after the last signal</div>`;
 """
 
+ROOM_TILE_TIMER_S = 60  # countdown minutes refresh; the ring drains by CSS. Was 30 s: ~1.1 renders/s on Rooms (review B H1)
+
 ROOM_MEMORY = r"""
-const nx=ok(V(E.nxt))?T12(V(E.nxt)):'—';const sl=E.sleep[0]!=null?` · sleep ${T12(new Date(2000,0,1,E.sleep[0]))}–${T12(new Date(2000,0,1,E.sleep[1]))}`:'';
+const nx=ok(V(E.nxt))?T12(V(E.nxt)):'—';const hh=h=>{h=((+h)%24+24)%24;return `${h%12||12} ${h<12?'AM':'PM'}`};const sl=E.sleep[0]!=null?` · sleep ${hh(E.sleep[0])}–${hh(E.sleep[1])}`:'';
 const cell=(a,b,c='')=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:2px"><span class="xs dim">${a}</span><span style="font-size:17px;font-weight:600" class="${c}">${b}</span></div>`;
 return CSS+`${hd('clock','Room memory','Last 7 days')}<div class="mg" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
 ${cell('In use this week',(N(V(E.occ7))??'—')+'%')}${cell('Today so far',(N(V(E.today),1)??'—')+' h')}${cell('Usually back','~'+nx,'teal')}${cell('Comfort score',N(V(E.comfort))??'—')}</div>

@@ -1,0 +1,93 @@
+{
+ "alias": "URA v9: wall panel CPU trip-wire",
+ "description": "v9 plan D4 (PLANNING_ura_v9_dashboard_build.md). A panel's CPU stays above input_number.v9_panel_cpu_alert for 10 min while its screen is on -> one Pushover alert. Set the knob to 0 to disable. Repo copy: configs/ha/automations/ura_v9_panel_cpu_tripwire.json",
+ "mode": "parallel",
+ "max": 10,
+ "triggers": [
+  {
+   "trigger": "numeric_state",
+   "entity_id": "sensor.master_panel_cpu_usage",
+   "above": "input_number.v9_panel_cpu_alert",
+   "for": {
+    "minutes": 10
+   },
+   "id": "master"
+  },
+  {
+   "trigger": "numeric_state",
+   "entity_id": "sensor.study_a_panel_cpu_usage",
+   "above": "input_number.v9_panel_cpu_alert",
+   "for": {
+    "minutes": 10
+   },
+   "id": "study_a"
+  },
+  {
+   "trigger": "numeric_state",
+   "entity_id": "sensor.study_b_panel_cpu_usage",
+   "above": "input_number.v9_panel_cpu_alert",
+   "for": {
+    "minutes": 10
+   },
+   "id": "study_b"
+  },
+  {
+   "trigger": "numeric_state",
+   "entity_id": "sensor.media_room_panel_cpu_usage",
+   "above": "input_number.v9_panel_cpu_alert",
+   "for": {
+    "minutes": 10
+   },
+   "id": "media_room"
+  },
+  {
+   "trigger": "numeric_state",
+   "entity_id": "sensor.kitchen_panel_cpu_usage",
+   "above": "input_number.v9_panel_cpu_alert",
+   "for": {
+    "minutes": 10
+   },
+   "id": "kitchen"
+  },
+  {
+   "trigger": "numeric_state",
+   "entity_id": "sensor.entry_way_panel_cpu_usage",
+   "above": "input_number.v9_panel_cpu_alert",
+   "for": {
+    "minutes": 10
+   },
+   "id": "entry_way"
+  },
+  {
+   "trigger": "numeric_state",
+   "entity_id": "sensor.up_hallway_panel_cpu_usage",
+   "above": "input_number.v9_panel_cpu_alert",
+   "for": {
+    "minutes": 10
+   },
+   "id": "up_hallway"
+  }
+ ],
+ "conditions": [
+  {
+   "condition": "numeric_state",
+   "entity_id": "input_number.v9_panel_cpu_alert",
+   "above": 0
+  },
+  {
+   "condition": "template",
+   "value_template": "{{ is_state('light.' ~ trigger.id ~ '_panel_screen', 'on') }}"
+  }
+ ],
+ "actions": [
+  {
+   "action": "notify.MadroneHAPushover",
+   "continue_on_error": true,
+   "data": {
+    "title": "Wall panel CPU high",
+    "message": "{{ trigger.id | replace('_',' ') | title }} panel CPU has been above {{ states('input_number.v9_panel_cpu_alert') | int }}% for 10 minutes (now {{ states(trigger.entity_id) }}%) with the screen on. Dashboard: {{ states('select.' ~ trigger.id ~ '_panel_dashboard_view') }}."
+   }
+  }
+ ],
+ "id": "ura_v9_panel_cpu_tripwire"
+}

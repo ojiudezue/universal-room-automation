@@ -127,13 +127,22 @@ async def save_v9(cfg, force):
         r = await ws_run([{"type": "lovelace/dashboards/create", "url_path": URL_PATH, "title": TITLE, "mode": "storage",
                            "require_admin": False, "show_in_sidebar": True, "icon": "mdi:home-heart"}])
         print("created", r[0].get("success"), r[0].get("error"))
+        if not r[0].get("success"):
+            sys.exit(6)
     else:
         live = (await ws_run([{"type": "lovelace/config", "url_path": URL_PATH}]))[0].get("result")
-        if live and state_file.exists() and chash(live) != state_file.read_text().strip() and not force:
-            print("REFUSING: live ura-v9 config was edited since the last generator save (use --force).")
-            sys.exit(3)
+        if live and not force:
+            # fail closed (review B M3): no hash file means we cannot tell a UI edit from our own last save
+            if not state_file.exists():
+                print(f"REFUSING: {state_file} is missing, so a UI edit cannot be ruled out (use --force).")
+                sys.exit(3)
+            if chash(live) != state_file.read_text().strip():
+                print("REFUSING: live ura-v9 config was edited since the last generator save (use --force).")
+                sys.exit(3)
     r = await ws_run([{"type": "lovelace/config/save", "url_path": URL_PATH, "config": cfg}])
     print("save", r[0].get("success"), r[0].get("error"))
+    if not r[0].get("success"):
+        sys.exit(6)  # review B M2: never stamp the hash after a failed save
     live = (await ws_run([{"type": "lovelace/config", "url_path": URL_PATH}]))[0].get("result")
     state_file.write_text(chash(live))
 
@@ -163,11 +172,13 @@ async def main():
 
     import fcntl
     OUT.mkdir(exist_ok=True)
-    lockf = open(OUT / ".generate.lock", "w")
+    lock_dir = Path.home() / ".cache" / "ura_v9"   # one lock for every checkout and worktree (review B M4)
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    lockf = open(lock_dir / "generate.lock", "w")
     try:
         fcntl.flock(lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)  # two runs must not interleave out/ files or the push hash
     except BlockingIOError:
-        print("REFUSING: another generate.py run holds out/.generate.lock")
+        print("REFUSING: another generate.py run holds ~/.cache/ura_v9/generate.lock")
         sys.exit(5)
 
     ins = await load_inputs(a.snapshot, a.save_snapshot)
@@ -175,12 +186,12 @@ async def main():
     cfg = views.build(R)
     cfg = scale_fonts(cfg)
     missing = R.missing()
+    if missing:  # before any write: out/ura_v9.json must never hold null entity refs (review A H1)
+        print("UNRESOLVED:", missing)
+        sys.exit(2)
     if a.only != "native":
         (OUT / "ura_v9.json").write_text(json.dumps(cfg, indent=1))
         (OUT / "entity_map.json").write_text(json.dumps(R.used_map(), indent=1, sort_keys=True))
-    if missing:
-        print("UNRESOLVED:", missing)
-        sys.exit(2)
     print(f"v9: views={len(cfg['views'])} entities={len(R.used_map())}")
     native_err = None
     art = None
