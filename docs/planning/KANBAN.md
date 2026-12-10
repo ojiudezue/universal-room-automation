@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-10T08:51:50-06:00_ - _Data commit: `513d1c9a6dbb`_ - _last_reconciled: 2026-12-10_
+_Generated: 2026-12-10T11:42:33-06:00_ - _Data commit: `a8a3912a8840`_ - _last_reconciled: 2026-12-10_
 
 
 ## Columns
@@ -19,7 +19,7 @@ _Generated: 2026-12-10T08:51:50-06:00_ - _Data commit: `513d1c9a6dbb`_ - _last_r
 | ⏳ Waiting on me (Claude) | 2 |
 | 🚀 Shipped (organic open) | 1 |
 | 🅿️ Parked | 160 |
-| ✅ Done | 533 |
+| ✅ Done | 534 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -4246,8 +4246,20 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (533)
+## ✅ Done (534)
 _closed, evidence in refs_
+
+### `V9-WIDE-CLIP-1` - v9 dashboard: tiles clip their bottom text on wide screens (fixed tile heights vs text that grows with width) — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **done**
+_created 2026-12-10 17:15 · updated 2026-12-10 18:10_
+- **Origin:** 2026-12-10 - Operator (screenshots, Energy Graphs + Battery strategy): 'when you stretch out the canvas, some of the cells start to clip at the bottom of the cell'. Then: 'Did you finish the cell clipping on the ura v9 HA dash? before st...
+- **Why:** Text grows with viewport width up to 1.5x (generate.py scale_fonts) but tile heights were fixed px and grid rows stopped at 1.35x (views.vscale). The 12-10 EV check measured only horizontal overflow, so vertical clips were missed; Energy...
+- **Next:** None. Revisit if a new tile uses a fixed px height on a scrolling page: prefer height 100% + min-height.
+- **Forensic keys (4):**
+  - `tier`: 1
+  - `found_2026_12_10`: Headless sweep (scratchpad shots/clip.js, every text element vs its card box) over all 64 views at 1280x720/1280x800/1920x1080 plus key views at 1440/1728/2560: Energy charts + Battery strategy + Inclement (fixed 300/320 px; SVG height g...
+  - `fix_2026_12_10`: Energy tiles height 100% + min-height (content sizes the row); numrow label wraps, value nowrap; controls min-height vscaled; VSCALE_MAX 1.35 -> 1.5 (= FONT_MAX_SCALE); Rooms header height 100%; All rooms/attention rows minmax(150px, aut...
+  - `validated_2026_12_10`: Final sweep, all 64 views at 1280x720, 1280x800, 1920x1080 plus key views at 1440x900, 1728x1117, 2560x1440, 820x1180, 390x844: no clipped text. Remaining detector hits are deliberate: the CX-90 photo overhangs its panel by 3 px, and Cli...
 
 ### `V9-EV-ONSET-AND-HISTORY-1` - v9 Energy page EV section: overnight charge-start control and 30-day charge history — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **done**

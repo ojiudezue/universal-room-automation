@@ -37366,6 +37366,20 @@ cards:
   next: "Me: build in scripts/ura_v9 with the EV section work (V9-EV-ONSET-AND-HISTORY-1) once the operator approves that mockup."
   links: {parent: URA-V9-DASHBOARD-1, related: HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1}
   shipped_2026_12_10: 'Built with V9-EV-ONSET-AND-HISTORY-1: House health row HVAC equipment (red on problem, orange when a system is not live), Needs-you line on problem, owner controls HVAC health alerts switch + Re-baseline HVAC airflow button (confirmation). Live render: 3 of 3 systems reporting, all checks ok.'
+- id: V9-WIDE-CLIP-1
+  title: "v9 dashboard: tiles clip their bottom text on wide screens (fixed tile heights vs text that grows with width)"
+  thread: dashboard
+  status: done
+  tier: 1
+  created: "2026-12-10 17:15"
+  updated: "2026-12-10 18:10"
+  origin: {"date": "2026-12-10", "gist": "Operator (screenshots, Energy Graphs + Battery strategy): 'when you stretch out the canvas, some of the cells start to clip at the bottom of the cell'. Then: 'Did you finish the cell clipping on the ura v9 HA dash? before starting on the native tasks arc?'"}
+  links: {parent: URA-V9-DASHBOARD-1, related: V9-EV-ONSET-AND-HISTORY-1}
+  why: "Text grows with viewport width up to 1.5x (generate.py scale_fonts) but tile heights were fixed px and grid rows stopped at 1.35x (views.vscale). The 12-10 EV check measured only horizontal overflow, so vertical clips were missed; Energy Solar chart clipped 9 px even at 1280x720."
+  found_2026_12_10: "Headless sweep (scratchpad shots/clip.js, every text element vs its card box) over all 64 views at 1280x720/1280x800/1920x1080 plus key views at 1440/1728/2560: Energy charts + Battery strategy + Inclement (fixed 300/320 px; SVG height grows with width), Energy controls Night drain rows (label pushed value off the cell), Rooms header (68 px), All rooms chip row (Auto/Paused cut off at 5 columns), Home Cars (BMW placeholder cut at 1280x720), Climate zone cards (room list line overlapped at >=1440)."
+  fix_2026_12_10: "Energy tiles height 100% + min-height (content sizes the row); numrow label wraps, value nowrap; controls min-height vscaled; VSCALE_MAX 1.35 -> 1.5 (= FONT_MAX_SCALE); Rooms header height 100%; All rooms/attention rows minmax(150px, auto) + chips wrap; Home Cars BMW placeholder is one line; Climate zone row minmax(252px, auto) + room-list line no longer shrinks. Saved live."
+  validated_2026_12_10: "Final sweep, all 64 views at 1280x720, 1280x800, 1920x1080 plus key views at 1440x900, 1728x1117, 2560x1440, 820x1180, 390x844: no clipped text. Remaining detector hits are deliberate: the CX-90 photo overhangs its panel by 3 px, and Climate zone room lists end in an ellipsis. Also fixed on the way: phone Microgrid battery row cut the 6th unit (now wraps 3 per row); Climate zone note capped at 2 lines (the gold room list above names every room). Lesson: overflow checks must measure every text element against its card box, not only page scrollWidth."
+  next: "None. Revisit if a new tile uses a fixed px height on a scrolling page: prefer height 100% + min-height."
 parked:
 - title: Pre-roll frame buffer
   revisit_if: rising-edge frames look late for fast walkers

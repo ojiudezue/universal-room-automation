@@ -203,7 +203,7 @@ const panel=(name,where,val,unit,sub,img)=>`<div style="flex:1;min-width:0;posit
 ${img?`<img src="${img}" style="position:absolute;right:-22px;bottom:4px;width:110px">`:`<svg style="position:absolute;right:-6px;bottom:6px;opacity:.75" width="110" height="40" viewBox="0 0 230 86"><path d="M20 70 L26 42 Q32 26 58 22 L140 16 Q176 16 192 32 L210 54 L212 70 Z" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="6 5"/><circle cx="62" cy="72" r="13" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="4 4"/><circle cx="172" cy="72" r="13" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="4 4"/></svg>`}</div>`;
 return CSS+`${hd('car','Cars','1 of 2 linked')}<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px" class="grow">
 ${panel('CX-90','Garage A',rng??'—','mi',`${soc??'—'}% · fuel ${fuel??'—'}%`,'/local/ura_vehicles/cx90_1.png')}
-${panel('BMW X5','not connected','—','','placeholder until it’s linked',null)}</div>`;
+<div class="xs dim" style="padding:8px 10px;border-radius:12px;background:#16181a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0">BMW X5 · not linked yet</div></div>`;
 """
 
 HOME_WEATHER = r"""

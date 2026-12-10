@@ -59,7 +59,7 @@ ${isNaN(lo)||isNaN(hi)?'':`<div style="position:relative;height:34px;margin:10px
 <div style="position:absolute;left:calc(${X(lo)}% - 11px);top:6px;width:22px;height:22px;border-radius:50%;background:#fff"></div><div style="position:absolute;left:calc(${X(hi)}% - 11px);top:6px;width:22px;height:22px;border-radius:50%;background:#fff"></div>
 ${isNaN(tc)?'':`<div style="position:absolute;left:calc(${X(tc)}% - 1px);top:0;width:2px;height:34px;background:#eceff1;opacity:.6"></div>`}</div>
 <div class="row sm dim" style="margin:2px 6px 0"><span>heat ${lo}°</span><span>now ${t}°</span><span>cool ${hi}°</span></div>`}
-${HV()}<div class="grow"></div><div class="why" style="margin-top:8px">${why}</div>`;
+${HV()}<div class="grow"></div><div class="why" style="margin-top:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex-shrink:0">${why}</div>`;
 """
 
 # HVAC occupancy (its own machinery, not presence): zone rollup + per-room hvac_occupied (v8 Climate parity)
@@ -71,7 +71,7 @@ const HV=()=>{const z=S(E.z)?S(E.z).attributes:{};const pend=z.pending_arm_rooms
  const KN={nudge:'AC nudge',compromise:'Halfway hold',banking:'Pre-cool',preheat:'Pre-heat',egress_pause:'Window pause'};
  const bw=(A(E.bw,'active_borrows')||[]).filter(x=>x.zone===z.zone_id).map(x=>`<span class="teal"> · ${KN[x.kind]||cap(x.kind)} to ${T12(x.expires_at)}</span>`).join('');
  const ch=R.map(r=>{const a=S(r[1]).attributes;const h=a.hold_expires_at;const ev=a.source==='evidence'||a.evidence_active;return `<span class="gold">${r[2]}${!ev&&ok(h)?' <span class="dim">to '+T12(h)+'</span>':''}</span>`}).join('<span class="dim"> · </span>');
- return `<div class="sm" style="margin-top:8px"><b>Heating & cooling sees</b> ${st}</div>${ch||bw?`<div class="xs ell" style="margin-top:3px">${ch}${bw}</div>`:''}`};
+ return `<div class="sm" style="margin-top:8px"><b>Heating & cooling sees</b> ${st}</div>${ch||bw?`<div class="xs ell" style="margin-top:3px;flex-shrink:0">${ch}${bw}</div>`:''}`};
 """
 
 CL_BEHAV = r"""
@@ -150,7 +150,7 @@ def climate(R):
                     pressed_js=f"states['{sel}'].state==='vacation'", h="44px", radius="12px")
     vac = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": vac, "view_layout": {"grid-area": "vac"}}
     hdr = header("hdr", "Climate", "Zones run on presets and ranges · tap a zone for its thermostat")
-    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "64px 252px 1fr",
+    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "64px minmax(252px, auto) 1fr",
                 [hdr, vac] + zones + [saved, feats, watch], owner, tablet_full=("vac",))
 
 
@@ -320,7 +320,7 @@ const units=E.units.map(u=>({s:N(V(u[0])),h:N(V(u[1])),c:V(u[2])}));
 const bank=units.map(u=>`<div style="flex:1;padding:10px 6px;border-radius:12px;background:#16181a;text-align:center"><div style="height:56px;width:24px;margin:0 auto;border-radius:6px;background:#22262a;position:relative;overflow:hidden"><div style="position:absolute;left:0;right:0;bottom:0;height:${u.s||0}%;background:#7cc68d"></div></div><div class="sm" style="margin-top:6px;font-weight:600">${u.s??'—'}%</div><div class="xs dim">health ${u.h??'—'}%</div><div class="xs dim">${u.c??'—'} cycles</div></div>`).join('');
 const row=(i,a,b,c)=>`<div class="li" style="margin-top:6px"><span class="row" style="gap:8px;justify-content:flex-start"><span class="${c}">${ic(i,18)}</span>${a}</span><span class="xs ${c==='green'?'dim':c}">${b}</span></div>`;
 const gs=V(E.gen),gt=V(E.gentext);const ups1=V(E.ups1),ups2=V(E.ups2);
-return CSS+`${hd('bolt','Microgrid health','Every box between the street and the outlets')}<div style="display:flex;gap:8px;margin-top:12px">${bank}</div>
+return CSS+`${hd('bolt','Microgrid health','Every box between the street and the outlets')}<div class="bank" style="display:flex;gap:8px;margin-top:12px">${bank}</div><style>@media (max-width:700px){.bank{flex-wrap:wrap}.bank>div{flex:1 0 calc(33% - 8px)!important}}</style>
 ${row('bolt','Utility grid',V(E.grid)==='on'?'Connected':'Not connected',V(E.grid)==='on'?'green':'orange')}
 ${row('home','SPAN panels',`main relay ${V(E.relay)||'—'}`,V(E.relay)==='closed'?'green':'orange')}
 ${row('sun','Envoy + microinverters',V(E.envoy)==='on'?`Online · ${N(V(E.pv),1)} kW`:'Offline',V(E.envoy)==='on'?'green':'orange')}
@@ -441,12 +441,12 @@ def energy(R):
     g1 = tile("auto", EN_CHART, E=dict(kind="solar", title="Solar vs house · today", sub="kW | 30-min", w=600, all=allids, tou=tou, sol=ids["sol"], house=ids["house"],
                                       fc=R.ext("sensor.solcast_pv_forecast_forecast_today", required=False), tmr=R.ext("sensor.solcast_pv_forecast_forecast_tomorrow", required=False),
                                       cls=U("sensor.ura_energy_coordinator_solar_day_class", required=False)),
-              timer=60, css=[{"height": "320px"}], tap={"action": "more-info", "entity": ids["sol"]})
+              timer=60, css=[{"height": "100%"}, {"min-height": "320px"}], tap={"action": "more-info", "entity": ids["sol"]})
     g2 = tile("auto", EN_CHART, E=dict(kind="batt", title="Battery today", sub="% | reserve floor", w=380, all=allids, tou=tou, soc=ids["soc"], res=ids["res"]),
-              timer=60, css=[{"height": "320px"}], tap={"action": "more-info", "entity": ids["soc"]})
+              timer=60, css=[{"height": "100%"}, {"min-height": "320px"}], tap={"action": "more-info", "entity": ids["soc"]})
     strat = tile("auto", EN_STRAT, E=dict(bs=bs, arb=U("sensor.ura_energy_coordinator_arbitrage_savings_today"), arbc=U("sensor.ura_energy_coordinator_arbitrage_savings_this_cycle"),
-                                          eff=U("sensor.ura_energy_coordinator_battery_efficiency_measured")), css=[{"height": "300px"}])
-    storm = tile("auto", EN_STORM, E=dict(inc=U("sensor.ura_energy_coordinator_inclement_state")), css=[{"height": "300px"}])
+                                          eff=U("sensor.ura_energy_coordinator_battery_efficiency_measured")), css=[{"height": "100%"}, {"min-height": "300px"}])
+    storm = tile("auto", EN_STORM, E=dict(inc=U("sensor.ura_energy_coordinator_inclement_state")), css=[{"height": "100%"}, {"min-height": "300px"}])
     evw = dict(on=U("time.ura_energy_coordinator_ev_charge_onset_time", required=False), ovn=U("switch.ura_energy_coordinator_ev_charge_onset_overnight", required=False),
                need=U("number.ura_energy_coordinator_dp_needed_kwh_garage_a", required=False), plan=U("sensor.ura_energy_coordinator_ev_charging_plan"), tou=tou)
     ev = tile("auto", EV_WIN + EN_EV, E=dict(evw, cx_range=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_fuel_distance_remaining"), cx_soc=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_charge_level"),
@@ -487,7 +487,7 @@ def energy(R):
     nums = [("Night drain · excellent sun", "number.ura_energy_coordinator_off_peak_drain_excellent"), ("Night drain · good", "number.ura_energy_coordinator_off_peak_drain_good"),
             ("Night drain · moderate", "number.ura_energy_coordinator_off_peak_drain_moderate"), ("Night drain · poor", "number.ura_energy_coordinator_off_peak_drain_poor"),
             ("Pre-peak fill cap", "number.ura_energy_coordinator_peak_buffer_target"), ("Fill margin", "number.ura_energy_coordinator_overnight_fill_margin")]
-    TEMPLATES.setdefault("v9_numrow", {"custom_fields": {"b": r"""[[[ const s=entity?entity.state:'—';const u=entity&&entity.attributes.unit_of_measurement||'';return `<div style="display:flex;justify-content:space-between;width:100%;gap:8px"><span style="color:#cfd5da">${variables.label}</span><b>${s}${u}</b></div>` ]]]"""}})
+    TEMPLATES.setdefault("v9_numrow", {"custom_fields": {"b": r"""[[[ const s=entity?entity.state:'—';const u=entity&&entity.attributes.unit_of_measurement||'';return `<div style="display:flex;justify-content:space-between;width:100%;gap:8px"><span style="color:#cfd5da;min-width:0">${variables.label}</span><b style="white-space:nowrap">${s}${u}</b></div>` ]]]"""}})
     for n, e in nums:
         rows.append({"type": "custom:button-card", "template": "v9_numrow", "entity": U(e), "variables": {"label": n}, "show_name": False, "show_icon": False, "show_state": False,
                      "tap_action": {"action": "more-info"},
@@ -495,7 +495,7 @@ def energy(R):
                                          {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
                                 "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}]}}})
     controls = tile("auto", r"""return CSS+`${hd('auto','What URA may do','Energy controls · tap a number to change it')}`;""",
-                    extra={"g": (stack(rows, 8, 5), at("74px"))}, css=[{"height": "260px"}, {"cursor": "default"}])
+                    extra={"g": (stack(rows, 8, 5), at("74px"))}, css=[{"height": "auto"}, {"min-height": vscale("300px")}, {"cursor": "default"}])
     for c in (post, flow):
         c.pop("view_layout")
     cards = [post, flow, section("Graphs", "Today, 30-minute buckets from the recorder · shaded bands = mid-peak and peak rate windows"), grid2([g1, g2], "2fr 1fr"),

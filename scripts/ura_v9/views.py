@@ -213,9 +213,12 @@ def _tablet_areas(areas, order, full):
     return rows
 
 
+VSCALE_MAX = 1.5   # = generate.FONT_MAX_SCALE: rows must grow as far as the text in them (1.35 clipped text at >=1728 wide, 12-10)
+
+
 def vscale(v):
-    """Scale fixed px sizes with viewport width like fonts (design size at 1280, up to 1.35x)."""
-    return re.sub(r"(?<![\w.])(\d+(?:\.\d+)?)px", lambda m: f"clamp({m.group(1)}px, {float(m.group(1)) / 12.8:.3f}vw, {round(float(m.group(1)) * 1.35, 1)}px)", v)
+    """Scale fixed px sizes with viewport width like fonts (design size at 1280, up to VSCALE_MAX)."""
+    return re.sub(r"(?<![\w.])(\d+(?:\.\d+)?)px", lambda m: f"clamp({m.group(1)}px, {float(m.group(1)) / 12.8:.3f}vw, {round(float(m.group(1)) * VSCALE_MAX, 1)}px)", v)
 
 
 def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100vh", phone_hide=(), tablet_full=()):

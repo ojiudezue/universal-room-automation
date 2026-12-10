@@ -64,11 +64,13 @@ let al='';if(off)al+=`<span style="display:inline-flex;align-items:center;gap:3p
 const pill=`<span style="display:inline-flex;height:24px;align-items:center;padding:0 9px;border-radius:8px;background:${occ?'rgba(234,197,120,.25)':'rgba(255,255,255,.07)'};color:${occ?'#eac578':'#c4cbd0'};font-size:13px;font-weight:600;white-space:nowrap">${t??'—'}° · ${h??'—'}%</span>`;
 return CSS+`<div class="row" style="flex-wrap:wrap;row-gap:4px;align-items:flex-start"><span style="font-size:15px;font-weight:600;flex:1 1 auto;min-width:0;line-height:1.3">${E.name}</span>${pill}</div>
 <div class="row" style="justify-content:flex-start;align-items:flex-start;gap:8px;margin-top:7px"><span style="width:12px;height:12px;margin-top:4px;border-radius:50%;flex-shrink:0;${occ?'background:#eac578':'border:2px solid #5b6166;box-sizing:border-box'}"></span><span class="sm ${occ?'gold':'dim'}" style="font-weight:600;display:inline-flex;align-items:center;flex-wrap:wrap">${occ?'In use'+ot:'Empty'+nx}</span></div>
-<div class="grow"></div><div class="pw" style="display:flex;gap:5px;overflow:hidden">${al}${st}</div>`;
+<div class="grow"></div><div class="pw" style="display:flex;gap:5px;${E.wrap?'flex-wrap:wrap':'overflow:hidden'}">${al}${st}</div>`;
 """
 
 
-def room_card(R, e, area=None):
+def room_card(R, e, area=None, wrap=False):
+    if wrap:
+        e = dict(e, wrap=1)
     occ_css = [{"background": "[[[ return states['%s']&&states['%s'].state==='on' ? 'linear-gradient(165deg,#3a3122,#2a241a)' : 'linear-gradient(165deg,#272a2d 0%%,#1d1f21 100%%)' ]]]" % (e["occ"], e["occ"])},
                {"border": "[[[ return states['%s']&&states['%s'].state==='on' ? '1px solid #6a5630' : '1px solid rgba(255,255,255,.04)' ]]]" % (e["occ"], e["occ"])},
                {"padding": "10px 14px"}]
@@ -112,7 +114,7 @@ def rooms_views(R):
     hdr = tile("hdr", attn_js + r"""const now=new Date();return CSS+`<div class="row" style="align-items:flex-start"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">${V(E.n)} of 47 in use · ${T12(now)}</div></div></div>`;""",
                E={"n": R.ura_entity("sensor.universal_room_automation_rooms_occupied"),
                   "rooms": [[e["off"], e["auto"], e["manual"]] for e in all_e]},
-               css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}, {"height": "68px"}, {"overflow": "visible"}])
+               css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}, {"height": "auto"}, {"min-height": "68px"}, {"overflow": "visible"}])
     def pill(label, path, on=False, js_label=None):
         b = small_btn(label, {"action": "navigate", "navigation_path": path}, h="52px", radius="12px", pressed_js="false", w="100%")
         st = b["styles"]["card"]
@@ -141,24 +143,24 @@ def rooms_views(R):
     allbtn = small_btn("All 47 rooms ↓", {"action": "navigate", "navigation_path": "/ura-v9/rooms-all"}, h="44px", radius="12px")
     foot = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "view_layout": {"grid-area": "foot"},
             "layout": {"grid-template-columns": "1fr auto", "grid-gap": "12px", "margin": "0", "align-items": "center"}, "cards": [legend, allbtn]}
-    v_rooms = view("rooms", "Rooms", ["hdr pills", "grid grid", "foot foot"], "1fr auto", "68px minmax(0, 1fr) auto", [hdr, pill_row, grid, foot], owner)
+    v_rooms = view("rooms", "Rooms", ["hdr pills", "grid grid", "foot foot"], "1fr auto", "auto minmax(0, 1fr) auto", [hdr, pill_row, grid, foot], owner)
 
     # zone + needs-attention subviews
     def sub_grid(title, sub, cards_):
         for c in cards_:
             c.pop("view_layout", None)
         head = tile("auto", "return CSS+`<div class=\"row\"><div><div style=\"font-size:28px;font-weight:300\">" + title + "</div><div class=\"s\" style=\"font-size:14px\">" + sub + "</div></div></div>`;",
-                    css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"height": "70px"}])
+                    css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"height": "auto"}, {"min-height": "70px"}])
         head.pop("view_layout", None)
         g = {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
-             "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-auto-rows": "150px", "grid-gap": "9px", "margin": "0"}, "cards": cards_}
+             "layout": {"grid-template-columns": "repeat(4, 1fr)", "grid-auto-rows": "minmax(150px, auto)", "grid-gap": "9px", "margin": "0"}, "cards": cards_}
         return [back_bar("Rooms", "/ura-v9/rooms", head), g]
     subs = []
     for t, p, on in pills[1:]:
         subs.append(zmod.zone_page(R, ZE[t], owner))
     attn_cards = []
     for e in all_e:
-        c = room_card(R, e)
+        c = room_card(R, e, wrap=True)
         c.pop("view_layout", None)
         conds = [{"condition": "numeric_state", "entity": e["off"], "above": 0}]
         if e.get("auto"):
@@ -175,12 +177,12 @@ def rooms_views(R):
     for r in allr:
         zones.setdefault(r["zone"] or "Unzoned", []).append(r)
     cards = [tile("auto", "return CSS+`<div style=\"font-size:28px;font-weight:300\">All 47 rooms</div><div class=\"s\" style=\"font-size:14px\">Scrolls down by zone · tap a room for its page</div>`;",
-                  css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"height": "70px"}])]
+                  css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"height": "auto"}, {"min-height": "70px"}])]
     for z in sorted(zones, key=lambda z: ZONE_ORDER.index(z) if z in ZONE_ORDER else 9):
         cards.append(tile("auto", f"return CSS+`<div class=\"cap\">{z} · {len(zones[z])} rooms</div>`;", css=[{"background": "none"}, {"border": "none"}, {"padding": "8px 4px 0"}, {"height": "34px"}]))
         g = {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
-             "layout": {"grid-template-columns": "repeat(5, 1fr)", "grid-auto-rows": "150px", "grid-gap": "8px", "margin": "0"},
-             "cards": [room_card(R, ents[r["entry_id"]]) for r in zones[z]]}
+             "layout": {"grid-template-columns": "repeat(5, 1fr)", "grid-auto-rows": "minmax(150px, auto)", "grid-gap": "8px", "margin": "0"},
+             "cards": [room_card(R, ents[r["entry_id"]], wrap=True) for r in zones[z]]}
         cards.append(g)
     for c in cards:
         c.pop("view_layout", None)
