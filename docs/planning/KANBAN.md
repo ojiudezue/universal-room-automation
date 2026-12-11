@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-11T02:09:52-06:00_ - _Data commit: `dc6ac02cfe07`_ - _last_reconciled: 2026-12-10_
+_Generated: 2026-12-11T08:23:12-06:00_ - _Data commit: `3a21601cdaed`_ - _last_reconciled: 2026-12-10_
 
 
 ## Columns
@@ -10,12 +10,12 @@ _Generated: 2026-12-11T02:09:52-06:00_ - _Data commit: `dc6ac02cfe07`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 0 |
+| 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 32 |
 | 🔨 In progress | 5 |
 | 🔍 Review | 3 |
-| ⏸️ Waiting on operator | 45 |
+| ⏸️ Waiting on operator | 44 |
 | ⏳ Waiting on me (Claude) | 2 |
 | 🚀 Shipped (organic open) | 1 |
 | 🅿️ Parked | 161 |
@@ -26,10 +26,22 @@ _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (0)
+## 🔬 Investigating (1)
 _measuring; truth not yet known_
 
-_(none)_
+### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **investigating**
+_created 2026-12-10 18:30 · updated 2026-12-11 17:50 · refined ×1_
+- **Origin:** 2026-12-10 - Found while bisecting the 0.5.71 'hang' on Study B (KIOSK-NATIVE-DASH-PORT-1, operator 'drive task 1-6'). Not a plugin effect.
+- **Why:** Study B (10.1in RK3566, UI scale 1.25), 9 KS cold starts 12-10 17:00-18:25: v9 loaded in about half; the rest showed HA's 'Reload UI' error or were still loading at 150 s, with KS CPU 60-80%. Plugin on or off made no difference. A ks-wat...
+- **Next:** Prism cause REFUTED for the hang (12-11). Next: measure what the frontend waits on during a stuck start (v9 config is 5.06 MB; compare a stuck vs loaded start with the KS stats / HA websocket timing), then decide between shrinking v9 per...
+- **Forensic keys (6):**
+  - `tier`: 1
+  - `hypotheses`: (1) slow device + 5 MB config: frontend times out or loses the websocket while building cards; (2) global resources (Prism-Dashboard, material-you-utilities; the latter is the URA-V8-PANEL-RENDER-SPIN-1 suspect #1) break the load on the ...
+  - `operator_2026_12_11_prism`: 1 - A (remove duplicate Prism + material-you-utilities). Done 12-11 via HA websocket lovelace/resources/delete: removed 358d6a44 (/local/community/Prism-Dashboard/prism-dashboard.js, unversioned) and 62705d7c (material-you-utilities.min....
+  - `measured_2026_12_11_after_prism`: Study B, Homelab hold on. 9 starts scored at 75 s: all not loaded (8 Loading splash, 1 Reload UI). Then 1 start sampled 30/60/120/180 s: splash, spinner, LOADED at 120 s. Then 6 starts sampled every 15 s to 240 s: loaded ~120, ~120, ~180...
+  - `measured_2026_12_11_overnight`: Read-only (/config/.storage lovelace_resources + every lovelace_* dashboard + /config/themes + frontend user data, 02:05 CST). (1) Prism-Dashboard is registered TWICE as a global module resource: /local/community/Prism-Dashboard/prism-da...
+  - `paged_2026_12_11_overnight`: Paged 02:12 CST in one quiet notification (notify.madronehapushover via HA REST, priority -1; the HA connection tool was down this run).
 
 ## 🧭 Pre-planning (14)
 _idea being decomposed_
@@ -982,7 +994,7 @@ _created 2026-11-30 13:00 · updated 2026-12-11 02:09 · refined_
   - `mergeprep_2026_12_10_overnight`: Re-merged onto current develop (after v5.108.55, 55 commits ahead of the 12-08 base) as candidate/overnight-1210 (eb76784a2), merge clean. Full suite on the merged tree (-n auto, 208 s): 18 failed / 24,534 passed. 17 are the known order-...
   - `mergeprep_2026_12_11_overnight`: Re-merged onto current develop (39 commits past the 12-10 candidate, incl. v5.108.56/57) as candidate/overnight-1211 (a6e9ccf04, pushed), merge clean. Full suite on the merged tree (-n auto, 235 s): 18 failed / 24,675 passed, the same 18...
 
-## ⏸️ Waiting on operator (45)
+## ⏸️ Waiting on operator (44)
 _needs a human call — groomed first_
 
 ### `CENSUS-DECONFLICTION-LEDGER-1` - Core census: one dedup function (deconflict_house), the crossing ledger with its empty-house anchor, the awareness view and Vision Assisted Census switch (ships dark, trust view unchanged) — _#1 · WSJF 16.0 · v8 tc6 u2 /e1_
@@ -1756,19 +1768,7 @@ _created 2026-12-05 01:40 · updated 2026-12-10 02:09_
   - `recheck_2026_12_09_overnight`: CHANGED (HA REST + recorder, ~02:03 CST): status label now 'Ready to run' since 12-09 00:05 CST, status text 'Your generator is ready to run', maintenance alert off, warning off, hours until service 99. So the E2100 'Service required' is...
   - `recheck_2026_12_10_overnight`: Unchanged (HA REST ~02:05 CST): status Ready, 'Your generator is ready to run'. Friday's weekly exercise is the next test of whether E2100 stays cleared.
 
-### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#39 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboard** - status: **waiting_operator**
-_created 2026-12-10 18:30 · updated 2026-12-11 02:08 · refined ×1_
-- **Origin:** 2026-12-10 - Found while bisecting the 0.5.71 'hang' on Study B (KIOSK-NATIVE-DASH-PORT-1, operator 'drive task 1-6'). Not a plugin effect.
-- **Why:** Study B (10.1in RK3566, UI scale 1.25), 9 KS cold starts 12-10 17:00-18:25: v9 loaded in about half; the rest showed HA's 'Reload UI' error or were still loading at 150 s, with KS CPU 60-80%. Plugin on or off made no difference. A ks-wat...
-- **Next:** APPROVE: A (recommended) remove the duplicate Prism-Dashboard resource and the unused material-you-utilities resource (Settings > Dashboards > Resources, reversible, nothing the panels show uses them; the 1-card prism test dashboard keep...
-- **Forensic keys (4):**
-  - `tier`: 1
-  - `hypotheses`: (1) slow device + 5 MB config: frontend times out or loses the websocket while building cards; (2) global resources (Prism-Dashboard, material-you-utilities; the latter is the URA-V8-PANEL-RENDER-SPIN-1 suspect #1) break the load on the ...
-  - `measured_2026_12_11_overnight`: Read-only (/config/.storage lovelace_resources + every lovelace_* dashboard + /config/themes + frontend user data, 02:05 CST). (1) Prism-Dashboard is registered TWICE as a global module resource: /local/community/Prism-Dashboard/prism-da...
-  - `paged_2026_12_11_overnight`: Paged 02:12 CST in one quiet notification (notify.madronehapushover via HA REST, priority -1; the HA connection tool was down this run).
-
-### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#40 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#39 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **waiting_operator**
 _created 2026-11-15 20:10 · updated 2026-12-11 02:09_
 - **Origin:** 2026-11-15 - Operator: ship the People screen first. Split for the v5.108.29 deploy; parent keeps D2/D3/D4/D6/D7.
@@ -1794,7 +1794,7 @@ _created 2026-11-15 20:10 · updated 2026-12-11 02:09_
   - `recheck_2026_12_10_overnight`: Still waiting (core.config_entries): every person still carries bedroom + bathroom picks.
   - `recheck_2026_12_11_overnight`: Still waiting (core.config_entries, CM saved 12-09 18:38Z): all four people still carry one bedroom + one bathroom pick.
 
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#41 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#40 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1814,7 +1814,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#42 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#41 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -1837,7 +1837,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#43 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#42 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -1857,7 +1857,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#44 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#43 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1872,7 +1872,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#45 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#44 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**

@@ -193,7 +193,7 @@ const av=(on,gold)=>`<div style="width:28px;height:28px;flex-shrink:0;box-sizing
 const row=[...Array(Math.min(g,3)).fill(0).map(()=>av(true,true)),...P.map(p=>av(p.home,false))].join('');
 const out=P.filter(p=>!p.home).length;const guestMode=(V(E.hs)||'').startsWith('guest');
 return CSS+`${hd('users','People',`${cap(V(E.hs))} · ${inside} inside`,'w')}<div style="margin-top:14px;display:flex;gap:4px">${row}</div><div class="grow"></div>
-<div class="sm">${g?`${g} guest${g>1?'s':''} · `:''}${res} home · ${out} out</div><div class="xs dim" style="margin-top:2px">${own?(P.filter(p=>p.home).map(p=>p.n).join(', ')||'Everyone is out'):(guestMode?'Names hidden on wall panels in Guest mode':(res?'':'Everyone is out'))}</div>`;
+<div class="sm">${g?`${g} guest${g>1?'s':''} · `:''}${res} home · ${out} out</div><div class="xs dim" style="margin-top:2px">${!own&&guestMode?'Names hidden on wall panels in Guest mode':(P.filter(p=>p.home).map(p=>p.n).join(', ')||'Everyone is out')}</div>`;
 """
 
 HOME_CARS = r"""
