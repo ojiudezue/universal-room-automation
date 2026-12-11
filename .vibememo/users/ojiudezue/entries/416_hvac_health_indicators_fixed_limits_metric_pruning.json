@@ -1,0 +1,36 @@
+{
+  "format_version": "2.1",
+  "entry_id": "416",
+  "author": "ojiudezue",
+  "session_id": "claude_20261210_hvac_health_plan",
+  "timestamp": "2026-12-10T13:05:00Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "HVAC health becomes fixed-limit 'something is wrong now' indicators; anomaly metric set pruned to measured shapes",
+  "summary": "Operator reframed the parked equipment-health card from wear-out trending to health indicators, and asked to wire up all the right anomaly metrics. Plan (two adversarial plan reviews) chose fixed limits over learned baselines, dropped two degenerate metrics, added one weather-normalised metric, and defined Carrier liveness at the system level.",
+  "why": "Wear-out trending was parked on Carrier update cadence (static pressure gaps 64-86 min); the operator ruled cadence is not a gate for 'something is wrong now'. Fixed limits, not learned baselines, because a slowly clogging filter would otherwise become the new normal; static-pressure references are frozen per system at runtime (first 5 qualifying runs) so the code holds no house IDs (portability) and a re-baseline button resets after a filter change. Anomaly metrics were judged on measured shape, not on name: comfort_deviation_hours is ~0 nearly every day, so the detector's 0.1 std floor would score the first bad day CRITICAL; it moved to a fixed-limit health check (H7) instead; zone_call_frequency was degenerate and never persisted. Raw daily AC kWh correlated 0.6 with cooling degree-hours (mostly weather) so the added metric is kWh per cooling degree-hour (CV 0.22-0.42, 1-2 |z|>3 days in 96). The R-L1 measurement found ha_carrier 3.3.2 only updates entities on value change, so per-entity freshness cannot tell quiet from dead; liveness is online + websocket timestamp <=300 s per system. Two review-found false alarms were removed by requiring evidence of a fault pattern (unit ran the whole hour and temperature did not improve) and by making the 90-min heating long-run display-only until cold-weather data exists.",
+  "alternatives_considered": [
+    "Per-mode learned baselines for every metric (rejected: 14-day blind spot, mixed-season data)",
+    "Wiring comfort_deviation_hours as an anomaly metric (rejected: degenerate shape -> false CRITICAL)",
+    "Per-entity last_reported freshness for H2/H3 (rejected by measurement: equals last_changed on ha_carrier 3.3.2)",
+    "Static-pressure limits as committed constants from this house's probe (rejected: portability, review H-4)"
+  ],
+  "implications": "The HVAC anomaly sensor stops reading 'partial' once comfort is dropped; health paging goes through one HIGH NM path with a persisted episode latch and a 6/day cap so restarts never re-page. Refrigerant indicators stay parked until there is cooling-season data from the 21 newly enabled sensors. H7 summer behaviour cannot be replayed (presets not in long-term statistics) - first summer is its real test.",
+  "confidence": "medium",
+  "revisit_trigger": "First summer: H7 fires on an ordinary away->home recovery, or the cooling_kwh_per_cdh metric fires >3 days/month without a real fault; or 10 days with >=600 HDH exist (set H10 limit).",
+  "refs": {
+    "cards": [
+      "HVAC-ANOMALY-BLIND-1",
+      "HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1",
+      "HVAC-SHORT-CYCLE-HEAT-MODE-1"
+    ],
+    "docs": [
+      "docs/planning/PLANNING_hvac_health_indicators_and_anomaly_metrics.md",
+      "docs/reviews/code-review/plan_review_hvac_health_indicators_and_anomaly_metrics.md",
+      "docs/reviews/code-review/plan_rereview_hvac_health_indicators_and_anomaly_metrics.md"
+    ],
+    "related_entries": [
+      "415"
+    ]
+  }
+}

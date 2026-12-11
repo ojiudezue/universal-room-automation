@@ -213,9 +213,12 @@ def _tablet_areas(areas, order, full):
     return rows
 
 
+VSCALE_MAX = 1.5   # = generate.FONT_MAX_SCALE: rows must grow as far as the text in them (1.35 clipped text at >=1728 wide, 12-10)
+
+
 def vscale(v):
-    """Scale fixed px sizes with viewport width like fonts (design size at 1280, up to 1.35x)."""
-    return re.sub(r"(?<![\w.])(\d+(?:\.\d+)?)px", lambda m: f"clamp({m.group(1)}px, {float(m.group(1)) / 12.8:.3f}vw, {round(float(m.group(1)) * 1.35, 1)}px)", v)
+    """Scale fixed px sizes with viewport width like fonts (design size at 1280, up to VSCALE_MAX)."""
+    return re.sub(r"(?<![\w.])(\d+(?:\.\d+)?)px", lambda m: f"clamp({m.group(1)}px, {float(m.group(1)) / 12.8:.3f}vw, {round(float(m.group(1)) * VSCALE_MAX, 1)}px)", v)
 
 
 def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100vh", phone_hide=(), tablet_full=()):
@@ -285,6 +288,7 @@ def home(R):
         nm=R.ura_entity("sensor.ura_notification_manager_nm_alert_state"),
         gen=R.ura_entity("sensor.ura_energy_coordinator_generator_status"),
         anom=R.ura_entity("sensor.ura_hvac_coordinator_hvac_anomaly"),
+        hh=R.ura_entity("sensor.ura_hvac_coordinator_hvac_health", required=False),
         evs=R.ura_entity("sensor.ura_energy_coordinator_ev_charging_status"),
         cx_range=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_fuel_distance_remaining"),
         cx_soc=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_charge_level"),
@@ -353,12 +357,15 @@ def phoneify(node, top=True):
             lay = node["layout"]
             mq = {"grid-template-columns": _phone_cols(lay.get("grid-template-columns", "1fr")), "height": "auto"}
             tq = {"height": "auto"}
+            tcols = lay.pop("v9_tablet_cols", None)
             import re as _re
             m = _re.match(r"repeat\((\d+),", lay.get("grid-template-columns", "").replace(" ", ""))
             if m:
                 tq["grid-template-columns"] = f"repeat({min(int(m.group(1)), 3)}, minmax(0, 1fr))"
             if lay.get("grid-auto-rows") in ("1fr", "150px"):
                 mq["grid-auto-rows"] = tq["grid-auto-rows"] = "minmax(150px, auto)"
+            if tcols:
+                tq["grid-template-columns"] = tcols
             lay.setdefault("mediaquery", {})[PHONE] = mq
             lay["mediaquery"][TABLET] = tq
         for v in node.values():

@@ -101,7 +101,7 @@ const IT=[];const quiet=['sleep','away','vacation'].includes(hs)||el<-6;const mi
 // Garage: night (sun below the horizon or house asleep) -> severe after 5 min; away -> warning after 5 min; day -> warning after 15 min.
 const night=el<-6||hs==='sleep';E.garages.forEach(([g,n])=>{if(V(g)==='open'){const m=mins(g);const p=night?(m>=5?3:0):(['away','vacation'].includes(hs)?(m>=5?2:0):(m>=15?2:0));if(p)IT.push([p,`${n} has been open ${Math.round(m)} min.`]);}});
 [[E.lk1,'Front door'],[E.lk2,'Garage hallway door']].forEach(([l,n])=>{if(V(l)==='unlocked'&&quiet)IT.push([3,`${n} is unlocked.`]);});
-const oe=parseInt(V(E.opn))||0;if(oe)IT.push([quiet?3:2,`${oe} door${oe>1?'s or windows':' or window'} open${(A(E.opn,'entries')||[]).length?': '+(A(E.opn,'entries')||[]).slice(0,2).map(x=>x.name||x).join(', '):''}.`]);
+const oe=parseInt(V(E.opn))||0;if(oe)IT.push([quiet?3:2,`${oe} door${oe>1?'s or windows':' or window'} open${(A(E.opn,'entries')||[]).length?': '+(A(E.opn,'entries')||[]).slice(0,2).map(x=>{const id=x&&x.entity_id;const s=id&&S(id);return x&&x.name||(s&&s.attributes.friendly_name)||id||String(x)}).join(', '):''}.`]);
 const arm=V(E.arm);if(A(E.arm,'active_alert')||['triggered','alarm','pending'].includes(arm))IT.push([3,`Security alert: ${cap(arm)}.`]);
 const nm=V(E.nm);const hz=A(E.nm,'active_alert_hazard_type');const sev=A(E.nm,'active_alert_severity');
 if(nm&&['alerting','active','repeating'].includes(nm))IT.push([3,`${cap(hz||'alert')} alert${sev?' ('+String(sev).toLowerCase()+')':''}.`]);
@@ -135,6 +135,7 @@ const locks=[E.lk1,E.lk2,E.lk3].filter(l=>!ok(V(l))).length;if(locks)L.push(['#f
 if(E.offline&&parseInt(V(E.offline))>0)L.push(['#f0a35a',`${V(E.offline)} devices offline`]);
 const gs=V(E.gen);if(gs&&!['off','standby','ready'].includes(gs))L.push(['#f0a35a',`Generator ${gs}`]);
 const an=V(E.anom);if(an&&!['normal','nominal','ok'].includes(an))L.push(['#f0a35a',`HVAC ${an}`]);
+if(E.hh&&V(E.hh)==='problem'){const hp=A(E.hh,'problems')||[];L.push(['#e5645a',hp.length?`HVAC: ${String(hp[0]).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}`:'HVAC equipment problem'])}
 if(!L.length)return CSS+`<div class="cap" style="color:#7cc68d">All clear</div><div class="sm dim" style="margin-top:8px">Nothing needs you</div>`;
 return CSS+`<div class="row"><div class="cap" style="color:#f0a35a">Needs you · ${L.length}</div><span class="teal" style="font-weight:600">→</span></div>
 <div style="margin-top:2px;line-height:1.2">${L.slice(0,3).map(x=>`<div class="row" style="justify-content:flex-start;gap:8px;padding:1px 0"><span style="width:8px;height:8px;border-radius:50%;background:${x[0]};flex-shrink:0"></span><span class="xs ell" style="font-weight:600">${x[1]}</span></div>`).join('')}${L.length>3?`<div class="xs dim">+${L.length-3} more</div>`:''}</div>`;
@@ -176,7 +177,7 @@ return CSS+`${hd('thermo','Climate',`${cap(V(E.z1)).replace('Heat cool','Heat-co
 """
 
 HOME_SECURITY = r"""
-const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=A(E.opn,'entries')||[];
+const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=(A(E.opn,'entries')||[]).map(x=>{const id=x&&x.entity_id;const s=id&&S(id);return x&&x.name||(s&&s.attributes.friendly_name)||id||String(x)});
 const silent=[E.lk1,E.lk2,E.lk3].filter(l=>!ok(V(l))).length;
 const ex=[...(E.garages||[]),...(E.covers||[])].filter(([e])=>e&&['open','opening'].includes(V(e))).map(([e,nm])=>nm);
 const exs=ex.length>2?`${ex.slice(0,2).join(', ')} +${ex.length-2}`:ex.join(' and ');
@@ -202,7 +203,7 @@ const panel=(name,where,val,unit,sub,img)=>`<div style="flex:1;min-width:0;posit
 ${img?`<img src="${img}" style="position:absolute;right:-22px;bottom:4px;width:110px">`:`<svg style="position:absolute;right:-6px;bottom:6px;opacity:.75" width="110" height="40" viewBox="0 0 230 86"><path d="M20 70 L26 42 Q32 26 58 22 L140 16 Q176 16 192 32 L210 54 L212 70 Z" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="6 5"/><circle cx="62" cy="72" r="13" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="4 4"/><circle cx="172" cy="72" r="13" fill="none" stroke="#5b6166" stroke-width="2.5" stroke-dasharray="4 4"/></svg>`}</div>`;
 return CSS+`${hd('car','Cars','1 of 2 linked')}<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px" class="grow">
 ${panel('CX-90','Garage A',rng??'—','mi',`${soc??'—'}% · fuel ${fuel??'—'}%`,'/local/ura_vehicles/cx90_1.png')}
-${panel('BMW X5','not connected','—','','placeholder until it’s linked',null)}</div>`;
+<div class="xs dim" style="padding:8px 10px;border-radius:12px;background:#16181a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0">BMW X5 · not linked yet</div></div>`;
 """
 
 HOME_WEATHER = r"""

@@ -1395,6 +1395,21 @@ class AnomalyDetector:
 
         return anomaly
 
+    def seed_observation(
+        self,
+        metric_name: str,
+        scope: str,
+        value: float,
+    ) -> None:
+        """BASELINE-ONLY path (HVAC-HEALTH-ANOMALY D3, re-review R-M4a).
+
+        Folds a historical value into the Welford baseline (and its
+        `last_updated`) WITHOUT z-scoring it: no active anomaly, no
+        `_anomalies_today` increment, no row. Used to seed a daily metric
+        from an install's own long-term statistics.
+        """
+        self._get_baseline(metric_name, scope).update(value)
+
     def _classify_severity(self, z_score: float) -> AnomalySeverity:
         """Classify anomaly severity based on z-score."""
         if z_score >= self.Z_SCORE_CRITICAL:

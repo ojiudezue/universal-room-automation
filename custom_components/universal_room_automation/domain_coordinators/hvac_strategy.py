@@ -278,6 +278,54 @@ def _as_float(v: Any) -> Optional[float]:
         return None
 
 
+# ---------------------------------------------------------------------------
+# HVAC-HEALTH-ANOMALY D4 — the read verb `health_entities` (INV-F: the only
+# place that knows how a brand exposes its equipment telemetry).
+# ---------------------------------------------------------------------------
+# The health inputs, named by the unique_id suffix ha_carrier 3.3.2 gives
+# each system entity (`slugify(f"{system_serial}_{suffix}")`,
+# ha_carrier/entity.py). Matched EXACTLY on the climate entity's own device
+# (review L-6), never by entity_id (registry, never name guessing).
+HEALTH_ENTITY_SUFFIXES: tuple[str, ...] = (
+    "online",
+    "websocket_last_updated",
+    "odu_status",
+    "idu_status",
+    "static_pressure",
+    "blower_speed",
+    "filter_remaining",
+    "indoor_unit_lockout",
+    "outdoor_unit_lockout",
+    "line_voltage",
+    "outdoor_temperature",
+)
+
+
+@dataclass(frozen=True)
+class HealthEntities:
+    """One equipment system's health inputs (D4).
+
+    ``system_serial`` / ``device_id`` identify the system (systems are
+    deduped by ``device_id``); ``entities`` maps a suffix to the entity_id;
+    ``disabled`` lists suffixes whose registry entry is disabled
+    (``entity_disabled``), which are NOT in ``entities``. Empty for a brand
+    with no health telemetry (Generic / ecobee).
+    """
+
+    system_serial: str = ""
+    device_id: str = ""
+    config_entry_id: str = ""
+    entities: dict[str, str] = field(default_factory=dict)
+    disabled: tuple[str, ...] = ()
+    # Review A-M1: True = heat pump (heats on the outdoor unit), False =
+    # indoor-unit heat only (furnace), None = unknown (H3 stays off).
+    heat_pump: Optional[bool] = None
+
+    @property
+    def empty(self) -> bool:
+        return not self.device_id
+
+
 class GenericStrategy:
     """Default for any thermostat that is NOT Carrier/Bryant.
 
@@ -416,6 +464,11 @@ class GenericStrategy:
     def flush_entity(self, entity_id: str) -> None:
         """Profile switch (§4.1): forget everything held for the entity."""
         self._clear_sent(entity_id)
+
+    # ---- HVAC-HEALTH-ANOMALY D4: equipment telemetry read verb ----------
+    def health_entities(self, hass: Any, climate_entity: str) -> HealthEntities:
+        """No equipment telemetry is known for this brand: empty."""
+        return HealthEntities()
 
     # ---- W1-C P2: integration freshness (§4.10) -------------------------
     def freshness_row(
@@ -649,6 +702,72 @@ class CarrierStrategy(GenericStrategy):
     profile_name: str = "carrier"
     capabilities: ProfileCapabilities = CARRIER_CAPABILITIES
     app_name: Optional[str] = "Bryant"
+
+    # ---- HVAC-HEALTH-ANOMALY D4 --------------------------------------
+    @staticmethod
+    def _heat_pump(hass: Any, select_entry: Any) -> Optional[bool]:
+        """Review A-M1. ha_carrier 3.3.2 `select.py` HeatSourceSelect offers
+        an "outdoor unit only" option ONLY when the profile's
+        outdoor_unit_type is a heat pump (hp1stg / hp2stg / varcaphp /
+        multistghp / GeoHP): 3 options = heat pump, 2 = furnace + AC. No
+        select / no state → None (unknown)."""
+        if select_entry is None or getattr(select_entry, "disabled_by", None) is not None:
+            return None
+        try:
+            st = hass.states.get(select_entry.entity_id)
+            opts = (st.attributes or {}).get("options") if st is not None else None
+        except Exception:  # noqa: BLE001
+            return None
+        if not isinstance(opts, (list, tuple)) or len(opts) < 2:
+            return None
+        return len(opts) >= 3
+
+    def health_entities(self, hass: Any, climate_entity: str) -> HealthEntities:
+        """Resolve the system's health entities through the REGISTRY.
+
+        serial = the climate entity's unique_id up to the first ``_``; only
+        entries on the SAME ``device_id`` whose unique_id is exactly
+        ``f"{serial}_{suffix}"`` match (so ``<serial>_outdoor_unit_online``
+        never matches ``online``). A disabled entry is reported in
+        ``disabled``, not returned. Any registry miss → empty.
+        """
+        try:
+            from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+            reg = er.async_get(hass)
+            entry = reg.async_get(climate_entity) if reg is not None else None
+            if entry is None:
+                return HealthEntities()
+            dev_id = getattr(entry, "device_id", None)
+            uid = str(getattr(entry, "unique_id", "") or "")
+            if not dev_id or "_" not in uid:
+                return HealthEntities()
+            serial = uid.split("_", 1)[0]
+            by_uid: dict[str, Any] = {}
+            for e in er.async_entries_for_device(
+                reg, dev_id, include_disabled_entities=True,
+            ):
+                by_uid[str(getattr(e, "unique_id", "") or "")] = e
+            found: dict[str, str] = {}
+            disabled: list[str] = []
+            for suffix in HEALTH_ENTITY_SUFFIXES:
+                e = by_uid.get(f"{serial}_{suffix}")
+                if e is None:
+                    continue
+                if getattr(e, "disabled_by", None) is not None:
+                    disabled.append(suffix)
+                    continue
+                found[suffix] = str(e.entity_id)
+            return HealthEntities(
+                system_serial=serial,
+                device_id=str(dev_id),
+                config_entry_id=str(getattr(entry, "config_entry_id", "") or ""),
+                entities=found,
+                disabled=tuple(disabled),
+                heat_pump=self._heat_pump(hass, by_uid.get(f"{serial}_heat_source")),
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("health_entities: registry read failed", exc_info=True)
+            return HealthEntities()
 
     # ---- HVAC Batch C (CPR) — plan §3.3 P1–P6 -------------------------
     def _confirmed_on(self, obs: Optional[HoldObservation], preset: str) -> Optional[str]:

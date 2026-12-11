@@ -55,14 +55,11 @@ def test_hvac_declared_metrics_exclude_egress_pause_frequency():
     hc = _hvac_const()
     assert "egress_pause_frequency" not in hc.HVAC_METRICS
     assert "egress_pause_frequency" not in hc.HVAC_SUPPRESSED_FROM_PERSISTENCE
-    assert hc.HVAC_UNWIRED_METRICS == frozenset({"comfort_deviation_hours"})
-    # The other four metrics are untouched.
-    assert list(hc.HVAC_METRICS) == [
-        "zone_call_frequency",
-        "short_cycle_rate",
-        "override_frequency",
-        "comfort_deviation_hours",
-    ]
+    # HVAC-HEALTH-ANOMALY D2: zone_call_frequency and comfort_deviation_hours
+    # were dropped too; the always-declared set is exactly these two
+    # (cooling_wh_per_cdh is declared at the ctor only when fed).
+    assert hc.HVAC_UNWIRED_METRICS == frozenset()
+    assert list(hc.HVAC_METRICS) == ["short_cycle_rate", "override_frequency"]
 
 
 def test_security_declared_metrics_exclude_entry_anomaly_score():
@@ -182,14 +179,57 @@ def test_security_coverage_no_longer_lists_entry_anomaly_score():
     assert det.get_status_summary()["metrics_unwired"] == []
 
 
-def test_hvac_coverage_lists_only_comfort_deviation_as_not_wired():
+def test_hvac_coverage_lists_no_not_wired_metric():
+    """HVAC-HEALTH-ANOMALY D2: nothing is declared-unwired any more, so the
+    HVAC anomaly sensor can no longer read `partial` for a declared gap."""
     hc = _hvac_const()
     det = _detector("hvac", hc.HVAC_METRICS,
                     hc.HVAC_SUPPRESSED_FROM_PERSISTENCE,
                     hc.HVAC_UNWIRED_METRICS)
     cov = det.get_coverage()
     assert "egress_pause_frequency" not in cov
-    not_wired = sorted(m for m, c in cov.items() if c["reason"] == "not_wired")
-    assert not_wired == ["comfort_deviation_hours"]
-    assert det.get_status_summary()["metrics_unwired"] == [
-        "comfort_deviation_hours"]
+    assert set(cov) == {"short_cycle_rate", "override_frequency"}
+    assert [m for m, c in cov.items() if c["reason"] == "not_wired"] == []
+    assert det.get_status_summary()["metrics_unwired"] == []
+
+
+def test_hvac_zone_call_and_comfort_rows_pruned(tmp_path):
+    """HVAC-HEALTH-ANOMALY D2: the REAL orphan prune drops the
+    zone_call_frequency AND comfort_deviation_hours metric_baselines rows
+    (real load_baselines, real DB) and keeps a declared metric's row."""
+    hc = _hvac_const()
+    cdiag = sys.modules[_P + "coordinator_diagnostics"]
+    db = _make_db(str(tmp_path), is_stopping=False)
+    hass = MagicMock()
+    hass.data = {cdiag.DOMAIN: {"database": db}}
+    det = cdiag.AnomalyDetector(
+        hass, "hvac", hc.HVAC_METRICS,
+        suppressed_metric_names=hc.HVAC_SUPPRESSED_FROM_PERSISTENCE,
+        unwired_metric_names=hc.HVAC_UNWIRED_METRICS,
+    )
+
+    async def _scenario():
+        await db.initialize()
+        await db.start_write_worker()
+        try:
+            async with db._db() as conn:
+                for metric, n in (("zone_call_frequency", 26580),
+                                  ("comfort_deviation_hours", 0),
+                                  ("short_cycle_rate", 87)):
+                    await conn.execute(
+                        "INSERT OR REPLACE INTO metric_baselines "
+                        "(coordinator_id, metric_name, scope, mean, variance, "
+                        "sample_count, last_updated) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        ("hvac", metric, "zone_1", 0.7, 0.9, n,
+                         None if n == 0 else "2026-12-01T00:00:00"),
+                    )
+                await conn.commit()
+            await det.load_baselines()
+        finally:
+            await db.stop_write_worker()
+
+    asyncio.new_event_loop().run_until_complete(_scenario())
+    assert _count(db.db_file, "hvac", "zone_call_frequency") == 0
+    assert _count(db.db_file, "hvac", "comfort_deviation_hours") == 0
+    assert _count(db.db_file, "hvac", "short_cycle_rate") == 1
+    assert ("short_cycle_rate", "zone_1") in det._baselines

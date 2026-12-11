@@ -1,6 +1,6 @@
 """Switch platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.55
+# Universal Room Automation vv5.108.57
 # Build: 2026-01-02
 # File: switch.py
 #
@@ -489,6 +489,8 @@ async def async_setup_entry(
             HVACPreArrivalSwitch(hass, entry),
             # v5.103.20: Fast Room Response kill switch (HVAC fast occupancy response)
             HVACFastRoomResponseSwitch(hass, entry),
+            # HVAC-HEALTH-ANOMALY D7: health NM kill switch (rows keep going)
+            HVACHealthAlertsSwitch(hass, entry),
             # v4.0.15: Fan Control toggle
             HVACFanControlSwitch(hass, entry),
             # v4.5.10: Solar Cover Management master toggle
@@ -4923,6 +4925,88 @@ class HVACFastRoomResponseSwitch(SwitchEntity, RestoreEntity):
     @property
     def available(self) -> bool:
         """Only available when HVAC coordinator is active."""
+        return self._get_hvac() is not None
+
+
+class HVACHealthAlertsSwitch(SwitchEntity, RestoreEntity):
+    """HVAC-HEALTH-ANOMALY D7 — "HVAC Health Alerts".
+
+    ON (default): a raised health check (offline, lockout, furnace not
+    firing, blower stopped, airflow, filter, can't hold temperature, line
+    voltage, rapid cycling) sends one HIGH notification.
+    OFF: no health notifications; the anomaly_log rows and the HVAC Health
+    sensor keep going. Kill switch for the pages only.
+
+    Entity: switch.ura_hvac_coordinator_hvac_health_alerts
+    Device: URA: HVAC Coordinator
+    """
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:bell-cog-outline"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self._entry = entry
+        self._is_on = True  # default ON
+        self._attr_unique_id = f"{DOMAIN}_hvac_health_alerts"
+        self._attr_name = "HVAC Health Alerts"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, "hvac_coordinator")},
+            name="URA: HVAC Coordinator",
+            manufacturer="Universal Room Automation",
+            model="HVAC Coordinator",
+            sw_version=VERSION,
+        )
+
+    def _get_hvac(self):
+        manager = self.hass.data.get(DOMAIN, {}).get("coordinator_manager")
+        if manager is None:
+            return None
+        return manager.coordinators.get("hvac")
+
+    def _push(self) -> None:
+        hvac = self._get_hvac()
+        if hvac is not None:
+            hvac.health_alerts_enabled = self._is_on
+
+    @property
+    def is_on(self) -> bool:
+        return self._is_on
+
+    async def async_turn_on(self, **kwargs) -> None:
+        self._is_on = True
+        self._push()
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs) -> None:
+        self._is_on = False
+        self._push()
+        self.async_write_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        """Restore; re-push on SIGNAL_HVAC_COORDINATOR_READY (the
+        coordinator may register after this entity)."""
+        await super().async_added_to_hass()
+        last_state = await self.async_get_last_state()
+        # Bug Class #52: unavailable/unknown never coerces the default ON.
+        if last_state is not None and last_state.state in ("on", "off"):
+            self._is_on = last_state.state == "on"
+        from homeassistant.helpers.dispatcher import async_dispatcher_connect
+        from .domain_coordinators.signals import SIGNAL_HVAC_COORDINATOR_READY
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass, SIGNAL_HVAC_COORDINATOR_READY, self._handle_hvac_ready,
+            )
+        )
+        self._push()
+
+    @callback
+    def _handle_hvac_ready(self) -> None:
+        self._push()
+
+    @property
+    def available(self) -> bool:
         return self._get_hvac() is not None
 
 

@@ -59,7 +59,7 @@ ${isNaN(lo)||isNaN(hi)?'':`<div style="position:relative;height:34px;margin:10px
 <div style="position:absolute;left:calc(${X(lo)}% - 11px);top:6px;width:22px;height:22px;border-radius:50%;background:#fff"></div><div style="position:absolute;left:calc(${X(hi)}% - 11px);top:6px;width:22px;height:22px;border-radius:50%;background:#fff"></div>
 ${isNaN(tc)?'':`<div style="position:absolute;left:calc(${X(tc)}% - 1px);top:0;width:2px;height:34px;background:#eceff1;opacity:.6"></div>`}</div>
 <div class="row sm dim" style="margin:2px 6px 0"><span>heat ${lo}°</span><span>now ${t}°</span><span>cool ${hi}°</span></div>`}
-${HV()}<div class="grow"></div><div class="why" style="margin-top:8px">${why}</div>`;
+${HV()}<div class="grow"></div><div class="why" style="margin-top:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex-shrink:0">${why}</div>`;
 """
 
 # HVAC occupancy (its own machinery, not presence): zone rollup + per-room hvac_occupied (v8 Climate parity)
@@ -71,7 +71,7 @@ const HV=()=>{const z=S(E.z)?S(E.z).attributes:{};const pend=z.pending_arm_rooms
  const KN={nudge:'AC nudge',compromise:'Halfway hold',banking:'Pre-cool',preheat:'Pre-heat',egress_pause:'Window pause'};
  const bw=(A(E.bw,'active_borrows')||[]).filter(x=>x.zone===z.zone_id).map(x=>`<span class="teal"> · ${KN[x.kind]||cap(x.kind)} to ${T12(x.expires_at)}</span>`).join('');
  const ch=R.map(r=>{const a=S(r[1]).attributes;const h=a.hold_expires_at;const ev=a.source==='evidence'||a.evidence_active;return `<span class="gold">${r[2]}${!ev&&ok(h)?' <span class="dim">to '+T12(h)+'</span>':''}</span>`}).join('<span class="dim"> · </span>');
- return `<div class="sm" style="margin-top:8px"><b>Heating & cooling sees</b> ${st}</div>${ch||bw?`<div class="xs ell" style="margin-top:3px">${ch}${bw}</div>`:''}`};
+ return `<div class="sm" style="margin-top:8px"><b>Heating & cooling sees</b> ${st}</div>${ch||bw?`<div class="xs ell" style="margin-top:3px;flex-shrink:0">${ch}${bw}</div>`:''}`};
 """
 
 CL_BEHAV = r"""
@@ -96,10 +96,10 @@ return CSS+`${hd('check','Saved by climate','AC ease-off | estimate','g')}<div s
 """
 
 CL_WATCH = r"""
-const an=V(E.anom);const n=A(E.anom,'active_anomalies')||0;
+const an=V(E.anom);const n=A(E.anom,'active_anomalies')||0;const bad=!['normal','nominal','ok'].includes(an);
 return CSS+`${hd('pulse','Watch','Manual changes + anomalies','o')}<div class="grow"></div>
 <div class="li" style="margin:0 0 6px"><span>Manual changes today</span><b>${V(E.comp)??0}</b></div>
-<div class="li" style="margin:0 0 6px;${an!=='normal'?'background:rgba(200,116,12,.15)':''}"><span class="${an!=='normal'?'orange':''}">HVAC anomaly · ${cap(an)}</span><b class="${an!=='normal'?'orange':''}">${n}</b></div><div style="height:44px"></div>`;
+<div class="li" style="margin:0 0 6px;${bad?'background:rgba(200,116,12,.15)':''}"><span class="${bad?'orange':''}">HVAC anomaly · ${cap(an)}</span><b class="${bad?'orange':''}">${n}</b></div><div style="height:44px"></div>`;
 """
 
 
@@ -150,7 +150,7 @@ def climate(R):
                     pressed_js=f"states['{sel}'].state==='vacation'", h="44px", radius="12px")
     vac = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": vac, "view_layout": {"grid-area": "vac"}}
     hdr = header("hdr", "Climate", "Zones run on presets and ranges · tap a zone for its thermostat")
-    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "64px 252px 1fr",
+    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "64px minmax(252px, auto) 1fr",
                 [hdr, vac] + zones + [saved, feats, watch], owner, tablet_full=("vac",))
 
 
@@ -218,23 +218,101 @@ return CSS+`${hd('cloud','Inclement weather',`NWS + forecast | ${clear?'clear':s
 <div class="sm dim" style="margin-top:6px">${cap(A(E.inc,'inclement_reason')||'')}</div><div class="grow"></div><div class="xs dim">Storm reserve floor ${A(E.inc,'inclement_reserve_floor')??'—'}%</div>`;
 """
 
+# Tonight's EV charging window, shared by the EV tile (onset stepper) and the Rates tile (window on the TOU bar).
+# Onset = time.ura_energy_coordinator_ev_charge_onset_time; finish = onset + typical kWh needed / measured L2 rate
+# (the charging plan's last evaluation). No rate measured -> no finish shown (never a made-up number).
+EV_WIN = r"""
+const _sch=A(E.tou,'schedule_today')||[];const _hh=x=>{const q=String(x).split(':');return parseFloat(q[0])*60+(parseFloat(q[1])||0)};
+const OT=String(V(E.on)||'');const om=(()=>{const q=OT.split(':');const h=parseInt(q[0]),m=parseInt(q[1]);return isNaN(h)?null:h*60+(m||0)})();
+const ovn=V(E.ovn)==='on';const _in=(E.plan&&(A(E.plan,'last_eval_snapshot')||{}).inputs)||{};const _kw=parseFloat(_in.charger_rate_kw);const _need=parseFloat(V(E.need));
+const _fm=om!=null&&_kw>0.5&&_need>0?Math.round((om+_need/_kw*60)/15)*15:null;const fm=_fm!=null&&_fm-om<1440?_fm:null;const flong=_fm!=null&&fm==null;
+const perAt=m=>{const x=((m%1440)+1440)%1440;const r=_sch.find(q=>_hh(q.start)<=x&&x<(_hh(q.end)||1440));return r?r.period:''};
+const hm12=m=>{const x=((Math.round(m)%1440)+1440)%1440;let h=Math.floor(x/60);const mm=x%60;const ap=h>=12?'PM':'AM';h=h%12||12;return [h+':'+String(mm).padStart(2,'0'),ap]};
+const PL={off_peak:'Off-peak',mid_peak:'Mid-peak',peak:'Peak'};
+"""
+
 EN_EV = r"""
 const rng=N(V(E.cx_range));const soc=N(V(E.cx_soc));const plan=V(E.plan);const evs=V(E.evs);const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};const l1=L1();const l2kw=(parseFloat(V(E.ra))||0)+(parseFloat(V(E.rb))||0);const evst=l2kw>0.1||l1==='drawing'?'Charging':(evs==='charging'?'Idle':cap(evs));
+const W9=window.__v9ev=window.__v9ev||{};W9.h=hass;W9.id=E.on;if(W9.pend==null||om===W9.pend||Date.now()-(W9.pendAt||0)>5000){W9.pend=null;W9.m=om;}
+if(!W9.step)W9.step=d=>{const w=window.__v9ev;if(w.m==null||!w.h||!w.id)return;const n=((w.m+d)%1440+1440)%1440;w.m=n;w.pend=n;w.pendAt=Date.now();w.h.callService('time','set_value',{entity_id:w.id,time:String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+':00'})};
+const sb=(d,l,a)=>`<button type="button" aria-label="${a}" onclick="window.__v9ev.step(${d});event.stopPropagation()" style="pointer-events:auto;cursor:pointer;border:0;border-radius:12px;min-width:48px;min-height:46px;background:#22262a;color:#eceff1;font:600 20px 'Open Sans',sans-serif;flex-shrink:0">${l}</button>`;
+let note='';if(!ovn)note='<span class="dim">Overnight start is off: cars start charging when they plug in.</span>';
+else if(om!=null){const pr=perAt(om);const fp=fm!=null?perAt(fm):'';const ms=A(E.plan,'must_start_by_dt');const msf=ms&&TD(ms)>Date.now();
+ note=`${PL[pr]||cap(pr)}.${fm!=null?` ${Math.round(_need)} kWh done ≈${hm12(fm).join(' ')}.`:(flong?` ${Math.round(_need)} kWh takes over a day at the measured rate.`:'')}${fp&&fp!==pr?` <span class="orange">Runs into ${(PL[fp]||fp).toLowerCase()} rates.</span>`:''}${msf?` URA starts it by ${T12(ms)} regardless.`:''}`;}
+const tv=om!=null?hm12(om):['—',''];
+const ONS=`<style>@media (max-width:700px){.ons{flex-wrap:wrap}.ons .onn{flex-basis:100%!important}.ons .onl{width:100%!important}}</style><div class="ons" style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#16181a;display:flex;align-items:center;gap:14px;row-gap:8px;${ovn?'':'opacity:.7'}">
+<span class="onl" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600;width:92px;line-height:1.3">Overnight start</span>
+${sb(-30,'−','Start 30 minutes earlier')}<span style="font-size:30px;font-weight:300;line-height:1;white-space:nowrap;min-width:84px;text-align:center">${tv[0]}<span style="font-size:14px;color:#8a9299;margin-left:4px">${tv[1]}</span></span>${sb(30,'+','Start 30 minutes later')}
+<span class="onn teal" style="font-size:13.5px;line-height:1.4;flex:1 1 0;min-width:0">${note}</span></div>`;
 const cell=(a,b,c)=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px;position:relative;overflow:hidden">${a}${b}${c}</div>`;
 return CSS+`${hd('car','EV charging',`${evst} | plan ${cap(plan)}`)}
 <div class="mg" style="display:grid;grid-template-columns:1fr 1fr 1fr 1.2fr;gap:12px;margin-top:12px">
 ${cell(`<span class="xs dim">CX-90 · Garage A</span>`,`<span class="mid">${soc??'—'}%</span>`,`<span class="xs dim">${rng??'—'} mi range</span><img src="/local/ura_vehicles/cx90_3.png" style="position:absolute;right:-40px;bottom:-4px;width:110px;opacity:.9">`)}
 ${cell(`<span class="xs dim">BMW X5 · not connected</span>`,`<span class="mid dim">—</span>`,`<span class="xs dim">placeholder until it’s linked</span>`)}
 ${cell(`<span class="xs dim">Chargers</span>`,`<span class="sm">L2 · A <b>${N(V(E.ra),1)??0}</b> · B <b>${N(V(E.rb),1)??0}</b> kW</span>`,`<span class="sm ${l1==='drawing'?'gold':''}">L1 · Garage A <b>${l1==='drawing'?L1KW()+' kW':l1==='ready'?'on, not drawing':'off'}</b></span><span class="xs dim">${l1==='drawing'?'measured on the garage plugs circuit':l1==='ready'?'plugs on, nothing charging':'wall plugs'}</span>`)}
-${cell(`<span class="xs dim">Rules</span>`,`<span class="sm">EV waits until battery ${N(V(E.fill))??'—'}%</span>`,`<span class="xs dim">resumes at ${N(V(E.resume))??'—'}%</span>`)}</div>`;
+${cell(`<span class="xs dim">Rules</span>`,`<span class="sm">EV waits until battery ${N(V(E.fill))??'—'}%</span>`,`<span class="xs dim">resumes at ${N(V(E.resume))??'—'}%</span>`)}</div>${ONS}`;
 """
 
 EN_RATES = r"""
-const sch=A(E.tou,'schedule_today');const W=360;let bar='<div class="sm dim">Schedule appears after the next URA release.</div>';
-if(Array.isArray(sch)&&sch.length){const now=HD(new Date());const nh=now.getHours()+now.getMinutes()/60;const hh=(x)=>{const p=String(x).split(':');return parseFloat(p[0])+(parseFloat(p[1])||0)/60};
- bar=`<svg width="100%" height="54" viewBox="0 0 ${W} 54">`+sch.map(p=>{const a=hh(p.start),b=hh(p.end)||24;return `<rect x="${(W*a/24+1).toFixed(1)}" y="10" width="${(W*(b-a)/24-2).toFixed(1)}" height="8" rx="4" fill="${p.period==='off_peak'?'#3a6b52':'#b9853f'}"/>`}).join('')+`<rect x="${(W*nh/24-2).toFixed(1)}" y="2" width="4" height="24" rx="2" fill="#eceff1"/>`+[0,6,12,18,24].map(i=>`<text x="${Math.min(Math.max(W*i/24,8),W-8)}" y="48" fill="#8a9299" font-size="11" text-anchor="middle" font-family="Open Sans">${String(i).padStart(2,'0')}</text>`).join('')+`</svg>`;}
-return CSS+`${hd('bolt','Rates today',cap(A(E.tou,'season')||'')+' TOU')}<div style="margin-top:14px">${bar}</div>
+const sch=_sch;const PC={off_peak:'#3a6b52',mid_peak:'#b9853f',peak:'#c8641e'};let bar='<div class="sm dim">Schedule appears after the next URA release.</div>';let lg='';
+if(Array.isArray(sch)&&sch.length){const now=HD(new Date());const nm=now.getHours()*60+now.getMinutes();const P=m=>(100*m/1440).toFixed(2)+'%';
+ let win='',wl='';if(ovn&&om!=null){const a=om,b=fm!=null?fm:om+30;const seg=(x0,x1)=>`<div style="position:absolute;top:21px;height:18px;left:${P(x0)};width:max(4px,${P(x1-x0)});border-radius:6px;background:rgba(95,196,207,.35);border:1px solid #5fc4cf;box-sizing:border-box"></div>`;
+  win=b<=1440?seg(a,b):seg(a,1440)+seg(0,b-1440);wl=`<div class="teal" style="position:absolute;top:0;left:min(${P(a)},calc(100% - 120px));font-size:12px;font-weight:600;white-space:nowrap">EV ${hm12(a)[0]}${fm!=null?' → ≈'+hm12(fm)[0]:''}</div>`;}
+ bar=`<div style="position:relative;height:66px">`+sch.map(p=>{const a=_hh(p.start),b=_hh(p.end)||1440;return `<div style="position:absolute;top:26px;height:8px;left:calc(${P(a)} + 1px);width:calc(${P(b-a)} - 2px);border-radius:4px;background:${PC[p.period]||'#b9853f'}"></div>`}).join('')+win+wl
+ +`<div style="position:absolute;top:18px;height:24px;width:4px;border-radius:2px;background:#eceff1;left:calc(${P(nm)} - 2px)"></div>`
+ +`<div class="xs dim" style="position:absolute;left:0;right:0;top:46px;display:flex;justify-content:space-between"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>12a</span></div></div>`;
+ const seen={};sch.forEach(p=>{if(!(p.period in seen))seen[p.period]=p.rate});
+ const sw=(bg,t,bd='')=>`<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:6px;border-radius:3px;background:${bg};${bd}"></span>${t}</span>`;
+ lg=`<div class="xs dim" style="display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px">${['off_peak','mid_peak','peak'].filter(k=>k in seen).map(k=>sw(PC[k],`${PL[k]}${seen[k]!=null?' '+(seen[k]*100).toFixed(1)+'¢':''}`)).join('')}${win?sw('rgba(95,196,207,.35)','EV charging tonight','border:1px solid #5fc4cf;box-sizing:border-box'):''}</div>`;}
+return CSS+`${hd('bolt','Rates today',cap(A(E.tou,'season')||'')+' TOU')}<div style="margin-top:10px">${bar}</div>${lg}
 <div class="sm dim" style="margin-top:8px">Now ${(parseFloat(A(E.tou,'import_rate'))*100).toFixed(1)}¢ · with delivery ${(parseFloat(A(E.tou,'effective_import_rate'))*100).toFixed(1)}¢</div><div class="xs dim">${parseInt(V(E.mo))>0?`Meter feed down ${V(E.mo)} days: billing from URA counters`:''}</div>`;
+"""
+
+# EV charge history (V9-EV-ONSET-AND-HISTORY-1): daily energy per charger from recorder long-term statistics, one fetch
+# of ~400 days shared by every open copy (refreshed every 30 min). Chargers, not cars: cars move between chargers.
+# L2 chargers read their own Emporia EVSE circuits. The Garage A L1 is a smart plug with no meter, so its energy is
+# estimated from the garage plugs circuit: the day's use above that circuit's usual level (25th percentile of the
+# surrounding 31 days), counted only when it is over 2 kWh so ordinary fridge/freezer swings do not read as charging.
+EN_EVH = r"""
+const H=window.__v9evh=window.__v9evh||{els:new Set(),r:null,at:0,busy:false,mode:'d'};
+try{if(this&&this.setConfig)H.els.add(this)}catch(e){}
+const rr=()=>H.els.forEach(el=>{if(el.isConnected){try{el.setConfig(el._config)}catch(e){}}else H.els.delete(el)});
+H.rr=rr;const ids=[E.a,E.b,E.p].filter(Boolean);
+if(hass&&hass.connection&&ids.length&&!H.busy&&Date.now()-H.at>1800000){H.busy=true;
+ hass.connection.sendMessagePromise({type:'recorder/statistics_during_period',start_time:new Date(Date.now()-400*864e5).toISOString(),period:'day',statistic_ids:ids,types:['change'],units:{energy:'kWh'}})
+ .then(r=>{H.r=r||{};H.at=Date.now();H.busy=false;rr()}).catch(()=>{H.busy=false;H.at=Date.now()-1500000});}
+const dk=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();const mk=d=>d.getFullYear()+'-'+(d.getMonth()+1);
+const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const day=id=>{const o={};((H.r||{})[id]||[]).forEach(q=>{const c=parseFloat(q.change);if(!isNaN(c))o[dk(HD(new Date(q.start)))]=c});return o};
+const A2=day(E.a),B2=day(E.b),PG=day(E.p);
+const today=HD(new Date());const D=[];for(let i=399;i>=0;i--){const d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-i);D.push(d)}
+const cl=v=>Math.max(0,Math.min(80,v||0));const pv=D.map(d=>PG[dk(d)]);
+const l1=D.map((d,i)=>{const v=pv[i];if(v==null)return 0;const w=pv.slice(Math.max(0,i-15),i+16).filter(x=>x!=null).sort((a,b)=>a-b);if(w.length<7)return 0;const base=w[Math.floor(w.length*0.25)];const x=v-base;return x>2?x:0});
+const rows=D.map((d,i)=>({d,a:cl(A2[dk(d)]),b:cl(B2[dk(d)]),l:cl(l1[i])}));
+const mode=H.mode==='m'?'m':'d';let bars;
+if(mode==='d')bars=rows.slice(-30).map(x=>({k:`${MO[x.d.getMonth()]} ${x.d.getDate()}`,a:x.a,b:x.b,l:x.l,n:+(x.a>3)+ +(x.b>3)}));
+else{const m={};rows.forEach(x=>{const k=mk(x.d);const o=m[k]=m[k]||{k:MO[x.d.getMonth()]+(x.d.getMonth()===0?' ’'+String(x.d.getFullYear()).slice(2):''),a:0,b:0,l:0,n:0};o.a+=x.a;o.b+=x.b;o.l+=x.l;o.n+=(x.a>3)+(x.b>3)});
+ const ks=[];for(let i=11;i>=0;i--)ks.push(mk(new Date(today.getFullYear(),today.getMonth()-i,1)));bars=ks.map(k=>m[k]||{k:MO[Number(k.split('-')[1])-1],a:0,b:0,l:0,n:0});}
+const sum=f=>bars.reduce((s,x)=>s+f(x),0);const ta=sum(x=>x.a),tb=sum(x=>x.b),tl=sum(x=>x.l),tot=ta+tb+tl;
+const k12=new Set();for(let i=11;i>=0;i--)k12.add(mk(new Date(today.getFullYear(),today.getMonth()-i,1)));const inW=mode==='d'?rows.slice(-30):rows.filter(x=>k12.has(mk(x.d)));const sa=inW.filter(x=>x.a>3).length,sb2=inW.filter(x=>x.b>3).length;
+const rate=Math.min(...(A(E.tou,'schedule_today')||[]).map(q=>parseFloat(q.rate)).filter(x=>!isNaN(x)));
+const mx0=Math.max(1,...bars.map(x=>x.a+x.b+x.l));const step=mode==='d'?10:50;const MX=Math.ceil(mx0/step)*step;
+const loading=!H.r;
+const tg=(m,t)=>`<button type="button" onclick="window.__v9evh.mode='${m}';window.__v9evh.rr();event.stopPropagation()" style="pointer-events:auto;cursor:pointer;border:0;border-radius:12px;padding:0 14px;height:40px;font:600 13px 'Open Sans',sans-serif;background:${mode===m?'#1f3033':'#16181a'};color:${mode===m?'#5fc4cf':'#eceff1'}">${t}</button>`;
+const C=[['#5fc4cf','Garage A · L2',sa?`${sa} ${mode==='d'?'session':'charging day'}${sa>1?'s':''}`:'no sessions',ta,''],['#eac578','Garage A · L1 plug','estimated',tl,'≈'],['#7cc68d','Garage B · L2',sb2?`${sb2} ${mode==='d'?'session':'charging day'}${sb2>1?'s':''}`:'no sessions',tb,'']];
+const list=C.map(([c,n,sub,v,pre])=>`<div style="padding:7px 12px;border-radius:12px;background:#16181a;display:flex;align-items:center;gap:10px"><span style="width:12px;height:12px;border-radius:3px;background:${c};flex-shrink:0"></span><span style="flex:1;min-width:0;font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${n}<br><span class="xs dim">${sub}</span></span><span style="flex-shrink:0;white-space:nowrap;font-size:20px;font-weight:300;${v>=0.5?'':'color:#8a9299'}">${v>=0.5?pre+Math.round(v):0}<span class="xs dim" style="margin-left:3px">kWh</span></span></div>`).join('');
+const pct=v=>(100*v/MX).toFixed(2);
+const col=x=>`<div title="${x.k}: ${Math.round(x.a+x.b+x.l)} kWh" style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;height:100%">${x.l>0.05?`<div style="height:${pct(x.l)}%;background:#eac578;border-radius:3px 3px 0 0"></div>`:''}${x.b>0.05?`<div style="height:${pct(x.b)}%;background:#7cc68d;${x.l>0.05?'':'border-radius:3px 3px 0 0'}"></div>`:''}${x.a>0.05?`<div style="height:${pct(x.a)}%;background:#5fc4cf;${x.l>0.05||x.b>0.05?'':'border-radius:3px 3px 0 0'}"></div>`:''}</div>`;
+const xl=mode==='d'?[0,7,14,21,29].map(i=>bars[i]?bars[i].k:''):bars.filter((x,i)=>i%2===0||i===bars.length-1).map(x=>x.k);
+const chart=`<div class="evc" style="padding:10px 14px 8px;border-radius:12px;background:#16181a;display:flex;gap:8px;height:190px;box-sizing:border-box">
+<div class="xs dim" style="display:flex;flex-direction:column;justify-content:space-between;text-align:right;width:24px;padding-bottom:18px"><span>${MX}</span><span>${MX/2}</span><span>0</span></div>
+<div style="flex:1;display:flex;flex-direction:column;min-width:0"><div style="position:relative;flex:1;display:flex;gap:${mode==='d'?3:6}px;align-items:flex-end;border-bottom:1px solid #2c3034">
+<div style="position:absolute;left:0;right:0;top:0;border-top:1px dashed #24282b"></div><div style="position:absolute;left:0;right:0;top:50%;border-top:1px dashed #24282b"></div>${bars.map(col).join('')}</div>
+<div class="xs dim" style="display:flex;justify-content:space-between;height:18px;padding-top:4px;white-space:nowrap">${xl.map(t=>`<span>${t}</span>`).join('')}</div></div></div>`;
+const sub=loading?'Loading from the recorder…':`${mode==='d'?'Last 30 days':'Last 12 months'} · ${Math.round(tot)} kWh${isFinite(rate)&&tot>0?` · about $${Math.round(tot*rate)} at off-peak`:''}`;
+return CSS+`<style>.evh{display:grid;grid-template-columns:290px minmax(0,1fr);gap:12px;align-items:start;margin-top:12px}@media (max-width:700px){.evh{grid-template-columns:minmax(0,1fr)}.evh .evc{order:-1}}</style>
+<div class="row pw" style="gap:12px"><div style="flex:1 1 auto;min-width:0">${hd('chart','EV charge history',sub)}</div><div style="display:flex;gap:8px;flex-shrink:0">${tg('d','30 days')}${tg('m','12 months')}</div></div>
+<div class="evh"><div style="display:flex;flex-direction:column;gap:8px">${list}<div class="xs dim" style="padding:0 4px">L1 has no meter: estimated from the garage plugs circuit above its usual use.</div></div>${loading?'<div class="evc sm dim" style="padding:40px 14px">Loading…</div>':chart}</div>`;
 """
 
 EN_INFRA = r"""
@@ -242,7 +320,7 @@ const units=E.units.map(u=>({s:N(V(u[0])),h:N(V(u[1])),c:V(u[2])}));
 const bank=units.map(u=>`<div style="flex:1;padding:10px 6px;border-radius:12px;background:#16181a;text-align:center"><div style="height:56px;width:24px;margin:0 auto;border-radius:6px;background:#22262a;position:relative;overflow:hidden"><div style="position:absolute;left:0;right:0;bottom:0;height:${u.s||0}%;background:#7cc68d"></div></div><div class="sm" style="margin-top:6px;font-weight:600">${u.s??'—'}%</div><div class="xs dim">health ${u.h??'—'}%</div><div class="xs dim">${u.c??'—'} cycles</div></div>`).join('');
 const row=(i,a,b,c)=>`<div class="li" style="margin-top:6px"><span class="row" style="gap:8px;justify-content:flex-start"><span class="${c}">${ic(i,18)}</span>${a}</span><span class="xs ${c==='green'?'dim':c}">${b}</span></div>`;
 const gs=V(E.gen),gt=V(E.gentext);const ups1=V(E.ups1),ups2=V(E.ups2);
-return CSS+`${hd('bolt','Microgrid health','Every box between the street and the outlets')}<div style="display:flex;gap:8px;margin-top:12px">${bank}</div>
+return CSS+`${hd('bolt','Microgrid health','Every box between the street and the outlets')}<div class="bank" style="display:flex;gap:8px;margin-top:12px">${bank}</div><style>@media (max-width:700px){.bank{flex-wrap:wrap}.bank>div{flex:1 0 calc(33% - 8px)!important}}</style>
 ${row('bolt','Utility grid',V(E.grid)==='on'?'Connected':'Not connected',V(E.grid)==='on'?'green':'orange')}
 ${row('home','SPAN panels',`main relay ${V(E.relay)||'—'}`,V(E.relay)==='closed'?'green':'orange')}
 ${row('sun','Envoy + microinverters',V(E.envoy)==='on'?`Online · ${N(V(E.pv),1)} kW`:'Offline',V(E.envoy)==='on'?'green':'orange')}
@@ -273,11 +351,14 @@ def section(t, s=""):
     return c
 
 
-def grid2(cards, cols="2fr 1fr", h="auto"):
+def grid2(cards, cols="2fr 1fr", h="auto", tablet_stack=False):
+    """tablet_stack: one column on tablets too (phoneify reads and removes the marker)."""
     for c in cards:
         c.pop("view_layout", None)
-    return {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
-            "layout": {"grid-template-columns": cols, "grid-gap": "12px", "margin": "0", "grid-auto-rows": h}, "cards": cards}
+    lay = {"grid-template-columns": cols, "grid-gap": "12px", "margin": "0", "grid-auto-rows": h}
+    if tablet_stack:
+        lay["v9_tablet_cols"] = "minmax(0, 1fr)"
+    return {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "layout": lay, "cards": cards}
 
 
 EN_CHART = r"""
@@ -360,19 +441,24 @@ def energy(R):
     g1 = tile("auto", EN_CHART, E=dict(kind="solar", title="Solar vs house · today", sub="kW | 30-min", w=600, all=allids, tou=tou, sol=ids["sol"], house=ids["house"],
                                       fc=R.ext("sensor.solcast_pv_forecast_forecast_today", required=False), tmr=R.ext("sensor.solcast_pv_forecast_forecast_tomorrow", required=False),
                                       cls=U("sensor.ura_energy_coordinator_solar_day_class", required=False)),
-              timer=60, css=[{"height": "320px"}], tap={"action": "more-info", "entity": ids["sol"]})
+              timer=60, css=[{"height": "100%"}, {"min-height": "320px"}], tap={"action": "more-info", "entity": ids["sol"]})
     g2 = tile("auto", EN_CHART, E=dict(kind="batt", title="Battery today", sub="% | reserve floor", w=380, all=allids, tou=tou, soc=ids["soc"], res=ids["res"]),
-              timer=60, css=[{"height": "320px"}], tap={"action": "more-info", "entity": ids["soc"]})
+              timer=60, css=[{"height": "100%"}, {"min-height": "320px"}], tap={"action": "more-info", "entity": ids["soc"]})
     strat = tile("auto", EN_STRAT, E=dict(bs=bs, arb=U("sensor.ura_energy_coordinator_arbitrage_savings_today"), arbc=U("sensor.ura_energy_coordinator_arbitrage_savings_this_cycle"),
-                                          eff=U("sensor.ura_energy_coordinator_battery_efficiency_measured")), css=[{"height": "300px"}])
-    storm = tile("auto", EN_STORM, E=dict(inc=U("sensor.ura_energy_coordinator_inclement_state")), css=[{"height": "300px"}])
-    ev = tile("auto", EN_EV, E=dict(cx_range=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_fuel_distance_remaining"), cx_soc=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_charge_level"),
+                                          eff=U("sensor.ura_energy_coordinator_battery_efficiency_measured")), css=[{"height": "100%"}, {"min-height": "300px"}])
+    storm = tile("auto", EN_STORM, E=dict(inc=U("sensor.ura_energy_coordinator_inclement_state")), css=[{"height": "100%"}, {"min-height": "300px"}])
+    evw = dict(on=U("time.ura_energy_coordinator_ev_charge_onset_time", required=False), ovn=U("switch.ura_energy_coordinator_ev_charge_onset_overnight", required=False),
+               need=U("number.ura_energy_coordinator_dp_needed_kwh_garage_a", required=False), plan=U("sensor.ura_energy_coordinator_ev_charging_plan"), tou=tou)
+    ev = tile("auto", EV_WIN + EN_EV, E=dict(evw, cx_range=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_fuel_distance_remaining"), cx_soc=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_charge_level"),
                                     plan=U("sensor.ura_energy_coordinator_ev_charging_plan"), evs=U("sensor.ura_energy_coordinator_ev_charging_status"), l1s=l1s, gp=R.ext("sensor.garage_plugs_power_minute_average", required=False),
                                     ra=U("sensor.ura_energy_coordinator_ev_charge_rate_garage_a"), rb=U("sensor.ura_energy_coordinator_ev_charge_rate_garage_b"),
                                     fill=U("number.ura_energy_coordinator_fill_priority_soc"), resume=U("number.ura_energy_coordinator_resume_ev_at_battery_soc")),
-              css=[{"height": "auto"}, {"min-height": "230px"}], extra={"cn": (small_btn("Charge now 30 min", {"action": "perform-action", "perform_action": "button.press", "target": {"entity_id": U("button.ura_energy_coordinator_evse_force_charge_30_min")}},
+              css=[{"height": "100%"}, {"min-height": "230px"}], extra={"cn": (small_btn("Charge now 30 min", {"action": "perform-action", "perform_action": "button.press", "target": {"entity_id": U("button.ura_energy_coordinator_evse_force_charge_30_min")}},
                                                                  h="40px", radius="12px"), [{"position": "absolute"}, {"right": "18px"}, {"top": "18px"}, {"z-index": "2"}])})
-    rates = tile("auto", EN_RATES, E=dict(tou=tou, mo=U("sensor.ura_energy_coordinator_meter_outage_days")), css=[{"height": "230px"}])
+    rates = tile("auto", EV_WIN + EN_RATES, E=dict(evw, mo=U("sensor.ura_energy_coordinator_meter_outage_days")), css=[{"height": "100%"}, {"min-height": "230px"}])
+    # Chargers, not cars (operator 2026-12-10: cars move between chargers). Emporia per-EVSE circuits; L1 inferred from garage plugs.
+    evh = tile("auto", EN_EVH, E=dict(a=R.ext("sensor.garage_a_energy_today", required=False), b=R.ext("sensor.garage_b_energy_today", required=False),
+                                      p=R.ext("sensor.garage_plugs_energy_today", required=False), tou=tou), css=[{"height": "auto"}])
     ids = ["492432007622", "492432020546", "492432021078", "492432021081", "492451005488", "492451005492", "492451006223", "492451006228"]
     units = [[R.ext(f"sensor.encharge_{i}_battery"), R.ext(f"sensor.iq_battery_hacs_{i}_health"), R.ext(f"sensor.iq_battery_hacs_{i}_cycle_count")] for i in ids]
     infra = tile("auto", EN_INFRA, E=dict(units=units, grid=R.ext("binary_sensor.enpower_482348004678_grid_status"), relay=R.ext("sensor.span_panel_main_relay_state"),
@@ -401,7 +487,7 @@ def energy(R):
     nums = [("Night drain · excellent sun", "number.ura_energy_coordinator_off_peak_drain_excellent"), ("Night drain · good", "number.ura_energy_coordinator_off_peak_drain_good"),
             ("Night drain · moderate", "number.ura_energy_coordinator_off_peak_drain_moderate"), ("Night drain · poor", "number.ura_energy_coordinator_off_peak_drain_poor"),
             ("Pre-peak fill cap", "number.ura_energy_coordinator_peak_buffer_target"), ("Fill margin", "number.ura_energy_coordinator_overnight_fill_margin")]
-    TEMPLATES.setdefault("v9_numrow", {"custom_fields": {"b": r"""[[[ const s=entity?entity.state:'—';const u=entity&&entity.attributes.unit_of_measurement||'';return `<div style="display:flex;justify-content:space-between;width:100%;gap:8px"><span style="color:#cfd5da">${variables.label}</span><b>${s}${u}</b></div>` ]]]"""}})
+    TEMPLATES.setdefault("v9_numrow", {"custom_fields": {"b": r"""[[[ const s=entity?entity.state:'—';const u=entity&&entity.attributes.unit_of_measurement||'';return `<div style="display:flex;justify-content:space-between;width:100%;gap:8px"><span style="color:#cfd5da;min-width:0">${variables.label}</span><b style="white-space:nowrap">${s}${u}</b></div>` ]]]"""}})
     for n, e in nums:
         rows.append({"type": "custom:button-card", "template": "v9_numrow", "entity": U(e), "variables": {"label": n}, "show_name": False, "show_icon": False, "show_state": False,
                      "tap_action": {"action": "more-info"},
@@ -409,13 +495,13 @@ def energy(R):
                                          {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
                                 "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}]}}})
     controls = tile("auto", r"""return CSS+`${hd('auto','What URA may do','Energy controls · tap a number to change it')}`;""",
-                    extra={"g": (stack(rows, 8, 5), at("74px"))}, css=[{"height": "260px"}, {"cursor": "default"}])
+                    extra={"g": (stack(rows, 8, 5), at("74px"))}, css=[{"height": "auto"}, {"min-height": vscale("300px")}, {"cursor": "default"}])
     for c in (post, flow):
         c.pop("view_layout")
     cards = [post, flow, section("Graphs", "Today, 30-minute buckets from the recorder · shaded bands = mid-peak and peak rate windows"), grid2([g1, g2], "2fr 1fr"),
              section("Battery strategy", "What the battery is doing and why"), grid2([strat, storm]),
-             section("EV charging + rates"), grid2([ev, rates]),
-             section("Grid + microgrid", "Hardware health, top to bottom"), grid2([infra, saved]),
+             section("EV charging + rates"), grid2([ev, rates], tablet_stack=True), grid2([evh], "minmax(0, 1fr)"),
+             section("Grid + microgrid", "Hardware health, top to bottom"), grid2([infra, saved], tablet_stack=True),
              section("Controls"), controls]
     for c in cards:
         c.pop("view_layout", None)
@@ -474,7 +560,7 @@ def draws_view(R):
 
 # ======================================================================= SECURITY
 SEC_HERO = r"""
-const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=A(E.opn,'entries')||[];const nm=V(E.nm);
+const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=(A(E.opn,'entries')||[]).map(x=>{const id=x&&x.entity_id;const s=id&&S(id);return x&&x.name||(s&&s.attributes.friendly_name)||id||String(x)});const nm=V(E.nm);
 const silent=E.locks.filter(l=>!ok(V(l))).length;const lp=V(E.peri);
 const ex=[...(E.gar||[]),...(E.cov||[])].filter(([e])=>e&&['open','opening'].includes(V(e))).map(([e,nm])=>nm);const exs=ex.length>2?`${ex.slice(0,2).join(', ')} +${ex.length-2}`:ex.join(' and ');
 return CSS+`<div><div style="font-size:28px;font-weight:300">Security</div><div class="s" style="font-size:14px">${cap(arm)} · ${cap(V(E.hs))}</div></div><div class="grow"></div>
@@ -674,6 +760,8 @@ R.push({k:'coord',c:adv.length?'orange':'green',i:'auto',t:'URA coordinators',d:
 const ly=A(E.hahm,'layers')||[];const lw=ly.filter(l=>l.status!=='ok');R.push({k:'ha',c:V(E.hahm)==='ok'?'green':'orange',i:'pulse',t:'Home Assistant',d:lw.length?`${lw.map(l=>l.name).join(', ')} warn · ${ly.length-lw.length} layers ok`:(ly.length?'All layers ok':cap(V(E.hahm))),a:'Open'});
 if(E.off){const n=parseInt(V(E.off)||0);const rm=A(E.off,'rooms')||[];R.push({k:'off',c:n?'orange':'green',i:'wifi_off',t:'Devices offline',d:n?`${A(E.off,'device_count')??n} devices: ${rm.slice(0,3).map(r=>r.room).join(', ')}${rm.length>3?` +${rm.length-3} more`:''}`:'none',a:n?'List':''});}
 const gs=V(E.gen);const u2=V(E.ups2);R.push({k:'gen',c:(gs&&!gs.toLowerCase().includes('ready'))||u2==='COMMLOST'?'orange':'green',i:'bolt',t:'Backup power',d:`Generac ${gs||'—'} · AV UPS ${V(E.ups1)||'—'} · network UPS ${ok(u2)&&u2!=='COMMLOST'?u2:'not reporting'}`,a:'Open'});
+if(E.hh){const hs=V(E.hh);const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);const hp=(A(E.hh,'problems')||[]).map(esc);const sy=A(E.hh,'systems')||[];const cv=A(E.hh,'coverage')||{};const dn=sy.filter(x=>(cv[x.name]||{}).live!=='yes').map(x=>x.name);
+ R.push({k:'hvac',c:hs==='problem'?'red':(dn.length||!ok(hs)?'orange':'green'),i:'thermo',t:'HVAC equipment',d:hs==='problem'?hp.join(' · '):(!ok(hs)?cap(hs):`${sy.length-dn.length} of ${sy.length} systems reporting${dn.length?' · no data from '+dn.join(', '):''} · all checks ok`),a:'Open'});}
 R.push({k:'saf',c:V(E.safety)==='normal'?'green':'red',i:'shield',t:'Safety',d:`${A(E.safety,'sensors_monitored')??'—'} sensors · ${A(E.safety,'active_hazards')??0} hazards`,a:''});
 const la=V(E.last);R.push({k:'last',c:'green',i:'clock',t:'Last URA activity',d:ok(la)?la:'—',a:''});
 R.push({k:'db',c:'green',i:'chart',t:'Database + memory',d:`write queue ${A(E.mem,'db_queue_current')??'—'} (peak ${A(E.mem,'db_queue_peak')??'—'}) · ${A(E.mem,'db_writes_total')??'—'} writes`,a:''});
@@ -703,17 +791,17 @@ def health(R):
              gen=R.ext("sensor.generac_2325624_status_2"), ups1=R.ext("sensor.av_closet_madrone_av_ups_status"), ups2=R.ext("sensor.study_a_closet_cabinet_status"), ups2b=R.ext("sensor.study_a_closet_cabinet_battery_charge", required=False),
                                           ups2l=R.ext("sensor.study_a_closet_cabinet_load", required=False), ups2r=R.ext("sensor.cabinet_battery_runtime", required=False),
              last=U("sensor.ura_coordinator_manager_last_activity"), safety=U("sensor.ura_safety_coordinator_safety_status"),
-             mem=U("sensor.ura_coordinator_manager_memory_usage"))
+             mem=U("sensor.ura_coordinator_manager_memory_usage"), hh=U("sensor.ura_hvac_coordinator_hvac_health", required=False))
     taps = {
         "nm": {"action": "perform-action", "perform_action": "button.press", "target": {"entity_id": U("button.ura_notification_manager_acknowledge_alert")},
                "confirmation": {"text": "Acknowledge the active alert?"}},
         "coord": {"action": "more-info", "entity": E["coord"]}, "ha": {"action": "more-info", "entity": E["hahm"]},
         "off": {"action": "navigate", "navigation_path": "/ura-v9/devices-offline"}, "gen": {"action": "more-info", "entity": E["gen"]},
-        "saf": {"action": "more-info", "entity": E["safety"]}, "last": {"action": "more-info", "entity": E["last"]}, "db": {"action": "more-info", "entity": E["mem"]},
+        "saf": {"action": "more-info", "entity": E["safety"]}, "hvac": {"action": "more-info", "entity": E["hh"]}, "last": {"action": "more-info", "entity": E["last"]}, "db": {"action": "more-info", "entity": E["mem"]},
     }
     row_cards = []
-    for k in ["nm", "coord", "ha", "off", "gen", "saf", "last", "db"]:
-        if k == "off" and not E["off"]:
+    for k in ["nm", "coord", "ha", "off", "gen", "hvac", "saf", "last", "db"]:
+        if (k == "off" and not E["off"]) or (k == "hvac" and not E["hh"]):
             continue
         c = tile("x", HE_ROW, E=dict(E, k=k), tap=taps[k], hold={"action": "more-info", "entity": E["nm"] if k == "nm" else taps[k].get("entity", E["off"])},
                  css=[{"background": "#16181a"}, {"border": "none"}, {"border-radius": "12px"}, {"padding": "8px 14px"}, {"height": "auto"}, {"min-height": "0"}])
@@ -724,7 +812,14 @@ def health(R):
     sw = stack([sw_row(U("switch.ura_security_coordinator_enabled"), "Security system", conf="Turn the security system on or off?"),
                 sw_row(U("switch.ura_notification_manager_enabled"), "Notifications on", conf="Turn notifications on or off?"),
                 sw_row(U("switch.ura_notification_manager_messaging_suppressed"), "Mute all messaging", conf="Mute or unmute all messaging?"),
-                sw_row(U("switch.ura_notification_manager_dry_run"), "Notification dry run", conf="Toggle notification dry run?")], 6)
+                sw_row(U("switch.ura_notification_manager_dry_run"), "Notification dry run", conf="Toggle notification dry run?")]
+               + ([sw_row(U("switch.ura_hvac_coordinator_hvac_health_alerts", required=False), "HVAC health alerts", conf="Turn HVAC equipment-health alerts on or off?")]
+                  if U("switch.ura_hvac_coordinator_hvac_health_alerts", required=False) else [])
+               + ([small_btn("Re-baseline HVAC airflow", {"action": "perform-action", "perform_action": "button.press",
+                                                          "target": {"entity_id": U("button.ura_hvac_coordinator_rebaseline_airflow", required=False)},
+                                                          "confirmation": {"text": "Re-baseline airflow? Use only after a filter change or duct work: the airflow check re-learns its normal static pressure from the next runs."}},
+                                  w="100%", h="44px", radius="12px")]
+                  if U("button.ura_hvac_coordinator_rebaseline_airflow", required=False) else []), 6)
     ctl = tile("ctl", r"""return CSS+`${hd('heart','Owner controls','URA systems')}`;""", vis=vis, extra={"s": (sw, at("74px"))}, css=[{"cursor": "default"}, {"height": "calc(100vh - 32px)"}])
     deny = tile("rows", r"""return CSS+`<div class="mid dim">House health is on Oji’s account only.</div>`;""",
                 vis=[{"condition": "user", "users": [u["id"] for u in R.users if u["id"] != owner and not u.get("system_generated")]}])

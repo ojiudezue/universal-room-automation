@@ -75,6 +75,7 @@ from .hvac_const import (
     FREEZE_TRIGGER_TEMP,
     HVAC_ANOMALY_MIN_SAMPLES,
     HVAC_SHORT_CYCLE_MIN_SAMPLES,
+    SHORT_CYCLE_THRESHOLD_HEAT_S,
     SHORT_CYCLE_THRESHOLD_S,
     HVAC_COORDINATOR_ID,
     HVAC_COORDINATOR_NAME,
@@ -82,6 +83,9 @@ from .hvac_const import (
     HVAC_METRICS,
     HVAC_SUPPRESSED_FROM_PERSISTENCE,
     HVAC_UNWIRED_METRICS,
+    HVAC_CDH_METRIC,
+    HVAC_CDH_MIN_SAMPLES,
+    HVAC_CDH_SEED_DAYS,
     PRE_ARRIVAL_TIMEOUT_MINUTES,
     SIGNAL_HVAC_ENTITIES_UPDATE,
     # HVAC Batch C (CPR)
@@ -991,11 +995,33 @@ class HVACCoordinator(BaseCoordinator):
         #   be observed as short — its duration is unknowable.
         self._short_cycles_today: dict[str, int] = {}
         self._short_cycles_today_date: str = ""
+        # HVAC-HEALTH-ANOMALY D1: value is (start_ts, start_action); RAM-only.
         self._short_cycle_on_since: dict[str, Any] = {}
+        # D1 display only: today's counts split by starting mode, per zone.
+        # RAM-only (the persisted `__short_cycles_today` side-key keeps its
+        # shape), so after a mid-day restart it holds counts since boot.
+        self._short_cycles_today_by_mode: dict[str, dict[str, int]] = {}
         # Restored from persisted snapshot in _setup_short_cycle_tracker (see
         # async_setup); listener unsubs held on the shared _unsub_listeners
         # (drained by _cancel_listeners in async_teardown).
         self._short_cycle_listener_installed: bool = False
+
+        # HVAC-HEALTH-ANOMALY D5-D7: equipment health checks (observe only;
+        # hvac_health.HVACHealthMonitor). Built in async_setup.
+        self._health_monitor: Any = None
+        # "HVAC Health Alerts" switch (D7): OFF stops health NMs only.
+        self.health_alerts_enabled: bool = True
+        # HVAC-HEALTH-ANOMALY D3: cooling_wh_per_cdh. Per-zone last day
+        # recorded (or seeded through), persisted in the
+        # `__short_cycles_today` side-key so a day is recorded at most once.
+        self._cdh_last_day: dict[str, str] = {}
+        self._cdh_task: Any = None
+        self._cdh_pending_day: str | None = None
+        self._cdh_wait_unsub: Any = None
+        self._cdh_declared: bool = False
+        self._cdh_delay_unsub: Any = None
+        # Review B-L1: once-listeners kept OUT of _unsub_listeners.
+        self._boot_settle_started_unsub: Any = None
 
     @property
     def zone_manager(self) -> ZoneManager:
@@ -1322,11 +1348,14 @@ class HVACCoordinator(BaseCoordinator):
             except Exception:  # noqa: BLE001
                 EVENT_HOMEASSISTANT_STARTED = "homeassistant_started"
             try:
-                _unsub_started = self.hass.bus.async_listen_once(
+                # Review B-L1: a once-listener removes itself when it fires;
+                # calling its unsub afterwards makes HA log an ERROR. Keep it
+                # apart and drop it on fire; teardown calls it only if still
+                # pending.
+                self._boot_settle_started_unsub = self.hass.bus.async_listen_once(
                     EVENT_HOMEASSISTANT_STARTED,
                     self._on_ha_started_release_boot_settle,
                 )
-                self._unsub_listeners.append(_unsub_started)
             except Exception:  # noqa: BLE001
                 _LOGGER.debug(
                     "HVAC boot-settle: failed to register "
@@ -1389,6 +1418,13 @@ class HVACCoordinator(BaseCoordinator):
                             "counts=%s)",
                             date, self._short_cycles_today,
                         )
+                    # HVAC-HEALTH-ANOMALY D3: per-zone last recorded day.
+                    cdh = sc_state.get("cdh_last_day", {})
+                    if isinstance(cdh, dict):
+                        self._cdh_last_day = {
+                            str(k): str(v) for k, v in cdh.items()
+                            if isinstance(v, str) and v
+                        }
             except Exception as e:
                 _LOGGER.warning(
                     "HVAC: Failed to restore short-cycle counter: %s", e,
@@ -1409,6 +1445,11 @@ class HVACCoordinator(BaseCoordinator):
         # async_setup) BEFORE arming a new one.
         self._arm_cpr_resolution_backstop()
         self._install_short_cycle_listeners()
+        # HVAC-HEALTH-ANOMALY D4/D5: resolve the equipment-health entities
+        # through the thermostat adapter, restore the health Store and
+        # subscribe. BEFORE _setup_diagnostics (D3 declaration reads the
+        # resolved outdoor-temperature entities).
+        await self._setup_health_monitor()
 
         # v3.18.5: Build person-zone map from zone configs
         new_map = self._build_person_zone_map()
@@ -1826,10 +1867,17 @@ class HVACCoordinator(BaseCoordinator):
         except Exception:
             pass
         _hvac_sensitivity_mult = ANOMALY_SENSITIVITY_MULTIPLIERS.get(_hvac_sensitivity, 1.0)
+        # HVAC-HEALTH-ANOMALY D3 (re-review R-M5): cooling_wh_per_cdh is
+        # declared ONLY when at least one zone can feed it.
+        _cdh_inputs = self._cdh_inputs()
+        self._cdh_declared = bool(_cdh_inputs)
+        _hvac_metric_names = list(HVAC_METRICS) + (
+            [HVAC_CDH_METRIC] if self._cdh_declared else []
+        )
         self.anomaly_detector = AnomalyDetector(
             hass=self.hass,
             coordinator_id=HVAC_COORDINATOR_ID,
-            metric_names=HVAC_METRICS,
+            metric_names=_hvac_metric_names,
             minimum_samples=HVAC_ANOMALY_MIN_SAMPLES,
             sensitivity_multiplier=_hvac_sensitivity_mult,
             # v4.6.5.3 surface fix: persist-suppressed metrics don't count
@@ -1843,6 +1891,7 @@ class HVACCoordinator(BaseCoordinator):
             # matches the probe window that established the fixture.
             minimum_samples_by_metric={
                 "short_cycle_rate": HVAC_SHORT_CYCLE_MIN_SAMPLES,
+                HVAC_CDH_METRIC: HVAC_CDH_MIN_SAMPLES,
             },
         )
         try:
@@ -1900,6 +1949,7 @@ class HVACCoordinator(BaseCoordinator):
     @callback
     def _on_ha_started_release_boot_settle(self, _event: Any) -> None:
         """EVENT_HOMEASSISTANT_STARTED listener — Predicate B path 1."""
+        self._boot_settle_started_unsub = None  # fired: HA already removed it
         self._release_boot_settle("ha_started")
 
     @callback
@@ -2335,6 +2385,10 @@ class HVACCoordinator(BaseCoordinator):
             # computed above from dt_util.now(), LOCAL day) keeps clock
             # semantics consistent across the tracker.
             await self._emit_and_reset_short_cycles(today)
+            # HVAC-HEALTH-ANOMALY D3: SCHEDULE (never await) the statistics
+            # read for the day being rolled — it runs as one tracked
+            # background task outside the decision lock (R-M1).
+            self._schedule_cooling_wh_per_cdh(today)
             # HVAC-PRECOOL-STANDDOWN-WHEN-COOL-1 D4: predictor display
             # counters roll over on the same hinge.
             for _pc_name in (
@@ -2373,6 +2427,10 @@ class HVACCoordinator(BaseCoordinator):
             _LOGGER.warning(
                 "Carrier freshness check failed (non-fatal)", exc_info=True,
             )
+
+        # HVAC-HEALTH-ANOMALY D5: equipment health checks, once per full
+        # decision tick, AFTER the freshness snapshot (H7 reads it).
+        await self._evaluate_health()
 
         # feature/freeze-floor (D-HIGH-1): re-derive the freeze-active latch
         # ONCE per decision cycle, UNCONDITIONALLY — before any setpoint
@@ -2555,6 +2613,12 @@ class HVACCoordinator(BaseCoordinator):
             "date": self._short_cycles_today_date,
             "counts": dict(self._short_cycles_today),
         }
+        # HVAC-HEALTH-ANOMALY D3: written only when non-empty, so a snapshot
+        # with no cooling_wh_per_cdh history keeps its pre-D3 shape.
+        if self._cdh_last_day:
+            snapshot["__short_cycles_today"]["cdh_last_day"] = dict(
+                self._cdh_last_day
+            )
         arr = self._override_arrester
         snapshot["__immune_holds"] = arr.export_immune_holds() if arr else {}
         snapshot["__tao_state"] = (
@@ -6629,6 +6693,9 @@ class HVACCoordinator(BaseCoordinator):
         # the snapshot save that persists the pruned `__interrupt_latch`;
         # the store rewrite below does not touch that key).
         self._prune_interrupt_latch()
+        # HVAC-HEALTH-ANOMALY D4 (review M-5): the zone set changed, so the
+        # health systems are re-resolved and the listeners re-subscribed.
+        self._health_refresh_zones()
         # 2) Persisted snapshot rewrite (LOAD-BEARING — else restart
         #    resurrects the zone via restore_state_snapshot at line 503).
         # D1 guard mirror: `guard_spared_ids` was recorded INLINE above
@@ -7856,6 +7923,448 @@ class HVACCoordinator(BaseCoordinator):
                 zone.zone_presence_state = "away"
 
     # ------------------------------------------------------------------
+    # HVAC-HEALTH-ANOMALY D3-D7 — health checks + cooling_wh_per_cdh
+    # (observe only: no thermostat write, no decision reads any of it)
+    # ------------------------------------------------------------------
+    def _health_zone_map(self) -> dict[str, str]:
+        zm = getattr(self, "_zone_manager", None)
+        zones = getattr(zm, "zones", None) or {}
+        return {
+            zid: z.climate_entity
+            for zid, z in list(zones.items())
+            if getattr(z, "climate_entity", "")
+        }
+
+    def _health_zone_name(self, zone_id: str) -> str:
+        zm = getattr(self, "_zone_manager", None)
+        z = (getattr(zm, "zones", None) or {}).get(zone_id)
+        return (getattr(z, "zone_name", "") or zone_id) if z is not None else zone_id
+
+    def _health_reload_ineffective_today(self) -> bool:
+        """M-8: the Carrier reload path paged `carrier_reload_ineffective`
+        (or hit its cap) on this local day."""
+        try:
+            today = dt_util.now().date().isoformat()
+        except Exception:  # noqa: BLE001
+            return False
+        return bool(
+            getattr(self, "_carrier_reload_suppressed_today", False)
+            and getattr(self, "_carrier_reload_suppress_date", "") == today
+        )
+
+    def _health_climate_stale(self, zone_id: str) -> bool:
+        snap = getattr(self, "_carrier_freshness_snapshot", None) or {}
+        return bool((snap.get(zone_id) or {}).get("stale"))
+
+    def _health_notify(self, title: str, message: str, hazard_type: str) -> None:
+        """One HIGH NM (the `_s10_notify` shape: tracked, never raises)."""
+        self._s10_notify(
+            title=title, message=message, hazard_type=hazard_type, severity="HIGH",
+        )
+
+    async def _setup_health_monitor(self) -> None:
+        """Build the monitor and wire its inputs. Never raises."""
+        try:
+            from .hvac_health import HVACHealthMonitor  # noqa: PLC0415
+            from .hvac_strategy import preset_of_for, strategy_for  # noqa: PLC0415
+            from . import hvac_excursion as _ex_h  # noqa: PLC0415
+
+            hass = self.hass
+
+            async def _store_event(ev: Any) -> Any:
+                det = self.anomaly_detector
+                if det is None:
+                    return None
+                return await det.store_event(ev)
+
+            self._health_monitor = HVACHealthMonitor(
+                hass,
+                resolve_fn=lambda ent: strategy_for(hass, ent).health_entities(hass, ent),
+                notify_fn=self._health_notify,
+                store_event_fn=_store_event,
+                alerts_enabled_fn=lambda: bool(self.health_alerts_enabled),
+                reload_ineffective_today_fn=self._health_reload_ineffective_today,
+                borrow_live_fn=lambda z: _ex_h.live_token_for(z) is not None,
+                climate_stale_fn=self._health_climate_stale,
+                zone_name_fn=self._health_zone_name,
+                preset_fn=lambda ent, st: preset_of_for(hass, ent, st, None),
+            )
+            await self._health_monitor.async_setup(self._health_zone_map())
+            _LOGGER.info(
+                "HVAC health: watching %d system(s), %d entities",
+                len(self._health_monitor.systems),
+                len(self._health_monitor.watched_entities()),
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("HVAC health: setup failed (non-fatal)", exc_info=True)
+
+    async def _evaluate_health(self) -> None:
+        """D5 wire-in: one evaluation per full decision tick."""
+        mon = self._health_monitor
+        if mon is None:
+            return
+        try:
+            await mon.async_evaluate()
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("HVAC health evaluation failed (non-fatal)", exc_info=True)
+
+    def _health_refresh_zones(self) -> None:
+        mon = self._health_monitor
+        if mon is None:
+            return
+        try:
+            mon.set_zones_and_refresh(self._health_zone_map())
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("HVAC health: zone refresh failed", exc_info=True)
+
+    def _health_note_short_run(self, zone_id: str, end: Any, mode: str) -> None:
+        """H9 feed from the D1 producer's short-run branch. Never raises."""
+        mon = self._health_monitor
+        if mon is None:
+            return
+        try:
+            mon.note_short_run(zone_id, float(end.timestamp()), mode)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("HVAC health: short-run note failed", exc_info=True)
+
+    def get_health_status(self) -> dict[str, Any]:
+        """D7 sensor read (display only)."""
+        mon = self._health_monitor
+        if mon is None:
+            return {"state": "ok", "problems": [], "problem_details": [], "last_raised": None,
+                    "systems": [], "coverage": {}, "references": {}}
+        last = mon.last_raised
+        try:
+            last_iso = (
+                datetime.fromtimestamp(last, tz=dt_util.UTC).isoformat()
+                if last else None
+            )
+        except Exception:  # noqa: BLE001
+            last_iso = None
+        return {
+            "state": mon.state(),
+            "problems": mon.problems(),
+            "problem_details": mon.problem_details(),
+            "last_raised": last_iso,
+            "systems": mon.systems_attr(),
+            "coverage": mon.coverage(),
+            "references": mon.references_attr(),
+        }
+
+    def rebaseline_airflow(self) -> None:
+        """D6 button: clear every H5 reference; capture restarts."""
+        if self._health_monitor is not None:
+            self._health_monitor.rebaseline()
+
+    # ---- D3 cooling_wh_per_cdh ----------------------------------------
+    def _load_sensor_class(self, entity_id: str) -> str | None:
+        """power / energy from the registry device class (state attribute
+        fallback); anything else → None (`load_sensor_unsupported`)."""
+        from .hvac_health import LOAD_CLASS_ENERGY, LOAD_CLASS_POWER  # noqa: PLC0415
+        dc = None
+        try:
+            from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+            ent = er.async_get(self.hass).async_get(entity_id)
+            if ent is not None:
+                dc = ent.device_class or ent.original_device_class
+        except Exception:  # noqa: BLE001
+            dc = None
+        if not dc:
+            try:
+                st = self.hass.states.get(entity_id)
+                dc = (st.attributes or {}).get("device_class") if st is not None else None
+            except Exception:  # noqa: BLE001
+                dc = None
+        dc = str(getattr(dc, "value", dc) or "")
+        if dc == LOAD_CLASS_POWER:
+            return LOAD_CLASS_POWER
+        if dc == LOAD_CLASS_ENERGY:
+            return LOAD_CLASS_ENERGY
+        return None
+
+    def _cdh_inputs(self) -> dict[str, tuple[str, str, str]]:
+        """{zone_id: (load_entity, outdoor_temp_entity, load_class)} for the
+        zones that can feed cooling_wh_per_cdh; per-zone gaps go to the
+        health sensor's `coverage` (R-M5)."""
+        out: dict[str, tuple[str, str, str]] = {}
+        reasons: dict[str, str] = {}
+        zm = getattr(self, "_zone_manager", None)
+        mon = getattr(self, "_health_monitor", None)
+        for zid, zone in list((getattr(zm, "zones", None) or {}).items()):
+            load = getattr(zone, "ac_load_sensor", "") or ""
+            temp = mon.outdoor_temperature_entity(zid) if mon is not None else None
+            if not temp:
+                # Portability: a thermostat with no outdoor sensor (ecobee,
+                # generic) falls back to the house outdoor-temperature
+                # sensor URA already uses (CONF_OUTSIDE_TEMP_SENSOR,
+                # hvac_covers.configured_outdoor_temp_entity).
+                temp = self._house_outdoor_temp_entity()
+                if temp and not self._has_long_term_statistics(temp):
+                    # Review A-L3: a sensor with no state_class has no
+                    # long-term statistics; it could never feed a day.
+                    reasons[zid] = "no_statistics"
+                    continue
+            if not load:
+                reasons[zid] = "no_load_sensor"
+                continue
+            if not temp:
+                reasons[zid] = "no_outdoor_temperature"
+                continue
+            cls = self._load_sensor_class(load)
+            if cls is None:
+                reasons[zid] = "load_sensor_unsupported"
+                continue
+            out[zid] = (load, temp, cls)
+            reasons[zid] = "ok"
+        if mon is not None:
+            mon.cdh_coverage = reasons
+        return out
+
+    def _has_long_term_statistics(self, entity_id: str) -> bool:
+        """True when the sensor declares a state_class (registry
+        capabilities, else the state attribute): HA compiles long-term
+        statistics only for those."""
+        try:
+            from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+            ent = er.async_get(self.hass).async_get(entity_id)
+            caps = getattr(ent, "capabilities", None) or {}
+            if caps.get("state_class"):
+                return True
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            st = self.hass.states.get(entity_id)
+            return bool(st is not None and (st.attributes or {}).get("state_class"))
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _house_outdoor_temp_entity(self) -> str:
+        cc = getattr(self, "_cover_controller", None)
+        try:
+            return (cc.configured_outdoor_temp_entity() if cc is not None else "") or ""
+        except Exception:  # noqa: BLE001
+            return ""
+
+    def _schedule_cooling_wh_per_cdh(self, today: str) -> None:
+        """D3 hinge (R-M1): start the statistics task for the day being
+        rolled — after HA has started, as ONE tracked task, never awaited
+        from the decision tick."""
+        if not self._cdh_declared:
+            return
+        self._cdh_pending_day = today
+        if self._cdh_task is not None and not self._cdh_task.done():
+            return
+        if not bool(getattr(self.hass, "is_running", False)):
+            if self._cdh_wait_unsub is None:
+                try:
+                    from homeassistant.const import (  # noqa: PLC0415
+                        EVENT_HOMEASSISTANT_STARTED,
+                    )
+                except Exception:  # noqa: BLE001
+                    EVENT_HOMEASSISTANT_STARTED = "homeassistant_started"
+                try:
+                    # B-L1: not on _unsub_listeners (a once-listener); nulled
+                    # on fire, called at teardown only while still pending.
+                    self._cdh_wait_unsub = self.hass.bus.async_listen_once(
+                        EVENT_HOMEASSISTANT_STARTED, self._on_ha_started_cdh,
+                    )
+                except Exception:  # noqa: BLE001
+                    _LOGGER.debug("HVAC CDH: start listener failed", exc_info=True)
+            return
+        self._start_cdh_task()
+
+    @callback
+    def _on_cdh_delay_elapsed(self, _now: Any) -> None:
+        self._cdh_delay_unsub = None
+        if getattr(self, "_tearing_down", False):
+            return
+        if self._cdh_task is not None and not self._cdh_task.done():
+            return
+        self._start_cdh_task()
+
+    @callback
+    def _on_ha_started_cdh(self, _event: Any) -> None:
+        self._cdh_wait_unsub = None
+        if getattr(self, "_tearing_down", False):
+            return
+        self._start_cdh_task()
+
+    def _start_cdh_task(self) -> None:
+        day = self._cdh_pending_day
+        if not day:
+            return
+        # Review A-L2: the 23:00 hourly statistic is compiled after midnight;
+        # wait until HVAC_CDH_RECORD_DELAY_S past the start of the rolling day.
+        from .hvac_const import HVAC_CDH_RECORD_DELAY_S  # noqa: PLC0415
+        try:
+            due = dt_util.start_of_local_day(date.fromisoformat(day)) + timedelta(
+                seconds=HVAC_CDH_RECORD_DELAY_S)
+            wait = (due - dt_util.now()).total_seconds()
+        except Exception:  # noqa: BLE001
+            wait = 0.0
+        if wait > 0:
+            if self._cdh_delay_unsub is None:
+                from homeassistant.helpers.event import async_call_later  # noqa: PLC0415
+                self._cdh_delay_unsub = async_call_later(
+                    self.hass, wait, self._on_cdh_delay_elapsed,
+                )
+            return
+        self._cdh_task = self.hass.async_create_task(
+            self._async_cooling_wh_per_cdh(day)
+        )
+        self._track_task(self._cdh_task)
+
+    async def _cdh_read_statistics(self, start: Any, end: Any, ids: set[str]) -> dict:
+        """Hourly statistics on the RECORDER executor (the
+        energy_rte_measure.py `_query` pattern). Lazy imports: recorder is
+        not a manifest dependency."""
+        components = getattr(getattr(self.hass, "config", None), "components", ())
+        if "recorder" not in components:
+            return {}
+        from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+        from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+            statistics_during_period,
+        )
+        from .hvac_health import CDH_STAT_TYPES, CDH_STAT_UNITS  # noqa: PLC0415
+        return await get_instance(self.hass).async_add_executor_job(
+            statistics_during_period,
+            self.hass, start, end, set(ids), "hour",
+            dict(CDH_STAT_UNITS), set(CDH_STAT_TYPES),
+        ) or {}
+
+    async def _cdh_daily_values(
+        self, load: str, temp: str, cls: str, first: date, last: date,
+        reasons: dict[str, str] | None = None,
+    ) -> dict[str, float | None]:
+        """{day_iso: Wh/CDH or None} for local days first..last."""
+        from .hvac_const import (  # noqa: PLC0415
+            HVAC_CDH_BASE_F, HVAC_CDH_MIN_DAY, HVAC_DAILY_STATS_MIN_HOURS,
+        )
+        from .hvac_health import daily_wh_per_cdh  # noqa: PLC0415
+        if last < first:
+            return {}
+        start = dt_util.start_of_local_day(first)
+        end = dt_util.start_of_local_day(last + timedelta(days=1))
+        res = await self._cdh_read_statistics(start, end, {load, temp})
+        load_rows = res.get(load) or []
+        temp_rows = res.get(temp) or []
+        out: dict[str, float | None] = {}
+        d = first
+        while d <= last:
+            s = dt_util.start_of_local_day(d).timestamp()
+            e = dt_util.start_of_local_day(d + timedelta(days=1)).timestamp()
+            v, reason = daily_wh_per_cdh(
+                load_rows, temp_rows, s, e, cls,
+                base_f=HVAC_CDH_BASE_F, min_cdh=HVAC_CDH_MIN_DAY,
+                min_hours=HVAC_DAILY_STATS_MIN_HOURS,
+            )
+            out[d.isoformat()] = v
+            if reasons is not None:
+                reasons[d.isoformat()] = reason
+            d += timedelta(days=1)
+        return out
+
+    async def _async_cooling_wh_per_cdh(self, today: str) -> None:
+        """The D3 background task: seed (baseline-only) a zone with no
+        history, then record each completed day after its last recorded day
+        (at most once per day; a restart never double-records)."""
+        try:
+            det = self.anomaly_detector
+            if det is None:
+                return
+            if not getattr(det, "_baselines_loaded", True):
+                # Review B-L2: baselines did not load this boot, so neither a
+                # seed nor a record could be saved; advancing cdh_last_day
+                # would lose them for good. Retry on the next hinge.
+                _LOGGER.warning(
+                    "HVAC cooling_wh_per_cdh: anomaly baselines not loaded; "
+                    "skipping until they are")
+                return
+            from .hvac_const import HVAC_CDH_PARTIAL_RETRY_DAYS  # noqa: PLC0415
+            yesterday = date.fromisoformat(today) - timedelta(days=1)
+            changed = False
+            for zone_id, (load, temp, cls) in self._cdh_inputs().items():
+                last_s = self._cdh_last_day.get(zone_id)
+                last = date.fromisoformat(last_s) if last_s else None
+                base = det._peek_baseline(HVAC_CDH_METRIC, zone_id)
+                n = base.sample_count if base is not None else 0
+                if n == 0 and last is None:
+                    # Seed window ends the day BEFORE the day this rollover
+                    # records, so no day is both seeded and recorded (R-M4b).
+                    seed_last = yesterday - timedelta(days=1)
+                    seed_first = seed_last - timedelta(days=HVAC_CDH_SEED_DAYS - 1)
+                    vals = await self._cdh_daily_values(load, temp, cls, seed_first, seed_last)
+                    seeded = 0
+                    for _d, v in sorted(vals.items()):
+                        if v is not None:
+                            det.seed_observation(HVAC_CDH_METRIC, zone_id, v)
+                            seeded += 1
+                    self._cdh_last_day[zone_id] = seed_last.isoformat()
+                    last = seed_last
+                    changed = True
+                    _LOGGER.info(
+                        "HVAC cooling_wh_per_cdh: seeded zone=%s with %d day(s) "
+                        "(%s..%s)", zone_id, seeded, seed_first, seed_last,
+                    )
+                first = (last + timedelta(days=1)) if last is not None else yesterday
+                first = max(first, yesterday - timedelta(days=HVAC_CDH_SEED_DAYS - 1))
+                why: dict[str, str] = {}
+                vals = await self._cdh_daily_values(load, temp, cls, first, yesterday, why)
+                for day_s, v in sorted(vals.items()):
+                    if (why.get(day_s) == "partial_day"
+                            and (yesterday - date.fromisoformat(day_s)).days
+                            < HVAC_CDH_PARTIAL_RETRY_DAYS):
+                        # Review A-L2: a recent day with too few hours may
+                        # still be compiling: do not advance past it; the
+                        # next hinge retries it.
+                        break
+                    # Each completed day replaces the previous day's verdict.
+                    det.clear_active_anomalies_filtered(
+                        metric_name=HVAC_CDH_METRIC, scope=zone_id,
+                    )
+                    if v is not None:
+                        anomaly = det.record_observation(HVAC_CDH_METRIC, zone_id, v)
+                        if anomaly is not None:
+                            await self._store_cdh_anomaly(zone_id, day_s, anomaly)
+                    self._cdh_last_day[zone_id] = day_s
+                    changed = True
+            if changed:
+                # Persist the per-zone last day FIRST, then the baselines: a
+                # crash between the two loses a sample (safe), never
+                # records one twice.
+                await self.async_save_zone_state()
+                await det.save_baselines()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("HVAC cooling_wh_per_cdh task failed", exc_info=True)
+
+    async def _store_cdh_anomaly(self, zone_id: str, day: str, anomaly: Any) -> None:
+        try:
+            from .anomaly_event import (  # noqa: PLC0415
+                AnomalyEvent, AnomalyType, build_context_json, map_diag_severity,
+            )
+            event = AnomalyEvent(
+                coordinator="hvac",
+                type=f"hvac.{HVAC_CDH_METRIC}",
+                severity=map_diag_severity(anomaly.severity),
+                anomaly_type=AnomalyType.POINT_IN_TIME,
+                detected_at=anomaly.timestamp.isoformat(),
+                payload=build_context_json(
+                    zone_id=zone_id, source_signal="hvac_cdh_rollover",
+                    extra={"day": day},
+                ),
+                observed_value=anomaly.observed_value,
+                expected_mean=anomaly.expected_mean,
+                expected_std=anomaly.expected_std,
+                z_score=round(anomaly.z_score, 3),
+                sample_size=anomaly.sample_size,
+            )
+            await self.anomaly_detector.store_event(event)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("HVAC cooling_wh_per_cdh: persist failed", exc_info=True)
+
+    # ------------------------------------------------------------------
     # HVAC-ANOMALY-BLIND-1 D2 — Short-cycle producer (event-driven)
     # ------------------------------------------------------------------
     def _install_short_cycle_listeners(self) -> None:
@@ -7901,9 +8410,11 @@ class HVACCoordinator(BaseCoordinator):
     def _on_zone_climate_state_change(self, event: Any) -> None:
         """Handler for climate.hvac_action transitions.
 
-        idle→active: stamp `_short_cycle_on_since[zone_id] = now()`.
-        active→idle: if on_since is set AND its duration is under
-          SHORT_CYCLE_THRESHOLD_S, increment
+        idle→active: stamp `_short_cycle_on_since[zone_id] = (now(), action)`.
+        active→idle: if on_since is set AND its duration is under the
+          threshold for the STARTING action (heating:
+          SHORT_CYCLE_THRESHOLD_HEAT_S, else SHORT_CYCLE_THRESHOLD_S;
+          a heat→cool switch with no idle keeps the start), increment
           `_short_cycles_today[zone_id]` (clamping the date first if the
           restored counter is from a previous day). Missing on_since ==
           the on-cycle started before this boot: DISCARD.
@@ -7955,23 +8466,33 @@ class HVACCoordinator(BaseCoordinator):
             now_local = dt_util.now()
             if old_action not in active_states and new_action in active_states:
                 # idle → active
-                self._short_cycle_on_since[zone_id] = now_local
+                self._short_cycle_on_since[zone_id] = (now_local, new_action)
                 _LOGGER.debug(
                     "HVAC short-cycle: zone=%s on_since=%s",
                     zone_id, now_local.isoformat(),
                 )
             elif old_action in active_states and new_action not in active_states:
                 # active → idle
-                on_since = self._short_cycle_on_since.pop(zone_id, None)
-                if on_since is None:
+                stamp = self._short_cycle_on_since.pop(zone_id, None)
+                if stamp is None:
                     _LOGGER.debug(
                         "HVAC short-cycle: zone=%s cycle-end with no "
                         "on_since (predates boot?) — DISCARD",
                         zone_id,
                     )
                     return
+                on_since, start_action = stamp
+                threshold_s = (
+                    SHORT_CYCLE_THRESHOLD_HEAT_S
+                    if start_action == "heating"
+                    else SHORT_CYCLE_THRESHOLD_S
+                )
                 duration_s = (now_local - on_since).total_seconds()
-                if duration_s < SHORT_CYCLE_THRESHOLD_S:
+                if duration_s < threshold_s:
+                    # HVAC-HEALTH-ANOMALY D5 H9: the real-time rapid-cycling
+                    # ring (before the day-straddle discard below, which is
+                    # about the DAILY count only).
+                    self._health_note_short_run(zone_id, now_local, start_action)
                     today = now_local.date().isoformat()
                     # A-C2 / B-MED-1 (review fix-up): the callback used to
                     # schedule `_emit_and_reset_short_cycles` via
@@ -7998,19 +8519,23 @@ class HVACCoordinator(BaseCoordinator):
                     self._short_cycles_today[zone_id] = (
                         self._short_cycles_today.get(zone_id, 0) + 1
                     )
+                    by_mode = self._short_cycles_today_by_mode.setdefault(
+                        zone_id, {},
+                    )
+                    by_mode[start_action] = by_mode.get(start_action, 0) + 1
                     if not self._short_cycles_today_date:
                         self._short_cycles_today_date = today
                     _LOGGER.info(
-                        "HVAC short-cycle: zone=%s duration=%.1fs "
+                        "HVAC short-cycle: zone=%s mode=%s duration=%.1fs "
                         "count_today=%d",
-                        zone_id, duration_s,
+                        zone_id, start_action, duration_s,
                         self._short_cycles_today[zone_id],
                     )
                 else:
                     _LOGGER.debug(
-                        "HVAC short-cycle: zone=%s duration=%.1fs "
-                        "(above threshold, not counted)",
-                        zone_id, duration_s,
+                        "HVAC short-cycle: zone=%s mode=%s duration=%.1fs "
+                        "(above %ds threshold, not counted)",
+                        zone_id, start_action, duration_s, threshold_s,
                     )
         except Exception:
             _LOGGER.debug(
@@ -8051,6 +8576,7 @@ class HVACCoordinator(BaseCoordinator):
             self._short_cycles_today = {
                 zid: 0 for zid in self._zone_manager.zones
             }
+            self._short_cycles_today_by_mode = {}
             return
         # B-MED-2 (review fix-up): multi-day-down restart. Only emit when
         # prev_date is exactly (today - 1 local day). Any larger gap means
@@ -8074,6 +8600,7 @@ class HVACCoordinator(BaseCoordinator):
             self._short_cycles_today = {
                 zid: 0 for zid in self._zone_manager.zones
             }
+            self._short_cycles_today_by_mode = {}
             self._short_cycles_today_date = today
             return
         for zone_id in list(self._zone_manager.zones.keys()):
@@ -8178,6 +8705,7 @@ class HVACCoordinator(BaseCoordinator):
         self._short_cycles_today = {
             zid: 0 for zid in self._zone_manager.zones
         }
+        self._short_cycles_today_by_mode = {}
         self._short_cycles_today_date = today
         # DURABILITY NUDGE (fix-up round, Review A MEDIUM-1): the stamp
         # above is RAM-only. The durable copy lives in the zone-state
@@ -8220,17 +8748,9 @@ class HVACCoordinator(BaseCoordinator):
 
         METRIC AUDIT (v4.6.5 binary-metric check per v4.6.3.1 doctrine,
         revised pre-deploy after live cardinality audit):
-        - zone_call_frequency: integer count of zones actively cooling/heating
-          (0..N where N = HVAC zone count). LIVE BASELINE on a 3-zone install
-          showed mean=0.378, std=0.678 over 899 samples — degenerate-shape per
-          v4.6.3.1 doctrine. Z-score arithmetic: active_count=2 → z=2.39 →
-          ADVISORY fires; active_count=3 → z=3.87 → near CRITICAL. Same family
-          as the suppressed census_count (mean=0.64, std=1.39 → 1825 emits/24h).
-          In normal use, 2+ zones calling simultaneously happens routinely
-          during morning warm-up and evening cool-down → persistence would
-          flood anomaly_log. SUPPRESSED_FROM_PERSISTENCE. Long-term fix:
-          replace with a duty-cycle ratio (continuous 0..1) or per-zone Bayesian
-          time-bin distribution.
+        - zone_call_frequency: DROPPED (HVAC-HEALTH-ANOMALY D2, 2026-12-10;
+          degenerate shape — live mean 0.69 std 0.93 — never persisted, no
+          consumer).
         - override_frequency: integer count of overrides today across zones,
           grows throughout day. Live mean=3.234, std=3.436 — well-shaped
           continuous distribution. WIRE.
@@ -8241,9 +8761,10 @@ class HVACCoordinator(BaseCoordinator):
           HVAC_SUPPRESSED_FROM_PERSISTENCE). Not emitted from this
           function — the emit hinge is the daily-reset block in
           _run_decision_cycle.
-        - comfort_deviation_hours: defined in HVAC_METRICS but never recorded via
-          record_observation (no call site exists). SUPPRESSED_FROM_PERSISTENCE —
-          metric is silent; z-score detection never fires for it.
+        - comfort_deviation_hours: DROPPED (HVAC-HEALTH-ANOMALY D2; never had a
+          producer). Comfort is health check H7 (hvac_health.py).
+        - cooling_wh_per_cdh (D3): daily, recorded by the background task
+          `_async_cooling_wh_per_cdh`, not here.
         """
         # v4.6.5.1 P2: SUPPRESSED_FROM_PERSISTENCE was promoted to module-level
         # constant `HVAC_SUPPRESSED_FROM_PERSISTENCE` in hvac_const.py so the
@@ -8252,26 +8773,10 @@ class HVACCoordinator(BaseCoordinator):
         if self.anomaly_detector is None:
             return
 
-        # Zone call frequency: count zones currently actively heating/cooling.
-        # record_observation kept so in-memory anomaly tracking (the per-coordinator
-        # anomaly sensor's active_anomalies / anomalies_today counters) continues
-        # to work. store_event + activity_logger.log path SUPPRESSED per the
-        # cardinality audit above — same pattern as v4.6.3.1 zone_occupied_count
-        # and v4.6.3.3 census_count suppression.
-        active_count = sum(
-            1
-            for z in self._zone_manager.zones.values()
-            if z.hvac_action in ("cooling", "heating")
-        )
-        anomaly = self.anomaly_detector.record_observation(
-            "zone_call_frequency", "house", float(active_count)
-        )
-        if anomaly:
-            _LOGGER.debug(
-                "HVAC zone_call_frequency in-memory anomaly only "
-                "(persistence suppressed): active_zones=%d severity=%s z=%.2f",
-                active_count, anomaly.severity.value, anomaly.z_score,
-            )
+        # HVAC-HEALTH-ANOMALY D2 (2026-12-10, operator): the
+        # zone_call_frequency observation (degenerate 0..N count, suppressed
+        # from persistence since v4.6.5, no consumer) is REMOVED; the metric
+        # is no longer declared (hvac_const.HVAC_METRICS).
 
         # Override frequency — per-cycle DELTA, not cumulative count.
         # v4.6.5.1 P1 (review B-M2 fix): pre-v4.6.5.1 this emitted the
@@ -8366,6 +8871,13 @@ class HVACCoordinator(BaseCoordinator):
                     )
             except Exception:
                 _LOGGER.debug("HVAC override_frequency anomaly persist failed", exc_info=True)
+
+    def get_short_cycles_today_by_mode(self) -> dict[str, dict[str, int]]:
+        """Display only (D1): today's short cycles per zone by start mode."""
+        return {
+            zid: dict(counts)
+            for zid, counts in self._short_cycles_today_by_mode.items()
+        }
 
     def get_anomaly_status(self) -> str:
         """Return anomaly status string for sensor."""
@@ -8642,6 +9154,22 @@ class HVACCoordinator(BaseCoordinator):
         self._cover_controller.teardown()
 
         self._cancel_listeners()
+
+        # HVAC-HEALTH-ANOMALY D5 (R-L2): the health monitor's own listeners
+        # (state + registry) and the final Store flush.
+        if self._health_monitor is not None:
+            try:
+                await self._health_monitor.async_teardown()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("HVAC health teardown failed", exc_info=True)
+        for _attr in ("_cdh_wait_unsub", "_cdh_delay_unsub", "_boot_settle_started_unsub"):
+            _u = getattr(self, _attr, None)
+            setattr(self, _attr, None)
+            if _u is not None:
+                try:
+                    _u()
+                except Exception:  # noqa: BLE001
+                    pass
 
         # UNLOAD-SYMMETRY-TASK-HYGIENE-1: cancel any pending ComplianceTracker
         # ``schedule_check`` callbacks so they cannot fire against a
