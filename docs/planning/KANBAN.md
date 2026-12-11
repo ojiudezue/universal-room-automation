@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-10T19:02:40-06:00_ - _Data commit: `c5c0ec609dba`_ - _last_reconciled: 2026-12-10_
+_Generated: 2026-12-11T02:09:34-06:00_ - _Data commit: `492284e8ddaa`_ - _last_reconciled: 2026-12-10_
 
 
 ## Columns
@@ -1811,10 +1811,11 @@ _created 2026-12-10 18:30 · updated 2026-12-11 02:08 · refined ×1_
 - **Origin:** 2026-12-10 - Found while bisecting the 0.5.71 'hang' on Study B (KIOSK-NATIVE-DASH-PORT-1, operator 'drive task 1-6'). Not a plugin effect.
 - **Why:** Study B (10.1in RK3566, UI scale 1.25), 9 KS cold starts 12-10 17:00-18:25: v9 loaded in about half; the rest showed HA's 'Reload UI' error or were still loading at 150 s, with KS CPU 60-80%. Plugin on or off made no difference. A ks-wat...
 - **Next:** APPROVE: A (recommended) remove the duplicate Prism-Dashboard resource and the unused material-you-utilities resource (Settings > Dashboards > Resources, reversible, nothing the panels show uses them; the 1-card prism test dashboard keep...
-- **Forensic keys (3):**
+- **Forensic keys (4):**
   - `tier`: 1
   - `hypotheses`: (1) slow device + 5 MB config: frontend times out or loses the websocket while building cards; (2) global resources (Prism-Dashboard, material-you-utilities; the latter is the URA-V8-PANEL-RENDER-SPIN-1 suspect #1) break the load on the ...
   - `measured_2026_12_11_overnight`: Read-only (/config/.storage lovelace_resources + every lovelace_* dashboard + /config/themes + frontend user data, 02:05 CST). (1) Prism-Dashboard is registered TWICE as a global module resource: /local/community/Prism-Dashboard/prism-da...
+  - `paged_2026_12_11_overnight`: Paged 02:12 CST in one quiet notification (notify.madronehapushover via HA REST, priority -1; the HA connection tool was down this run).
 
 ### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#41 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **waiting_operator**
