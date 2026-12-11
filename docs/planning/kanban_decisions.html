@@ -264,12 +264,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-10T18:23:17-06:00</b></span>
-<span>data <b>d117412dbbb7</b></span>
+<span>generated <b>2026-12-10T19:02:40-06:00</b></span>
+<span>data <b>c5c0ec609dba</b></span>
 <span>reconciled <b>2026-12-10</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
-<h2 id="decisions-h">Decisions <span class="count">45</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
+<h2 id="decisions-h">Decisions <span class="count">46</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
 <article class="decision" data-id="CAMERA-SEAM-VALIDATION-1">
 <div class="dhd">
 <span class="id">CAMERA-SEAM-VALIDATION-1</span>
@@ -676,16 +676,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-FOYER-FISHEYE-DEWARP-1">Your answer for FOYER-FISHEYE-DEWARP-1</label><textarea id="ans-FOYER-FISHEYE-DEWARP-1" rows="2" placeholder="Your answer for FOYER-FISHEYE-DEWARP-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
-<article class="decision" data-id="FRONT-DOOR-LOCK-OFFLINE-1">
-<div class="dhd">
-<span class="id">FRONT-DOOR-LOCK-OFFLINE-1</span>
-<span class="since">waiting since 2026-12-10 02:09</span>
-</div>
-<div class="dtitle">The front-door Z-Wave lock has been offline for over a week, so nothing in HA can lock it or see if it is jammed or low on battery</div>
-<p class="ask"><b>DO</b>: check the front-door Kwikset (batteries first; last seen 16:14 yesterday) and the garage-hallway Kwikset (dead since 11-18, battery ask from 11-12), or tell me the new locks are going in -&gt; I re-read both nodes and close this, or swap the new lock entity ids into the security sweep.</p>
-<form class="answer"><label for="ans-FRONT-DOOR-LOCK-OFFLINE-1">Your answer for FRONT-DOOR-LOCK-OFFLINE-1</label><textarea id="ans-FRONT-DOOR-LOCK-OFFLINE-1" rows="2" placeholder="Your answer for FRONT-DOOR-LOCK-OFFLINE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
 <article class="decision" data-id="GENERATOR-OVERLOAD-OUTAGE-1">
 <div class="dhd">
 <span class="id">GENERATOR-OVERLOAD-OUTAGE-1</span>
@@ -716,26 +706,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-MB-SONOS-DELETED-ENTITY-REFS-1">Your answer for MB-SONOS-DELETED-ENTITY-REFS-1</label><textarea id="ans-MB-SONOS-DELETED-ENTITY-REFS-1" rows="2" placeholder="Your answer for MB-SONOS-DELETED-ENTITY-REFS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
-<article class="decision" data-id="NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">
-<div class="dhd">
-<span class="id">NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</span>
-<span class="since">waiting since 2026-12-10 02:09</span>
-</div>
-<div class="dtitle">Prove the text &#x27;diag&#x27; menu answers on WhatsApp and the HA app (only iMessage is proven live)</div>
-<p class="ask"><b>DO</b>: reply &#x27;diag&#x27; to any URA notification in the HA app -&gt; a channel=companion row closes this card (WhatsApp proven 11-30).</p>
-<form class="answer"><label for="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</label><textarea id="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1" rows="2" placeholder="Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="PEOPLE-SCREEN-1">
-<div class="dhd">
-<span class="id">PEOPLE-SCREEN-1</span>
-<span class="since">waiting since 2026-12-10 02:09</span>
-</div>
-<div class="dtitle">People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet</div>
-<p class="ask"><b>DO</b> (1 min): in URA -&gt; Coordinator Manager options -&gt; People, clear one room pick on any person and save -&gt; I read person_profiles; the key gone/empty closes this. Profile saving without a reload is already proven.</p>
-<form class="answer"><label for="ans-PEOPLE-SCREEN-1">Your answer for PEOPLE-SCREEN-1</label><textarea id="ans-PEOPLE-SCREEN-1" rows="2" placeholder="Your answer for PEOPLE-SCREEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
 <article class="decision" data-id="ROOM-CONFIG-LEGACY-MMWAVE-KEY-1">
 <div class="dhd">
 <span class="id">ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</span>
@@ -746,16 +716,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-ROOM-CONFIG-LEGACY-MMWAVE-KEY-1">Your answer for ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</label><textarea id="ans-ROOM-CONFIG-LEGACY-MMWAVE-KEY-1" rows="2" placeholder="Your answer for ROOM-CONFIG-LEGACY-MMWAVE-KEY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
-<article class="decision" data-id="SAFETY-SENSOR-FLEET-HEALTH-1">
-<div class="dhd">
-<span class="id">SAFETY-SENSOR-FLEET-HEALTH-1</span>
-<span class="since">waiting since 2026-12-10 02:09</span>
-</div>
-<div class="dtitle">The house&#x27;s only smoke detector has been invisible to Home Assistant since the 10-15 restart, and several leak and gas sensors are dead or misfiled, so Safety cannot see those hazards</div>
-<p class="ask"><b>DO</b> (config, no code): replace the laundry leak puck battery; remove the ghost ziribathroom_water_leak_2 from the Coordinator Manager leak list; point Jaya Bedroom&#x27;s leak key at the live _2 puck. AND APPROVE: a Tier-2 Safety change that pages once when a life-safety sensor stays unavailable/unknown &gt; 1 h (smoke/gas/CO) or &gt; 6 h (leak), reusing the stuck-signal page with a daily latch -&gt; I write the plan, fold it with SAFETY-NO-INITIAL-SENSOR-PASS-1 (same Safety input-health surface) and build it to review. Safety logic, so explicit approval.</p>
-<form class="answer"><label for="ans-SAFETY-SENSOR-FLEET-HEALTH-1">Your answer for SAFETY-SENSOR-FLEET-HEALTH-1</label><textarea id="ans-SAFETY-SENSOR-FLEET-HEALTH-1" rows="2" placeholder="Your answer for SAFETY-SENSOR-FLEET-HEALTH-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
 <article class="decision" data-id="WALLPANEL-URA-NOTIFY-1">
 <div class="dhd">
 <span class="id">WALLPANEL-URA-NOTIFY-1</span>
@@ -764,6 +724,56 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">URA drives the wall-panel bezel LEDs and room-targeted announcements (NM surface)</div>
 <p class="ask"><b>DO</b>: when convenient, turn on switch.ura_nm_panel_channel and run a test leak (plan steps 1-7) -&gt; I confirm only the targeted panels lit and that the ack released them, then close Halo S1b. APPROVE S2 (NM drives room alert lights) separately whenever you want it built.</p>
 <form class="answer"><label for="ans-WALLPANEL-URA-NOTIFY-1">Your answer for WALLPANEL-URA-NOTIFY-1</label><textarea id="ans-WALLPANEL-URA-NOTIFY-1" rows="2" placeholder="Your answer for WALLPANEL-URA-NOTIFY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="V9-PANEL-LOAD-FLAKE-1">
+<div class="dhd">
+<span class="id">V9-PANEL-LOAD-FLAKE-1</span>
+<span class="since">waiting since 2026-12-11 02:08</span>
+</div>
+<div class="dtitle">Wall panels: v9 sometimes fails to load after a KS cold start (HA &#x27;Reload UI&#x27; error or stuck loading)</div>
+<p class="ask"><b>APPROVE</b>: A (recommended) remove the duplicate Prism-Dashboard resource and the unused material-you-utilities resource (Settings &gt; Dashboards &gt; Resources, reversible, nothing the panels show uses them; the 1-card prism test dashboard keeps working on the remaining Prism entry), then I rerun the 9-cold-start loop on Study B with a Homelab hold. Or B: remove only the duplicate Prism entry. -&gt; a clean 9/9 closes this; still flaky points at hypothesis 1 (5-7 MB config on a slow panel), which goes to the v9 config-size work.</p>
+<form class="answer"><label for="ans-V9-PANEL-LOAD-FLAKE-1">Your answer for V9-PANEL-LOAD-FLAKE-1</label><textarea id="ans-V9-PANEL-LOAD-FLAKE-1" rows="2" placeholder="Your answer for V9-PANEL-LOAD-FLAKE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="FRONT-DOOR-LOCK-OFFLINE-1">
+<div class="dhd">
+<span class="id">FRONT-DOOR-LOCK-OFFLINE-1</span>
+<span class="since">waiting since 2026-12-11 02:09</span>
+</div>
+<div class="dtitle">The front-door Z-Wave lock has been offline for over a week, so nothing in HA can lock it or see if it is jammed or low on battery</div>
+<p class="ask"><b>DO</b>: check the front-door Kwikset (batteries first; last seen 16:14 yesterday) and the garage-hallway Kwikset (dead since 11-18, battery ask from 11-12), or tell me the new locks are going in -&gt; I re-read both nodes and close this, or swap the new lock entity ids into the security sweep.</p>
+<form class="answer"><label for="ans-FRONT-DOOR-LOCK-OFFLINE-1">Your answer for FRONT-DOOR-LOCK-OFFLINE-1</label><textarea id="ans-FRONT-DOOR-LOCK-OFFLINE-1" rows="2" placeholder="Your answer for FRONT-DOOR-LOCK-OFFLINE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">
+<div class="dhd">
+<span class="id">NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</span>
+<span class="since">waiting since 2026-12-11 02:09</span>
+</div>
+<div class="dtitle">Prove the text &#x27;diag&#x27; menu answers on WhatsApp and the HA app (only iMessage is proven live)</div>
+<p class="ask"><b>DO</b>: reply &#x27;diag&#x27; to any URA notification in the HA app -&gt; a channel=companion row closes this card (WhatsApp proven 11-30).</p>
+<form class="answer"><label for="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</label><textarea id="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1" rows="2" placeholder="Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="PEOPLE-SCREEN-1">
+<div class="dhd">
+<span class="id">PEOPLE-SCREEN-1</span>
+<span class="since">waiting since 2026-12-11 02:09</span>
+</div>
+<div class="dtitle">People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet</div>
+<p class="ask"><b>DO</b> (1 min): in URA -&gt; Coordinator Manager options -&gt; People, clear one room pick on any person and save -&gt; I read person_profiles; the key gone/empty closes this. Profile saving without a reload is already proven.</p>
+<form class="answer"><label for="ans-PEOPLE-SCREEN-1">Your answer for PEOPLE-SCREEN-1</label><textarea id="ans-PEOPLE-SCREEN-1" rows="2" placeholder="Your answer for PEOPLE-SCREEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="SAFETY-SENSOR-FLEET-HEALTH-1">
+<div class="dhd">
+<span class="id">SAFETY-SENSOR-FLEET-HEALTH-1</span>
+<span class="since">waiting since 2026-12-11 02:09</span>
+</div>
+<div class="dtitle">The house&#x27;s only smoke detector has been invisible to Home Assistant since the 10-15 restart, and several leak and gas sensors are dead or misfiled, so Safety cannot see those hazards</div>
+<p class="ask"><b>DO</b> (config, no code): replace the laundry leak puck battery; remove the ghost ziribathroom_water_leak_2 from the Coordinator Manager leak list; point Jaya Bedroom&#x27;s leak key at the live _2 puck. AND APPROVE: a Tier-2 Safety change that pages once when a life-safety sensor stays unavailable/unknown &gt; 1 h (smoke/gas/CO) or &gt; 6 h (leak), reusing the stuck-signal page with a daily latch -&gt; I write the plan, fold it with SAFETY-NO-INITIAL-SENSOR-PASS-1 (same Safety input-health surface) and build it to review. Safety logic, so explicit approval.</p>
+<form class="answer"><label for="ans-SAFETY-SENSOR-FLEET-HEALTH-1">Your answer for SAFETY-SENSOR-FLEET-HEALTH-1</label><textarea id="ans-SAFETY-SENSOR-FLEET-HEALTH-1" rows="2" placeholder="Your answer for SAFETY-SENSOR-FLEET-HEALTH-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 </section>
