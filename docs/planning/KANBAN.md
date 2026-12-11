@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-10T17:42:42-06:00_ - _Data commit: `58183ca1c612`_ - _last_reconciled: 2026-12-10_
+_Generated: 2026-12-10T18:23:17-06:00_ - _Data commit: `d117412dbbb7`_ - _last_reconciled: 2026-12-10_
 
 
 ## Columns
@@ -762,11 +762,11 @@ _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
-_created 2026-12-07 14:10 · updated 2026-12-10 18:30_
+_created 2026-12-07 14:10 · updated 2026-12-10 19:05_
 - **⏰ Due:** 2026-12-15 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
 - **Origin:** 2026-12-07 - Operator: 'read latest update to kiosk satellite and see if v9 can be ported to kiosk satellite as a native dashboard. And if not the ura v8 Lovelace version' (https://kiosksatellite.com/docs/native-dashboards/)
-- **Next:** Task 1 DONE (bisect: not the plugin). NOW: round 2 look fixes in ks-native-fidelity (Home Next-up chips boxed + left-aligned, Weather hourly strip + Thu/Fri rows, Energy rate bar size, BMW placeholder art, Climate range bar heat+cool han...
-- **Forensic keys (19):**
+- **Next:** Task 3: operator reviews device shots (sent 19:03). Then: 15.6in check on Master (daytime), merge ks-native-fidelity to develop, Tier 2 reviews A+B, D0/D3/D4/D5 (Homelab told). V9-PANEL-LOAD-FLAKE-1 investigation in parallel.
+- **Forensic keys (20):**
   - `tier`: 1
   - `findings_2026_12_07`: KS 2026.12.3 (07 Dec) introduced native dashboards, 2026.12.4 added Gauge/Stack + on-screen-only entity reads. Vendor numbers, Echo Show 8, one dashboard: open 14.3 s vs 0.6 s, CPU 69.5% vs 2.4%, memory 556 vs 215 MB. Model = HA sections...
   - `ha_config_2026_12_08_aggregates`: [23:55 update: package regenerated with energy, energy_raw (5-min trigger), energy_series, security and climate sensors; installed via template.reload; attribute sizes 66-2700 B.] RESIDUAL: add a recorder exclude for sensor.ura_wall_* (d...
@@ -786,6 +786,7 @@ _created 2026-12-07 14:10 · updated 2026-12-10 18:30_
   - `incident_2026_12_09_plugin_hang`: Plugin 0.5.71 hung Study B's HA WebView (JS thread blocked, CPU ~52%, v8 too, cold start + clearWebCache did not help); Homelab disablePlugin ura-cards -> HA loads in 30 s. Master on 0.5.68 fine. The plugin declares only dashboard.card +...
   - `bisect_2026_12_10`: Operator 12-10: 'drive task 1-6'. Study B, Homelab hold 16:57-~18:30, 9 cold starts (KS force-stop + start, 150 s, screenshot + nativeDashboardStatus + KS CPU). v9 failed to load (HA 'Reload UI' error or still loading) about half the tim...
   - `finding_2026_12_10_master_downgrade`: generate.py --save on develop (no --only) pushed develop's native output to Master: ura-cards 0.5.68 -> 0.4.0 and the shared ura-wall doc replaced (several times on 12-10). Master native is not its start screen, so nothing visible. Resto...
+  - `round2_2026_12_10`: Round 2 + 2b/2c/2d built in ks-native-fidelity (c91679d97 merge develop .. 0c49ec261), plugin 0.5.82, 87 tests, mutation drills per site. Device-checked on Study B (openNativeDashboard path ura-wall, then closeNativeDashboard): Next-up c...
 
 ### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
