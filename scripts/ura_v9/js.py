@@ -101,7 +101,7 @@ const IT=[];const quiet=['sleep','away','vacation'].includes(hs)||el<-6;const mi
 // Garage: night (sun below the horizon or house asleep) -> severe after 5 min; away -> warning after 5 min; day -> warning after 15 min.
 const night=el<-6||hs==='sleep';E.garages.forEach(([g,n])=>{if(V(g)==='open'){const m=mins(g);const p=night?(m>=5?3:0):(['away','vacation'].includes(hs)?(m>=5?2:0):(m>=15?2:0));if(p)IT.push([p,`${n} has been open ${Math.round(m)} min.`]);}});
 [[E.lk1,'Front door'],[E.lk2,'Garage hallway door']].forEach(([l,n])=>{if(V(l)==='unlocked'&&quiet)IT.push([3,`${n} is unlocked.`]);});
-const oe=parseInt(V(E.opn))||0;if(oe)IT.push([quiet?3:2,`${oe} door${oe>1?'s or windows':' or window'} open${(A(E.opn,'entries')||[]).length?': '+(A(E.opn,'entries')||[]).slice(0,2).map(x=>x.name||x).join(', '):''}.`]);
+const oe=parseInt(V(E.opn))||0;if(oe)IT.push([quiet?3:2,`${oe} door${oe>1?'s or windows':' or window'} open${(A(E.opn,'entries')||[]).length?': '+(A(E.opn,'entries')||[]).slice(0,2).map(x=>{const id=x&&x.entity_id;const s=id&&S(id);return x&&x.name||(s&&s.attributes.friendly_name)||id||String(x)}).join(', '):''}.`]);
 const arm=V(E.arm);if(A(E.arm,'active_alert')||['triggered','alarm','pending'].includes(arm))IT.push([3,`Security alert: ${cap(arm)}.`]);
 const nm=V(E.nm);const hz=A(E.nm,'active_alert_hazard_type');const sev=A(E.nm,'active_alert_severity');
 if(nm&&['alerting','active','repeating'].includes(nm))IT.push([3,`${cap(hz||'alert')} alert${sev?' ('+String(sev).toLowerCase()+')':''}.`]);
