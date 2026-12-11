@@ -560,7 +560,7 @@ def draws_view(R):
 
 # ======================================================================= SECURITY
 SEC_HERO = r"""
-const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=A(E.opn,'entries')||[];const nm=V(E.nm);
+const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=(A(E.opn,'entries')||[]).map(x=>{const id=x&&x.entity_id;const s=id&&S(id);return x&&x.name||(s&&s.attributes.friendly_name)||id||String(x)});const nm=V(E.nm);
 const silent=E.locks.filter(l=>!ok(V(l))).length;const lp=V(E.peri);
 const ex=[...(E.gar||[]),...(E.cov||[])].filter(([e])=>e&&['open','opening'].includes(V(e))).map(([e,nm])=>nm);const exs=ex.length>2?`${ex.slice(0,2).join(', ')} +${ex.length-2}`:ex.join(' and ');
 return CSS+`<div><div style="font-size:28px;font-weight:300">Security</div><div class="s" style="font-size:14px">${cap(arm)} · ${cap(V(E.hs))}</div></div><div class="grow"></div>

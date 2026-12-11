@@ -177,7 +177,7 @@ return CSS+`${hd('thermo','Climate',`${cap(V(E.z1)).replace('Heat cool','Heat-co
 """
 
 HOME_SECURITY = r"""
-const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=A(E.opn,'entries')||[];
+const arm=V(E.arm);const n=parseInt(V(E.opn)||0);const ents=(A(E.opn,'entries')||[]).map(x=>{const id=x&&x.entity_id;const s=id&&S(id);return x&&x.name||(s&&s.attributes.friendly_name)||id||String(x)});
 const silent=[E.lk1,E.lk2,E.lk3].filter(l=>!ok(V(l))).length;
 const ex=[...(E.garages||[]),...(E.covers||[])].filter(([e])=>e&&['open','opening'].includes(V(e))).map(([e,nm])=>nm);
 const exs=ex.length>2?`${ex.slice(0,2).join(', ')} +${ex.length-2}`:ex.join(' and ');
