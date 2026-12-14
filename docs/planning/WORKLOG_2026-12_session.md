@@ -16,3 +16,4 @@
 - 2026-12-10 06:43 **v5.108.56** — v5.108.56 — Short-cycle count uses a 5-minute cutoff for heating runs (cards: HVAC-SHORT-CYCLE-HEAT-MODE-1)
 - 2026-12-10 08:25 **v5.108.57** — v5.108.57 — HVAC health checks and a weather-normalised cooling metric (cards: HVAC-ANOMALY-BLIND-1,HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1)
 - 2026-12-13 21:27 **v5.108.58** — v5.108.58 — Bathroom fan stuck-sensor loop, camera recovery note, presence diagnostics refresh, NM agent echoes (cards: HUMIDITY-FAN-STUCK-DWELL-LOOP-1,CAMERA-STREAM-RECOVERY-LOW-MISSING-1,PRESENCE-DIAG-SENSOR-FROZEN-1,NM-INBOUND-IGNORE-AGENT-PREFIX-1)
+- 2026-12-14 17:27 **v5.108.59** — v5.108.59 — Music following skips Spotify Connect on the MA path, number-knob double unsubscribe, outage ledger cloud timeout (cards: MF-SPOTIFY-CONNECT-MA-PATH-1,DP-NUMBER-DOUBLE-UNSUB-1,EC-OUTAGE-LEDGER-CLOUD-SWEEP-TIMEOUT-1)
