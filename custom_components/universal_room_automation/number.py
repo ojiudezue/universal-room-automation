@@ -1560,12 +1560,21 @@ class PeakBufferTargetNumber(NumberEntity):
         if not self._push_to_coordinator():
             from homeassistant.helpers.dispatcher import async_dispatcher_connect
             from .domain_coordinators.signals import SIGNAL_ENERGY_ENTITIES_UPDATE
+            # DP-NUMBER-DOUBLE-UNSUB-1: double-unsub guard (same as B-M7 siblings).
             unsub_holder: list = []
+            unsubbed = [False]
+
+            def _safe_unsub() -> None:
+                if unsubbed[0]:
+                    return
+                if unsub_holder:
+                    unsubbed[0] = True
+                    unsub_holder[0]()
 
             @callback
             def _on_energy_tick(*_args, **_kwargs):
-                if self._push_to_coordinator() and unsub_holder:
-                    unsub_holder[0]()
+                if self._push_to_coordinator() and unsub_holder and not unsubbed[0]:
+                    _safe_unsub()
                     _LOGGER.debug(
                         "Peak buffer target slider pushed to EC after deferred ready"
                     )
@@ -1575,7 +1584,7 @@ class PeakBufferTargetNumber(NumberEntity):
                     self.hass, SIGNAL_ENERGY_ENTITIES_UPDATE, _on_energy_tick,
                 )
             )
-            self.async_on_remove(unsub_holder[0])
+            self.async_on_remove(_safe_unsub)
 
     async def async_set_native_value(self, value: float) -> None:
         self._value = int(value)
@@ -1814,12 +1823,21 @@ class ArbitrageChargeLeadTimeNumber(NumberEntity):
         if not self._push_to_coordinator():
             from homeassistant.helpers.dispatcher import async_dispatcher_connect
             from .domain_coordinators.signals import SIGNAL_ENERGY_ENTITIES_UPDATE
+            # DP-NUMBER-DOUBLE-UNSUB-1: double-unsub guard (same as B-M7 siblings).
             unsub_holder: list = []
+            unsubbed = [False]
+
+            def _safe_unsub() -> None:
+                if unsubbed[0]:
+                    return
+                if unsub_holder:
+                    unsubbed[0] = True
+                    unsub_holder[0]()
 
             @callback
             def _on_energy_tick(*_args, **_kwargs):
-                if self._push_to_coordinator() and unsub_holder:
-                    unsub_holder[0]()
+                if self._push_to_coordinator() and unsub_holder and not unsubbed[0]:
+                    _safe_unsub()
                     _LOGGER.debug(
                         "Arbitrage charge lead time pushed to EC after deferred ready"
                     )
@@ -1829,7 +1847,7 @@ class ArbitrageChargeLeadTimeNumber(NumberEntity):
                     self.hass, SIGNAL_ENERGY_ENTITIES_UPDATE, _on_energy_tick,
                 )
             )
-            self.async_on_remove(unsub_holder[0])
+            self.async_on_remove(_safe_unsub)
 
     async def async_set_native_value(self, value: float) -> None:
         self._value = int(value)
@@ -3383,12 +3401,21 @@ def _hvac_zone_kwh_threshold_factory(
             if not self._push_to_zone():
                 from homeassistant.helpers.dispatcher import async_dispatcher_connect
                 from .domain_coordinators.hvac_const import SIGNAL_HVAC_ENTITIES_UPDATE
+                # DP-NUMBER-DOUBLE-UNSUB-1: double-unsub guard (same as B-M7 siblings).
                 unsub_holder: list = []
+                unsubbed = [False]
+
+                def _safe_unsub() -> None:
+                    if unsubbed[0]:
+                        return
+                    if unsub_holder:
+                        unsubbed[0] = True
+                        unsub_holder[0]()
 
                 @callback
                 def _on_hvac_tick(*_a, **_kw):
-                    if self._push_to_zone() and unsub_holder:
-                        unsub_holder[0]()
+                    if self._push_to_zone() and unsub_holder and not unsubbed[0]:
+                        _safe_unsub()
 
                 unsub_holder.append(
                     async_dispatcher_connect(
@@ -3397,7 +3424,7 @@ def _hvac_zone_kwh_threshold_factory(
                         _on_hvac_tick,
                     )
                 )
-                self.async_on_remove(unsub_holder[0])
+                self.async_on_remove(_safe_unsub)
 
         async def async_set_native_value(self, value: float) -> None:
             self._value = float(value)
@@ -4159,12 +4186,21 @@ def _dp_number_factory(
             from .domain_coordinators.signals import (
                 SIGNAL_ENERGY_ENTITIES_UPDATE,
             )
+            # DP-NUMBER-DOUBLE-UNSUB-1: double-unsub guard (same as B-M7 siblings).
             unsub_holder: list = []
+            unsubbed = [False]
+
+            def _safe_unsub() -> None:
+                if unsubbed[0]:
+                    return
+                if unsub_holder:
+                    unsubbed[0] = True
+                    unsub_holder[0]()
 
             @callback
             def _on_energy_tick(*_args, **_kwargs):
-                if self._push_to_coordinator() and unsub_holder:
-                    unsub_holder[0]()
+                if self._push_to_coordinator() and unsub_holder and not unsubbed[0]:
+                    _safe_unsub()
                     _LOGGER.debug(
                         "DP number %s pushed to EC after deferred ready",
                         conf_key,
@@ -4175,7 +4211,7 @@ def _dp_number_factory(
                     self.hass, SIGNAL_ENERGY_ENTITIES_UPDATE, _on_energy_tick,
                 )
             )
-            self.async_on_remove(unsub_holder[0])
+            self.async_on_remove(_safe_unsub)
 
         async def async_set_native_value(self, value: float) -> None:
             self._value = int(value) if is_int else float(value)
