@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-13T21:27:39-06:00_ - _Data commit: `621ed539371f`_ - _last_reconciled: 2026-12-13_
+_Generated: 2026-12-14T02:03:50-06:00_ - _Data commit: `6b0f7bec43ab`_ - _last_reconciled: 2026-12-13_
 
 
 ## Columns
@@ -17,9 +17,9 @@ _Generated: 2026-12-13T21:27:39-06:00_ - _Data commit: `621ed539371f`_ - _last_r
 | 🔍 Review | 0 |
 | ⏸️ Waiting on operator | 44 |
 | ⏳ Waiting on me (Claude) | 2 |
-| 🚀 Shipped (organic open) | 4 |
+| 🚀 Shipped (organic open) | 3 |
 | 🅿️ Parked | 160 |
-| ✅ Done | 536 |
+| ✅ Done | 537 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -1901,34 +1901,10 @@ _created 2026-10-14 02:50 · updated 2026-12-10 02:10 · refined_
   - `measured_2026_10_14_overnight`: HA Health Monitor diagnostics, ~50 min after the 01:16 CDT restart: gen-2 collections 59 (mean 1,804 ms, max 2,137 ms); gen-1 4,734 (mean 3.9 ms); gen-0 52,079. Stall samples: 44 of 50 are gen-2 GC; burst of one every ~3.5 s at 06:29-06:...
   - `measured_2026_12_10_overnight`: STILL-REAL and worse than the close line (HA REST + recorder, ~02:09 CST). Last 60 min: 18 loop stalls (target under 5/h), 14 of them (78%) attributed to python_gc, longest recent 0.64 s; gen-2 max 476 ms in the hour, 157 gen-2 collectio...
 
-## 🚀 Shipped (organic open) (4)
+## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
 
-### `PRESENCE-DIAG-SENSOR-FROZEN-1` - The Presence Diagnostics sensor only writes once at boot, so its attributes (veto decision, zone verdicts, path-coverage counters) are hours or days stale — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
-thread: **diagnostics** - status: **shipped_organic** - approval: **implied**
-_created 2026-11-24 02:08 · updated 2026-12-11 02:09 · initial_
-- **Problem / Solution:**
-  - Problem: sensor.ura_presence_coordinator_presence_diagnostics last wrote at boot (11-22 21:48) and never since, so everything on it is a snapshot of the boot moment (right now it says all four people are away). The anomaly-flood release ...
-- **Origin:** 2026-11-24 - Found while disposing ANOMALY-FLOOD-ROWS-1: last_reported = boot time, counters 0 after 889 moves.
-- **Why:** A diagnostic that silently shows boot-time data is worse than none: it reads as evidence (it nearly passed the anomaly-flood live check).
-- **Next:** Ship at the next attended deploy. Live: the sensor's last_updated advances with presence runs; recorder rows carry no attributes.
-- **Forensic keys (14):**
-  - `mergeprep_2026_12_04`: Overnight 12-04: develop moved under this branch (EC B2, v5.108.44-46; 24 source files including coordinator.py/sensor.py). It still merges cleanly. candidate/overnight-1204 (develop c8ba77c23 + the 3 review fixes + restore-state fix) su...
-  - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-presence-diag-live 2e3d1a5c1 merges onto develop with 0 conflicts (git merge-tree), 30 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still hold...
-  - `paged_2026_11_24_overnight`: Paged 02:09 CST in one consolidated quiet notification (notify.madronehapushover, priority -1).
-  - `tier`: 1
-  - `prior_art`: REUSE: SIGNAL_PRESENCE_ENTITIES_UPDATE (signals.py:280, sent per inference cycle at presence.py:9275) and the exact subscribe pattern in PresenceAnomalySensor.async_added_to_hass (sensor.py ~7017-7030). Nothing new needed.
-  - `cost_note`: Recorder: the entity is enabled live and recorded (9 state rows in 7 days today, one per boot). Subscribed, it writes whenever an attribute changes (zone verdicts, veto, counters), each row a few KB of attributes, up to once per presence...
-  - `default_taken_2026_12_02_overnight`: PICK A taken (recommend-don't-menu rule 2: Tier 1, reversible, no veto since 11-24). Code half built overnight to review; the recorder-exclude half is an HA config write for the attended deploy (RUNBOOK_recorder_excludes.md ledger row).
-  - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL: PresenceDiagnosticsSensor (sensor.py ~6858-6988) has no async_added_to_hass / dispatcher subscription; it writes once at boot. (1b) Config-first: no knob. (2) Prior art REUSE SIGNAL_PRESENCE_ENTITIES_UPDATE + the...
-  - `built_2026_12_02_overnight`: Built on fix/overnight-1202-presence-diag-live (2fa792840 build, 1a24243af review, 73be2aea0 M1 fix, 2e3d1a5c1 test window fix). PresenceDiagnosticSensor subscribes to SIGNAL_PRESENCE_ENTITIES_UPDATE (super() first, async_on_remove clean...
-  - `mergeprep_2026_12_05_overnight`: Merge-prep 02:16 CST: still merges cleanly onto develop 8958c3627 (now 85-88 commits past its base, after v5.108.47-49). Combined with the other two review fixes on local branch candidate/overnight-1205, the full suite is 24454 passed, 0...
-  - `mergeprep_2026_12_07_overnight`: Merge-prep 02:04 CST: git merge-tree onto develop 51800200d is CLEAN (branch ~180 behind / 4-6 ahead). Ship-ready; review card older than 7 days, so it takes the first slot at the next attended deploy (WIP cap rule 3). Not deployed overn...
-  - `merge_prep_2026_12_08_overnight`: Refreshed for ship: the three review fixes (fix/overnight-1202-camera-latch, -nm-homelab-prefix, -presence-diag-live) merge cleanly onto develop 20c5edfa4 as candidate/overnight-1208 (pushed). The old candidate/overnight-1205 was 118 com...
-  - `mergeprep_2026_12_10_overnight`: Re-merged onto current develop (after v5.108.55, 55 commits ahead of the 12-08 base) as candidate/overnight-1210 (eb76784a2), merge clean. Full suite on the merged tree (-n auto, 208 s): 18 failed / 24,534 passed. 17 are the known order-...
-  - `mergeprep_2026_12_11_overnight`: Re-merged onto current develop (39 commits past the 12-10 candidate, incl. v5.108.56/57) as candidate/overnight-1211 (a6e9ccf04, pushed), merge clean. Full suite on the merged tree (-n auto, 235 s): 18 failed / 24,675 passed, the same 18...
-
-### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#2 · WSJF 2.5 · v2 tc1 u2 /e2_
+### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#1 · WSJF 2.5 · v2 tc1 u2 /e2_
 thread: **presence** - status: **shipped_organic** - approval: **implied**
 _created 2026-11-27 02:05 · updated 2026-12-11 02:09 · refined_
 - **Problem / Solution:**
@@ -1957,7 +1933,7 @@ _created 2026-11-27 02:05 · updated 2026-12-11 02:09 · refined_
   - `mergeprep_2026_12_10_overnight`: Re-merged onto current develop (after v5.108.55, 55 commits ahead of the 12-08 base) as candidate/overnight-1210 (eb76784a2), merge clean. Full suite on the merged tree (-n auto, 208 s): 18 failed / 24,534 passed. 17 are the known order-...
   - `mergeprep_2026_12_11_overnight`: Re-merged onto current develop (39 commits past the 12-10 candidate, incl. v5.108.56/57) as candidate/overnight-1211 (a6e9ccf04, pushed), merge clean. Full suite on the merged tree (-n auto, 235 s): 18 failed / 24,675 passed, the same 18...
 
-### `HUMIDITY-FAN-STUCK-DWELL-LOOP-1` - Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `HUMIDITY-FAN-STUCK-DWELL-LOOP-1` - Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13) — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **humidity_fan** - status: **shipped_organic**
 _created 2026-12-13 18:30_
 - **Origin:** 2026-12-13 - Homelab 1126 relayed operator ask: check Master Bathroom humidity fan control.
@@ -1967,7 +1943,7 @@ _created 2026-12-13 18:30_
   - `tier`: 1
   - `fix`: automation.py dwell_satisfied also requires not _humidity_cap_awaits_vacancy (dwell after a cap waits for one raw OFF; absolute/spike triggers unchanged). Test test_stuck_raw_sensor_does_not_refire_dwell_after_cap_in_humidity_room, mutat...
 
-### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **nm** - status: **shipped_organic**
 _created 2026-11-30 13:00 · updated 2026-12-11 02:09 · refined_
 - **Origin:** 2026-11-30 - Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-te...
@@ -4283,8 +4259,33 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (536)
+## ✅ Done (537)
 _closed, evidence in refs_
+
+### `PRESENCE-DIAG-SENSOR-FROZEN-1` - The Presence Diagnostics sensor only writes once at boot, so its attributes (veto decision, zone verdicts, path-coverage counters) are hours or days stale — _WSJF 3.5 · v3 tc2 u2 /e2_
+thread: **diagnostics** - status: **done** - approval: **implied**
+_created 2026-11-24 02:08 · updated 2026-12-14 02:04 · initial_
+- **Problem / Solution:**
+  - Problem: sensor.ura_presence_coordinator_presence_diagnostics last wrote at boot (11-22 21:48) and never since, so everything on it is a snapshot of the boot moment (right now it says all four people are away). The anomaly-flood release ...
+- **Origin:** 2026-11-24 - Found while disposing ANOMALY-FLOOD-ROWS-1: last_reported = boot time, counters 0 after 889 moves.
+- **Why:** A diagnostic that silently shows boot-time data is worse than none: it reads as evidence (it nearly passed the anomaly-flood live check).
+- **Next:** Ship at the next attended deploy. Live: the sensor's last_updated advances with presence runs; recorder rows carry no attributes.
+- **Forensic keys (15):**
+  - `mergeprep_2026_12_04`: Overnight 12-04: develop moved under this branch (EC B2, v5.108.44-46; 24 source files including coordinator.py/sensor.py). It still merges cleanly. candidate/overnight-1204 (develop c8ba77c23 + the 3 review fixes + restore-state fix) su...
+  - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-presence-diag-live 2e3d1a5c1 merges onto develop with 0 conflicts (git merge-tree), 30 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still hold...
+  - `paged_2026_11_24_overnight`: Paged 02:09 CST in one consolidated quiet notification (notify.madronehapushover, priority -1).
+  - `tier`: 1
+  - `prior_art`: REUSE: SIGNAL_PRESENCE_ENTITIES_UPDATE (signals.py:280, sent per inference cycle at presence.py:9275) and the exact subscribe pattern in PresenceAnomalySensor.async_added_to_hass (sensor.py ~7017-7030). Nothing new needed.
+  - `cost_note`: Recorder: the entity is enabled live and recorded (9 state rows in 7 days today, one per boot). Subscribed, it writes whenever an attribute changes (zone verdicts, veto, counters), each row a few KB of attributes, up to once per presence...
+  - `default_taken_2026_12_02_overnight`: PICK A taken (recommend-don't-menu rule 2: Tier 1, reversible, no veto since 11-24). Code half built overnight to review; the recorder-exclude half is an HA config write for the attended deploy (RUNBOOK_recorder_excludes.md ledger row).
+  - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL: PresenceDiagnosticsSensor (sensor.py ~6858-6988) has no async_added_to_hass / dispatcher subscription; it writes once at boot. (1b) Config-first: no knob. (2) Prior art REUSE SIGNAL_PRESENCE_ENTITIES_UPDATE + the...
+  - `built_2026_12_02_overnight`: Built on fix/overnight-1202-presence-diag-live (2fa792840 build, 1a24243af review, 73be2aea0 M1 fix, 2e3d1a5c1 test window fix). PresenceDiagnosticSensor subscribes to SIGNAL_PRESENCE_ENTITIES_UPDATE (super() first, async_on_remove clean...
+  - `mergeprep_2026_12_05_overnight`: Merge-prep 02:16 CST: still merges cleanly onto develop 8958c3627 (now 85-88 commits past its base, after v5.108.47-49). Combined with the other two review fixes on local branch candidate/overnight-1205, the full suite is 24454 passed, 0...
+  - `mergeprep_2026_12_07_overnight`: Merge-prep 02:04 CST: git merge-tree onto develop 51800200d is CLEAN (branch ~180 behind / 4-6 ahead). Ship-ready; review card older than 7 days, so it takes the first slot at the next attended deploy (WIP cap rule 3). Not deployed overn...
+  - `merge_prep_2026_12_08_overnight`: Refreshed for ship: the three review fixes (fix/overnight-1202-camera-latch, -nm-homelab-prefix, -presence-diag-live) merge cleanly onto develop 20c5edfa4 as candidate/overnight-1208 (pushed). The old candidate/overnight-1205 was 118 com...
+  - `mergeprep_2026_12_10_overnight`: Re-merged onto current develop (after v5.108.55, 55 commits ahead of the 12-08 base) as candidate/overnight-1210 (eb76784a2), merge clean. Full suite on the merged tree (-n auto, 208 s): 18 failed / 24,534 passed. 17 are the known order-...
+  - `mergeprep_2026_12_11_overnight`: Re-merged onto current develop (39 commits past the 12-10 candidate, incl. v5.108.56/57) as candidate/overnight-1211 (a6e9ccf04, pushed), merge clean. Full suite on the merged tree (-n auto, 235 s): 18 failed / 24,675 passed, the same 18...
+  - `organic_evidence_2026_12_14`: DONE (discriminator met, one-shot read 02:1x CST): live sensor.ura_presence_coordinator_presence_diagnostics last_updated 07:56:52Z, 4.4 h after the 03:33Z boot, so it keeps advancing with presence runs; HA recorder since boot holds 293 ...
 
 ### `MF-MA-PATH-NON-MA-SOURCE-1` - Music following sends every WiiM move down the Music Assistant path even when the music is AirPlay, so all 13 moves since 11-21 failed — _WSJF 7.0 · v7 tc5 u2 /e2_
 thread: **music** - status: **done**
