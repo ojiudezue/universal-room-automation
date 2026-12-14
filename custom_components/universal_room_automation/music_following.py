@@ -102,6 +102,10 @@ MULTIROOM_PLATFORMS = {
 PATH_MA = "ma"
 PATH_JOIN = "join"
 PATH_GENERIC = "generic"
+# Not a path: _resolve_path found the MA twin playing something that is not an
+# MA queue (e.g. Spotify Connect); the caller ends the move as
+# source_not_transferable before any side effect (MF-SPOTIFY-CONNECT-MA-PATH-1).
+PATH_NOT_TRANSFERABLE = "not_transferable"
 
 # ---------------------------------------------------------------------------
 # Outcome registry (D4): the ONE source for stats init, the skip set, the
@@ -267,6 +271,20 @@ def _non_transferable(state) -> str:
                 _c.MF_NON_TRANSFERABLE_SOURCE_PREFIXES):
             return f"input={src.strip()}"
     return ""
+
+
+def _ma_queue_unqualified(state) -> str:
+    """'' if the MA player state shows an MA queue, else ``app=<app_id>``.
+
+    Attributes only: app_id == music_assistant or a non-empty active_queue.
+    A twin playing Spotify Connect reads app_id spotify, active_queue None,
+    and transfer_queue on it raises (MF-SPOTIFY-CONNECT-MA-PATH-1).
+    """
+    attrs = getattr(state, "attributes", None) or {}
+    app = attrs.get("app_id")
+    if app == "music_assistant" or attrs.get("active_queue"):
+        return ""
+    return f"app={app}"
 
 
 def _real_change(old, new, ignored: frozenset) -> bool:
@@ -2864,7 +2882,14 @@ class MusicFollowing:
                        if (self.hass.states.get(c[0]) is not None
                            and self.hass.states.get(c[0]).state == STATE_PLAYING)]
             if s_cands and t_cands and playing:
-                s_eid, s_kind = playing[0]
+                qualified = [c for c in playing
+                             if not _ma_queue_unqualified(self.hass.states.get(c[0]))]
+                if not qualified:
+                    # Playing, but not an MA queue: transfer_queue would raise.
+                    # Not native/generic either (unverified for Spotify Connect).
+                    return PATH_NOT_TRANSFERABLE, _ma_queue_unqualified(
+                        self.hass.states.get(playing[0][0]))
+                s_eid, s_kind = qualified[0]
                 same_kind = [c for c in t_cands if c[1] == s_kind]
                 t_eid, t_kind = (same_kind or t_cands)[0]
                 rec.source_eff, rec.target_eff = s_eid, t_eid
@@ -2975,6 +3000,8 @@ class MusicFollowing:
         prefs = prefs or {}
         d = rec.decision
         path, why = self._resolve_path(rec)
+        if path == PATH_NOT_TRANSFERABLE:
+            return "source_not_transferable", why
         rec.path = path
         d["path_reason"] = why
         attrs = from_state.attributes or {}

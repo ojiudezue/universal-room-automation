@@ -3151,7 +3151,11 @@ OUTAGE_SWEEP_LOOKBACK_H: Final = 48
 # marks the cloud row corroborated_by_local (5-min tick + cloud lag).
 OUTAGE_DEDUP_TOLERANCE_MIN: Final = 10
 # calendar.get_events timeout (long windows time out on this calendar).
-OUTAGE_SWEEP_TIMEOUT_S: Final = 30
+# 120 s: a cold Enphase calendar read measured 27.9 s against the old 30 s
+# limit and 13 of ~14 sweeps since 12-05 timed out. The sweep runs in its own
+# tracked background task (OutageLedger._spawn_sweep), so nothing waits on it.
+# Rung 1 (protocol timeout; change requires review).
+OUTAGE_SWEEP_TIMEOUT_S: Final = 120
 # Case-folded SUBSTRING classifiers, never equality. Live summaries read
 # 2026-10-16 from the calendar for the 2026-09-16 outage:
 #   "Your system is now off grid or disconnected from the grid."
