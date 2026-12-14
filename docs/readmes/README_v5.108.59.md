@@ -26,7 +26,23 @@ New `test_dp_number_double_unsub.py` (8, parametrized over the 4 sites, each sit
 `test_music_following_repair.py` +4 (Spotify skip, app_id MA, active_queue qualifies, extend skip; qualifier and caller
 check both drilled). Cycle files 274 passed. Overnight full-suite name-diff vs develop: 0 NEW failures.
 
-## Live validation (prospective)
+## Validated 2026-12-14 (restart 17:29:12, up 17:32:21 CST, house home_day throughout)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Release installed | PASS | `update.universal_room_automation_update` installed v5.108.59; config check `valid` (5 pre-existing `fan` yaml warnings) |
+| Clean boot | PASS | Loki URA ERROR/Traceback since 17:29:15: 2 lines, both shutdown-time (`write worker is closed`); none after start |
+| House state survives restart | PASS | `sensor.universal_room_automation_house_state` home_day before and after |
+| Outage sweep no longer times out | PASS | Loki `outage sweep` lines 17:29-17:41 = 0 (covers 300 s delay + 120 s budget). The two prior boots each logged `outage sweep failed (no rows written): TimeoutError()` (12-12 23:03:34, 12-13 21:37:42). The success INFO line is below the log level, so it is not visible |
+| Number knobs: no double-unsub warning | PASS, not discriminating | 0 `Unable to remove unknown dispatcher` lines since restart, but Loki (10 days) never held a knob-site line before the fix either; the 12-05 evidence came from HA system_log. Proven in-suite (8 tests, per-site drills) |
+| Music following Spotify Connect skip | PENDING (organic) | Needs a Spotify Connect room move; in-suite 4 tests |
+
+**Finding:** all 7 dispatcher warnings in Loki over 10 days name
+`RoomOptimizationHealthSensor.async_added_to_hass._on_finding`. The same double-unsubscribe shape sits at two sensor
+sites this release did not touch (`sensor.py` ~19514 and ~20083: unsub both in `_signal_unsubs` and `async_on_remove`).
+Recorded as a residual on DP-NUMBER-DOUBLE-UNSUB-1 for the next bundle.
+
+## Live validation (prospective, as written pre-deploy)
 
 - **Number knobs:** no `Unable to remove unknown dispatcher` line in Loki after the restart.
 - **Outage ledger:** the boot sweep ~5 min after restart logs no `outage sweep failed ... TimeoutError()`.
