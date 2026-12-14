@@ -178,8 +178,8 @@ def test_kill_switch_disables_diag(clock, monkeypatch):
     monkeypatch.setattr(nm_mod, "NM_DIAG_ENABLED", False)
     nm = make_nm()
     nm._notifications_today_count = 1
-    assert _say(nm, "doors").startswith("Unknown command")
-    assert _say(nm, "diag").startswith("Unknown command")
+    assert _say(nm, "doors").startswith("Sorry, I didn't understand")
+    assert _say(nm, "diag").startswith("Sorry, I didn't understand")
     assert nm._diag_windows == {}
 
 

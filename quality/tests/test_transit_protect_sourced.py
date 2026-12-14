@@ -689,7 +689,10 @@ def test_presence_diagnostic_sensor_exposes_checkpoint_cameras_source_anchor():
     src = (root / "custom_components" / "universal_room_automation"
                 / "sensor.py").read_text()
     idx = src.index("class PresenceDiagnosticSensor")
-    blk = src[idx:idx + 6000]
+    # Whole class body (a fixed char window broke when the class grew,
+    # PRESENCE-DIAG-SENSOR-FROZEN-1).
+    end = src.find("\nclass ", idx + 1)
+    blk = src[idx:end if end != -1 else len(src)]
     assert "checkpoint_cameras_by_area" in blk, (
         "PresenceDiagnosticSensor must surface checkpoint_cameras_by_area"
     )
