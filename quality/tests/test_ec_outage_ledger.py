@@ -628,6 +628,40 @@ async def test_outage_sweep_substring_match(monkeypatch):
     assert data["end_date_time"] - data["start_date_time"] == timedelta(hours=48)
 
 
+
+@pytest.mark.asyncio
+async def test_outage_sweep_survives_cold_read_slower_than_old_30s(monkeypatch):
+    """EC-OUTAGE-LEDGER-CLOUD-SWEEP-TIMEOUT-1: a cold calendar read measured
+    27.9 s live (13 of ~14 sweeps timed out at 30 s). A 45 s read must now
+    complete and write rows. Virtual clock: the patched wait_for raises
+    TimeoutError iff the simulated read time exceeds the timeout it is given."""
+    _registry(monkeypatch, [(CAL, "enphase_ev")])
+    hass, db = _sweep_hass(_calendar_events())
+    led = await _seeded(hass)
+    real_asyncio = asyncio
+    seen = []
+    simulated_read_s = 45.0
+
+    async def _wait_for(aw, timeout):
+        seen.append(timeout)
+        if simulated_read_s > timeout:
+            aw.close()
+            raise real_asyncio.TimeoutError()
+        return await aw
+
+    class _Asyncio:
+        def __getattr__(self, name):
+            return getattr(real_asyncio, name)
+
+    proxy = _Asyncio()
+    proxy.wait_for = _wait_for
+    monkeypatch.setattr(L, "asyncio", proxy)
+    n = await led.sweep(SWEEP_NOW)
+    await hass.drain()
+    assert seen == [120]
+    assert n == 1
+    assert len(_rows(db, "grid_outage", witness="cloud")) == 1
+
 def test_classify_calendar_summary_literals():
     assert L.classify_calendar_summary(OFFGRID) == "offgrid"
     assert L.classify_calendar_summary(ONGRID) == "ongrid"

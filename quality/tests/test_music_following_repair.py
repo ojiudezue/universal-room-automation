@@ -181,6 +181,11 @@ class World:
                 attrs["media_position"] = 42
             if sp.group:
                 attrs["group_members"] = list(sp.group)
+            ent = self.mods.er.async_get(self.hass).async_get(e)
+            if sp.content and ent is not None and ent.platform == "music_assistant":
+                # Live MA-queue shape (MF-SPOTIFY-CONNECT-MA-PATH-1 qualifier).
+                attrs["app_id"] = "music_assistant"
+                attrs["active_queue"] = f"q_{e}"
             self.hass.states.async_set(e, sp.state, attrs, context=context)
 
     def play(self, name, content="spotify:track:1", volume=0.5):
@@ -3858,3 +3863,72 @@ async def test_mf_real_ma_queue_still_takes_ma_path(rig):
     await move(rig, "Kitchen", "Study A")
     assert rig.mf._last_decision["path"] == "ma"
     assert len(rig.world.services("music_assistant", "transfer_queue")) == 1
+
+
+
+# ===========================================================================
+# MF-SPOTIFY-CONNECT-MA-PATH-1: MA twin playing, but not an MA queue
+# ===========================================================================
+
+
+def _twin_attrs(rig, eid, **over):
+    tw = rig.hass.states.get(eid)
+    attrs = {k: v for k, v in tw.attributes.items()
+             if k not in ("app_id", "active_queue")}
+    attrs.update(over)
+    rig.hass.states.async_set(eid, "playing", attrs)
+
+
+def _spotify_connect_source(rig):
+    """Live 12-08 shape (jayas_room_7): MA twin playing app_id spotify,
+    source Spotify, active_queue None."""
+    rig.world.play("kitchen")
+    _twin_attrs(rig, "media_player.kitchen_5", app_id="spotify",
+                source="Spotify", active_queue=None)
+
+
+@pytest.mark.asyncio
+async def test_mf_spotify_connect_twin_skips_ma_path(rig):
+    _spotify_connect_source(rig)
+    set_area(rig, "Study A")
+    assert await move(rig, "Kitchen", "Study A") == "source_not_transferable"
+    assert rig.mf._last_decision["reason"] == "app=spotify"
+    assert rig.mf._last_decision.get("path") != "ma"
+    assert rig.world.services("music_assistant", "transfer_queue") == []
+    assert _side_effects(rig) == []
+    assert rig.world.state("kitchen") == "playing"
+    assert rig.world.state("study_a") == "idle"
+
+
+@pytest.mark.asyncio
+async def test_mf_ma_app_id_without_queue_takes_ma_path(rig):
+    rig.world.play("kitchen")
+    _twin_attrs(rig, "media_player.kitchen_5", app_id="music_assistant",
+                active_queue=None)
+    set_area(rig, "Study A")
+    await move(rig, "Kitchen", "Study A")
+    assert rig.mf._last_decision["path"] == "ma"
+    assert len(rig.world.services("music_assistant", "transfer_queue")) == 1
+
+
+@pytest.mark.asyncio
+async def test_mf_active_queue_with_other_app_takes_ma_path(rig):
+    rig.world.play("kitchen")
+    _twin_attrs(rig, "media_player.kitchen_5", app_id="something_else",
+                active_queue="kitchen_q")
+    set_area(rig, "Study A")
+    await move(rig, "Kitchen", "Study A")
+    assert rig.mf._last_decision["path"] == "ma"
+    assert len(rig.world.services("music_assistant", "transfer_queue")) == 1
+
+
+@pytest.mark.asyncio
+async def test_mf_spotify_connect_extend_mode_skips_ma_join(rig):
+    rig.mf.apply_config({"mf_follow_mode": "extend"})
+    _spotify_connect_source(rig)
+    set_area(rig, "Study A")
+    assert await move(rig, "Kitchen", "Study A") == "source_not_transferable"
+    assert rig.mf._last_decision["reason"] == "app=spotify"
+    assert rig.world.services("media_player", "join") == []
+    assert rig.world.services("music_assistant") == []
+    assert rig.world.state("study_a") == "idle"

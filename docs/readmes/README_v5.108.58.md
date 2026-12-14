@@ -39,7 +39,23 @@ the chosen person's saved delivery details. Spoken alerts are disabled, so the d
 humidity/fan/exhaust files 639 passed. Bundle: `test_camera_hold_page_persist.py`,
 `test_presence_diag_sensor_live_refresh.py`, NM inbound tests, `test_transit_protect_sourced.py` anchor.
 
-## Live validation (prospective)
+## Validated 2026-12-13 (restart 21:29:27, up 21:33:02 CST, house home_night throughout)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Release installed | PASS | `update.universal_room_automation_update` installed v5.108.58; HA config check `valid` |
+| Clean boot | PASS | Loki URA ERROR/Traceback since 21:29:30: 3 lines, all shutdown-time (`write worker is closed` x2, `Executor shutdown has been called`); none after start. 343 URA entities, 3 unavailable |
+| House state survives restart | PASS | `sensor.universal_room_automation_house_state` home_night before and after |
+| Presence diag refreshes | PASS | `sensor.ura_presence_coordinator_presence_diagnostics` last_updated 03:33:10Z -> 03:33:26Z within 16 s |
+| Speaker repoint | PASS | stored `room_media_player` = `media_player.master_bedroom_sonos`; Loki `master_bedroom_sonos_2` lines: 62 today pre-restart, last 20:28, 0 since 21:33. (The 20:20/20:28 lines suggest music_following held the old id until restart; not confirmed.) |
+| Humidity fan cap/stuck behaviour | PENDING (organic) | Needs a max-runtime cap with a raw sensor still ON, or a P22/D2-excluded sensor in a fan room. Proven in-suite (two tests, both mutation-drilled red). Discriminator: no URA fan turn_on within 5 min after `humidity_fan_max_runtime_exceeded` while the raw sensor is ON |
+| Camera recovery LOW across restart | PENDING (organic) | Needs a panel-camera outage spanning a restart; in-suite `test_camera_hold_page_persist.py` |
+| NM ignores agent echoes | PENDING (organic) | Needs a HomeLab-prefixed inbound text; in-suite NM inbound tests |
+
+Suite: name-diff vs v5.108.57 clean except `test_ec_restore_per_step_timeout.py::test_total_budget_skips_tail_without_running_it`
+(failed once under xdist; passed 4/4 isolated; release touches no energy/restore code), judged a timing flake.
+
+## Live validation (prospective, as written pre-deploy)
 
 - **Humidity fan:** no URA fan turn_on within 5 min after a `humidity_fan_max_runtime_exceeded` log line
   while a raw sensor is still ON; no dwell turn_on attributed to a sensor in the room's stuck set.

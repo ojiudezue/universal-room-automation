@@ -1,0 +1,25 @@
+{
+  "format_version": "2.1",
+  "entry_id": "420",
+  "author": "ojiudezue",
+  "session_id": "claude_20261214_232726_ship_v5_108_59",
+  "timestamp": "2026-12-14T23:27:26Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.59 shipped: Music following skips Spotify Connect on MA path; number-knob double unsub; outage ledger cloud timeout 120 s",
+  "summary": "Music following skips Spotify Connect on MA path; number-knob double unsub; outage ledger cloud timeout 120 s",
+  "why": "Three Tier-1 fixes the 12-14 overnight pass built and reviewed (SHIP, 0 CRIT/HIGH/MED each, 0 new suite failures). Shipped together in daytime to drain the review lane rather than let built work age: Spotify Connect moves failed every time because the MA branch trusted any playing twin (the 11-25 build covered AirPlay only); the double unsub was log noise on every reload; the 30 s sweep budget sat just above a measured 27.9 s cold read and still timed out after the 12-13 restart, leaving recent outages without a cloud record.",
+  "implications": "Shipped MF-SPOTIFY-CONNECT-MA-PATH-1, DP-NUMBER-DOUBLE-UNSUB-1, EC-OUTAGE-LEDGER-CLOUD-SWEEP-TIMEOUT-1 at v5.108.59; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.59.md (Live criteria).",
+  "revisit_trigger": "If a genuine MA-queued twin is skipped as not transferable (app_id missing at start), or the outage sweep still times out at 120 s.",
+  "refs": {
+    "cards": [
+      "MF-SPOTIFY-CONNECT-MA-PATH-1",
+      "DP-NUMBER-DOUBLE-UNSUB-1",
+      "EC-OUTAGE-LEDGER-CLOUD-SWEEP-TIMEOUT-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.59.md"
+    ],
+    "release_notes": "Music following takes the Music Assistant path only for a qualified MA twin (app_id music_assistant or an active queue), so Spotify Connect moves stop failing in MA. Four deferred-push number knobs guard their dispatcher unsubscribe (no more 'Unable to remove unknown dispatcher' on reload). Outage ledger cloud sweep timeout raised 30 -> 120 s; a cold read took 27.9 s."
+  }
+}
