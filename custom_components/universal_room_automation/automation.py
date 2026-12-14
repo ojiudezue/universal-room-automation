@@ -3786,9 +3786,6 @@ class RoomAutomation:
         # as ANY configured raw occupancy / motion sensor reports OFF — only
         # then does the suppression block below release in a no-humidity
         # room. Short, cheap scan; safe when sensors list is empty.
-        # Deliberately ignores the room's stuck-sensor exclusions (the dwell
-        # loop below honours them): an OFF from any sensor, even an excluded
-        # one, is real vacancy evidence and may release the latch.
         if self._humidity_cap_awaits_vacancy:
             _raw_ids = (
                 list(self.config.get(CONF_OCCUPANCY_SENSORS, []) or [])
