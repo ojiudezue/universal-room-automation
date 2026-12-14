@@ -1,0 +1,26 @@
+{
+  "format_version": "2.1",
+  "entry_id": "418",
+  "author": "ojiudezue",
+  "session_id": "claude_20261214_032739_ship_v5_108_58",
+  "timestamp": "2026-12-14T03:27:39Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.58 shipped: v5.108.58: humidity fan stuck-sensor loop fix + overnight bundle (camera recovery LOW, presence diag refresh, NM agent echoes)",
+  "summary": "v5.108.58: humidity fan stuck-sensor loop fix + overnight bundle (camera recovery LOW, presence diag refresh, NM agent echoes)",
+  "why": "Master Bathroom fan cycled hourly for 15 h on 12-13: a stuck PIR re-fired the occupancy dwell trigger 30 s after every max-runtime cap because cap suppression releases on low humidity, and dwell read raw state even after the P22 stuck detector excluded the sensor at 04:09. Both gates fixed in the consumer (policy lives in the consumer). The 12-11 overnight bundle had sat reviewed in a candidate branch for 11 days; it merged clean and rides along to drain the review lane.",
+  "implications": "Shipped HUMIDITY-FAN-STUCK-DWELL-LOOP-1, CAMERA-STREAM-RECOVERY-LOW-MISSING-1, PRESENCE-DIAG-SENSOR-FROZEN-1, NM-INBOUND-IGNORE-AGENT-PREFIX-1 at v5.108.58; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.58.md (Live criteria).",
+  "revisit_trigger": "If a bathroom fan stops venting after long legitimate stays, or a stuck sensor still cycles a fan after restart (cap latch is not persisted).",
+  "refs": {
+    "cards": [
+      "HUMIDITY-FAN-STUCK-DWELL-LOOP-1",
+      "CAMERA-STREAM-RECOVERY-LOW-MISSING-1",
+      "PRESENCE-DIAG-SENSOR-FROZEN-1",
+      "NM-INBOUND-IGNORE-AGENT-PREFIX-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.58.md"
+    ],
+    "release_notes": "Humidity fan dwell waits for one raw OFF after a max-runtime cap and skips sensors the room excluded as stuck (Master Bathroom cycled hourly 12-13). Bundle: camera hold-page latch persisted across restarts; presence diagnostics sensor refreshes each presence run with attributes out of the recorder; NM ignores Homelab agent echoes."
+  }
+}

@@ -1,5 +1,5 @@
 meta:
-  last_reconciled: '2026-12-12'
+  last_reconciled: '2026-12-13'
   history_file: docs/planning/kanban.history.yaml
   # BOARD-AUTONOMY-PROGRESS-1: append one entry each time a card is concluded
   # autonomously (built / parked / waiting_operator / shipped / done). The
@@ -99,7 +99,8 @@ cards:
   gate_2026_11_27: "Validity STILL-REAL; config-first: no knob covers it; prior art REUSE the room_entities Store latch pattern; parsimony BUILD-small but value is low (HIGH alert works; only the all-clear is lost); cost-benefit: not tonight - 3 cards already sit in review (WIP cap), so not built overnight."
   title: After a panel-camera outage, only some cameras send the "inputs count again" recovery note
   thread: presence
-  status: 'review'
+  status: shipped_organic
+  shipped_version: v5.108.58
   created: '2026-11-27 02:05'
   updated: '2026-12-11 02:09'
   refinement_status: 'refined'
@@ -22807,8 +22808,8 @@ cards:
   instance_2026_12_03_overnight: "Cost of waiting, measured (URA DB notification_inbound, read-only, 02:05 CST): since the 11-30 21:05Z restart, 135 HomeLab texts and 28 of NM's own multi-line 'Perimeter Alert - Person Detected' echoes were each answered 'Unknown command' (163 junk replies in ~2.2 days, ~74 a day). This build stops both: the HomeLab prefix and the no-reply rule for multi-line or long texts. First slot at the next attended deploy."
   title: "Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands"
   thread: "nm"
-  status: 'review'
-  shipped_version: v5.108.44
+  status: shipped_organic
+  shipped_version: v5.108.58
   tier: 1
   created: "2026-11-30 13:00"
   updated: '2026-12-11 02:09'
@@ -37248,7 +37249,8 @@ cards:
   paged_2026_11_24_overnight: "Paged 02:09 CST in one consolidated quiet notification (notify.madronehapushover, priority -1)."
   title: "The Presence Diagnostics sensor only writes once at boot, so its attributes (veto decision, zone verdicts, path-coverage counters) are hours or days stale"
   thread: "diagnostics"
-  status: 'review'
+  status: shipped_organic
+  shipped_version: v5.108.58
   tier: 1
   created: "2026-11-24 02:08"
   updated: '2026-12-11 02:09'
@@ -37394,7 +37396,8 @@ cards:
 - id: HUMIDITY-FAN-STUCK-DWELL-LOOP-1
   title: "Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13)"
   thread: humidity_fan
-  status: 'review'
+  status: shipped_organic
+  shipped_version: v5.108.58
   tier: 1
   created: "2026-12-13 18:30"
   origin: {"date": "2026-12-13", "gist": "Homelab 1126 relayed operator ask: check Master Bathroom humidity fan control."}
