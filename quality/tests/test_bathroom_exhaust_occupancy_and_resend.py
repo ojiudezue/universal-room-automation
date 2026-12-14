@@ -1495,3 +1495,31 @@ def test_stuck_raw_sensor_does_not_refire_dwell_after_cap_in_humidity_room():
     _set_now(t0 + timedelta(minutes=11, seconds=5))
     _run(auto.handle_humidity_based_fan_control(57.0, room_occupied=True, automation_enabled=True))
     assert [e for e in log if e[1] == "turn_on"], "a fresh visit must still fire dwell"
+
+
+def test_dwell_ignores_raw_sensor_excluded_as_stuck():
+    """HUMIDITY-FAN-STUCK-DWELL-LOOP-1 — the room's stuck-sensor exclusion
+    (P22 flagged the Master Bathroom PIR at 04:09 on 12-13) must stop that
+    sensor from driving dwell; once released, dwell works again.
+    Mutation drill: drop the ``is_excluded`` skip -> first assert goes red.
+    """
+    from custom_components.universal_room_automation.domain_coordinators.sensor_exclusion import (  # noqa: E501
+        SensorExclusionSet,
+    )
+    t0 = datetime(2026, 12, 13, 4, 10, 0, tzinfo=timezone.utc)
+    _set_now(t0)
+    auto, log, _states = _make(
+        raw_state="on", raw_last_changed=t0 - timedelta(hours=4),
+        dwell_s=60, threshold=72.0, wet_room=True,
+    )
+    excl = SensorExclusionSet("Bathroom")
+    excl.promote("p22_continuous", RAW_SENSOR, reason="continuous_on")
+    auto.coordinator._exclusion_set = excl
+    _run(auto.handle_humidity_based_fan_control(57.0, room_occupied=True, automation_enabled=True))
+    assert [e for e in log if e[1] == "turn_on"] == [], (
+        "an excluded (stuck) raw sensor must not satisfy dwell"
+    )
+    excl.release("p22_continuous", RAW_SENSOR)
+    _set_now(t0 + timedelta(seconds=5))
+    _run(auto.handle_humidity_based_fan_control(57.0, room_occupied=True, automation_enabled=True))
+    assert [e for e in log if e[1] == "turn_on"], "released sensor drives dwell again"

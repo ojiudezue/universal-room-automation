@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-13T02:07:08-06:00_ - _Data commit: `771b4df9e6f6`_ - _last_reconciled: 2026-12-12_
+_Generated: 2026-12-13T18:12:31-06:00_ - _Data commit: `adc48c4bc3d5`_ - _last_reconciled: 2026-12-12_
 
 
 ## Columns
@@ -1010,7 +1010,7 @@ thread: **humidity_fan** - status: **review**
 _created 2026-12-13 18:30_
 - **Origin:** 2026-12-13 - Homelab 1126 relayed operator ask: check Master Bathroom humidity fan control.
 - **Why:** Recorder 12-06..12-13: URA-context fan runs 12-08 15:46, 12-09 07:43 (73 %), 12-10 11:57, 12-12 08:49 + 09:20 (72 %), each ~10-17 min, so humidity venting works. 12-06 peak 64 % was below the room's own trigger (humidity_fan_threshold 72...
-- **Next:** Ship with the next attended deploy (Tier 1: one adversarial review). Live check after restart: no URA turn_on within 5 min after a humidity_fan_max_runtime_exceeded log line while the raw sensor is still ON. Separate residual: why the in...
+- **Next:** Ship with the next attended deploy (Tier 1: one adversarial review). Live check after restart: no URA turn_on within 5 min after a humidity_fan_max_runtime_exceeded log line while the raw sensor is still ON. Residual: the invisoutlet PIR...
 - **Forensic keys (2):**
   - `tier`: 1
   - `fix`: automation.py dwell_satisfied also requires not _humidity_cap_awaits_vacancy (dwell after a cap waits for one raw OFF; absolute/spike triggers unchanged). Test test_stuck_raw_sensor_does_not_refire_dwell_after_cap_in_humidity_room, mutat...

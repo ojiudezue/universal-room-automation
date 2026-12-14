@@ -3869,7 +3869,20 @@ class RoomAutomation:
                 list(self.config.get(CONF_OCCUPANCY_SENSORS, []) or [])
                 + list(self.config.get(CONF_MOTION_SENSORS, []) or [])
             )
+            # HUMIDITY-FAN-STUCK-DWELL-LOOP-1 (2026-12-13): honour the
+            # room's stuck-sensor exclusions (P22 continuous-on, D2 duty
+            # cycle, chatter). Master Bathroom 12-13: P22 excluded the
+            # invisoutlet PIR + radar at 04:09 but dwell kept reading the
+            # raw state until 15:48. Populated earlier in the same
+            # coordinator update (coordinator.py reset_tick -> promote,
+            # then the humidity call). Fail-open to raw behaviour.
+            _excl = getattr(self.coordinator, "_exclusion_set", None)
             for raw_id in raw_sensors:
+                try:
+                    if _excl is not None and _excl.is_excluded(raw_id) is True:
+                        continue
+                except Exception:  # noqa: BLE001
+                    pass
                 try:
                     rs = self.hass.states.get(raw_id)
                 except Exception:  # noqa: BLE001
