@@ -3891,6 +3891,14 @@ class RoomAutomation:
             and raw_sensor_live
             and dwell_elapsed >= dwell_s
             and not self._humidity_cap_suppressed
+            # HUMIDITY-FAN-STUCK-DWELL-LOOP-1 (2026-12-13): in a room WITH a
+            # humidity sensor, cap suppression releases as soon as humidity
+            # <= off_threshold, so a raw sensor stuck ON re-fired dwell ~30 s
+            # after every cap (Master Bathroom PIR stuck ON 15.6 h -> fan
+            # cycled hourly all night). Dwell after a cap now waits for one
+            # raw-sensor OFF, the same latch no-humidity rooms already use.
+            # Humidity triggers (absolute / spike) are unaffected.
+            and not self._humidity_cap_awaits_vacancy
         )
         dwell_fire_edge = (
             dwell_satisfied

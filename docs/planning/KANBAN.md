@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-13T02:06:51-06:00_ - _Data commit: `b199845d4e5a`_ - _last_reconciled: 2026-12-12_
+_Generated: 2026-12-13T02:07:08-06:00_ - _Data commit: `771b4df9e6f6`_ - _last_reconciled: 2026-12-12_
 
 
 ## Columns
@@ -14,7 +14,7 @@ _Generated: 2026-12-13T02:06:51-06:00_ - _Data commit: `b199845d4e5a`_ - _last_r
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 34 |
 | 🔨 In progress | 5 |
-| 🔍 Review | 3 |
+| 🔍 Review | 4 |
 | ⏸️ Waiting on operator | 44 |
 | ⏳ Waiting on me (Claude) | 2 |
 | 🚀 Shipped (organic open) | 0 |
@@ -949,7 +949,7 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (3)
+## 🔍 Review (4)
 _under review_
 
 ### `PRESENCE-DIAG-SENSOR-FROZEN-1` - The Presence Diagnostics sensor only writes once at boot, so its attributes (veto decision, zone verdicts, path-coverage counters) are hours or days stale — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -1005,7 +1005,17 @@ _created 2026-11-27 02:05 · updated 2026-12-11 02:09 · refined_
   - `mergeprep_2026_12_10_overnight`: Re-merged onto current develop (after v5.108.55, 55 commits ahead of the 12-08 base) as candidate/overnight-1210 (eb76784a2), merge clean. Full suite on the merged tree (-n auto, 208 s): 18 failed / 24,534 passed. 17 are the known order-...
   - `mergeprep_2026_12_11_overnight`: Re-merged onto current develop (39 commits past the 12-10 candidate, incl. v5.108.56/57) as candidate/overnight-1211 (a6e9ccf04, pushed), merge clean. Full suite on the merged tree (-n auto, 235 s): 18 failed / 24,675 passed, the same 18...
 
-### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `HUMIDITY-FAN-STUCK-DWELL-LOOP-1` - Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **humidity_fan** - status: **review**
+_created 2026-12-13 18:30_
+- **Origin:** 2026-12-13 - Homelab 1126 relayed operator ask: check Master Bathroom humidity fan control.
+- **Why:** Recorder 12-06..12-13: URA-context fan runs 12-08 15:46, 12-09 07:43 (73 %), 12-10 11:57, 12-12 08:49 + 09:20 (72 %), each ~10-17 min, so humidity venting works. 12-06 peak 64 % was below the room's own trigger (humidity_fan_threshold 72...
+- **Next:** Ship with the next attended deploy (Tier 1: one adversarial review). Live check after restart: no URA turn_on within 5 min after a humidity_fan_max_runtime_exceeded log line while the raw sensor is still ON. Separate residual: why the in...
+- **Forensic keys (2):**
+  - `tier`: 1
+  - `fix`: automation.py dwell_satisfied also requires not _humidity_cap_awaits_vacancy (dwell after a cap waits for one raw OFF; absolute/spike triggers unchanged). Test test_stuck_raw_sensor_does_not_refire_dwell_after_cap_in_humidity_room, mutat...
+
+### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **nm** - status: **review**
 _created 2026-11-30 13:00 · updated 2026-12-11 02:09 · refined_
 - **Origin:** 2026-11-30 - Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-te...

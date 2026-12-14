@@ -37390,6 +37390,17 @@ cards:
   fix_2026_12_10: "Energy tiles height 100% + min-height (content sizes the row); numrow label wraps, value nowrap; controls min-height vscaled; VSCALE_MAX 1.35 -> 1.5 (= FONT_MAX_SCALE); Rooms header height 100%; All rooms/attention rows minmax(150px, auto) + chips wrap; Home Cars BMW placeholder is one line; Climate zone row minmax(252px, auto) + room-list line no longer shrinks. Saved live."
   validated_2026_12_10: "Final sweep, all 64 views at 1280x720, 1280x800, 1920x1080 plus key views at 1440x900, 1728x1117, 2560x1440, 820x1180, 390x844: no clipped text. Remaining detector hits are deliberate: the CX-90 photo overhangs its panel by 3 px, and Climate zone room lists end in an ellipsis. Also fixed on the way: phone Microgrid battery row cut the 6th unit (now wraps 3 per row); Climate zone note capped at 2 lines (the gold room list above names every room). Lesson: overflow checks must measure every text element against its card box, not only page scrollWidth."
   next: "None. Revisit if a new tile uses a fixed px height on a scrolling page: prefer height 100% + min-height."
+- id: HUMIDITY-FAN-STUCK-DWELL-LOOP-1
+  title: "Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13)"
+  thread: humidity_fan
+  status: 'review'
+  tier: 1
+  created: "2026-12-13 18:30"
+  origin: {"date": "2026-12-13", "gist": "Homelab 1126 relayed operator ask: check Master Bathroom humidity fan control."}
+  links: {related: [BATHROOM-EXHAUST-OCCUPANCY-AND-RESEND-1]}
+  why: "Recorder 12-06..12-13: URA-context fan runs 12-08 15:46, 12-09 07:43 (73 %), 12-10 11:57, 12-12 08:49 + 09:20 (72 %), each ~10-17 min, so humidity venting works. 12-06 peak 64 % was below the room's own trigger (humidity_fan_threshold 72, OFF 62; comfort_humidity_max 60 is a different knob). Defect: PIR motion binary_sensor ..._masterbath_motion stuck ON 12-13 00:09-15:48 (939 min). Dwell (60 s) fired 00:11, the 3600 s cap turned the fan off, suppression released at once because humidity 57 <= 62, dwell re-fired ~33 s later: 15 on/off cycles until the PIR went off. _humidity_cap_awaits_vacancy only gated no-humidity rooms. select room_fan_mode=off does not touch the humidity path (temperature fans only, fans=[]). sensor.master_bathroom_humidity has no history by design (2026-10-20 room-mirror recorder exclude; use the source sensor)."
+  fix: "automation.py dwell_satisfied also requires not _humidity_cap_awaits_vacancy (dwell after a cap waits for one raw OFF; absolute/spike triggers unchanged). Test test_stuck_raw_sensor_does_not_refire_dwell_after_cap_in_humidity_room, mutation-drilled red without the term. Bathroom exhaust file 49 passed."
+  next: 'Ship with the next attended deploy (Tier 1: one adversarial review). Live check after restart: no URA turn_on within 5 min after a humidity_fan_max_runtime_exceeded log line while the raw sensor is still ON. Separate residual: why the invisoutlet PIR held ON 15.6 h (sensor fault vs real); folds here unless it recurs.'
 - id: V9-PANEL-LOAD-FLAKE-1
   title: "Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading)"
   thread: dashboard
