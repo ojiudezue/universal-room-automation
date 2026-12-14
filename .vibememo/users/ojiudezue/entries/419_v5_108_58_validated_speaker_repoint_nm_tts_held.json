@@ -1,0 +1,31 @@
+{
+  "format_version": "2.1",
+  "entry_id": "419",
+  "author": "ojiudezue",
+  "session_id": "claude_20261214_v5_108_58_validation",
+  "timestamp": "2026-12-14T19:27:10Z",
+  "type": "decision",
+  "weight": "notable",
+  "title": "v5.108.58 live-validated; Master Bedroom speaker repointed via options flow, nm_tts_speakers repoint deliberately held",
+  "summary": "Post-restart validation passed on everything checkable live (clean boot, house state kept, presence diag refresh, speaker repoint); fan/camera/NM stay organic with binary discriminators. Repointed room_media_player off the deleted Sonos_2 but did NOT touch the CM nm_tts_speakers entry because the only UI path wipes a person's saved delivery details.",
+  "why": "The first real arrival-music run (ARRIVAL-ENGINE-S8-1) failed against the deleted media_player.master_bedroom_sonos_2, so the room repoint was the unblocker: done via the REST options flow and verified in .storage, then Loki showed 62 sonos_2 warnings earlier that day and 0 after the 21:33 restart. The same dead id sits in nm_tts_speakers[0] on the Coordinator Manager, but reaching it means passing through the NM persons step (config_flow.py ~9232-9300), which defaults every per-person field to blank and replaces the chosen person's entry on submit. A one-line speaker fix would silently erase a person's phone/BlueBubbles/WhatsApp targets. Spoken alerts are disabled, so the dead entry is latent; the risk of the edit exceeds its value today.",
+  "alternatives_considered": [
+    "Repoint nm_tts_speakers via the options flow anyway, re-typing the person's fields: rejected, credential-wipe footgun and the values are not ours to retype.",
+    "Edit .storage/core.config_entries directly: rejected, live-file surgery while HA runs gets overwritten and bypasses validation.",
+    "Fix the persons step to prefill saved values first, then repoint: chosen as the default (PICK A on MB-SONOS-DELETED-ENTITY-REFS-1)."
+  ],
+  "implications": "Any options-flow step that rebuilds a list-of-dicts from blank defaults is a data-loss hazard for every operator using it, not only for this edit; the prefill fix is a portability item. Until it lands, operator edits to NM persons risk losing delivery details. Fan/camera/NM cards must be disposed by their README discriminators within the soak-exit window, not watched.",
+  "confidence": "high",
+  "revisit_trigger": "Spoken alerts get enabled (dead speaker becomes live), or anyone opens the NM persons step to change one field.",
+  "refs": {
+    "cards": [
+      "MB-SONOS-DELETED-ENTITY-REFS-1",
+      "ARRIVAL-ENGINE-S8-1",
+      "HUMIDITY-FAN-STUCK-DWELL-LOOP-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.58.md"
+    ],
+    "related_entries": ["418"]
+  }
+}
