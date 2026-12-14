@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-14T02:03:50-06:00_ - _Data commit: `6b0f7bec43ab`_ - _last_reconciled: 2026-12-13_
+_Generated: 2026-12-14T02:05:14-06:00_ - _Data commit: `8d04396b2335`_ - _last_reconciled: 2026-12-13_
 
 
 ## Columns
@@ -13,8 +13,8 @@ _Generated: 2026-12-14T02:03:50-06:00_ - _Data commit: `6b0f7bec43ab`_ - _last_r
 | 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 31 |
-| 🔨 In progress | 8 |
-| 🔍 Review | 0 |
+| 🔨 In progress | 5 |
+| 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 44 |
 | ⏳ Waiting on me (Claude) | 2 |
 | 🚀 Shipped (organic open) | 3 |
@@ -750,42 +750,10 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (8)
+## 🔨 In progress (5)
 _being built_
 
-### `EC-OUTAGE-LEDGER-CLOUD-SWEEP-TIMEOUT-1` - Outage ledger's cloud check times out almost every time, so recent grid outages have no Enphase cloud record — _#1 · WSJF 10.0 · v4 tc4 u2 /e1_
-thread: **energy** - status: **in_progress** - approval: **implied**
-_created 2026-12-12 02:05 · updated 2026-12-14 02:03 · initial_
-- **Problem / Solution:**
-  - Problem: once a day (and 5 minutes after every restart) URA asks the Enphase cloud event calendar for the last 48 hours of grid events, so each outage gets a cloud-confirmed record next to the local one. A cold read of that calendar take...
-- **Origin:** 2026-12-12 - Overnight pass HA system log: 'outage sweep failed (no rows written): TimeoutError()' at 12-11 23:03, second night running.
-- **Next:** Me, attended session (when the review lane has room): set OUTAGE_SWEEP_TIMEOUT_S 30 -> 120, add a test that a 60 s fetch completes, Tier-1 review, ship with the next deploy; after the restart, confirm with Loki that the boot sweep logs n...
-- **Tags:** tier-1, measure-before-build, numbers-get-knobs
-- **Parsimony:** [SIMPLIFY (raise the timeout; one-shot backfill optional)] The cloud outage sweep times out on a ~28 s cold read against a 30 s limit, so outages since 12-01 have no cloud record.
-- **Refs:** custom_components/universal_room_automation/domain_coordinators/energy_outage_ledger.py:385-399, 500-509; custom_components/universal_room_automation/domain_coordinators/energy_const.py:3144-3154; quality/tests/test_ec_outage_ledger.py:756,1397
-- **Forensic keys (4):**
-  - `tier`: 1
-  - `evidence_2026_12_12`: Loki 12-05..12-12: 12 'outage sweep failed (no rows written): TimeoutError()' lines. Recorder homeassistant_start events in the same window: 11 restarts. Each failure lands ~5 min after a restart (OUTAGE_SWEEP_INITIAL_DELAY_S=300) or 24 ...
-  - `gate_2026_12_12`: Validity: STILL-REAL (measured tonight). Config-first: NO, OUTAGE_SWEEP_TIMEOUT_S is a module constant (energy_const.py:3154); there is no HA-side setting for the Enphase read speed. Prior art: REUSED, it is the existing sweep (energy_ou...
-  - `instance_2026_12_14`: HA system_log (websocket, 02:0x CST): another 'outage sweep failed (no rows written): TimeoutError()' at 12-13 21:37, 4 min after the v5.108.58 restart. Validity re-checked: energy_const.py:3154 still OUTAGE_SWEEP_TIMEOUT_S = 30. Review ...
-
-### `MF-SPOTIFY-CONNECT-MA-PATH-1` - Music following still tries the Music Assistant path when a WiiM is playing Spotify Connect, and fails every time — _#2 · WSJF 4.5 · v4 tc3 u2 /e2_
-thread: **music** - status: **in_progress** - approval: **implied**
-_created 2026-12-13 02:06 · updated 2026-12-14 02:03 · initial_
-- **Problem / Solution:**
-  - Problem: when someone plays Spotify to a WiiM speaker from their phone (Spotify Connect) and walks to another room, URA tries to move the music through Music Assistant, but Music Assistant has nothing queued, so the move fails. On 12-08 ...
-- **Origin:** 2026-12-13 - Overnight soak-exit of MF-MA-PATH-NON-MA-SOURCE-1 (AirPlay fix met); residual found in the same DB read.
-- **Why:** Swept against: kanban.data.yaml (no open spotify / music-path card; MF-MA-PATH-NON-MA-SOURCE-1 closed tonight, MUSIC-FOLLOWING-TRANSFER-REPAIR-1 and MF-MA-TWIN-WIIM-UUID-1 done), BACKLOG.md (no spotify entry). Verdict NEW: own problem (a...
-- **Next:** Build at the next slot when the review lane drops below 3: the MA-branch guard + test (Spotify Connect source -> source_not_transferable app=spotify, no MA call; real MA queue still moves).
-- **Parsimony:** [BUILD] With Spotify Connect playing on a WiiM source, _resolve_path returns PATH_MA and the move fails 9/9 (12-08).
-- **Refs:** custom_components/universal_room_automation/music_following.py:2855-2880; custom_components/universal_room_automation/music_following.py:249-269
-- **Forensic keys (4):**
-  - `tier`: 1
-  - `measured_2026_12_13_overnight`: URA DB memory_episodes music_follow_decision 12-08 12:13-13:07Z: 9 rows outcome failed, reason ma:HomeAssistantError, person Jaya, Jaya Bedroom -> Upstairs Hallway, path_reason 'ma src=media_player.jayas_room_7(wiim_uuid_match) dst=media...
-  - `gate_2026_12_13_overnight`: (1) Validity STILL-REAL (above). (1b) Config-first: none; MF_MA_FIRST_ENABLED=False would also drop real MA queues. (2) Prior art REUSE: _resolve_path MA branch + the source_not_transferable outcome; no new mechanism. (3) Parsimony BUILD...
-  - `verify_2026_12_14`: STILL-REAL: music_following.py:2862-2880 _resolve_path still takes PATH_MA on a merely playing MA candidate (no app_id / active_queue check). Review lane empty; built tonight to review (no deploy).
-
-### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#3 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-07 14:10 · updated 2026-12-12 02:05_
 - **⏰ Due:** 2026-12-15 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
@@ -814,23 +782,7 @@ _created 2026-12-07 14:10 · updated 2026-12-12 02:05_
   - `round2_2026_12_10`: Round 2 + 2b/2c/2d built in ks-native-fidelity (c91679d97 merge develop .. 0c49ec261), plugin 0.5.82, 87 tests, mutation drills per site. Device-checked on Study B (openNativeDashboard path ura-wall, then closeNativeDashboard): Next-up c...
   - `INSTANCE_2026_12_12_aggregates_regex_split`: Overnight HA system log (websocket system_log/list, 02:02 CST): TemplateError 'No filter named regex_split found' at 12-11 20:17 from the energy synopsis attribute in /config/packages/ura_wall_aggregates.yaml (installed 12-08 23:55). reg...
 
-### `DP-NUMBER-DOUBLE-UNSUB-1` - Four number knobs unsubscribe their energy listener twice, so every reload logs 'Unable to remove unknown dispatcher' — _#4 · WSJF 3.0 · v2 tc2 u2 /e2_
-thread: **platform** - status: **in_progress** - approval: **implied**
-_created 2026-12-05 02:06 · updated 2026-12-14 02:03 · initial_
-- **Problem / Solution:**
-  - Problem: when Home Assistant starts, four URA number knobs wait for the Energy coordinator, then stop listening once they have handed it their value. When the entity is later removed (reload or restart), the same stop-listening call runs...
-- **Origin:** 2026-12-05 - Overnight pass HA system_log read: WARNING homeassistant.helpers.dispatcher 'Unable to remove unknown dispatcher <function _dp_number_factory.<locals>._DPNumber.async_added_to_hass.<locals>._on_energy_tick ...>' count 14, la...
-- **Next:** Build at the next pass with fewer than 3 cards in review (WIP cap held it tonight), or fold into the next attended release: apply _safe_unsub at the 4 sites, add one removal test per pattern, then deploy with the review lane.
-- **Tags:** no-fabrication-verify
-- **Parsimony:** [BUILD (Tier 1, about 4 x 6 lines, copy the existing _safe_unsub pattern; one test that removes the entity after a successful push and asserts no warning).] Four listener sites double-unsubscribe on entity removal, producing HA warnings on every reload.
-- **Refs:** custom_components/universal_room_automation/number.py:1578,1832,3400,4178; number.py:2193-2219 (guarded reference)
-- **Forensic keys (4):**
-  - `tier`: 1
-  - `evidence_2026_12_05`: Code (develop 8958c3627): number.py sites that call the unsub inside _on_energy_tick AND register the same unsub with async_on_remove, without a guard: 1578 PeakBufferTargetNumber, 1832 ArbitrageChargeLeadTimeNumber, 3400 RoutineRegimeRe...
-  - `adjacency`: Swept the board, history, BACKLOG for 'unknown dispatcher', _dp_number_factory, _safe_unsub, DPNumber: NEW.
-  - `verify_2026_12_14`: STILL-REAL: number.py:1578, 1832, 3400, 4178 still call async_on_remove(unsub_holder[0]) with no _safe_unsub guard (grep on develop 88f77eb8d). Review lane empty; built tonight to review (no deploy).
-
-### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
 _created 2026-11-01 · updated 2026-11-05 02:40_
 - **Why:** Already decided in VISION_optimization_coordinator_self_fixing_house.md:157 ('Knowledge, loaded fresh every run': HA concepts; URA_ARCHITECTURE_MAP, HVAC + presence state-of-play, SENSOR_FLEET_CLASSES, DEVICE_TREE; live config snapshot; ...
@@ -840,7 +792,7 @@ _created 2026-11-01 · updated 2026-11-05 02:40_
   - `tier`: 2
   - `eval_round_2026_11_07`: Operator-funded iteration ($50 cap, spent $40.31; worktree agent-a657e58090fb1df32 commits e1b08b13 b0d29379 12ac1780; ITERATIONS_2026_11_07.md, LEDGER_2026_11_07.md, RUBRIC.md). NOT PASSING: Sonnet 5.5 3/15 runs, 0 cases by majority; he...
 
-### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#6 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#3 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **in_progress**
 _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 - **Why:** 6.0.0 consumers (arrival/departure keyed to person_id, guest gate) need to know what a known person's arrival should DO. Today nothing records which rooms belong to whom or a person's preferences, so person-keyed actions have no target.
@@ -870,7 +822,7 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -903,7 +855,7 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
   - `status_2026_12_09`: Live on HA (generator scripts/ura_v9, 64 views). Start page ura-v9/home on Master, Study A and Study B (select.*_panel_dashboard_view); Media, Kitchen, Entry and Up Hallway still on v8. 12-09 evening: lock-tile template error fixed (V9-L...
   - `d4_tripwire_test_2026_12_09`: Forced test (knob 70 -> 10, then back to 70): traces show entry_way 04:00Z, study_a 04:04Z and media_room 04:05Z stopped at the screen-on condition (screens off, correct); kitchen 04:05:14Z (screen on) ran the Pushover action to finish. ...
 
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#8 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#5 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -953,10 +905,66 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (0)
+## 🔍 Review (3)
 _under review_
 
-_(none)_
+### `EC-OUTAGE-LEDGER-CLOUD-SWEEP-TIMEOUT-1` - Outage ledger's cloud check times out almost every time, so recent grid outages have no Enphase cloud record — _#1 · WSJF 10.0 · v4 tc4 u2 /e1_
+thread: **energy** - status: **review** - approval: **implied**
+_created 2026-12-12 02:05 · updated 2026-12-14 02:36 · initial_
+- **Problem / Solution:**
+  - Problem: once a day (and 5 minutes after every restart) URA asks the Enphase cloud event calendar for the last 48 hours of grid events, so each outage gets a cloud-confirmed record next to the local one. A cold read of that calendar take...
+- **Origin:** 2026-12-12 - Overnight pass HA system log: 'outage sweep failed (no rows written): TimeoutError()' at 12-11 23:03, second night running.
+- **Next:** Ship at the next attended deploy with candidate/overnight-1214. Live: the boot sweep ~5 min after restart logs no 'outage sweep failed ... TimeoutError()' and ura_activity_log gains a cloud grid_outage row for any event in the 48 h windo...
+- **Tags:** tier-1, measure-before-build, numbers-get-knobs
+- **Parsimony:** [SIMPLIFY (raise the timeout; one-shot backfill optional)] The cloud outage sweep times out on a ~28 s cold read against a 30 s limit, so outages since 12-01 have no cloud record.
+- **Refs:** custom_components/universal_room_automation/domain_coordinators/energy_outage_ledger.py:385-399, 500-509; custom_components/universal_room_automation/domain_coordinators/energy_const.py:3144-3154; quality/tests/test_ec_outage_ledger.py:756,1397
+- **Forensic keys (7):**
+  - `tier`: 1
+  - `evidence_2026_12_12`: Loki 12-05..12-12: 12 'outage sweep failed (no rows written): TimeoutError()' lines. Recorder homeassistant_start events in the same window: 11 restarts. Each failure lands ~5 min after a restart (OUTAGE_SWEEP_INITIAL_DELAY_S=300) or 24 ...
+  - `gate_2026_12_12`: Validity: STILL-REAL (measured tonight). Config-first: NO, OUTAGE_SWEEP_TIMEOUT_S is a module constant (energy_const.py:3154); there is no HA-side setting for the Enphase read speed. Prior art: REUSED, it is the existing sweep (energy_ou...
+  - `instance_2026_12_14`: HA system_log (websocket, 02:0x CST): another 'outage sweep failed (no rows written): TimeoutError()' at 12-13 21:37, 4 min after the v5.108.58 restart. Validity re-checked: energy_const.py:3154 still OUTAGE_SWEEP_TIMEOUT_S = 30. Review ...
+  - `build_2026_12_14_overnight`: Built (branch fix/overnight-1214-a, commit ddeef23b0): energy_const.py:3154-3159 OUTAGE_SWEEP_TIMEOUT_S 30 -> 120 with the measured-27.9 s comment. Background-only verified: sweep() has one caller, _spawn_sweep (energy_outage_ledger.py:6...
+  - `review_2026_12_14_overnight`: Tier-1 review: SHIP, 0 CRIT/HIGH/MED. Sweep is single-flight async_create_task, cancelled by OutageLedger.cancel() (energy_outage_ledger.py:639-653) from energy.py teardown, so a 120 s read never holds reload/stop. LOW (optional): use ha...
+  - `suite_2026_12_14_overnight`: Full-suite name-diff (scripts/suite_namediff.py, xdist -n 6 loadfile, source-mutation drills on) of candidate/overnight-1214 (11a512ae8 = develop 8d04396b2 + fix/overnight-1214-a + fix/overnight-1214-b) vs develop: candidate 19 failed / ...
+
+### `MF-SPOTIFY-CONNECT-MA-PATH-1` - Music following still tries the Music Assistant path when a WiiM is playing Spotify Connect, and fails every time — _#2 · WSJF 4.5 · v4 tc3 u2 /e2_
+thread: **music** - status: **review** - approval: **implied**
+_created 2026-12-13 02:06 · updated 2026-12-14 02:36 · initial_
+- **Problem / Solution:**
+  - Problem: when someone plays Spotify to a WiiM speaker from their phone (Spotify Connect) and walks to another room, URA tries to move the music through Music Assistant, but Music Assistant has nothing queued, so the move fails. On 12-08 ...
+- **Origin:** 2026-12-13 - Overnight soak-exit of MF-MA-PATH-NON-MA-SOURCE-1 (AirPlay fix met); residual found in the same DB read.
+- **Why:** Swept against: kanban.data.yaml (no open spotify / music-path card; MF-MA-PATH-NON-MA-SOURCE-1 closed tonight, MUSIC-FOLLOWING-TRANSFER-REPAIR-1 and MF-MA-TWIN-WIIM-UUID-1 done), BACKLOG.md (no spotify entry). Verdict NEW: own problem (a...
+- **Next:** Ship at the next attended deploy: merge fix/overnight-1214-b, README, deploy.sh --cards. Live: next Spotify Connect room move logs outcome source_not_transferable reason app=spotify in memory_episodes music_follow_decision, zero ma:HomeA...
+- **Parsimony:** [BUILD] With Spotify Connect playing on a WiiM source, _resolve_path returns PATH_MA and the move fails 9/9 (12-08).
+- **Refs:** custom_components/universal_room_automation/music_following.py:2855-2880; custom_components/universal_room_automation/music_following.py:249-269
+- **Forensic keys (7):**
+  - `tier`: 1
+  - `measured_2026_12_13_overnight`: URA DB memory_episodes music_follow_decision 12-08 12:13-13:07Z: 9 rows outcome failed, reason ma:HomeAssistantError, person Jaya, Jaya Bedroom -> Upstairs Hallway, path_reason 'ma src=media_player.jayas_room_7(wiim_uuid_match) dst=media...
+  - `gate_2026_12_13_overnight`: (1) Validity STILL-REAL (above). (1b) Config-first: none; MF_MA_FIRST_ENABLED=False would also drop real MA queues. (2) Prior art REUSE: _resolve_path MA branch + the source_not_transferable outcome; no new mechanism. (3) Parsimony BUILD...
+  - `verify_2026_12_14`: STILL-REAL: music_following.py:2862-2880 _resolve_path still takes PATH_MA on a merely playing MA candidate (no app_id / active_queue check). Review lane empty; built tonight to review (no deploy).
+  - `build_2026_12_14_overnight`: Built to review, NOT deployed: branch fix/overnight-1214-b commit afb45c14c (base 6b0f7bec4, 0 behind at build). music_following.py: new _ma_queue_unqualified(state) (attributes only: app_id == music_assistant or non-empty active_queue);...
+  - `review_2026_12_14_overnight`: Tier-1 review (framing A + blast radius): SHIP, 0 CRIT/HIGH/MED. LOWs (no fix needed): the reversal-watch statistic is cancelled before the skip (stats only, same as before the fix); a twin with no app_id yet ends as app=None (fails clos...
+  - `suite_2026_12_14_overnight`: Full-suite name-diff (scripts/suite_namediff.py, xdist -n 6 loadfile, source-mutation drills on) of candidate/overnight-1214 (11a512ae8 = develop 8d04396b2 + fix/overnight-1214-a + fix/overnight-1214-b) vs develop: candidate 19 failed / ...
+
+### `DP-NUMBER-DOUBLE-UNSUB-1` - Four number knobs unsubscribe their energy listener twice, so every reload logs 'Unable to remove unknown dispatcher' — _#3 · WSJF 3.0 · v2 tc2 u2 /e2_
+thread: **platform** - status: **review** - approval: **implied**
+_created 2026-12-05 02:06 · updated 2026-12-14 02:36 · initial_
+- **Problem / Solution:**
+  - Problem: when Home Assistant starts, four URA number knobs wait for the Energy coordinator, then stop listening once they have handed it their value. When the entity is later removed (reload or restart), the same stop-listening call runs...
+- **Origin:** 2026-12-05 - Overnight pass HA system_log read: WARNING homeassistant.helpers.dispatcher 'Unable to remove unknown dispatcher <function _dp_number_factory.<locals>._DPNumber.async_added_to_hass.<locals>._on_energy_tick ...>' count 14, la...
+- **Next:** Ship at the next attended deploy: merge candidate/overnight-1214 (or fix/overnight-1214-a), README, deploy.sh --cards. Live: no 'Unable to remove unknown dispatcher' line for these four knobs in Loki after the restart.
+- **Tags:** no-fabrication-verify
+- **Parsimony:** [BUILD (Tier 1, about 4 x 6 lines, copy the existing _safe_unsub pattern; one test that removes the entity after a successful push and asserts no warning).] Four listener sites double-unsubscribe on entity removal, producing HA warnings on every reload.
+- **Refs:** custom_components/universal_room_automation/number.py:1578,1832,3400,4178; number.py:2193-2219 (guarded reference)
+- **Forensic keys (8):**
+  - `tier`: 1
+  - `evidence_2026_12_05`: Code (develop 8958c3627): number.py sites that call the unsub inside _on_energy_tick AND register the same unsub with async_on_remove, without a guard: 1578 PeakBufferTargetNumber, 1832 ArbitrageChargeLeadTimeNumber, 3400 RoutineRegimeRe...
+  - `adjacency`: Swept the board, history, BACKLOG for 'unknown dispatcher', _dp_number_factory, _safe_unsub, DPNumber: NEW.
+  - `verify_2026_12_14`: STILL-REAL: number.py:1578, 1832, 3400, 4178 still call async_on_remove(unsub_holder[0]) with no _safe_unsub guard (grep on develop 88f77eb8d). Review lane empty; built tonight to review (no deploy).
+  - `correction_2026_12_14`: CARD-WAS-WRONG on one site name: number.py:3400 is NOT RoutineRegimeRecentWindowNumber; it is _hvac_zone_kwh_threshold_factory (per-zone 'AC kWh Rate Threshold', listens on SIGNAL_HVAC_ENTITIES_UPDATE). Same bug shape, fixed in the same ...
+  - `build_2026_12_14_overnight`: Built (branch fix/overnight-1214-a, commit 08f582526, base 6b0f7bec4): guard copied at the 4 sites (registrations now number.py:1587, 1850, 3427, 4214). New quality/tests/test_dp_number_double_unsub.py, 8 tests parametrized over all 4 si...
+  - `review_2026_12_14_overnight`: Tier-1 review (framing A + blast radius, read-only): SHIP, 0 CRIT/HIGH/MED. Guard byte-identical to siblings at all 4 sites, push still precedes unsub. Repo-wide sweep: no other async_on_remove(unsub_holder[0]) left (9 other number.py si...
+  - `suite_2026_12_14_overnight`: Full-suite name-diff (scripts/suite_namediff.py, xdist -n 6 loadfile, source-mutation drills on) of candidate/overnight-1214 (11a512ae8 = develop 8d04396b2 + fix/overnight-1214-a + fix/overnight-1214-b) vs develop: candidate 19 failed / ...
 
 ## ⏸️ Waiting on operator (44)
 _needs a human call — groomed first_
