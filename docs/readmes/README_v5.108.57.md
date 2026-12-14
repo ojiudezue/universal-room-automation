@@ -40,16 +40,19 @@ skips a boot whose baselines failed to load. Details: plan §11 items 9-18.
 `test_hvac_short_cycle_producer.py`, `test_runtime_smoke.py`. Fixture replay (INV-QUIET): H1 for all three
 systems on 12-08, one notification, nothing else. 82 per-site source mutations plus 21 in the review fix-up, all red.
 
-## Live validation (prospective)
+## Live validation — Validated 2026-12-10 (restart 08:27 CST, house home_day)
 
-- After restart + 15 min: `sensor.ura_hvac_coordinator_hvac_health` = `ok`; `coverage` shows every check ok
-  on 3 systems (H3 `ok` = furnace detected; `equipment_unknown` would mean the heat-source select was not
-  read), H5 stages `capturing` until captured; no `hvac.health.*` row in the first hour.
-- `sensor.ura_hvac_coordinator_hvac_anomaly` `metrics_silent` = `[]`; no hvac `zone_call_frequency` /
-  `comfort_deviation_hours` row in `metric_baselines`.
-- `metrics.cooling_wh_per_cdh.scopes`: zone_1/2/3 with n ≈ 95 and means near 69 / 52 / 35; no
-  `hvac.cooling_wh_per_cdh` row written by the seed; it stays `ok` in December (CDH < 40).
-- Within a day of heating: `references` heat_low near 0.0257 / 0.0173 / 0.0217 psi.
-- The switch reads `on`; the button exists.
-- Discriminator: a gate failure during a real Carrier outage would show H3/H4/H7 rows in the same minute
-  as an H1 row.
+| Criterion | Result | Evidence |
+|---|---|---|
+| New code installed | PASS | Marketplace installed v5.108.57; `domain_coordinators/hvac_health.py` present on `/config` |
+| Health sensor up, all systems live | PASS | `sensor.ura_hvac_coordinator_hvac_health` = `ok`, `problems` [] ; 3 systems (Entertainment + Master Suite / Upstairs / Back Hallway), 11 entities each, none disabled, `live: yes`, line voltage Range A `inside` |
+| H3 furnace check active (not equipment_unknown) | PASS (after first tick) | First read 2 min after boot: H3 `equipment_unknown` on all 3 (heat_source select state not loaded yet at setup); next decision tick 14:30Z re-resolved: H3 `ok` x3. Live selects offer 2 options (`gas heat only`, `system in control`) = furnace + AC |
+| Coverage | PASS | H1 H2 H4 H5 H6 H7 H8 H9 `ok`, H10 `display_only`, H5 stages capturing (empty refs, heating season); `cooling_wh_per_cdh` ok on zone_1/2/3 |
+| Anomaly sensor no longer partial | PASS | `sensor.ura_hvac_coordinator_hvac_anomaly` partial at boot (metric declared, seed pending) -> `nominal` at 14:30Z once seeded; metrics short_cycle_rate, override_frequency, cooling_wh_per_cdh |
+| Orphan baselines pruned | PASS | `metric_baselines` hvac: no `zone_call_frequency` / `comfort_deviation_hours` rows (pre-deploy snapshot had both at house scope) |
+| D3 seed | PASS | `cooling_wh_per_cdh` zone_1/2/3: 138 / 143 / 153 samples, mean 67.8 / 47.9 / 27.9 Wh/CDH (180-day window includes shoulder months, so means sit below the summer-only plan figures 68 / 54 / 37 and spread is wider: zone_3 CV ~0.63) |
+| No spurious episodes | PASS | 0 `anomaly_log` hvac rows since 14:00Z; no health NM |
+| No errors at boot | PASS | `/api/error_log` 08:27-08:31 local: no universal_room_automation / hvac_health error, exception or warning lines |
+| Short-cycle by mode (v5.108.56 carry-over) | PENDING | due 2026-12-11 on HVAC-SHORT-CYCLE-HEAT-MODE-1 |
+
+Boot-only transient: H3 `equipment_unknown` and anomaly `partial` for the first ~3 minutes, both cleared on the first tick; documented, not a defect.

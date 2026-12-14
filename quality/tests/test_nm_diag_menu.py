@@ -183,7 +183,7 @@ def test_companion_person_none_skips_diag(clock):
     nm = make_nm()
     nm._notifications_today_count = 1
     ret = _say(nm, "diag", channel="companion", person=None)
-    assert ret.startswith("Unknown command")
+    assert ret.startswith("Sorry, I didn't understand")
     assert nm._diag_windows == {}
 
 
@@ -350,7 +350,7 @@ def test_closed_notice_only_for_alert_digits(clock):
     nm._notifications_today_count = 1
     _say(nm, "diag")
     _send(nm, "imessage")
-    assert _say(nm, "4").startswith("Unknown command")
+    assert _say(nm, "4").startswith("Sorry, I didn't understand")
 
 
 def test_superscript_digit_is_not_a_pick(clock):
@@ -358,7 +358,7 @@ def test_superscript_digit_is_not_a_pick(clock):
     nm = make_nm()
     nm._notifications_today_count = 1
     _say(nm, "diag")
-    assert _say(nm, "\u00b3").startswith("Unknown command")
+    assert _say(nm, "\u00b3").startswith("Sorry, I didn't understand")
 
 
 @pytest.mark.parametrize("which", ["whatsapp", "imessage", "pushover", "companion"])

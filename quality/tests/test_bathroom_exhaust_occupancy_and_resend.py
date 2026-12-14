@@ -1456,3 +1456,70 @@ def test_listener_ignores_when_ura_believes_fan_off():
     assert auto._humidity_fan_manual_off_until is None, (
         "listener must not arm window when URA believes fan already off"
     )
+
+
+def test_stuck_raw_sensor_does_not_refire_dwell_after_cap_in_humidity_room():
+    """HUMIDITY-FAN-STUCK-DWELL-LOOP-1 — Master Bathroom 2026-12-13: PIR
+    stuck ON 15.6 h, humidity 57 % (threshold 72, OFF 62). Cap fired every
+    hour, suppression released at once (humidity <= off_threshold) and
+    dwell re-fired ~30 s later. After a cap, dwell must wait for one raw
+    OFF; a fresh visit afterwards still fires.
+    Mutation drill: drop ``not self._humidity_cap_awaits_vacancy`` from
+    ``dwell_satisfied`` -> the second assert goes red.
+    """
+    t0 = datetime(2026, 12, 13, 1, 11, 0, tzinfo=timezone.utc)
+    _set_now(t0)
+    auto, log, states = _make(
+        raw_state="on", raw_last_changed=t0 - timedelta(hours=1, minutes=2),
+        dwell_s=60, threshold=72.0, max_runtime=3600, wet_room=True,
+    )
+    auto._humidity_on_since = t0 - timedelta(seconds=3601)
+    auto._humidity_fan_triggered_time = t0 - timedelta(seconds=3601)
+    _run(auto.handle_humidity_based_fan_control(57.0, room_occupied=True, automation_enabled=True))
+    assert [e for e in log if e[1] == "turn_off"], "cap must fire"
+    assert auto._humidity_cap_awaits_vacancy is True
+    log.clear()
+    # 33 s later, humidity well below OFF threshold, raw still stuck ON.
+    _set_now(t0 + timedelta(seconds=33))
+    _run(auto.handle_humidity_based_fan_control(57.0, room_occupied=True, automation_enabled=True))
+    assert [e for e in log if e[1] == "turn_on"] == [], (
+        "stuck raw sensor must not re-fire dwell after a cap"
+    )
+    # Raw sensor finally goes OFF -> latch clears.
+    states[RAW_SENSOR] = _mkstate("off", t0 + timedelta(minutes=5))
+    _set_now(t0 + timedelta(minutes=5, seconds=1))
+    _run(auto.handle_humidity_based_fan_control(57.0, room_occupied=False, automation_enabled=True))
+    assert auto._humidity_cap_awaits_vacancy is False
+    # A real visit later (ON >= dwell) fires again.
+    states[RAW_SENSOR] = _mkstate("on", t0 + timedelta(minutes=10))
+    _set_now(t0 + timedelta(minutes=11, seconds=5))
+    _run(auto.handle_humidity_based_fan_control(57.0, room_occupied=True, automation_enabled=True))
+    assert [e for e in log if e[1] == "turn_on"], "a fresh visit must still fire dwell"
+
+
+def test_dwell_ignores_raw_sensor_excluded_as_stuck():
+    """HUMIDITY-FAN-STUCK-DWELL-LOOP-1 — the room's stuck-sensor exclusion
+    (P22 flagged the Master Bathroom PIR at 04:09 on 12-13) must stop that
+    sensor from driving dwell; once released, dwell works again.
+    Mutation drill: drop the ``is_excluded`` skip -> first assert goes red.
+    """
+    from custom_components.universal_room_automation.domain_coordinators.sensor_exclusion import (  # noqa: E501
+        SensorExclusionSet,
+    )
+    t0 = datetime(2026, 12, 13, 4, 10, 0, tzinfo=timezone.utc)
+    _set_now(t0)
+    auto, log, _states = _make(
+        raw_state="on", raw_last_changed=t0 - timedelta(hours=4),
+        dwell_s=60, threshold=72.0, wet_room=True,
+    )
+    excl = SensorExclusionSet("Bathroom")
+    excl.promote("p22_continuous", RAW_SENSOR, reason="continuous_on")
+    auto.coordinator._exclusion_set = excl
+    _run(auto.handle_humidity_based_fan_control(57.0, room_occupied=True, automation_enabled=True))
+    assert [e for e in log if e[1] == "turn_on"] == [], (
+        "an excluded (stuck) raw sensor must not satisfy dwell"
+    )
+    excl.release("p22_continuous", RAW_SENSOR)
+    _set_now(t0 + timedelta(seconds=5))
+    _run(auto.handle_humidity_based_fan_control(57.0, room_occupied=True, automation_enabled=True))
+    assert [e for e in log if e[1] == "turn_on"], "released sensor drives dwell again"

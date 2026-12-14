@@ -15,3 +15,4 @@
 - 2026-12-09 12:30 **v5.108.55** — v5.108.55 — Census finds Frigate per-person sensors under full face names (cards: FRIGATE-FACE-FULLNAME-LASTCAMERA-1)
 - 2026-12-10 06:43 **v5.108.56** — v5.108.56 — Short-cycle count uses a 5-minute cutoff for heating runs (cards: HVAC-SHORT-CYCLE-HEAT-MODE-1)
 - 2026-12-10 08:25 **v5.108.57** — v5.108.57 — HVAC health checks and a weather-normalised cooling metric (cards: HVAC-ANOMALY-BLIND-1,HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1)
+- 2026-12-13 21:27 **v5.108.58** — v5.108.58 — Bathroom fan stuck-sensor loop, camera recovery note, presence diagnostics refresh, NM agent echoes (cards: HUMIDITY-FAN-STUCK-DWELL-LOOP-1,CAMERA-STREAM-RECOVERY-LOW-MISSING-1,PRESENCE-DIAG-SENSOR-FROZEN-1,NM-INBOUND-IGNORE-AGENT-PREFIX-1)
