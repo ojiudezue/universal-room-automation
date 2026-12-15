@@ -264,12 +264,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-14T17:42:08-06:00</b></span>
-<span>data <b>8d168f4ec465</b></span>
+<span>generated <b>2026-12-15T02:03:29-06:00</b></span>
+<span>data <b>d785b8878e08</b></span>
 <span>reconciled <b>2026-12-14</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
-<h2 id="decisions-h">Decisions <span class="count">44</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
+<h2 id="decisions-h">Decisions <span class="count">45</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
 <article class="decision" data-id="CAMERA-SEAM-VALIDATION-1">
 <div class="dhd">
 <span class="id">CAMERA-SEAM-VALIDATION-1</span>
@@ -754,6 +754,16 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet</div>
 <p class="ask"><b>DO</b> (1 min): in URA -&gt; Coordinator Manager options -&gt; People, clear one room pick on any person and save -&gt; I read person_profiles; the key gone/empty closes this. Profile saving without a reload is already proven.</p>
 <form class="answer"><label for="ans-PEOPLE-SCREEN-1">Your answer for PEOPLE-SCREEN-1</label><textarea id="ans-PEOPLE-SCREEN-1" rows="2" placeholder="Your answer for PEOPLE-SCREEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="ZWAVE-CONTROLLER-HUNG-1214-1">
+<div class="dhd">
+<span class="id">ZWAVE-CONTROLLER-HUNG-1214-1</span>
+<span class="since">waiting since 2026-12-15 02:07</span>
+</div>
+<div class="dtitle">Z-Wave USB controller hung at 14:30 on 12-14; both Kwikset door locks and all 77 Z-Wave entities have been offline since</div>
+<p class="ask"><b>DO</b> (morning, 1 min): restart the Z-Wave JS UI app in HA (Settings -&gt; Apps -&gt; Z-Wave JS UI -&gt; Restart); if the log still says &#x27;controller is not yet ready&#x27;, replug the Z-Wave USB stick and restart again -&gt; I confirm the zwave_js entry is loaded, both locks report a state, and the hourly &#x27;Periodic lock check&#x27; warning stops, then close this. If you want the overnight pass to do app restarts itself next time, say so and I will record that standing permission.</p>
+<form class="answer"><label for="ans-ZWAVE-CONTROLLER-HUNG-1214-1">Your answer for ZWAVE-CONTROLLER-HUNG-1214-1</label><textarea id="ans-ZWAVE-CONTROLLER-HUNG-1214-1" rows="2" placeholder="Your answer for ZWAVE-CONTROLLER-HUNG-1214-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 </section>
