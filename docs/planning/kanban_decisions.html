@@ -264,12 +264,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-15T02:03:29-06:00</b></span>
-<span>data <b>d785b8878e08</b></span>
+<span>generated <b>2026-12-15T02:08:05-06:00</b></span>
+<span>data <b>d08a3201940b</b></span>
 <span>reconciled <b>2026-12-14</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
-<h2 id="decisions-h">Decisions <span class="count">45</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
+<h2 id="decisions-h">Decisions <span class="count">46</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
 <article class="decision" data-id="CAMERA-SEAM-VALIDATION-1">
 <div class="dhd">
 <span class="id">CAMERA-SEAM-VALIDATION-1</span>
@@ -756,13 +756,23 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-PEOPLE-SCREEN-1">Your answer for PEOPLE-SCREEN-1</label><textarea id="ans-PEOPLE-SCREEN-1" rows="2" placeholder="Your answer for PEOPLE-SCREEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
+<article class="decision" data-id="BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1">
+<div class="dhd">
+<span class="id">BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</span>
+<span class="since">waiting since 2026-12-15 02:08</span>
+</div>
+<div class="dtitle">Breakfast Nook has three media players and no configured room speaker, so music following guesses one and warns 185 times</div>
+<p class="ask"><b>APPROVE</b> (default: I apply it at the next attended session unless you veto - Tier 1, reversible, one options edit): set Breakfast Nook room_media_player = media_player.breakfast_3 -&gt; the &#x27;has 3 media players&#x27; warning stops and the speaker no longer depends on registry order.</p>
+<form class="answer"><label for="ans-BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1">Your answer for BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</label><textarea id="ans-BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1" rows="2" placeholder="Your answer for BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
 <article class="decision" data-id="ZWAVE-CONTROLLER-HUNG-1214-1">
 <div class="dhd">
 <span class="id">ZWAVE-CONTROLLER-HUNG-1214-1</span>
-<span class="since">waiting since 2026-12-15 02:07</span>
+<span class="since">waiting since 2026-12-15 02:09</span>
 </div>
-<div class="dtitle">Z-Wave USB controller hung at 14:30 on 12-14; both Kwikset door locks and all 77 Z-Wave entities have been offline since</div>
-<p class="ask"><b>DO</b> (morning, 1 min): restart the Z-Wave JS UI app in HA (Settings -&gt; Apps -&gt; Z-Wave JS UI -&gt; Restart); if the log still says &#x27;controller is not yet ready&#x27;, replug the Z-Wave USB stick and restart again -&gt; I confirm the zwave_js entry is loaded, both locks report a state, and the hourly &#x27;Periodic lock check&#x27; warning stops, then close this. If you want the overnight pass to do app restarts itself next time, say so and I will record that standing permission.</p>
+<div class="dtitle">Z-Wave USB controller hung at 14:30 on 12-14; every Z-Wave device (77 entities) has been unreachable since</div>
+<p class="ask"><b>DO</b> (morning, 1 min): restart the Z-Wave JS UI app in HA (Settings -&gt; Apps -&gt; Z-Wave JS UI -&gt; Restart); if the log still says &#x27;controller is not yet ready&#x27;, replug the Z-Wave USB stick and restart again -&gt; I confirm the zwave_js entry is loaded and the non-lock Z-Wave nodes report, then close this and re-read the two lock nodes on FRONT-DOOR-LOCK-OFFLINE-1. If you want the overnight pass to restart apps itself next time, say so and I will record that standing permission.</p>
 <form class="answer"><label for="ans-ZWAVE-CONTROLLER-HUNG-1214-1">Your answer for ZWAVE-CONTROLLER-HUNG-1214-1</label><textarea id="ans-ZWAVE-CONTROLLER-HUNG-1214-1" rows="2" placeholder="Your answer for ZWAVE-CONTROLLER-HUNG-1214-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
