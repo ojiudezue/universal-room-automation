@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-15T08:56:54-06:00_ - _Data commit: `94c718246a0d`_ - _last_reconciled: 2026-12-14_
+_Generated: 2026-12-16T02:05:42-06:00_ - _Data commit: `4b35577b74d1`_ - _last_reconciled: 2026-12-14_
 
 
 ## Columns
@@ -13,8 +13,8 @@ _Generated: 2026-12-15T08:56:54-06:00_ - _Data commit: `94c718246a0d`_ - _last_r
 | 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 30 |
-| 🔨 In progress | 7 |
-| 🔍 Review | 0 |
+| 🔨 In progress | 5 |
+| 🔍 Review | 2 |
 | ⏸️ Waiting on operator | 45 |
 | ⏳ Waiting on me (Claude) | 2 |
 | 🚀 Shipped (organic open) | 3 |
@@ -271,12 +271,22 @@ _created 2026-11-11 13:30_
   - `tier`: 1
   - `adjacency`: Swept with the audit; NEW.
 
-### `TEST-SUITE-POLLUTION-AND-STALE-DRILLS-1` - Test hygiene: fan_incident replay corrupts real homeassistant.core; two stale mutation drills — _#3 · WSJF 5.0 · v2 tc1 u2 /e1_
+### `CENSUS-MAIN-ENTRY-DOOR-FIELD-DEAD-1` - Camera census 'main entry door' claims arrival estimates but has no reader — _#3 · WSJF 5.0 · v2 tc1 u2 /e1_
+thread: **platform** - status: **planned**
+_created 2026-11-11 13:30 · updated 2026-12-11 02:11_
+- **Why:** Help text promises behaviour nothing implements.
+- **Next:** Triage KEEP+WIRE vs remove; correct help text in the text pass.
+- **Forensic keys (3):**
+  - `tier`: 1
+  - `adjacency`: Swept with the audit; NEW.
+  - `verified_2026_12_11_overnight`: STILL-REAL (grep of develop): CONF_MAIN_ENTRY_DOOR (const.py:3405) is read only by the config flow itself (config_flow.py:4648 cleanup, :4895 form default); no coordinator or census code reads it. Not built tonight: 3 cards already in re...
+
+### `TEST-SUITE-POLLUTION-AND-STALE-DRILLS-1` - Test hygiene: fan_incident replay corrupts real homeassistant.core; two stale mutation drills — _#4 · WSJF 5.0 · v2 tc1 u2 /e1_
 thread: **quality** - status: **planned**
-_created 2026-11-07 17:30 · updated 2026-12-10 02:11 · refined_
+_created 2026-11-07 17:30 · updated 2026-12-16 02:35 · refined_
 - **Why:** (1) quality/tests/test_fan_incident_2026_08_01_replay.py:146-153 setattr()s MagicMock onto the REAL homeassistant.core (State/Event/HomeAssistant/callback) at import; it breaks later real-HA tests (lockout real-HA test needed a restore f...
 - **Next:** Build (Tier 1, test-only): make the 4 isolation-failing files import the real package (or scope their stub with _d7_isolation.import_scope) so each passes alone and in -n 6; then the unscoped-template sweep. Not built overnight 12-02 (bu...
-- **Forensic keys (9):**
+- **Forensic keys (10):**
   - `INSTANCE_2026_11_14_batch2`: Batch 2 gate fixes found more of this class. Fixed in release/batch-2: - d30c1160: test_fan_incident_2026_08_01_replay.py and test_activity_logger.py restore what they stub; - 75bd75e1: four collection-time leakers (test_fan_manual_off_c...
   - `tier`: 1
   - `verify_2026_11_08_overnight`: STILL-REAL for (1): quality/tests/test_fan_incident_2026_08_01_replay.py:146-155 still setattr()s mocks onto an already-imported real module at import time (the 'else: setattr(_existing, ...)' branch), so it pollutes later real-HA tests....
@@ -286,16 +296,7 @@ _created 2026-11-07 17:30 · updated 2026-12-10 02:11 · refined_
   - `verified_2026_12_02_overnight`: PARTIALLY-DONE (develop 4f787f889, run 02:1x CST). (1) DONE: test_fan_incident_2026_08_01_replay.py:146-160 now records _ha_attr_overrides and restores them after the file. (2) DONE: MUTATION_m2 anchor retargeted 11-20 (BLE-EXTEND-DRILL-...
   - `INSTANCE_2026_12_08_overnight`: Two more order-polluted files on develop 39307287b (full suite, 02:10-02:19 CST: 17 failed / 24488 passed): quality/tests/test_ec_export_zero_fire.py (12 tests) and quality/tests/test_egress_display_reread_and_tz.py (5). All 17 pass when...
   - `INSTANCE_2026_12_10_kanban_ship_board_shape`: New failure, data-dependent: quality/tests/test_kanban_ship.py::test_record_arc_cuts_writes_reason_on_card_only fails alone on develop. It copies the LIVE board and cuts its first card; since 12-09 the first card is a one-line JSON card ...
-
-### `CENSUS-MAIN-ENTRY-DOOR-FIELD-DEAD-1` - Camera census 'main entry door' claims arrival estimates but has no reader — _#4 · WSJF 5.0 · v2 tc1 u2 /e1_
-thread: **platform** - status: **planned**
-_created 2026-11-11 13:30 · updated 2026-12-11 02:11_
-- **Why:** Help text promises behaviour nothing implements.
-- **Next:** Triage KEEP+WIRE vs remove; correct help text in the text pass.
-- **Forensic keys (3):**
-  - `tier`: 1
-  - `adjacency`: Swept with the audit; NEW.
-  - `verified_2026_12_11_overnight`: STILL-REAL (grep of develop): CONF_MAIN_ENTRY_DOOR (const.py:3405) is read only by the config flow itself (config_flow.py:4648 cleanup, :4895 form default); no coordinator or census code reads it. Not built tonight: 3 cards already in re...
+  - `built_2026_12_16_kanban_ship`: INSTANCE_2026_12_10_kanban_ship_board_shape fixed on fix/overnight-1216-kanban-ship-test (517b99667, test-only): test_record_arc_cuts_writes_reason_on_card_only now cuts the first BLOCK-style card of the live-board copy (skip only if non...
 
 ### `VISION-INTERIOR-SIGHTINGS-1` - Interior vision - unnamed sightings ("2 people in the family room") from interior cameras, fused with NVR faces — _#5 · WSJF 4.3 · v8 tc3 u2 /e3_
 thread: **identity** - status: **planned**
@@ -742,7 +743,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (7)
+## 🔨 In progress (5)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -775,22 +776,7 @@ _created 2026-12-07 14:10 · updated 2026-12-15 02:04_
   - `INSTANCE_2026_12_12_aggregates_regex_split`: Overnight HA system log (websocket system_log/list, 02:02 CST): TemplateError 'No filter named regex_split found' at 12-11 20:17 from the energy synopsis attribute in /config/packages/ura_wall_aggregates.yaml (installed 12-08 23:55). reg...
   - `ks_gap_watch_2026_12_15`: Ran ks_release_watch.py 02:2x CST (rc 10): ks_version_seen 2026.12.6, 13 newer releases (2026.12.7-2026.12.19). Keyword matches: chart_card (12.8, 12.12, 12.13 Mini graph history up to a year, 12.14 Statistic card from long-term statisti...
 
-### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#2 · WSJF 3.0 · v2 tc2 u2 /e2_
-thread: **platform** - status: **in_progress** - approval: **implied**
-_created 2026-12-15 02:03 · initial_
-- **Problem / Solution:**
-  - Problem: the optimizer's health sensors (the shared optimizer sensor base and the per-room optimization health sensor) register the same stop-listening call twice: once in a list they clear themselves on removal, and once with Home Assis...
-- **Origin:** 2026-12-14 - v5.108.59 live validation: all 7 Loki 'Unable to remove unknown dispatcher' lines over 10 days name RoomOptimizationHealthSensor.async_added_to_hass._on_finding (residual on DP-NUMBER-DOUBLE-UNSUB-1).
-- **Next:** Me: ura-builder in a worktree (drop the duplicate registration at both sites, keep _signal_unsubs per the Bug Class #50 comment, test removes the entity and asserts the unsub ran once), Tier-1 review, suite name-diff -> review lane. Live...
-- **Parsimony:** [BUILD (Tier 1)] Two optimizer sensor sites unsubscribe their dispatcher listener twice on removal, logging a warning on every reload.
-- **Refs:** custom_components/universal_room_automation/sensor.py:19513-19521; custom_components/universal_room_automation/sensor.py:20082-20087; docs/readmes/README_v5.108.59.md
-- **Forensic keys (4):**
-  - `tier`: 1
-  - `evidence_2026_12_15`: Code (develop): sensor.py:19513-19521 (_OptimizerCMSensorBase) and :20082-20087 (RoomOptimizationHealthSensor) both do self._signal_unsubs.append(unsub) AND self.async_on_remove(unsub); async_will_remove_from_hass loops _signal_unsubs ca...
-  - `adjacency`: Residual split from [[DP-NUMBER-DOUBLE-UNSUB-1]] (same bug shape, different files and entities; own fix + discriminator). Swept board for 'unknown dispatcher', _on_finding, OptimizationHealth: only DP-NUMBER-DOUBLE-UNSUB-1 (parent) and a...
-  - `gate_2026_12_15`: Validity: STILL-REAL (code read above). Config-first: no setting covers it. Prior art: REUSE, the single-registration fix; DP-NUMBER-DOUBLE-UNSUB-1 test shape (real async_added_to_hass + entity removal) reused for the test. Parsimony: BU...
-
-### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
 _created 2026-11-01 · updated 2026-11-05 02:40_
 - **Why:** Already decided in VISION_optimization_coordinator_self_fixing_house.md:157 ('Knowledge, loaded fresh every run': HA concepts; URA_ARCHITECTURE_MAP, HVAC + presence state-of-play, SENSOR_FLEET_CLASSES, DEVICE_TREE; live config snapshot; ...
@@ -800,7 +786,7 @@ _created 2026-11-01 · updated 2026-11-05 02:40_
   - `tier`: 2
   - `eval_round_2026_11_07`: Operator-funded iteration ($50 cap, spent $40.31; worktree agent-a657e58090fb1df32 commits e1b08b13 b0d29379 12ac1780; ITERATIONS_2026_11_07.md, LEDGER_2026_11_07.md, RUBRIC.md). NOT PASSING: Sonnet 5.5 3/15 runs, 0 cases by majority; he...
 
-### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#4 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#3 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **in_progress**
 _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 - **Why:** 6.0.0 consumers (arrival/departure keyed to person_id, guest gate) need to know what a known person's arrival should DO. Today nothing records which rooms belong to whom or a person's preferences, so person-keyed actions have no target.
@@ -830,7 +816,7 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -863,18 +849,7 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
   - `status_2026_12_09`: Live on HA (generator scripts/ura_v9, 64 views). Start page ura-v9/home on Master, Study A and Study B (select.*_panel_dashboard_view); Media, Kitchen, Entry and Up Hallway still on v8. 12-09 evening: lock-tile template error fixed (V9-L...
   - `d4_tripwire_test_2026_12_09`: Forced test (knob 70 -> 10, then back to 70): traces show entry_way 04:00Z, study_a 04:04Z and media_room 04:05Z stopped at the screen-on condition (screens off, correct); kitchen 04:05:14Z (screen on) ran the Pushover action to finish. ...
 
-### `D7-PERIMETER-PAIR-DRILL-STALE-1` - D7 hygiene: perimeter_alert_nm_routing pair drill stays green (anchor no longer bites), so the D7 gate is never all-pass — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **test-infra** - status: **in_progress**
-_created 2026-12-10 09:40 · updated 2026-12-16 02:05_
-- **Problem / Solution:**
-  - Problem: test_d7_donor_hygiene.py::test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_nm_routing.py] fails on develop and every branch (baseline_rc=0, mutated_rc=0): neutering the donor's `_scheduled.clear()` no longer tu...
-- **Origin:** 2026-12-10 - ura-validator D7 run on HVAC-HEALTH-ANOMALY-1212 branches; pre-existing, not caused by the branch.
-- **Next:** Me: run the D7 file (pair drills under URA_SOURCE_MUTATION=1 + the default anchors) on fix/overnight-1216-d7-perimeter-pair (54127c5bc) after tonight's full-suite run finishes, one Tier-1 review, then review lane.
-- **Forensic keys (2):**
-  - `tier`: 1
-  - `gate_2026_12_16`: Validity: STILL-REAL - _PAIR_DRILLS still carries the perimeter entry (test_d7_donor_hygiene.py:439) and no _DRILLS residue drill exists for this donor. Why it cannot bite: the victim test_exterior_cycle2.py clears _pa_mod._scheduled its...
-
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#5 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -924,10 +899,36 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (0)
+## 🔍 Review (2)
 _under review_
 
-_(none)_
+### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#1 · WSJF 3.0 · v2 tc2 u2 /e2_
+thread: **platform** - status: **review** - approval: **implied**
+_created 2026-12-15 02:03 · updated 2026-12-16 02:25 · initial_
+- **Problem / Solution:**
+  - Problem: the optimizer's health sensors (the shared optimizer sensor base and the per-room optimization health sensor) register the same stop-listening call twice: once in a list they clear themselves on removal, and once with Home Assis...
+- **Origin:** 2026-12-14 - v5.108.59 live validation: all 7 Loki 'Unable to remove unknown dispatcher' lines over 10 days name RoomOptimizationHealthSensor.async_added_to_hass._on_finding (residual on DP-NUMBER-DOUBLE-UNSUB-1).
+- **Next:** Ship at the next attended deploy (merge fix/overnight-1215-opt-health-unsub or the candidate/overnight-1216 branch, README, deploy.sh --cards). Live: 0 'Unable to remove unknown dispatcher' lines naming _on_finding in Loki after a room r...
+- **Parsimony:** [BUILD (Tier 1)] Two optimizer sensor sites unsubscribe their dispatcher listener twice on removal, logging a warning on every reload.
+- **Refs:** custom_components/universal_room_automation/sensor.py:19513-19521; custom_components/universal_room_automation/sensor.py:20082-20087; docs/readmes/README_v5.108.59.md
+- **Forensic keys (5):**
+  - `tier`: 1
+  - `evidence_2026_12_15`: Code (develop): sensor.py:19513-19521 (_OptimizerCMSensorBase) and :20082-20087 (RoomOptimizationHealthSensor) both do self._signal_unsubs.append(unsub) AND self.async_on_remove(unsub); async_will_remove_from_hass loops _signal_unsubs ca...
+  - `adjacency`: Residual split from [[DP-NUMBER-DOUBLE-UNSUB-1]] (same bug shape, different files and entities; own fix + discriminator). Swept board for 'unknown dispatcher', _on_finding, OptimizationHealth: only DP-NUMBER-DOUBLE-UNSUB-1 (parent) and a...
+  - `gate_2026_12_15`: Validity: STILL-REAL (code read above). Config-first: no setting covers it. Prior art: REUSE, the single-registration fix; DP-NUMBER-DOUBLE-UNSUB-1 test shape (real async_added_to_hass + entity removal) reused for the test. Parsimony: BU...
+  - `built_2026_12_16_overnight`: Built on fix/overnight-1215-opt-health-unsub (911b13460, built in the 12-15 pass, review + suite completed 12-16): both sites now register the unsub only in _signal_unsubs (drained by async_will_remove_from_hass); new quality/tests/test_...
+
+### `D7-PERIMETER-PAIR-DRILL-STALE-1` - D7 hygiene: perimeter_alert_nm_routing pair drill stays green (anchor no longer bites), so the D7 gate is never all-pass — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **test-infra** - status: **review**
+_created 2026-12-10 09:40 · updated 2026-12-16 02:32_
+- **Problem / Solution:**
+  - Problem: test_d7_donor_hygiene.py::test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_nm_routing.py] fails on develop and every branch (baseline_rc=0, mutated_rc=0): neutering the donor's `_scheduled.clear()` no longer tu...
+- **Origin:** 2026-12-10 - ura-validator D7 run on HVAC-HEALTH-ANOMALY-1212 branches; pre-existing, not caused by the branch.
+- **Next:** Ship with the next attended deploy (test-only; merge fix/overnight-1216-d7-perimeter-pair or candidate/overnight-1216). Done when the D7 gate run at that deploy shows no test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_...
+- **Forensic keys (3):**
+  - `tier`: 1
+  - `gate_2026_12_16`: Validity: STILL-REAL - _PAIR_DRILLS still carries the perimeter entry (test_d7_donor_hygiene.py:439) and no _DRILLS residue drill exists for this donor. Why it cannot bite: the victim test_exterior_cycle2.py clears _pa_mod._scheduled its...
+  - `built_2026_12_16_overnight`: Built on fix/overnight-1216-d7-perimeter-pair (54127c5bc + ce61da1de): retired the perimeter_alert_nm_routing _PAIR_DRILLS entry with a note (victim self-clears _pa_mod._scheduled at test_exterior_cycle2.py:375). D7 pair drills + victim ...
 
 ## ⏸️ Waiting on operator (45)
 _needs a human call — groomed first_
