@@ -204,14 +204,23 @@ EN_FLOW = r"""
 const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};
 const pv=parseFloat(V(E.pv));const bd=parseFloat(V(E.bd));const soc=N(V(E.soc));const L=(parseFloat(V(E.l1))||0)+(parseFloat(V(E.l2))||0);
 const net=parseFloat(V(E.net));const evs=V(E.evs);
-const box=(x,t,v,c)=>`<g><rect x="${x}" y="40" width="150" height="70" rx="16" fill="#16181a" stroke="${c}" stroke-opacity=".5"/><text x="${x+75}" y="68" fill="#eceff1" font-size="14" font-weight="600" text-anchor="middle" font-family="Open Sans">${t}</text><text x="${x+75}" y="90" fill="${c}" font-size="13" text-anchor="middle" font-family="Open Sans">${v}</text></g>`;
+const box=(x,t,v,c)=>`<g><rect x="${x}" y="50" width="150" height="70" rx="16" fill="#16181a" stroke="${c}" stroke-opacity=".5"/><text x="${x+75}" y="78" fill="#eceff1" font-size="14" font-weight="600" text-anchor="middle" font-family="Open Sans">${t}</text><text x="${x+75}" y="100" fill="${c}" font-size="13" text-anchor="middle" font-family="Open Sans">${v}</text></g>`;
 const prow=(a,v,c)=>`<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="sm" style="font-weight:600;color:${c}">${a}</span><span class="sm">${v}</span></div>`;
 const plist=`<div class="po" style="margin-top:8px">${prow('House',(L/1000).toFixed(1)+' kW','#eceff1')}${prow('Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${prow('Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'discharging ':'charging ')+Math.abs(bd).toFixed(1)+' kW'}`,'#7cc68d')}${prow('Grid',isNaN(net)?'—':(net>=0?net.toFixed(1)+' kW import':(-net).toFixed(1)+' kW export'),'#5fc4cf')}${prow('EV',(L1()==='drawing'?'L1 '+L1KW()+' kW':(evs==='charging'&&L1()==='ready'?'Idle':cap(evs||'—'))),'#8a9299')}</div>`;
+// Arrows follow live power (operator 2026-12-16): drawn solid only while that flow is happening, faded otherwise.
+// Signs: bd > 0 battery discharging, < 0 charging; net > 0 importing, < 0 exporting. The solar -> house curve is the
+// draft-2 design (docs/dashboard-prototypes/ura-v9/gen_b2.py:229) the first build dropped.
+const TH=0.05;const sOn=!isNaN(pv)&&pv>TH;const bChg=!isNaN(bd)&&bd<-TH;const bDis=!isNaN(bd)&&bd>TH;
+const gIn=!isNaN(net)&&net>TH;const gOut=!isNaN(net)&&net<-TH;const evOn=L1()==='drawing'||evs==='charging';
+const mk=(id,c)=>`<marker id="${id}" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="${c}"/></marker>`;
+const ln=(d,on,c,w=3,dash='')=>on?`<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none"${dash?` stroke-dasharray="${dash}"`:''} marker-end="url(#${c==='#e9b85c'?'as':c==='#7cc68d'?'ab':c==='#5fc4cf'?'ag':'ax'})"/>`:`<path d="${d}" stroke="#3a3f44" stroke-width="2" fill="none" stroke-dasharray="2 6" opacity=".7"/>`;
 return CSS+`${hd('bolt','Power right now','Envoy + SPAN | live')}${plist}<svg class="wo" width="100%" height="128" viewBox="0 0 1150 128" preserveAspectRatio="xMidYMid meet" style="margin-top:4px">
-<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5fc4cf"/></marker></defs>
+<defs>${mk('as','#e9b85c')}${mk('ab','#7cc68d')}${mk('ag','#5fc4cf')}${mk('ax','#8a9299')}</defs>
+${ln('M655 85 H995',evOn,'#8a9299',2)}${ln('M75 50 Q 300 0 570 48',sOn,'#e9b85c')}${sOn?'<text x="320" y="16" fill="#8a9299" font-size="11" font-family="Open Sans">solar → house direct</text>':''}
 ${box(0,'Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${box(250,'Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'−':'+')+Math.abs(bd).toFixed(1)} kW`,'#7cc68d')}${box(500,'House',(L/1000).toFixed(1)+' kW','#eceff1')}
 ${box(750,'Grid',isNaN(net)?'—':(net>=0?'+'+net.toFixed(1)+' kW import':net.toFixed(1)+' kW export'),'#5fc4cf')}${box(1000,'EV',(L1()==='drawing'?'L1 '+L1KW()+' kW':(evs==='charging'&&L1()==='ready'?'Idle':cap(evs||'—'))),'#8a9299')}
-<path d="M150 75 H245" stroke="#e9b85c" stroke-width="3" marker-end="url(#ah)"/><path d="M400 75 H495" stroke="#7cc68d" stroke-width="3" marker-end="url(#ah)"/><path d="M745 75 H655" stroke="#5fc4cf" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#ah)"/><path d="M995 75 H655" stroke="#3a3f44" stroke-width="2" stroke-dasharray="2 6"/></svg>`;
+${ln('M150 85 H245',sOn&&bChg,'#e9b85c')}${ln('M400 85 H495',bDis,'#7cc68d')}
+${gOut?ln('M655 85 H745',true,'#5fc4cf',2,'4 4'):ln('M745 85 H655',gIn,'#5fc4cf',2,'4 4')}</svg>`;
 """
 
 EN_STRAT = r"""

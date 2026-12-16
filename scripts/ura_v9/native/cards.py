@@ -388,9 +388,13 @@ def _node(ic, color, label, value, sub, visible=None):
 
 
 NET = "num(state(config.net))"
+# Where solar is going now (operator 2026-12-16, same live logic as the v9 flow arrows): house always while producing,
+# plus battery while it charges and grid while exporting.
+SOLAR_TO = ("=(num(state(config.pv)) ?? 0) > 0.05 ? 'To house' + ((num(state(config.battery)) ?? 0) < -0.05 ? ' + battery' : '')"
+            " + ((" + NET + " ?? 0) < -0.05 ? ' + grid' : '') : 'Not producing'")
 ENERGY_FLOW = backdrop("rgba(0,0,0,0)", col(
     row(cap_label("POWER NOW"), spacer(), T(f"=state(config.grid) == 'off' ? 'Off grid' : 'On grid'", F_XS, f"=state(config.grid) == 'off' ? '{ORANGE}' : '{MUTED}'", "semibold")),
-    row(_node("mdi:solar-power-variant", AMBER, "Solar", f"={_kw('state(config.pv)')}", "='Producing'"),
+    row(_node("mdi:solar-power-variant", AMBER, "Solar", f"={_kw('state(config.pv)')}", SOLAR_TO),
         _node("mdi:home-lightning-bolt", TEXT, "House", f"=fixed({HOUSE_KW}, 1) + ' kW'", "='Using now'"), gap=8),
     row(_node("mdi:home-battery", GREEN, "Battery", "=(num(state(config.soc)) != null ? round(num(state(config.soc))) + '%' : '—')",
               f"=(num(state(config.battery)) ?? 0) > 0.05 ? 'Giving ' + {_kw('state(config.battery)')} : ((num(state(config.battery)) ?? 0) < -0.05 ? 'Charging ' + {_kw('state(config.battery)')} : 'Idle')"),
