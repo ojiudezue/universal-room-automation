@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-16T15:48:20-06:00_ - _Data commit: `5893e8d36c84`_ - _last_reconciled: 2026-12-14_
+_Generated: 2026-12-16T15:56:02-06:00_ - _Data commit: `ed8cb65f8bb8`_ - _last_reconciled: 2026-12-14_
 
 
 ## Columns
@@ -4269,7 +4269,8 @@ _created 2026-12-16_
 ### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **done**
 _created 2026-12-16_
-- **Forensic keys (4):**
+- **Forensic keys (5):**
+  - `done_2026_12_16c`: Operator: 'Make the updates to the URA v9 dashboard to the KS native version as well'. Native energy view has no controls tile (header fix N/A). New plugin card energy-today (ura-cards 0.4.2) under Power now: grid in/out/net, solar, batt...
   - `tier`: 1
   - `done_2026_12_16`: pages.py: controls tile now flows header-then-controls (button-card centred #container with height:auto, controls were absolute at 74px). Top Energy tile gains a 'Sent to grid' column: today (ura energy_export_today), this cycle (energy_...
   - `done_2026_12_16b`: Operator asked for an import/export lockup like the SPAN flow: 'Sent to grid' column replaced by a compact Energy today strip under the cost table: grid in, grid out, net, solar, battery out (recorder change of Envoy lifetime discharged ...

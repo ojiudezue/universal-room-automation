@@ -281,6 +281,8 @@ def v_energy(M, ver):
     EN = M["energy"]
     flow = {"type": P + "energy-flow", "pv": EN["pv"], "l1": EN["l1"], "l2": EN["l2"], "soc": EN["soc"], "battery": EN["bd"], "net": EN["net"],
             "grid": EN["grid"], "tap_action": url("/ura-v9/energy"), **g(12, 5)}  # 4 rows clipped at text scale 1.15
+    today = {"type": P + "energy-today", "imp": EN["imp"], "exp": EN["exp"], "cyc": EN["cyc"], "solt": EN["solt"], "bcg": EN["bcg"],
+             "bcs": EN["bcs"], "tap_action": url("/ura-v9/energy"), **g(12, 3)}
     strat = kpi("Battery plan", "mdi:battery-sync", EN["bs"], more(EN["bs"]), labels=STRATEGY_WORDS, sub_entity=EN["bs"], sub_attribute="soc",
                 sub_prefix="Battery ", sub_unit="%")
     rate = kpi("Rate now", "mdi:cash-clock", EN["tou"], more(EN["tou"]), attribute="import_rate", unit="¢", digits=1, scale=100,
@@ -292,7 +294,7 @@ def v_energy(M, ver):
           "tap_action": more(EN["evs"]), **g(12, 2)}
     sit = kpi("Situation", "mdi:weather-lightning", EN["sit"], more(EN["inc"]), labels=SITUATION_WORDS, sub_entity=EN["inc"], sub_prefix="Storm watch: ", sub_labels={"none": "clear", "unknown": "clear", "unavailable": "clear"}, cols=12)
     return {"path": "energy", "title": "Energy", "icon": "mdi:lightning-bolt", "max_columns": MAX_COLUMNS_WALL, "margins": MARGINS,
-            "sections": [section([flow], 0), section([strat, rate, cost, saved], 1), section([ev, sit], 2)]}
+            "sections": [section([flow, today], 0), section([strat, rate, cost, saved], 1), section([ev, sit], 2)]}
 
 
 def v_security(M, ver):

@@ -562,9 +562,6 @@
          "entity": "switch.switch_sonoffm4rm_matter_mastercloset"
         },
         {
-         "entity": "light.rgbw_lux_motion_3rdr_wifi_mastercloset"
-        },
-        {
          "entity": "switch.smartplug_ua_matter_masterclosetoji"
         }
        ],
@@ -645,6 +642,9 @@
        "lights": [
         {
          "entity": "switch.switch_shelly1pmgen3_wifi_ojivanity"
+        },
+        {
+         "entity": "switch.smartplug_3rdr_zigbee_ojivanity"
         }
        ],
        "grid_options": {
@@ -1886,9 +1886,6 @@
            "entity": "switch.switch_sonoffm4rm_matter_mastercloset"
           },
           {
-           "entity": "light.rgbw_lux_motion_3rdr_wifi_mastercloset"
-          },
-          {
            "entity": "switch.smartplug_ua_matter_masterclosetoji"
           }
          ],
@@ -1939,7 +1936,7 @@
         },
         {
          "type": "pill",
-         "entity": "light.rgbw_lux_motion_3rdr_wifi_mastercloset",
+         "entity": "switch.smartplug_ua_matter_masterclosetoji",
          "name": "Light 2",
          "button_type": "switch",
          "pill_show": [
@@ -1949,21 +1946,6 @@
          ],
          "grid_options": {
           "columns": 6,
-          "rows": 1
-         }
-        },
-        {
-         "type": "pill",
-         "entity": "switch.smartplug_ua_matter_masterclosetoji",
-         "name": "Light 3",
-         "button_type": "switch",
-         "pill_show": [
-          "name",
-          "icon",
-          "state"
-         ],
-         "grid_options": {
-          "columns": 12,
           "rows": 1
          }
         },
@@ -2337,6 +2319,9 @@
          "lights": [
           {
            "entity": "switch.switch_shelly1pmgen3_wifi_ojivanity"
+          },
+          {
+           "entity": "switch.smartplug_3rdr_zigbee_ojivanity"
           }
          ],
          "detail": true,
@@ -2372,7 +2357,7 @@
         {
          "type": "pill",
          "entity": "switch.switch_shelly1pmgen3_wifi_ojivanity",
-         "name": "Light",
+         "name": "Light 1",
          "button_type": "switch",
          "pill_show": [
           "name",
@@ -2380,7 +2365,22 @@
           "state"
          ],
          "grid_options": {
-          "columns": 12,
+          "columns": 6,
+          "rows": 1
+         }
+        },
+        {
+         "type": "pill",
+         "entity": "switch.smartplug_3rdr_zigbee_ojivanity",
+         "name": "Light 2",
+         "button_type": "switch",
+         "pill_show": [
+          "name",
+          "icon",
+          "state"
+         ],
+         "grid_options": {
+          "columns": 6,
           "rows": 1
          }
         },
@@ -2702,11 +2702,6 @@
        "timeout": 300,
        "auto": "switch.dining_room_automation",
        "offline": "sensor.dining_room_unavailable_entities",
-       "lights": [
-        {
-         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_jayabath_2"
-        }
-       ],
        "grid_options": {
         "columns": 6,
         "rows": 2
@@ -2896,6 +2891,12 @@
         },
         {
          "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+        },
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight"
+        },
+        {
+         "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
         }
        ],
        "grid_options": {
@@ -3523,11 +3524,6 @@
          "timeout": 300,
          "auto": "switch.dining_room_automation",
          "offline": "sensor.dining_room_unavailable_entities",
-         "lights": [
-          {
-           "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_jayabath_2"
-          }
-         ],
          "detail": true,
          "motion": "binary_sensor.dining_room_motion",
          "presence": "binary_sensor.dining_room_presence",
@@ -3555,21 +3551,6 @@
          "spacing": 6,
          "grid_options": {
           "columns": 12,
-          "rows": 1
-         }
-        },
-        {
-         "type": "pill",
-         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_jayabath_2",
-         "name": "Light",
-         "button_type": "switch",
-         "pill_show": [
-          "name",
-          "icon",
-          "state"
-         ],
-         "grid_options": {
-          "columns": 6,
           "rows": 1
          }
         },
@@ -3614,7 +3595,7 @@
           "state"
          ],
          "grid_options": {
-          "columns": 6,
+          "columns": 12,
           "rows": 1
          }
         },
@@ -4683,6 +4664,12 @@
           },
           {
            "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+          },
+          {
+           "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight"
+          },
+          {
+           "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
           }
          ],
          "detail": true,
@@ -4734,6 +4721,36 @@
          "type": "pill",
          "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce",
          "name": "Wall sconce",
+         "button_type": "switch",
+         "pill_show": [
+          "name",
+          "icon",
+          "state"
+         ],
+         "grid_options": {
+          "columns": 6,
+          "rows": 1
+         }
+        },
+        {
+         "type": "pill",
+         "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight",
+         "name": "Shower",
+         "button_type": "switch",
+         "pill_show": [
+          "name",
+          "icon",
+          "state"
+         ],
+         "grid_options": {
+          "columns": 6,
+          "rows": 1
+         }
+        },
+        {
+         "type": "pill",
+         "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath",
+         "name": "Light 4",
          "button_type": "switch",
          "pill_show": [
           "name",
@@ -10554,9 +10571,6 @@
            "entity": "switch.switch_sonoffm4rm_matter_mastercloset"
           },
           {
-           "entity": "light.rgbw_lux_motion_3rdr_wifi_mastercloset"
-          },
-          {
            "entity": "switch.smartplug_ua_matter_masterclosetoji"
           }
          ],
@@ -10637,6 +10651,9 @@
          "lights": [
           {
            "entity": "switch.switch_shelly1pmgen3_wifi_ojivanity"
+          },
+          {
+           "entity": "switch.smartplug_3rdr_zigbee_ojivanity"
           }
          ],
          "grid_options": {
@@ -10891,11 +10908,6 @@
          "timeout": 300,
          "auto": "switch.dining_room_automation",
          "offline": "sensor.dining_room_unavailable_entities",
-         "lights": [
-          {
-           "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_jayabath_2"
-          }
-         ],
          "grid_options": {
           "columns": 6,
           "rows": 2
@@ -10985,6 +10997,12 @@
           },
           {
            "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+          },
+          {
+           "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight"
+          },
+          {
+           "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
           }
          ],
          "grid_options": {
@@ -12213,6 +12231,23 @@
        "grid_options": {
         "columns": 12,
         "rows": 5
+       }
+      },
+      {
+       "type": "plugin:ura-cards/energy-today",
+       "imp": "sensor.ura_energy_coordinator_energy_import_today",
+       "exp": "sensor.ura_energy_coordinator_energy_export_today",
+       "cyc": "sensor.ura_energy_coordinator_energy_cost_this_cycle",
+       "solt": "sensor.solar_production_today",
+       "bcg": "sensor.ura_energy_coordinator_battery_charged_from_grid_today",
+       "bcs": "sensor.ura_energy_coordinator_battery_charged_from_sun_today",
+       "tap_action": {
+        "action": "url",
+        "url_path": "http://192.168.12.13:8123/ura-v9/energy"
+       },
+       "grid_options": {
+        "columns": 12,
+        "rows": 3
        }
       }
      ],

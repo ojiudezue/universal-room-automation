@@ -8484,7 +8484,10 @@
              "off": "sensor.down_guest_bathroom_unavailable_entities",
              "lights": [
               "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_overheadlights",
-              "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+              "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce",
+              "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight",
+              "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath",
+              "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
              ],
              "fans": [
               "fan.switch_shelly2pmg3_wifi_dnguestbathrooom2_humidityfan"
@@ -8854,7 +8857,6 @@
              "lights": [
               "switch.switch_sonoffm4rm_matter_mastercloset",
               "switch.smartplug_ua_matter_masterclosetoji",
-              "light.rgbw_lux_motion_3rdr_wifi_mastercloset",
               "switch.smartplug_ua_matter_masterclosetoji"
              ],
              "fans": [],
@@ -12908,7 +12910,10 @@
            "nxt": "sensor.down_guest_bathroom_next_occupancy_time",
            "lights": [
             "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_overheadlights",
-            "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+            "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce",
+            "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight",
+            "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath",
+            "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
            ],
            "fans": [
             "fan.switch_shelly2pmg3_wifi_dnguestbathrooom2_humidityfan"
@@ -13854,7 +13859,6 @@
            "lights": [
             "switch.switch_sonoffm4rm_matter_mastercloset",
             "switch.smartplug_ua_matter_masterclosetoji",
-            "light.rgbw_lux_motion_3rdr_wifi_mastercloset",
             "switch.smartplug_ua_matter_masterclosetoji"
            ],
            "fans": [],
@@ -17159,7 +17163,10 @@
            "off": "sensor.down_guest_bathroom_unavailable_entities",
            "lights": [
             "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_overheadlights",
-            "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+            "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce",
+            "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight",
+            "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath",
+            "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
            ],
            "fans": [
             "fan.switch_shelly2pmg3_wifi_dnguestbathrooom2_humidityfan"
@@ -18037,7 +18044,10 @@
            "off": "sensor.down_guest_bathroom_unavailable_entities",
            "lights": [
             "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_overheadlights",
-            "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+            "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce",
+            "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight",
+            "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath",
+            "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
            ],
            "fans": [
             "fan.switch_shelly2pmg3_wifi_dnguestbathrooom2_humidityfan"
@@ -19799,7 +19809,6 @@
            "lights": [
             "switch.switch_sonoffm4rm_matter_mastercloset",
             "switch.smartplug_ua_matter_masterclosetoji",
-            "light.rgbw_lux_motion_3rdr_wifi_mastercloset",
             "switch.smartplug_ua_matter_masterclosetoji"
            ],
            "fans": [],
@@ -20569,7 +20578,6 @@
            "lights": [
             "switch.switch_sonoffm4rm_matter_mastercloset",
             "switch.smartplug_ua_matter_masterclosetoji",
-            "light.rgbw_lux_motion_3rdr_wifi_mastercloset",
             "switch.smartplug_ua_matter_masterclosetoji"
            ],
            "fans": [],
@@ -26725,7 +26733,10 @@
             "nxt": "sensor.down_guest_bathroom_next_occupancy_time",
             "lights": [
              "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_overheadlights",
-             "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+             "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce",
+             "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight",
+             "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath",
+             "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
             ],
             "fans": [
              "fan.switch_shelly2pmg3_wifi_dnguestbathrooom2_humidityfan"
@@ -28165,7 +28176,6 @@
             "lights": [
              "switch.switch_sonoffm4rm_matter_mastercloset",
              "switch.smartplug_ua_matter_masterclosetoji",
-             "light.rgbw_lux_motion_3rdr_wifi_mastercloset",
              "switch.smartplug_ua_matter_masterclosetoji"
             ],
             "fans": [],
@@ -60497,6 +60507,62 @@
             },
             "custom_fields": {
              "b": "[[[ const s=states['switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce']?states['switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce'].state:'unavailable';const on=['on','open','opening','playing'].includes(s);return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%\"><span style=\"font-weight:600;white-space:normal;text-align:left;line-height:1.25;min-width:0\">Light 2 <span style=\"color:#8a9299;font-weight:400\">${s==='on'?'on':'off'}</span></span><span style=\"flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative\"><span style=\"position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%;background:${on?'#5fc4cf':'#8a9299'}\"></span></span></div>` ]]]"
+            }
+           },
+           {
+            "type": "custom:button-card",
+            "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight",
+            "show_name": false,
+            "show_icon": false,
+            "show_state": false,
+            "tap_action": {
+             "action": "toggle"
+            },
+            "hold_action": {
+             "action": "more-info"
+            },
+            "styles": {
+             "card": [
+              {
+               "background": "#16181a"
+              },
+              {
+               "border-radius": "12px"
+              },
+              {
+               "padding": "8px 12px"
+              },
+              {
+               "box-shadow": "none"
+              },
+              {
+               "border": "none"
+              },
+              {
+               "color": "#eceff1"
+              },
+              {
+               "font-family": "'Open Sans',sans-serif"
+              },
+              {
+               "font-size": "clamp(15.7px, 1.225vw, 21px)"
+              }
+             ],
+             "grid": [
+              {
+               "grid-template-areas": "\"b\""
+              }
+             ],
+             "custom_fields": {
+              "b": [
+               {
+                "width": "100%"
+               }
+              ]
+             }
+            },
+            "custom_fields": {
+             "b": "[[[ const s=states['switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight']?states['switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight'].state:'unavailable';const on=['on','open','opening','playing'].includes(s);return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%\"><span style=\"font-weight:600;white-space:normal;text-align:left;line-height:1.25;min-width:0\">Light 3 <span style=\"color:#8a9299;font-weight:400\">${s==='on'?'on':'off'}</span></span><span style=\"flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative\"><span style=\"position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%;background:${on?'#5fc4cf':'#8a9299'}\"></span></span></div>` ]]]"
             }
            },
            {
@@ -100923,7 +100989,7 @@
            },
            {
             "type": "custom:button-card",
-            "entity": "light.rgbw_lux_motion_3rdr_wifi_mastercloset",
+            "entity": "switch.smartplug_ua_matter_masterclosetoji",
             "show_name": false,
             "show_icon": false,
             "show_state": false,
@@ -100974,7 +101040,7 @@
              }
             },
             "custom_fields": {
-             "b": "[[[ const s=states['light.rgbw_lux_motion_3rdr_wifi_mastercloset']?states['light.rgbw_lux_motion_3rdr_wifi_mastercloset'].state:'unavailable';const on=['on','open','opening','playing'].includes(s);return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%\"><span style=\"font-weight:600;white-space:normal;text-align:left;line-height:1.25;min-width:0\">Light 3 <span style=\"color:#8a9299;font-weight:400\">${s==='on'?'on':'off'}</span></span><span style=\"flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative\"><span style=\"position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%;background:${on?'#5fc4cf':'#8a9299'}\"></span></span></div>` ]]]"
+             "b": "[[[ const s=states['switch.smartplug_ua_matter_masterclosetoji']?states['switch.smartplug_ua_matter_masterclosetoji'].state:'unavailable';const on=['on','open','opening','playing'].includes(s);return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%\"><span style=\"font-weight:600;white-space:normal;text-align:left;line-height:1.25;min-width:0\">Light 3 <span style=\"color:#8a9299;font-weight:400\">${s==='on'?'on':'off'}</span></span><span style=\"flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative\"><span style=\"position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%;background:${on?'#5fc4cf':'#8a9299'}\"></span></span></div>` ]]]"
             }
            },
            {
