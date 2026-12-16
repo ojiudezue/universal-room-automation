@@ -178,12 +178,26 @@ const fk=parseFloat(V(E.fc));const sol=b.solar_day_class;
 if(!isNaN(fk))syn+=` Solar today: ${Math.round(fk)} kWh${sol?' ('+sol+')':''}.`;
 return CSS+`<div class="row" style="flex-wrap:wrap;row-gap:6px"><div class="cap">Energy</div><div class="pw" style="display:flex;gap:6px;flex-wrap:wrap">${chipT(grid?'Grid connected':'Off grid',!grid)}${chipT('Situation '+(sit||'—'),sit&&sit!=='normal')}${chipT(inc&&inc!=='none'?'Storm: '+inc:'No storm hold',inc&&inc!=='none')}</div></div>
 <div class="ph" style="font-size:20px;font-weight:300;line-height:1.35;margin-top:10px">${syn}</div>
-<div class="mg" style="display:grid;grid-template-columns:1fr 0.9fr 1.1fr 1.2fr 1.1fr;gap:24px;margin-top:12px">
+<div class="mg" style="display:grid;grid-template-columns:1fr 0.9fr 1.1fr 1.2fr;gap:24px;margin-top:12px">
 ${col('House now',`<div class="big">${kw(H/1000)}<span class="u">kW</span></div><div class="sm" style="margin-top:6px">${src.length?'from '+src.join(' · ')+' kW':''}</div>`)}
 ${col('Rate now',`<div class="big">${isNaN(rate)?'—':(rate*100).toFixed(1)}<span class="u">¢</span></div><div class="sm" style="margin-top:6px">${cap(V(E.tou))}</div><div class="sm dim">${nxt?cap(nxt)+(hrs?' in '+hrs+' h':''):''}</div>`)}
 ${col('Spent',li('Today',$(E.cost))+li('This cycle',$(E.cyc_cost))+li('Bill forecast',$(E.bill)))}
-${col('Saved vs grid prices',li('Today',$(E.saved),'green')+li('This cycle',$(E.cyc_saved),'green')+li('All time',$(E.life),'green'))}
-${(()=>{const kwh=x=>{const n=parseFloat(x);return isNaN(n)?'—':n.toFixed(1)+' kWh'};const cr=parseFloat(A(E.exp,'credit'));return col('Sent to grid',li('Today',kwh(V(E.exp)))+li('This cycle',kwh(A(E.cyc_cost,'export_kwh_cycle')))+(isNaN(cr)?'':li('Credit today','$'+cr.toFixed(2),'green')))})()}</div>`;
+${col('Saved vs grid prices',li('Today',$(E.saved),'green')+li('This cycle',$(E.cyc_saved),'green')+li('All time',$(E.life),'green'))}</div>
+${(()=>{
+// Energy today, one compact strip (operator 2026-12-16). Battery discharged has only a lifetime counter, so today's
+// value is its recorder 'change' since local midnight, cached for 10 minutes like the EV-history fetch.
+const Q=window.__v9etd=window.__v9etd||{els:new Set(),v:null,at:0,busy:false};try{if(this&&this.setConfig)Q.els.add(this)}catch(e){}
+if(E.bdis&&hass&&hass.connection&&!Q.busy&&Date.now()-Q.at>600000){Q.busy=true;const m=new Date();m.setHours(0,0,0,0);
+ hass.connection.sendMessagePromise({type:'recorder/statistics_during_period',start_time:m.toISOString(),period:'day',statistic_ids:[E.bdis],types:['change'],units:{energy:'kWh'}})
+ .then(r=>{const x=((r||{})[E.bdis]||[]).reduce((s,q)=>s+(parseFloat(q.change)||0),0);Q.v=x;Q.at=Date.now();Q.busy=false;Q.els.forEach(el=>{if(el.isConnected){try{el.setConfig(el._config)}catch(e){}}else Q.els.delete(el)})})
+ .catch(()=>{Q.busy=false;Q.at=Date.now()-540000});}
+const n=x=>{const v=parseFloat(x);return isNaN(v)?NaN:v};const f=v=>isNaN(v)?'—':v.toFixed(1);
+const gin=n(A(E.exp_imp,'import_kwh')),gout=n(V(E.exp)),sol=n(V(E.solt)),bin=n(V(E.bcg))+n(V(E.bcs)),bout=Q.v==null?NaN:Q.v;
+const used=gin-gout+sol+bout-bin;const net=gin-gout;
+const it=(l,v,c='')=>`<div style="min-width:0"><div class="xs dim" style="white-space:nowrap">${l}</div><div class="${c}" style="font-size:19px;font-weight:600;white-space:nowrap">${f(v)}<span class="xs dim" style="font-weight:400"> kWh</span></div></div>`;
+const ci=n(A(E.cyc_cost,'import_kwh_cycle')),co=n(A(E.cyc_cost,'export_kwh_cycle'));
+return `<div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)"><div class="row" style="margin-bottom:6px"><span class="xs dim" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600">Energy today</span><span class="xs dim">This cycle: ${f(ci)} in · ${f(co)} out kWh</span></div>
+<div class="mg" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px">${it('Grid in',gin)}${it('Grid out',gout,'green')}${it(isNaN(net)||net>=0?'Net import':'Net export',Math.abs(net))}${it('Solar',sol,'gold')}${it('Battery out',bout)}${it('Battery in',bin)}${it('House used',used)}</div></div>`})()}`;
 """
 
 EN_FLOW = r"""
@@ -419,7 +433,7 @@ def energy(R):
     # L1 chargers (Garage A wall plugs, unmetered): the sockets URA is configured to drive (CM option energy_l1_charger_entities)
     l1s = [R.ext(x, required=False) for x in next((o.get("energy_l1_charger_entities") for o in R.entry_opts.values() if o.get("energy_l1_charger_entities")), [])]
     l1s = [x for x in l1s if x]
-    post = tile("auto", EN_POSTURE, E=dict(tou=tou, bs=bs, cost=U("sensor.ura_energy_coordinator_energy_cost_today"), exp=U("sensor.ura_energy_coordinator_energy_export_today"), saved=U("sensor.ura_energy_coordinator_energy_savings_total_today"),
+    post = tile("auto", EN_POSTURE, E=dict(tou=tou, bs=bs, cost=U("sensor.ura_energy_coordinator_energy_cost_today"), exp=U("sensor.ura_energy_coordinator_energy_export_today"), exp_imp=U("sensor.ura_energy_coordinator_energy_import_today"), solt=R.ext("sensor.solar_production_today", required=False), bcg=U("sensor.ura_energy_coordinator_battery_charged_from_grid_today"), bcs=U("sensor.ura_energy_coordinator_battery_charged_from_sun_today"), bdis=R.ext("sensor.envoy_482543015950_lifetime_battery_energy_discharged", required=False), saved=U("sensor.ura_energy_coordinator_energy_savings_total_today"),
                                            sit=U("sensor.ura_energy_coordinator_energy_situation"), grid=R.ext("binary_sensor.enpower_482348004678_grid_status"),
                                            inc=U("sensor.ura_energy_coordinator_inclement_state"), cyc_saved=U("sensor.ura_energy_coordinator_energy_savings_total_this_cycle"),
                                            cyc_cost=U("sensor.ura_energy_coordinator_energy_cost_this_cycle"), bill=U("sensor.ura_energy_coordinator_predicted_bill"),
