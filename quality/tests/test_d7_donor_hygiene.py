@@ -441,7 +441,9 @@ _DRILLS = {
 # now clears the shared ``_pa_mod._scheduled`` itself before its anchor
 # (xdist parity, victim-side), so neutering the donor's teardown clear can no
 # longer turn the pair red (baseline_rc=0, mutated_rc=0 at every gate since
-# v5.108.56). The donor clear stays as defense in depth, and the
+# v5.108.56). The donor clear stays as defense in depth (no residue drill;
+# not currently load-bearing: neutering it left the donor + the three other
+# files importing its module state green, review 12-16), and the
 # DONOR_VICTIMS pair run (test_victim_green_after_donor) still anchors order
 # safety.
 _PAIR_DRILLS = {
