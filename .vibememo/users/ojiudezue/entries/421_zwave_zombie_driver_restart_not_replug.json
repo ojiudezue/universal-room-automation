@@ -1,0 +1,20 @@
+{
+  "format_version": "2.1",
+  "entry_id": "421",
+  "author": "ojiudezue",
+  "session_id": "claude_20261215_zwave_hung_controller",
+  "timestamp": "2026-12-15T15:00:00Z",
+  "type": "counseling",
+  "weight": "notable",
+  "title": "Z-Wave down 18 h on a zombie driver; fixed by an app restart; the real gap is that nothing paged",
+  "summary": "The controller went unresponsive at 14:30 on 12-14. zwave-js recovered the serial port, logged 'ready', and then failed every call with ZW0103 for 18 h. Restarting the Z-Wave JS UI app fixed it, with no USB replug needed.",
+  "why": "The overnight card asked the operator to restart the app in the morning. Homelab handed it over as urgent (locks unavailable), so I took it: Z-Wave was already fully down, which makes an app restart all upside, and the log showed a software state (a driver stuck after recovery), not a missing USB device. It worked first try. The two Kwikset locks stayed dead, but that predates the outage (12-08 and 11-18), so the outage did not explain them, and the restart was never going to fix them.",
+  "alternatives_considered": [
+    "Wait for the operator per the card: rejected, the locks were unavailable during the day and the fix was low risk.",
+    "Replug the USB stick or reboot the host first: unnecessary, the log pointed at driver state, not hardware."
+  ],
+  "implications": "zwave-js's automatic 'reopen serial port' recovery can report success while the driver stays unusable, so 'controller is ready' in the log is not proof. A hung Z-Wave controller should be noticed in minutes, not after 18 h. Trip-wire candidate: zwave_js entry not loaded for more than 15 min pages via NM or the Homelab health monitor (ownership left to Homelab).",
+  "confidence": "high",
+  "revisit_trigger": "ZW0103 recurs, or an app restart stops clearing it (then suspect the stick or its USB path).",
+  "refs": {"cards": ["ZWAVE-CONTROLLER-HUNG-1214-1"], "related_entries": ["410"]}
+}
