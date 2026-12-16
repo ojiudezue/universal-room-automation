@@ -178,11 +178,12 @@ const fk=parseFloat(V(E.fc));const sol=b.solar_day_class;
 if(!isNaN(fk))syn+=` Solar today: ${Math.round(fk)} kWh${sol?' ('+sol+')':''}.`;
 return CSS+`<div class="row" style="flex-wrap:wrap;row-gap:6px"><div class="cap">Energy</div><div class="pw" style="display:flex;gap:6px;flex-wrap:wrap">${chipT(grid?'Grid connected':'Off grid',!grid)}${chipT('Situation '+(sit||'—'),sit&&sit!=='normal')}${chipT(inc&&inc!=='none'?'Storm: '+inc:'No storm hold',inc&&inc!=='none')}</div></div>
 <div class="ph" style="font-size:20px;font-weight:300;line-height:1.35;margin-top:10px">${syn}</div>
-<div class="mg" style="display:grid;grid-template-columns:1fr 0.9fr 1.1fr 1.2fr;gap:24px;margin-top:12px">
+<div class="mg" style="display:grid;grid-template-columns:1fr 0.9fr 1.1fr 1.2fr 1.1fr;gap:24px;margin-top:12px">
 ${col('House now',`<div class="big">${kw(H/1000)}<span class="u">kW</span></div><div class="sm" style="margin-top:6px">${src.length?'from '+src.join(' · ')+' kW':''}</div>`)}
 ${col('Rate now',`<div class="big">${isNaN(rate)?'—':(rate*100).toFixed(1)}<span class="u">¢</span></div><div class="sm" style="margin-top:6px">${cap(V(E.tou))}</div><div class="sm dim">${nxt?cap(nxt)+(hrs?' in '+hrs+' h':''):''}</div>`)}
 ${col('Spent',li('Today',$(E.cost))+li('This cycle',$(E.cyc_cost))+li('Bill forecast',$(E.bill)))}
-${col('Saved vs grid prices',li('Today',$(E.saved),'green')+li('This cycle',$(E.cyc_saved),'green')+li('All time',$(E.life),'green'))}</div>`;
+${col('Saved vs grid prices',li('Today',$(E.saved),'green')+li('This cycle',$(E.cyc_saved),'green')+li('All time',$(E.life),'green'))}
+${(()=>{const kwh=x=>{const n=parseFloat(x);return isNaN(n)?'—':n.toFixed(1)+' kWh'};const cr=parseFloat(A(E.exp,'credit'));return col('Sent to grid',li('Today',kwh(V(E.exp)))+li('This cycle',kwh(A(E.cyc_cost,'export_kwh_cycle')))+(isNaN(cr)?'':li('Credit today','$'+cr.toFixed(2),'green')))})()}</div>`;
 """
 
 EN_FLOW = r"""
@@ -418,7 +419,7 @@ def energy(R):
     # L1 chargers (Garage A wall plugs, unmetered): the sockets URA is configured to drive (CM option energy_l1_charger_entities)
     l1s = [R.ext(x, required=False) for x in next((o.get("energy_l1_charger_entities") for o in R.entry_opts.values() if o.get("energy_l1_charger_entities")), [])]
     l1s = [x for x in l1s if x]
-    post = tile("auto", EN_POSTURE, E=dict(tou=tou, bs=bs, cost=U("sensor.ura_energy_coordinator_energy_cost_today"), saved=U("sensor.ura_energy_coordinator_energy_savings_total_today"),
+    post = tile("auto", EN_POSTURE, E=dict(tou=tou, bs=bs, cost=U("sensor.ura_energy_coordinator_energy_cost_today"), exp=U("sensor.ura_energy_coordinator_energy_export_today"), saved=U("sensor.ura_energy_coordinator_energy_savings_total_today"),
                                            sit=U("sensor.ura_energy_coordinator_energy_situation"), grid=R.ext("binary_sensor.enpower_482348004678_grid_status"),
                                            inc=U("sensor.ura_energy_coordinator_inclement_state"), cyc_saved=U("sensor.ura_energy_coordinator_energy_savings_total_this_cycle"),
                                            cyc_cost=U("sensor.ura_energy_coordinator_energy_cost_this_cycle"), bill=U("sensor.ura_energy_coordinator_predicted_bill"),
@@ -495,7 +496,13 @@ def energy(R):
                                          {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
                                 "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}]}}})
     controls = tile("auto", r"""return CSS+`${hd('auto','What URA may do','Energy controls · tap a number to change it')}`;""",
-                    extra={"g": (stack(rows, 8, 5), at("74px"))}, css=[{"height": "auto"}, {"min-height": vscale("300px")}, {"cursor": "default"}])
+                    extra={"g": (stack(rows, 8, 5), [{"margin-top": "14px"}])}, css=[{"height": "auto"}, {"cursor": "default"}])
+    # Header + controls flow top-down. With height:auto, button-card centres #container in the card and the
+    # absolute-positioned controls covered the header (operator 2026-12-16). Same flow the phone CSS already uses.
+    controls["extra_styles"] = ("ha-card { height: auto !important; min-height: 0 !important; justify-content: flex-start !important; } "
+                                "#container { display: flex !important; flex-direction: column !important; align-items: stretch !important; "
+                                "height: auto !important; margin: 0 !important; } #container > #b { height: auto !important; } "
+                                "#container > #g { position: static !important; width: auto !important; }")
     for c in (post, flow):
         c.pop("view_layout")
     cards = [post, flow, section("Graphs", "Today, 30-minute buckets from the recorder · shaded bands = mid-peak and peak rate windows"), grid2([g1, g2], "2fr 1fr"),
