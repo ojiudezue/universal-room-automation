@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-17T13:12:48-06:00_ - _Data commit: `9861c816a3bb`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-17T13:30:54-06:00_ - _Data commit: `476d688a1b02`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -341,7 +341,8 @@ thread: **presence** - status: **planned**
 _created 2026-10-25 · updated 2026-11-04 02:11_
 - **Why:** Raw BLE flapping and floor jumps (Jaya Bedroom <-> Garage A) feed room occupancy, night lights and sleep logic; URA smoothing cuts it ~3.5x but the source is noisy.
 - **Next:** Me: revive the parked K-tick grace re-arm (plan §7; K=4 rescued 10-29 06:34 but held 4 of 36 exits >= 30 min vs 2) - re-read PRESENCE_ARCHITECTURE_STATE_OF_PLAY.md + SENSOR_FLEET_CLASSES.md in full, re-run the D1.0 replay on the 11-02/11...
-- **Forensic keys (16):**
+- **Forensic keys (17):**
+  - `INSTANCE_2026_12_17_master_suite`: Night 12-16/17 (22:00-06:00, room_transitions): Oji 87 transitions (Master Bathroom<->Master Bedroom 55, AV Closet<->Master Bedroom 25), Ziri 96 (Jaya Bedroom<->Ziri Bathroom 43, Ziri Bathroom<->Ziri Bedroom 24, Game Room<->Jaya Bedroom ...
   - `organic_check_2026_11_04`: ONE-SHOT RESULT: FAIL (residual), and the parked §7 trigger has FIRED. Jaya Bedroom occupancy_events (UTC): 11-02 exit 12:30:10 -> next entry 12:56:08 (mmwave), 11-03 exit 12:31:34 -> entry 12:52:00 (mmwave); 26 and 20.5 min vacant at ~0...
   - `organic_evidence_2026_11_02`: v5.103.96 is live since the 11-01 14:04 restart (deployed 11-01 without restart, took effect at the v5.103.98 restart). README_v5.103.96 now has a partial Validated table: Floor PASS (fleet store ring [[11-01, 62], [11-02, 62]], so floor...
   - `measured_2026_11_01`: Re-measure 10-26..10-31 (6 nights): Jaya BLE in Jaya Bedroom 98.7% of occupied night minutes (10-25 pre-change 71%); 00-06 area changes 17-24/night vs 620-765 baseline. Residual mechanism FOUND (trace 11-01): on 10-28 and 10-29 at ~06:34...
