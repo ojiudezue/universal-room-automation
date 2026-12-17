@@ -368,9 +368,10 @@ EV_WHY = (f"(({_PRA} != null && {_PRA} == {_PRB}) ? 'Garage A + B ' + {_PRA} : "
           f"(len(attr(config.status, 'paused_by_battery_drain') ?? []) > 0 ? ' · L1 battery drain protection' : '')")
 EV = backdrop("rgba(0,0,0,0)", col(
     row(icon("mdi:car-electric", 18, TEAL), T("=config.name ?? 'Car'", F_SM, TEXT, "semibold", flex=1),
-        chip("=state(config.status) == 'charging' ? 'Charging' : 'Not charging'", f"=state(config.status) == 'charging' ? '{TEAL_BG}' : '{CHIP}'",
-             f"=state(config.status) == 'charging' ? '{TEAL}' : '#c4cbd0'", visible="=config.status != null"), gap=8),
-    T("='Why paused: ' + " + EV_WHY, F_XS, MUTED, visible="=config.status != null && state(config.status) == 'paused'"),
+        chip("=state(config.status) == 'charging' ? 'Charging' : (state(config.status) == 'paused' ? 'Paused' : 'Not charging')",
+             f"=state(config.status) == 'charging' ? '{TEAL_BG}' : (state(config.status) == 'paused' ? '{ORANGE_BG}' : '{CHIP}')",
+             f"=state(config.status) == 'charging' ? '{TEAL}' : (state(config.status) == 'paused' ? '{ORANGE}' : '#c4cbd0')", visible="=config.status != null"), gap=8),
+    T("='Why paused: ' + " + EV_WHY, F_XS, ORANGE, visible="=config.status != null && state(config.status) == 'paused'"),
     spacer(),
     row(T("=(num(state(config.range)) != null ? round(num(state(config.range))) : '—') + ' mi'", F_XL, TEXT, "light"),
         T("='Charge ' + (num(state(config.charge)) != null ? round(num(state(config.charge))) + '%' : '—') + ' · fuel ' + (num(state(config.fuel)) != null ? round(num(state(config.fuel))) + '%' : '—')",
