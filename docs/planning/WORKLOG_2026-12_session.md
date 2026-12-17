@@ -17,3 +17,4 @@
 - 2026-12-10 08:25 **v5.108.57** — v5.108.57 — HVAC health checks and a weather-normalised cooling metric (cards: HVAC-ANOMALY-BLIND-1,HVAC-EQUIPMENT-HEALTH-OBSERVABILITY-1)
 - 2026-12-13 21:27 **v5.108.58** — v5.108.58 — Bathroom fan stuck-sensor loop, camera recovery note, presence diagnostics refresh, NM agent echoes (cards: HUMIDITY-FAN-STUCK-DWELL-LOOP-1,CAMERA-STREAM-RECOVERY-LOW-MISSING-1,PRESENCE-DIAG-SENSOR-FROZEN-1,NM-INBOUND-IGNORE-AGENT-PREFIX-1)
 - 2026-12-14 17:27 **v5.108.59** — v5.108.59 — Music following skips Spotify Connect on the MA path, number-knob double unsubscribe, outage ledger cloud timeout (cards: MF-SPOTIFY-CONNECT-MA-PATH-1,DP-NUMBER-DOUBLE-UNSUB-1,EC-OUTAGE-LEDGER-CLOUD-SWEEP-TIMEOUT-1)
+- 2026-12-17 13:12 **v5.108.60** — v5.108.60 — Rooms that empty during sleep hours turn their main lights off; quick-return restore; exit check sees the room's lights (cards: SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1)
