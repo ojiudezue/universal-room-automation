@@ -523,12 +523,22 @@ async def test_fan_recheck_paused_mid_flight_restores():
 class _ExitSelf:
     _is_automation_enabled = COORD.UniversalRoomCoordinator._is_automation_enabled
     _delayed_exit_verify = COORD.UniversalRoomCoordinator._delayed_exit_verify
+    _exit_targets_on = COORD.UniversalRoomCoordinator._exit_targets_on
 
     def __init__(self):
         self.switches = {"automation": True, "manual_mode": False}
         self.data = {CONST.STATE_OCCUPIED: False}
+        # SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 D3: the verify counts the exit
+        # set and retries lights only (``retry_exit_lights``).
+        _on = types.SimpleNamespace(state="on", context=None, last_changed=None)
+        self.hass = types.SimpleNamespace(
+            states=types.SimpleNamespace(get=lambda _e: _on),
+        )
         self.automation = types.SimpleNamespace(
             handle_occupancy_change=AsyncMock(),
+            retry_exit_lights=AsyncMock(),
+            exit_verify_targets=lambda: ["light.a"],
+            note_exit_still_on=lambda: 1,
         )
         self._last_exit_verify_time = None
         self._last_exit_verify_result = None
@@ -553,11 +563,14 @@ def test_delayed_exit_verify_skips_retry_when_paused(monkeypatch, paused_during_
     monkeypatch.setattr(COORD.asyncio, "sleep", _fake_sleep)
     _run(s._delayed_exit_verify("A", {}))
     if paused_during_delay:
-        s.automation.handle_occupancy_change.assert_not_awaited()
+        s.automation.retry_exit_lights.assert_not_awaited()
         assert s._last_exit_verify_result == "skipped_paused"
     else:
-        s.automation.handle_occupancy_change.assert_awaited_once()
-        assert s._last_exit_verify_result == "retried"
+        s.automation.retry_exit_lights.assert_awaited_once()
+        # the light stub stays "on", so the re-read after the retry reports it
+        assert s._last_exit_verify_result == "still_on_after_retry"
+    # the verify never re-runs the full exit path any more
+    s.automation.handle_occupancy_change.assert_not_awaited()
 
 
 # ---------------------------------------------------------------------------

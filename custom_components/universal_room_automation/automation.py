@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import time as _time
 from collections import deque
 from datetime import datetime, time, timedelta
 from typing import Any
@@ -258,6 +259,9 @@ from .const import (  # noqa: E402
     LIGHT_SLOT_DAY,
     LIGHT_SLOT_EVENING,
     LIGHT_SLOT_SLEEP,
+    SLEEP_GATE_MAIN_LIGHTS_OFF_ENABLED,
+    SLEEP_GATE_QUICK_RETURN_WINDOW_S,
+    SLEEP_GATE_RESTORE_SLACK_S,
 )
 # NIGHTLIGHT-RED-RECONCILE-PARITY-1: hoist the night-light param helper
 # out of ``_turn_on_night_lights`` (was a function-local import, Bug
@@ -511,6 +515,15 @@ class RoomAutomation:
         # per id is operator-useful).
         self._prefill_detritus_logged: set[tuple[str, str, str]] = set()
         self._sleep_motion_count = 0
+        # SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 D2: quick-return record
+        # (entities, t_monotonic, t_wall_utc) written only by a real
+        # sleep-gated vacancy edge; RAM only (lost on restart, plan R3).
+        self._sg_restore: tuple[tuple[str, ...], float, datetime] | None = None
+        # D4 counters (Automation Health attributes, local-midnight reset).
+        self._sg_main_off_today: int = 0
+        self._sg_restores_today: int = 0
+        self._exit_still_on_today: int = 0
+        self._sg_counter_date: str = dt_util.now().strftime("%Y-%m-%d")
         self.coordinator = coordinator
         self._humidity_fan_triggered_time: datetime | None = None
         # v4.6.2.1: Max-runtime gate — set on fan on-transition, cleared on off.
@@ -1366,12 +1379,24 @@ class RoomAutomation:
         self,
         occupied: bool,
         state_data: dict[str, Any],
+        *,
+        edge: bool = True,
     ) -> None:
-        """Handle occupancy state change."""
+        """Handle occupancy state change.
+
+        ``edge`` is False only for the v3.16 BLE -> real-sensor source
+        re-trigger (the room was already occupied): that call never uses
+        or writes the sleep-gate quick-return record (D2).
+        """
         self._refresh_config()
         room_name = self.config.get('room_name', 'Unknown')
+        # SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 D5 (F1): evaluate the gate ONCE
+        # per call. It used to run inside the debug-log arguments too (always
+        # evaluated), so a motion-bearing gated event counted twice toward
+        # ``CONF_SLEEP_BYPASS_MOTION``.
+        should_execute = self.should_execute_automation(state_data)
         _LOGGER.debug("Occupancy change [%s]: occupied=%s, should_execute=%s",
-                       room_name, occupied, self.should_execute_automation(state_data))
+                       room_name, occupied, should_execute)
 
         # Slice C (v5.103.28) D2 / REV 2.3.1: the manual ON hold is bounded
         # by occupancy — the room counting as empty ends it, BEFORE the
@@ -1380,34 +1405,61 @@ class RoomAutomation:
         if not occupied:
             self.release_light_holds_on_vacancy()
 
-        if not self.should_execute_automation(state_data):
+        if not should_execute:
             _LOGGER.debug("Skipping automation - sleep mode active")
             # NIGHT-LIGHT-ACTION-SELECTOR-1 operator ruling 2026-10-09:
             # the per-room sleep-clock gate (``is_sleep_mode_active`` +
-            # ``CONF_SLEEP_BYPASS_MOTION`` not reached — automation.py
-            # :1180/:1201) suppresses MAIN lights / covers / fans ONLY.
-            # Night lights still follow the normal occupancy rule:
+            # ``CONF_SLEEP_BYPASS_MOTION`` not reached) keeps MAIN lights /
+            # covers / fans from coming ON. Night lights still follow the
+            # normal occupancy rule:
             #   - occupied -> ON at sleep brightness/colour
             #   - vacant   -> OFF (minus ``CONF_LIGHTS_LEAVE_ON_WHEN_EMPTY``)
-            # ``_turn_on_night_lights`` respects the manual-hold cooldown;
-            # on vacancy ``release_light_holds_on_vacancy`` has already
-            # cleared any ON-hold above. Guard both with try/except so a
-            # failure here cannot poison the gate return. Normal exit path
-            # calls ``reset_sleep_bypass`` (automation.py:1276); mirror it
-            # on the gated vacancy so bypass motion counting restarts clean.
+            # SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 (operator option A,
+            # 2026-12-17): with ``SLEEP_GATE_MAIN_LIGHTS_OFF_ENABLED`` the
+            # gated VACANCY runs the main-light exit path too (lights only;
+            # covers / fans / auto + manual switches stay suppressed), and a
+            # real re-entry within ``SLEEP_GATE_QUICK_RETURN_WINDOW_S``
+            # restores the mains URA turned off. Guard every branch with
+            # try/except so a failure here cannot poison the gate return.
             night_lights = self.config.get(CONF_NIGHT_LIGHTS, []) or []
-            if occupied and night_lights:
+            if occupied:
+                if night_lights:
+                    try:
+                        _LOGGER.info(
+                            "Sleep-gate [%s]: main suppressed, firing night lights",
+                            room_name,
+                        )
+                        await self._turn_on_night_lights(mode="sleep")
+                    except Exception:  # noqa: BLE001 — fail-safe
+                        _LOGGER.exception(
+                            "Sleep-gate night-light turn-on failed [%s]", room_name,
+                        )
+                if edge:
+                    try:
+                        await self._sleep_gate_quick_return_restore()
+                    except Exception:  # noqa: BLE001 — fail-safe
+                        _LOGGER.exception(
+                            "Sleep-gate quick-return restore failed [%s]",
+                            room_name,
+                        )
+            elif SLEEP_GATE_MAIN_LIGHTS_OFF_ENABLED:
+                # D1 step 1: capture the record BEFORE any await.
+                if edge and self.config.get(
+                    CONF_EXIT_LIGHT_ACTION, LIGHT_ACTION_TURN_OFF,
+                ) == LIGHT_ACTION_TURN_OFF:
+                    self._sg_restore = self._sleep_gate_capture_record()
+                    if self._sg_restore is not None:
+                        self._sg_roll_counters()
+                        self._sg_main_off_today += 1
                 try:
-                    _LOGGER.info(
-                        "Sleep-gate [%s]: main suppressed, firing night lights",
-                        room_name,
-                    )
-                    await self._turn_on_night_lights(mode="sleep")
+                    await self._control_lights_exit(state_data)
                 except Exception:  # noqa: BLE001 — fail-safe
                     _LOGGER.exception(
-                        "Sleep-gate night-light turn-on failed [%s]", room_name,
+                        "Sleep-gate main-light turn-off failed [%s]", room_name,
                     )
-            elif (not occupied) and night_lights:
+                self.reset_sleep_bypass()
+            elif night_lights:
+                # Kill switch off: today's night-light-only gated vacancy.
                 try:
                     await self._sleep_gate_turn_off_night_lights()
                 except Exception:  # noqa: BLE001 — fail-safe
@@ -1417,6 +1469,8 @@ class RoomAutomation:
                 self.reset_sleep_bypass()
             return
 
+        # Any non-gated entry / exit ends the quick-return record (D2).
+        self._sg_restore = None
         if occupied:
             _LOGGER.debug("Occupancy [%s]: Calling _handle_entry", room_name)
             await self._handle_entry(state_data)
@@ -1424,6 +1478,145 @@ class RoomAutomation:
             _LOGGER.debug("Occupancy [%s]: Calling _handle_exit", room_name)
             await self._handle_exit(state_data)
             self.reset_sleep_bypass()
+
+    # ------------------------------------------------------------------
+    # SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 — D2 quick-return, D3 retry, D4
+    # ------------------------------------------------------------------
+    def _sg_monotonic(self) -> float:
+        """Clock seam for the quick-return window (monotonic seconds)."""
+        return _time.monotonic()
+
+    def _sg_roll_counters(self) -> None:
+        """Local-midnight reset of the D4 Automation Health counters."""
+        today = dt_util.now().strftime("%Y-%m-%d")
+        if today != getattr(self, "_sg_counter_date", None):
+            self._sg_main_off_today = 0
+            self._sg_restores_today = 0
+            self._exit_still_on_today = 0
+            self._sg_counter_date = today
+
+    def _sleep_gate_capture_record(
+        self,
+    ) -> tuple[tuple[str, ...], float, datetime] | None:
+        """Non-night members of the exit set reading ``on`` right now.
+
+        Synchronous: called before any await of the gated vacancy so the
+        states read are the ones URA is about to turn off.
+        """
+        from .lighting.resolver import effective_exit_set
+        night_set = set(self.config.get(CONF_NIGHT_LIGHTS, []) or [])
+        mains: list[str] = []
+        for entity_id in effective_exit_set(self.config):
+            if entity_id in night_set:
+                continue
+            st = self.hass.states.get(entity_id)
+            if st is not None and st.state == "on":
+                mains.append(entity_id)
+        if not mains:
+            return None
+        return (tuple(mains), self._sg_monotonic(), dt_util.utcnow())
+
+    async def _sleep_gate_quick_return_restore(self) -> None:
+        """D2: turn back on the mains a sleep-gated vacancy turned off.
+
+        Runs at a real gated occupied edge. One use per record: the record
+        is cleared whether or not anything turns on. A light whose
+        ``last_changed`` moved past the vacancy bound (a person cycled it)
+        and is not carrying URA's context is skipped; a person's OFF
+        cooldown is honoured via ``light_hold_allowed``.
+        """
+        record = getattr(self, "_sg_restore", None)
+        if record is None:
+            return
+        self._sg_restore = None
+        window = SLEEP_GATE_QUICK_RETURN_WINDOW_S
+        entities, t_mono, t_wall = record
+        if window <= 0 or (self._sg_monotonic() - t_mono) > window:
+            return
+        from .ura_context import is_ura_context
+        try:
+            transition = float(self.config.get(CONF_LIGHT_TRANSITION_OFF, 3) or 0)
+        except (TypeError, ValueError):
+            transition = 0.0
+        bound = t_wall + timedelta(
+            seconds=transition + SLEEP_GATE_RESTORE_SLACK_S,
+        )
+        candidates: list[str] = []
+        for entity_id in entities:
+            st = self.hass.states.get(entity_id)
+            if st is None or st.state != "off":
+                continue
+            last_changed = getattr(st, "last_changed", None)
+            if is_ura_context(getattr(st, "context", None)) or (
+                last_changed is not None and last_changed <= bound
+            ):
+                candidates.append(entity_id)
+        candidates = self.light_hold_allowed(candidates, "on")
+        if not candidates:
+            return
+        lights = [e for e in candidates if not e.startswith("switch.")]
+        switches = [e for e in candidates if e.startswith("switch.")]
+        if lights:
+            await self._safe_service_call(
+                "light", SERVICE_TURN_ON, {"entity_id": lights}, blocking=False,
+            )
+        if switches:
+            await self._safe_service_call(
+                "switch", SERVICE_TURN_ON, {"entity_id": switches},
+                blocking=False,
+            )
+        self._sg_roll_counters()
+        self._sg_restores_today += 1
+        _LOGGER.info(
+            "Sleep-gate [%s]: quick return, restored %d main light(s): %s",
+            self.config.get("room_name", "Unknown"), len(candidates), candidates,
+        )
+
+    def _sleep_gate_blocks_now(self) -> bool:
+        """The sleep gate would block right now. Reads the bypass count
+        without incrementing it (the D3 retry must not move it)."""
+        if not self.is_sleep_mode_active():
+            return False
+        threshold = self.config.get(CONF_SLEEP_BYPASS_MOTION, 3)
+        return self._sleep_motion_count < threshold
+
+    def exit_verify_targets(self) -> list[str]:
+        """D3: what this room's exit turns off right now.
+
+        ``effective_exit_set`` (leave-on members excluded), narrowed to the
+        night-light subset when the exit action is not ``turn_off`` or when
+        the sleep gate blocks with the D1 kill switch off (mains are left on
+        on purpose then).
+        """
+        from .lighting.resolver import effective_exit_set
+        self._refresh_config()
+        targets = list(effective_exit_set(self.config))
+        action = self.config.get(CONF_EXIT_LIGHT_ACTION, LIGHT_ACTION_TURN_OFF)
+        if action != LIGHT_ACTION_TURN_OFF or (
+            self._sleep_gate_blocks_now()
+            and not SLEEP_GATE_MAIN_LIGHTS_OFF_ENABLED
+        ):
+            night_set = set(self.config.get(CONF_NIGHT_LIGHTS, []) or [])
+            targets = [e for e in targets if e in night_set]
+        return targets
+
+    async def retry_exit_lights(self) -> None:
+        """D3: lights-only exit retry for the exit verify.
+
+        No quick-return record write, no bypass reset, no hold release, no
+        covers / fans / auto or manual switches.
+        """
+        self._refresh_config()
+        if self._sleep_gate_blocks_now() and not SLEEP_GATE_MAIN_LIGHTS_OFF_ENABLED:
+            await self._sleep_gate_turn_off_night_lights()
+        else:
+            await self._control_lights_exit({})
+
+    def note_exit_still_on(self) -> int:
+        """D4: count one still-on-after-retry vacancy; return today's count."""
+        self._sg_roll_counters()
+        self._exit_still_on_today += 1
+        return self._exit_still_on_today
 
     async def _handle_entry(self, state_data: dict[str, Any]) -> None:
         """Handle room entry automation."""

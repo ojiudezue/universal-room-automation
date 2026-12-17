@@ -431,7 +431,11 @@ def test_canonical_sleep_bypass_not_reached_vacancy_turns_off_night():
         e = c.data.get("entity_id")
         off_ids.extend([e] if isinstance(e, str) else (e or []))
     assert "light.night" in off_ids, f"night light must turn OFF: {off_ids}"
-    assert "light.main" not in off_ids, f"main must stay untouched: {off_ids}"
+    # SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 (operator option A, 2026-12-17):
+    # the gated vacancy now turns main lights OFF too. The old night-only
+    # behaviour (kill switch off) is pinned in
+    # test_sleep_gate_vacancy_main_lights::..._kill_switch_byte_identical.
+    assert "light.main" in off_ids, f"main must turn OFF on vacancy: {off_ids}"
 
 
 def test_canonical_sleep_bypass_vacancy_leave_on_night_light_carved_out():
