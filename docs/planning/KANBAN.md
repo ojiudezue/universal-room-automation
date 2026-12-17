@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-17T07:47:39-06:00_ - _Data commit: `78a7d77a79ff`_ - _last_reconciled: 2026-12-14_
+_Generated: 2026-12-17T07:50:57-06:00_ - _Data commit: `6e213c72995d`_ - _last_reconciled: 2026-12-14_
 
 
 ## Columns
@@ -1880,10 +1880,11 @@ thread: **dashboard** - status: **waiting_me**
 _created 2026-12-16_
 - **⏰ Due:** 2026-12-17 00:00
 - **Next:** Push ura-cards with the EV_WHY line to Master after 10:40 (kspush.py + preview), confirm the line renders, then close.
-- **Forensic keys (9):**
+- **Forensic keys (10):**
   - `done_2026_12_17`: Operator 12-17: 'The EV pause reason is a bit scant on Ura v9 ... add something brief to all the skus'. v9 EV tile: Why paused line from sensor.ura_energy_coordinator_ev_charging_status pause_reason_human, grouped by reason (Garage A + B...
   - `done_2026_12_17b`: Operator: 'the state is hard to see. Maybe some highlight on paused or a color state'. v9: status is a coloured pill (Paused orange, Charging teal, else grey); Why paused line is an orange-tinted callout. Native car chip now Paused in or...
   - `done_2026_12_17c`: Operator asked what 'plan hold only' means (the drain-precedence resting state; read as charging blocked before). v9 header now drops the plan while resting and shows plain words only when active (checking/deciding/cars paused so the bat...
+  - `done_2026_12_17d`: Operator: 'Remeasure the delta btw the garage circuit base load over a day and the load when the l1 charger engages'. 7 days minute history (recorder keeps 7): garage plugs base median 180 W with L1 off (p25 128, p75 199; on-but-idle 176...
   - `done_2026_12_16d`: Operator asked why the draft-2 solar->house curve (docs/dashboard-prototypes/ura-v9/gen_b2.py:229) was missing: dropped without record in the first build fe76b448d (boxes moved y50->40 to reclaim its space). Restored, and every flow arro...
   - `done_2026_12_16c`: Operator: 'Make the updates to the URA v9 dashboard to the KS native version as well'. Native energy view has no controls tile (header fix N/A). New plugin card energy-today (ura-cards 0.4.2) under Power now: grid in/out/net, solar, batt...
   - `tier`: 1

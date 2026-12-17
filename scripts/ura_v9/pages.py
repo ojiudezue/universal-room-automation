@@ -201,7 +201,7 @@ return `<div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(2
 """
 
 EN_FLOW = r"""
-const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};
+const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-180)/1000).toFixed(1)};
 const pv=parseFloat(V(E.pv));const bd=parseFloat(V(E.bd));const soc=N(V(E.soc));const L=(parseFloat(V(E.l1))||0)+(parseFloat(V(E.l2))||0);
 const net=parseFloat(V(E.net));const evs=V(E.evs);
 const box=(x,t,v,c)=>`<g><rect x="${x}" y="50" width="150" height="70" rx="16" fill="#16181a" stroke="${c}" stroke-opacity=".5"/><text x="${x+75}" y="78" fill="#eceff1" font-size="14" font-weight="600" text-anchor="middle" font-family="Open Sans">${t}</text><text x="${x+75}" y="100" fill="${c}" font-size="13" text-anchor="middle" font-family="Open Sans">${v}</text></g>`;
@@ -256,7 +256,7 @@ const PL={off_peak:'Off-peak',mid_peak:'Mid-peak',peak:'Peak'};
 """
 
 EN_EV = r"""
-const rng=N(V(E.cx_range));const soc=N(V(E.cx_soc));const plan=V(E.plan);const evs=V(E.evs);const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};const l1=L1();const l2kw=(parseFloat(V(E.ra))||0)+(parseFloat(V(E.rb))||0);const evst=l2kw>0.1||l1==='drawing'?'Charging':(evs==='charging'?'Idle':cap(evs));
+const rng=N(V(E.cx_range));const soc=N(V(E.cx_soc));const plan=V(E.plan);const evs=V(E.evs);const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-180)/1000).toFixed(1)};const l1=L1();const l2kw=(parseFloat(V(E.ra))||0)+(parseFloat(V(E.rb))||0);const evst=l2kw>0.1||l1==='drawing'?'Charging':(evs==='charging'?'Idle':cap(evs));
 const W9=window.__v9ev=window.__v9ev||{};W9.h=hass;W9.id=E.on;if(W9.pend==null||om===W9.pend||Date.now()-(W9.pendAt||0)>5000){W9.pend=null;W9.m=om;}
 if(!W9.step)W9.step=d=>{const w=window.__v9ev;if(w.m==null||!w.h||!w.id)return;const n=((w.m+d)%1440+1440)%1440;w.m=n;w.pend=n;w.pendAt=Date.now();w.h.callService('time','set_value',{entity_id:w.id,time:String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+':00'})};
 const sb=(d,l,a)=>`<button type="button" aria-label="${a}" onclick="window.__v9ev.step(${d});event.stopPropagation()" style="pointer-events:auto;cursor:pointer;border:0;border-radius:12px;min-width:48px;min-height:46px;background:#22262a;color:#eceff1;font:600 20px 'Open Sans',sans-serif;flex-shrink:0">${l}</button>`;
@@ -301,6 +301,8 @@ return CSS+`${hd('bolt','Rates today',cap(A(E.tou,'season')||'')+' TOU')}<div st
 # L2 chargers read their own Emporia EVSE circuits. The Garage A L1 is a smart plug with no meter, so its energy is
 # estimated from the garage plugs circuit: the day's use above that circuit's usual level (25th percentile of the
 # surrounding 31 days), counted only when it is over 2 kWh so ordinary fridge/freezer swings do not read as charging.
+# Today is a part day, so its base is scaled by the share of the day gone (it subtracted a whole day's base before).
+# Measured 12-17 over 7 days of minute data: circuit base ~180 W (median, L1 off), L1 charging adds ~1.40 kW (p10-p90 1.29-1.46).
 EN_EVH = r"""
 const H=window.__v9evh=window.__v9evh||{els:new Set(),r:null,at:0,busy:false,mode:'d'};
 try{if(this&&this.setConfig)H.els.add(this)}catch(e){}
@@ -315,7 +317,7 @@ const day=id=>{const o={};((H.r||{})[id]||[]).forEach(q=>{const c=parseFloat(q.c
 const A2=day(E.a),B2=day(E.b),PG=day(E.p);
 const today=HD(new Date());const D=[];for(let i=399;i>=0;i--){const d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-i);D.push(d)}
 const cl=v=>Math.max(0,Math.min(80,v||0));const pv=D.map(d=>PG[dk(d)]);
-const l1=D.map((d,i)=>{const v=pv[i];if(v==null)return 0;const w=pv.slice(Math.max(0,i-15),i+16).filter(x=>x!=null).sort((a,b)=>a-b);if(w.length<7)return 0;const base=w[Math.floor(w.length*0.25)];const x=v-base;return x>2?x:0});
+const l1=D.map((d,i)=>{const v=pv[i];if(v==null)return 0;const w=pv.slice(Math.max(0,i-15),i+16).filter(x=>x!=null).sort((a,b)=>a-b);if(w.length<7)return 0;const fr=i===D.length-1?Math.max(0.05,(today.getHours()*60+today.getMinutes())/1440):1;const base=w[Math.floor(w.length*0.25)]*fr;const x=v-base;return x>2?x:0});
 const rows=D.map((d,i)=>({d,a:cl(A2[dk(d)]),b:cl(B2[dk(d)]),l:cl(l1[i])}));
 const mode=H.mode==='m'?'m':'d';let bars;
 if(mode==='d')bars=rows.slice(-30).map(x=>({k:`${MO[x.d.getMonth()]} ${x.d.getDate()}`,a:x.a,b:x.b,l:x.l,n:+(x.a>3)+ +(x.b>3)}));
@@ -547,9 +549,9 @@ def energy(R):
 EN_DRAWS = r"""
 const house=(parseFloat(V(E.l1))||0)+(parseFloat(V(E.l2))||0);
 let C=E.c.map(([e,n])=>[e,n,parseFloat(V(e))]).filter(x=>!isNaN(x[2])&&x[2]>=1);
-const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};const l1=L1();
+const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-180)/1000).toFixed(1)};const l1=L1();
 // L1 charger = the Garage A smart outlet (one meter-less device, one charger). Its draw is inferred from the Emporia
-// garage plugs circuit (minus ~200 W base) and lives inside SPAN Subpanel: show it as its own row and take it out of Subpanel.
+// garage plugs circuit (minus ~180 W base, measured 12-17) and lives inside SPAN Subpanel: show it as its own row and take it out of Subpanel.
 if(l1==='drawing'){const lw=parseFloat(L1KW())*1000;C=C.map(x=>x[0]===E.sub?[x[0],'Subpanel (other loads)',Math.max(0,x[2]-lw)]:x);C.push([E.gp,'Garage A L1 charger (inferred)',lw,1]);}
 // Garage B EVSE: SPAN meters it together with Garage B lights and plugs; the Emporia EVSE sensor isolates it.
 const gb=parseFloat(V(E.gbe));if(!isNaN(gb)&&gb>=50){C=C.map(x=>x[0]===E.gbs?[x[0],'Garage B lights + plugs',Math.max(0,x[2]-gb)]:x);C.push([E.gbe,'Garage B EVSE',gb]);}
