@@ -1443,7 +1443,10 @@ class RoomAutomation:
                             room_name,
                         )
             elif SLEEP_GATE_MAIN_LIGHTS_OFF_ENABLED:
-                # D1 step 1: capture the record BEFORE any await.
+                # D1 step 1: capture the record BEFORE any await. The
+                # ``edge`` check is defensive: today no non-edge caller
+                # reaches a gated vacancy (the exit-verify retry uses
+                # retry_exit_lights, the v3.16 re-trigger is occupied-only).
                 if edge and self.config.get(
                     CONF_EXIT_LIGHT_ACTION, LIGHT_ACTION_TURN_OFF,
                 ) == LIGHT_ACTION_TURN_OFF:
@@ -1521,8 +1524,8 @@ class RoomAutomation:
 
         Runs at a real gated occupied edge. One use per record: the record
         is cleared whether or not anything turns on. A light whose
-        ``last_changed`` moved past the vacancy bound (a person cycled it)
-        and is not carrying URA's context is skipped; a person's OFF
+        ``last_changed`` moved past the vacancy bound (a person cycled it,
+        whatever context it carries) is skipped; a person's OFF
         cooldown is honoured via ``light_hold_allowed``.
         """
         record = getattr(self, "_sg_restore", None)
@@ -1533,7 +1536,6 @@ class RoomAutomation:
         entities, t_mono, t_wall = record
         if window <= 0 or (self._sg_monotonic() - t_mono) > window:
             return
-        from .ura_context import is_ura_context
         try:
             transition = float(self.config.get(CONF_LIGHT_TRANSITION_OFF, 3) or 0)
         except (TypeError, ValueError):
@@ -1547,9 +1549,10 @@ class RoomAutomation:
             if st is None or st.state != "off":
                 continue
             last_changed = getattr(st, "last_changed", None)
-            if is_ura_context(getattr(st, "context", None)) or (
-                last_changed is not None and last_changed <= bound
-            ):
+            # Review A M1: the bound is MANDATORY. No URA-context shortcut:
+            # a person toggling URA's own Room lights switch leaves a URA
+            # context, and a late retry off past the bound fails safe.
+            if last_changed is not None and last_changed <= bound:
                 candidates.append(entity_id)
         candidates = self.light_hold_allowed(candidates, "on")
         if not candidates:

@@ -524,6 +524,7 @@ class _ExitSelf:
     _is_automation_enabled = COORD.UniversalRoomCoordinator._is_automation_enabled
     _delayed_exit_verify = COORD.UniversalRoomCoordinator._delayed_exit_verify
     _exit_targets_on = COORD.UniversalRoomCoordinator._exit_targets_on
+    _exit_verify_superseded = COORD.UniversalRoomCoordinator._exit_verify_superseded
 
     def __init__(self):
         self.switches = {"automation": True, "manual_mode": False}

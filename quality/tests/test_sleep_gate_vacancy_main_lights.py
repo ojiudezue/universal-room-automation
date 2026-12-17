@@ -477,9 +477,10 @@ def test_exit_verify_retry_preserves_quick_return_record(clk, monkeypatch):
     room.hass.stuck.clear()
 
 
-def test_quick_return_after_late_verify_retry_restores(clk, monkeypatch):
+def test_quick_return_late_verify_retry_off_fails_safe(clk, monkeypatch):
     """The verify retry turned the light off later than the last_changed
-    bound; its URA context still marks it as URA's off -> restored."""
+    bound. Even with URA's context it is not restored (Review A M1: the bound
+    is mandatory, fail safe)."""
     room = _room(clk, stuck={"light.main"})
     _vacate(room)
     cs = CoordSelf(room)
@@ -493,7 +494,58 @@ def test_quick_return_after_late_verify_retry_restores(clk, monkeypatch):
     assert room.hass.states.get("light.main").state == "off"
     clk.advance(60)
     _enter(room)
-    assert "light.main" in _on(room)
+    on = _on(room)
+    assert "light.main" not in on
+    assert "switch.main_sw" in on
+
+
+def test_quick_return_skips_room_lights_switch_toggle(clk):
+    """A person toggles URA's own Room lights switch on -> off inside the
+    window: the state carries URA's context but last_changed is past the
+    bound, so the light is not turned back on."""
+    room = _room(clk)
+    _vacate(room)
+    clk.advance(120)
+    ura = M["ura_context"].ura_write_context
+    room.hass.set_state("light.main", "on", context=ura())
+    room.hass.set_state("light.main", "off", context=ura())
+    clk.advance(30)
+    _enter(room)
+    on = _on(room)
+    assert "light.main" not in on
+    assert "switch.main_sw" in on
+
+
+def test_exit_verify_superseded_by_new_vacancy_edge(clk, monkeypatch, pages):
+    """vacant -> occupied -> vacant inside the wait: only the newest verify
+    retries and counts (Review B M1)."""
+    room = _room(clk, sleep=False, stuck={"light.main"})
+    cs = CoordSelf(room)
+    cs._last_occupied_state = True
+    tasks = []
+    cs._bg = lambda hass, coro, name=None: tasks.append(coro)
+    cs.entry.async_create_background_task = cs._bg
+    const = _c()
+
+    def edge(occ):
+        data = {const.STATE_OCCUPIED: occ, const.STATE_OCCUPANCY_SOURCE: "motion",
+                const.STATE_MOTION_DETECTED: False}
+        cs.data[const.STATE_OCCUPIED] = occ
+        _run(cs._dispatch_occupancy_automation(data, not occ, "Den", T0))
+
+    edge(False)
+    edge(True)
+    edge(False)
+    assert len(tasks) == 2
+    monkeypatch.setattr(M["coordinator"].asyncio, "sleep", _nosleep)
+    room.hass.services.calls.clear()
+    for coro in tasks:
+        _run(coro)
+    retries = [c for c in room.hass.services.calls
+               if c.service == "turn_off" and "light.main" in _ids([c])]
+    assert len(retries) == 1
+    assert room.auto._exit_still_on_today == 1
+    assert pages == []
 
 
 def test_exit_verify_counts_exit_set_not_area(clk, monkeypatch):
@@ -675,7 +727,7 @@ def test_still_on_after_retry_pages_on_second_in_day(clk, monkeypatch, pages):
     assert pages == []
     _still_on_vacancy(room, cs, monkeypatch)
     assert room.auto._exit_still_on_today == 2
-    assert pages == [("exit_lights_still_on", ("Den",), None)]
+    assert pages == [("exit_lights_still_on", ("room_1_entry",), "HIGH")]
 
 
 def test_still_on_after_retry_ignores_person_turned_on(clk, monkeypatch, pages):

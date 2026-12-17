@@ -616,8 +616,10 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
         self._cached_predictions: dict = {}
 
         # Exit verify tracking (for automation health sensor)
-        self._last_exit_verify_result: str | None = None  # "skipped_reoccupied" / "skipped_paused" / "retried" / "confirmed" / "retry_failed"
+        self._last_exit_verify_result: str | None = None  # "skipped_reoccupied" / "skipped_paused" / "retried" / "confirmed" / "retry_failed" / "still_on_after_retry"
         self._last_exit_verify_time: datetime | None = None
+        # Review B M1: vacancy-edge sequence; a newer verify supersedes.
+        self._exit_verify_seq: int = 0
         
         # Use _get_config for timeout (will work after __init__ completes)
         # Store entry for later _get_config calls
@@ -6903,9 +6905,16 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                     # setup/unload symmetry: tracked via the room
                     # entry so the delayed verify is cancelled
                     # on entry unload/reload.
+                    # Review B M1: a newer vacancy edge supersedes an
+                    # in-flight verify (sequence number; the old task bails
+                    # after its wait) so one stuck episode is retried and
+                    # counted once.
+                    self._exit_verify_seq = getattr(self, "_exit_verify_seq", 0) + 1
                     self.entry.async_create_background_task(
                         self.hass,
-                        self._delayed_exit_verify(room_name, data),
+                        self._delayed_exit_verify(
+                            room_name, data, seq=self._exit_verify_seq,
+                        ),
                         # B-MED-3: bound task name to entry_id slice.
                         f"ura_delayed_exit_verify_{self.entry.entry_id[:8]}",
                     )
@@ -6941,7 +6950,13 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                         _LOGGER.error("Error in source-transition entry: %s", e)
             self._last_occupancy_source = current_source
 
-    async def _delayed_exit_verify(self, room_name: str, data: dict[str, Any]) -> None:
+    def _exit_verify_superseded(self, seq: int | None) -> bool:
+        """A newer vacancy edge scheduled another verify (Review B M1)."""
+        return seq is not None and seq != getattr(self, "_exit_verify_seq", seq)
+
+    async def _delayed_exit_verify(
+        self, room_name: str, data: dict[str, Any], seq: int | None = None,
+    ) -> None:
         """RESILIENCE-003: verify the exit turned the room's lights off.
 
         SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 D3: counts only what the room's
@@ -6958,6 +6973,8 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
             transition = 0.0
         delay = EXIT_VERIFY_DELAY_S + max(transition, 0.0)
         await asyncio.sleep(delay)
+        if self._exit_verify_superseded(seq):
+            return
         self._last_exit_verify_time = dt_util.now()
         # Re-check: if room became occupied again, skip retry
         if self.data and self.data.get(STATE_OCCUPIED):
@@ -6991,6 +7008,8 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
             return
         self._last_exit_verify_result = "retried"
         await asyncio.sleep(delay)
+        if self._exit_verify_superseded(seq):
+            return
         # Re-occupied or paused during the second wait: lights legitimately on.
         if (self.data and self.data.get(STATE_OCCUPIED)) or (
             not self._is_automation_enabled()
@@ -7029,7 +7048,8 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
             await fire_stuck_signal(
                 self.hass,
                 kind="exit_lights_still_on",
-                key=(room_name,),
+                key=(self.entry.entry_id,),
+                severity="HIGH",
                 diagnosis=(
                     f"{room_name}: lights still on after the exit retry on "
                     f"{count} vacancies today ({', '.join(unexplained)})."

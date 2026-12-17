@@ -102,7 +102,7 @@ auto switch or manual switch gets any command from that call.
 **INV-QR (D2).** URA turns a main light ON during the sleep gate only if all hold: (a) URA turned that entity off at a
 real sleep-gated vacancy edge of this room at time t; (b) a real vacant → occupied edge of the room arrives within
 `SLEEP_GATE_QUICK_RETURN_WINDOW_S` of t; (c) the entity reads `off` and its `last_changed` ≤ t + its off transition +
-`SLEEP_GATE_RESTORE_SLACK_S` (or its state context is URA's); (d) `light_hold_allowed([e], "on")` keeps it. At most
+`SLEEP_GATE_RESTORE_SLACK_S` (mandatory; no context shortcut, Review A M1); (d) `light_hold_allowed([e], "on")` keeps it. At most
 one restore per record. Only a real vacancy edge writes the record; the exit-verify retry never does. Window 0 → no
 gated-path main-light ON ever.
 
@@ -193,7 +193,7 @@ vacancy edge. Read only by the gated occupied branch with `edge=True`.
 
 On a gated `occupied` event with `edge=True`, after the night-light ON (unchanged):
 1. If a record exists and `t_mono_now − t_mono ≤ SLEEP_GATE_QUICK_RETURN_WINDOW_S` (> 0): candidates = record
-   entities whose state is `off` and (`is_ura_context(state.context)` OR `state.last_changed ≤ t_wall + off
+   entities whose state is `off` and (`state.last_changed ≤ t_wall + off
    transition + SLEEP_GATE_RESTORE_SLACK_S`), then `light_hold_allowed(candidates, "on")`.
 2. Turn them on (light/switch split, plain `turn_on`).
 3. Clear the record whether or not anything turned on.
@@ -280,10 +280,11 @@ and other entries' lights in the area, and would retry on every exit there.
 
 - Automation Health attributes (unrecorded): `sleep_gate_main_off_today`, `sleep_gate_restores_today`,
   `exit_still_on_after_retry_today` (local-midnight reset).
-- Page: `fire_stuck_signal` MEDIUM, kind `exit_lights_still_on`, key `(room,)`, when the same room ends
+- Page: `fire_stuck_signal` HIGH, kind `exit_lights_still_on`, key `(entry_id,)`, when the same room ends
   `still_on_after_retry` on ≥ `EXIT_STILL_ON_PAGE_MIN_PER_DAY` (2) vacancies in one local day, counting only
   entities whose `on` state was not set after the vacancy by a non-URA context (a person turned it on). Once per
-  room per day.
+  room per day. HIGH (fix-up, both reviews M2): a light left on all night is exactly the operator's complaint, and
+  MEDIUM reaches no channel under the live NM config (`_stuck_signal_nm.py:186-190`).
 
 **Acceptance**
 - **Test:** `test_still_on_after_retry_pages_on_second_in_day`, `test_still_on_after_retry_ignores_person_turned_on`,
@@ -361,7 +362,7 @@ Filled at ship: D1-D5 done / deferred with reason.
 - HIGH-1: the record is written only at a real vacancy edge; the verify retry no longer passes through D1.
 - MED-2: restore keys on `state == off` + `last_changed` bound; context is a shortcut only.
 - MED-3: the verify retry is lights-only (no covers / switches / bypass reset / hold release).
-- MED-4: D4 page is MEDIUM, needs ≥ 2 still-on vacancies in a day, ignores person-turned-on entities.
+- MED-4: D4 page is MEDIUM (raised to HIGH in the code-review fix-up, see D4), needs ≥ 2 still-on vacancies in a day, ignores person-turned-on entities.
 - MED-5: device-area sufficiency on live HA 2026.12.2 cited (§0.4); no parent walk.
 - MED-6: the v3.16 source re-trigger is listed and excluded from restore via an `edge` flag.
 - LOWs: R1 wording, R4/R5 notes, indexed registry helpers. D0 replaced by the coordinator's measurement (§0.5).
