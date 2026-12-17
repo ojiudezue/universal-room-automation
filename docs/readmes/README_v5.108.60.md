@@ -59,7 +59,19 @@ behaviour (old behaviour pinned by the kill-switch test); `test_paused_room_gate
 name-diff vs 740390172: 0 regressions (1 new name, `test_chatter_wire_in::test_drill_10_camera_family_guard_wire`,
 passes in isolation, file untouched: order-dependent flake).
 
-## Live validation (prospective)
+## Validated 2026-12-17 (restart 13:21:58, up 13:24:21 CST, house home_day)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Release installed | PASS | Marketplace `marketplace/repository/install` v5.108.60 (HA MCP was down; websocket direct); manifest on disk v5.108.60; `update.universal_room_automation_update` installed v5.108.60; config check `valid` |
+| Clean boot | PASS | Loki URA ERROR/Traceback since 13:22: 1 line, shutdown-time (`Error logging energy snapshot: DB write failed: shutdown timeout` at 13:22:05); none after start |
+| New counters present | PASS | `sensor.master_bathroom_automation_health` attrs `sleep_gate_main_off_today=0`, `sleep_gate_restores_today=0`, `exit_still_on_after_retry_today=0` |
+| D3 device-area counts | PASS | 25 room `_lights_on` / `_switches_on` sensors non-zero after restart (e.g. `sensor.study_a_lights_on=7`, `sensor.living_room_lights_on=3`); before the fix they read 0 for device-area lights |
+| D3 no spurious retries | PASS | ~10 daytime exits 13:23-13:24 (Living Room, Upstairs Hallway, Ziri Bathroom, Kitchen Pantry, Kitchen...) each logged `light_turn_off`; Loki has 0 `Exit automation may have failed` / `still on after retry` lines |
+| D1 sleep-window vacancy turns mains off | PENDING (organic, tonight) | First sleep-window vacancy of a `turn_off` room with a main light on must log `light_turn_off` at the `occupancy_exit` timestamp; card due 12-18 |
+| D2 quick-return restore | PENDING (organic) | Proven in-suite (34 tests, drills) |
+
+## Live validation (as written pre-deploy)
 
 - **D1:** the next sleep-window vacancy of a `turn_off` room with a main light on logs `light_turn_off` in
   `ura_activity_log` at the `occupancy_exit` timestamp, and the light reads off (recorder).

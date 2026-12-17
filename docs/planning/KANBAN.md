@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-17T07:50:57-06:00_ - _Data commit: `6e213c72995d`_ - _last_reconciled: 2026-12-14_
+_Generated: 2026-12-17T13:12:48-06:00_ - _Data commit: `9861c816a3bb`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -17,7 +17,7 @@ _Generated: 2026-12-17T07:50:57-06:00_ - _Data commit: `6e213c72995d`_ - _last_r
 | 🔍 Review | 2 |
 | ⏸️ Waiting on operator | 45 |
 | ⏳ Waiting on me (Claude) | 4 |
-| 🚀 Shipped (organic open) | 3 |
+| 🚀 Shipped (organic open) | 4 |
 | 🅿️ Parked | 160 |
 | ✅ Done | 542 |
 
@@ -1913,10 +1913,29 @@ _created 2026-12-10 18:30 · updated 2026-12-17 02:06 · refined ×1_
   - `measured_2026_12_17_overnight_watchdog_log`: Passive read (pve1 pct exec 107, /var/log/ks-watchdog.log render lines, 02:0x CST): no cold starts since 12-12 10:59; tally unchanged at 4 scored starts (Master 1/1, Study B 1/1, Study A 0/2). Five nights with no new data.
   - `lane_move_2026_12_17`: investigating -> waiting_me. The passive arm has added nothing for 5 nights, and the remaining step (stuck-vs-loaded compare with a Homelab hold) is an attended daytime job I owe, so it belongs in Waiting on me, not Investigating. The ov...
 
-## 🚀 Shipped (organic open) (3)
+## 🚀 Shipped (organic open) (4)
 _live, awaiting proof_
 
-### `MF-SPOTIFY-CONNECT-MA-PATH-1` - Music following still tries the Music Assistant path when a WiiM is playing Spotify Connect, and fails every time — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
+### `SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1` - A room vacated inside its sleep window leaves its main lights on all night (sleep gate turns off night lights only) — _#1 · WSJF 11.0 · v5 tc4 u2 /e1_
+thread: **lighting** - status: **shipped_organic** - approval: **unreviewed**
+_created 2026-12-17 09:20 · updated 2026-12-17 13:35 · initial_
+- **⏰ Due:** 2026-12-18 00:00
+- **Problem / Solution:**
+  - Problem: Master Bathroom main lights (switch.shelly2pmg3_34cdb07765dc_switch_0/_1) were on 20:41 -> 05:51/07:00 on 12-16/17 while the operator slept in Master Bedroom. URA marked the room vacant at 22:21:10 (inside its 22:00-07:00 sleep_...
+- **Origin:** 2026-12-17 - Operator: 'Is bermuda working well? My lights were on all night in the master bathroom. I suspect a bluetooth hold. I was in the master bedroom. Check and diagnose'
+- **Next:** DISPOSE 12-18: query ura_activity_log 12-17 22:00 -> 12-18 07:00 for occupancy_exit in sleep-protected turn_off rooms with a main light on (recorder) -> each must have light_turn_off within 2 s; any exit_lights_still_on stuck-signal. Met...
+- **Refs:** automation.py:1383-1418; automation.py:1951; actuator_reconciler.py:871-874
+- **Forensic keys (8):**
+  - `tier`: 1
+  - `evidence_2026_12_17`: Recorder: binary_sensor.master_bathroom_occupied on 20:41:23 (motion, ble_persons [Oji]) -> off 22:21:10 (source none), off until 05:51:32. ura_activity_log 04:21:10Z occupancy_exit with NO light_turn_off row (every pre-22:00 exit has on...
+  - `code_read_2026_12_17`: Why nothing else turned them off (verified): (1) actuator_reconciler only acts on an unavailable->available edge of a light (actuator_reconciler.py:461-467), it is not a periodic sweep; the switches never went unavailable, so its sleep_n...
+  - `operator_2026_12_17_someone_there`: Operator: 'What if someone is there? And if they are, how do you handle it?'
+  - `operator_2026_12_17_pick`: Operator: 'A and fix the shelly areas and do an audit on all shelly areas'
+  - `correction_2026_12_17`: Earlier claim 'the two Master Bathroom Shelly switches have no area at all' was WRONG: this HA build keeps per-output Shelly devices in core.device_registry child_devices, and switch_0's child device has area master_bathroom. Exit-verify...
+  - `shelly_area_audit_2026_12_17`: All Shelly devices by registry (identifier 'shelly'): 91 devices + 36 child devices, 127 active, 0 without an area. 42 Shelly BLE-proxy devices (bluetooth integration): all have an area, all match their Shelly device (MAC match). 41 UniF...
+  - `validated_2026_12_17`: v5.108.60 live 13:24: clean boot, counters present, device-area light counts non-zero in 25 rooms, ~10 daytime exits with 0 retries. D1 discriminator pending tonight.
+
+### `MF-SPOTIFY-CONNECT-MA-PATH-1` - Music following still tries the Music Assistant path when a WiiM is playing Spotify Connect, and fails every time — _#2 · WSJF 4.5 · v4 tc3 u2 /e2_
 thread: **music** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-13 02:06 · updated 2026-12-17 02:05 · initial_
 - **⏰ Due:** 2026-12-21 02:00 — Soak exit: query music_follow_decision for app=spotify rows; dispose done or reopen.
@@ -1938,7 +1957,7 @@ _created 2026-12-13 02:06 · updated 2026-12-17 02:05 · initial_
   - `validated_2026_12_14`: PENDING organic: needs a Spotify Connect room move. Discriminator unchanged (memory_episodes music_follow_decision outcome source_not_transferable reason app=spotify; zero ma:HomeAssistantError rows). In-suite: 4 tests, qualifier and cal...
   - `organic_check_2026_12_17_overnight`: PENDING, not yet testable (URA DB memory_episodes music_follow_decision, 02:0x CST): since the v5.108.59 restart 43 decisions, 0 with an ma HomeAssistantError (the 12-08 failure: 9 in 54 min), but 0 involve Spotify Connect, so the fix pa...
 
-### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#2 · WSJF 2.5 · v2 tc1 u2 /e2_
+### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#3 · WSJF 2.5 · v2 tc1 u2 /e2_
 thread: **presence** - status: **shipped_organic** - approval: **implied**
 _created 2026-11-27 02:05 · updated 2026-12-17 02:05 · refined_
 - **⏰ Due:** 2026-12-21 02:00 — Soak exit: any camera_stream_hold_released HIGH since 12-14? yes -> check exactly one LOW on recovery; no -> park with trigger.
@@ -1969,7 +1988,7 @@ _created 2026-11-27 02:05 · updated 2026-12-17 02:05 · refined_
   - `mergeprep_2026_12_11_overnight`: Re-merged onto current develop (39 commits past the 12-10 candidate, incl. v5.108.56/57) as candidate/overnight-1211 (a6e9ccf04, pushed), merge clean. Full suite on the merged tree (-n auto, 235 s): 18 failed / 24,675 passed, the same 18...
   - `organic_check_2026_12_17_overnight`: PENDING, not testable yet (URA DB notification_log since 12-14, 02:0x CST): no panel-camera HIGH hold-released page since the v5.108.58 ship, so the recovery LOW path has not run (only two MEDIUM camera_stuck stuck-signal rows on 12-14 2...
 
-### `HUMIDITY-FAN-STUCK-DWELL-LOOP-1` - Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `HUMIDITY-FAN-STUCK-DWELL-LOOP-1` - Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **humidity_fan** - status: **shipped_organic**
 _created 2026-12-13 18:30 · updated 2026-12-17 02:05_
 - **⏰ Due:** 2026-12-22 02:00 — Soak exit: re-run .claude/scratch/op1217/hfan.py (recorder cap-then-refire check); none by then -> park with trigger next shower-stuck report.

@@ -2744,6 +2744,42 @@ helpers) proving the work happens on the loop. Beware: several test files
 replace `homeassistant.core.callback` with a no-op at import, so a decorator
 check must not depend on the patched name.
 
+### Bug Class #65 — State context used as provenance past its 5 s lifetime ⚠️
+
+**Symptom.** Code decides "URA wrote this" (or "a person wrote this") from
+`state.context` long after the write. HA keeps a service call's context on an
+entity only for `CONTEXT_RECENT_TIME_SECONDS = 5` (`helpers/entity.py:82`,
+`1235-1240`); any later write, including an attribute-only refresh or a late
+device report, gets a fresh Context. A context check minutes later is wrong in
+both directions: URA's own write looks foreign, and a person using a URA-owned
+control (Room lights switch) looks like URA.
+
+**Exemplar.** v5.108.60 plan review P-M2 and review A-M1: the sleep-gate
+quick-return restore first keyed on `is_ura_context(state.context)`; it would
+have silently skipped restores after an attribute refresh, and its OR-shortcut
+would have overridden a person's OFF made through URA's Room lights switch.
+
+**Detection.** Any `is_ura_context` / `context.user_id` / `context.parent_id`
+read on a state that may be older than a few seconds.
+
+**Anchor pattern.** Use `last_changed` (does not move on attribute-only
+writes; does move on any on/off cycle) against a recorded write time plus a
+bounded slack. Test with an attribute-only update after the write, and with a
+URA-context write past the bound.
+
+### Bug Class #66 — Area lookup by `entity.area_id` only
+
+**Symptom.** Code that finds a room's entities via
+`entity_registry.entities` filtered on `entity.area_id` misses every entity
+whose area comes from its device (the HA default). On the live house 87 of 89
+configured room main lights carried no entity-level area, so the RESILIENCE-003
+exit verify always reported "confirmed" and `sensor.<room>_lights_on` read 0.
+
+**Anchor pattern.** Resolve entity area, else device area
+(`er.async_entries_for_area` + `dr.async_entries_for_area` ->
+`er.async_entries_for_device`), or better, check the entities the room is
+configured to control. Fixed in v5.108.60 (`coordinator._get_entities_in_area`).
+
 ### Bug Class Prevention
 
 **After discovering new bug class:**
