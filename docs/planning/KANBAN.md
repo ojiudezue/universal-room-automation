@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-16T16:14:07-06:00_ - _Data commit: `928eba2e3813`_ - _last_reconciled: 2026-12-14_
+_Generated: 2026-12-17T02:05:46-06:00_ - _Data commit: `7403901721e5`_ - _last_reconciled: 2026-12-14_
 
 
 ## Columns
@@ -16,10 +16,10 @@ _Generated: 2026-12-16T16:14:07-06:00_ - _Data commit: `928eba2e3813`_ - _last_r
 | 🔨 In progress | 6 |
 | 🔍 Review | 2 |
 | ⏸️ Waiting on operator | 45 |
-| ⏳ Waiting on me (Claude) | 3 |
+| ⏳ Waiting on me (Claude) | 4 |
 | 🚀 Shipped (organic open) | 3 |
 | 🅿️ Parked | 160 |
-| ✅ Done | 543 |
+| ✅ Done | 542 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -1829,7 +1829,7 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (3)
+## ⏳ Waiting on me (Claude) (4)
 _I owe something_
 
 ### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#1 · WSJF 6.5 · v6 tc5 u2 /e2_
@@ -1875,7 +1875,21 @@ _created 2026-10-14 02:50 · updated 2026-12-10 02:10 · refined_
   - `measured_2026_10_14_overnight`: HA Health Monitor diagnostics, ~50 min after the 01:16 CDT restart: gen-2 collections 59 (mean 1,804 ms, max 2,137 ms); gen-1 4,734 (mean 3.9 ms); gen-0 52,079. Stall samples: 44 of 50 are gen-2 GC; burst of one every ~3.5 s at 06:29-06:...
   - `measured_2026_12_10_overnight`: STILL-REAL and worse than the close line (HA REST + recorder, ~02:09 CST). Last 60 min: 18 loop stalls (target under 5/h), 14 of them (78%) attributed to python_gc, longest recent 0.64 s; gen-2 max 476 ms in the hour, 157 gen-2 collectio...
 
-### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **waiting_me**
+_created 2026-12-16_
+- **⏰ Due:** 2026-12-17 00:00
+- **Next:** Push ura-cards with the EV_WHY line to Master after 10:40 (kspush.py + preview), confirm the line renders, then close.
+- **Forensic keys (7):**
+  - `done_2026_12_17`: Operator 12-17: 'The EV pause reason is a bit scant on Ura v9 ... add something brief to all the skus'. v9 EV tile: Why paused line from sensor.ura_energy_coordinator_ev_charging_status pause_reason_human, grouped by reason (Garage A + B...
+  - `done_2026_12_16d`: Operator asked why the draft-2 solar->house curve (docs/dashboard-prototypes/ura-v9/gen_b2.py:229) was missing: dropped without record in the first build fe76b448d (boxes moved y50->40 to reclaim its space). Restored, and every flow arro...
+  - `done_2026_12_16c`: Operator: 'Make the updates to the URA v9 dashboard to the KS native version as well'. Native energy view has no controls tile (header fix N/A). New plugin card energy-today (ura-cards 0.4.2) under Power now: grid in/out/net, solar, batt...
+  - `tier`: 1
+  - `done_2026_12_16`: pages.py: controls tile now flows header-then-controls (button-card centred #container with height:auto, controls were absolute at 74px). Top Energy tile gains a 'Sent to grid' column: today (ura energy_export_today), this cycle (energy_...
+  - `done_2026_12_16b`: Operator asked for an import/export lockup like the SPAN flow: 'Sent to grid' column replaced by a compact Energy today strip under the cost table: grid in, grid out, net, solar, battery out (recorder change of Envoy lifetime discharged ...
+  - `residual`: No all-time export shown: Envoy lifetime_net_energy_production says 3.5 MWh, Enphase cloud site_grid_export says 8,153 kWh; unreconciled, so neither is displayed.
+
+### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
 _created 2026-12-10 18:30 · updated 2026-12-17 02:06 · refined ×1_
 - **Origin:** 2026-12-10 - Found while bisecting the 0.5.71 'hang' on Study B (KIOSK-NATIVE-DASH-PORT-1, operator 'drive task 1-6'). Not a plugin effect.
@@ -4260,7 +4274,7 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (543)
+## ✅ Done (542)
 _closed, evidence in refs_
 
 ### `NIGHTLIGHT-HA-AUTOMATION-URA-DUAL-OWNER-1` - Six ThirdReality night lights are driven by both an HA automation and a URA room, so the two fight on motion — _WSJF 5.0 · v5 tc3 u2 /e2_
@@ -4277,17 +4291,6 @@ _created 2026-12-16_
   - `done_2026_12_16`: 9 ordinary night-light automations rewritten to one pattern via REST (backup .claude/scratch/nightlight_automations_backup_20261216.json): sleep red rgb 255,30,10 (= URA NIGHT_LIGHT_SLEEP_RED_RGB, was pink 255,118,140 / 255,153,157 / 255...
   - `garage_hallway_suggestions_2026_12_16`: (1) BUG: current_lux reads sensor.rgbw_motion_lux_3rdr_zigbee_garagehallway_illuminance_2_illuminance (does not exist) -> always 0 -> lights on every motion in daylight; should be ..._illuminance_2. (2) night colour 255,50,30 -> 255,30,1...
   - `adjacency`: ADJACENT to NIGHTLIGHT-RED-RECONCILE-PARITY-1 (URA red value reused, no code change) and NIGHT-LIGHTS-HOUSE-SLEEP-ALL-ROOMS-1 (URA sleep lighting); NEW as an HA-config ownership decision.
-
-### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboard** - status: **done**
-_created 2026-12-16_
-- **Forensic keys (6):**
-  - `done_2026_12_16d`: Operator asked why the draft-2 solar->house curve (docs/dashboard-prototypes/ura-v9/gen_b2.py:229) was missing: dropped without record in the first build fe76b448d (boxes moved y50->40 to reclaim its space). Restored, and every flow arro...
-  - `done_2026_12_16c`: Operator: 'Make the updates to the URA v9 dashboard to the KS native version as well'. Native energy view has no controls tile (header fix N/A). New plugin card energy-today (ura-cards 0.4.2) under Power now: grid in/out/net, solar, batt...
-  - `tier`: 1
-  - `done_2026_12_16`: pages.py: controls tile now flows header-then-controls (button-card centred #container with height:auto, controls were absolute at 74px). Top Energy tile gains a 'Sent to grid' column: today (ura energy_export_today), this cycle (energy_...
-  - `done_2026_12_16b`: Operator asked for an import/export lockup like the SPAN flow: 'Sent to grid' column replaced by a compact Energy today strip under the cost table: grid in, grid out, net, solar, battery out (recorder change of Envoy lifetime discharged ...
-  - `residual`: No all-time export shown: Envoy lifetime_net_energy_production says 3.5 MWh, Enphase cloud site_grid_export says 8,153 kWh; unreconciled, so neither is displayed.
 
 ### `ZWAVE-CONTROLLER-HUNG-1214-1` - Z-Wave USB controller hung at 14:30 on 12-14; every Z-Wave device (77 entities) has been unreachable since — _WSJF 16.0 · v6 tc8 u2 /e1_
 thread: **security** - status: **done** - approval: **blocked**

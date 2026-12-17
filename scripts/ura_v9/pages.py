@@ -269,7 +269,9 @@ const ONS=`<style>@media (max-width:700px){.ons{flex-wrap:wrap}.ons .onn{flex-ba
 ${sb(-30,'−','Start 30 minutes earlier')}<span style="font-size:30px;font-weight:300;line-height:1;white-space:nowrap;min-width:84px;text-align:center">${tv[0]}<span style="font-size:14px;color:#8a9299;margin-left:4px">${tv[1]}</span></span>${sb(30,'+','Start 30 minutes later')}
 <span class="onn teal" style="font-size:13.5px;line-height:1.4;flex:1 1 0;min-width:0">${note}</span></div>`;
 const cell=(a,b,c)=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px;position:relative;overflow:hidden">${a}${b}${c}</div>`;
+const _PR=A(E.evs,'pause_reason_human')||{};const _lab=k=>k==='garage_a'?'Garage A':k==='garage_b'?'Garage B':(E.l1s||[]).includes(k)?'L1':((S(k)||{}).attributes||{}).friendly_name||k;const _g={};Object.entries(_PR).forEach(([k,r])=>{if(!r)return;const l=_lab(k);(_g[r]=_g[r]||[]);if(!_g[r].includes(l))_g[r].push(l)});const why=evs==='paused'?Object.entries(_g).map(([r,ls])=>`<b>${ls.join(' + ')}</b> ${r}`).join('<span class="dim"> · </span>'):'';
 return CSS+`${hd('car','EV charging',`${evst} | plan ${cap(plan)}`)}
+${why?`<div class="sm" style="margin-top:6px"><span class="dim">Why paused: </span>${why}</div>`:''}
 <div class="mg" style="display:grid;grid-template-columns:1fr 1fr 1fr 1.2fr;gap:12px;margin-top:12px">
 ${cell(`<span class="xs dim">CX-90 · Garage A</span>`,`<span class="mid">${soc??'—'}%</span>`,`<span class="xs dim">${rng??'—'} mi range</span><img src="/local/ura_vehicles/cx90_3.png" style="position:absolute;right:-40px;bottom:-4px;width:110px;opacity:.9">`)}
 ${cell(`<span class="xs dim">BMW X5 · not connected</span>`,`<span class="mid dim">—</span>`,`<span class="xs dim">placeholder until it’s linked</span>`)}
