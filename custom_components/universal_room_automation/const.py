@@ -1,6 +1,6 @@
 """Constants for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.59
+# Universal Room Automation vv5.108.60
 # Build: 2026-03-20
 # File: const.py
 # v3.3.5.1: Fixed OptionsFlow abort messages (no_zones_configured), expanded device sensors,
@@ -31,7 +31,7 @@ DOMAIN: Final = "universal_room_automation"
 
 # Integration info
 NAME: Final = "Universal Room Automation"
-VERSION: Final = "v5.108.59"
+VERSION: Final = "v5.108.60"
 
 # EC-LOADED-VS-INSTALLED-VERSION-1 — how often the on-disk manifest is re-read
 # to detect an installed-but-not-restarted deploy. Rung 1 (module constant):
@@ -7645,3 +7645,19 @@ CENSUS_LADDER_COMFORT_FALSE_GUEST_MAX: Final = 0.02
 # The downgrade switch (rung 3, default ON, RestoreEntity; OFF = every class
 # reads trust). hass.data flag key written by the switch.
 CROSSING_VISION_AUTHORITY_HASS_KEY: Final = "crossing_vision_census_authority_on"
+
+# SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 (PLANNING_sleep_gate_vacancy_main_lights.md
+# §6). Rung 1 (module constants): operator-ruled behaviour and protocol timing,
+# changes go through review.
+# Kill switch: False = today's night-light-only gated vacancy (D1).
+SLEEP_GATE_MAIN_LIGHTS_OFF_ENABLED: Final = True
+# Quick-return window after a sleep-gated vacancy turned mains off (D2).
+# 0 = never restore. 600 s from the 30-day re-entry curve (plan §0.5).
+SLEEP_GATE_QUICK_RETURN_WINDOW_S: Final = 600
+# Slack on the last_changed bound for late off reports from cloud lights (D2).
+SLEEP_GATE_RESTORE_SLACK_S: Final = 30
+# Exit-verify base delay; the room's off transition is added (D3).
+EXIT_VERIFY_DELAY_S: Final = 3
+# Still-on-after-retry vacancies per room per local day before a page (D4).
+# 0 = never page.
+EXIT_STILL_ON_PAGE_MIN_PER_DAY: Final = 2

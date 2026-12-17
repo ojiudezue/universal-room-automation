@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-14T02:05:14-06:00_ - _Data commit: `8d04396b2335`_ - _last_reconciled: 2026-12-13_
+_Generated: 2026-12-17T07:50:57-06:00_ - _Data commit: `6e213c72995d`_ - _last_reconciled: 2026-12-14_
 
 
 ## Columns
@@ -10,41 +10,26 @@ _Generated: 2026-12-14T02:05:14-06:00_ - _Data commit: `8d04396b2335`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 1 |
+| 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
-| 📝 Planned | 31 |
-| 🔨 In progress | 5 |
-| 🔍 Review | 3 |
-| ⏸️ Waiting on operator | 44 |
-| ⏳ Waiting on me (Claude) | 2 |
+| 📝 Planned | 29 |
+| 🔨 In progress | 6 |
+| 🔍 Review | 2 |
+| ⏸️ Waiting on operator | 45 |
+| ⏳ Waiting on me (Claude) | 4 |
 | 🚀 Shipped (organic open) | 3 |
 | 🅿️ Parked | 160 |
-| ✅ Done | 537 |
+| ✅ Done | 542 |
 
 ## 📥 Inbox (0)
 _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (1)
+## 🔬 Investigating (0)
 _measuring; truth not yet known_
 
-### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboard** - status: **investigating**
-_created 2026-12-10 18:30 · updated 2026-12-14 02:03 · refined ×1_
-- **Origin:** 2026-12-10 - Found while bisecting the 0.5.71 'hang' on Study B (KIOSK-NATIVE-DASH-PORT-1, operator 'drive task 1-6'). Not a plugin effect.
-- **Why:** Study B (10.1in RK3566, UI scale 1.25), 9 KS cold starts 12-10 17:00-18:25: v9 loaded in about half; the rest showed HA's 'Reload UI' error or were still loading at 150 s, with KS CPU 60-80%. Plugin on or off made no difference. A ks-wat...
-- **Next:** Passive: read ks-watchdog render lines each overnight pass (rendered vs not rendered per panel) to build the fleet failure rate with no test runs. Attended (daytime, Homelab hold): compare a stuck vs loaded start (websocket timing / what...
-- **Forensic keys (9):**
-  - `tier`: 1
-  - `hypotheses`: (1) slow device + 5 MB config: frontend times out or loses the websocket while building cards; (2) global resources (Prism-Dashboard, material-you-utilities; the latter is the URA-V8-PANEL-RENDER-SPIN-1 suspect #1) break the load on the ...
-  - `operator_2026_12_11_prism`: 1 - A (remove duplicate Prism + material-you-utilities). Done 12-11 via HA websocket lovelace/resources/delete: removed 358d6a44 (/local/community/Prism-Dashboard/prism-dashboard.js, unversioned) and 62705d7c (material-you-utilities.min....
-  - `measured_2026_12_11_after_prism`: Study B, Homelab hold on. 9 starts scored at 75 s: all not loaded (8 Loading splash, 1 Reload UI). Then 1 start sampled 30/60/120/180 s: splash, spinner, LOADED at 120 s. Then 6 starts sampled every 15 s to 240 s: loaded ~120, ~120, ~180...
-  - `measured_2026_12_12_overnight`: Offline size breakdown of what the panel must download (read-only, /config/.storage/lovelace.ura_v9, 02:01 CST; no panel woken). The 7.4 MB file is pretty-printed; the compact JSON the frontend receives is 3.11 MB. Of that: 72 button_car...
-  - `measured_2026_12_11_overnight`: Read-only (/config/.storage lovelace_resources + every lovelace_* dashboard + /config/themes + frontend user data, 02:05 CST). (1) Prism-Dashboard is registered TWICE as a global module resource: /local/community/Prism-Dashboard/prism-da...
-  - `paged_2026_12_11_overnight`: Paged 02:12 CST in one quiet notification (notify.madronehapushover via HA REST, priority -1; the HA connection tool was down this run).
-  - `measured_2026_12_13_overnight_watchdog_log`: Passive read, no panel woken (ks-watchdog log on CT 107 + HA recorder history, 02:03 CST). The new watchdog render check (KS-WD-RENDER-1) has now scored 3 organic cold starts. 12-12 10:45 CST, just after a global hold lifted (HA last res...
-  - `measured_2026_12_14_overnight_watchdog_log`: Passive read (pve1 pct exec 107, /var/log/ks-watchdog.log render lines, 02:0x CST): no new cold starts since 12-12 10:59, so the tally is unchanged at 4 scored starts: Master 1/1 rendered, Study B 1/1, Study A 0/2 (third start outside th...
+_(none)_
 
 ## 🧭 Pre-planning (14)
 _idea being decomposed_
@@ -247,7 +232,7 @@ _updated 2026-10-21 22:05_
   - `verified_capabilities`: Per-room MQTT identity already fleet-safe: clientId wall-tablet-<room>, topics home/wallpanel/<room>/{led,sensors,status}; LWT availability; self-registers via MQTT Discovery (no YAML).
   - `orchestrator_assessment`: HIGHEST VALUE IS THE SENSORS, NOT THE CONTROL SURFACE. Per-room lux is a first-class input URA's lighting logic already consumes; a tablet in every room is a lux+temp+humidity fleet arriving for free. That likely beats the quick-action U...
 
-## 📝 Planned (31)
+## 📝 Planned (29)
 _has plan / acceptance_
 
 ### `DASH-ANOMALY-COVERAGE-BADGE-1` - PWA badge shows anomaly severity only: add coverage (e.g. HVAC 3/5 partial) so blind coordinators are visible without reading attributes — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
@@ -269,23 +254,7 @@ _created 2026-11-11 13:30_
   - `tier`: 1
   - `adjacency`: Swept with the audit; NEW.
 
-### `TEST-SUITE-POLLUTION-AND-STALE-DRILLS-1` - Test hygiene: fan_incident replay corrupts real homeassistant.core; two stale mutation drills — _#3 · WSJF 5.0 · v2 tc1 u2 /e1_
-thread: **quality** - status: **planned**
-_created 2026-11-07 17:30 · updated 2026-12-10 02:11 · refined_
-- **Why:** (1) quality/tests/test_fan_incident_2026_08_01_replay.py:146-153 setattr()s MagicMock onto the REAL homeassistant.core (State/Event/HomeAssistant/callback) at import; it breaks later real-HA tests (lockout real-HA test needed a restore f...
-- **Next:** Build (Tier 1, test-only): make the 4 isolation-failing files import the real package (or scope their stub with _d7_isolation.import_scope) so each passes alone and in -n 6; then the unscoped-template sweep. Not built overnight 12-02 (bu...
-- **Forensic keys (9):**
-  - `INSTANCE_2026_11_14_batch2`: Batch 2 gate fixes found more of this class. Fixed in release/batch-2: - d30c1160: test_fan_incident_2026_08_01_replay.py and test_activity_logger.py restore what they stub; - 75bd75e1: four collection-time leakers (test_fan_manual_off_c...
-  - `tier`: 1
-  - `verify_2026_11_08_overnight`: STILL-REAL for (1): quality/tests/test_fan_incident_2026_08_01_replay.py:146-155 still setattr()s mocks onto an already-imported real module at import time (the 'else: setattr(_existing, ...)' branch), so it pollutes later real-HA tests....
-  - `INSTANCE_2026_11_26_overnight`: Two more order-dependence shapes seen in the 11-26 combo runs: (a) a test importing the package at module level gets an earlier test's sys.modules stub (fixed in that test with a resolve-real-module fixture; the stub-leaving harnesses e....
-  - `INSTANCE_2026_12_03_order_flakes`: Order-dependent in full-suite runs, pass alone: test_hvac_zone_sweep_cleanup.py::test_row1_site_skips_sweep_when_lighting_occupied (positive control fails, zone 'deferred:climate_unreadable'; also failed in the earlier 3b-base and music-...
-  - `INSTANCE_2026_12_03_d7_drill`: URA_SOURCE_MUTATION=1 D7 drill test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_nm_routing.py] fails: anchor test_exterior_cycle2.py::test_vehicle_in_flight_guard_dedups_fused_edges stays green (mutated_rc=0) when the d...
-  - `verified_2026_12_02_overnight`: PARTIALLY-DONE (develop 4f787f889, run 02:1x CST). (1) DONE: test_fan_incident_2026_08_01_replay.py:146-160 now records _ha_attr_overrides and restores them after the file. (2) DONE: MUTATION_m2 anchor retargeted 11-20 (BLE-EXTEND-DRILL-...
-  - `INSTANCE_2026_12_08_overnight`: Two more order-polluted files on develop 39307287b (full suite, 02:10-02:19 CST: 17 failed / 24488 passed): quality/tests/test_ec_export_zero_fire.py (12 tests) and quality/tests/test_egress_display_reread_and_tz.py (5). All 17 pass when...
-  - `INSTANCE_2026_12_10_kanban_ship_board_shape`: New failure, data-dependent: quality/tests/test_kanban_ship.py::test_record_arc_cuts_writes_reason_on_card_only fails alone on develop. It copies the LIVE board and cuts its first card; since 12-09 the first card is a one-line JSON card ...
-
-### `CENSUS-MAIN-ENTRY-DOOR-FIELD-DEAD-1` - Camera census 'main entry door' claims arrival estimates but has no reader — _#4 · WSJF 5.0 · v2 tc1 u2 /e1_
+### `CENSUS-MAIN-ENTRY-DOOR-FIELD-DEAD-1` - Camera census 'main entry door' claims arrival estimates but has no reader — _#3 · WSJF 5.0 · v2 tc1 u2 /e1_
 thread: **platform** - status: **planned**
 _created 2026-11-11 13:30 · updated 2026-12-11 02:11_
 - **Why:** Help text promises behaviour nothing implements.
@@ -295,7 +264,7 @@ _created 2026-11-11 13:30 · updated 2026-12-11 02:11_
   - `adjacency`: Swept with the audit; NEW.
   - `verified_2026_12_11_overnight`: STILL-REAL (grep of develop): CONF_MAIN_ENTRY_DOOR (const.py:3405) is read only by the config flow itself (config_flow.py:4648 cleanup, :4895 form default); no coordinator or census code reads it. Not built tonight: 3 cards already in re...
 
-### `VISION-INTERIOR-SIGHTINGS-1` - Interior vision - unnamed sightings ("2 people in the family room") from interior cameras, fused with NVR faces — _#5 · WSJF 4.3 · v8 tc3 u2 /e3_
+### `VISION-INTERIOR-SIGHTINGS-1` - Interior vision - unnamed sightings ("2 people in the family room") from interior cameras, fused with NVR faces — _#4 · WSJF 4.3 · v8 tc3 u2 /e3_
 thread: **identity** - status: **planned**
 _created 2026-11-13 18:00 · updated 2026-11-27 02:06_
 - **Origin:** 2026-11-13 - Operator: "We need this. Sequence is optional as long as you don't drop it. Add to arc." (on unnamed interior sightings after crossing vision).
@@ -329,7 +298,7 @@ _created 2026-11-13 18:00 · updated 2026-11-27 02:06_
   - `decisions_2026_11_14`: Answer: NVR body-count error never measured vs truth; only door evidence (hand-label 22/30 = 73%). Plan rewrite: D0 measures interior NVR count error vs graded truth; D2 = sampling + correction budget sized by error (not only on disagree...
   - `operator_2026_11_14_dynamic_sampling`: It can be dynamic. Especially close to entires and not so much in steady state. => D2 sampling rule: dense sampling in a near-entry window after a door crossing / room entry while counts are changing, sparse in steady state; window and s...
 
-### `TEST-HARNESS-REAL-HA-DEFAULT-1` - Make the real-HA venv the default test harness — the blocker is ONE plugin fixture, not the "large infrastructure project" every review doc assumed — _#6 · WSJF 3.8 · v8 tc5 u6 /e5_
+### `TEST-HARNESS-REAL-HA-DEFAULT-1` - Make the real-HA venv the default test harness — the blocker is ONE plugin fixture, not the "large infrastructure project" every review doc assumed — _#5 · WSJF 3.8 · v8 tc5 u6 /e5_
 thread: **quality** - status: **planned** - approval: **explicit**
 _created 2026-08-23 18:20 · updated 2026-09-23 05:05 · initial_
 - **Problem / Solution:**
@@ -348,7 +317,7 @@ _created 2026-08-23 18:20 · updated 2026-09-23 05:05 · initial_
   - `THE_BLOCKER_NAMED_2026_08_23`: Every review doc calls this "a large infrastructure project" because switching appeared to break everything: the full suite under the real-HA venv gives 1 passed / 26 skipped / 9,733 ERRORS. IT IS NOT THE TESTS. Individually they pass un...
   - `REFUTED_2026_09_21`: THE CARD'S HEADLINE CLAIM IS WRONG AND I AM MARKING IT WRONG RATHER THAN ADDING A SECOND STORY. The card (and its parent) asserted that the harness was broken in .venv-ha on Python 3.13 such that 10,560 of 10,588 tests ERROR out, and tha...
 
-### `HA-2027-DEPRECATIONS-URA-1` - URA deprecation warnings seen on the Wigton install (break in HA 2027.8-2027.9) — _#7 · WSJF 3.7 · v6 tc3 u2 /e3_
+### `HA-2027-DEPRECATIONS-URA-1` - URA deprecation warnings seen on the Wigton install (break in HA 2027.8-2027.9) — _#6 · WSJF 3.7 · v6 tc3 u2 /e3_
 thread: **platform** - status: **planned**
 _created 2026-10-05 · updated 2026-10-18 02:02_
 - **Why:** A Wigton-side session reported URA deprecation warnings in the Wigton HA log that become hard failures in HA 2027.8-2027.9; it deliberately left URA untouched. Main-house system_log (2026-10-05) shows no deprecation entries, but boot-tim...
@@ -367,7 +336,7 @@ _created 2026-10-05 · updated 2026-10-18 02:02_
   - `sweep_2026_10_05`: ADJACENT to AGGREGATION-ENTITY-ADDED-THREAD-SAFETY-1 (done; frame-walker artifact) and the via_device 2026.9 card (done). NEW: no open deprecation card.
   - `DEDUPE_2026_11_05`: Folded in a duplicate (CONFIG-FLOW-ADVANCED-FIELDS-ALWAYS-SHOWN-1, minted without sweep). New evidence: HA flow-steps doc (contributors.home-assistant.io/core/integrations/flow-steps/) says show_advanced_options always returns True until...
 
-### `BLE-LOCATION-QUALITY-1` - BLE room location flaps (Oji 76/h, Jaya 62/h raw Bermuda changes): act on the 10-23 3D-house/trilateration read: full-time proxy scanning, stairs-only floor change, hold last room when quiet; 3D twin parked — _#8 · WSJF 3.7 · v6 tc3 u2 /e3_
+### `BLE-LOCATION-QUALITY-1` - BLE room location flaps (Oji 76/h, Jaya 62/h raw Bermuda changes): act on the 10-23 3D-house/trilateration read: full-time proxy scanning, stairs-only floor change, hold last room when quiet; 3D twin parked — _#7 · WSJF 3.7 · v6 tc3 u2 /e3_
 thread: **presence** - status: **planned**
 _created 2026-10-25 · updated 2026-11-04 02:11_
 - **Why:** Raw BLE flapping and floor jumps (Jaya Bedroom <-> Garage A) feed room occupancy, night lights and sleep logic; URA smoothing cuts it ~3.5x but the source is noisy.
@@ -390,7 +359,7 @@ _created 2026-10-25 · updated 2026-11-04 02:11_
   - `harm_2026_10_25`: docs/planning/AUDIT_ble_flap_harm_2026_10_25.md: only real harm = Jaya Bedroom read vacant 85 min (10-19) / 71 min (10-20) while Jaya in bed, because BLE flip to Jaya Bathroom withdraws the bedroom BLE hold (coordinator.py ~4066-4218) an...
   - `status_note`: narrowed to Jaya Bedroom night hold
 
-### `V9-ZONE1-PRESET-VS-SUMMARY-1` - v9 Climate zone 1: preset pill reads Home while decision_summary says Away since 18:14 — _#9 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `V9-ZONE1-PRESET-VS-SUMMARY-1` - v9 Climate zone 1: preset pill reads Home while decision_summary says Away since 18:14 — _#8 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **planned**
 _created 2026-12-05 18:25 · updated 2026-12-06 02:02 · refined_
 - **Problem / Solution:**
@@ -405,7 +374,7 @@ _created 2026-12-05 18:25 · updated 2026-12-06 02:02 · refined_
   - `card_was_wrong_2026_12_06`: WRONG: the origin note 'zone 1 thermostat falsely reports home while URA re-sends away every 10 min'. Refuted by the recorder: the thermostat reported away the whole 18:14-18:49 window; 'home' was URA's own stale cache. URA did not re-se...
   - `side_observation_2026_12_06`: Not this card's scope, recorded for the HVAC thread: the 18:14 away fired with reason stale_occupancy (D6 stuck-sensor branch, hvac.py:3750) while zone_1_status showed occupied_rooms=[Master Bedroom], continuous_occupied_hours=4.2 - i.e....
 
-### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#10 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#9 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **kanban-infra** - status: **planned**
 _created 2026-11-30 12:00 · updated 2026-12-08 02:06_
 - **Origin:** 2026-11-30 - Cross-session from Factotum 1126: Oji had it run Google's Modern Web Guidance audit on its board (derived from Homelab's renderer) and asked URA to absorb and adjust. Audit: ~/Code/Factotum/docs/reviews/board-web-standards-a...
@@ -415,7 +384,7 @@ _created 2026-11-30 12:00 · updated 2026-12-08 02:06_
   - `tier`: 1
   - `verified_2026_12_08_overnight`: PARTIALLY-DONE (read of scripts/kanban_render.py, ~02:05 CST). Already fine: OS dark mode exists (@media prefers-color-scheme at render:702; there is no theme toggle, so item 5 does not apply); the Decisions view textarea has a real <lab...
 
-### `SAFETY-NO-INITIAL-SENSOR-PASS-1` - After a restart or URA reload, Safety does not know about a smoke/CO/leak detector that is still on — _#11 · WSJF 3.0 · v8 tc5 u2 /e5_
+### `SAFETY-NO-INITIAL-SENSOR-PASS-1` - After a restart or URA reload, Safety does not know about a smoke/CO/leak detector that is still on — _#10 · WSJF 3.0 · v8 tc5 u2 /e5_
 status: **planned** - approval: **explicit**
 _updated 2026-10-21 22:05_
 - **Why:** Safety learns hazards only from state-change events; _async_periodic_check evaluates no sensors and setup reads no current states (plan review N1). So a detector still ON across a restart leaves _active_hazards empty: no hazard entity, a...
@@ -433,7 +402,7 @@ _updated 2026-10-21 22:05_
   - `related`: SAFETY-NM-REFIRE-UNWIRED-1
   - `groom_2026_10_18_overnight`: Next rewritten: the PICK was answered (operator approved on the board 10-17 22:59 CDT; triage took the recommended defaults). Its blocker (safety re-page merge) has cleared - feature/safety-nm-refire is 0 commits ahead of develop and con...
 
-### `REGISTRY-NOT-NAMES-1` - Replace every entity-name / suffix / slug guess (platform, NVR family, device, person, room) with registry lookups, house-wide — _#12 · WSJF 2.8 · v9 tc6 u2 /e6_
+### `REGISTRY-NOT-NAMES-1` - Replace every entity-name / suffix / slug guess (platform, NVR family, device, person, room) with registry lookups, house-wide — _#11 · WSJF 2.8 · v9 tc6 u2 /e6_
 status: **planned**
 _updated 2026-11-27 02:04 · refined ×1_
 - **Origin:** 2026-11-13 - Operator on perimeter and census still guessing NVR family from names.
@@ -456,7 +425,7 @@ _updated 2026-11-27 02:04 · refined ×1_
   - `verified_2026_11_15_overnight`: CARD-WAS-WRONG on lane/next: the read-only sweep this card asked for is DONE (docs/planning/AUDIT_registry_not_names_sweep_2026_11_13.md, 171 raw hits, 8 clusters, ~45 sites; children carded). Investigation CONFIRMED -> umbrella in_progr...
   - `sweep_2026_11_13`: AUDIT_registry_not_names_sweep_2026_11_13.md: 171 raw hits, 8 clusters, ~45 decision sites. Children: ROOM-OCCUPIED-ENTITY-REGISTRY-RESOLVE-1, BLE-PERSON-SENSOR-REGISTRY-RESOLVE-1. NVR gaps for the witness plan: perimeter_alert.py:2179 s...
 
-### `HVAC-COMFORT-DEVIATION-PRODUCER-1` - HVAC anomaly comfort_deviation_hours has no producer: build a daily per-zone emit so a long setpoint miss (e.g. zone 2 212 min +8F) becomes an anomaly trip-wire — _#13 · WSJF 2.7 · v4 tc2 u2 /e3_
+### `HVAC-COMFORT-DEVIATION-PRODUCER-1` - HVAC anomaly comfort_deviation_hours has no producer: build a daily per-zone emit so a long setpoint miss (e.g. zone 2 212 min +8F) becomes an anomaly trip-wire — _#12 · WSJF 2.7 · v4 tc2 u2 /e3_
 thread: **hvac** - status: **planned**
 _created 2026-10-24 08:00_
 - **Origin:** 2026-10-24 - operator asked what HVAC anomaly partial means; README_v5.103.25 s5 named this card but it was never minted
@@ -466,7 +435,7 @@ _created 2026-10-24 08:00_
 - **Forensic keys (1):**
   - `swept_2026_10_24`: NEW. Swept board (HVAC-ANOMALY-BLIND-1 done, HVAC-BASELINE-MAXSAMPLES-1 parked, RESTART-SAFETY-DOCTRINE-1 planned = adjacent), BACKLOG, PLANNING_anomaly_detector_blind_metrics/hvac_short_cycle_producer. No existing card.
 
-### `FORM-CONDITIONAL-FIELDS-1` - Config forms, one plan: collapsed Advanced sections (A) + fields shown only when relevant (B, HA 2026.11 visible=) — _#14 · WSJF 2.7 · v4 tc2 u2 /e3_
+### `FORM-CONDITIONAL-FIELDS-1` - Config forms, one plan: collapsed Advanced sections (A) + fields shown only when relevant (B, HA 2026.11 visible=) — _#13 · WSJF 2.7 · v4 tc2 u2 /e3_
 thread: **platform** - status: **planned**
 _created 2026-11-06 15:20_
 - **Why:** Fields that only matter once another answer is set (e.g. fan-speed fields once a fan is chosen) should stay hidden until then. Distinct from A (collapsed Advanced sections, HA-2027-DEPRECATIONS-URA-1), which hides tuning knobs. Hidden fi...
@@ -478,7 +447,7 @@ _created 2026-11-06 15:20_
   - `revisit_trigger`: Operator upgrades the house to an HA 2026.11.x point release AND test harness pin raised (TEST-HARNESS-REAL-HA-DEFAULT-1).
   - `adjacency`: Swept board (HA-2027-DEPRECATIONS-URA-1, ONBOARDING-SIMPLIFY-1, TEST-HARNESS-REAL-HA-DEFAULT-1) + PLANNING_onboarding_simplify_phase2.md O-items: ADJACENT, carded as sibling because it has its own trigger and acceptance.
 
-### `FORM-TEXT-PLAIN-PASS-1` - Config form text: plain labels and one-line explainers everywhere, coordinators first (Presence worst) — _#15 · WSJF 2.7 · v4 tc2 u2 /e3_
+### `FORM-TEXT-PLAIN-PASS-1` - Config form text: plain labels and one-line explainers everywhere, coordinators first (Presence worst) — _#14 · WSJF 2.7 · v4 tc2 u2 /e3_
 thread: **platform** - status: **planned**
 _created 2026-11-11 12:10_
 - **Why:** Many fields have engineering names and no data_description. Text work rides with the forms A+B restructure because both touch the same steps in strings.json/translations/en.json; doing them apart means editing every step twice.
@@ -489,7 +458,7 @@ _created 2026-11-11 12:10_
   - `status_note`: build dispatched with forms release 1
   - `adjacency`: Swept board (SENSOR-FORM-PLAIN-TEXT-1 done, HVAC-KNOB-LABEL-PASS-1 done, FORM-CONDITIONAL-FIELDS-1): ADJACENT, sibling because acceptance differs (text accuracy, not save integrity).
 
-### `CAMERA-LIST-LIVE-REWIRE-1` - Saving perimeter/egress camera lists forces a full URA parent reload (watchdog hazard); rewire live instead (v5.107.0 plan D11) — _#16 · WSJF 2.2 · v5 tc2 u2 /e4_
+### `CAMERA-LIST-LIVE-REWIRE-1` - Saving perimeter/egress camera lists forces a full URA parent reload (watchdog hazard); rewire live instead (v5.107.0 plan D11) — _#15 · WSJF 2.2 · v5 tc2 u2 /e4_
 thread: **security** - status: **planned**
 _created 2026-11-09 00:30_
 - **Why:** perimeter_alert caches CONF_PERIMETER_CAMERAS / CONF_EGRESS_CAMERAS at setup with no refresh, and CameraIntegrationManager.async_discover clears maps before awaiting (camera_census.py:1057-1069), so a camera-list save must take the paren...
@@ -501,7 +470,7 @@ _created 2026-11-09 00:30_
   - `tier`: 3
   - `adjacency_2026_11_09`: Swept: RELOAD-WATCHDOG-HAZARD (done, fixed camera_person_entities only), EGRESS-CAMERA-LIST-STALE-5-NOT-3-1 (different: stale count), the reload-classification audit (parked #1). NEW card for the parked item.
 
-### `DOOR-VISION-GROUP-UNDERCOUNT-1` - Door vision undercounts every group of 3+ and returns false blanks: frames are 4 evenly spaced samples of the whole Frigate event (5-466 s), not centred on the crossing — _#17 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `DOOR-VISION-GROUP-UNDERCOUNT-1` - Door vision undercounts every group of 3+ and returns false blanks: frames are 4 evenly spaced samples of the whole Frigate event (5-466 s), not centred on the crossing — _#16 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **planned**
 _created 2026-11-15 14:30_
 - **Origin:** 2026-11-15 - Door-vision accuracy evaluation (AUDIT_door_vision_accuracy_2026_11_14.md), operator central question "is it counting well?".
@@ -517,7 +486,7 @@ _created 2026-11-15 14:30_
   - `tier`: 2
   - `sweep_2026_11_15`: NEW. No card covers frame selection or group counts; evaluation recommended it. Folds in the LOW: error rows keep no llmvision error text (4 errors at ~2.2 s, cause unknown).
 
-### `EGRESS-TRACKER-DIRECTION-1` - The egress tracker labels door direction wrong on about a third of readable crossings and often emits both an exit and an entry for one pass; every synchronous reader (arrival notify, census egress-face union, entered/exited sensors, perimeter) inherits it — _#18 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EGRESS-TRACKER-DIRECTION-1` - The egress tracker labels door direction wrong on about a third of readable crossings and often emits both an exit and an entry for one pass; every synchronous reader (arrival notify, census egress-face union, entered/exited sensors, perimeter) inherits it — _#17 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **planned**
 _created 2026-11-15 15:10_
 - **Origin:** 2026-11-15 - Door-vision evaluation + crossing Phase 3 review G (G1 HIGH: deferring the tracker fix is drift on the operator's named direction issue).
@@ -534,7 +503,7 @@ _created 2026-11-15 15:10_
   - `operator_2026_11_15_direction`: The things we see not working have to be reasoned through and fed back into our new plans ie the direction issue
   - `sweep_2026_11_15`: NEW. EGRESS-DIRECTION-AWARE-IDENTITY-1 is identity attach by direction (who), not direction correctness. No card covers the tracker's direction source (interior-camera timing windows, transit_validator.py:2408-2423) or its direction-keye...
 
-### `URAV8-ZONE-ENERGY-DISPLAY-1` - ura-v8: show energy on the zone chips under Rooms, and a house zone-energy breakdown card (pie/bar) on the Energy tab — _#19 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URAV8-ZONE-ENERGY-DISPLAY-1` - ura-v8: show energy on the zone chips under Rooms, and a house zone-energy breakdown card (pie/bar) on the Energy tab — _#18 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **planned**
 _created 2026-11-01 · updated 2026-11-03 02:02_
 - **Why:** Zone energy/power sensors exist (sensor.zone_<name>_energy_today / _total_power) and gain zone-level loads with ZONE-LIVE-POWER-ROLLUP-1. Caution: the Rooms view also renders on wall panels (URA-V8-PANEL-RENDER-SPIN-1, CPU spin) - chips ...
@@ -542,7 +511,7 @@ _created 2026-11-01 · updated 2026-11-03 02:02_
 - **Forensic keys (1):**
   - `tier`: 1
 
-### `LIGHT-CIRCUIT-MAP-1` - Match every light to the relay/dimmer that powers it; detach or smart-bulb-mode the circuits that feed smart bulbs so URA drives (and fades) the bulbs — _#20 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `LIGHT-CIRCUIT-MAP-1` - Match every light to the relay/dimmer that powers it; detach or smart-bulb-mode the circuits that feed smart bulbs so URA drives (and fades) the bulbs — _#19 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **lighting** - status: **planned** - approval: **approved**
 _created 2026-11-11 08:00 · initial_
 - **Why:** AUDIT_relay_bulb_detach_inventory.md (2026-10-13) found most Shelly/Sonoff channels feed dumb fixtures (steady single wattage), so detach would not help them. Real smart-bulb feeds: Tapo S515D kitchen (confirmed), Inovelli master (confir...
@@ -551,7 +520,7 @@ _created 2026-11-11 08:00 · initial_
 - **Forensic keys (1):**
   - `tier`: 2
 
-### `MEDIAROOM-FAN-LEFT-ON-STUCK-SENSORS-1` - Media room fan left running with stuck occupancy sensors and no failsafe turned it off; operator idea: a stuck sensor triggers the fan recheck (quiet the fan), and RF fans with unreliable on/off state — _#21 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `MEDIAROOM-FAN-LEFT-ON-STUCK-SENSORS-1` - Media room fan left running with stuck occupancy sensors and no failsafe turned it off; operator idea: a stuck sensor triggers the fan recheck (quiet the fan), and RF fans with unreliable on/off state — _#20 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **planned**
 _created 2026-11-15 14:20_
 - **Origin:** 2026-11-15 - Operator aside during the vision review.
@@ -573,7 +542,7 @@ _created 2026-11-15 14:20_
   - `INSTANCE_2026_11_15_upguest`: AUDIT_upguest_fan_held_occupancy_2026_11_15.md, folded here (same class). Guest Bedroom 2 held by one motion-class ZG-204ZV (registry model_id) on continuously since 13:51:48 with 1.5-4 s off pulses; nobody home since 13:09; house AWAY 1...
   - `related_finding`: Same stuck inputs block the crossing-ledger empty-house anchor (CENSUS-DECONFLICTION-LEDGER-1 INSTANCE_2026_11_15_ledger_unknown_since_boot: mediaroom Matter occupancy + Meross presence_motion held while the house is AWAY).
 
-### `CROSSING-LEDGER-NIGHT-ANCHOR-1` - Let the crossing ledger reset at night with guests present (residents + 1 per occupied non-resident bedroom, cap 2), not only when the house is empty — _#22 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `CROSSING-LEDGER-NIGHT-ANCHOR-1` - Let the crossing ledger reset at night with guests present (residents + 1 per occupied non-resident bedroom, cap 2), not only when the house is empty — _#21 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **vision** - status: **planned**
 _created 2026-11-29 16:00_
 - **Origin:** 2026-11-29 - Operator: 'find another reset option other than empty house e.g at night'; 'reset even with a guest... increment by an avg of 1. Usually 1 guest in a guest room, occasionally max is 2'; agreed motion check; 'reuse our machin...
@@ -583,7 +552,7 @@ _created 2026-11-29 16:00_
   - `arc_cut_v5_108_42`: Ship 2, Tier 3, planned
   - `tier`: 3
 
-### `EV-BATTERY-SOC-SETTINGS-NAMES-1` - EV home-battery settings (80/85/95): names that read right + help text so 85 and 95 aren't read as a pair (option A of the audit) — _#23 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EV-BATTERY-SOC-SETTINGS-NAMES-1` - EV home-battery settings (80/85/95): names that read right + help text so 85 and 95 aren't read as a pair (option A of the audit) — _#22 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **planned**
 _created 2026-12-02 19:30_
 - **Origin:** 2026-12-02 - Arc knob-parsimony pass flagged three EV battery-SOC settings; audit found them distinct but mislabeled.
@@ -601,7 +570,7 @@ _created 2026-12-02 19:30_
   - `name_eval_round4_2026_12_02`: Operator set R4: EV: Pause Until Battery 85 (3.0, 3/3), EV: Battery Drain Floor 80 (2.7), Spill to EV After 95 (3.7, 3/3) - best or tied on every rule. Residual: 'battery' not said to be home; 80/85 read as a stop/restart pair by 2 reade...
   - `operator_2026_12_02_names_approved`: Approved
 
-### `EV-L1-CHARGING-STATUS-1` - URA reports EV 'charging' and counts 1.44 kW per L1 socket whenever a Garage A plug socket is on, even with no car plugged in — _#24 · WSJF 2.0 · v5 tc3 u2 /e5_
+### `EV-L1-CHARGING-STATUS-1` - URA reports EV 'charging' and counts 1.44 kW per L1 socket whenever a Garage A plug socket is on, even with no car plugged in — _#23 · WSJF 2.0 · v5 tc3 u2 /e5_
 thread: **energy** - status: **planned**
 _created 2026-12-07 10:45 · updated 2026-12-08 02:10_
 - **Origin:** 2026-12-07 - Operator: 'L1 charger. Even though the max draw on the charger is below some thresholds we should be able to know when it's drawing separate from when it's free to charge ie it can be charge window open and the car full in w...
@@ -622,7 +591,7 @@ _created 2026-12-07 10:45 · updated 2026-12-08 02:10_
   - `operator_questions`: Q1: the 'L1 Charger Garage A' sensor is typed 'plugged in' but means 'a socket is on'. Keep, rename, or switch it to 'drawing'? (plan default: keep). Q2: after deploy, do you pick the circuit sensor in settings yourself, or should that s...
   - `plan_review_2026_12_08_overnight`: Adversarial plan review (ura-planner, framing: completeness + builder prediction): FIX-PLAN-FIRST on HIGH-1 (the EVSE status merge at energy_pool.py:3484-3490 would drop the new l1_circuit dict, so it never reaches the sensor). Reviewer ...
 
-### `V9-GENERATOR-REVIEW-RESIDUALS-1` - v9 generator: optional entity misses are silent, a few non-URA ids are built from strings, and the lights-on count scans every light — _#25 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `V9-GENERATOR-REVIEW-RESIDUALS-1` - v9 generator: optional entity misses are silent, a few non-URA ids are built from strings, and the lights-on count scans every light — _#24 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **planned**
 _created 2026-12-09 22:30_
 - **Problem / Solution:**
@@ -632,7 +601,7 @@ _created 2026-12-09 22:30_
 - **Forensic keys (1):**
   - `tier`: 1
 
-### `AV-CLOSET-UPS-BATTERY-1` - AV closet UPS battery is dead (reads 100%, collapses at transfer) so the network drops on every grid outage — _#26 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `AV-CLOSET-UPS-BATTERY-1` - AV closet UPS battery is dead (reads 100%, collapses at transfer) so the network drops on every grid outage — _#25 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **platform** - status: **planned**
 _created 2026-12-05 02:00 · updated 2026-12-10 02:09_
 - **Origin:** 2026-12-05 - Operator: 'the ups battery issues are mean we lose network when the grid goes. If it backstopped the AV equipment room properly there'd be no gaps in span and emporia.'
@@ -647,17 +616,7 @@ _created 2026-12-05 02:00 · updated 2026-12-10 02:09_
   - `recheck_2026_12_09_overnight`: Still waiting (HA REST ~02:03 CST): sensor.ups_battery_voltage 25.7 V, self-test 'No test initiated'. Not replaced.
   - `verified_2026_12_10_overnight`: HARDWARE DONE (recorder + HA REST, ~02:05 CST): sensor.ups_battery_voltage stepped up from 25.7 V to 26.1-26.5 V at 09:48-09:50 CST 12-09 (battery swapped), sensor.ups_self_test_result 'Done and passed' at 10:04 CST, float 27.0 V from 13...
 
-### `D7-PERIMETER-PAIR-DRILL-STALE-1` - D7 hygiene: perimeter_alert_nm_routing pair drill stays green (anchor no longer bites), so the D7 gate is never all-pass — _#27 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **test-infra** - status: **planned**
-_created 2026-12-10 09:40_
-- **Problem / Solution:**
-  - Problem: test_d7_donor_hygiene.py::test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_nm_routing.py] fails on develop and every branch (baseline_rc=0, mutated_rc=0): neutering the donor's `_scheduled.clear()` no longer tu...
-- **Origin:** 2026-12-10 - ura-validator D7 run on HVAC-HEALTH-ANOMALY-1212 branches; pre-existing, not caused by the branch.
-- **Next:** Me: verify the donor's residue drill covers it, then retire or re-point the entry.
-- **Forensic keys (1):**
-  - `tier`: 1
-
-### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#28 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#26 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
 _updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -674,7 +633,7 @@ _updated 2026-09-29 01:05_
   - `d0_impact_2026_08_17`: D0 probe impact: the gate ("D1 identity accurate") CANNOT be met via faces — face coverage at egress is ~7% even post-suffix-fix. So the identity-based interior-count reinforcement is not viable on current sensing. IF cycle 3 rescopes to...
   - `coverage_ceiling_2026_08_18`: CORRECTION 2026-08-18 (operator): the ~7% figure is NOT a coverage ceiling and must not be cited as one. It came from PROBE_protect_face_egress.md which measured the WRONG camera (front door madrone_g6_entry). Most family entries are via...
 
-### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#29 · WSJF 1.6 · v7 tc4 u2 /e8_
+### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#27 · WSJF 1.6 · v7 tc4 u2 /e8_
 thread: **platform** - status: **planned** - approval: **needs_operator**
 _updated 2026-10-15 02:14_
 - **Origin:** 2026-08-21 - Operator, on the governed-excursion primitive: "Especially the restartability. I almost want to generalize that. Ura is not universally restart safe." Correct, and this session produced four independent instances without loo...
@@ -694,7 +653,7 @@ _updated 2026-10-15 02:14_
   - `SCOPE_DECISION_NO_CARD_SPRAY_2026_08_21`: The audit recommends CHECKLIST + one narrow primitive, and I agree with that shape — the existing persistence mechanisms are diverse because each is fitted to its data shape, and a shared library would flatten correct choices. The real g...
   - `INSTANCE_2026_09_16_TEARDOWN_ONLY_BASELINES`: MEASURED INSTANCE of this card's general rule, found while confirming residual B on HVAC-ANOMALY-BLIND-1 (see its MEASURED_2026_09_16 for the evidence and the method, including the immutable=1 freshness validation). Filed here as an inst...
 
-### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#30 · WSJF 1.5 · v9 tc8 u2 /e13_
+### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#28 · WSJF 1.5 · v9 tc8 u2 /e13_
 thread: **platform** - status: **planned** - approval: **explicit**
 _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
 - **Next:** Epic, open: the next slice (what poisons test_v47x_weather_manager.py in suite order) is the same production-stub shadowing class carried by TEST-SUITE-ORDER-INDEP-PRODSTUBS-1; drive it there. Keep this card as the parent of the test-ord...
@@ -735,7 +694,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
 
-### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#31 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#29 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **planned** - approval: **unreviewed**
 _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -750,16 +709,34 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (5)
+## 🔨 In progress (6)
 _being built_
 
-### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `TEST-SUITE-POLLUTION-AND-STALE-DRILLS-1` - Test hygiene: fan_incident replay corrupts real homeassistant.core; two stale mutation drills — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
+thread: **quality** - status: **in_progress**
+_created 2026-11-07 17:30 · updated 2026-12-17 02:07 · refined_
+- **Why:** (1) quality/tests/test_fan_incident_2026_08_01_replay.py:146-153 setattr()s MagicMock onto the REAL homeassistant.core (State/Event/HomeAssistant/callback) at import; it breaks later real-HA tests (lockout real-HA test needed a restore f...
+- **Next:** Builder running on fix/overnight-1217-test-isolation (worktree): the 4 collection failures, then the ec_export_zero_fire + egress_display order-pollution leaker if cheap. Then one Tier-1 review, then review lane.
+- **Forensic keys (11):**
+  - `INSTANCE_2026_11_14_batch2`: Batch 2 gate fixes found more of this class. Fixed in release/batch-2: - d30c1160: test_fan_incident_2026_08_01_replay.py and test_activity_logger.py restore what they stub; - 75bd75e1: four collection-time leakers (test_fan_manual_off_c...
+  - `tier`: 1
+  - `verify_2026_11_08_overnight`: STILL-REAL for (1): quality/tests/test_fan_incident_2026_08_01_replay.py:146-155 still setattr()s mocks onto an already-imported real module at import time (the 'else: setattr(_existing, ...)' branch), so it pollutes later real-HA tests....
+  - `INSTANCE_2026_11_26_overnight`: Two more order-dependence shapes seen in the 11-26 combo runs: (a) a test importing the package at module level gets an earlier test's sys.modules stub (fixed in that test with a resolve-real-module fixture; the stub-leaving harnesses e....
+  - `INSTANCE_2026_12_03_order_flakes`: Order-dependent in full-suite runs, pass alone: test_hvac_zone_sweep_cleanup.py::test_row1_site_skips_sweep_when_lighting_occupied (positive control fails, zone 'deferred:climate_unreadable'; also failed in the earlier 3b-base and music-...
+  - `INSTANCE_2026_12_03_d7_drill`: URA_SOURCE_MUTATION=1 D7 drill test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_nm_routing.py] fails: anchor test_exterior_cycle2.py::test_vehicle_in_flight_guard_dedups_fused_edges stays green (mutated_rc=0) when the d...
+  - `verified_2026_12_02_overnight`: PARTIALLY-DONE (develop 4f787f889, run 02:1x CST). (1) DONE: test_fan_incident_2026_08_01_replay.py:146-160 now records _ha_attr_overrides and restores them after the file. (2) DONE: MUTATION_m2 anchor retargeted 11-20 (BLE-EXTEND-DRILL-...
+  - `INSTANCE_2026_12_08_overnight`: Two more order-polluted files on develop 39307287b (full suite, 02:10-02:19 CST: 17 failed / 24488 passed): quality/tests/test_ec_export_zero_fire.py (12 tests) and quality/tests/test_egress_display_reread_and_tz.py (5). All 17 pass when...
+  - `INSTANCE_2026_12_10_kanban_ship_board_shape`: New failure, data-dependent: quality/tests/test_kanban_ship.py::test_record_arc_cuts_writes_reason_on_card_only fails alone on develop. It copies the LIVE board and cuts its first card; since 12-09 the first card is a one-line JSON card ...
+  - `built_2026_12_16_kanban_ship`: INSTANCE_2026_12_10_kanban_ship_board_shape fixed on fix/overnight-1216-kanban-ship-test (517b99667, test-only): test_record_arc_cuts_writes_reason_on_card_only now cuts the first BLOCK-style card of the live-board copy (skip only if non...
+  - `gate_2026_12_17_overnight`: FOUR-STEP GATE PASS. (1) Validity STILL-REAL: run alone on develop 928eba2e3 at 02:0x CST, all 4 files (test_boot_settle_gate, test_v4621_humidity_fan_hardening, test_v4714_1_forgotten_phone_hotfix, test_v570_guest_detection_trust) stop ...
+
+### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#2 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
-_created 2026-12-07 14:10 · updated 2026-12-12 02:05_
-- **⏰ Due:** 2026-12-15 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
+_created 2026-12-07 14:10 · updated 2026-12-15 02:04_
+- **⏰ Due:** 2026-12-22 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
 - **Origin:** 2026-12-07 - Operator: 'read latest update to kiosk satellite and see if v9 can be ported to kiosk satellite as a native dashboard. And if not the ura v8 Lovelace version' (https://kiosksatellite.com/docs/native-dashboards/)
 - **Next:** Task 3: operator reviews device shots (sent 19:03). Then: 15.6in check on Master (daytime), merge ks-native-fidelity to develop, Tier 2 reviews A+B, D0/D3/D4/D5 (Homelab told). V9-PANEL-LOAD-FLAKE-1 investigation in parallel.
-- **Forensic keys (21):**
+- **Forensic keys (22):**
   - `tier`: 1
   - `findings_2026_12_07`: KS 2026.12.3 (07 Dec) introduced native dashboards, 2026.12.4 added Gauge/Stack + on-screen-only entity reads. Vendor numbers, Echo Show 8, one dashboard: open 14.3 s vs 0.6 s, CPU 69.5% vs 2.4%, memory 556 vs 215 MB. Model = HA sections...
   - `ha_config_2026_12_08_aggregates`: [23:55 update: package regenerated with energy, energy_raw (5-min trigger), energy_series, security and climate sensors; installed via template.reload; attribute sizes 66-2700 B.] RESIDUAL: add a recorder exclude for sensor.ura_wall_* (d...
@@ -781,8 +758,9 @@ _created 2026-12-07 14:10 · updated 2026-12-12 02:05_
   - `finding_2026_12_10_master_downgrade`: generate.py --save on develop (no --only) pushed develop's native output to Master: ura-cards 0.5.68 -> 0.4.0 and the shared ura-wall doc replaced (several times on 12-10). Master native is not its start screen, so nothing visible. Resto...
   - `round2_2026_12_10`: Round 2 + 2b/2c/2d built in ks-native-fidelity (c91679d97 merge develop .. 0c49ec261), plugin 0.5.82, 87 tests, mutation drills per site. Device-checked on Study B (openNativeDashboard path ura-wall, then closeNativeDashboard): Next-up c...
   - `INSTANCE_2026_12_12_aggregates_regex_split`: Overnight HA system log (websocket system_log/list, 02:02 CST): TemplateError 'No filter named regex_split found' at 12-11 20:17 from the energy synopsis attribute in /config/packages/ura_wall_aggregates.yaml (installed 12-08 23:55). reg...
+  - `ks_gap_watch_2026_12_15`: Ran ks_release_watch.py 02:2x CST (rc 10): ks_version_seen 2026.12.6, 13 newer releases (2026.12.7-2026.12.19). Keyword matches: chart_card (12.8, 12.12, 12.13 Mini graph history up to a year, 12.14 Statistic card from long-term statisti...
 
-### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
 _created 2026-11-01 · updated 2026-11-05 02:40_
 - **Why:** Already decided in VISION_optimization_coordinator_self_fixing_house.md:157 ('Knowledge, loaded fresh every run': HA concepts; URA_ARCHITECTURE_MAP, HVAC + presence state-of-play, SENSOR_FLEET_CLASSES, DEVICE_TREE; live config snapshot; ...
@@ -792,7 +770,7 @@ _created 2026-11-01 · updated 2026-11-05 02:40_
   - `tier`: 2
   - `eval_round_2026_11_07`: Operator-funded iteration ($50 cap, spent $40.31; worktree agent-a657e58090fb1df32 commits e1b08b13 b0d29379 12ac1780; ITERATIONS_2026_11_07.md, LEDGER_2026_11_07.md, RUBRIC.md). NOT PASSING: Sonnet 5.5 3/15 runs, 0 cases by majority; he...
 
-### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#3 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#4 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **in_progress**
 _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 - **Why:** 6.0.0 consumers (arrival/departure keyed to person_id, guest gate) need to know what a known person's arrival should DO. Today nothing records which rooms belong to whom or a person's preferences, so person-keyed actions have no target.
@@ -822,7 +800,7 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -855,7 +833,7 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
   - `status_2026_12_09`: Live on HA (generator scripts/ura_v9, 64 views). Start page ura-v9/home on Master, Study A and Study B (select.*_panel_dashboard_view); Media, Kitchen, Entry and Up Hallway still on v8. 12-09 evening: lock-tile template error fixed (V9-L...
   - `d4_tripwire_test_2026_12_09`: Forced test (knob 70 -> 10, then back to 70): traces show entry_way 04:00Z, study_a 04:04Z and media_room 04:05Z stopped at the screen-on condition (screens off, correct); kitchen 04:05:14Z (screen on) ran the Pushover action to finish. ...
 
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#5 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#6 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -905,68 +883,38 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (3)
+## 🔍 Review (2)
 _under review_
 
-### `EC-OUTAGE-LEDGER-CLOUD-SWEEP-TIMEOUT-1` - Outage ledger's cloud check times out almost every time, so recent grid outages have no Enphase cloud record — _#1 · WSJF 10.0 · v4 tc4 u2 /e1_
-thread: **energy** - status: **review** - approval: **implied**
-_created 2026-12-12 02:05 · updated 2026-12-14 02:36 · initial_
-- **Problem / Solution:**
-  - Problem: once a day (and 5 minutes after every restart) URA asks the Enphase cloud event calendar for the last 48 hours of grid events, so each outage gets a cloud-confirmed record next to the local one. A cold read of that calendar take...
-- **Origin:** 2026-12-12 - Overnight pass HA system log: 'outage sweep failed (no rows written): TimeoutError()' at 12-11 23:03, second night running.
-- **Next:** Ship at the next attended deploy with candidate/overnight-1214. Live: the boot sweep ~5 min after restart logs no 'outage sweep failed ... TimeoutError()' and ura_activity_log gains a cloud grid_outage row for any event in the 48 h windo...
-- **Tags:** tier-1, measure-before-build, numbers-get-knobs
-- **Parsimony:** [SIMPLIFY (raise the timeout; one-shot backfill optional)] The cloud outage sweep times out on a ~28 s cold read against a 30 s limit, so outages since 12-01 have no cloud record.
-- **Refs:** custom_components/universal_room_automation/domain_coordinators/energy_outage_ledger.py:385-399, 500-509; custom_components/universal_room_automation/domain_coordinators/energy_const.py:3144-3154; quality/tests/test_ec_outage_ledger.py:756,1397
-- **Forensic keys (7):**
-  - `tier`: 1
-  - `evidence_2026_12_12`: Loki 12-05..12-12: 12 'outage sweep failed (no rows written): TimeoutError()' lines. Recorder homeassistant_start events in the same window: 11 restarts. Each failure lands ~5 min after a restart (OUTAGE_SWEEP_INITIAL_DELAY_S=300) or 24 ...
-  - `gate_2026_12_12`: Validity: STILL-REAL (measured tonight). Config-first: NO, OUTAGE_SWEEP_TIMEOUT_S is a module constant (energy_const.py:3154); there is no HA-side setting for the Enphase read speed. Prior art: REUSED, it is the existing sweep (energy_ou...
-  - `instance_2026_12_14`: HA system_log (websocket, 02:0x CST): another 'outage sweep failed (no rows written): TimeoutError()' at 12-13 21:37, 4 min after the v5.108.58 restart. Validity re-checked: energy_const.py:3154 still OUTAGE_SWEEP_TIMEOUT_S = 30. Review ...
-  - `build_2026_12_14_overnight`: Built (branch fix/overnight-1214-a, commit ddeef23b0): energy_const.py:3154-3159 OUTAGE_SWEEP_TIMEOUT_S 30 -> 120 with the measured-27.9 s comment. Background-only verified: sweep() has one caller, _spawn_sweep (energy_outage_ledger.py:6...
-  - `review_2026_12_14_overnight`: Tier-1 review: SHIP, 0 CRIT/HIGH/MED. Sweep is single-flight async_create_task, cancelled by OutageLedger.cancel() (energy_outage_ledger.py:639-653) from energy.py teardown, so a 120 s read never holds reload/stop. LOW (optional): use ha...
-  - `suite_2026_12_14_overnight`: Full-suite name-diff (scripts/suite_namediff.py, xdist -n 6 loadfile, source-mutation drills on) of candidate/overnight-1214 (11a512ae8 = develop 8d04396b2 + fix/overnight-1214-a + fix/overnight-1214-b) vs develop: candidate 19 failed / ...
-
-### `MF-SPOTIFY-CONNECT-MA-PATH-1` - Music following still tries the Music Assistant path when a WiiM is playing Spotify Connect, and fails every time — _#2 · WSJF 4.5 · v4 tc3 u2 /e2_
-thread: **music** - status: **review** - approval: **implied**
-_created 2026-12-13 02:06 · updated 2026-12-14 02:36 · initial_
-- **Problem / Solution:**
-  - Problem: when someone plays Spotify to a WiiM speaker from their phone (Spotify Connect) and walks to another room, URA tries to move the music through Music Assistant, but Music Assistant has nothing queued, so the move fails. On 12-08 ...
-- **Origin:** 2026-12-13 - Overnight soak-exit of MF-MA-PATH-NON-MA-SOURCE-1 (AirPlay fix met); residual found in the same DB read.
-- **Why:** Swept against: kanban.data.yaml (no open spotify / music-path card; MF-MA-PATH-NON-MA-SOURCE-1 closed tonight, MUSIC-FOLLOWING-TRANSFER-REPAIR-1 and MF-MA-TWIN-WIIM-UUID-1 done), BACKLOG.md (no spotify entry). Verdict NEW: own problem (a...
-- **Next:** Ship at the next attended deploy: merge fix/overnight-1214-b, README, deploy.sh --cards. Live: next Spotify Connect room move logs outcome source_not_transferable reason app=spotify in memory_episodes music_follow_decision, zero ma:HomeA...
-- **Parsimony:** [BUILD] With Spotify Connect playing on a WiiM source, _resolve_path returns PATH_MA and the move fails 9/9 (12-08).
-- **Refs:** custom_components/universal_room_automation/music_following.py:2855-2880; custom_components/universal_room_automation/music_following.py:249-269
-- **Forensic keys (7):**
-  - `tier`: 1
-  - `measured_2026_12_13_overnight`: URA DB memory_episodes music_follow_decision 12-08 12:13-13:07Z: 9 rows outcome failed, reason ma:HomeAssistantError, person Jaya, Jaya Bedroom -> Upstairs Hallway, path_reason 'ma src=media_player.jayas_room_7(wiim_uuid_match) dst=media...
-  - `gate_2026_12_13_overnight`: (1) Validity STILL-REAL (above). (1b) Config-first: none; MF_MA_FIRST_ENABLED=False would also drop real MA queues. (2) Prior art REUSE: _resolve_path MA branch + the source_not_transferable outcome; no new mechanism. (3) Parsimony BUILD...
-  - `verify_2026_12_14`: STILL-REAL: music_following.py:2862-2880 _resolve_path still takes PATH_MA on a merely playing MA candidate (no app_id / active_queue check). Review lane empty; built tonight to review (no deploy).
-  - `build_2026_12_14_overnight`: Built to review, NOT deployed: branch fix/overnight-1214-b commit afb45c14c (base 6b0f7bec4, 0 behind at build). music_following.py: new _ma_queue_unqualified(state) (attributes only: app_id == music_assistant or non-empty active_queue);...
-  - `review_2026_12_14_overnight`: Tier-1 review (framing A + blast radius): SHIP, 0 CRIT/HIGH/MED. LOWs (no fix needed): the reversal-watch statistic is cancelled before the skip (stats only, same as before the fix); a twin with no app_id yet ends as app=None (fails clos...
-  - `suite_2026_12_14_overnight`: Full-suite name-diff (scripts/suite_namediff.py, xdist -n 6 loadfile, source-mutation drills on) of candidate/overnight-1214 (11a512ae8 = develop 8d04396b2 + fix/overnight-1214-a + fix/overnight-1214-b) vs develop: candidate 19 failed / ...
-
-### `DP-NUMBER-DOUBLE-UNSUB-1` - Four number knobs unsubscribe their energy listener twice, so every reload logs 'Unable to remove unknown dispatcher' — _#3 · WSJF 3.0 · v2 tc2 u2 /e2_
+### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#1 · WSJF 3.0 · v2 tc2 u2 /e2_
 thread: **platform** - status: **review** - approval: **implied**
-_created 2026-12-05 02:06 · updated 2026-12-14 02:36 · initial_
+_created 2026-12-15 02:03 · updated 2026-12-16 02:25 · initial_
 - **Problem / Solution:**
-  - Problem: when Home Assistant starts, four URA number knobs wait for the Energy coordinator, then stop listening once they have handed it their value. When the entity is later removed (reload or restart), the same stop-listening call runs...
-- **Origin:** 2026-12-05 - Overnight pass HA system_log read: WARNING homeassistant.helpers.dispatcher 'Unable to remove unknown dispatcher <function _dp_number_factory.<locals>._DPNumber.async_added_to_hass.<locals>._on_energy_tick ...>' count 14, la...
-- **Next:** Ship at the next attended deploy: merge candidate/overnight-1214 (or fix/overnight-1214-a), README, deploy.sh --cards. Live: no 'Unable to remove unknown dispatcher' line for these four knobs in Loki after the restart.
-- **Tags:** no-fabrication-verify
-- **Parsimony:** [BUILD (Tier 1, about 4 x 6 lines, copy the existing _safe_unsub pattern; one test that removes the entity after a successful push and asserts no warning).] Four listener sites double-unsubscribe on entity removal, producing HA warnings on every reload.
-- **Refs:** custom_components/universal_room_automation/number.py:1578,1832,3400,4178; number.py:2193-2219 (guarded reference)
-- **Forensic keys (8):**
+  - Problem: the optimizer's health sensors (the shared optimizer sensor base and the per-room optimization health sensor) register the same stop-listening call twice: once in a list they clear themselves on removal, and once with Home Assis...
+- **Origin:** 2026-12-14 - v5.108.59 live validation: all 7 Loki 'Unable to remove unknown dispatcher' lines over 10 days name RoomOptimizationHealthSensor.async_added_to_hass._on_finding (residual on DP-NUMBER-DOUBLE-UNSUB-1).
+- **Next:** Ship at the next attended deploy (merge fix/overnight-1215-opt-health-unsub or the candidate/overnight-1216 branch, README, deploy.sh --cards). Live: 0 'Unable to remove unknown dispatcher' lines naming _on_finding in Loki after a room r...
+- **Parsimony:** [BUILD (Tier 1)] Two optimizer sensor sites unsubscribe their dispatcher listener twice on removal, logging a warning on every reload.
+- **Refs:** custom_components/universal_room_automation/sensor.py:19513-19521; custom_components/universal_room_automation/sensor.py:20082-20087; docs/readmes/README_v5.108.59.md
+- **Forensic keys (5):**
   - `tier`: 1
-  - `evidence_2026_12_05`: Code (develop 8958c3627): number.py sites that call the unsub inside _on_energy_tick AND register the same unsub with async_on_remove, without a guard: 1578 PeakBufferTargetNumber, 1832 ArbitrageChargeLeadTimeNumber, 3400 RoutineRegimeRe...
-  - `adjacency`: Swept the board, history, BACKLOG for 'unknown dispatcher', _dp_number_factory, _safe_unsub, DPNumber: NEW.
-  - `verify_2026_12_14`: STILL-REAL: number.py:1578, 1832, 3400, 4178 still call async_on_remove(unsub_holder[0]) with no _safe_unsub guard (grep on develop 88f77eb8d). Review lane empty; built tonight to review (no deploy).
-  - `correction_2026_12_14`: CARD-WAS-WRONG on one site name: number.py:3400 is NOT RoutineRegimeRecentWindowNumber; it is _hvac_zone_kwh_threshold_factory (per-zone 'AC kWh Rate Threshold', listens on SIGNAL_HVAC_ENTITIES_UPDATE). Same bug shape, fixed in the same ...
-  - `build_2026_12_14_overnight`: Built (branch fix/overnight-1214-a, commit 08f582526, base 6b0f7bec4): guard copied at the 4 sites (registrations now number.py:1587, 1850, 3427, 4214). New quality/tests/test_dp_number_double_unsub.py, 8 tests parametrized over all 4 si...
-  - `review_2026_12_14_overnight`: Tier-1 review (framing A + blast radius, read-only): SHIP, 0 CRIT/HIGH/MED. Guard byte-identical to siblings at all 4 sites, push still precedes unsub. Repo-wide sweep: no other async_on_remove(unsub_holder[0]) left (9 other number.py si...
-  - `suite_2026_12_14_overnight`: Full-suite name-diff (scripts/suite_namediff.py, xdist -n 6 loadfile, source-mutation drills on) of candidate/overnight-1214 (11a512ae8 = develop 8d04396b2 + fix/overnight-1214-a + fix/overnight-1214-b) vs develop: candidate 19 failed / ...
+  - `evidence_2026_12_15`: Code (develop): sensor.py:19513-19521 (_OptimizerCMSensorBase) and :20082-20087 (RoomOptimizationHealthSensor) both do self._signal_unsubs.append(unsub) AND self.async_on_remove(unsub); async_will_remove_from_hass loops _signal_unsubs ca...
+  - `adjacency`: Residual split from [[DP-NUMBER-DOUBLE-UNSUB-1]] (same bug shape, different files and entities; own fix + discriminator). Swept board for 'unknown dispatcher', _on_finding, OptimizationHealth: only DP-NUMBER-DOUBLE-UNSUB-1 (parent) and a...
+  - `gate_2026_12_15`: Validity: STILL-REAL (code read above). Config-first: no setting covers it. Prior art: REUSE, the single-registration fix; DP-NUMBER-DOUBLE-UNSUB-1 test shape (real async_added_to_hass + entity removal) reused for the test. Parsimony: BU...
+  - `built_2026_12_16_overnight`: Built on fix/overnight-1215-opt-health-unsub (911b13460, built in the 12-15 pass, review + suite completed 12-16): both sites now register the unsub only in _signal_unsubs (drained by async_will_remove_from_hass); new quality/tests/test_...
 
-## ⏸️ Waiting on operator (44)
+### `D7-PERIMETER-PAIR-DRILL-STALE-1` - D7 hygiene: perimeter_alert_nm_routing pair drill stays green (anchor no longer bites), so the D7 gate is never all-pass — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **test-infra** - status: **review**
+_created 2026-12-10 09:40 · updated 2026-12-16 02:32_
+- **Problem / Solution:**
+  - Problem: test_d7_donor_hygiene.py::test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_nm_routing.py] fails on develop and every branch (baseline_rc=0, mutated_rc=0): neutering the donor's `_scheduled.clear()` no longer tu...
+- **Origin:** 2026-12-10 - ura-validator D7 run on HVAC-HEALTH-ANOMALY-1212 branches; pre-existing, not caused by the branch.
+- **Next:** Ship with the next attended deploy (test-only; merge fix/overnight-1216-d7-perimeter-pair or candidate/overnight-1216). Done when the D7 gate run at that deploy shows no test_drill_donor_fix_neutered_victim_goes_red[test_perimeter_alert_...
+- **Forensic keys (3):**
+  - `tier`: 1
+  - `gate_2026_12_16`: Validity: STILL-REAL - _PAIR_DRILLS still carries the perimeter entry (test_d7_donor_hygiene.py:439) and no _DRILLS residue drill exists for this donor. Why it cannot bite: the victim test_exterior_cycle2.py clears _pa_mod._scheduled its...
+  - `built_2026_12_16_overnight`: Built on fix/overnight-1216-d7-perimeter-pair (54127c5bc + ce61da1de): retired the perimeter_alert_nm_routing _PAIR_DRILLS entry with a note (victim self-clears _pa_mod._scheduled at test_exterior_cycle2.py:375). D7 pair drills + victim ...
+
+## ⏸️ Waiting on operator (45)
 _needs a human call — groomed first_
 
 ### `MB-SONOS-DELETED-ENTITY-REFS-1` - Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos — _#1 · WSJF 18.0 · v7 tc7 u4 /e1_
@@ -1037,19 +985,20 @@ _created 2026-11-12 23:30 · updated 2026-11-15 02:10_
 
 ### `ZIRI-LD2410-MOVING-TARGET-AS-PIR-1` - Ziri Bedroom is force-vacated during sleep because its LD2410 radar 'moving target' bit is treated as a PIR — _#4 · WSJF 10.0 · v4 tc4 u2 /e1_
 thread: **presence** - status: **waiting_operator** - approval: **unreviewed**
-_created 2026-12-10 02:08 · initial_
+_created 2026-12-10 02:08 · updated 2026-12-16 02:03 · initial_
 - **Problem / Solution:**
   - Problem: at 01:59 tonight URA marked Ziri's bedroom empty for 34 seconds while Ziri was asleep in it (home since 18:11, phone 2.4 m from the room radar). URA has a 4-hour safety rule that empties a room when its PIR motion sensor has bee...
 - **Origin:** 2026-12-10 - Overnight pass HA system log (websocket system_log/list): 'Room Ziri Bedroom (Bedroom 5) (bedroom): Forcing vacancy after 240.5 min (failsafe - limit 240 min, PIR stale)' at 01:59 CST.
 - **Next:** APPROVE (default: I apply it at the next attended session unless you veto - Tier 1, reversible, one options edit on Ziri Bedroom): add sensor_capabilities {binary_sensor.ziri_3_moving_target: {kind: mmwave}} -> I confirm the room keeps l...
 - **Parsimony:** [SIMPLIFY (config only)] A sleeping resident's room is force-vacated after 4 h because a radar bit is classified as a PIR.
 - **Refs:** coordinator.py:5796-5860; fan_veto.py:73-128; domain_coordinators/sensor_capability.py:173; docs/architecture/SENSOR_FLEET_CLASSES.md
-- **Forensic keys (5):**
+- **Forensic keys (6):**
   - `tier`: 1
   - `evidence_2026_12_10`: Recorder (CST): binary_sensor.ziri_bedroom_bedroom_5_occupied off 01:59:47 -> on 02:00:21 (34 s). binary_sensor.ziri_3_moving_target last change off at 22:23:41; binary_sensor.ziri_3_presence (LD2410 presence) last change off at 22:23:52...
   - `gate_2026_12_10`: Validity: STILL-REAL (fired tonight). Config-first: YES, CONF_SENSOR_CAPABILITIES override (const.py:715; derive_capability sensor_capability.py:173, override wins) fixes it with no code. Prior art: REUSED the override mechanism; mirrors...
   - `doc_fix_2026_12_10`: SENSOR_FLEET_CLASSES.md said the ESPHome LD2410 witness role is 'excluded via the name fallback (correct - radar)'. That holds for ziri_3_presence but is WRONG for binary_sensor.ziri_3_moving_target (no radar word in the name). Corrected...
   - `paged_2026_12_10_overnight`: Paged 02:11 CST in one consolidated quiet notification (notify.madronehapushover, priority -1).
+  - `INSTANCE_2026_12_16_zigbee_radar_stuck_on`: HA log 12-16 00:49: 'Sensor binary_sensor.mmwave_zigbee_ziribedroom_presence stuck on for 19.0 hours - ignoring'. Recorder: the Zigbee presence radar has been ON without a break since 12-15 05:01:35, through Ziri's absence (person.ziri n...
 
 ### `SAFETY-SENSOR-FLEET-HEALTH-1` - The house's only smoke detector has been invisible to Home Assistant since the 10-15 restart, and several leak and gas sensors are dead or misfiled, so Safety cannot see those hazards — _#5 · WSJF 9.5 · v9 tc8 u2 /e2_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
@@ -1310,7 +1259,22 @@ _created 2026-12-10 02:08 · initial_
   - `gate_2026_12_10`: Validity: STILL-REAL. Config-first: YES, options edit. Prior art: none needed. Parsimony: SIMPLIFY. Not applied overnight (live options change; also the right meter is your call).
   - `paged_2026_12_10_overnight`: Paged 02:11 CST in one consolidated quiet notification (notify.madronehapushover, priority -1).
 
-### `MASTER-BATH-NO-TRUSTED-PRESENCE-1` - Master Bathroom has no trusted presence sensor (InvisOutlet is do-not-use), so it is the largest remaining source of someone-home AWAY misses (17 on ordinary days) — _#13 · WSJF 5.0 · v5 tc3 u2 /e2_
+### `BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1` - Breakfast Nook has three media players and no configured room speaker, so music following guesses one and warns 185 times — _#13 · WSJF 6.0 · v2 tc2 u2 /e1_
+thread: **music** - status: **waiting_operator** - approval: **unreviewed**
+_created 2026-12-15 02:07 · updated 2026-12-16 02:03 · initial_
+- **Problem / Solution:**
+  - Problem: the Breakfast Nook room has no speaker set in its URA options, and its area holds three media players. Music following therefore picks one by itself (media_player.breakfast_3) and logs a warning every time, 185 times in the curr...
+- **Origin:** 2026-12-15 - Overnight pass HA system_log (websocket system_log/list): music_following WARNING x185, last 22:20 12-14: "Room 'Breakfast Nook' has 3 media players in area; picked 'media_player.breakfast_3'. Configure room_media_player for...
+- **Next:** APPROVE (default: I apply both at the next attended session unless you veto - Tier 1, reversible, one options edit per room): set Breakfast Nook room_media_player = media_player.breakfast_3 and Game Room room_media_player = media_player....
+- **Parsimony:** [SIMPLIFY (config only) - needs a registry check of the three players] One room relies on a guessed speaker among three.
+- **Refs:** music_following.py (area fallback warning)
+- **Forensic keys (4):**
+  - `tier`: 1
+  - `adjacency`: Swept board for Breakfast Nook / breakfast_3 / room_media_player: NEW. Adjacent pattern: MB-SONOS-DELETED-ENTITY-REFS-1 (speaker config in Master Bedroom).
+  - `registry_2026_12_15`: Entity+device registry (HA websocket): all four media players in area 'breakfast' belong to ONE device, WiiM Amp Breakfast: media_player.breakfast_3 (platform wiim, the amp itself), media_player.breakfast_group_master and _group_master_2...
+  - `INSTANCE_2026_12_16_game_room`: Same warning, second room (HA system log 12-16 01:08, count 264): Game Room has 6 media players in area and URA picks media_player.game_room_3. Entity registry (12-16 02:0x): game_room_3 is the WiiM device player (platform wiim, device b...
+
+### `MASTER-BATH-NO-TRUSTED-PRESENCE-1` - Master Bathroom has no trusted presence sensor (InvisOutlet is do-not-use), so it is the largest remaining source of someone-home AWAY misses (17 on ordinary days) — _#14 · WSJF 5.0 · v5 tc3 u2 /e2_
 thread: **presence** - status: **waiting_operator**
 _created 2026-10-18 · updated 2026-10-21 22:05 · refined_
 - **Next:** PICK: A (recommended) add a ZK/ZX presence radar to Master Bathroom - the A788 measures as motion-class (~1 min hold), so only new hardware closes the 17-per-ordinary-day Away misses; or B first DO check the InvisOutlet's own app/web set...
@@ -1323,7 +1287,7 @@ _created 2026-10-18 · updated 2026-10-21 22:05 · refined_
   - `measured_2026_10_19_overnight`: CARD-WAS-WRONG on the reason, STILL-REAL on the gap. Read-only, recorder 10-11 04:27 -> 10-19 01:49 CDT. Master Bathroom config (core.config_entries 01KSHA5DB3T0VMJKQVM5P8MMNA): motion_sensors = ...invisoutet_mqtt_masterbath_motion, pres...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `ROOM-CONFIG-LEGACY-MMWAVE-KEY-1` - Study A carries an inert legacy 'mmwave_sensors' key (dead Athom radar) in entry.data that no code reads and no form can clear — _#14 · WSJF 5.0 · v2 tc1 u2 /e1_
+### `ROOM-CONFIG-LEGACY-MMWAVE-KEY-1` - Study A carries an inert legacy 'mmwave_sensors' key (dead Athom radar) in entry.data that no code reads and no form can clear — _#15 · WSJF 5.0 · v2 tc1 u2 /e1_
 thread: **config_flow** - status: **waiting_operator**
 _created 2026-11-07 10:40 · updated 2026-12-10 02:09_
 - **Why:** Study A entry.data has mmwave_sensors=['binary_sensor.athom_presence_sensor_d93b20_mmwave_sensor'] (entity gone from the registry; 100% unavailable 7 days). CONF_MMWAVE_SENSORS is the string 'presence_sensors' (const.py:533), and no code...
@@ -1341,7 +1305,7 @@ _created 2026-11-07 10:40 · updated 2026-12-10 02:09_
   - `recheck_2026_12_09_overnight`: Still waiting (core.config_entries): Study A entry data still carries the legacy mmwave_sensors key. APPROVE stands.
   - `recheck_2026_12_10_overnight`: Still waiting: Study A entry data still carries mmwave_sensors.
 
-### `FRIGATE-THRESHOLD-CLAIM-DISPUTED-1` - The '98-99% of detections score below 0.70' claim is DISPUTED by the operator and unverified by me — _#15 · WSJF 4.5 · v5 tc2 u2 /e2_
+### `FRIGATE-THRESHOLD-CLAIM-DISPUTED-1` - The '98-99% of detections score below 0.70' claim is DISPUTED by the operator and unverified by me — _#16 · WSJF 4.5 · v5 tc2 u2 /e2_
 thread: **perimeter** - status: **waiting_operator**
 _created 2026-09-14 03:05 · updated 2026-09-29 01:05 · initial_
 - **Problem / Solution:**
@@ -1356,7 +1320,7 @@ _created 2026-09-14 03:05 · updated 2026-09-29 01:05 · initial_
   - `MY_RECOMMENDATION_IS_WITHDRAWN`: I recommended sweeping seven ring cameras from threshold 0.7 to 0.6 and called it "the high-value item". THAT RECOMMENDATION IS WITHDRAWN pending verification. It rested entirely on an agent-reported figure I did not reproduce, and the o...
   - `what_would_settle_it`: A read of the Frigate host's `events` table for a recent window: per camera, the count of person events and the distribution of `top_score` (median, p90, and the fraction >= 0.70). That single query decides whether 0.7 is a sensible cut ...
 
-### `COVERAGE-EVENING-ATTRIBUTION-DRIFT-1` - Every evening the room-by-room energy totals creep past the whole-house meter and keep growing until midnight, and nobody has explained why — _#16 · WSJF 4.3 · v7 tc4 u2 /e3_
+### `COVERAGE-EVENING-ATTRIBUTION-DRIFT-1` - Every evening the room-by-room energy totals creep past the whole-house meter and keep growing until midnight, and nobody has explained why — _#17 · WSJF 4.3 · v7 tc4 u2 /e3_
 thread: **energy** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-23 03:10 · updated 2026-12-01 02:08 · refined_
 - **Problem / Solution:**
@@ -1382,7 +1346,7 @@ _created 2026-09-23 03:10 · updated 2026-12-01 02:08 · refined_
   - `gate_2026_10_21_overnight`: FOUR-STEP GATE passed: (1) validity - still real: aggregation.py coverage sensor still reads CONF_WHOLE_HOUSE_ENERGY_SENSORS (:3540), live = NET sensor; (1b) config-first - no (cost wants NET from the same field); (2) prior art - REUSE C...
   - `revival_2026_12_01_overnight`: REVIVAL TRIGGER FIRED + MECHANISM FOUND (read-only, HA recorder, 02:00-02:08 CST). (1) The coverage sensor still walks impossible: 11-28 20:00-23:00 delta -214..-222% (whole_house flat at 93.6-93.7 kWh while rooms climbed); 11-29 16:00-2...
 
-### `ROADMAP-UNDONE-REVIEW-1` - Review ROADMAP/VISION — surface undone-but-worthwhile — _#17 · WSJF 4.0 · v4 tc2 u2 /e2_
+### `ROADMAP-UNDONE-REVIEW-1` - Review ROADMAP/VISION — surface undone-but-worthwhile — _#18 · WSJF 4.0 · v4 tc2 u2 /e2_
 thread: **planning** - status: **waiting_operator**
 _created 2026-08-18 02:00 · updated 2026-09-19 03:50 · refined_
 - **Next:** REVIEW the delivered ROADMAP/VISION undone-but-worthwhile doc. -> your read drives the roadmap rewrite / close-out.
@@ -1390,7 +1354,7 @@ _created 2026-08-18 02:00 · updated 2026-09-19 03:50 · refined_
   - `disposition_2026_09_12_sweep3`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL: deliverable authored (docs/planning/AUDIT_roadmap_undone_worthwhile.md, 2026-08-18). Pure operator-read; ball legitimately with operator.
   - `problem`: Roadmap is stale (ROADMAP-STALE-AGENTIC-LAYER-1: doc at v3.22.0 says Next=Bayesian v4.0.0 while live is v5.80.0). Operator wants a review of the roadmap surfacing what has NOT been done that is still worthwhile — separating genuinely val...
 
-### `CENSUS-PATIO-THROUGH-GLASS-1` - The family-room camera counts people on the covered patio through the glass as being inside — _#18 · WSJF 4.0 · v4 tc2 u2 /e2_
+### `CENSUS-PATIO-THROUGH-GLASS-1` - The family-room camera counts people on the covered patio through the glass as being inside — _#19 · WSJF 4.0 · v4 tc2 u2 /e2_
 thread: **census** - status: **waiting_operator**
 _created 2026-10-05 02:22 · updated 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
@@ -1407,7 +1371,7 @@ _created 2026-10-05 02:22 · updated 2026-11-24 02:08 · initial_
   - `config_first_2026_10_05_overnight`: CONFIG-ONLY verdict. URA consumers of this camera (live core.config_entries + entity registry): the integration entry camera_person_entities lists camera.family_room (platform frigate = Frigate2) AND camera.family_room_high_resolution_ch...
   - `sweep_2026_10_05`: Board grep patio: 11 hits, all exterior pool/patio cameras, none on this interior through-glass count. NEW.
 
-### `PWA-CENSUS-P12-RELEASE-1` - PWA main is ~12 commits behind — D3 exterior card (+ design/control work) unshipped — _#19 · WSJF 4.0 · v6 tc4 u2 /e3_
+### `PWA-CENSUS-P12-RELEASE-1` - PWA main is ~12 commits behind — D3 exterior card (+ design/control work) unshipped — _#20 · WSJF 4.0 · v6 tc4 u2 /e3_
 thread: **dashboarding** - status: **waiting_operator**
 _created 2026-08-18 10:20 · updated 2026-12-08 02:07 · initial_
 - **Next:** APPROVE: promote census-p12-exterior-dashboard to main and deploy ura.phalanxmadrone.com. -> I run the PWA release with its own review. (The HA dashboard D3 cards are already live; only the PWA leg is pending.)
@@ -1417,7 +1381,7 @@ _created 2026-08-18 10:20 · updated 2026-12-08 02:07 · initial_
   - `problem`: The census D3 exterior KEEP-BOTH dashboard card lives on PWA branch census-p12-exterior-dashboard, which is ~12 commits AHEAD of main (main is stale). So the D3 card is NOT live on the PWA, and the branch also carries unrelated PWA work ...
   - `recheck_2026_12_08_overnight`: Still real (~/Code/ura-dashboard-pwa git, 02:08 CST): census-p12-exterior-dashboard is 12 commits ahead of main, last commit 2026-08-18; not promoted. Note for your call: the ura-v9 HA dashboard (URA-V9-DASHBOARD-1, active) may make this...
 
-### `INTERIOR-PATH-ZERO-1120-1` - Entries seen by the doorbell_lite camera (Garage A door) never get an interior path, because the path map has no inward edge from it, so the 'no path' alarm fires on days when only that camera sees entries — _#20 · WSJF 4.0 · v4 tc2 u2 /e2_
+### `INTERIOR-PATH-ZERO-1120-1` - Entries seen by the doorbell_lite camera (Garage A door) never get an interior path, because the path map has no inward edge from it, so the 'no path' alarm fires on days when only that camera sees entries — _#21 · WSJF 4.0 · v4 tc2 u2 /e2_
 thread: **vision** - status: **waiting_operator**
 _created 2026-11-22 02:05 · updated 2026-12-10 02:09 · refined_
 - **Problem / Solution:**
@@ -1442,7 +1406,7 @@ _created 2026-11-22 02:05 · updated 2026-12-10 02:09 · refined_
   - `recheck_2026_12_09_overnight`: Still waiting (interior_paths.json via ssh): doorbell_lite only appears as the 'to' end of the two approach edges; no inward edge to garage_a_2. APPROVE stands.
   - `recheck_2026_12_10_overnight`: Still waiting (interior_paths.json): no inward edge from camera.doorbell_lite.
 
-### `NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1` - Night lights already on when the house goes to Sleep stay warm white until someone re-enters the room — _#21 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1` - Night lights already on when the house goes to Sleep stay warm white until someone re-enters the room — _#22 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **lighting** - status: **waiting_operator** - approval: **blocked**
 _created 2026-10-11 05:10 · initial_
 - **Problem / Solution:**
@@ -1454,7 +1418,7 @@ _created 2026-10-11 05:10 · initial_
 - **Forensic keys (1):**
   - `sweep_2026_10_11`: Board + BACKLOG grep for sleep onset / night light already on: no card (only humidity-fan and HVAC sleep-onset items). NEW.
 
-### `WIFI-ACTUATOR-FLEET-FLAP-1` - About 80 Wi-Fi lights, switches and plugs drop out of HA for a few seconds dozens of times a day (mostly while still on Wi-Fi), so a light command can occasionally miss — _#22 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `WIFI-ACTUATOR-FLEET-FLAP-1` - About 80 Wi-Fi lights, switches and plugs drop out of HA for a few seconds dozens of times a day (mostly while still on Wi-Fi), so a light command can occasionally miss — _#23 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **presence** - status: **waiting_operator** - approval: **implied**
 _created 2026-09-27 02:50 · updated 2026-10-18 02:10 · refined ×2_
 - **Problem / Solution:**
@@ -1479,7 +1443,7 @@ _created 2026-09-27 02:50 · updated 2026-10-18 02:10 · refined ×2_
   - `adjacency_sweep_2026_09_27`: Swept: board titles and why fields (fleet, wifi, AP, network, unavailable): no duplicate. DIMMER-REBOOT-1 (done) was one Shelly rebooting; ROOM-AUTOMATION-MODE-SELECT-UNAVAILABLE-1 (done) was URA's own selects. BACKLOG: "Offline-actuator...
   - `measured_2026_10_18_overnight`: Step (3) done, one-shot recorder read (806 enabled Shelly entities on 85 devices; an event = one device going unavailable in a given minute; -2/+6 min around every HA start/stop excluded). Rate BEFORE the 10-17 07:35 CDT mDNS fix (3 days...
 
-### `FRIGATE-FACE-MISLABEL-OJI-1` - Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor 'Oji' hits on 10-24 while Oji was on a flight — _#23 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `FRIGATE-FACE-MISLABEL-OJI-1` - Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor 'Oji' hits on 10-24 while Oji was on a flight — _#24 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **identity** - status: **waiting_operator**
 _created 2026-10-24 · updated 2026-12-05 12:50_
 - **Why:** Face identity feeds census (identified/unidentified), GUEST detection, path-alpha face latch and perimeter alerts; a wrong name can hold the house home or hide an unknown person.
@@ -1492,9 +1456,9 @@ _created 2026-10-24 · updated 2026-12-05 12:50_
   - `INSTANCE_2026_12_05_1237`: Seen while building v9 People: house in GUEST with one non-resident inside; cameras tagged the guest as Oji (Garage A exit 12:28, Living Room 12:35) and Jaya (Living Room 12:21) while Oji is in Kenya (GPS 92%) and Jaya away (Wi-Fi). Egre...
   - `measured_2026_11_11_overnight`: Away-window re-measure (the card's own next; you have been away since ~01:25 11-09, person.oji_udezue not_home since). Recorder *recognized_face* states 11-09 02:00 -> 11-11 02:10 CST: 8 'Oji' labels indoors (family_room_last_recognized_...
 
-### `NM-BB-CHATGUID-SELFSEND-1` - BlueBubbles v0.7.0 adds send-by-chat-GUID — lets NM target a chat by GUID instead of address, decoupling alert sends from the iMessage account so URA stops messaging the operator's own thread — _#24 · WSJF 3.3 · v5 tc3 u2 /e3_
+### `NM-BB-CHATGUID-SELFSEND-1` - BlueBubbles v0.7.0 adds send-by-chat-GUID — lets NM target a chat by GUID instead of address, decoupling alert sends from the iMessage account so URA stops messaging the operator's own thread — _#25 · WSJF 3.3 · v5 tc3 u2 /e3_
 thread: **notifications** - status: **waiting_operator** - approval: **unreviewed**
-_created 2026-08-26 11:00 · updated 2026-11-12 16:12 · refined ×1_
+_created 2026-08-26 11:00 · updated 2026-12-16 02:03 · refined ×1_
 - **Problem / Solution:**
   - Problem: a message URA sends me shows up TWICE in my iMessage — once when it is sent (my Mac sending as me) and once when it arrives (my phone/Mac receiving as me), so every URA alert reads as a duplicate. Solution to VERIFY (do NOT asse...
 - **Origin:** 2026-08-26 - operator: BlueBubbles v0.7.0 may have a way to decouple messages from the imessage user; check release notes
@@ -1502,7 +1466,7 @@ _created 2026-08-26 11:00 · updated 2026-11-12 16:12 · refined ×1_
 - **Next:** DO (after the trip, back Sun 10-18): create the house Apple ID; save it as contact 'House' on your iPhone and reply once (Filter Unknown Senders); sign Messages on the Mac mini into it; exchange a few messages -> I check NM's person-hand...
 - **Tags:** nm, no-fabrication-verify
 - **Refs:** custom_components/universal_room_automation/domain_coordinators/notification_manager.py; ~/Code/bluebubbles-integration-guide.md
-- **Forensic keys (18):**
+- **Forensic keys (19):**
   - `INSTANCE_2026_11_12_unknown_command_replies`: Overnight measurement (URA DB notification_inbound, read-only, last 10 days): 110 iMessage inbound rows parsed 'unknown', ALL 110 answered with an 'Unknown command. Reply: 1=Ack 2=Status 3=Silence' text sent back to you (notification_man...
   - `verify_2026_10_23`: Log read 02:01 (ha_get_logs source=system, search 'BlueBubbles'): 0 entries since the 10-21 18:25 restart, so the 10-18 send-failure burst has not recurred in the system log in that window. (system_log only holds WARNING+; this is not pr...
   - `operator_answer_2026_10_14b`: BlueBubbles server runs on Oji's Mac mini (Macmini9,1, the always-on box; verified process /Applications/BlueBubbles.app running 04:2x). So option (2) — a dedicated house Apple ID in Messages on the Mac mini — costs only the operator's i...
@@ -1521,8 +1485,9 @@ _created 2026-08-26 11:00 · updated 2026-11-12 16:12 · refined ×1_
   - `operator_2026_11_12_unknown_reply`: Operator: stop the loop, and make the reply friendlier and more helpful, saying it did not understand. Shape: no reply to multi-line/long texts or texts matching our own alert/Kuma/HomeLab headers; for a short unrecognised text, a friend...
   - `INSTANCE_2026_11_12_snapshot_missing_imessage`: Operator saw a perimeter alert (g5_bullet, 11-11 17:33:06 CST) on iMessage with the AI description but no image. Capture worked (Frigate event photo written, LLM described it, all 4 channels delivered=1). The BlueBubbles integration send...
   - `INSTANCE_2026_11_12_image_test`: Operator reported iMessage images still missing and WhatsApp possibly failed. Findings: all 22 perimeter alerts on 11-12 were HIGH, which legacy routing sends to the companion app only; iMessage/WhatsApp/Pushover get CRITICAL only (last ...
+  - `INSTANCE_2026_12_16_alert_echo_replies`: URA DB notification_inbound (read-only, 02:0x CST): URA's own 'Perimeter Alert - Person Detected' texts come back as inbound iMessages from person.oji_udezue: at least 133 echo rows 11-17..12-15 (31 on 12-08; query limited to 20 days). U...
 
-### `ELK-M1-HA-USABILITY-1` - Make ELK M1 usable in HA — only 1 of 15 wired zones (Front Door) is live; 12 read a static short, so the panel can't arm without bypassing them — _#25 · WSJF 3.2 · v6 tc5 u2 /e4_
+### `ELK-M1-HA-USABILITY-1` - Make ELK M1 usable in HA — only 1 of 15 wired zones (Front Door) is live; 12 read a static short, so the panel can't arm without bypassing them — _#26 · WSJF 3.2 · v6 tc5 u2 /e4_
 thread: **security** - status: **waiting_operator**
 _created 2026-10-14 02:10 · updated 2026-10-21 22:05 · refined_
 - **Origin:** 2026-10-14 - Homelab session hand-off (operator-approved): keep ELK, fix HA side, no Konnected
@@ -1540,7 +1505,7 @@ _created 2026-10-14 02:10 · updated 2026-10-21 22:05 · refined_
   - `correction_2026_10_14`: CARD-WAS-WRONG (operator pushback + live read 03:34). I claimed zone 7 Kitchen Heat Det 'short' was THE fire fault. Wrong framing: 12 of 15 wired zones read physical_status=short (Family Room M, Kitchen Motion, Garage A/B, all hallway mo...
   - `verified_2026_10_14`: Verified 2026-10-14 ~02:10 CDT (live): sensor.elkm1_kitchen_heat_det = Violated, physical_status short. The zone 7 fault is still present, so nothing changes until you inspect or reset it.
 
-### `OC-AI-TASK-LEVERAGE-1` - Investigate whether better use of HA AI Task (model choice, structured output, context) would make the Optimization Coordinator succeed where it keeps failing — _#26 · WSJF 3.2 · v7 tc4 u2 /e4_
+### `OC-AI-TASK-LEVERAGE-1` - Investigate whether better use of HA AI Task (model choice, structured output, context) would make the Optimization Coordinator succeed where it keeps failing — _#27 · WSJF 3.2 · v7 tc4 u2 /e4_
 status: **waiting_operator**
 _updated 2026-11-14 02:16_
 - **Origin:** 2026-11-13 - Operator question during the room AI rules work.
@@ -1551,7 +1516,7 @@ _updated 2026-11-14 02:16_
   - `operator_2026_11_13`: Btw should we use Ai task to make the OC better? We keep failing? Card an investigation.
   - `measured_2026_11_14_overnight`: VERDICT: AI Task is NOT the lever (AUDIT_oc_ai_task_leverage_2026_11_14.md, ura-prober, read-only, no paid calls). 14 d: 1,357 optimization_findings from 387 distinct (description,target) pairs; only 66 (4.9%) from the LLM tier, last 11-...
 
-### `DASH-QUICK-ACTIONS-1` - Quick Actions tab first in URA v8 dashboard: close all blinds, garage doors each/all, patio covers each/all, common-area lights+fans off (rooms untouched) — _#27 · WSJF 3.0 · v5 tc2 u2 /e3_
+### `DASH-QUICK-ACTIONS-1` - Quick Actions tab first in URA v8 dashboard: close all blinds, garage doors each/all, patio covers each/all, common-area lights+fans off (rooms untouched) — _#28 · WSJF 3.0 · v5 tc2 u2 /e3_
 thread: **dashboarding** - status: **waiting_operator**
 _updated 2026-10-12 02:07_
 - **Why:** One-tap house-wide actions; today these need several taps across rooms.
@@ -1563,7 +1528,7 @@ _updated 2026-10-12 02:07_
   - `operator_2026_10_08`: No entity-name guessing - source every target from URA config. Patio = Bond. Garage = ratgdo + GDO blaQ. Quick actions restricted to common areas, plus an "all" option. Add lock. Leaving/Good night are scenes - devil is in the details.
   - `sources_2026_10_08`: Targets resolved from URA config: Patio room covers = cover.patio_1..5 (Bond); garages = CM security_garage_entities [cover.ratgdov25i_dbfe2a_door (Garage B), cover.konnected_f0f5bd523b00_garage_door (Garage A, GDO blaQ)]; locks = CM sec...
 
-### `PERIMETER-FP-GATES-DISPOSE-1` - Perimeter false-positive gates D3/D5 shipped shadow-first but D3 can never evaluate (zone sensors never configured) and no shadow counts are kept; no disposal date — _#28 · WSJF 2.8 · v5 tc3 u6 /e5 ⚠_
+### `PERIMETER-FP-GATES-DISPOSE-1` - Perimeter false-positive gates D3/D5 shipped shadow-first but D3 can never evaluate (zone sensors never configured) and no shadow counts are kept; no disposal date — _#29 · WSJF 2.8 · v5 tc3 u6 /e5 ⚠_
 thread: **perimeter** - status: **waiting_operator**
 _created 2026-11-12 22:55 · updated 2026-11-28 02:03_
 - **Origin:** 2026-11-12 - Operator asked why the gates are off. AUDIT_garage_hallway_lock_and_perimeter_gates_2026_11_12.md.
@@ -1590,7 +1555,7 @@ _created 2026-11-12 22:55 · updated 2026-11-28 02:03_
   - `recheck_2026_11_25_overnight`: STILL-WAITING: no perimeter_zone_sensors key in any URA entry data/options (ssh ha read of /config/.storage/core.config_entries 02:00-02:11 CST; Mac Samba mount down tonight). D3 cannot run; dispose-by 11-28 stands.
   - `recheck_2026_11_26_overnight`: STILL-WAITING (core.config_entries 02:04 CST): no perimeter_zone_sensors key in any URA entry; perimeter_single_source_demote still true. D3 still cannot run; its 11-28 dispose-by is 2 days out (parks if still unset then). DO/PICK stands.
 
-### `WALLPANEL-URA-NOTIFY-1` - URA drives the wall-panel bezel LEDs and room-targeted announcements (NM surface) — _#29 · WSJF 2.8 · v6 tc6 u2 /e5_
+### `WALLPANEL-URA-NOTIFY-1` - URA drives the wall-panel bezel LEDs and room-targeted announcements (NM surface) — _#30 · WSJF 2.8 · v6 tc6 u2 /e5_
 thread: **notifications** - status: **waiting_operator** - approval: **pending**
 _created 2026-10-20 08:30 · updated 2026-12-10 02:09_
 - **Origin:** 2026-10-20 - Operator: ponder how URA uses the wall panels (KS + bridge). HomeLab brief docs/wallpanel-capability-brief.md (homelab cd71444); HomeLab feedback ffa7d06; 10-20 correction: operator has NOT decided the HomeLab/URA panel spli...
@@ -1626,7 +1591,7 @@ _created 2026-10-20 08:30 · updated 2026-12-10 02:09_
   - `recheck_2026_12_09_overnight`: Still waiting (HA REST): switch.ura_nm_panel_channel off (last_changed 12-09 05:01Z = the 23:01 CST restart). Test leak not run.
   - `recheck_2026_12_10_overnight`: Still waiting: switch.ura_nm_panel_channel off (HA REST ~02:05 CST).
 
-### `NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1` - When the home repeat cap stops a perimeter page, the other same-burst pages from other cameras stay unacknowledged and come back at the next restart — _#30 · WSJF 2.3 · v3 tc2 u2 /e3_
+### `NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1` - When the home repeat cap stops a perimeter page, the other same-burst pages from other cameras stay unacknowledged and come back at the next restart — _#31 · WSJF 2.3 · v3 tc2 u2 /e3_
 thread: **notifications** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-11-25 02:11 · updated 2026-11-28 02:03 · initial_
 - **Problem / Solution:**
@@ -1640,7 +1605,7 @@ _created 2026-11-25 02:11 · updated 2026-11-28 02:03 · initial_
   - `evidence_2026_11_25_overnight`: URA DB notification_log: burst 11-24 05:13:59-05:14:05Z wrote CRITICAL exterior_person summary rows for 3 locations (rear_ptz_person_occupancy_2, rear_ptz_person_detected 'Detected' + 'Escalated', g5_bullet_person_detected). The slot pag...
   - `recheck_2026_11_28_overnight`: Default A was due 'at the next attended session'; the 11-27 attended session (v5.108.40/41) did not take it. Not built tonight: the review lane holds 3 cards (WIP cap - overnight drains, does not start builds). Default A stands for the n...
 
-### `EGRESS-ANCHOR-COVERAGE-1` - Door notices rarely name the person, because the phone-confirmed naming path almost never gets the face evidence it needs — _#31 · WSJF 2.2 · v6 tc3 u2 /e5_
+### `EGRESS-ANCHOR-COVERAGE-1` - Door notices rarely name the person, because the phone-confirmed naming path almost never gets the face evidence it needs — _#32 · WSJF 2.2 · v6 tc3 u2 /e5_
 thread: **identity** - status: **waiting_operator** - approval: **blocked**
 _created 2026-12-03 02:10 · initial_
 - **Problem / Solution:**
@@ -1654,7 +1619,7 @@ _created 2026-12-03 02:10 · initial_
   - `paged_2026_12_03_overnight`: Paged 02:05 CST in one quiet notification (notify.madronehapushover, priority -1, HA REST 200).
   - `tier`: 2
 
-### `WALLPANEL-BROWSER-MOD-POPUPS-1` - Wall panels: Browser Mod fixed IDs + view-independent pop-ups (doorbell/security/timer/laundry) instead of select-driven view reloads — _#32 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WALLPANEL-BROWSER-MOD-POPUPS-1` - Wall panels: Browser Mod fixed IDs + view-independent pop-ups (doorbell/security/timer/laundry) instead of select-driven view reloads — _#33 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboards** - status: **waiting_operator**
 _created 2026-11-02_
 - **Why:** KS select.<p>_panel_dashboard_view reloads the page (suspected renderer-spin trigger, WALL-HEAT-1) and can't overlay alerts. Verified 2026-11-02: browser_mod 3.4.1 installed; its JS loads in EVERY browser already (mod_view.py:35 add_extr...
@@ -1663,7 +1628,7 @@ _created 2026-11-02_
   - `tier`: 2
   - `review_2026_11_02`: Pushback: (1) use browser_mod.popup with inline card content, not Bubble #hash pop-ups on ura-v8 - hash pop-ups only open if the panel is on the view holding them, and they add cards to the dashboard phones use; (2) no unlock button on t...
 
-### `CENSUS-UNIDENTIFIED-SNAPSHOT-1` - Attach a camera snapshot to unidentified/guest census events so the operator can check who it was — _#33 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `CENSUS-UNIDENTIFIED-SNAPSHOT-1` - Attach a camera snapshot to unidentified/guest census events so the operator can check who it was — _#34 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **waiting_operator**
 _created 2026-10-24 · updated 2026-10-25 02:08 · refined_
 - **Why:** Unidentified counts feed GUEST arming and security; a picture turns an opaque number into a one-glance check and gives face-retraining samples (FRIGATE-FACE-MISLABEL-OJI-1).
@@ -1673,7 +1638,7 @@ _created 2026-10-24 · updated 2026-10-25 02:08 · refined_
   - `tier`: 2
   - `sweep_2026_10_25_overnight`: ADJACENT, not duplicate. Swept board (snapshot/unidentified/guest), BACKLOG (guest false-arming item 3), planning docs (PLANNING_snap1_at_detection_snapshots.md, guest plans), IDENTITY_FUSION_CAMERAS_MANUAL. SNAP-1 (done) built at-detect...
 
-### `EC-ATTAIN-RATE-DUP-SAMPLE-1` - The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window — _#34 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-ATTAIN-RATE-DUP-SAMPLE-1` - The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window — _#35 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-11-12 14:13 · updated 2026-11-15 02:15 · initial_
 - **Problem / Solution:**
@@ -1685,7 +1650,7 @@ _created 2026-11-12 14:13 · updated 2026-11-15 02:15 · initial_
   - `verified_2026_11_15_overnight`: STILL-REAL (code read on develop): energy_battery.py:4189 (_classify_attain_rung, every tick) and :6049 (_run_attain_branch) both call _record_attain_sample (:5055), which appends (now, soc) with no same-timestamp check; the call-site co...
   - `tier`: 2-DB
 
-### `DASH-V8-VEHICLE-STATUS-CARD-1` - Add ngocjohn/vehicle-status-card for the CX-90 PHEV to the Now tab of the URA v8 dashboard — _#35 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `DASH-V8-VEHICLE-STATUS-CARD-1` - Add ngocjohn/vehicle-status-card for the CX-90 PHEV to the Now tab of the URA v8 dashboard — _#36 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-15 20:40 · updated 2026-11-21 02:10_
 - **Origin:** 2026-11-15 - Operator aside after the v5.108.28/29 go.
@@ -1696,7 +1661,7 @@ _created 2026-11-15 20:40 · updated 2026-11-21 02:10_
   - `facts_2026_11_15`: mazda_cs entry loaded (01M7H3M7KAAT61GFEEHMFVA518), device garage_a_2025_cx_90_phev_preferred: doors/trunk/lock, plugged_in, charging switch, charge_level, remaining_charging_time_ac, fuel %, ranges, tire pressures + warnings, climate, d...
   - `triage_2026_11_21_overnight`: Moved inbox -> waiting_operator: the only blocker is the install yes the card itself names (third-party frontend code = always-explicit). Not done overnight (HA write).
 
-### `WIGTON-G5-BASELINE-WEEK-1` - Measure the Wigton presence re-trigger baseline over an ordinary week — _#36 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-G5-BASELINE-WEEK-1` - Measure the Wigton presence re-trigger baseline over an ordinary week — _#37 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **waiting_operator**
 _created 2026-11-28 23:45 · updated 2026-12-08 02:03_
 - **Why:** G5 in RUNBOOK_wigton_ura_reenable.md is now re-triggers per unit per day against a baseline week. Thanksgiving week (11-21..11-28) had a full house, so it is not the baseline. Anti-interference went ON on the last five units 2026-11-28 ~...
@@ -1706,7 +1671,7 @@ _created 2026-11-28 23:45 · updated 2026-12-08 02:03_
   - `measured_2026_12_07_overnight`: MEASURED (ura-prober, read-only, recorder 11-30 00:00..12-07 00:00 CST; full tables in docs/planning/AUDIT_wigton_g5_baseline_week_2026_12_07.md; runbook G5 row updated). Fleet median 2.4 re-triggers/unit/day (Thanksgiving 2.0), so the G...
   - `default_taken_2026_12_08_overnight`: Leg (1) default taken (recommend-don't-menu rule 2: Tier 1, reversible, docs only, no veto since 12-07 02:05): 11-30..12-06 accepted as the G5 baseline week (fleet 2.4/day, pass line ~1.2; Master Bath excluded as a burst). Added on the r...
 
-### `FOYER-FISHEYE-DEWARP-1` - Dewarp the Foyer fisheye still before any interior vision read; the Foyer camera also sees the Living Room (cross-room overlap) — _#37 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `FOYER-FISHEYE-DEWARP-1` - Dewarp the Foyer fisheye still before any interior vision read; the Foyer camera also sees the Living Room (cross-room overlap) — _#38 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **waiting_operator**
 _created 2026-11-16 01:50 · updated 2026-12-10 02:09_
 - **Origin:** 2026-11-16 - Interior D0(g) pilot (AUDIT_vision_interior_d0g_pilot_2026_11_16.md): both Foyer frames graded wrong.
@@ -1723,26 +1688,6 @@ _created 2026-11-16 01:50 · updated 2026-12-10 02:09_
   - `recheck_2026_12_05_overnight`: Still waiting: no 'describe foyer' text in notification_inbound since 12-03 (URA DB, 02:05 CST).
   - `recheck_2026_12_09_overnight`: Still waiting: no 'describe foyer' text in notification_inbound (URA DB ~02:03 CST).
   - `recheck_2026_12_10_overnight`: Still waiting: no 'describe foyer' text in notification_inbound.
-
-### `GENERATOR-OVERLOAD-OUTAGE-1` - Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW — _#38 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **energy** - status: **waiting_operator**
-_created 2026-12-05 01:40 · updated 2026-12-10 02:09_
-- **Origin:** 2026-12-05 - Operator: 'why the generator keeps stalling with an overload error. The house load rarely gets to the draw threshold ... a big spike in kWh demand once the grid goes out.' Enphase app 12-04 10:45-11:00: Produced 11.3, Genera...
-- **Next:** DO: ask Nomic / the Enphase installer to check Enlighten generator config: rated output set to the natural-gas rating (~19.5 kW for a 22 kW Generac, with margin) not 22 kW, plus any battery charge-from-generator rate; then clear E2100 an...
-- **Parsimony:** [INVESTIGATE] Generator cannot carry the house in an outage.
-- **Forensic keys (12):**
-  - `tier`: 2
-  - `evidence_2026_12_05`: Recorder, 12-04 (CST): grid lost 10:36-10:37; HA/Envoy dark 10:37-10:41. Generac (sensor.generac_2325624_status_text_2) logged 'overload fault (E2100)' and Stopped at 10:43, about 2 min after taking load. Envoy load_power read 21.9 kW at...
-  - `hypotheses`: H1 (leading): the Enphase System Controller pulls battery charging from the generator at transfer (SOC was 38-39%). Load plus charge approaches the Generac's rating (22 kW LP / about 19.5 kW natural gas), matching the 21.9 kW reading jus...
-  - `evidence_2026_12_05b`: Generac app status history (operator screenshot): 'Running via Wire Start' 7:37 PM, 'ECODE 2100 Overload' + 'Stopped due to Alarm' 7:38 PM on 12/04. The app clock is offset (+9 h vs CST); the sequence matches HA. So the generator tripped...
-  - `operator_2026_12_05_dealer_tests`: Operator: 12-01 events were 'maintenance and testing by nomic. This last one and the times before 12-01 are real.' Excluded 12-01 (E1501, stop/restart cycles, E2100) from evidence.
-  - `evidence_2026_12_05c`: Mobile Link history (operator screenshot; app clock +9 h vs CST, so UTC = app - 3 h) against HA long-term hourly stats: 11-04 12:31 CST wire-start, SOC ~83%, PV 14.6 kW: ran 11 min, no fault. 11-16 09:05 CST wire-start, SOC ~15%, PV 1.8 ...
-  - `timestamp_fix_2026_12_05`: The 'updated' field read 2026-12-05 10:45, a time that had not happened yet when it was written. It came from the 10:45 outage window in the origin text, not a clock read. Corrected to the real edit time.
-  - `recheck_2026_12_05_overnight`: Still faulted (HA REST 02:05 CST): sensor.generac_2325624_status_2 = Stopped, status_label 'Service required.', status_text E2100 overload. The generator will NOT auto-start in the next outage until E2100 is cleared at the unit or by the...
-  - `vendor_asks_2026_12_05`: docs/planning/VENDOR_ASKS_generator_outage_2026_12_05.md (Nomic / Enphase installer / Enphase support). Factotum tracks the vendor follow-up on its GENERATOR-VENDORS-1 (default order: Nomic first, since E2100 must be cleared). Ping Facto...
-  - `nomic_visit`: Factotum 12-05: Nomic visit already booked Tue 2026-12-08 14:00 (Generac diagnostics/repair; booking emailed to Outlook 12-04). Reply-all draft with the section-1 asks is ready, unsent (Oji sends). Installer/Enphase asks wait until after...
-  - `recheck_2026_12_09_overnight`: CHANGED (HA REST + recorder, ~02:03 CST): status label now 'Ready to run' since 12-09 00:05 CST, status text 'Your generator is ready to run', maintenance alert off, warning off, hours until service 99. So the E2100 'Service required' is...
-  - `recheck_2026_12_10_overnight`: Unchanged (HA REST ~02:05 CST): status Ready, 'Your generator is ready to run'. Friday's weekly exercise is the next test of whether E2100 stays cleared.
 
 ### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#39 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **waiting_operator**
@@ -1771,7 +1716,28 @@ _created 2026-11-15 20:10 · updated 2026-12-14 02:03_
   - `recheck_2026_12_12_overnight`: Still waiting (core.config_entries 02:02 CST 12-12): the Coordinator Manager entry was saved 12-11 18:00 CST, but all four people still carry one bedroom + one bathroom pick, so no pick was cleared. Rolling line - replaces the 12-11 rech...
   - `recheck_2026_12_14_overnight`: Still waiting (core.config_entries 02:0x CST 12-14): CM entry saved again 12-14 03:32Z (21:32 CST, the deploy), but all four people still carry one bedroom + one bathroom pick; no pick cleared. DO stands.
 
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#40 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `GENERATOR-OVERLOAD-OUTAGE-1` - Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW — _#40 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **waiting_operator**
+_created 2026-12-05 01:40 · updated 2026-12-17 02:06_
+- **Origin:** 2026-12-05 - Operator: 'why the generator keeps stalling with an overload error. The house load rarely gets to the draw threshold ... a big spike in kWh demand once the grid goes out.' Enphase app 12-04 10:45-11:00: Produced 11.3, Genera...
+- **Next:** DO: ask Nomic / the Enphase installer to check Enlighten generator config: rated output set to the natural-gas rating (~19.5 kW for a 22 kW Generac, with margin) not 22 kW, plus any battery charge-from-generator rate; then clear E2100 an...
+- **Parsimony:** [INVESTIGATE] Generator cannot carry the house in an outage.
+- **Forensic keys (13):**
+  - `tier`: 2
+  - `evidence_2026_12_05`: Recorder, 12-04 (CST): grid lost 10:36-10:37; HA/Envoy dark 10:37-10:41. Generac (sensor.generac_2325624_status_text_2) logged 'overload fault (E2100)' and Stopped at 10:43, about 2 min after taking load. Envoy load_power read 21.9 kW at...
+  - `hypotheses`: H1 (leading): the Enphase System Controller pulls battery charging from the generator at transfer (SOC was 38-39%). Load plus charge approaches the Generac's rating (22 kW LP / about 19.5 kW natural gas), matching the 21.9 kW reading jus...
+  - `evidence_2026_12_05b`: Generac app status history (operator screenshot): 'Running via Wire Start' 7:37 PM, 'ECODE 2100 Overload' + 'Stopped due to Alarm' 7:38 PM on 12/04. The app clock is offset (+9 h vs CST); the sequence matches HA. So the generator tripped...
+  - `operator_2026_12_05_dealer_tests`: Operator: 12-01 events were 'maintenance and testing by nomic. This last one and the times before 12-01 are real.' Excluded 12-01 (E1501, stop/restart cycles, E2100) from evidence.
+  - `evidence_2026_12_05c`: Mobile Link history (operator screenshot; app clock +9 h vs CST, so UTC = app - 3 h) against HA long-term hourly stats: 11-04 12:31 CST wire-start, SOC ~83%, PV 14.6 kW: ran 11 min, no fault. 11-16 09:05 CST wire-start, SOC ~15%, PV 1.8 ...
+  - `timestamp_fix_2026_12_05`: The 'updated' field read 2026-12-05 10:45, a time that had not happened yet when it was written. It came from the 10:45 outage window in the origin text, not a clock read. Corrected to the real edit time.
+  - `recheck_2026_12_05_overnight`: Still faulted (HA REST 02:05 CST): sensor.generac_2325624_status_2 = Stopped, status_label 'Service required.', status_text E2100 overload. The generator will NOT auto-start in the next outage until E2100 is cleared at the unit or by the...
+  - `vendor_asks_2026_12_05`: docs/planning/VENDOR_ASKS_generator_outage_2026_12_05.md (Nomic / Enphase installer / Enphase support). Factotum tracks the vendor follow-up on its GENERATOR-VENDORS-1 (default order: Nomic first, since E2100 must be cleared). Ping Facto...
+  - `nomic_visit`: Factotum 12-05: Nomic visit already booked Tue 2026-12-08 14:00 (Generac diagnostics/repair; booking emailed to Outlook 12-04). Reply-all draft with the section-1 asks is ready, unsent (Oji sends). Installer/Enphase asks wait until after...
+  - `recheck_2026_12_09_overnight`: CHANGED (HA REST + recorder, ~02:03 CST): status label now 'Ready to run' since 12-09 00:05 CST, status text 'Your generator is ready to run', maintenance alert off, warning off, hours until service 99. So the E2100 'Service required' is...
+  - `recheck_2026_12_10_overnight`: Unchanged (HA REST ~02:05 CST): status Ready, 'Your generator is ready to run'. Friday's weekly exercise is the next test of whether E2100 stays cleared.
+  - `INSTANCE_2026_12_16_unscheduled_run`: HA recorder (02:0x CST 12-17): sensor.generac_2325624_status_2 went Running at 12:32:25 and back to Ready at 12:45:02 on Wed 12-16 (the weekly exercise shows as 'Exercising', e.g. Mon 12-14 14:30-14:37). No grid loss: binary_sensor.enpow...
+
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#41 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1791,7 +1757,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#41 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#42 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -1814,7 +1780,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#42 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#43 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -1834,7 +1800,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#43 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#44 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1849,7 +1815,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#44 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#45 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
@@ -1863,7 +1829,7 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (2)
+## ⏳ Waiting on me (Claude) (4)
 _I owe something_
 
 ### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#1 · WSJF 6.5 · v6 tc5 u2 /e2_
@@ -1909,21 +1875,82 @@ _created 2026-10-14 02:50 · updated 2026-12-10 02:10 · refined_
   - `measured_2026_10_14_overnight`: HA Health Monitor diagnostics, ~50 min after the 01:16 CDT restart: gen-2 collections 59 (mean 1,804 ms, max 2,137 ms); gen-1 4,734 (mean 3.9 ms); gen-0 52,079. Stall samples: 44 of 50 are gen-2 GC; burst of one every ~3.5 s at 06:29-06:...
   - `measured_2026_12_10_overnight`: STILL-REAL and worse than the close line (HA REST + recorder, ~02:09 CST). Last 60 min: 18 loop stalls (target under 5/h), 14 of them (78%) attributed to python_gc, longest recent 0.64 s; gen-2 max 476 ms in the hour, 157 gen-2 collectio...
 
+### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **waiting_me**
+_created 2026-12-16_
+- **⏰ Due:** 2026-12-17 00:00
+- **Next:** Push ura-cards with the EV_WHY line to Master after 10:40 (kspush.py + preview), confirm the line renders, then close.
+- **Forensic keys (10):**
+  - `done_2026_12_17`: Operator 12-17: 'The EV pause reason is a bit scant on Ura v9 ... add something brief to all the skus'. v9 EV tile: Why paused line from sensor.ura_energy_coordinator_ev_charging_status pause_reason_human, grouped by reason (Garage A + B...
+  - `done_2026_12_17b`: Operator: 'the state is hard to see. Maybe some highlight on paused or a color state'. v9: status is a coloured pill (Paused orange, Charging teal, else grey); Why paused line is an orange-tinted callout. Native car chip now Paused in or...
+  - `done_2026_12_17c`: Operator asked what 'plan hold only' means (the drain-precedence resting state; read as charging blocked before). v9 header now drops the plan while resting and shows plain words only when active (checking/deciding/cars paused so the bat...
+  - `done_2026_12_17d`: Operator: 'Remeasure the delta btw the garage circuit base load over a day and the load when the l1 charger engages'. 7 days minute history (recorder keeps 7): garage plugs base median 180 W with L1 off (p25 128, p75 199; on-but-idle 176...
+  - `done_2026_12_16d`: Operator asked why the draft-2 solar->house curve (docs/dashboard-prototypes/ura-v9/gen_b2.py:229) was missing: dropped without record in the first build fe76b448d (boxes moved y50->40 to reclaim its space). Restored, and every flow arro...
+  - `done_2026_12_16c`: Operator: 'Make the updates to the URA v9 dashboard to the KS native version as well'. Native energy view has no controls tile (header fix N/A). New plugin card energy-today (ura-cards 0.4.2) under Power now: grid in/out/net, solar, batt...
+  - `tier`: 1
+  - `done_2026_12_16`: pages.py: controls tile now flows header-then-controls (button-card centred #container with height:auto, controls were absolute at 74px). Top Energy tile gains a 'Sent to grid' column: today (ura energy_export_today), this cycle (energy_...
+  - `done_2026_12_16b`: Operator asked for an import/export lockup like the SPAN flow: 'Sent to grid' column replaced by a compact Energy today strip under the cost table: grid in, grid out, net, solar, battery out (recorder change of Envoy lifetime discharged ...
+  - `residual`: No all-time export shown: Envoy lifetime_net_energy_production says 3.5 MWh, Enphase cloud site_grid_export says 8,153 kWh; unreconciled, so neither is displayed.
+
+### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **waiting_me**
+_created 2026-12-10 18:30 · updated 2026-12-17 02:06 · refined ×1_
+- **Origin:** 2026-12-10 - Found while bisecting the 0.5.71 'hang' on Study B (KIOSK-NATIVE-DASH-PORT-1, operator 'drive task 1-6'). Not a plugin effect.
+- **Why:** Study B (10.1in RK3566, UI scale 1.25), 9 KS cold starts 12-10 17:00-18:25: v9 loaded in about half; the rest showed HA's 'Reload UI' error or were still loading at 150 s, with KS CPU 60-80%. Plugin on or off made no difference. A ks-wat...
+- **Next:** Me, attended daytime with a Homelab hold: compare one stuck and one loaded Study A cold start (websocket timing, what the frontend waits on), then pick between a smaller per-panel v9 (dropping per-room views halves the 3.1 MB payload) an...
+- **Forensic keys (13):**
+  - `tier`: 1
+  - `hypotheses`: (1) slow device + 5 MB config: frontend times out or loses the websocket while building cards; (2) global resources (Prism-Dashboard, material-you-utilities; the latter is the URA-V8-PANEL-RENDER-SPIN-1 suspect #1) break the load on the ...
+  - `operator_2026_12_11_prism`: 1 - A (remove duplicate Prism + material-you-utilities). Done 12-11 via HA websocket lovelace/resources/delete: removed 358d6a44 (/local/community/Prism-Dashboard/prism-dashboard.js, unversioned) and 62705d7c (material-you-utilities.min....
+  - `measured_2026_12_11_after_prism`: Study B, Homelab hold on. 9 starts scored at 75 s: all not loaded (8 Loading splash, 1 Reload UI). Then 1 start sampled 30/60/120/180 s: splash, spinner, LOADED at 120 s. Then 6 starts sampled every 15 s to 240 s: loaded ~120, ~120, ~180...
+  - `measured_2026_12_12_overnight`: Offline size breakdown of what the panel must download (read-only, /config/.storage/lovelace.ura_v9, 02:01 CST; no panel woken). The 7.4 MB file is pretty-printed; the compact JSON the frontend receives is 3.11 MB. Of that: 72 button_car...
+  - `measured_2026_12_11_overnight`: Read-only (/config/.storage lovelace_resources + every lovelace_* dashboard + /config/themes + frontend user data, 02:05 CST). (1) Prism-Dashboard is registered TWICE as a global module resource: /local/community/Prism-Dashboard/prism-da...
+  - `paged_2026_12_11_overnight`: Paged 02:12 CST in one quiet notification (notify.madronehapushover via HA REST, priority -1; the HA connection tool was down this run).
+  - `measured_2026_12_13_overnight_watchdog_log`: Passive read, no panel woken (ks-watchdog log on CT 107 + HA recorder history, 02:03 CST). The new watchdog render check (KS-WD-RENDER-1) has now scored 3 organic cold starts. 12-12 10:45 CST, just after a global hold lifted (HA last res...
+  - `measured_2026_12_14_overnight_watchdog_log`: Passive read (pve1 pct exec 107, /var/log/ks-watchdog.log render lines, 02:0x CST): no new cold starts since 12-12 10:59, so the tally is unchanged at 4 scored starts: Master 1/1 rendered, Study B 1/1, Study A 0/2 (third start outside th...
+  - `measured_2026_12_15_overnight_watchdog_log`: Passive read (pve1 pct exec 107, ks-watchdog.log, 02:2x CST): no cold starts since 12-12 10:59; tally unchanged at 4 scored starts (Master 1/1, Study B 1/1, Study A 0/2). Still waits on the attended stuck-vs-loaded compare.
+  - `measured_2026_12_16_overnight_watchdog_log`: Passive read (pve1 pct exec 107, /var/log/ks-watchdog.log render lines, 02:03 CST): no cold starts since 12-12 10:59; tally unchanged at 4 scored starts (Master 1/1, Study B 1/1, Study A 0/2). Still waits on the attended stuck-vs-loaded ...
+  - `measured_2026_12_17_overnight_watchdog_log`: Passive read (pve1 pct exec 107, /var/log/ks-watchdog.log render lines, 02:0x CST): no cold starts since 12-12 10:59; tally unchanged at 4 scored starts (Master 1/1, Study B 1/1, Study A 0/2). Five nights with no new data.
+  - `lane_move_2026_12_17`: investigating -> waiting_me. The passive arm has added nothing for 5 nights, and the remaining step (stuck-vs-loaded compare with a Homelab hold) is an attended daytime job I owe, so it belongs in Waiting on me, not Investigating. The ov...
+
 ## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
 
-### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#1 · WSJF 2.5 · v2 tc1 u2 /e2_
+### `MF-SPOTIFY-CONNECT-MA-PATH-1` - Music following still tries the Music Assistant path when a WiiM is playing Spotify Connect, and fails every time — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
+thread: **music** - status: **shipped_organic** - approval: **implied**
+_created 2026-12-13 02:06 · updated 2026-12-17 02:05 · initial_
+- **⏰ Due:** 2026-12-21 02:00 — Soak exit: query music_follow_decision for app=spotify rows; dispose done or reopen.
+- **Problem / Solution:**
+  - Problem: when someone plays Spotify to a WiiM speaker from their phone (Spotify Connect) and walks to another room, URA tries to move the music through Music Assistant, but Music Assistant has nothing queued, so the move fails. On 12-08 ...
+- **Origin:** 2026-12-13 - Overnight soak-exit of MF-MA-PATH-NON-MA-SOURCE-1 (AirPlay fix met); residual found in the same DB read.
+- **Why:** Swept against: kanban.data.yaml (no open spotify / music-path card; MF-MA-PATH-NON-MA-SOURCE-1 closed tonight, MUSIC-FOLLOWING-TRANSFER-REPAIR-1 and MF-MA-TWIN-WIIM-UUID-1 done), BACKLOG.md (no spotify entry). Verdict NEW: own problem (a...
+- **Next:** Soak exit by 12-21 (one DB query): a Spotify Connect room move logs source_not_transferable reason app=spotify and no ma HomeAssistantError -> done. No such move by 12-21 -> done on the zero-error evidence, residual noted.
+- **Parsimony:** [BUILD] With Spotify Connect playing on a WiiM source, _resolve_path returns PATH_MA and the move fails 9/9 (12-08).
+- **Refs:** custom_components/universal_room_automation/music_following.py:2855-2880; custom_components/universal_room_automation/music_following.py:249-269
+- **Forensic keys (9):**
+  - `tier`: 1
+  - `measured_2026_12_13_overnight`: URA DB memory_episodes music_follow_decision 12-08 12:13-13:07Z: 9 rows outcome failed, reason ma:HomeAssistantError, person Jaya, Jaya Bedroom -> Upstairs Hallway, path_reason 'ma src=media_player.jayas_room_7(wiim_uuid_match) dst=media...
+  - `gate_2026_12_13_overnight`: (1) Validity STILL-REAL (above). (1b) Config-first: none; MF_MA_FIRST_ENABLED=False would also drop real MA queues. (2) Prior art REUSE: _resolve_path MA branch + the source_not_transferable outcome; no new mechanism. (3) Parsimony BUILD...
+  - `verify_2026_12_14`: STILL-REAL: music_following.py:2862-2880 _resolve_path still takes PATH_MA on a merely playing MA candidate (no app_id / active_queue check). Review lane empty; built tonight to review (no deploy).
+  - `build_2026_12_14_overnight`: Built to review, NOT deployed: branch fix/overnight-1214-b commit afb45c14c (base 6b0f7bec4, 0 behind at build). music_following.py: new _ma_queue_unqualified(state) (attributes only: app_id == music_assistant or non-empty active_queue);...
+  - `review_2026_12_14_overnight`: Tier-1 review (framing A + blast radius): SHIP, 0 CRIT/HIGH/MED. LOWs (no fix needed): the reversal-watch statistic is cancelled before the skip (stats only, same as before the fix); a twin with no app_id yet ends as app=None (fails clos...
+  - `suite_2026_12_14_overnight`: Full-suite name-diff (scripts/suite_namediff.py, xdist -n 6 loadfile, source-mutation drills on) of candidate/overnight-1214 (11a512ae8 = develop 8d04396b2 + fix/overnight-1214-a + fix/overnight-1214-b) vs develop: candidate 19 failed / ...
+  - `validated_2026_12_14`: PENDING organic: needs a Spotify Connect room move. Discriminator unchanged (memory_episodes music_follow_decision outcome source_not_transferable reason app=spotify; zero ma:HomeAssistantError rows). In-suite: 4 tests, qualifier and cal...
+  - `organic_check_2026_12_17_overnight`: PENDING, not yet testable (URA DB memory_episodes music_follow_decision, 02:0x CST): since the v5.108.59 restart 43 decisions, 0 with an ma HomeAssistantError (the 12-08 failure: 9 in 54 min), but 0 involve Spotify Connect, so the fix pa...
+
+### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#2 · WSJF 2.5 · v2 tc1 u2 /e2_
 thread: **presence** - status: **shipped_organic** - approval: **implied**
-_created 2026-11-27 02:05 · updated 2026-12-11 02:09 · refined_
+_created 2026-11-27 02:05 · updated 2026-12-17 02:05 · refined_
+- **⏰ Due:** 2026-12-21 02:00 — Soak exit: any camera_stream_hold_released HIGH since 12-14? yes -> check exactly one LOW on recovery; no -> park with trigger.
 - **Problem / Solution:**
   - Problem: when a wall-panel camera dies, URA sends one HIGH alert after 15 minutes (works), and is meant to send a LOW note when the camera comes back. Only study_a got that note once (11-17); kitchen_panel and up_hallway_panel never did,...
 - **Origin:** 2026-11-21 - residual of PANEL-KS-HEALTH-AS-INPUT-1 soak exit, carried on CAMERA-STREAM-DEAD-ZONE-AND-CENSUS-1 until that card closed 11-27
 - **Why:** moved out so the parent could close without burying it (met-with-residual rule).
-- **Next:** Ship at the next attended deploy (house awake). Live: next panel-camera outage spanning a restart sends exactly one LOW on recovery; no muted HIGH on a following outage.
+- **Next:** Soak exit by 12-21 (one notification_log query): an outage spanning a restart sent exactly one LOW on recovery -> done; no outage by then -> park with revival trigger.
 - **Tags:** measure-before-build
 - **Parsimony:** [BUILD if a one-line cause is found; else PARK] Recovery LOW is missing for 2 of 3 panel cameras after real outages.
 - **Refs:** docs/readmes/README_v5.108.22.md
-- **Forensic keys (16):**
+- **Forensic keys (17):**
   - `mergeprep_2026_12_04`: Overnight 12-04: develop moved under this branch (EC B2, v5.108.44-46; 24 source files including coordinator.py/sensor.py). It still merges cleanly. candidate/overnight-1204 (develop c8ba77c23 + the 3 review fixes + restore-state fix) su...
   - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-camera-latch 3c7fb378c merges onto develop with 0 conflicts (git merge-tree), 33 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still holds. Shi...
   - `measured_2026_11_27_overnight`: MECHANISM CONFIRMED for the 11-20 outage (read-only: HA recorder home-assistant_v2.db states + homeassistant_start events; URA notification_log). Timeline UTC: all three panels unavailable 22:46:40 -> one HIGH hold-released page each 23:...
@@ -1940,45 +1967,27 @@ _created 2026-11-27 02:05 · updated 2026-12-11 02:09 · refined_
   - `mergeprep_2026_12_09_overnight`: candidate/overnight-1208 still current: develop has 30 new commits since it was cut, none touching custom_components/ or quality/ (git diff of the merge-base, empty). The 12-08 0-new-failure suite result therefore still holds; no re-run ...
   - `mergeprep_2026_12_10_overnight`: Re-merged onto current develop (after v5.108.55, 55 commits ahead of the 12-08 base) as candidate/overnight-1210 (eb76784a2), merge clean. Full suite on the merged tree (-n auto, 208 s): 18 failed / 24,534 passed. 17 are the known order-...
   - `mergeprep_2026_12_11_overnight`: Re-merged onto current develop (39 commits past the 12-10 candidate, incl. v5.108.56/57) as candidate/overnight-1211 (a6e9ccf04, pushed), merge clean. Full suite on the merged tree (-n auto, 235 s): 18 failed / 24,675 passed, the same 18...
+  - `organic_check_2026_12_17_overnight`: PENDING, not testable yet (URA DB notification_log since 12-14, 02:0x CST): no panel-camera HIGH hold-released page since the v5.108.58 ship, so the recovery LOW path has not run (only two MEDIUM camera_stuck stuck-signal rows on 12-14 2...
 
-### `HUMIDITY-FAN-STUCK-DWELL-LOOP-1` - Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13) — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `HUMIDITY-FAN-STUCK-DWELL-LOOP-1` - Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **humidity_fan** - status: **shipped_organic**
-_created 2026-12-13 18:30_
+_created 2026-12-13 18:30 · updated 2026-12-17 02:05_
+- **⏰ Due:** 2026-12-22 02:00 — Soak exit: re-run .claude/scratch/op1217/hfan.py (recorder cap-then-refire check); none by then -> park with trigger next shower-stuck report.
 - **Origin:** 2026-12-13 - Homelab 1126 relayed operator ask: check Master Bathroom humidity fan control.
 - **Why:** Recorder 12-06..12-13: URA-context fan runs 12-08 15:46, 12-09 07:43 (73 %), 12-10 11:57, 12-12 08:49 + 09:20 (72 %), each ~10-17 min, so humidity venting works. 12-06 peak 64 % was below the room's own trigger (humidity_fan_threshold 72...
 - **Next:** Ship with the next attended deploy (Tier 1: one adversarial review). Live check after restart: no URA turn_on within 5 min after a humidity_fan_max_runtime_exceeded log line while the raw sensor is still ON. Residual: the invisoutlet PIR...
-- **Forensic keys (2):**
+- **Forensic keys (4):**
   - `tier`: 1
   - `fix`: automation.py dwell_satisfied also requires not _humidity_cap_awaits_vacancy (dwell after a cap waits for one raw OFF; absolute/spike triggers unchanged). Test test_stuck_raw_sensor_does_not_refire_dwell_after_cap_in_humidity_room, mutat...
-
-### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **nm** - status: **shipped_organic**
-_created 2026-11-30 13:00 · updated 2026-12-11 02:09 · refined_
-- **Origin:** 2026-11-30 - Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-te...
-- **Why:** NM's echo rail only knows NM's own sends, so another agent's message reflected back as inbound reaches the command parser (silence/ack/safe word).
-- **Next:** Ship at the next attended deploy (merge fix/overnight-1202-nm-homelab-prefix, README, deploy.sh --cards). Live check: no notification_inbound rows with HomeLab text get a reply; by_command shows agent_prefix rising and unknown_suppressed...
-- **Forensic keys (14):**
-  - `mergeprep_2026_12_04`: Overnight 12-04: develop moved under this branch (EC B2, v5.108.44-46; 24 source files including coordinator.py/sensor.py). It still merges cleanly. candidate/overnight-1204 (develop c8ba77c23 + the 3 review fixes + restore-state fix) su...
-  - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-nm-homelab-prefix 3f1fe04be merges onto develop with 0 conflicts (git merge-tree), 32 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still holds...
-  - `instance_2026_12_03_overnight`: Cost of waiting, measured (URA DB notification_inbound, read-only, 02:05 CST): since the 11-30 21:05Z restart, 135 HomeLab texts and 28 of NM's own multi-line 'Perimeter Alert - Person Detected' echoes were each answered 'Unknown command...
-  - `tier`: 1
-  - `residual_2026_12_02_homelab`: Overnight measurement (URA DB notification_inbound, read-only, 02:1x CST): since the Kuma prefix went live with v5.108.45 (last Kuma row 12-01 18:36Z) the Kuma echoes stopped, but HomeLab agent texts (prefix "🏠 HomeLab:", "🏠 HomeLab ALER...
-  - `operator_decision_2026_11_12`: (carried from NM-BB-CHATGUID-SELFSEND-1 operator_2026_11_12_unknown_reply, verbatim) Operator: stop the loop, and make the reply friendlier and more helpful, saying it did not understand. Shape: no reply to multi-line/long texts or texts...
-  - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL (measured above). (1b) Config-first: NM_INBOUND_IGNORE_PREFIXES is a rung-1 module constant, no live knob. (2) Prior art REUSE NM_INBOUND_IGNORE_PREFIXES + _nm_prefix_norm (notification_manager.py:345, :4549-4560)...
-  - `built_2026_12_02_overnight`: Built on fix/overnight-1202-nm-homelab-prefix (6c3f23d69 build, 7156d2f6f review A, 4db80d0ac review B, 3f1fe04be A1 fix-up). notification_manager.py: '🏠 HomeLab' added to NM_INBOUND_IGNORE_PREFIXES; NM_UNKNOWN_REPLY_MAX_LEN=80 (rung 1, ...
-  - `mergeprep_2026_12_05_overnight`: Merge-prep 02:16 CST: still merges cleanly onto develop 8958c3627 (now 85-88 commits past its base, after v5.108.47-49). Combined with the other two review fixes on local branch candidate/overnight-1205, the full suite is 24454 passed, 0...
-  - `cost_of_waiting_2026_12_05`: URA DB notification_inbound 12-04 11:43 to 12-05 04:27 UTC: every row is an iMessage echo of a HomeLab alert or a multi-line Perimeter Alert, all parsed 'unknown'. Today each one draws an 'Unknown command' reply; this fix suppresses both...
-  - `mergeprep_2026_12_07_overnight`: Merge-prep 02:04 CST: git merge-tree onto develop 51800200d is CLEAN (branch ~180 behind / 4-6 ahead). Ship-ready; review card older than 7 days, so it takes the first slot at the next attended deploy (WIP cap rule 3). Not deployed overn...
-  - `merge_prep_2026_12_08_overnight`: Refreshed for ship: the three review fixes (fix/overnight-1202-camera-latch, -nm-homelab-prefix, -presence-diag-live) merge cleanly onto develop 20c5edfa4 as candidate/overnight-1208 (pushed). The old candidate/overnight-1205 was 118 com...
-  - `mergeprep_2026_12_10_overnight`: Re-merged onto current develop (after v5.108.55, 55 commits ahead of the 12-08 base) as candidate/overnight-1210 (eb76784a2), merge clean. Full suite on the merged tree (-n auto, 208 s): 18 failed / 24,534 passed. 17 are the known order-...
-  - `mergeprep_2026_12_11_overnight`: Re-merged onto current develop (39 commits past the 12-10 candidate, incl. v5.108.56/57) as candidate/overnight-1211 (a6e9ccf04, pushed), merge clean. Full suite on the merged tree (-n auto, 235 s): 18 failed / 24,675 passed, the same 18...
+  - `discriminator_finding_2026_12_15`: CARD-WAS-WRONG on observability: the live check keys on the 'humidity_fan_max_runtime_exceeded' line, but it is _LOGGER.info (automation.py:3614, 3746) and HA logger default is warning (configuration.yaml:377-378), so the line never reac...
+  - `organic_check_2026_12_17_overnight`: PENDING, no regression (HA recorder, all 6 URA humidity-fan rooms, state changes since 12-14 04:00Z): 16 fan runs in total (Ziri Bath 7, Master Bath Toilet 7, Master Bathroom 2), longest 2179 s, zero runs reached the 3600 s cap, so the s...
 
 ## 🅿️ Parked (160)
 _revisit-trigger set_
 
 ### `FRONT-DOOR-LOCK-OFFLINE-1` - The front-door Z-Wave lock has been offline for over a week, so nothing in HA can lock it or see if it is jammed or low on battery — _#1 · WSJF 13.0 · v6 tc5 u2 /e1_
 thread: **security** - status: **parked** - approval: **blocked**
-_created 2026-10-07 03:05 · updated 2026-12-11 08:40 · initial_
+_created 2026-10-07 03:05 · updated 2026-12-15 02:09 · initial_
 - **Problem / Solution:**
   - Problem: the front-entry Kwikset lock (lock.doorlock_kwikset_zwave_frontentry) and all its sensors (battery, jammed, tamper, door status) have been unavailable for at least 8 days, so URA security cannot lock it or warn about it, and its...
 - **Origin:** 2026-10-07 - overnight pass, HA system_log entry from URA's periodic lock check (5 hits since the 10-06 14:37 CDT boot)
@@ -1987,7 +1996,7 @@ _created 2026-10-07 03:05 · updated 2026-12-11 08:40 · initial_
 - **Tags:** config-only
 - **Parsimony:** [BUILD] front-entry lock entities unavailable >= 8 days (whole recorder window)
 - **Refs:** HA system_log 2026-10-07: custom_components.universal_room_automation.domain_coordinators WARNING Periodic lock check: 1 device(s) unavailable: lock.doorlock_kwikset_zwave_frontentry
-- **Forensic keys (38):**
+- **Forensic keys (39):**
   - `evidence_2026_12_09_evening`: Operator saw the v9 Doors card error 12-09 (that was a dashboard bug, fixed separately: V9-LOCK-TILE-TEMPLATE-ERROR-1). Live: node 3 (front) and the garage-hallway lock node are dead; pings at ~01:35Z failed; controller ready, mains node...
   - `resolved_2026_11_07_overnight`: RESOLVED (read 02:02 CST, live HA + recorder). Z-Wave node 3 went dead -> alive at 2026-11-06 13:27:22; lock.doorlock_kwikset_zwave_frontentry has been operated since (unlocked 13:28, locked 13:30, unlocked 16:49, locked 16:49:24) and re...
   - `recheck_2026_11_06_overnight`: Waiting-lane re-check 02:03 CST. All unchanged since the 11-04 19:46 restart: lock.doorlock_kwikset_zwave_frontentry unavailable (node 3 dead), binary_sensor.smoke_sensor_s1_smoke unavailable, BP1_B distance sensor unavailable, switch.ur...
@@ -2026,6 +2035,7 @@ _created 2026-10-07 03:05 · updated 2026-12-11 08:40 · initial_
   - `paged_2026_12_09_overnight`: Paged ~02:06 CST, one quiet notification (notify.madronehapushover, priority -1, wakes nobody): both locks offline + generator Ready.
   - `recheck_2026_12_10_overnight`: Still offline (HA REST ~02:05 CST): lock.doorlock_kwikset_zwave_frontentry and the garage-hallway Kwikset unavailable, sensor.node_3_node_status dead. URA's periodic lock check logged it 13 times since the 12:37 restart. You have been ho...
   - `recheck_2026_12_11_overnight`: Still offline (recorder + system log, 02:03 CST): both Kwiksets unavailable, node_3 dead since the 12-10 23:03 restart; URA periodic lock check still logs both.
+  - `recheck_2026_12_15_overnight`: Still offline, and now behind a wider fault: the Z-Wave controller itself hung at 14:30 12-14 (ZWAVE-CONTROLLER-HUNG-1214-1), so no Z-Wave node can be read until the app is restarted. Re-read both lock nodes after that fix.
 
 ### `STUDYA-ZK-EMPTY-HOLD-1` - Study A's presence radar holds the room occupied while the house is verifiably empty (696 of 2,781 min in the guest-free control), and its only second sensor (the Athom) is dead — _#2 · WSJF 10.0 · v5 tc3 u2 /e1_
 thread: **presence** - status: **parked**
@@ -4267,8 +4277,108 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (537)
+## ✅ Done (542)
 _closed, evidence in refs_
+
+### `NIGHTLIGHT-HA-AUTOMATION-URA-DUAL-OWNER-1` - Six ThirdReality night lights are driven by both an HA automation and a URA room, so the two fight on motion — _WSJF 5.0 · v5 tc3 u2 /e2_
+thread: **lighting** - status: **done**
+_created 2026-12-16_
+- **Why:** Stairs, Stair Closet, Dining, Ziri Bath, Pantry and Master Closet lights are also URA night_lights/lights, so on motion URA (sleep 15% red / day 100% 4000 K) and the HA automation (60/40% red / scaled 4000 K) both write the light; last w...
+- **Next:** PICK: A (recommended - URA owns the six shared lights; disable their HA automations, keep HA automations for Guest Bath 1, Master Hallway, Living Room Hallway which URA does not drive) or B keep both -> I disable/adjust; also APPROVE gar...
+- **Forensic keys (8):**
+  - `done_2026_12_16d`: Operator yes x4: Master Closet Storage light_dark_lux_source -> sensor.mmwave_lux_temp_hum_zigbee_mastercloset_illuminance; moved night light device renamed RGBW_Lux_Motion_3rdR_Wifi_MasterBedroom + area master_bedroom (entity ids kept, ...
+  - `done_2026_12_16c`: Operator: closet night light physically moved to Master Bedroom (closet now has an mmWave). Removed light.rgbw_lux_motion_3rdr_wifi_mastercloset from URA Master Closet night_lights + lights_on_entry_dark_only via options flow (diff: only...
+  - `operator_2026_12_16_ownership`: We should only automate those not controlled by the URA room. So feel free to turn them off. These predate automating all rooms. The ones I think we still need automated are hallways since the use case is walkbys. In the master ... I nee...
+  - `done_2026_12_16b`: Turned OFF (kept, not deleted): Staircase, Stair Closet, Dining, Ziri Bath, Pantry automations (URA owns; logbook 3 d shows URA lighting Pantry 7x, Master Closet 10x, Ziri, Stairs). Kept ON: Master Hallway, Living Room Hallway, Guest Bat...
+  - `tier`: 1
+  - `done_2026_12_16`: 9 ordinary night-light automations rewritten to one pattern via REST (backup .claude/scratch/nightlight_automations_backup_20261216.json): sleep red rgb 255,30,10 (= URA NIGHT_LIGHT_SLEEP_RED_RGB, was pink 255,118,140 / 255,153,157 / 255...
+  - `garage_hallway_suggestions_2026_12_16`: (1) BUG: current_lux reads sensor.rgbw_motion_lux_3rdr_zigbee_garagehallway_illuminance_2_illuminance (does not exist) -> always 0 -> lights on every motion in daylight; should be ..._illuminance_2. (2) night colour 255,50,30 -> 255,30,1...
+  - `adjacency`: ADJACENT to NIGHTLIGHT-RED-RECONCILE-PARITY-1 (URA red value reused, no code change) and NIGHT-LIGHTS-HOUSE-SLEEP-ALL-ROOMS-1 (URA sleep lighting); NEW as an HA-config ownership decision.
+
+### `ZWAVE-CONTROLLER-HUNG-1214-1` - Z-Wave USB controller hung at 14:30 on 12-14; every Z-Wave device (77 entities) has been unreachable since — _WSJF 16.0 · v6 tc8 u2 /e1_
+thread: **security** - status: **done** - approval: **blocked**
+_created 2026-12-15 02:07 · updated 2026-12-15 02:09 · refined_
+- **Problem / Solution:**
+  - Problem: at 14:30 on 12-14 the Z-Wave USB stick stopped answering. The Z-Wave app tried to reset it, reopened the USB port and said it had recovered, but it never became usable, and it has refused every connection since. Home Assistant t...
+- **Origin:** 2026-12-15 - Overnight pass HA system_log: URA security 'Periodic lock check: 2 device(s) unavailable' hourly since 18:31 12-14.
+- **Next:** DO (morning, 1 min): restart the Z-Wave JS UI app in HA (Settings -> Apps -> Z-Wave JS UI -> Restart); if the log still says 'controller is not yet ready', replug the Z-Wave USB stick and restart again -> I confirm the zwave_js entry is ...
+- **Parsimony:** [CONFIG-ONLY / operator action (no URA code)] The Z-Wave controller has been hung for 12 h, so both smart locks are unreachable.
+- **Refs:** Loki {container="app_a0d7b954_zwavejs2mqtt"} 12-14 14:30; URA notification_log 2026-12-15T01:31Z 'Locks offline together'
+- **Forensic keys (7):**
+  - `tier`: 1
+  - `evidence_2026_12_15`: HA websocket config_entries/get zwave_js: state setup_retry, 'Failed to connect: Connection was closed.' (url ws://a0d7b954-zwavejs2mqtt:3000). 77/77 enabled zwave_js entities unavailable; lock.doorlock_kwikset_zwave_frontentry + lock.ga...
+  - `adjacency`: Re-swept 12-15: ADJACENT to FRONT-DOOR-LOCK-OFFLINE-1 (same devices, different fault: dead lock nodes vs hung controller). Kept as its own card because the fix (app restart / stick replug) and the acceptance check (zwave_js entry loaded,...
+  - `paged_2026_12_15_overnight`: Paged 2026-12-15 02:07 CST, one quiet notification (notify.madronehapushover via HA REST, priority -1; the HA MCP was down this run).
+  - `correction_2026_12_15`: CARD-WAS-WRONG as first written (and in the 02:5x page): it said the controller hang took the two door locks offline. WRONG: FRONT-DOOR-LOCK-OFFLINE-1 records the front Kwikset node dead since 12-08 16:14 and the garage-hallway one since...
+  - `status_resolved_2026_12_15`: FIXED 08:55 CST 12-15 (hand-off from Homelab 1126): Z-Wave JS UI app restarted via hassio.addon_restart; driver re-initialized, scan complete (7 nodes), then reloaded HA entry 01JNSXGKHBECGQJZQQVDKA7B85 (setup_retry -> loaded). Cause per...
+  - `residual_2026_12_15_trip_wire`: ZW0103 zombie state lasted 18 h unnoticed by URA. Candidate trip-wire: zwave_js config entry not loaded for > 15 min -> NM page (or Homelab health monitor). Decide where it lives.
+
+### `NM-INBOUND-IGNORE-AGENT-PREFIX-1` - Factotum's messages to Oji echo back through BlueBubbles/WhatsApp and could be parsed as NM commands — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **nm** - status: **done**
+_created 2026-11-30 13:00 · updated 2026-12-15 02:02 · refined_
+- **Origin:** 2026-11-30 - Factotum 1126 sends Oji messages via bluebubbles.send_message prefixed '🧭 Factotum:' (~1/day + 2 urgent). Asked for an NM inbound filter; operator approved ('Yes pls go ahead'). send_message service declined for now; long-te...
+- **Why:** NM's echo rail only knows NM's own sends, so another agent's message reflected back as inbound reaches the command parser (silence/ack/safe word).
+- **Next:** Ship at the next attended deploy (merge fix/overnight-1202-nm-homelab-prefix, README, deploy.sh --cards). Live check: no notification_inbound rows with HomeLab text get a reply; by_command shows agent_prefix rising and unknown_suppressed...
+- **Forensic keys (15):**
+  - `mergeprep_2026_12_04`: Overnight 12-04: develop moved under this branch (EC B2, v5.108.44-46; 24 source files including coordinator.py/sensor.py). It still merges cleanly. candidate/overnight-1204 (develop c8ba77c23 + the 3 review fixes + restore-state fix) su...
+  - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-nm-homelab-prefix 3f1fe04be merges onto develop with 0 conflicts (git merge-tree), 32 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still holds...
+  - `instance_2026_12_03_overnight`: Cost of waiting, measured (URA DB notification_inbound, read-only, 02:05 CST): since the 11-30 21:05Z restart, 135 HomeLab texts and 28 of NM's own multi-line 'Perimeter Alert - Person Detected' echoes were each answered 'Unknown command...
+  - `tier`: 1
+  - `residual_2026_12_02_homelab`: Overnight measurement (URA DB notification_inbound, read-only, 02:1x CST): since the Kuma prefix went live with v5.108.45 (last Kuma row 12-01 18:36Z) the Kuma echoes stopped, but HomeLab agent texts (prefix "🏠 HomeLab:", "🏠 HomeLab ALER...
+  - `operator_decision_2026_11_12`: (carried from NM-BB-CHATGUID-SELFSEND-1 operator_2026_11_12_unknown_reply, verbatim) Operator: stop the loop, and make the reply friendlier and more helpful, saying it did not understand. Shape: no reply to multi-line/long texts or texts...
+  - `gate_2026_12_02_overnight`: (1) Validity STILL-REAL (measured above). (1b) Config-first: NM_INBOUND_IGNORE_PREFIXES is a rung-1 module constant, no live knob. (2) Prior art REUSE NM_INBOUND_IGNORE_PREFIXES + _nm_prefix_norm (notification_manager.py:345, :4549-4560)...
+  - `built_2026_12_02_overnight`: Built on fix/overnight-1202-nm-homelab-prefix (6c3f23d69 build, 7156d2f6f review A, 4db80d0ac review B, 3f1fe04be A1 fix-up). notification_manager.py: '🏠 HomeLab' added to NM_INBOUND_IGNORE_PREFIXES; NM_UNKNOWN_REPLY_MAX_LEN=80 (rung 1, ...
+  - `mergeprep_2026_12_05_overnight`: Merge-prep 02:16 CST: still merges cleanly onto develop 8958c3627 (now 85-88 commits past its base, after v5.108.47-49). Combined with the other two review fixes on local branch candidate/overnight-1205, the full suite is 24454 passed, 0...
+  - `cost_of_waiting_2026_12_05`: URA DB notification_inbound 12-04 11:43 to 12-05 04:27 UTC: every row is an iMessage echo of a HomeLab alert or a multi-line Perimeter Alert, all parsed 'unknown'. Today each one draws an 'Unknown command' reply; this fix suppresses both...
+  - `mergeprep_2026_12_07_overnight`: Merge-prep 02:04 CST: git merge-tree onto develop 51800200d is CLEAN (branch ~180 behind / 4-6 ahead). Ship-ready; review card older than 7 days, so it takes the first slot at the next attended deploy (WIP cap rule 3). Not deployed overn...
+  - `merge_prep_2026_12_08_overnight`: Refreshed for ship: the three review fixes (fix/overnight-1202-camera-latch, -nm-homelab-prefix, -presence-diag-live) merge cleanly onto develop 20c5edfa4 as candidate/overnight-1208 (pushed). The old candidate/overnight-1205 was 118 com...
+  - `mergeprep_2026_12_10_overnight`: Re-merged onto current develop (after v5.108.55, 55 commits ahead of the 12-08 base) as candidate/overnight-1210 (eb76784a2), merge clean. Full suite on the merged tree (-n auto, 208 s): 18 failed / 24,534 passed. 17 are the known order-...
+  - `mergeprep_2026_12_11_overnight`: Re-merged onto current develop (39 commits past the 12-10 candidate, incl. v5.108.56/57) as candidate/overnight-1211 (a6e9ccf04, pushed), merge clean. Full suite on the merged tree (-n auto, 235 s): 18 failed / 24,675 passed, the same 18...
+  - `organic_evidence_2026_12_15`: DISPOSED DONE (overnight 12-15): live sensor.ura_notification_manager_notification_inbound_today by_command at 02:0x CST = agent_prefix 1, echo 1, unknown 0 (filter firing, no reply sent). URA DB notification_inbound: 0 rows since v5.108...
+
+### `DP-NUMBER-DOUBLE-UNSUB-1` - Four number knobs unsubscribe their energy listener twice, so every reload logs 'Unable to remove unknown dispatcher' — _WSJF 3.0 · v2 tc2 u2 /e2_
+thread: **platform** - status: **done** - approval: **implied**
+_created 2026-12-05 02:06 · updated 2026-12-15 02:02 · initial_
+- **Problem / Solution:**
+  - Problem: when Home Assistant starts, four URA number knobs wait for the Energy coordinator, then stop listening once they have handed it their value. When the entity is later removed (reload or restart), the same stop-listening call runs...
+- **Origin:** 2026-12-05 - Overnight pass HA system_log read: WARNING homeassistant.helpers.dispatcher 'Unable to remove unknown dispatcher <function _dp_number_factory.<locals>._DPNumber.async_added_to_hass.<locals>._on_energy_tick ...>' count 14, la...
+- **Next:** Ship at the next attended deploy: merge candidate/overnight-1214 (or fix/overnight-1214-a), README, deploy.sh --cards. Live: no 'Unable to remove unknown dispatcher' line for these four knobs in Loki after the restart.
+- **Tags:** no-fabrication-verify
+- **Parsimony:** [BUILD (Tier 1, about 4 x 6 lines, copy the existing _safe_unsub pattern; one test that removes the entity after a successful push and asserts no warning).] Four listener sites double-unsubscribe on entity removal, producing HA warnings on every reload.
+- **Refs:** custom_components/universal_room_automation/number.py:1578,1832,3400,4178; number.py:2193-2219 (guarded reference)
+- **Forensic keys (11):**
+  - `tier`: 1
+  - `evidence_2026_12_05`: Code (develop 8958c3627): number.py sites that call the unsub inside _on_energy_tick AND register the same unsub with async_on_remove, without a guard: 1578 PeakBufferTargetNumber, 1832 ArbitrageChargeLeadTimeNumber, 3400 RoutineRegimeRe...
+  - `adjacency`: Swept the board, history, BACKLOG for 'unknown dispatcher', _dp_number_factory, _safe_unsub, DPNumber: NEW.
+  - `verify_2026_12_14`: STILL-REAL: number.py:1578, 1832, 3400, 4178 still call async_on_remove(unsub_holder[0]) with no _safe_unsub guard (grep on develop 88f77eb8d). Review lane empty; built tonight to review (no deploy).
+  - `correction_2026_12_14`: CARD-WAS-WRONG on one site name: number.py:3400 is NOT RoutineRegimeRecentWindowNumber; it is _hvac_zone_kwh_threshold_factory (per-zone 'AC kWh Rate Threshold', listens on SIGNAL_HVAC_ENTITIES_UPDATE). Same bug shape, fixed in the same ...
+  - `build_2026_12_14_overnight`: Built (branch fix/overnight-1214-a, commit 08f582526, base 6b0f7bec4): guard copied at the 4 sites (registrations now number.py:1587, 1850, 3427, 4214). New quality/tests/test_dp_number_double_unsub.py, 8 tests parametrized over all 4 si...
+  - `review_2026_12_14_overnight`: Tier-1 review (framing A + blast radius, read-only): SHIP, 0 CRIT/HIGH/MED. Guard byte-identical to siblings at all 4 sites, push still precedes unsub. Repo-wide sweep: no other async_on_remove(unsub_holder[0]) left (9 other number.py si...
+  - `suite_2026_12_14_overnight`: Full-suite name-diff (scripts/suite_namediff.py, xdist -n 6 loadfile, source-mutation drills on) of candidate/overnight-1214 (11a512ae8 = develop 8d04396b2 + fix/overnight-1214-a + fix/overnight-1214-b) vs develop: candidate 19 failed / ...
+  - `validated_2026_12_14`: v5.108.59 restart 17:29:12, up 17:32:21 CST: Loki 'Unable to remove unknown dispatcher' since restart = 0. NOT discriminating on its own: Loki (10 days, since 12-05) never held a knob-site warning, pre-fix either; the 12-05 evidence came...
+  - `residual_2026_12_14_optimization_health_sensors`: All 7 'Unable to remove unknown dispatcher' lines in Loki over 10 days (12-10 x3, 12-11 x2, 12-13 21:17, 12-14 09:08) name RoomOptimizationHealthSensor.async_added_to_hass._on_finding. Same double-unsub shape at two sensor sites: sensor....
+  - `organic_evidence_2026_12_15`: DISPOSED DONE (met-with-a-residual): primary proven in-suite (8 tests, per-site drills) + 0 knob dispatcher lines live; live check non-discriminating as recorded. Residual (RoomOptimizationHealthSensor double unsub, sensor.py:19514/20083...
+
+### `EC-OUTAGE-LEDGER-CLOUD-SWEEP-TIMEOUT-1` - Outage ledger's cloud check times out almost every time, so recent grid outages have no Enphase cloud record — _WSJF 10.0 · v4 tc4 u2 /e1_
+thread: **energy** - status: **done** - approval: **implied**
+_created 2026-12-12 02:05 · updated 2026-12-15 02:02 · initial_
+- **Problem / Solution:**
+  - Problem: once a day (and 5 minutes after every restart) URA asks the Enphase cloud event calendar for the last 48 hours of grid events, so each outage gets a cloud-confirmed record next to the local one. A cold read of that calendar take...
+- **Origin:** 2026-12-12 - Overnight pass HA system log: 'outage sweep failed (no rows written): TimeoutError()' at 12-11 23:03, second night running.
+- **Next:** Ship at the next attended deploy with candidate/overnight-1214. Live: the boot sweep ~5 min after restart logs no 'outage sweep failed ... TimeoutError()' and ura_activity_log gains a cloud grid_outage row for any event in the 48 h windo...
+- **Tags:** tier-1, measure-before-build, numbers-get-knobs
+- **Parsimony:** [SIMPLIFY (raise the timeout; one-shot backfill optional)] The cloud outage sweep times out on a ~28 s cold read against a 30 s limit, so outages since 12-01 have no cloud record.
+- **Refs:** custom_components/universal_room_automation/domain_coordinators/energy_outage_ledger.py:385-399, 500-509; custom_components/universal_room_automation/domain_coordinators/energy_const.py:3144-3154; quality/tests/test_ec_outage_ledger.py:756,1397
+- **Forensic keys (9):**
+  - `tier`: 1
+  - `evidence_2026_12_12`: Loki 12-05..12-12: 12 'outage sweep failed (no rows written): TimeoutError()' lines. Recorder homeassistant_start events in the same window: 11 restarts. Each failure lands ~5 min after a restart (OUTAGE_SWEEP_INITIAL_DELAY_S=300) or 24 ...
+  - `gate_2026_12_12`: Validity: STILL-REAL (measured tonight). Config-first: NO, OUTAGE_SWEEP_TIMEOUT_S is a module constant (energy_const.py:3154); there is no HA-side setting for the Enphase read speed. Prior art: REUSED, it is the existing sweep (energy_ou...
+  - `instance_2026_12_14`: HA system_log (websocket, 02:0x CST): another 'outage sweep failed (no rows written): TimeoutError()' at 12-13 21:37, 4 min after the v5.108.58 restart. Validity re-checked: energy_const.py:3154 still OUTAGE_SWEEP_TIMEOUT_S = 30. Review ...
+  - `build_2026_12_14_overnight`: Built (branch fix/overnight-1214-a, commit ddeef23b0): energy_const.py:3154-3159 OUTAGE_SWEEP_TIMEOUT_S 30 -> 120 with the measured-27.9 s comment. Background-only verified: sweep() has one caller, _spawn_sweep (energy_outage_ledger.py:6...
+  - `review_2026_12_14_overnight`: Tier-1 review: SHIP, 0 CRIT/HIGH/MED. Sweep is single-flight async_create_task, cancelled by OutageLedger.cancel() (energy_outage_ledger.py:639-653) from energy.py teardown, so a 120 s read never holds reload/stop. LOW (optional): use ha...
+  - `suite_2026_12_14_overnight`: Full-suite name-diff (scripts/suite_namediff.py, xdist -n 6 loadfile, source-mutation drills on) of candidate/overnight-1214 (11a512ae8 = develop 8d04396b2 + fix/overnight-1214-a + fix/overnight-1214-b) vs develop: candidate 19 failed / ...
+  - `validated_2026_12_14`: PASS: v5.108.59 up 17:32:21 CST; Loki 'outage sweep' lines from restart to 17:41 = 0 (window covers the 300 s initial delay + 120 s budget). The two prior boots both logged 'outage sweep failed (no rows written): TimeoutError()' (12-12 2...
+  - `organic_evidence_2026_12_15`: DISPOSED DONE: README_v5.108.59 validation table PASS (Loki 'outage sweep' failure lines 17:29-17:41 12-14 = 0 vs a TimeoutError on each of the two prior boots). Backfill of 12-01/12-04/12-08 stays SIMPLIFY-parked as the card recorded; n...
 
 ### `PRESENCE-DIAG-SENSOR-FROZEN-1` - The Presence Diagnostics sensor only writes once at boot, so its attributes (veto decision, zone verdicts, path-coverage counters) are hours or days stale — _WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **diagnostics** - status: **done** - approval: **implied**

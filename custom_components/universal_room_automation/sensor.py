@@ -1,6 +1,6 @@
 """Sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.59
+# Universal Room Automation vv5.108.60
 # Build: 2026-01-04
 # File: sensor.py
 # v3.3.1.3: Fixed PersonLikelyNextRoomSensor/PersonCurrentPathSensor __init__ signature
@@ -2532,6 +2532,12 @@ class AutomationHealthSensor(UniversalRoomEntity, SensorEntity):
 
     _attr_icon = "mdi:heart-pulse"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 D4: day counters are not recorded.
+    _unrecorded_attributes = frozenset({
+        "sleep_gate_main_off_today",
+        "sleep_gate_restores_today",
+        "exit_still_on_after_retry_today",
+    })
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "automation_health", "Automation Health")
@@ -2684,7 +2690,19 @@ class AutomationHealthSensor(UniversalRoomEntity, SensorEntity):
             attrs["last_cover_failure_entities"] = list(
                 getattr(a, "_last_cover_failure_entities", [])
             )
+            # SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 D4 counters (local day).
+            roll = getattr(a, "_sg_roll_counters", None)
+            if callable(roll):
+                roll()
+            attrs["sleep_gate_main_off_today"] = getattr(a, "_sg_main_off_today", 0)
+            attrs["sleep_gate_restores_today"] = getattr(a, "_sg_restores_today", 0)
+            attrs["exit_still_on_after_retry_today"] = getattr(
+                a, "_exit_still_on_today", 0,
+            )
         else:
+            attrs["sleep_gate_main_off_today"] = 0
+            attrs["sleep_gate_restores_today"] = 0
+            attrs["exit_still_on_after_retry_today"] = 0
             attrs["service_calls_today"] = 0
             attrs["service_failures_today"] = 0
             attrs["cover_attempts_today"] = 0

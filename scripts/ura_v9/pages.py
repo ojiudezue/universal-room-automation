@@ -182,21 +182,45 @@ return CSS+`<div class="row" style="flex-wrap:wrap;row-gap:6px"><div class="cap"
 ${col('House now',`<div class="big">${kw(H/1000)}<span class="u">kW</span></div><div class="sm" style="margin-top:6px">${src.length?'from '+src.join(' · ')+' kW':''}</div>`)}
 ${col('Rate now',`<div class="big">${isNaN(rate)?'—':(rate*100).toFixed(1)}<span class="u">¢</span></div><div class="sm" style="margin-top:6px">${cap(V(E.tou))}</div><div class="sm dim">${nxt?cap(nxt)+(hrs?' in '+hrs+' h':''):''}</div>`)}
 ${col('Spent',li('Today',$(E.cost))+li('This cycle',$(E.cyc_cost))+li('Bill forecast',$(E.bill)))}
-${col('Saved vs grid prices',li('Today',$(E.saved),'green')+li('This cycle',$(E.cyc_saved),'green')+li('All time',$(E.life),'green'))}</div>`;
+${col('Saved vs grid prices',li('Today',$(E.saved),'green')+li('This cycle',$(E.cyc_saved),'green')+li('All time',$(E.life),'green'))}</div>
+${(()=>{
+// Energy today, one compact strip (operator 2026-12-16). Battery discharged has only a lifetime counter, so today's
+// value is its recorder 'change' since local midnight, cached for 10 minutes like the EV-history fetch.
+const Q=window.__v9etd=window.__v9etd||{els:new Set(),v:null,at:0,busy:false};try{if(this&&this.setConfig)Q.els.add(this)}catch(e){}
+if(E.bdis&&hass&&hass.connection&&!Q.busy&&Date.now()-Q.at>600000){Q.busy=true;const m=new Date();m.setHours(0,0,0,0);
+ hass.connection.sendMessagePromise({type:'recorder/statistics_during_period',start_time:m.toISOString(),period:'day',statistic_ids:[E.bdis],types:['change'],units:{energy:'kWh'}})
+ .then(r=>{const x=((r||{})[E.bdis]||[]).reduce((s,q)=>s+(parseFloat(q.change)||0),0);Q.v=x;Q.at=Date.now();Q.busy=false;Q.els.forEach(el=>{if(el.isConnected){try{el.setConfig(el._config)}catch(e){}}else Q.els.delete(el)})})
+ .catch(()=>{Q.busy=false;Q.at=Date.now()-540000});}
+const n=x=>{const v=parseFloat(x);return isNaN(v)?NaN:v};const f=v=>isNaN(v)?'—':v.toFixed(1);
+const gin=n(A(E.exp_imp,'import_kwh')),gout=n(V(E.exp)),sol=n(V(E.solt)),bin=n(V(E.bcg))+n(V(E.bcs)),bout=Q.v==null?NaN:Q.v;
+const used=gin-gout+sol+bout-bin;const net=gin-gout;
+const it=(l,v,c='')=>`<div style="min-width:0"><div class="xs dim" style="white-space:nowrap">${l}</div><div class="${c}" style="font-size:19px;font-weight:600;white-space:nowrap">${f(v)}<span class="xs dim" style="font-weight:400"> kWh</span></div></div>`;
+const ci=n(A(E.cyc_cost,'import_kwh_cycle')),co=n(A(E.cyc_cost,'export_kwh_cycle'));
+return `<div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)"><div class="row" style="margin-bottom:6px"><span class="xs dim" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600">Energy today</span><span class="xs dim">This cycle: ${f(ci)} in · ${f(co)} out kWh</span></div>
+<div class="mg" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px">${it('Grid in',gin)}${it('Grid out',gout,'green')}${it(isNaN(net)||net>=0?'Net import':'Net export',Math.abs(net))}${it('Solar',sol,'gold')}${it('Battery out',bout)}${it('Battery in',bin)}${it('House used',used)}</div></div>`})()}`;
 """
 
 EN_FLOW = r"""
-const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};
+const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-180)/1000).toFixed(1)};
 const pv=parseFloat(V(E.pv));const bd=parseFloat(V(E.bd));const soc=N(V(E.soc));const L=(parseFloat(V(E.l1))||0)+(parseFloat(V(E.l2))||0);
 const net=parseFloat(V(E.net));const evs=V(E.evs);
-const box=(x,t,v,c)=>`<g><rect x="${x}" y="40" width="150" height="70" rx="16" fill="#16181a" stroke="${c}" stroke-opacity=".5"/><text x="${x+75}" y="68" fill="#eceff1" font-size="14" font-weight="600" text-anchor="middle" font-family="Open Sans">${t}</text><text x="${x+75}" y="90" fill="${c}" font-size="13" text-anchor="middle" font-family="Open Sans">${v}</text></g>`;
+const box=(x,t,v,c)=>`<g><rect x="${x}" y="50" width="150" height="70" rx="16" fill="#16181a" stroke="${c}" stroke-opacity=".5"/><text x="${x+75}" y="78" fill="#eceff1" font-size="14" font-weight="600" text-anchor="middle" font-family="Open Sans">${t}</text><text x="${x+75}" y="100" fill="${c}" font-size="13" text-anchor="middle" font-family="Open Sans">${v}</text></g>`;
 const prow=(a,v,c)=>`<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="sm" style="font-weight:600;color:${c}">${a}</span><span class="sm">${v}</span></div>`;
 const plist=`<div class="po" style="margin-top:8px">${prow('House',(L/1000).toFixed(1)+' kW','#eceff1')}${prow('Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${prow('Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'discharging ':'charging ')+Math.abs(bd).toFixed(1)+' kW'}`,'#7cc68d')}${prow('Grid',isNaN(net)?'—':(net>=0?net.toFixed(1)+' kW import':(-net).toFixed(1)+' kW export'),'#5fc4cf')}${prow('EV',(L1()==='drawing'?'L1 '+L1KW()+' kW':(evs==='charging'&&L1()==='ready'?'Idle':cap(evs||'—'))),'#8a9299')}</div>`;
+// Arrows follow live power (operator 2026-12-16): drawn solid only while that flow is happening, faded otherwise.
+// Signs: bd > 0 battery discharging, < 0 charging; net > 0 importing, < 0 exporting. The solar -> house curve is the
+// draft-2 design (docs/dashboard-prototypes/ura-v9/gen_b2.py:229) the first build dropped.
+const TH=0.05;const sOn=!isNaN(pv)&&pv>TH;const bChg=!isNaN(bd)&&bd<-TH;const bDis=!isNaN(bd)&&bd>TH;
+const gIn=!isNaN(net)&&net>TH;const gOut=!isNaN(net)&&net<-TH;const evOn=L1()==='drawing'||evs==='charging';
+const mk=(id,c)=>`<marker id="${id}" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="${c}"/></marker>`;
+const ln=(d,on,c,w=3,dash='')=>on?`<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none"${dash?` stroke-dasharray="${dash}"`:''} marker-end="url(#${c==='#e9b85c'?'as':c==='#7cc68d'?'ab':c==='#5fc4cf'?'ag':'ax'})"/>`:`<path d="${d}" stroke="#3a3f44" stroke-width="2" fill="none" stroke-dasharray="2 6" opacity=".7"/>`;
 return CSS+`${hd('bolt','Power right now','Envoy + SPAN | live')}${plist}<svg class="wo" width="100%" height="128" viewBox="0 0 1150 128" preserveAspectRatio="xMidYMid meet" style="margin-top:4px">
-<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5fc4cf"/></marker></defs>
+<defs>${mk('as','#e9b85c')}${mk('ab','#7cc68d')}${mk('ag','#5fc4cf')}${mk('ax','#8a9299')}</defs>
+${ln('M655 85 H995',evOn,'#8a9299',2)}${ln('M75 50 Q 300 0 570 48',sOn,'#e9b85c')}${sOn?'<text x="320" y="16" fill="#8a9299" font-size="11" font-family="Open Sans">solar → house direct</text>':''}
 ${box(0,'Solar',isNaN(pv)?'—':pv.toFixed(1)+' kW','#e9b85c')}${box(250,'Battery',`${soc??'—'}% · ${isNaN(bd)?'—':(bd>=0?'−':'+')+Math.abs(bd).toFixed(1)} kW`,'#7cc68d')}${box(500,'House',(L/1000).toFixed(1)+' kW','#eceff1')}
 ${box(750,'Grid',isNaN(net)?'—':(net>=0?'+'+net.toFixed(1)+' kW import':net.toFixed(1)+' kW export'),'#5fc4cf')}${box(1000,'EV',(L1()==='drawing'?'L1 '+L1KW()+' kW':(evs==='charging'&&L1()==='ready'?'Idle':cap(evs||'—'))),'#8a9299')}
-<path d="M150 75 H245" stroke="#e9b85c" stroke-width="3" marker-end="url(#ah)"/><path d="M400 75 H495" stroke="#7cc68d" stroke-width="3" marker-end="url(#ah)"/><path d="M745 75 H655" stroke="#5fc4cf" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#ah)"/><path d="M995 75 H655" stroke="#3a3f44" stroke-width="2" stroke-dasharray="2 6"/></svg>`;
+${ln('M150 85 H245',sOn&&bChg,'#e9b85c')}${ln('M400 85 H495',bDis,'#7cc68d')}
+${gOut?ln('M655 85 H745',true,'#5fc4cf',2,'4 4'):ln('M745 85 H655',gIn,'#5fc4cf',2,'4 4')}</svg>`;
 """
 
 EN_STRAT = r"""
@@ -232,7 +256,7 @@ const PL={off_peak:'Off-peak',mid_peak:'Mid-peak',peak:'Peak'};
 """
 
 EN_EV = r"""
-const rng=N(V(E.cx_range));const soc=N(V(E.cx_soc));const plan=V(E.plan);const evs=V(E.evs);const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};const l1=L1();const l2kw=(parseFloat(V(E.ra))||0)+(parseFloat(V(E.rb))||0);const evst=l2kw>0.1||l1==='drawing'?'Charging':(evs==='charging'?'Idle':cap(evs));
+const rng=N(V(E.cx_range));const soc=N(V(E.cx_soc));const plan=V(E.plan);const evs=V(E.evs);const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-180)/1000).toFixed(1)};const l1=L1();const l2kw=(parseFloat(V(E.ra))||0)+(parseFloat(V(E.rb))||0);const evst=l2kw>0.1||l1==='drawing'?'Charging':(evs==='charging'?'Idle':cap(evs));
 const W9=window.__v9ev=window.__v9ev||{};W9.h=hass;W9.id=E.on;if(W9.pend==null||om===W9.pend||Date.now()-(W9.pendAt||0)>5000){W9.pend=null;W9.m=om;}
 if(!W9.step)W9.step=d=>{const w=window.__v9ev;if(w.m==null||!w.h||!w.id)return;const n=((w.m+d)%1440+1440)%1440;w.m=n;w.pend=n;w.pendAt=Date.now();w.h.callService('time','set_value',{entity_id:w.id,time:String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+':00'})};
 const sb=(d,l,a)=>`<button type="button" aria-label="${a}" onclick="window.__v9ev.step(${d});event.stopPropagation()" style="pointer-events:auto;cursor:pointer;border:0;border-radius:12px;min-width:48px;min-height:46px;background:#22262a;color:#eceff1;font:600 20px 'Open Sans',sans-serif;flex-shrink:0">${l}</button>`;
@@ -241,11 +265,15 @@ else if(om!=null){const pr=perAt(om);const fp=fm!=null?perAt(fm):'';const ms=A(E
  note=`${PL[pr]||cap(pr)}.${fm!=null?` ${Math.round(_need)} kWh done ≈${hm12(fm).join(' ')}.`:(flong?` ${Math.round(_need)} kWh takes over a day at the measured rate.`:'')}${fp&&fp!==pr?` <span class="orange">Runs into ${(PL[fp]||fp).toLowerCase()} rates.</span>`:''}${msf?` URA starts it by ${T12(ms)} regardless.`:''}`;}
 const tv=om!=null?hm12(om):['—',''];
 const ONS=`<style>@media (max-width:700px){.ons{flex-wrap:wrap}.ons .onn{flex-basis:100%!important}.ons .onl{width:100%!important}}</style><div class="ons" style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#16181a;display:flex;align-items:center;gap:14px;row-gap:8px;${ovn?'':'opacity:.7'}">
-<span class="onl" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600;width:92px;line-height:1.3">Overnight start</span>
+<span class="onl" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7c858c;font-weight:600;width:104px;flex-shrink:0;line-height:1.3">Overnight start</span>
 ${sb(-30,'−','Start 30 minutes earlier')}<span style="font-size:30px;font-weight:300;line-height:1;white-space:nowrap;min-width:84px;text-align:center">${tv[0]}<span style="font-size:14px;color:#8a9299;margin-left:4px">${tv[1]}</span></span>${sb(30,'+','Start 30 minutes later')}
 <span class="onn teal" style="font-size:13.5px;line-height:1.4;flex:1 1 0;min-width:0">${note}</span></div>`;
 const cell=(a,b,c)=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px;position:relative;overflow:hidden">${a}${b}${c}</div>`;
-return CSS+`${hd('car','EV charging',`${evst} | plan ${cap(plan)}`)}
+const _PR=A(E.evs,'pause_reason_human')||{};const _lab=k=>k==='garage_a'?'Garage A':k==='garage_b'?'Garage B':(E.l1s||[]).includes(k)?'L1':((S(k)||{}).attributes||{}).friendly_name||k;const _g={};Object.entries(_PR).forEach(([k,r])=>{if(!r)return;const l=_lab(k);(_g[r]=_g[r]||[]);if(!_g[r].includes(l))_g[r].push(l)});const why=evs==='paused'?Object.entries(_g).map(([r,ls])=>`<b>${ls.join(' + ')}</b> ${r}`).join('<span class="dim"> · </span>'):'';
+const _sc=evst==='Charging'?['#5fc4cf','rgba(95,196,207,.18)']:evst==='Paused'?['#f0a35a','rgba(240,163,90,.18)']:['#c4cbd0','rgba(255,255,255,.08)'];const _ms=A(E.plan,'must_start_by_dt');const PLANW={hold_pre_eval:'checking shortly whether to pause for the battery',eval_transition:'deciding whether to pause for the battery',transitioned:'cars paused so the battery drains first',must_start_forced:'starting now'+(_ms?' (due by '+T12(_ms)+')':'')+' so the car finishes'};const planw=PLANW[plan]?` <span class="dim">· Plan: ${PLANW[plan]}</span>`:'';
+const evpill=`<span style="display:inline-block;margin-top:4px;padding:2px 10px;border-radius:999px;font-weight:700;line-height:1.35;color:${_sc[0]};background:${_sc[1]};border:1px solid ${_sc[0]}55">${evst}</span>`;
+return CSS+`${hd('car','EV charging',`${evpill}${planw}`)}
+${why?`<div class="sm" style="margin-top:14px;padding:8px 12px;line-height:1.45;border-radius:10px;background:rgba(240,163,90,.10);border-left:3px solid #f0a35a"><span class="orange" style="font-weight:600">Why paused: </span>${why}</div>`:''}
 <div class="mg" style="display:grid;grid-template-columns:1fr 1fr 1fr 1.2fr;gap:12px;margin-top:12px">
 ${cell(`<span class="xs dim">CX-90 · Garage A</span>`,`<span class="mid">${soc??'—'}%</span>`,`<span class="xs dim">${rng??'—'} mi range</span><img src="/local/ura_vehicles/cx90_3.png" style="position:absolute;right:-40px;bottom:-4px;width:110px;opacity:.9">`)}
 ${cell(`<span class="xs dim">BMW X5 · not connected</span>`,`<span class="mid dim">—</span>`,`<span class="xs dim">placeholder until it’s linked</span>`)}
@@ -273,6 +301,8 @@ return CSS+`${hd('bolt','Rates today',cap(A(E.tou,'season')||'')+' TOU')}<div st
 # L2 chargers read their own Emporia EVSE circuits. The Garage A L1 is a smart plug with no meter, so its energy is
 # estimated from the garage plugs circuit: the day's use above that circuit's usual level (25th percentile of the
 # surrounding 31 days), counted only when it is over 2 kWh so ordinary fridge/freezer swings do not read as charging.
+# Today is a part day, so its base is scaled by the share of the day gone (it subtracted a whole day's base before).
+# Measured 12-17 over 7 days of minute data: circuit base ~180 W (median, L1 off), L1 charging adds ~1.40 kW (p10-p90 1.29-1.46).
 EN_EVH = r"""
 const H=window.__v9evh=window.__v9evh||{els:new Set(),r:null,at:0,busy:false,mode:'d'};
 try{if(this&&this.setConfig)H.els.add(this)}catch(e){}
@@ -287,7 +317,7 @@ const day=id=>{const o={};((H.r||{})[id]||[]).forEach(q=>{const c=parseFloat(q.c
 const A2=day(E.a),B2=day(E.b),PG=day(E.p);
 const today=HD(new Date());const D=[];for(let i=399;i>=0;i--){const d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-i);D.push(d)}
 const cl=v=>Math.max(0,Math.min(80,v||0));const pv=D.map(d=>PG[dk(d)]);
-const l1=D.map((d,i)=>{const v=pv[i];if(v==null)return 0;const w=pv.slice(Math.max(0,i-15),i+16).filter(x=>x!=null).sort((a,b)=>a-b);if(w.length<7)return 0;const base=w[Math.floor(w.length*0.25)];const x=v-base;return x>2?x:0});
+const l1=D.map((d,i)=>{const v=pv[i];if(v==null)return 0;const w=pv.slice(Math.max(0,i-15),i+16).filter(x=>x!=null).sort((a,b)=>a-b);if(w.length<7)return 0;const fr=i===D.length-1?Math.max(0.05,(today.getHours()*60+today.getMinutes())/1440):1;const base=w[Math.floor(w.length*0.25)]*fr;const x=v-base;return x>2?x:0});
 const rows=D.map((d,i)=>({d,a:cl(A2[dk(d)]),b:cl(B2[dk(d)]),l:cl(l1[i])}));
 const mode=H.mode==='m'?'m':'d';let bars;
 if(mode==='d')bars=rows.slice(-30).map(x=>({k:`${MO[x.d.getMonth()]} ${x.d.getDate()}`,a:x.a,b:x.b,l:x.l,n:+(x.a>3)+ +(x.b>3)}));
@@ -418,7 +448,7 @@ def energy(R):
     # L1 chargers (Garage A wall plugs, unmetered): the sockets URA is configured to drive (CM option energy_l1_charger_entities)
     l1s = [R.ext(x, required=False) for x in next((o.get("energy_l1_charger_entities") for o in R.entry_opts.values() if o.get("energy_l1_charger_entities")), [])]
     l1s = [x for x in l1s if x]
-    post = tile("auto", EN_POSTURE, E=dict(tou=tou, bs=bs, cost=U("sensor.ura_energy_coordinator_energy_cost_today"), saved=U("sensor.ura_energy_coordinator_energy_savings_total_today"),
+    post = tile("auto", EN_POSTURE, E=dict(tou=tou, bs=bs, cost=U("sensor.ura_energy_coordinator_energy_cost_today"), exp=U("sensor.ura_energy_coordinator_energy_export_today"), exp_imp=U("sensor.ura_energy_coordinator_energy_import_today"), solt=R.ext("sensor.solar_production_today", required=False), bcg=U("sensor.ura_energy_coordinator_battery_charged_from_grid_today"), bcs=U("sensor.ura_energy_coordinator_battery_charged_from_sun_today"), bdis=R.ext("sensor.envoy_482543015950_lifetime_battery_energy_discharged", required=False), saved=U("sensor.ura_energy_coordinator_energy_savings_total_today"),
                                            sit=U("sensor.ura_energy_coordinator_energy_situation"), grid=R.ext("binary_sensor.enpower_482348004678_grid_status"),
                                            inc=U("sensor.ura_energy_coordinator_inclement_state"), cyc_saved=U("sensor.ura_energy_coordinator_energy_savings_total_this_cycle"),
                                            cyc_cost=U("sensor.ura_energy_coordinator_energy_cost_this_cycle"), bill=U("sensor.ura_energy_coordinator_predicted_bill"),
@@ -495,7 +525,13 @@ def energy(R):
                                          {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
                                 "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}]}}})
     controls = tile("auto", r"""return CSS+`${hd('auto','What URA may do','Energy controls · tap a number to change it')}`;""",
-                    extra={"g": (stack(rows, 8, 5), at("74px"))}, css=[{"height": "auto"}, {"min-height": vscale("300px")}, {"cursor": "default"}])
+                    extra={"g": (stack(rows, 8, 5), [{"margin-top": "14px"}])}, css=[{"height": "auto"}, {"cursor": "default"}])
+    # Header + controls flow top-down. With height:auto, button-card centres #container in the card and the
+    # absolute-positioned controls covered the header (operator 2026-12-16). Same flow the phone CSS already uses.
+    controls["extra_styles"] = ("ha-card { height: auto !important; min-height: 0 !important; justify-content: flex-start !important; } "
+                                "#container { display: flex !important; flex-direction: column !important; align-items: stretch !important; "
+                                "height: auto !important; margin: 0 !important; } #container > #b { height: auto !important; } "
+                                "#container > #g { position: static !important; width: auto !important; }")
     for c in (post, flow):
         c.pop("view_layout")
     cards = [post, flow, section("Graphs", "Today, 30-minute buckets from the recorder · shaded bands = mid-peak and peak rate windows"), grid2([g1, g2], "2fr 1fr"),
@@ -513,9 +549,9 @@ def energy(R):
 EN_DRAWS = r"""
 const house=(parseFloat(V(E.l1))||0)+(parseFloat(V(E.l2))||0);
 let C=E.c.map(([e,n])=>[e,n,parseFloat(V(e))]).filter(x=>!isNaN(x[2])&&x[2]>=1);
-const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-200)/1000).toFixed(1)};const l1=L1();
+const L1=()=>{const gp=parseFloat(V(E.gp));if(!isNaN(gp)&&gp>=1000)return 'drawing';return (E.l1s||[]).some(x=>V(x)==='on')?'ready':'off'};const L1KW=()=>{const gp=parseFloat(V(E.gp));return isNaN(gp)?'—':Math.max(0,(gp-180)/1000).toFixed(1)};const l1=L1();
 // L1 charger = the Garage A smart outlet (one meter-less device, one charger). Its draw is inferred from the Emporia
-// garage plugs circuit (minus ~200 W base) and lives inside SPAN Subpanel: show it as its own row and take it out of Subpanel.
+// garage plugs circuit (minus ~180 W base, measured 12-17) and lives inside SPAN Subpanel: show it as its own row and take it out of Subpanel.
 if(l1==='drawing'){const lw=parseFloat(L1KW())*1000;C=C.map(x=>x[0]===E.sub?[x[0],'Subpanel (other loads)',Math.max(0,x[2]-lw)]:x);C.push([E.gp,'Garage A L1 charger (inferred)',lw,1]);}
 // Garage B EVSE: SPAN meters it together with Garage B lights and plugs; the Emporia EVSE sensor isolates it.
 const gb=parseFloat(V(E.gbe));if(!isNaN(gb)&&gb>=50){C=C.map(x=>x[0]===E.gbs?[x[0],'Garage B lights + plugs',Math.max(0,x[2]-gb)]:x);C.push([E.gbe,'Garage B EVSE',gb]);}

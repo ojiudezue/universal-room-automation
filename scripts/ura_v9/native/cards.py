@@ -359,10 +359,19 @@ KPI = backdrop("rgba(0,0,0,0)", col(
 
 
 # ------------------------------------------------------------------ ev
+# Why the chargers are paused: URA's per-charger reason (pause_reason_human on the EV status sensor), A and B merged
+# when they match, plus the L1 smart plugs when battery-drain protection holds them.
+_PRA = "attr(config.status, 'pause_reason_human').garage_a"
+_PRB = "attr(config.status, 'pause_reason_human').garage_b"
+EV_WHY = (f"(({_PRA} != null && {_PRA} == {_PRB}) ? 'Garage A + B ' + {_PRA} : "
+          f"(({_PRA} != null ? 'Garage A ' + {_PRA} : '') + ({_PRB} != null ? ({_PRA} != null ? ' · ' : '') + 'Garage B ' + {_PRB} : ''))) + "
+          f"(len(attr(config.status, 'paused_by_battery_drain') ?? []) > 0 ? ' · L1 battery drain protection' : '')")
 EV = backdrop("rgba(0,0,0,0)", col(
     row(icon("mdi:car-electric", 18, TEAL), T("=config.name ?? 'Car'", F_SM, TEXT, "semibold", flex=1),
-        chip("=state(config.status) == 'charging' ? 'Charging' : 'Not charging'", f"=state(config.status) == 'charging' ? '{TEAL_BG}' : '{CHIP}'",
-             f"=state(config.status) == 'charging' ? '{TEAL}' : '#c4cbd0'", visible="=config.status != null"), gap=8),
+        chip("=state(config.status) == 'charging' ? 'Charging' : (state(config.status) == 'paused' ? 'Paused' : 'Not charging')",
+             f"=state(config.status) == 'charging' ? '{TEAL_BG}' : (state(config.status) == 'paused' ? '{ORANGE_BG}' : '{CHIP}')",
+             f"=state(config.status) == 'charging' ? '{TEAL}' : (state(config.status) == 'paused' ? '{ORANGE}' : '#c4cbd0')", visible="=config.status != null"), gap=8),
+    T("='Why paused: ' + " + EV_WHY, F_XS, ORANGE, visible="=config.status != null && state(config.status) == 'paused'"),
     spacer(),
     row(T("=(num(state(config.range)) != null ? round(num(state(config.range))) : '—') + ' mi'", F_XL, TEXT, "light"),
         T("='Charge ' + (num(state(config.charge)) != null ? round(num(state(config.charge))) + '%' : '—') + ' · fuel ' + (num(state(config.fuel)) != null ? round(num(state(config.fuel))) + '%' : '—')",
@@ -388,14 +397,53 @@ def _node(ic, color, label, value, sub, visible=None):
 
 
 NET = "num(state(config.net))"
+# Where solar is going now (operator 2026-12-16, same live logic as the v9 flow arrows): house always while producing,
+# plus battery while it charges and grid while exporting.
+SOLAR_TO = ("=(num(state(config.pv)) ?? 0) > 0.05 ? 'To house' + ((num(state(config.battery)) ?? 0) < -0.05 ? ' + battery' : '')"
+            " + ((" + NET + " ?? 0) < -0.05 ? ' + grid' : '') : 'Not producing'")
 ENERGY_FLOW = backdrop("rgba(0,0,0,0)", col(
     row(cap_label("POWER NOW"), spacer(), T(f"=state(config.grid) == 'off' ? 'Off grid' : 'On grid'", F_XS, f"=state(config.grid) == 'off' ? '{ORANGE}' : '{MUTED}'", "semibold")),
-    row(_node("mdi:solar-power-variant", AMBER, "Solar", f"={_kw('state(config.pv)')}", "='Producing'"),
+    row(_node("mdi:solar-power-variant", AMBER, "Solar", f"={_kw('state(config.pv)')}", SOLAR_TO),
         _node("mdi:home-lightning-bolt", TEXT, "House", f"=fixed({HOUSE_KW}, 1) + ' kW'", "='Using now'"), gap=8),
     row(_node("mdi:home-battery", GREEN, "Battery", "=(num(state(config.soc)) != null ? round(num(state(config.soc))) + '%' : '—')",
               f"=(num(state(config.battery)) ?? 0) > 0.05 ? 'Giving ' + {_kw('state(config.battery)')} : ((num(state(config.battery)) ?? 0) < -0.05 ? 'Charging ' + {_kw('state(config.battery)')} : 'Idle')"),
         _node("mdi:transmission-tower", "#c4cbd0", "Grid", f"={_kw('state(config.net)')}",
               f"=({NET} ?? 0) > 0.05 ? 'Buying' : (({NET} ?? 0) < -0.05 ? 'Selling' : 'Balanced')"), gap=8),
+    gap=8, fill=True), pad=(12, 14))
+
+
+# ------------------------------------------------------------------ energy today
+# Native twin of the v9 "Energy today" strip (operator 2026-12-16). The v9 strip gets "battery out" from a recorder
+# query; native expressions cannot query the recorder, so battery out and house used show only when a daily
+# battery-discharge sensor is configured (config.bout).
+def _kwh(expr):
+    return f"(({expr}) != null ? fixed({expr}, 1) + ' kWh' : '—')"
+
+
+_GIN = "num(attr(config.imp, 'import_kwh'))"
+_GOUT = "num(state(config.exp))"
+_NETT = f"(({_GIN}) != null && ({_GOUT}) != null ? ({_GIN}) - ({_GOUT}) : null)"
+_BIN = "((num(state(config.bcg)) != null || num(state(config.bcs)) != null) ? (num(state(config.bcg)) ?? 0) + (num(state(config.bcs)) ?? 0) : null)"
+_BOUT = "(config.bout != null ? num(state(config.bout)) : null)"
+_USED = f"(({_NETT}) != null && num(state(config.solt)) != null && ({_BIN}) != null && ({_BOUT}) != null ? ({_NETT}) + num(state(config.solt)) + ({_BOUT}) - ({_BIN}) : null)"
+
+
+def _cell(label, value, color=TEXT, visible=None):
+    c = col(T(label, F_XS, MUTED), T(value, F_LG, color, "semibold"), gap=1, flex=1)
+    if visible:
+        c["visible"] = visible
+    return c
+
+
+ENERGY_TODAY = backdrop("rgba(0,0,0,0)", col(
+    row(cap_label("ENERGY TODAY"), spacer(),
+        T("='This cycle: ' + " + _kwh("num(attr(config.cyc, 'import_kwh_cycle'))") + " + ' in · ' + "
+          + _kwh("num(attr(config.cyc, 'export_kwh_cycle'))") + " + ' out'", F_XS, MUTED)),
+    row(_cell("Grid in", f"={_kwh(_GIN)}"), _cell("Grid out", f"={_kwh(_GOUT)}", GREEN),
+        _cell(f"=({_NETT} ?? 0) < 0 ? 'Net export' : 'Net import'", f"=({_NETT}) != null ? fixed(abs({_NETT}), 1) + ' kWh' : '—'"), gap=10),
+    row(_cell("Solar", f"={_kwh('num(state(config.solt))')}", AMBER), _cell("Battery in", f"={_kwh(_BIN)}"),
+        col(_cell("Battery out", f"={_kwh(_BOUT)}", visible="=config.bout != null"), flex=1), gap=10),
+    row(_cell("House used", f"={_kwh(_USED)}"), col(flex=1), col(flex=1), gap=10, visible="=config.bout != null"),
     gap=8, fill=True), pad=(12, 14))
 
 
@@ -515,6 +563,12 @@ def card_specs(native_to_v9, ha_base):
                              settings=[E("pv", "Solar power", ["sensor"]), E("l1", "House leg 1 (W)", ["sensor"]), E("l2", "House leg 2 (W)", ["sensor"]),
                                        E("soc", "Battery level", ["sensor"]), E("battery", "Battery discharge (kW)", ["sensor"]), E("net", "Net grid (kW)", ["sensor"]),
                                        E("grid", "Grid status", ["binary_sensor"])]), ENERGY_FLOW),
+        ("energy-today", dict(name="URA energy today", icon="mdi:counter", group="information", size={"columns": 12, "rows": 3},
+                              description="Grid in and out, net, solar and battery energy for today, plus this billing cycle.",
+                              settings=[E("imp", "Grid today", ["sensor"]), E("exp", "Export today", ["sensor"]),
+                                        E("cyc", "Cost this cycle", ["sensor"]), E("solt", "Solar today", ["sensor"]),
+                                        E("bcg", "Battery charged from grid today", ["sensor"]), E("bcs", "Battery charged from sun today", ["sensor"]),
+                                        E("bout", "Battery discharged today", ["sensor"])]), ENERGY_TODAY),
         ("hvac-zone", dict(name="URA HVAC zone", icon="mdi:thermostat", group="information", size={"columns": 12, "rows": 3},
                            description="A thermostat zone: temperature, setpoints, preset and URA's decision.",
                            settings=[E("entity", "Zone status", ["sensor"]), E("preset", "Zone preset", ["sensor"]), TX("name", "Name")]), HVAC_ZONE),

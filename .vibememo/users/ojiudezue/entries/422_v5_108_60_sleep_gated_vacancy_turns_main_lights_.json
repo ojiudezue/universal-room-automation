@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "422",
+  "author": "ojiudezue",
+  "session_id": "claude_20261217_191247_ship_v5_108_60",
+  "timestamp": "2026-12-17T19:12:47Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.60 shipped: Sleep-gated vacancy turns main lights off; quick-return restore; exit verify sees the room's lights",
+  "summary": "Sleep-gated vacancy turns main lights off; quick-return restore; exit verify sees the room's lights",
+  "why": "The sleep gate was written to stop main lights turning ON at night but also skipped turning them OFF on vacancy, so lights switched on before the sleep window stayed on all night; the exit verify that should have caught it read entity-level areas only and was blind to 87/89 room lights. Operator asked what happens if someone is still there, so a 10-min quick-return restore keyed on last_changed (HA keeps context only 5 s) gives the lights back on a false vacancy without overriding a person's own off.",
+  "implications": "Shipped SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 at v5.108.60; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.60.md (Live criteria).",
+  "revisit_trigger": "If sleep_gate_restores_today shows frequent restores in a room (false vacancies), tune that room's occupancy timeout; if exit_lights_still_on pages recur, look at the device, not the gate.",
+  "refs": {
+    "cards": [
+      "SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.60.md"
+    ],
+    "release_notes": "Rooms that empty during their sleep window now turn their main lights off (Master Bathroom lights were left on all night 12-16). If the room re-occupies within 10 min, URA restores exactly the lights it turned off. The 3 s exit check now counts the room's own lights (it was blind to device-area lights) and pages HIGH on repeated failures. Sleep bypass motion counted once per event. See docs/readmes/README_v5.108.60.md."
+  }
+}

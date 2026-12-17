@@ -1,0 +1,40 @@
+{
+  "format_version": "2.1",
+  "entry_id": "421",
+  "author": "ojiudezue",
+  "session_id": "claude_20261215_overnight",
+  "timestamp": "2026-12-15T08:09:49Z",
+  "type": "decision",
+  "weight": "notable",
+  "category": "process",
+  "title": "Overnight 12-15: a live check written on an INFO log line can never fire; Z-Wave controller hang escalated, not self-fixed",
+  "summary": "The humidity-fan card's live acceptance check waited for a 'humidity_fan_max_runtime_exceeded' log line. That line is _LOGGER.info and HA logs at warning, so it never reaches Loki or system_log: 0 lines since Loki started 12-05. The discriminator was replaced with a recorder-based one and given a disposal date. The same pass found the Z-Wave JS controller hung since 14:30 12-14 (soft reset failed, serial reopen claimed Ready, then ZW0103 'not ready' on every call for 12 h). It was carded and paged, not fixed: an app restart in a sleeping house is outside the overnight contract.",
+  "why": "An unobservable discriminator is worse than none: every later check reads its silence as 'no regression yet' and the card sits in shipped_organic forever. The rule this adds: before a live criterion keys on a log line, confirm that line's level is at or above the configured logger level, or key on the DB, the recorder or an entity. For Z-Wave, restarting an app is reversible, but the overnight contract treats house-changing actions in an occupied, sleeping house as escalate-only, and URA had already sent a HIGH 'Locks offline together' alert, so waiting until morning had a bounded cost.",
+  "alternatives_considered": [
+    "Keep the log-based discriminator and keep waiting (rejected: it can never fire)",
+    "Raise the log line to WARNING (possible later; a code change for an observability need the recorder already covers)",
+    "Restart the Z-Wave JS UI app overnight through the HA hassio service (rejected: contract; asked the operator whether to grant standing permission)"
+  ],
+  "implications": "Reviewers of README live-validation criteria should check log levels. My first Z-Wave card and page wrongly blamed the hang for the lock outage; FRONT-DOOR-LOCK-OFFLINE-1 shows both lock nodes were dead before it (batteries). Corrected on the card and feed. The adjacency sweep had used a grep pipeline that silently returned nothing, so a sweep that comes back empty must be re-run by id before declaring NEW.",
+  "confidence": "high",
+  "revisit_trigger": "Operator grants standing permission for overnight app restarts, or the humidity-fan recorder disposal on 12-22.",
+  "refs": {
+    "cards": [
+      "HUMIDITY-FAN-STUCK-DWELL-LOOP-1",
+      "ZWAVE-CONTROLLER-HUNG-1214-1",
+      "FRONT-DOOR-LOCK-OFFLINE-1",
+      "OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1",
+      "NM-INBOUND-IGNORE-AGENT-PREFIX-1"
+    ],
+    "commits": [
+      "d785b8878",
+      "d08a32019",
+      "911b13460"
+    ],
+    "related_entries": [
+      "410",
+      "418",
+      "420"
+    ]
+  }
+}

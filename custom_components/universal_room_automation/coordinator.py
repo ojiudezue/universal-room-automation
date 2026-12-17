@@ -1,6 +1,6 @@
 """Data coordinator for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.59
+# Universal Room Automation vv5.108.60
 # Build: 2026-01-02
 # File: coordinator.py
 # v3.2.8: Support for active state change listeners in aggregation sensors
@@ -115,6 +115,9 @@ from .const import (
     CONF_NOTIFY_TARGET,
     CONF_NOTIFY_LEVEL,
     CONF_EXIT_LIGHT_ACTION,
+    CONF_LIGHT_TRANSITION_OFF,
+    EXIT_STILL_ON_PAGE_MIN_PER_DAY,
+    EXIT_VERIFY_DELAY_S,
     LIGHT_ACTION_TURN_OFF,
     # v3.10.0: Automation chaining
     CONF_AUTOMATION_CHAINS,
@@ -613,8 +616,10 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
         self._cached_predictions: dict = {}
 
         # Exit verify tracking (for automation health sensor)
-        self._last_exit_verify_result: str | None = None  # "skipped_reoccupied" / "skipped_paused" / "retried" / "confirmed" / "retry_failed"
+        self._last_exit_verify_result: str | None = None  # "skipped_reoccupied" / "skipped_paused" / "retried" / "confirmed" / "retry_failed" / "still_on_after_retry"
         self._last_exit_verify_time: datetime | None = None
+        # Review B M1: vacancy-edge sequence; a newer verify supersedes.
+        self._exit_verify_seq: int = 0
         
         # Use _get_config for timeout (will work after __init__ completes)
         # Store entry for later _get_config calls
@@ -4140,15 +4145,30 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
         return self._get_config(CONF_AREA_ID)
 
     def _get_entities_in_area(self, area_id: str, domain: str) -> list[str]:
-        """Get entities of domain in area."""
+        """Entities of ``domain`` in ``area_id`` (HA precedence).
+
+        SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 D3: entity area wins, else the
+        device's area (most lights carry only a device area). Indexed
+        registry helpers, no full-registry scan. URA's own entities are
+        skipped.
+        """
         if not area_id:
             return []
-        
+        from homeassistant.helpers import device_registry as dr  # noqa: PLC0415
+
         ent_reg = er.async_get(self.hass)
+        dev_reg = dr.async_get(self.hass)
+        found: dict[str, Any] = {}
+        for entry in er.async_entries_for_area(ent_reg, area_id):
+            found[entry.entity_id] = entry
+        for device in dr.async_entries_for_area(dev_reg, area_id):
+            for entry in er.async_entries_for_device(ent_reg, device.id):
+                if entry.area_id is None:
+                    found.setdefault(entry.entity_id, entry)
         return [
-            entity.entity_id
-            for entity in ent_reg.entities.values()
-            if entity.area_id == area_id and entity.domain == domain
+            entity_id
+            for entity_id, entry in found.items()
+            if entry.domain == domain and entry.platform != DOMAIN
         ]
     
     def _calculate_device_counts(self, area_id: str) -> dict[str, Any]:
@@ -6374,86 +6394,13 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
 
         # === Automation Logic ===
         elif self._is_automation_enabled():
-            # Handle occupancy changes
-            if data[STATE_OCCUPIED] != self._last_occupied_state:
-                self._last_occupied_state = data[STATE_OCCUPIED]
-                self._last_occupancy_source = data.get(STATE_OCCUPANCY_SOURCE, "none")
-                try:
-                    await self.automation.handle_occupancy_change(
-                        data[STATE_OCCUPIED],
-                        data
-                    )
-                except Exception as e:
-                    _LOGGER.error("Error in occupancy automation: %s", e)
+            # Handle occupancy changes (edge + v3.16 source re-trigger).
+            # Extracted to a method (SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1) so
+            # the edge wiring is driven by behavioural tests.
+            await self._dispatch_occupancy_automation(
+                data, was_occupied, room_name, now,
+            )
 
-                # Activity log: occupancy entry/exit
-                activity_logger = self.hass.data.get(DOMAIN, {}).get("activity_logger")
-                if activity_logger:
-                    occ_source = data.get(STATE_OCCUPANCY_SOURCE, "unknown")
-                    occ_action = "occupancy_entry" if data[STATE_OCCUPIED] else "occupancy_exit"
-                    occ_desc = (
-                        f"Room occupied (source: {occ_source})"
-                        if data[STATE_OCCUPIED]
-                        else "Room vacated"
-                    )
-                    # setup/unload symmetry: tracked via the room entry.
-                    self.entry.async_create_background_task(
-                        self.hass,
-                        activity_logger.log(
-                            coordinator="room",
-                            action=occ_action,
-                            description=occ_desc,
-                            room=room_name,
-                            details={"source": occ_source},
-                        ),
-                        # B-MED-3: bound task name to entry_id slice
-                        # (was f"ura_activity_log_{occ_action}_{room_name}"
-                        # — unbounded room_name values were polluting HA's
-                        # _tasks debug surface).
-                        f"ura_activity_log_occ_{self.entry.entry_id[:8]}",
-                    )
-
-                # RESILIENCE-003: Verify vacancy exit — non-blocking delayed task
-                if was_occupied and not data[STATE_OCCUPIED]:
-                    exit_action = self._get_config(CONF_EXIT_LIGHT_ACTION, LIGHT_ACTION_TURN_OFF)
-                    if exit_action == LIGHT_ACTION_TURN_OFF:
-                        # setup/unload symmetry: tracked via the room
-                        # entry so the delayed verify is cancelled
-                        # on entry unload/reload.
-                        self.entry.async_create_background_task(
-                            self.hass,
-                            self._delayed_exit_verify(room_name, data),
-                            # B-MED-3: bound task name to entry_id slice.
-                            f"ura_delayed_exit_verify_{self.entry.entry_id[:8]}",
-                        )
-
-            # v3.16: Re-trigger entry when occupancy source transitions from
-            # BLE-only to a real sensor (motion/mmwave/occupancy). BLE may have
-            # been holding the room "occupied" while lights were off or timed out.
-            # Physical entry should ensure lights turn on.
-            # 60s cooldown prevents rapid re-entry thrashing from flaky sensors.
-            elif data[STATE_OCCUPIED] and self._last_occupied_state:
-                current_source = data.get(STATE_OCCUPANCY_SOURCE, "none")
-                prev_source = self._last_occupancy_source
-                if prev_source == "ble" and current_source in (
-                    "motion", "mmwave", "occupancy_sensor",
-                ):
-                    cooldown_ok = (
-                        self._last_source_reentry_time is None
-                        or (now - self._last_source_reentry_time).total_seconds() > 60
-                    )
-                    if cooldown_ok:
-                        self._last_source_reentry_time = now
-                        _LOGGER.info(
-                            "Room %s: Source transition ble→%s — re-triggering entry",
-                            room_name, current_source,
-                        )
-                        try:
-                            await self.automation.handle_occupancy_change(True, data)
-                        except Exception as e:
-                            _LOGGER.error("Error in source-transition entry: %s", e)
-                self._last_occupancy_source = current_source
-            
             # Periodic automation tasks (refresh config for options flow changes)
             self.automation._refresh_config()
             try:
@@ -6898,9 +6845,136 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
             room_name,
         )
 
-    async def _delayed_exit_verify(self, room_name: str, data: dict[str, Any]) -> None:
-        """RESILIENCE-003: Verify exit automation after 3s delay (non-blocking)."""
-        await asyncio.sleep(3)
+    async def _dispatch_occupancy_automation(
+        self,
+        data: dict[str, Any],
+        was_occupied: bool,
+        room_name: str,
+        now: datetime,
+    ) -> None:
+        """Occupancy-edge automation (automation enabled, not first refresh).
+
+        A real edge calls ``handle_occupancy_change`` (edge=True) and, on a
+        vacancy of a ``turn_off`` room, schedules the RESILIENCE-003 exit
+        verify. The v3.16 BLE -> real-sensor re-trigger (room already
+        occupied) calls it with ``edge=False``.
+        """
+        # Handle occupancy changes
+        if data[STATE_OCCUPIED] != self._last_occupied_state:
+            self._last_occupied_state = data[STATE_OCCUPIED]
+            self._last_occupancy_source = data.get(STATE_OCCUPANCY_SOURCE, "none")
+            try:
+                await self.automation.handle_occupancy_change(
+                    data[STATE_OCCUPIED],
+                    data
+                )
+            except Exception as e:
+                _LOGGER.error("Error in occupancy automation: %s", e)
+
+            # Activity log: occupancy entry/exit
+            activity_logger = self.hass.data.get(DOMAIN, {}).get("activity_logger")
+            if activity_logger:
+                occ_source = data.get(STATE_OCCUPANCY_SOURCE, "unknown")
+                occ_action = "occupancy_entry" if data[STATE_OCCUPIED] else "occupancy_exit"
+                occ_desc = (
+                    f"Room occupied (source: {occ_source})"
+                    if data[STATE_OCCUPIED]
+                    else "Room vacated"
+                )
+                # setup/unload symmetry: tracked via the room entry.
+                self.entry.async_create_background_task(
+                    self.hass,
+                    activity_logger.log(
+                        coordinator="room",
+                        action=occ_action,
+                        description=occ_desc,
+                        room=room_name,
+                        details={"source": occ_source},
+                    ),
+                    # B-MED-3: bound task name to entry_id slice
+                    # (was f"ura_activity_log_{occ_action}_{room_name}"
+                    # — unbounded room_name values were polluting HA's
+                    # _tasks debug surface).
+                    f"ura_activity_log_occ_{self.entry.entry_id[:8]}",
+                )
+
+            # RESILIENCE-003: Verify vacancy exit — non-blocking delayed task
+            if was_occupied and not data[STATE_OCCUPIED]:
+                exit_action = self._get_config(CONF_EXIT_LIGHT_ACTION, LIGHT_ACTION_TURN_OFF)
+                if exit_action == LIGHT_ACTION_TURN_OFF:
+                    # setup/unload symmetry: tracked via the room
+                    # entry so the delayed verify is cancelled
+                    # on entry unload/reload.
+                    # Review B M1: a newer vacancy edge supersedes an
+                    # in-flight verify (sequence number; the old task bails
+                    # after its wait) so one stuck episode is retried and
+                    # counted once.
+                    self._exit_verify_seq = getattr(self, "_exit_verify_seq", 0) + 1
+                    self.entry.async_create_background_task(
+                        self.hass,
+                        self._delayed_exit_verify(
+                            room_name, data, seq=self._exit_verify_seq,
+                        ),
+                        # B-MED-3: bound task name to entry_id slice.
+                        f"ura_delayed_exit_verify_{self.entry.entry_id[:8]}",
+                    )
+
+        # v3.16: Re-trigger entry when occupancy source transitions from
+        # BLE-only to a real sensor (motion/mmwave/occupancy). BLE may have
+        # been holding the room "occupied" while lights were off or timed out.
+        # Physical entry should ensure lights turn on.
+        # 60s cooldown prevents rapid re-entry thrashing from flaky sensors.
+        elif data[STATE_OCCUPIED] and self._last_occupied_state:
+            current_source = data.get(STATE_OCCUPANCY_SOURCE, "none")
+            prev_source = self._last_occupancy_source
+            if prev_source == "ble" and current_source in (
+                "motion", "mmwave", "occupancy_sensor",
+            ):
+                cooldown_ok = (
+                    self._last_source_reentry_time is None
+                    or (now - self._last_source_reentry_time).total_seconds() > 60
+                )
+                if cooldown_ok:
+                    self._last_source_reentry_time = now
+                    _LOGGER.info(
+                        "Room %s: Source transition ble→%s — re-triggering entry",
+                        room_name, current_source,
+                    )
+                    try:
+                        # Not an occupancy edge (room already occupied):
+                        # never uses the sleep-gate quick-return record.
+                        await self.automation.handle_occupancy_change(
+                            True, data, edge=False,
+                        )
+                    except Exception as e:
+                        _LOGGER.error("Error in source-transition entry: %s", e)
+            self._last_occupancy_source = current_source
+
+    def _exit_verify_superseded(self, seq: int | None) -> bool:
+        """A newer vacancy edge scheduled another verify (Review B M1)."""
+        return seq is not None and seq != getattr(self, "_exit_verify_seq", seq)
+
+    async def _delayed_exit_verify(
+        self, room_name: str, data: dict[str, Any], seq: int | None = None,
+    ) -> None:
+        """RESILIENCE-003: verify the exit turned the room's lights off.
+
+        SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 D3: counts only what the room's
+        exit controls (``automation.exit_verify_targets``, i.e.
+        ``effective_exit_set``), waits ``EXIT_VERIFY_DELAY_S`` + the room's
+        off transition, retries once with lights only
+        (``automation.retry_exit_lights``: no record write, no bypass reset,
+        no hold release, no covers / switches), re-reads once, and feeds D4.
+        """
+        vacancy_wall = dt_util.utcnow()
+        try:
+            transition = float(self._get_config(CONF_LIGHT_TRANSITION_OFF, 3) or 0)
+        except (TypeError, ValueError):
+            transition = 0.0
+        delay = EXIT_VERIFY_DELAY_S + max(transition, 0.0)
+        await asyncio.sleep(delay)
+        if self._exit_verify_superseded(seq):
+            return
         self._last_exit_verify_time = dt_util.now()
         # Re-check: if room became occupied again, skip retry
         if self.data and self.data.get(STATE_OCCUPIED):
@@ -6914,32 +6988,91 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("Room %s: Paused during exit verify delay — skipping retry", room_name)
             self._last_exit_verify_result = "skipped_paused"
             return
-        area_id = self._get_config(CONF_AREA_ID)
-        if not area_id:
+        still_on = self._exit_targets_on()
+        if not still_on:
             self._last_exit_verify_result = "confirmed"
             return
-        device_counts = self._calculate_device_counts(area_id)
-        lights_on = device_counts.get("lights_on", 0)
-        switches_on = device_counts.get("switches_on", 0)
-        if lights_on > 0 or switches_on > 0:
-            _LOGGER.warning(
-                "Room %s: Exit automation may have failed — "
-                "%d light(s), %d switch(es) still on. Retrying.",
-                room_name, lights_on, switches_on,
+        _LOGGER.warning(
+            "Room %s: Exit automation may have failed — %d light(s) still "
+            "on (%s). Retrying lights only.",
+            room_name, len(still_on), still_on,
+        )
+        try:
+            await self.automation.retry_exit_lights()
+        except Exception as e:  # noqa: BLE001
+            _LOGGER.error(
+                "Room %s: Retry exit automation also failed: %s",
+                room_name, e,
             )
-            # Use fresh data from coordinator
-            fresh_data = self.data or data
-            try:
-                await self.automation.handle_occupancy_change(False, fresh_data)
-                self._last_exit_verify_result = "retried"
-            except Exception as e:
-                _LOGGER.error(
-                    "Room %s: Retry exit automation also failed: %s",
-                    room_name, e,
-                )
-                self._last_exit_verify_result = "retry_failed"
-        else:
-            self._last_exit_verify_result = "confirmed"
+            self._last_exit_verify_result = "retry_failed"
+            return
+        self._last_exit_verify_result = "retried"
+        await asyncio.sleep(delay)
+        if self._exit_verify_superseded(seq):
+            return
+        # Re-occupied or paused during the second wait: lights legitimately on.
+        if (self.data and self.data.get(STATE_OCCUPIED)) or (
+            not self._is_automation_enabled()
+        ):
+            return
+        still_on = self._exit_targets_on()
+        if not still_on:
+            return
+        self._last_exit_verify_result = "still_on_after_retry"
+        # D4: ignore entities a person turned on after the vacancy (non-URA
+        # context with last_changed past the vacancy time).
+        from .ura_context import is_ura_context  # noqa: PLC0415
+        unexplained = []
+        for entity_id in still_on:
+            st = self.hass.states.get(entity_id)
+            ctx = getattr(st, "context", None)
+            changed = getattr(st, "last_changed", None)
+            person_on = (
+                not is_ura_context(ctx)
+                and changed is not None
+                and changed > vacancy_wall
+            )
+            if not person_on:
+                unexplained.append(entity_id)
+        if not unexplained:
+            return
+        _LOGGER.warning(
+            "Room %s: exit lights still on after retry: %s",
+            room_name, unexplained,
+        )
+        count = self.automation.note_exit_still_on()
+        if EXIT_STILL_ON_PAGE_MIN_PER_DAY > 0 and count >= EXIT_STILL_ON_PAGE_MIN_PER_DAY:
+            from .domain_coordinators._stuck_signal_nm import (  # noqa: PLC0415
+                fire_stuck_signal,
+            )
+            await fire_stuck_signal(
+                self.hass,
+                kind="exit_lights_still_on",
+                key=(self.entry.entry_id,),
+                severity="HIGH",
+                diagnosis=(
+                    f"{room_name}: lights still on after the exit retry on "
+                    f"{count} vacancies today ({', '.join(unexplained)})."
+                ),
+                remedy=(
+                    "Check the light is reachable and that its integration "
+                    "accepts turn_off; see the room's Automation Health sensor."
+                ),
+                title_override=f"Exit lights still on: {room_name}",
+            )
+
+    def _exit_targets_on(self) -> list[str]:
+        """D3: members of the room's exit target set that read ``on``.
+
+        ``unavailable`` / ``unknown`` are not ``on``.
+        """
+        targets = self.automation.exit_verify_targets()
+        out = []
+        for entity_id in targets:
+            st = self.hass.states.get(entity_id)
+            if st is not None and st.state == "on":
+                out.append(entity_id)
+        return out
 
     def set_last_action(
         self,
