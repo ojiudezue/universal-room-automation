@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-18T02:04:41-06:00_ - _Data commit: `e97b1eb2893a`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-18T02:07:00-06:00_ - _Data commit: `8df0f765da50`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -715,7 +715,7 @@ _being built_
 
 ### `NM-ECHO-GUARD-SEND-RACE-1` - Our own iMessage alerts come back as 'commands' and get a 'Sorry, I didn't understand' reply, because the echo guard records the sent text only after the send returns — _#1 · WSJF 5.5 · v5 tc4 u2 /e2_
 thread: **notifications** - status: **in_progress** - approval: **implied**
-_created 2026-12-18 02:04 · initial_
+_created 2026-12-18 02:04 · updated 2026-12-18 02:08 · initial_
 - **Problem / Solution:**
   - Problem: when URA sends a perimeter alert by iMessage, BlueBubbles reflects the message back to URA as if you had typed it. URA has a guard that ignores its own recent texts, but it only remembers a text after the send call finishes, and...
 - **Origin:** 2026-12-18 - Overnight pass 12-18 read notification_inbound: 5 'Sorry, I didn't understand' replies to our own Perimeter Alert echoes 21:03-21:24 CST 12-17.
@@ -723,17 +723,18 @@ _created 2026-12-18 02:04 · initial_
 - **Tags:** nm, measure-before-build, no-fabrication-verify
 - **Parsimony:** [BUILD] An echo of a just-sent alert that arrives before the send call returns is answered as an unknown command.
 - **Refs:** custom_components/universal_room_automation/domain_coordinators/notification_manager.py
-- **Forensic keys (3):**
+- **Forensic keys (4):**
   - `tier`: 1
   - `evidence_2026_12_18`: URA DB notification_inbound vs notification_log (read-only, 02:0x CST): every echo row lands BEFORE the matching imessage delivery row - 210425 03:03:16.497Z vs 36409 03:03:16.598Z; 210426 03:04:00.501 vs 36414 03:04:00.613; 210427 03:09...
   - `gate_2026_12_18`: (1) VALIDITY: STILL-REAL, measured tonight (5 replies in 21 min). (1b) CONFIG-FIRST: no knob fixes it (NM_ECHO_GUARD_TTL_S governs age, not order; NM_UNKNOWN_REPLY_MAX_LEN is bypassed while an alert is live by design). (2) PRIOR-ART: REU...
+  - `built_2026_12_18_overnight`: Built on fix/overnight-1218-nm-echo-send-race (5a6440738, pushed): _send_imessage/_send_whatsapp seed the echo buffer before the blocking send; on exception _forget_outbound_text undoes only this call's stamp (restores an earlier send's ...
 
 ### `TEST-SUITE-POLLUTION-AND-STALE-DRILLS-1` - Test hygiene: fan_incident replay corrupts real homeassistant.core; two stale mutation drills — _#2 · WSJF 5.0 · v2 tc1 u2 /e1_
 thread: **quality** - status: **in_progress**
-_created 2026-11-07 17:30 · updated 2026-12-17 02:07 · refined_
+_created 2026-11-07 17:30 · updated 2026-12-18 02:08 · refined_
 - **Why:** (1) quality/tests/test_fan_incident_2026_08_01_replay.py:146-153 setattr()s MagicMock onto the REAL homeassistant.core (State/Event/HomeAssistant/callback) at import; it breaks later real-HA tests (lockout real-HA test needed a restore f...
-- **Next:** Builder running on fix/overnight-1217-test-isolation (worktree): the 4 collection failures, then the ec_export_zero_fire + egress_display order-pollution leaker if cheap. Then one Tier-1 review, then review lane.
-- **Forensic keys (11):**
+- **Next:** Tier-1 review running (12-18 overnight); on SHIP -> review lane, merge at the next attended deploy. Residual on this card: the ec_export_zero_fire + egress_display order-pollution leaker.
+- **Forensic keys (12):**
   - `INSTANCE_2026_11_14_batch2`: Batch 2 gate fixes found more of this class. Fixed in release/batch-2: - d30c1160: test_fan_incident_2026_08_01_replay.py and test_activity_logger.py restore what they stub; - 75bd75e1: four collection-time leakers (test_fan_manual_off_c...
   - `tier`: 1
   - `verify_2026_11_08_overnight`: STILL-REAL for (1): quality/tests/test_fan_incident_2026_08_01_replay.py:146-155 still setattr()s mocks onto an already-imported real module at import time (the 'else: setattr(_existing, ...)' branch), so it pollutes later real-HA tests....
@@ -745,6 +746,7 @@ _created 2026-11-07 17:30 · updated 2026-12-17 02:07 · refined_
   - `INSTANCE_2026_12_10_kanban_ship_board_shape`: New failure, data-dependent: quality/tests/test_kanban_ship.py::test_record_arc_cuts_writes_reason_on_card_only fails alone on develop. It copies the LIVE board and cuts its first card; since 12-09 the first card is a one-line JSON card ...
   - `built_2026_12_16_kanban_ship`: INSTANCE_2026_12_10_kanban_ship_board_shape fixed on fix/overnight-1216-kanban-ship-test (517b99667, test-only): test_record_arc_cuts_writes_reason_on_card_only now cuts the first BLOCK-style card of the live-board copy (skip only if non...
   - `gate_2026_12_17_overnight`: FOUR-STEP GATE PASS. (1) Validity STILL-REAL: run alone on develop 928eba2e3 at 02:0x CST, all 4 files (test_boot_settle_gate, test_v4621_humidity_fan_hardening, test_v4714_1_forgotten_phone_hotfix, test_v570_guest_detection_trust) stop ...
+  - `built_2026_12_17_overnight`: Last night's builder DID commit a1a46435c on fix/overnight-1217-test-isolation (the card was never updated past 'builder running'): stub URA / domain_coordinators packages get a real __path__ in 5 files (+9 lines, test-only, no assertion...
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#3 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
@@ -1848,7 +1850,7 @@ _created 2026-11-24 02:08 · initial_
 
 ### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#46 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **waiting_operator** - approval: **blocked**
-_created 2026-12-18 02:06 · initial_
+_created 2026-12-18 02:06 · updated 2026-12-18 02:08 · initial_
 - **Problem / Solution:**
   - Problem: when an EV is charging, URA holds the home battery reserve so the battery is not drained into the car. It does this by sending the reserve value to Enphase on every 5-minute decision tick, even when the battery already holds tha...
 - **Origin:** 2026-12-18 - Overnight 12-18: anomaly_log battery_write_churn reserve_soc 13 writes/h at 01:19 CST; traced in recorder call_service events.
@@ -1856,10 +1858,11 @@ _created 2026-12-18 02:06 · initial_
 - **Tags:** tier-3, measure-before-build, no-fabrication-verify
 - **Parsimony:** [AMBIGUOUS - operator pick (Tier 3)] During an EVSE hold URA dispatches an unchanged reserve value to Enphase every tick.
 - **Refs:** custom_components/universal_room_automation/domain_coordinators/energy.py; custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
-- **Forensic keys (3):**
+- **Forensic keys (4):**
   - `tier`: 3
   - `evidence_2026_12_18`: Recorder events (read-only, 02:0x CST): number.set_value value=48 on number.iq_battery_hacs_battery_reserve at 00:09:03 and every 5 min after (17 calls 00:09-01:29; 24 on 12-18 by 02:00, all value 48). Live entity already reads 48, pendi...
   - `gate_2026_12_18`: (1) VALIDITY: STILL-REAL, measured tonight. (1b) CONFIG-FIRST: no knob - raising the churn limit only hides it; the EVSE hold enable switch would drop the protection. (2) PRIOR-ART: REUSE the pre-write hardware read already taken for the...
+  - `paged_2026_12_18_overnight`: Paged 02:08 CST in one quiet notification (notify.madronehapushover via HA REST, priority -1).
 
 ## ⏳ Waiting on me (Claude) (4)
 _I owe something_
