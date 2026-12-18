@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-18T02:08:42-06:00_ - _Data commit: `29741d48d254`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-18T02:11:02-06:00_ - _Data commit: `935778cdb9e2`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -871,7 +871,7 @@ _under review_
 
 ### `NM-ECHO-GUARD-SEND-RACE-1` - Our own iMessage alerts come back as 'commands' and get a 'Sorry, I didn't understand' reply, because the echo guard records the sent text only after the send returns — _#1 · WSJF 5.5 · v5 tc4 u2 /e2_
 thread: **notifications** - status: **review** - approval: **implied**
-_created 2026-12-18 02:04 · updated 2026-12-18 02:12 · initial_
+_created 2026-12-18 02:04 · updated 2026-12-18 02:10 · initial_
 - **Problem / Solution:**
   - Problem: when URA sends a perimeter alert by iMessage, BlueBubbles reflects the message back to URA as if you had typed it. URA has a guard that ignores its own recent texts, but it only remembers a text after the send call finishes, and...
 - **Origin:** 2026-12-18 - Overnight pass 12-18 read notification_inbound: 5 'Sorry, I didn't understand' replies to our own Perimeter Alert echoes 21:03-21:24 CST 12-17.
@@ -888,7 +888,7 @@ _created 2026-12-18 02:04 · updated 2026-12-18 02:12 · initial_
 
 ### `TEST-SUITE-POLLUTION-AND-STALE-DRILLS-1` - Test hygiene: fan_incident replay corrupts real homeassistant.core; two stale mutation drills — _#2 · WSJF 5.0 · v2 tc1 u2 /e1_
 thread: **quality** - status: **review**
-_created 2026-11-07 17:30 · updated 2026-12-18 02:12 · refined_
+_created 2026-11-07 17:30 · updated 2026-12-18 02:10 · refined_
 - **Why:** (1) quality/tests/test_fan_incident_2026_08_01_replay.py:146-153 setattr()s MagicMock onto the REAL homeassistant.core (State/Event/HomeAssistant/callback) at import; it breaks later real-HA tests (lockout real-HA test needed a restore f...
 - **Next:** Merge at the next attended deploy (fix/overnight-1217-test-isolation, in candidate/overnight-1218). Residual on this card after merge: the ec_export_zero_fire + egress_display order-pollution leaker.
 - **Forensic keys (13):**
