@@ -1,0 +1,32 @@
+{
+  "format_version": "2.1",
+  "entry_id": "425",
+  "author": "ojiudezue",
+  "session_id": "claude_20261218_attended",
+  "timestamp": "2026-12-18T14:45:00Z",
+  "type": "decision",
+  "weight": "notable",
+  "title": "Overnight pass hands off to the attended session through a file, not a background run or a message",
+  "summary": "The 12-18 overnight candidate suite was lost twice over: headless claude -p stops background subagents 10 min after its last turn, then the 45-min wall clock killed the run (third night running). The pass now writes a dated handoff file (pick up / dispose / operator asks / done) early and keeps it current, runs suites only in the foreground with 20 min left, and the attended session reads the file every morning at ~07:47.",
+  "why": "A background subagent in print mode is not durable: its result vanished and the four review-lane cards had no suite verdict. A cross-session message from a headless run is unverified (the tool may not exist there), so the file is the reliable channel and the message is a best-effort pointer. Writing early means a timeout still leaves a handoff; the wrapper appends a 'killed at timeout' note itself.",
+  "alternatives_considered": [
+    "Raise the 45-min budget: treats the symptom; long overnight runs in an occupied house are the risk the budget bounds",
+    "Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0: lets background work outlive the turn but still dies at the wall clock",
+    "Rely only on the board autonomy_feed: it records outcomes but not half-done work (branches, suites not run)"
+  ],
+  "implications": "Morning pick-up depends on this session's cron (session-only, 30-day expiry); if the attended session ends, the file still exists but nobody reads it until the next session start. The handoff format is now the contract between the two agents.",
+  "confidence": "medium",
+  "revisit_trigger": "A night where the handoff file is missing or empty, or the pass is still killed at timeout with a foreground suite in flight.",
+  "refs": {
+    "files": [
+      "~/Code/homelab-automation/scripts/overnight/ura_overnight_pass.sh"
+    ],
+    "entries": [
+      "424"
+    ],
+    "commits": [
+      "homelab 9ee871b",
+      "fb0340d8e"
+    ]
+  }
+}
