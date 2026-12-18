@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-18T08:36:46-06:00_ - _Data commit: `77a0cac0a233`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-18T08:48:48-06:00_ - _Data commit: `a1281f9dd07f`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -4337,12 +4337,13 @@ _closed, evidence in refs_
 thread: **lighting** - status: **done**
 _created 2026-12-18 09:30 · updated 2026-12-18 09:40_
 - **Next:** None (closed). Check a real night via the activity: light on within ~5 s of a side leaving the bed.
-- **Forensic keys (5):**
+- **Forensic keys (6):**
   - `tier`: 1
   - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
   - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
   - `change_2026_12_18`: automation.master_bedroom_night_light (id 1797261311944) rewritten via the HA config API: triggers = bed_occupied_left_fast / right_fast off for 4 s (got up) and on for 1 s (lay down); got up at night (22-06 or house sleep) -> light.rgbw...
-  - `residual`: If one person lies down while the other is still up, the lights go off. Third Reality night light offline since 12-18 06:10 (unavailable) - needs a power-cycle.
+  - `residual`: If one person lies down while the other is still up, the lights go off.
+  - `change_2026_12_18b`: Operator follow-ups: night ends 07:00 (was 06:00); got-up delay 4 s -> 2 s ('faster light up since bed is more precise'; 1-2 s flickers of the fast bed sensor were seen during turns, so 2 not 1). Renamed the device's 12 entities mastercl...
 
 ### `SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1` - A room vacated inside its sleep window leaves its main lights on all night (sleep gate turns off night lights only) — _WSJF 11.0 · v5 tc4 u2 /e1_
 thread: **lighting** - status: **done** - approval: **unreviewed**
