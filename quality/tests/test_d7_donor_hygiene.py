@@ -435,8 +435,18 @@ _DRILLS = {
 # production reads (victim-side, needed for the full-suite order), so
 # neutering either donor no longer turns the pair red. Both donors stay
 # anchored by their residue drills (_DRILLS).
+# D7-PERIMETER-PAIR-DRILL-STALE-1 (2026-12-16) retired the
+# perimeter_alert_nm_routing pair drill: the victim
+# (test_exterior_cycle2.py::test_vehicle_in_flight_guard_dedups_fused_edges)
+# now clears the shared ``_pa_mod._scheduled`` itself before its anchor
+# (xdist parity, victim-side), so neutering the donor's teardown clear can no
+# longer turn the pair red (baseline_rc=0, mutated_rc=0 at every gate since
+# v5.108.56). The donor clear stays as defense in depth (no residue drill;
+# not currently load-bearing: neutering it left the donor + the three other
+# files importing its module state green, review 12-16), and the
+# DONOR_VICTIMS pair run (test_victim_green_after_donor) still anchors order
+# safety.
 _PAIR_DRILLS = {
-    "test_perimeter_alert_nm_routing.py": ("    yield\n    _scheduled.clear()\n", "    yield\n"),
     "test_identity_fusion_d2_d3_d4.py": (
         "@pytest.fixture(autouse=True)\ndef _scope_real_ha_patches",
         "def _scope_real_ha_patches",
