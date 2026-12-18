@@ -91,8 +91,10 @@ Shape, in order:
    - Post-boot one-shot: if `not getattr(self, "_evse_overlay_booted_send_done", False)` → set it True and return True. Rationale: with heartbeat 0, nothing else heals a mismatch between the restored ledger and hardware when the cloud also reads `H` (rule C skip). One send per HA start, at the first overlay tick.
    - Heartbeat, only if `EVSE_HOLD_RESERVE_REFRESH_S > 0`: if `not send` and (`_reserve_last_attempt_at` is None, or older than the interval, or `_reserve_last_attempt_value != H`) → True. Stamps read via `getattr(..., None)`.
 3. **E4 (append):** if send → append `{"service": "number.set_value", "target": reserve_entity, "data": {"value": H}}`. Then, send or skip, run the existing ledger stamp with `_new = H`.
-4. **E3 (in-place):** after computing `effective` and its stand-down check, if `not _overlay_should_send(effective)` → remove that action from `decision["actions"]`; else set its value to `effective` (today). In both cases stamp the ledger to `effective` with the same anchor rule the append leg uses. Note: removal also drops the strategy's lower value for this tick, which is correct — the overlay's max() already superseded it.
+4. **E3 (in-place):** after computing `effective` and its stand-down check, the gate runs ONLY when the overlay raised the value (`int(effective) != int(existing_val)`). Not raised → the strategy's own action (blind release, strategy nudge, e.g. desire 100 → 99) passes through byte-identical, with no overlay ledger stamp (pre-cycle behaviour). Raised: if `not _overlay_should_send(effective)` → remove that action; else set its value to `effective`; in both cases stamp the ledger to `effective` with the append leg's anchor rule. Fix-up after code review (A-M1, B-M1, D-LOW-3).
 5. Debug log on skip naming leg and `_reserve_reference_source`.
+6. **Below-H inside the deadband (fix-up, D-LOW-1):** after a skip decision, if the reference reading (trusted local if trusted, else the cloud) is not None and strictly < H, send anyway, spaced by rule G's same-value gap (`RESERVE_RESEND_MIN_GAP_S`, `_reserve_last_attempt_value/_at`): send when the last attempt is not H or is ≥ 900 s old. This stops hardware sitting at H−1 forever (old code re-sent every tick) while staying ≤ ~4 sends/h, under the 12/h churn alarm. It only adds sends; no raise is suppressed.
+7. **Observation mode (fix-up, B-LOW-1):** the post-boot one-shot is not consumed while `_observation_mode` is on (dispatch is skipped there).
 
 Ledger semantics (L2, review 1 MEDIUM-2): action value = `H`; ledger `_last_reserve_level = H`; `_last_reserve_level_at` advances only when `_ledger_anchor_moves(old, H)` is true (existing anchor rule, `energy_battery.py:368+`), identical on send and skip. No nudge send exists on the overlay, so there is no nudge ledger case. The dispatch tap stamps the same `H` on a send.
 
@@ -123,7 +125,7 @@ Exec-extraction: tests exec-extract `_apply_evse_battery_hold` with fake `self`.
 Parametrized, asserting INV-H1/H2 per case:
 - hold SOC 5 / 50 / 100 × desired-or-ledger None / below / above hold × DP None / above both; both legs.
 - `_tick_reserve_floor` above hold: desired carries it; overlay emits ≥ it.
-- floor > target inversion: target 30, floor 60, hold 45 → H 60; local 58 → skip; local 57 → send 60.
+- floor > target inversion: target 30, floor 60, hold 45 → H 60; local 59 → skip (inside deadband, same-value attempt within 900 s); local 58/57 → send (|local − H| ≥ 2 = rule T). Corrected at build: the earlier "58 → skip" contradicted the deadband.
 - H 100 × cloud 100 × local 97 → send 100.
 - local trusted / low-SOC-guard / unavailable × cloud None / equal / stale (cloud = H while local = H − 5; cloud 10 while H 48).
 - Boot: verifier None, `_last_reserve_level_desired` None, ledger restored → one send of H.
@@ -139,6 +141,9 @@ Parametrized, asserting INV-H1/H2 per case:
 | **NEW `EVSE_HOLD_RESERVE_REFRESH_S = 0`** in `energy_const.py` | 1 | Heartbeat for an unchanged hold; a trust change on a reserve path, so review-gated. `<= 0` = no heartbeat. |
 
 Default 0 (both plan reviewers agree; operator to confirm, Q1). With a trusted local reading a silent revert is caught by rule T the next tick. Without one, the cloud reads the held value and a plain same-value heartbeat is dropped by the integration (phase-2 plan :659-661), so it heals nothing; making it heal needs a nudge, which moves the held reserve. The strategy path has no heartbeat and 8 days showed zero corrective re-sends. The post-boot one-shot covers the one case a heartbeat would have helped. Revival trigger: a `reserve_enforced_divergence` or `write_reverted` reserve row during an EVSE hold on a tick where the overlay skipped.
+
+### Follow-up (not this cycle)
+- **EC-EVSE-HOLD-OVERLAY-NUDGE-1** (Reviewer D MEDIUM, pre-existing): on a raise while the cloud already reads H, the overlay sends plain H, which the integration drops as a same-value write. Option: the overlay emits `_reserve_emit_value(H)` and owns the nudge clock instead of saving and restoring it. Not done here: it changes the emitted value (INV-H1 says exactly H).
 
 ## 8. Non-goals
 

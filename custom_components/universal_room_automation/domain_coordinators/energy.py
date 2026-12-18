@@ -6218,6 +6218,10 @@ class EnergyCoordinator(BaseCoordinator):
                     _missing = object()
                     _nudge_saved = getattr(_bat, "_reserve_last_nudge_at", _missing)
                     try:
+                        # Display-only side effect (intended): this overlay
+                        # call is the tick's last writer of
+                        # `_reserve_reference_source`, which the activity row
+                        # reads on an overlay send.
                         _res = _fn(int(value), _cloud, _wv_overlay)
                     finally:
                         if _nudge_saved is not _missing:
@@ -6227,9 +6231,42 @@ class EnergyCoordinator(BaseCoordinator):
             except Exception:  # noqa: BLE001
                 send = True
             if not getattr(self, "_evse_overlay_booted_send_done", False):
-                self._evse_overlay_booted_send_done = True
+                # Observation mode skips dispatch, so do not spend the
+                # one-shot there (B-LOW-1).
+                if not getattr(self, "_observation_mode", False):
+                    self._evse_overlay_booted_send_done = True
                 return True
             if not send:
+                # D-LOW-1: a reading strictly BELOW H inside the deadband
+                # (e.g. hardware at H-1) is still a raise; send it, spaced
+                # by rule G's same-value gap so it stays ~4/h at most.
+                try:
+                    from . import energy_const as _ec_lo  # noqa: PLC0415
+                    from homeassistant.util import dt as _dt_lo  # noqa: PLC0415
+                    _ref = None
+                    if _wv_overlay is not None:
+                        try:
+                            _soc = _wv_overlay._read_soc_via_resolver(_bat)  # noqa: SLF001
+                            _ref, _ = _wv_overlay.trusted_local_reserve(
+                                _bat, int(value), _soc,
+                            )
+                        except Exception:  # noqa: BLE001
+                            _ref = None
+                    if _ref is None:
+                        _ref = _cloud
+                    if _ref is not None and float(_ref) < int(value):
+                        _gap = float(_ec_lo.RESERVE_RESEND_MIN_GAP_S)
+                        _lat = getattr(_bat, "_reserve_last_attempt_at", None)
+                        _lav = getattr(_bat, "_reserve_last_attempt_value", None)
+                        if (
+                            _gap <= 0
+                            or _lat is None
+                            or _lav != int(value)
+                            or (_dt_lo.utcnow() - _lat).total_seconds() >= _gap
+                        ):
+                            return True
+                except Exception:  # noqa: BLE001
+                    return True
                 try:
                     from . import energy_const as _ec_ov  # noqa: PLC0415
                     _hb = float(getattr(_ec_ov, "EVSE_HOLD_RESERVE_REFRESH_S", 0))
@@ -6309,7 +6346,17 @@ class EnergyCoordinator(BaseCoordinator):
                 # composed value. Skip removes the action (the overlay's max()
                 # already superseded the strategy's lower value); the ledger
                 # is stamped to `effective` below either way.
-                if _overlay_should_send(int(effective)):
+                # Gate ONLY when the overlay raised the value; otherwise the
+                # strategy's own action (blind release, nudge, ...) passes
+                # through byte-identical.
+                _raised = True
+                try:
+                    _raised = int(effective) != int(existing_val)
+                except (TypeError, ValueError):
+                    _raised = True
+                if not _raised:
+                    pass
+                elif _overlay_should_send(int(effective)):
                     decision["actions"][i] = {
                         **action, "data": {"value": effective},
                     }
@@ -6334,9 +6381,13 @@ class EnergyCoordinator(BaseCoordinator):
                 # must too). The anchor timestamp moves only per
                 # `_ledger_anchor_moves`, so a same-value stamp is a no-op.
                 # reserve_level unit = % SOC (0-100), sign = floor.
-                # EC-EVSE-HOLD-RESERVE-RESEND-1: stamp on every non-stand-
-                # down tick (send or skip) so the ledger always equals H.
+                # EC-EVSE-HOLD-RESERVE-RESEND-1: when the overlay raised the
+                # value, stamp on send AND skip so the ledger equals H. A
+                # pass-through (not raised) is byte-identical to pre-cycle:
+                # no overlay stamp.
                 try:
+                    if not _raised:
+                        return decision
                     from homeassistant.util import dt as dt_util
                     _new = int(max(0, min(100, int(effective))))
                     # Round-2 HIGH-2: anchor rule via getattr, self-

@@ -102,8 +102,12 @@ def test_raise_never_suppressed_local_below(sh, clock):
     _hold(c, 60)
     _booted(c)
     assert _vals(_append(c, s, desired=60)) == [60]      # H-2 → send
+    # A fresh same-value attempt never gates a deadband-sized raise.
+    s._reserve_last_attempt_value = 60
+    s._reserve_last_attempt_at = clock.t
+    assert _vals(_append(c, s, desired=60)) == [60]
     set_local(c, clock, 59)
-    assert _vals(_append(c, s, desired=60)) == []        # H-1 → skip
+    assert _vals(_append(c, s, desired=60)) == []        # H-1, in gap → skip
 
 
 def test_verifier_none_cloud_none_sends(sh, clock):
@@ -131,7 +135,7 @@ def test_post_boot_one_shot_send(sh):
     assert _vals(_append(c, s, desired=60)) == [60]
     assert c._evse_overlay_booted_send_done is True
     assert _vals(_append(c, s, desired=60)) == []
-    assert _vals(_inplace(c, 60)) == []                  # flag is shared
+    assert _vals(_inplace(c, 50)) == []                  # flag is shared
 
 
 def test_stale_cloud_untrusted_local_sends_every_tick(sh):
@@ -311,25 +315,28 @@ def test_extremes_h1_h2(sh, clock, leg, hold, other, dp):
     c._dp_decision_soc = dp_v
     _booted(c)
     s._last_reserve_level = o if leg == "append" else None
+    passthrough = leg == "inplace" and o == expect        # overlay did not raise
     d = _append(c, s, desired=o) if leg == "append" else _inplace(c, o)
     # H2: local >= 2 below H → send exactly H (H1).
     assert _vals(d) == [expect]
-    assert s._last_reserve_level == expect
-    # H3: local at H → skip, ledger still H.
+    assert s._last_reserve_level == (None if passthrough else expect)
+    # H3: local at H → skip, ledger still H (pass-through: untouched).
     set_local(c, clock, expect)
     set_cloud(c, clock, expect)
     d = _append(c, s, desired=o) if leg == "append" else _inplace(c, o)
-    assert _vals(d) == []
-    assert s._last_reserve_level == expect
+    assert _vals(d) == ([expect] if passthrough else [])
+    assert s._last_reserve_level == (None if passthrough else expect)
 
 
 @pytest.mark.parametrize("local,send", [(59, False), (58, True), (57, True)])
-def test_floor_above_target_inversion(sh, local, send):
+def test_floor_above_target_inversion(sh, clock, local, send):
     """target 30, tick floor 60, hold 45 → H 60 on either leg."""
     c, s = sh(soc=98, cloud=60, local=local)
     _hold(c, 45)
     _booted(c)
     s._tick_reserve_floor = 60
+    s._reserve_last_attempt_value = 60                    # H-1 in the gap
+    s._reserve_last_attempt_at = clock.t
     _, a = s._reserve_action(30)
     assert s._last_reserve_level_desired == 60
     d = {"actions": [a] if a else [], "reason": "t",
@@ -340,7 +347,9 @@ def test_floor_above_target_inversion(sh, local, send):
     d = c._apply_evse_battery_hold(d)
     assert _vals(d) == ([h] if send else [])
     assert h in (60, _nudge_value(60))
-    assert s._last_reserve_level == h
+    # A strategy action already >= hold passes through (no overlay stamp);
+    # the append leg (no strategy action) stamps H.
+    assert s._last_reserve_level == (h if a is None else None)
 
 
 @pytest.mark.parametrize("cloud,send", [(48, False), (10, True)])
@@ -417,4 +426,117 @@ def test_kill_resend_gap_zero(sh, clock, monkeypatch):
     _booted(c)
     s._reserve_last_attempt_value = 60
     s._reserve_last_attempt_at = clock.t - timedelta(seconds=10)
+    assert _vals(_append(c, s, desired=60)) == [60]
+
+
+# ---------------------------------------------------------------------------
+# Fix-up round (reviews A/B/C/D)
+# ---------------------------------------------------------------------------
+def _inplace_raw(c, existing):
+    a = {"service": "number.set_value", "target": RESERVE_WRITE_EID,
+         "data": {"value": existing}}
+    d = c._apply_evse_battery_hold(
+        {"actions": [a], "reason": "t", "charge_from_grid": False, "soc": 98})
+    return a, d
+
+
+@pytest.mark.parametrize("hold,existing,cloud,local", [
+    (25, 30, 80, 30),     # (a) blind release 30 (witness_reference=False)
+    (45, 51, 50, 52),     # (b) strategy nudge of T 50
+    (50, 99, 100, 98),    # (c) A's repro: desire 100 → nudge 99 kept
+])
+def test_inplace_passthrough_when_overlay_did_not_raise(
+    sh, hold, existing, cloud, local,
+):
+    c, s = sh(soc=98, cloud=cloud, local=local)
+    _hold(c, hold)
+    _booted(c)
+    s._last_reserve_level = 77
+    a, d = _inplace_raw(c, existing)
+    assert [x for x in d["actions"] if x.get("target") == RESERVE_WRITE_EID] == [a]
+    assert d["actions"][0] is a                           # byte-identical
+    assert s._last_reserve_level == 77                    # no overlay stamp
+
+
+def test_below_h_within_deadband_rate_limited(sh, clock):
+    """D-LOW-1: trusted local 59 under H 60 (last_ok 59) → send, skip inside
+    900 s of the same-value attempt, send again at 900 s."""
+    c, s = sh(soc=98, cloud=60, local=59)
+    _hold(c, 60)
+    _booted(c)
+    s._reserve_last_ok_value = 59
+    assert _vals(_append(c, s, desired=60)) == [60]
+    s._reserve_last_attempt_value = 60
+    s._reserve_last_attempt_at = clock.t
+    t0 = clock.t
+    clock.t = t0 + timedelta(seconds=899)
+    assert _vals(_append(c, s, desired=60)) == []
+    clock.t = t0 + timedelta(seconds=900)
+    assert _vals(_append(c, s, desired=60)) == [60]
+    # A different last attempt is not gated.
+    clock.t = t0 + timedelta(seconds=10)
+    s._reserve_last_attempt_value = 55
+    assert _vals(_append(c, s, desired=60)) == [60]
+
+
+def test_below_h_uses_cloud_when_no_trusted_local(sh, clock):
+    c, s = sh(soc=98, cloud=59, local=None)
+    _hold(c, 60)
+    _booted(c)
+    assert _vals(_append(c, s, desired=60)) == [60]
+    s._reserve_last_attempt_value = 60
+    s._reserve_last_attempt_at = clock.t
+    assert _vals(_append(c, s, desired=60)) == []
+    set_cloud(c, clock, 61)                               # above H: no raise
+    s._reserve_last_attempt_at = None
+    assert _vals(_append(c, s, desired=60)) == []
+
+
+@pytest.mark.asyncio
+async def test_below_h_stuck_hour_bounded_under_churn_alarm(sh, clock):
+    """Hardware stuck at H-1 for an hour of 5-min ticks through the real tap:
+    <= 4 dispatches, no churn alarm."""
+    c, s = sh(soc=98, cloud=60, local=59)
+    _hold(c, 60)
+    for i in range(12):
+        await _real_tick(c, s, clock, 60, at=300 * i)
+    n = len(set_values(c))
+    assert 1 <= n <= 4, set_values(c)
+    assert anomalies(c, "battery_write_churn") == []
+
+
+def test_observation_mode_does_not_consume_boot_send(sh):
+    c, s = sh(soc=98, cloud=60, local=60)
+    _hold(c, 60)
+    c._observation_mode = True
+    assert _vals(_append(c, s, desired=60)) == [60]
+    assert getattr(c, "_evse_overlay_booted_send_done", False) is False
+    c._observation_mode = False
+    assert _vals(_append(c, s, desired=60)) == [60]
+    assert c._evse_overlay_booted_send_done is True
+    assert _vals(_append(c, s, desired=60)) == []
+
+
+def test_booted_flag_production_default_false():
+    """Runs the REAL EnergyCoordinator.__init__ (not the harness shell)."""
+    from unittest.mock import MagicMock
+
+    from _reserve_governor_harness import EnergyCoordinator
+    hass = MagicMock()
+    hass.data = {}
+    hass.config_entries.async_entries = lambda *_a, **_k: []
+    c = EnergyCoordinator(
+        hass=hass, reserve_soc=20, decision_interval=10,
+        entity_config={}, tou_engine=MagicMock(name="tou_engine"),
+    )
+    assert c.__dict__["_evse_overlay_booted_send_done"] is False
+
+
+def test_heartbeat_except_path_fails_open(sh, monkeypatch):
+    c, s = sh(soc=98, cloud=60, local=60)
+    _hold(c, 60)
+    _booted(c)
+    setk(monkeypatch, "EVSE_HOLD_RESERVE_REFRESH_S", 3600)
+    s._reserve_last_attempt_value = 60
+    s._reserve_last_attempt_at = "not-a-datetime"
     assert _vals(_append(c, s, desired=60)) == [60]
