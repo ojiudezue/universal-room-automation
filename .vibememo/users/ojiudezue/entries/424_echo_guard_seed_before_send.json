@@ -1,0 +1,25 @@
+{
+  "format_version": "2.1",
+  "entry_id": "424",
+  "author": "ojiudezue",
+  "session_id": "claude_20261218_overnight",
+  "timestamp": "2026-12-18T08:10:00Z",
+  "type": "pivot",
+  "weight": "notable",
+  "title": "Echo guard must remember a sent text BEFORE the blocking send; the reserve re-send goes to the operator, not the overnight builder",
+  "summary": "Overnight 12-18: perimeter-alert echoes drew 'didn't understand' replies because the echo arrives during the send await. Reversed Review B B2's record-after-send order, keeping its proof-of-send intent with a stamp-exact forget on failure. Separately escalated a per-tick EVSE-hold reserve re-send as Tier 3.",
+  "why": "Timestamps settled it: 5 of 5 echo rows in notification_inbound landed 25-110 ms before the matching imessage delivery row, so an after-send record could never match. B2 chose after-send to stop failed sends seeding the buffer; the forget restores an earlier send's stamp, or removes the slot, only when the slot still carries this call's stamp, so B2's goal survives without the race. The reserve re-send (set_value 48 every 5 min while an EV charges, 12/h, trips the churn alarm at 13) is real, but the fix sits at the single reserve-composition site, where a skip could mask a silent Enphase revert. That is Tier 3, so the overnight pass recorded it and paged instead of building.",
+  "implications": "Any guard that matches an inbound reflection against outbound state must record before any await that can yield to the inbound handler. A logging gate that skips 'already correct' rows can hide that the dispatch itself still runs: reserve_write showed 1 row while the recorder showed 24 calls.",
+  "alternatives_considered": [
+    "Widen the multi-line suppression to live alerts (rejected: Review A A1 keeps a garbled ack answerable during an alert)",
+    "Raise the churn alarm limit (rejected: hides the re-send instead of explaining it)",
+    "Record before send with no forget (rejected: contradicts B2 without need)"
+  ],
+  "confidence": "high",
+  "revisit_trigger": "If echoes still draw replies after the fix ships, check echo arrival after a raised attachment send (the forget runs before a late echo).",
+  "refs": {
+    "cards": ["NM-ECHO-GUARD-SEND-RACE-1", "EC-EVSE-HOLD-RESERVE-RESEND-1", "NM-BB-CHATGUID-SELFSEND-1"],
+    "commits": ["5a6440738"],
+    "related_entries": ["423"]
+  }
+}
