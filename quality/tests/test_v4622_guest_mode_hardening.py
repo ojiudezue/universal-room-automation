@@ -152,12 +152,14 @@ _ura_pkg_name = "custom_components.universal_room_automation"
 if _ura_pkg_name not in sys.modules:
     _ura_pkg = _mock_module(_ura_pkg_name)
     _ura_pkg.__file__ = str(PKG / "__init__.py")
+    _ura_pkg.__path__ = [str(PKG)]  # real dir: lets production relative imports (..database, ..fan_veto) resolve when run alone
     sys.modules[_ura_pkg_name] = _ura_pkg
 
 _dc_pkg_name = "custom_components.universal_room_automation.domain_coordinators"
 if _dc_pkg_name not in sys.modules:
     _dc_pkg = _mock_module(_dc_pkg_name)
     _dc_pkg.__file__ = str(DC_PATH / "__init__.py")
+    _dc_pkg.__path__ = [str(DC_PATH)]
     sys.modules[_dc_pkg_name] = _dc_pkg
 
 # Load const, then domain_coordinator submodules presence depends on
