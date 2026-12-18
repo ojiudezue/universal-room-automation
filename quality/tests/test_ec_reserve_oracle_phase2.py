@@ -1783,7 +1783,11 @@ async def test_round2_high2_ladder_reaches_standdown_under_evse_hold(
     assert sd_new == 3600 and sd_pre == 3600, (sd_new, sd_pre)
     assert [at for at, _ in log_new if at > sd_new] == [], log_new
     assert [at for at, _ in log_pre if at > sd_pre] == [], log_pre
-    assert sum(new) <= sum(pre), (new, pre)
+    # EC-EVSE-HOLD-RESERVE-RESEND-1: the pre-cycle arm no longer re-sends
+    # every tick (the overlay gate skips on cloud 98 == hold, rule C), so the
+    # bound is the pre-cycle total of the unconditional overlay: 13 ticks +
+    # 3 ladder retries.
+    assert sum(new) <= 16, (new, pre)
     assert len(log_new) <= 13, log_new      # one dispatch tick per 300 s
 
 
