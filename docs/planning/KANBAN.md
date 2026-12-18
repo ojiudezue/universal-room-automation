@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-18T08:48:48-06:00_ - _Data commit: `a1281f9dd07f`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-18T08:52:45-06:00_ - _Data commit: `97e248a5ea03`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -3974,7 +3974,9 @@ _created 2026-11-15 23:40 · updated 2026-12-18 02:06_
 - **Origin:** 2026-11-15 - Split for the deploy; parent keeps S4-S6 (secondary fan work).
 - **Why:** PLANNING_stuck_sensor_truth.md rev 2 S3b + S1. Reviews A SHIP, B+D gate cleared by step-0 replay GO (3a87e267: one new >=4 h run, the 11-15 upguest ZV), C tests-only; fix pass 0a3330c9 (dead-stretch accounting from three sources, 4 MEDIU...
 - **Next:** Parked: revive on the trigger above (one SQL query against anomaly_log + the sensor's recorder history).
-- **Forensic keys (7):**
+- **Forensic keys (9):**
+  - `root_cause_2026_12_18`: Root cause 2026-12-18 (docs/planning/AUDIT_bed_sensor_long_on_drop.md): P22 continuous-on rule (_p22_stuck_sensor_set coordinator.py:2850-2875, STUCK_P22_HOURS=4.0 const.py:6625, v3.6.14 14e563697) is class-blind: every motion/mmwave/occ...
+  - `operator_2026_12_18`: WHy? The root cause is more interesting than the fact. And we should correct this properly vs declaring no harm. Class of sensor thing? This is the only bed sensor in the house.
   - `residual_2026_11_16_boot_settle_drops_chatter`: Live validation of v5.108.30: the 06:38:30 chatter NM (Garage B ratgdo motion) has an NM dedup entry but no notification_log row. Mechanism (verified in source): NM boot-settle collapses repeat (coordinator, hazard_type) emits in the fir...
   - `tier`: 2
   - `discriminator_2026_11_15`: Done when the upguest ZV-style case (only sub-10 s blips for >=4 h) is excluded live with no BLE-placed person in the room, AND no room vacated on a BLE-placed person because of a P22 exclusion in the window.
