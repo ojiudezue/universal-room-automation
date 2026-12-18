@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-18T08:54:46-06:00_ - _Data commit: `554e0e79aeeb`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-18T09:14:11-06:00_ - _Data commit: `ee454007480f`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -948,12 +948,13 @@ _created 2026-12-18 02:06 · updated 2026-12-18 11:30 · initial_
 - **Tags:** tier-3, measure-before-build, no-fabrication-verify
 - **Parsimony:** [AMBIGUOUS - operator pick (Tier 3)] During an EVSE hold URA dispatches an unchanged reserve value to Enphase every tick.
 - **Refs:** custom_components/universal_room_automation/domain_coordinators/energy.py; custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
-- **Forensic keys (5):**
+- **Forensic keys (6):**
   - `tier`: 3
   - `evidence_2026_12_18`: Recorder events (read-only, 02:0x CST): number.set_value value=48 on number.iq_battery_hacs_battery_reserve at 00:09:03 and every 5 min after (17 calls 00:09-01:29; 24 on 12-18 by 02:00, all value 48). Live entity already reads 48, pendi...
   - `gate_2026_12_18`: (1) VALIDITY: STILL-REAL, measured tonight. (1b) CONFIG-FIRST: no knob - raising the churn limit only hides it; the EVSE hold enable switch would drop the protection. (2) PRIOR-ART: REUSE the pre-write hardware read already taken for the...
   - `paged_2026_12_18_overnight`: Paged 02:08 CST in one quiet notification (notify.madronehapushover via HA REST, priority -1).
   - `build_2026_12_18`: Built 2026-12-18 on fix/evse-hold-reserve-dedupe (931dffda7 + fix-up 6caeed251 + docs fa7423901). Operator: 'Yes fix this but first find out why' -> audit AUDIT_evse_hold_reserve_resend_prior_art.md (accident: v3.11.0 overlay append neve...
+  - `validated_suite_2026_12_18`: Full-suite name-diff 6caeed251 vs 6a27cf0b0 (URA_SOURCE_MUTATION=1): 0 new failures (18 vs 23 failed; 5 gone in test_dp_drain_target_value_stamp.py, mechanism not verified); isolated changed files 0/0; new file 85 passed; D7 hygiene 58 p...
 
 ## ⏸️ Waiting on operator (46)
 _needs a human call — groomed first_
