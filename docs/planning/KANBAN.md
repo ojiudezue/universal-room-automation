@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-18T02:11:02-06:00_ - _Data commit: `935778cdb9e2`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-18T02:11:17-06:00_ - _Data commit: `0c4a097c7233`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -17,9 +17,9 @@ _Generated: 2026-12-18T02:11:02-06:00_ - _Data commit: `935778cdb9e2`_ - _last_r
 | 🔍 Review | 4 |
 | ⏸️ Waiting on operator | 46 |
 | ⏳ Waiting on me (Claude) | 4 |
-| 🚀 Shipped (organic open) | 4 |
+| 🚀 Shipped (organic open) | 3 |
 | 🅿️ Parked | 160 |
-| ✅ Done | 542 |
+| ✅ Done | 543 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -1950,30 +1950,10 @@ _created 2026-12-16 · updated 2026-12-18 02:06_
   - `done_2026_12_16b`: Operator asked for an import/export lockup like the SPAN flow: 'Sent to grid' column replaced by a compact Energy today strip under the cost table: grid in, grid out, net, solar, battery out (recorder change of Envoy lifetime discharged ...
   - `residual`: No all-time export shown: Envoy lifetime_net_energy_production says 3.5 MWh, Enphase cloud site_grid_export says 8,153 kWh; unreconciled, so neither is displayed.
 
-## 🚀 Shipped (organic open) (4)
+## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
 
-### `SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1` - A room vacated inside its sleep window leaves its main lights on all night (sleep gate turns off night lights only) — _#1 · WSJF 11.0 · v5 tc4 u2 /e1_
-thread: **lighting** - status: **shipped_organic** - approval: **unreviewed**
-_created 2026-12-17 09:20 · updated 2026-12-18 02:06 · initial_
-- **⏰ Due:** 2026-12-18 07:30
-- **Problem / Solution:**
-  - Problem: Master Bathroom main lights (switch.shelly2pmg3_34cdb07765dc_switch_0/_1) were on 20:41 -> 05:51/07:00 on 12-16/17 while the operator slept in Master Bedroom. URA marked the room vacant at 22:21:10 (inside its 22:00-07:00 sleep_...
-- **Origin:** 2026-12-17 - Operator: 'Is bermuda working well? My lights were on all night in the master bathroom. I suspect a bluetooth hold. I was in the master bedroom. Check and diagnose'
-- **Next:** DISPOSE 12-18: query ura_activity_log 12-17 22:00 -> 12-18 07:00 for occupancy_exit in sleep-protected turn_off rooms with a main light on (recorder) -> each must have light_turn_off within 2 s; any exit_lights_still_on stuck-signal. Met...
-- **Refs:** automation.py:1383-1418; automation.py:1951; actuator_reconciler.py:871-874
-- **Forensic keys (9):**
-  - `tier`: 1
-  - `evidence_2026_12_17`: Recorder: binary_sensor.master_bathroom_occupied on 20:41:23 (motion, ble_persons [Oji]) -> off 22:21:10 (source none), off until 05:51:32. ura_activity_log 04:21:10Z occupancy_exit with NO light_turn_off row (every pre-22:00 exit has on...
-  - `code_read_2026_12_17`: Why nothing else turned them off (verified): (1) actuator_reconciler only acts on an unavailable->available edge of a light (actuator_reconciler.py:461-467), it is not a periodic sweep; the switches never went unavailable, so its sleep_n...
-  - `operator_2026_12_17_someone_there`: Operator: 'What if someone is there? And if they are, how do you handle it?'
-  - `operator_2026_12_17_pick`: Operator: 'A and fix the shelly areas and do an audit on all shelly areas'
-  - `correction_2026_12_17`: Earlier claim 'the two Master Bathroom Shelly switches have no area at all' was WRONG: this HA build keeps per-output Shelly devices in core.device_registry child_devices, and switch_0's child device has area master_bathroom. Exit-verify...
-  - `shelly_area_audit_2026_12_17`: All Shelly devices by registry (identifier 'shelly'): 91 devices + 36 child devices, 127 active, 0 without an area. 42 Shelly BLE-proxy devices (bluetooth integration): all have an area, all match their Shelly device (MAC match). 41 UniF...
-  - `validated_2026_12_17`: v5.108.60 live 13:24: clean boot, counters present, device-area light counts non-zero in 25 rooms, ~10 daytime exits with 0 retries. D1 discriminator pending tonight.
-  - `partial_2026_12_18_overnight`: Partial dispose read 02:0x CST (URA DB ura_activity_log 22:00-02:00 only; the window runs to 07:00, so not disposed yet). Discriminator MET so far: Master Bathroom exit 01:33:16 CST (inside its sleep window) logged light_turn_off 'Turned...
-
-### `MF-SPOTIFY-CONNECT-MA-PATH-1` - Music following still tries the Music Assistant path when a WiiM is playing Spotify Connect, and fails every time — _#2 · WSJF 4.5 · v4 tc3 u2 /e2_
+### `MF-SPOTIFY-CONNECT-MA-PATH-1` - Music following still tries the Music Assistant path when a WiiM is playing Spotify Connect, and fails every time — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
 thread: **music** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-13 02:06 · updated 2026-12-17 02:05 · initial_
 - **⏰ Due:** 2026-12-21 02:00 — Soak exit: query music_follow_decision for app=spotify rows; dispose done or reopen.
@@ -1995,7 +1975,7 @@ _created 2026-12-13 02:06 · updated 2026-12-17 02:05 · initial_
   - `validated_2026_12_14`: PENDING organic: needs a Spotify Connect room move. Discriminator unchanged (memory_episodes music_follow_decision outcome source_not_transferable reason app=spotify; zero ma:HomeAssistantError rows). In-suite: 4 tests, qualifier and cal...
   - `organic_check_2026_12_17_overnight`: PENDING, not yet testable (URA DB memory_episodes music_follow_decision, 02:0x CST): since the v5.108.59 restart 43 decisions, 0 with an ma HomeAssistantError (the 12-08 failure: 9 in 54 min), but 0 involve Spotify Connect, so the fix pa...
 
-### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#3 · WSJF 2.5 · v2 tc1 u2 /e2_
+### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#2 · WSJF 2.5 · v2 tc1 u2 /e2_
 thread: **presence** - status: **shipped_organic** - approval: **implied**
 _created 2026-11-27 02:05 · updated 2026-12-17 02:05 · refined_
 - **⏰ Due:** 2026-12-21 02:00 — Soak exit: any camera_stream_hold_released HIGH since 12-14? yes -> check exactly one LOW on recovery; no -> park with trigger.
@@ -2026,7 +2006,7 @@ _created 2026-11-27 02:05 · updated 2026-12-17 02:05 · refined_
   - `mergeprep_2026_12_11_overnight`: Re-merged onto current develop (39 commits past the 12-10 candidate, incl. v5.108.56/57) as candidate/overnight-1211 (a6e9ccf04, pushed), merge clean. Full suite on the merged tree (-n auto, 235 s): 18 failed / 24,675 passed, the same 18...
   - `organic_check_2026_12_17_overnight`: PENDING, not testable yet (URA DB notification_log since 12-14, 02:0x CST): no panel-camera HIGH hold-released page since the v5.108.58 ship, so the recovery LOW path has not run (only two MEDIUM camera_stuck stuck-signal rows on 12-14 2...
 
-### `HUMIDITY-FAN-STUCK-DWELL-LOOP-1` - Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `HUMIDITY-FAN-STUCK-DWELL-LOOP-1` - Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **humidity_fan** - status: **shipped_organic**
 _created 2026-12-13 18:30 · updated 2026-12-17 02:05_
 - **⏰ Due:** 2026-12-22 02:00 — Soak exit: re-run .claude/scratch/op1217/hfan.py (recorder cap-then-refire check); none by then -> park with trigger next shower-stuck report.
@@ -4335,8 +4315,28 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (542)
+## ✅ Done (543)
 _closed, evidence in refs_
+
+### `SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1` - A room vacated inside its sleep window leaves its main lights on all night (sleep gate turns off night lights only) — _WSJF 11.0 · v5 tc4 u2 /e1_
+thread: **lighting** - status: **done** - approval: **unreviewed**
+_created 2026-12-17 09:20 · updated 2026-12-18 08:40 · initial_
+- **Problem / Solution:**
+  - Problem: Master Bathroom main lights (switch.shelly2pmg3_34cdb07765dc_switch_0/_1) were on 20:41 -> 05:51/07:00 on 12-16/17 while the operator slept in Master Bedroom. URA marked the room vacant at 22:21:10 (inside its 22:00-07:00 sleep_...
+- **Origin:** 2026-12-17 - Operator: 'Is bermuda working well? My lights were on all night in the master bathroom. I suspect a bluetooth hold. I was in the master bedroom. Check and diagnose'
+- **Next:** None (closed).
+- **Refs:** automation.py:1383-1418; automation.py:1951; actuator_reconciler.py:871-874
+- **Forensic keys (10):**
+  - `tier`: 1
+  - `evidence_2026_12_17`: Recorder: binary_sensor.master_bathroom_occupied on 20:41:23 (motion, ble_persons [Oji]) -> off 22:21:10 (source none), off until 05:51:32. ura_activity_log 04:21:10Z occupancy_exit with NO light_turn_off row (every pre-22:00 exit has on...
+  - `code_read_2026_12_17`: Why nothing else turned them off (verified): (1) actuator_reconciler only acts on an unavailable->available edge of a light (actuator_reconciler.py:461-467), it is not a periodic sweep; the switches never went unavailable, so its sleep_n...
+  - `operator_2026_12_17_someone_there`: Operator: 'What if someone is there? And if they are, how do you handle it?'
+  - `operator_2026_12_17_pick`: Operator: 'A and fix the shelly areas and do an audit on all shelly areas'
+  - `correction_2026_12_17`: Earlier claim 'the two Master Bathroom Shelly switches have no area at all' was WRONG: this HA build keeps per-output Shelly devices in core.device_registry child_devices, and switch_0's child device has area master_bathroom. Exit-verify...
+  - `shelly_area_audit_2026_12_17`: All Shelly devices by registry (identifier 'shelly'): 91 devices + 36 child devices, 127 active, 0 without an area. 42 Shelly BLE-proxy devices (bluetooth integration): all have an area, all match their Shelly device (MAC match). 41 UniF...
+  - `validated_2026_12_17`: v5.108.60 live 13:24: clean boot, counters present, device-area light counts non-zero in 25 rooms, ~10 daytime exits with 0 retries. D1 discriminator pending tonight.
+  - `partial_2026_12_18_overnight`: Partial dispose read 02:0x CST (URA DB ura_activity_log 22:00-02:00 only; the window runs to 07:00, so not disposed yet). Discriminator MET so far: Master Bathroom exit 01:33:16 CST (inside its sleep window) logged light_turn_off 'Turned...
+  - `disposition_2026_12_18`: DONE (Soak Exit, met with a residual). D1 PASS: night 12-17/18, all 37 sleep-window exits in turn_off rooms logged light_turn_off in the same second; the 33 others are leave_on rooms (Garage A, Ziri Bedroom, Master Hallway, Jaya Bathroom...
 
 ### `NIGHTLIGHT-HA-AUTOMATION-URA-DUAL-OWNER-1` - Six ThirdReality night lights are driven by both an HA automation and a URA room, so the two fight on motion — _WSJF 5.0 · v5 tc3 u2 /e2_
 thread: **lighting** - status: **done**
