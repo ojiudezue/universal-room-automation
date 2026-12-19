@@ -52,6 +52,11 @@ def _health(*, failsafe_s=3600):
     c._get_failsafe_duration_seconds = MagicMock(return_value=failsafe_s)
     c._stuck_sensor_hours = 4.0
     c._sensor_on_since = {"binary_sensor.stuck": T0 - timedelta(hours=5)}
+    # BED-SENSOR-P22-STILL-HOLDER-1 D4: the sensor reads the producer's
+    # stored last-tick P22 set (the coordinator assigns it every tick).
+    c._p22_last_tick_set = frozenset({"binary_sensor.stuck"})
+    c._p22_bed_cap_since = {}
+    c._p22_bed_exempt = {}
     c._dutycycle_excluded_now = {}
     c._occupancy_first_detected = T0 - timedelta(seconds=10)
     c._occupancy_debounce_seconds = 10_000

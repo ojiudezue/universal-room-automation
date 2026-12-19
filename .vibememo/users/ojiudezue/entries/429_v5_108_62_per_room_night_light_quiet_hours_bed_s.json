@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "429",
+  "author": "ojiudezue",
+  "session_id": "claude_20261219_124030_ship_v5_108_62",
+  "timestamp": "2026-12-19T12:40:30Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.62 shipped: Per-room night-light quiet hours; bed sensor holds Master Bedroom through the night (12 h cap)",
+  "summary": "Per-room night-light quiet hours; bed sensor holds Master Bedroom through the night (12 h cap)",
+  "why": "Quiet hours: the operator wanted Kitchen Hallway Garage dark from 01:00 to wake for sleepy bathroom trips; room rules could only add actions after URA's defaults (an on-then-off flash), so one choke point (light_hold_allowed) drops night lights from every automatic ON instead. Bed: P22 dropped the only bed sensor while someone slept on it (6 times since May); the operator chose a narrow bed-only exemption keyed on the device registry, never names, with a cap so a truly stuck bed cannot hold the room forever.",
+  "implications": "Shipped NIGHT-LIGHT-QUIET-HOURS-1, BED-SENSOR-P22-STILL-HOLDER-1 at v5.108.62; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.62.md (Live criteria).",
+  "revisit_trigger": "If Kitchen Hallway Garage night light turns on automatically between 01:00 and wake, or a p22_bed_cap page fires on a normal night",
+  "refs": {
+    "cards": [
+      "NIGHT-LIGHT-QUIET-HOURS-1",
+      "BED-SENSOR-P22-STILL-HOLDER-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.62.md"
+    ],
+    "release_notes": "New per-room options Quiet night lights + Quiet from (default off, 01:00): night lights get no automatic ON from the start time until the house wakes (max 10 h); manual control untouched. The bed pressure sensor (BedPresenceMk1, registry-identified) is exempt from the P22 4 h continuous-on exclusion during sleep and 4 h grace, with a hard 12 h cap since the last real off and a daily HIGH page if it fires. See docs/readmes/README_v5.108.62.md."
+  }
+}

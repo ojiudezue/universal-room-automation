@@ -381,6 +381,8 @@ SENSOR_FAMILY_LD24XX: str = "ld24xx"
 SENSOR_FAMILY_GENERIC_RADAR: str = "generic_radar"
 SENSOR_FAMILY_ZIGBEE_ZV: str = "zigbee_zv"
 SENSOR_FAMILY_PIR: str = "pir"
+# BED-SENSOR-P22-STILL-HOLDER-1: pressure bed sensor (holds a still person).
+SENSOR_FAMILY_BED_PRESSURE: str = "bed_pressure"
 SENSOR_FAMILY_UNKNOWN: str = "unknown"
 
 FAMILY_BY_MODEL_ID: Dict[str, str] = {
@@ -408,6 +410,12 @@ FAMILY_BY_MODEL_ID: Dict[str, str] = {
     "ZG-204ZV": SENSOR_FAMILY_ZIGBEE_ZV,
     "ZG-204Z": SENSOR_FAMILY_PIR,
     "SNZB-03P": SENSOR_FAMILY_PIR,
+    # BED-SENSOR-P22-STILL-HOLDER-1 (2026-12-19): ElevatedSensors bed
+    # pressure sensor (ESPHome). Live core.device_registry: manufacturer
+    # ElevatedSensors, model "BedPresenceMk1", model_id None (the entities
+    # resolve to that record). Keyed on the product model, never on the
+    # board string "esp32-c3-devkitm-1", which many ESPHome devices share.
+    "BedPresenceMk1": SENSOR_FAMILY_BED_PRESSURE,
 }
 
 # Families that are radars a fan can drive (C2 model-id safety net).
@@ -416,6 +424,10 @@ RADAR_SENSOR_FAMILIES: frozenset = frozenset({
     SENSOR_FAMILY_LD24XX,
     SENSOR_FAMILY_GENERIC_RADAR,
 })
+
+# BED-SENSOR-P22-STILL-HOLDER-1: bed families (still holders, P22 bed
+# exemption candidates). Not radar families (no fan / recheck effect).
+BED_SENSOR_FAMILIES: frozenset = frozenset({SENSOR_FAMILY_BED_PRESSURE})
 
 # C4 recheck-window multiplier per family (rung 1). ZK/ZX measured p90
 # clear 345 s; LD24xx NOT measured in the 7-day window — 3.0 is an
@@ -548,7 +560,35 @@ def is_still_holder(
         return cap.kind in _STILL_HOLDER_KINDS
     if cap is not None and cap.kind in _STILL_HOLDER_KINDS:
         return True
-    return family in RADAR_SENSOR_FAMILIES
+    return family in RADAR_SENSOR_FAMILIES or family in BED_SENSOR_FAMILIES
+
+
+# Registry device class a bed-family entity must carry to be bed-class (the
+# bed device also exposes a connectivity `_status` sensor and raw / either /
+# both bits; review LOW-1).
+P22_BED_DEVICE_CLASS: str = "occupancy"
+
+
+def is_p22_bed_class(
+    cap: Optional[SensorCapability], family: str,
+    device_class: Optional[str],
+) -> bool:
+    """BED-SENSOR-P22-STILL-HOLDER-1: True iff the input gets the P22 bed
+    exemption + cap (pure).
+
+    An operator override decides (``kind: bed`` only); else the registry
+    device family is a bed family AND the registry device class is
+    ``occupancy``. Never an entity-id test. Radars cannot satisfy it (their
+    kind is mmwave / their family is a radar family). ``cap`` None -> False.
+    """
+    if cap is None:
+        return False
+    if cap.source == "override":
+        return cap.kind == CAPABILITY_KIND_BED
+    return (
+        family in BED_SENSOR_FAMILIES
+        and device_class == P22_BED_DEVICE_CLASS
+    )
 
 
 def is_p22_motion_class(

@@ -53,7 +53,17 @@ Release candidate `candidate/rel-1219-morning` full-suite name-diff vs develop: 
   activity row (by design).
 - No more "Sorry, I didn't understand" replies to our own alerts.
 
-## Live validation (prospective)
+## Validated 2026-12-19 (restart 06:35:48 CST, up 06:39:19, house home_day)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Release installed | PASS | Marketplace websocket `marketplace/repository/refresh` + `marketplace/repository/install` v5.108.61 (HA MCP down); `update.universal_room_automation_update` installed v5.108.61; manifest on disk v5.108.61; config check `valid` (only the pre-existing `fan` platform warnings); PR #741 merged (76 files, +6424/-2825 incl. the develop backlog since v5.108.60) |
+| Clean boot | PASS | Loki `{job="haos",container="homeassistant"}` since 06:36:50: 0 ERROR/Traceback lines naming `universal_room_automation` (158 ERROR/Traceback lines total, all other integrations: tuya_local 78, config_entries, BLE). Shutdown-time errors at 06:36:30-36 (executor shutdown, bond session closed) dismissed |
+| Optimizer health double-unsub | PASS (boot) | 0 `Unable to remove unknown dispatcher` lines since boot; the room-reload case stays organic |
+| EVSE hold: ≤2 reserve writes per charging hour | PENDING (organic) | Needs the next overnight EV charge; check recorder `number.set_value` on the reserve entity + no `battery_write_churn` reserve_soc row. Proven in-suite (85 tests, mutations RED) |
+| NM echo guard | PENDING (organic) | Needs the next perimeter alert; check notification_inbound echo dropped by rail 1 |
+
+## Live validation (as written pre-deploy)
 
 - **EVSE:** the next overnight EV charge: ≤ 2 reserve writes per charging hour (recorder `call_service` number.set_value on
   the reserve entity), no `battery_write_churn` reserve_soc row in anomaly_log, reserve held at the hold value throughout

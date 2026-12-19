@@ -589,6 +589,37 @@ still `_p22_stuck_sensor_set` (run start + `_stuck_sensor_hours`, MED-1 boot gua
   bedroom ZVs and patio right ever hold a run ≥ 4 h, no BLE-confirmed person overlap). The per-input capability lookup
   is not cached (review A-2, deferred: a registry miss at boot returns `unknown` uncached on purpose, so a cache would
   need the same miss rule plus an options-change flush; the lookup is cheap).
+- **Bed exemption + 12 h cap (BED-SENSOR-P22-STILL-HOLDER-1, built 2026-12-19 on `fix/bed-sensor-p22-still-holder`, NOT
+  deployed; plan `docs/planning/PLANNING_bed_sensor_p22_still_holder.md`, operator "Just the bed sensor. Narrow is good.
+  Make it can't be stuck on forever though", cap "12 hours", grace "Yes").** P22 is no longer class-blind for bed-class
+  inputs only. Bed-class = `sensor_capability.is_p22_bed_class`: a `kind: bed` override decides; else registry device
+  family `bed_pressure` (`FAMILY_BY_MODEL_ID["BedPresenceMk1"]`, ElevatedSensors, model_id None) AND registry device class
+  `occupancy` (`entry.device_class or original_device_class`; keeps the device's connectivity `_status` sensor out).
+  Resolved in `coordinator._p22_bed_class` (override first, no entity-id test; a registry miss / error = unresolved =
+  not bed-class this tick, its clock kept). Rules in `_p22_stuck_sensor_set` -> `_p22_apply_bed_rule`, per bed, run start =
+  the earlier of the NEW cap clock `_p22_bed_cap_since` and the P22 run clock:
+  - **Cap clock:** set on a tick reading exactly `on`, popped ONLY by a tick reading exactly `off`; unavailable /
+    unknown / missing / restarts never reset it (`_p22_bed_cap_stamp`, called at the end of `_p22_stamp_tick`).
+    Persisted in the per-room stuck Store (`bed_cap_since`: snapshot, payload, restore).
+  - **Cap (`const.STUCK_P22_BED_MAX_HOURS` 12.0, rung 1):** start age >= 12 h, reading `on`, seen live-on since boot,
+    boot settled -> IN the P22 set in every house state, HIGH stuck-signal page `kind=p22_bed_cap` (one per (room, bed)
+    per day; anomaly row via `fire_stuck_signal`).
+  - **Window (exempt, below the cap):** house state read once through `_house_state_value()` is in
+    `CROSSING_VISION_ANCHOR_P22_HOLD_STATES` (sleep / waking / home_night), or the tick is within
+    `_stuck_sensor_hours` (4 h) of `_p22_hold_last_seen` (D2b grace: the last P22 tick that read a hold state; written only
+    on hold ticks, only in a room with a bed-class input; persisted as `hold_last_seen`, dirty gate floored to
+    `STUCK_P22_HOLD_STAMP_PERSIST_QUANTUM_S` 300 s; missing / unparsable / future = no grace). None / `unknown` is NOT a
+    hold state (trust path, fails closed; unlike the anchor's None-holds rule).
+  - **Outside the window:** IN the set iff start age >= `_stuck_sensor_hours` with the same live / boot guards, so an
+    unavailable / restart reset of the run clock cannot add another 4 h.
+  - **Kill switch:** cap <= `self._stuck_sensor_hours` (incl. 0) -> the plain P22 answer, no grace, no cap additions.
+  Every non-bed input (radars included: a still holder is not bed-class) is identical to develop. An exempt bed falls
+  through to the duty-cycle loop; Master Bedroom has no corroborator, so it is labelled at most (`dutycycle`), never
+  promoted. Display (review MED-2): `AutomationHealthSensor` state `stuck_sensor` and `stuck_sensors` /
+  `stuck_sensor_count` now read the producer's stored per-tick set `_p22_last_tick_set` (assigned at the call site)
+  instead of re-deriving from `_sensor_on_since` (the re-derivation used `>` and no boot guards); `on_since` is the
+  earlier of the run clock and the cap clock; new unrecorded attribute `p22_bed_exempt` [{entity_id, on_since}]. Tests
+  `quality/tests/test_bed_sensor_p22_still_holder.py` (each site mutation-drilled RED).
 
 ### 4.4 Duty-cycle stuck
 
@@ -646,6 +677,11 @@ exits, 84 % of short returns ≤ 81 s; replay: 2 of 36 held ≥ 30 min (both per
 tick). The K-tick re-arm (rescues 10-29 06:34) is parked (plan §7).
 
 ## 5. Sensor fleet classes (summary — canonical doc is SENSOR_FLEET_CLASSES.md)
+
+**Bed sensor family (BED-SENSOR-P22-STILL-HOLDER-1, 2026-12-19, not deployed):** the ElevatedSensors bed device
+(registry `model` `BedPresenceMk1`, model_id None; the house's only bed sensor, Master Bedroom `occupancy_sensors`)
+resolves family `bed_pressure` (`sensor_capability.BED_SENSOR_FAMILIES`), a still holder; not a radar family, so no
+fan / recheck effect. See §4.3b for its P22 exemption and cap.
 
 The three Hobeian families (`docs/architecture/SENSOR_FLEET_CLASSES.md`):
 
@@ -1163,6 +1199,11 @@ fan-susceptibility measurement running 2026-10-11 (verdict to be recorded in
 42. **"Music Following's BLE certainty gate re-reads the person's own Bermuda area / nearest-distance sensors resolved by registry"** (§1 `ura_person_location_change` row, MUSIC-FOLLOWING-TRANSFER-REPAIR-1 first build). WRONG after review A-H1 of that cycle (2026-11-14, code wins): `music_following.py` reads only the layer's public `get_person_location` / `tracked_persons`; the 8 ft distance gate was dropped by the operator the same day. Row corrected in the review C fix-up.
 
 43. **"BLE arrival trails the first home signal by 8-41 s, so a BLE listener would release locks / pre-cool faster"** (EGRESS-BLE-ARRIVAL-LATENCY-1 card framing, 2026-11-11/12). MISLEADING (2026-11-12 plan, D0 2026-11-12, written back 2026-11-16): the BLE-seen arrival already fires at t0 as `source=geofence` via `person.*`; the 8-41 s is only the redundant `source=ble` copy on the 30 s poll. Do not build a listener for speed; any future build must keep PersonCoordinator cadence unchanged (INV-ARR-2, `PLANNING_ble_seen_at_home_arrival.md`).
+
+44. **"P22 continuous-on is class-blind for room fusion"** (non-goal of `PLANNING_stuck_sensor_truth.md`:441-444; audit
+   `AUDIT_bed_sensor_long_on_drop.md`). TRUE until BED-SENSOR-P22-STILL-HOLDER-1 (2026-12-19); now FALSE for bed-class
+   inputs only (§4.3b bed exemption + 12 h cap). Still true for every other input, radars included (operator ruling:
+   bed only).
 
 ## 11. Read before you touch — agent checklist
 

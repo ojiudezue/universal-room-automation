@@ -517,6 +517,11 @@ cap-clock persistence path (snapshot, payload, restore) and the boot unavailable
 - The orphan duplicate `BedPresenceMk1` device record (`eabd3680...`) cleanup (HA-side housekeeping, not URA).
 
 ## 10. Named residuals
+- **First boot after deploy (build review B-L2, accepted).** The old Store has no `bed_cap_since`. The run start falls
+  back to the restored P22 run clock, but if the bed reads unavailable / unknown in the boot window that clock pops, so
+  the cap clock starts at the first live `on`. A bed already on at deploy can therefore get one fresh 12 h, once.
+- **Over-age restored cap clock is kept (review B-L1, not taken).** Dropping it at load would give a stuck bed a fresh
+  12 h after every restart.
 - **Bound on a stuck bed (rewritten after review HIGH-1).** A bed that reads `on` with no observed `off` is counted in
   room fusion for at most `STUCK_P22_BED_MAX_HOURS` of wall-clock time since its last observed `off`. Unavailable
   stretches, ESPHome reconnects, HA restarts, an unreadable house state and a pinned sleep state do not extend this.
