@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T00:49:25-06:00_ - _Data commit: `d45d4eadbb9e`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T00:55:44-06:00_ - _Data commit: `c503be65610e`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -835,10 +835,10 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 
 ### `BED-SENSOR-P22-STILL-HOLDER-1` - The 4-hour stuck-sensor rule drops the Master Bedroom bed sensor from occupancy while someone sleeps on it — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **in_progress**
-_created 2026-12-19 00:35 · updated 2026-12-19 01:30_
+_created 2026-12-19 00:35 · updated 2026-12-19 01:45_
 - **Origin:** 2026-12-18 - Overnight finding on STUCK-SENSOR-S3B-S1-1, then root-caused in AUDIT_bed_sensor_long_on_drop.md.
 - **Why:** P22 (_p22_stuck_sensor_set coordinator.py:2850-2875, STUCK_P22_HOURS 4.0) is class-blind. The bed (ElevatedSensors BedPresenceMk1, the only bed device) resolves to capability kind occupancy and family unknown, so is_still_holder is False...
-- **Next:** Plan (ura-planner, measure the longest real bed session first) -> 1 plan review -> build -> reviews per tier -> ship -> live check on the next night (no p22_continuous exclusion of the bed during sleep).
+- **Next:** Build (ura-builder, worktree) to the revised plan incl. D2b -> validator -> 3 framing-disjoint reviews (Tier 2-DB) -> ship -> live check next night.
 - **Refs:** docs/planning/AUDIT_bed_sensor_long_on_drop.md
 - **Forensic keys (8):**
   - `tier`: 2
@@ -848,7 +848,7 @@ _created 2026-12-19 00:35 · updated 2026-12-19 01:30_
   - `proposal`: Classify the bed by registry model (BedPresenceMk1 -> still holder / kind bed), never by name. Exempt it from P22 only while the house is in a sleep state (reuse CROSSING_VISION_ANCHOR_P22_HOLD_STATES const.py:3909 / _d2_house_state_allo...
   - `operator_2026_12_19_cap`: 12 hours
   - `operator_2026_12_19_gate_question`: So you mean it stops holding the room after 10am? Ie max 4 hours after sleep is off?
-  - `pending_2026_12_19`: Asked: adopt the operator's reading (after the house leaves sleep, the bed may hold up to 4 more hours, never past the 12 h total cap) instead of dropping at the wake transition? Recommended yes.
+  - `operator_2026_12_19_grace`: Q: Shall I go with "4 more hours after the house wakes, never more than 12 hours total"? A: Yes
 
 ### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**

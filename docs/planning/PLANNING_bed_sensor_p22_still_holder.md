@@ -350,7 +350,7 @@ of the call site is unchanged.
     00:30-04:30 and `p22_bed_exempt` stays empty. If no run passes 4 h, there is no row and `p22_bed_exempt` stays
     empty: re-check the next night (measured ≥ 4 h on 3 of 8 nights).
 
-### D2b: Post-sleep grace, max 4 h after sleep ends (PENDING OPERATOR; recommended)
+### D2b: Post-sleep grace, max 4 h after sleep ends (DECIDED by operator 2026-12-19: "Yes" to "4 more hours after the house wakes, never more than 12 hours total"; BUILD THIS)
 The operator's reading, being confirmed: "So you mean it stops holding the room after 10am? Ie max 4 hours after sleep
 is off?" Alternative if not confirmed: **drop at the transition**, i.e. D2 exactly as written above (the bed is excluded
 on the first non-sleep-family tick once its P22 run is past 4 h).
@@ -538,7 +538,7 @@ cap-clock persistence path (snapshot, payload, restore) and the boot unavailable
 
 ## 11. Open questions for the operator
 1. DECIDED 2026-12-19: cap 12 h.
-2. **PENDING OPERATOR**: the post-sleep grace (§5 D2b, recommended) or option A as written (drop at the transition). Earlier framing, kept for the record: accept option A (recommended default: sleep / waking / home_night gate; lie-ins past 06:01 drop the bed at the home_day edge, measured 0 times) over B
+2. **DECIDED 2026-12-19 (operator: "Yes")**: build D2b, the post-sleep grace (§5 D2b, recommended) or option A as written (drop at the transition). Earlier framing, kept for the record: accept option A (recommended default: sleep / waking / home_night gate; lie-ins past 06:01 drop the bed at the home_day edge, measured 0 times) over B
    (no gate; a daytime stuck bed holds the bedroom up to the cap)?
 
 ## 12. Review record
