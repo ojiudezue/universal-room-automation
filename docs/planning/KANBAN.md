@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T00:55:44-06:00_ - _Data commit: `c503be65610e`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T00:57:32-06:00_ - _Data commit: `0e6306db443f`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -13,8 +13,8 @@ _Generated: 2026-12-19T00:55:44-06:00_ - _Data commit: `c503be65610e`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 7 |
-| 🔍 Review | 5 |
+| 🔨 In progress | 6 |
+| 🔍 Review | 6 |
 | ⏸️ Waiting on operator | 45 |
 | ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 3 |
@@ -714,23 +714,10 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (7)
+## 🔨 In progress (6)
 _being built_
 
-### `NIGHT-LIGHT-QUIET-HOURS-1` - Per-room night-light quiet hours: Kitchen Hallway Garage night light must stay OFF from 01:00 until the house wakes — _#1 · WSJF 4.0 · v4 tc2 u2 /e2_
-thread: **lighting** - status: **in_progress**
-_created 2026-12-18 09:30 · updated 2026-12-19 01:30_
-- **Why:** Kitchen Hallway Garage (night_lights = light.dimmer_tapo_wifi_matter_garagekitchenhallway, sleep_protection off) turns its night light on at 15% 2000K whenever the house is in sleep (last 12-18 03:20). No native per-room time window exis...
-- **Next:** Plan (ura-planner) -> 1 plan review -> build -> 2 code reviews -> ship -> set Kitchen Hallway Garage quiet start 01:00 -> live check.
-- **Forensic keys (6):**
-  - `tier`: 2
-  - `operator_2026_12_18_ask`: The Kitchen hallway garage - can we configure the night light to not turn on from 1am to waking. ... Maybe use the AI automation or chaining if we can't do it natively? Or suggest changes to URA to do it natively
-  - `proposal`: NEW options-flow knob per room (rung 2): night_light_quiet_start (HH:MM, empty = off); quiet ends when the house leaves sleep. Inside the window URA does not turn on that room's night lights on any path (entry, sleep gate, sleep-bypass);...
-  - `adjacency`: Swept board (night light, sleep gate, room rules): ADJACENT to SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 (same sleep-gate night-light path in automation.py); NEW capability.
-  - `operator_2026_12_19_approve`: Kitchen Hallway Garage: OK to build ... Yes
-  - `operator_2026_12_19_decisions`: Manual on during quiet: 'Yes allow manual control'. Already on at 01:00: 'Leave it until room empties'.
-
-### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#2 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-07 14:10 · updated 2026-12-15 02:04_
 - **⏰ Due:** 2026-12-22 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
@@ -760,7 +747,7 @@ _created 2026-12-07 14:10 · updated 2026-12-15 02:04_
   - `INSTANCE_2026_12_12_aggregates_regex_split`: Overnight HA system log (websocket system_log/list, 02:02 CST): TemplateError 'No filter named regex_split found' at 12-11 20:17 from the energy synopsis attribute in /config/packages/ura_wall_aggregates.yaml (installed 12-08 23:55). reg...
   - `ks_gap_watch_2026_12_15`: Ran ks_release_watch.py 02:2x CST (rc 10): ks_version_seen 2026.12.6, 13 newer releases (2026.12.7-2026.12.19). Keyword matches: chart_card (12.8, 12.12, 12.13 Mini graph history up to a year, 12.14 Statistic card from long-term statisti...
 
-### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
 _created 2026-11-01 · updated 2026-11-05 02:40_
 - **Why:** Already decided in VISION_optimization_coordinator_self_fixing_house.md:157 ('Knowledge, loaded fresh every run': HA concepts; URA_ARCHITECTURE_MAP, HVAC + presence state-of-play, SENSOR_FLEET_CLASSES, DEVICE_TREE; live config snapshot; ...
@@ -770,7 +757,7 @@ _created 2026-11-01 · updated 2026-11-05 02:40_
   - `tier`: 2
   - `eval_round_2026_11_07`: Operator-funded iteration ($50 cap, spent $40.31; worktree agent-a657e58090fb1df32 commits e1b08b13 b0d29379 12ac1780; ITERATIONS_2026_11_07.md, LEDGER_2026_11_07.md, RUBRIC.md). NOT PASSING: Sonnet 5.5 3/15 runs, 0 cases by majority; he...
 
-### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#4 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#3 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **in_progress**
 _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 - **Why:** 6.0.0 consumers (arrival/departure keyed to person_id, guest gate) need to know what a known person's arrival should DO. Today nothing records which rooms belong to whom or a person's preferences, so person-keyed actions have no target.
@@ -800,7 +787,7 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -833,7 +820,7 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
   - `status_2026_12_09`: Live on HA (generator scripts/ura_v9, 64 views). Start page ura-v9/home on Master, Study A and Study B (select.*_panel_dashboard_view); Media, Kitchen, Entry and Up Hallway still on v8. 12-09 evening: lock-tile template error fixed (V9-L...
   - `d4_tripwire_test_2026_12_09`: Forced test (knob 70 -> 10, then back to 70): traces show entry_way 04:00Z, study_a 04:04Z and media_room 04:05Z stopped at the screen-on condition (screens off, correct); kitchen 04:05:14Z (screen on) ran the Pushover action to finish. ...
 
-### `BED-SENSOR-P22-STILL-HOLDER-1` - The 4-hour stuck-sensor rule drops the Master Bedroom bed sensor from occupancy while someone sleeps on it — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `BED-SENSOR-P22-STILL-HOLDER-1` - The 4-hour stuck-sensor rule drops the Master Bedroom bed sensor from occupancy while someone sleeps on it — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **in_progress**
 _created 2026-12-19 00:35 · updated 2026-12-19 01:45_
 - **Origin:** 2026-12-18 - Overnight finding on STUCK-SENSOR-S3B-S1-1, then root-caused in AUDIT_bed_sensor_long_on_drop.md.
@@ -850,7 +837,7 @@ _created 2026-12-19 00:35 · updated 2026-12-19 01:45_
   - `operator_2026_12_19_gate_question`: So you mean it stops holding the room after 10am? Ie max 4 hours after sleep is off?
   - `operator_2026_12_19_grace`: Q: Shall I go with "4 more hours after the house wakes, never more than 12 hours total"? A: Yes
 
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#6 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -900,7 +887,7 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (5)
+## 🔍 Review (6)
 _under review_
 
 ### `NM-ECHO-GUARD-SEND-RACE-1` - Our own iMessage alerts come back as 'commands' and get a 'Sorry, I didn't understand' reply, because the echo guard records the sent text only after the send returns — _#1 · WSJF 5.5 · v5 tc4 u2 /e2_
@@ -942,7 +929,21 @@ _created 2026-11-07 17:30 · updated 2026-12-18 02:10 · refined_
   - `built_2026_12_17_overnight`: Last night's builder DID commit a1a46435c on fix/overnight-1217-test-isolation (the card was never updated past 'builder running'): stub URA / domain_coordinators packages get a real __path__ in 5 files (+9 lines, test-only, no assertion...
   - `review_2026_12_18_overnight`: Tier-1 Review A: SHIP. Each of the 5 files alone 27/28/38/42/24 passed (pre-fix: ModuleNotFoundError ...database / ...fan_veto at import); the 5 together 159; the 5 + test_low_cleanup + test_ec_export_zero_fire in both orders 219. Probe:...
 
-### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#3 · WSJF 3.0 · v2 tc2 u2 /e2_
+### `NIGHT-LIGHT-QUIET-HOURS-1` - Per-room night-light quiet hours: Kitchen Hallway Garage night light must stay OFF from 01:00 until the house wakes — _#3 · WSJF 4.0 · v4 tc2 u2 /e2_
+thread: **lighting** - status: **review**
+_created 2026-12-18 09:30 · updated 2026-12-19 02:10_
+- **Why:** Kitchen Hallway Garage (night_lights = light.dimmer_tapo_wifi_matter_garagekitchenhallway, sleep_protection off) turns its night light on at 15% 2000K whenever the house is in sleep (last 12-18 03:20). No native per-room time window exis...
+- **Next:** Full-suite name-diff (serial, with the bed build), merge to develop, ship in the release after the morning one, set Kitchen Hallway Garage quiet ON + 01:00, then live check the next night.
+- **Forensic keys (7):**
+  - `tier`: 2
+  - `operator_2026_12_18_ask`: The Kitchen hallway garage - can we configure the night light to not turn on from 1am to waking. ... Maybe use the AI automation or chaining if we can't do it natively? Or suggest changes to URA to do it natively
+  - `proposal`: NEW options-flow knob per room (rung 2): night_light_quiet_start (HH:MM, empty = off); quiet ends when the house leaves sleep. Inside the window URA does not turn on that room's night lights on any path (entry, sleep gate, sleep-bypass);...
+  - `adjacency`: Swept board (night light, sleep gate, room rules): ADJACENT to SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 (same sleep-gate night-light path in automation.py); NEW capability.
+  - `operator_2026_12_19_approve`: Kitchen Hallway Garage: OK to build ... Yes
+  - `operator_2026_12_19_decisions`: Manual on during quiet: 'Yes allow manual control'. Already on at 01:00: 'Leave it until room empties'.
+  - `build_2026_12_19`: Built on feat/night-light-quiet-hours: 81f9c698e plus LOW fix-up 27bc94cfa (base 9c89f72b8). Reviews A and B both SHIP; review record docs/reviews/code-review/night_light_quiet_hours.md. 45 NLQ tests and 1020 sibling tests pass; 21 mutat...
+
+### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#4 · WSJF 3.0 · v2 tc2 u2 /e2_
 thread: **platform** - status: **review** - approval: **implied**
 _created 2026-12-15 02:03 · updated 2026-12-16 02:25 · initial_
 - **Problem / Solution:**
@@ -959,7 +960,7 @@ _created 2026-12-15 02:03 · updated 2026-12-16 02:25 · initial_
   - `built_2026_12_16_overnight`: Built on fix/overnight-1215-opt-health-unsub (911b13460, built in the 12-15 pass, review + suite completed 12-16): both sites now register the unsub only in _signal_unsubs (drained by async_will_remove_from_hass); new quality/tests/test_...
   - `validated_2026_12_18`: VALIDATED 2026-12-18 (attended): candidate/overnight-1218 f56b9c3b2 full-suite name-diff vs develop 29741d48d = 0 new failures (17 vs 19 failed; the 2 gone are EVSE b2c2 order flakes outside the delta); URA_D7_HYGIENE=1 test_d7_donor_hyg...
 
-### `D7-PERIMETER-PAIR-DRILL-STALE-1` - D7 hygiene: perimeter_alert_nm_routing pair drill stays green (anchor no longer bites), so the D7 gate is never all-pass — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `D7-PERIMETER-PAIR-DRILL-STALE-1` - D7 hygiene: perimeter_alert_nm_routing pair drill stays green (anchor no longer bites), so the D7 gate is never all-pass — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **test-infra** - status: **review**
 _created 2026-12-10 09:40 · updated 2026-12-16 02:32_
 - **Problem / Solution:**
@@ -972,7 +973,7 @@ _created 2026-12-10 09:40 · updated 2026-12-16 02:32_
   - `gate_2026_12_16`: Validity: STILL-REAL - _PAIR_DRILLS still carries the perimeter entry (test_d7_donor_hygiene.py:439) and no _DRILLS residue drill exists for this donor. Why it cannot bite: the victim test_exterior_cycle2.py clears _pa_mod._scheduled its...
   - `built_2026_12_16_overnight`: Built on fix/overnight-1216-d7-perimeter-pair (54127c5bc + ce61da1de): retired the perimeter_alert_nm_routing _PAIR_DRILLS entry with a note (victim self-clears _pa_mod._scheduled at test_exterior_cycle2.py:375). D7 pair drills + victim ...
 
-### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#5 · WSJF 0.8 · v5 tc3 u2 /e13_
+### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#6 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **review** - approval: **approved**
 _created 2026-12-18 02:06 · updated 2026-12-19 01:10 · initial_
 - **Problem / Solution:**
