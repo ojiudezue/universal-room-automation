@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T08:18:32-06:00_ - _Data commit: `ceb05c6f7107`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-19T12:38:33-06:00_ - _Data commit: `29690b7ef94e`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -1707,7 +1707,8 @@ _created 2026-10-10 16:00 · updated 2026-12-19 08:40_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** APPROVE: Stage 0 changes on Wigton (anti-interference ON x4, attach IRK trackers to persons + create Chinenye/Kelechi/Grandma Joe persons, drop 5 stray Madrone trackers from person.omonele, install layout-card + kiosk-mode, enable NM wit...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (7):**
+- **Forensic keys (8):**
+  - `operator_2026_12_19_hybrid`: 'We may do a hybrid' (re: moving every relay to off-only). Plan updated: per-room groups A auto on+off via room lights + dark-only, B off-only, C untouched; auto_switches emptied (no darkness check).
   - `plan_2026_12_19`: Audit docs/planning/AUDIT_wigton_lightup_2026_12_19.md (G2 PASS v5.108.62, G3 PASS, G4 FAIL anti-int OFF on Kelechi/Chinenye/Grandma/Living Room, G5 FAIL as written - gate mis-specified, Master Bath flapping 24.7/day since 12-13, G11 hal...
   - `operator_2026_12_19_lightup`: Wigton has irks now. So I'm preparing to light it up with Ura. Do an audit of what needs doing. Plan a urav9 style dashboard custom to that house as the new default. Look at the sensor fleet tuning needed. Refer to last tuning results we...
   - `unparked_2026_12_19`: Operator un-parked it (the 10-20 'don't start stage 1' hold is lifted by this request). Work: live audit vs runbook gates, v9 Wigton dashboard plan, fleet tuning delta, conservative config plan, home-operator questions. WIGTON-STUCK-ZX-N...
