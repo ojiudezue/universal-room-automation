@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T01:57:05-06:00_ - _Data commit: `845a9562eeb0`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T01:59:24-06:00_ - _Data commit: `7e536a7b63a8`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -2029,15 +2029,16 @@ _created 2026-12-18 09:30 · updated 2026-12-19 01:10_
 ### `V9-ROOM-FANS-AND-TILT-BLINDS-1` - v9 room page showed one fan per room and only up/down for tilt (cell) blinds — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
 _created 2026-12-19 02:35 · updated 2026-12-19 02:55_
-- **⏰ Due:** 2026-12-19 10:47
-- **Next:** Me, after 10:40 (KS quiet window): full release generate.py --save (v9 + native push to Master), together with V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1's pending push; dashboardPreview the Master Bedroom popup and confirm the cells row ren...
-- **Forensic keys (6):**
+- **⏰ Due:** 2026-12-19 06:52
+- **Next:** Me, at 06:52 once the house is awake (quiet window waived for silent pushes; no Master screen while asleep): full release generate.py --save (v9 + native push to Master), together with V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1's pending pus...
+- **Forensic keys (7):**
   - `tier`: 1
   - `operator_2026_12_19`: In the Ura v9 dashboard master bedroom room only has one fan switch. It has 2. The DREO and the bond driven fanimation fan. Also the blinds control there are up down vs the actual tilt command is open the cell blinds. It also has up down...
   - `done_2026_12_19`: d4f9f6fb2 scripts/ura_v9/rooms.py: room_page shows all configured fans (up to 2, quick buttons + rows, labels from friendly names: 'PolyFan 508S', 'Ceiling fan 2'). Tilt rooms (room cover_type tilt + OPEN_TILT|CLOSE_TILT features) get a ...
   - `residual`: Native wall-panel room popup (scripts/ura_v9/native/emit.py room_popup) already shows fans[:2] but covers are a position slider only (no tilt). Needs a KS-capability check for a tilt control and an attended native push (after the 06:55-1...
   - `operator_2026_12_19_native`: Want that done? Yes
   - `native_built_2026_12_19`: Native room popup (emit.py room_popup) gets a qa-row in tilt rooms: Open cells / Close cells / Up / Down (cover.*_tilt + open/close), same tilt rule as v9 (model.py e['tilt_blinds']). Dry-run build confirmed for Master Bedroom and Study ...
+  - `operator_2026_12_19_window`: Wall panel deploys don't need to respect quiet hours if basically silent
 
 ## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
