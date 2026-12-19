@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T00:15:52-06:00_ - _Data commit: `70845b4ad9e7`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T00:17:39-06:00_ - _Data commit: `d2a1eff89c00`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -1971,8 +1971,8 @@ _created 2026-12-16 · updated 2026-12-18 02:06_
 thread: **lighting** - status: **waiting_me**
 _created 2026-12-18 09:30 · updated 2026-12-18 09:40_
 - **⏰ Due:** 2026-12-19 09:00
-- **Next:** Daytime: run the keep-red path live (set white, off, room empty) and confirm the stored colour comes back red. Night: the first got_up shows the fan light on in red with no 'came up not red' logbook row. Then close.
-- **Forensic keys (17):**
+- **Next:** Daytime test while the bed is empty: set the fan light white, turn it off, and expect flag on, then an immediate re-save (one flash), red stored and flag off. A plain bed-empty for 5 min with the flag off gives no flash (trace: failed_co...
+- **Forensic keys (19):**
   - `tier`: 1
   - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
   - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
@@ -1990,6 +1990,8 @@ _created 2026-12-18 09:30 · updated 2026-12-18 09:40_
   - `build_2026_12_19_merge`: Merged the keep-red automation into automation.master_bedroom_night_light (id 1797261311944); 1797661000001 deleted (backup .claude/scratch/automation_fan_light_keep_red.bak-20261219.json; merged copy at .claude/scratch/automation_master...
   - `operator_2026_12_19_tighten`: Yes study the automation rules in Ha and tighten the automation code and mode to suit
   - `build_2026_12_19_tighten`: Reviewed against HA source: continue_on_error ignores only HomeAssistantError, while vol.Invalid/TemplateError/ServiceNotFound/ConditionError still stop the run (helpers/script.py:556-587); the time condition handles midnight crossing (c...
+  - `operator_2026_12_19_no_flash`: I don't like the flash is it still there and how to eliminate it?
+  - `build_2026_12_19_flag`: New helper input_boolean.master_bedroom_fan_light_needs_red (UI-created, restores across restarts). It is set when the fan light is turned off in a non-red colour (a step before choose, so it is recorded at night too) and cleared when re...
 
 ## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
