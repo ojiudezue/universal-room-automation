@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T02:34:47-06:00_ - _Data commit: `924aad2aa99f`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T02:36:10-06:00_ - _Data commit: `ef7a4baca302`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -2004,7 +2004,7 @@ thread: **lighting** - status: **waiting_me**
 _created 2026-12-18 09:30 · updated 2026-12-19 01:10_
 - **⏰ Due:** 2026-12-19 09:00
 - **Next:** Check the first nights: false lights vs real exits (traces plus pressure history), and whether the right side still needs 8 s. If the operator recalibrates the right pad, the binaries improve (URA occupancy uses _slow) and the light rule...
-- **Forensic keys (33):**
+- **Forensic keys (35):**
   - `tier`: 1
   - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
   - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
@@ -2038,6 +2038,8 @@ _created 2026-12-18 09:30 · updated 2026-12-19 01:10_
   - `change_2026_12_19_left05`: Trace 08:30: trigger -> night light on in 60 ms; the delay is the pressure descent (~2 s) + hold. Left hold 2 s -> 0.5 s (lay_down need matched): backtest 29/29 exits, 0.6 false/night, median ~2.0 s from exit start (was ~3.5). Right kept...
   - `operator_2026_12_19_durable`: I don't want another automation alert. Search the sensor entities and see if there is something else we can use that's more relative and durable
   - `change_2026_12_19_calibrated`: Searched all 36 bed-device entities. The relative signal is calibrated_{left,right}_pressure (0-100% between the pad's own unoccupied/occupied calibration points). Triggers are now calibrated left <10% for 0.5 s and right <6% for 8 s; la...
+  - `operator_2026_12_19_right3`: Now. Do 3s
+  - `change_2026_12_19_right3`: Right hold 8 s -> 3 s (lay_down need matched). Backtest: ~4.5 s median latency, ~2.9 false lights/night (was 0.6 at 8 s). Operator accepted the trade-off. Backup .claude/scratch/automation_master_bedroom_night_light.pre-right3-20261219.j...
 
 ### `V9-ROOM-FANS-AND-TILT-BLINDS-1` - v9 room page showed one fan per room and only up/down for tilt (cell) blinds — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
