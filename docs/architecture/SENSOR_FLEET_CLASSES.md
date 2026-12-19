@@ -42,6 +42,18 @@ Three MS600 mmWave presence radars (Guest Bedroom 1, Guest Bedroom 2, Media) are
 - Native `…_presence_distance` exists → candidate for the deferred fan-distance-band option.
 - Do NOT "move the MS600s to presence" (retracted 2026-10-11 — the Matter half already is). No more MS600 purchases planned (native protocol's non-binary interface).
 
+## Bed sensors (BED-SENSOR-P22-STILL-HOLDER-1, 2026-12-19)
+- One in the house: ElevatedSensors "Bed Presence 2bd7b4" (ESPHome). Registry `model` = `BedPresenceMk1`, `model_id`
+  None; its entities (left / right x fast / normal / slow / raw, either / both, a connectivity `_status`) resolve to that
+  record. The board string `esp32-c3-devkitm-1` belongs to a separate BLE-proxy record and to many other ESPHome devices,
+  so it is never a key.
+- Family `bed_pressure` by registry `model` (`sensor_capability.FAMILY_BY_MODEL_ID`); a still holder (holds a still
+  person); not a radar family. URA role: Master Bedroom `occupancy_sensors` (the two `_slow` entities).
+- Bed-class for P22 = family `bed_pressure` AND registry device class `occupancy` (or a `kind: bed` override). It is not
+  P22-excluded while the house is in sleep / waking / home_night or within 4 h after, up to a 12 h cap measured from its
+  last observed `off` (PRESENCE_ARCHITECTURE_STATE_OF_PLAY §4.3b). Measured: longest real run 8.08 h; total bed-on time
+  9.5-11.8 h a night, fragmented (`AUDIT_bed_sensor_long_on_drop.md`).
+
 ## ESPHome ESP32 radars = HLK-LD2410 (operator 2026-10-11)
 Jaya (`jaya_3`), Ziri (`ziri_3`), Kitchen, Study B. ESPHome reports the ESP32 board as the device model, so v5.103.51's `FAMILY_BY_MODEL_ID` resolves them `unknown` → witness role excluded via the name fallback (correct — radar) **only when the entity name carries a radar word**. **Correction 2026-12-10 (ZIRI-LD2410-MOVING-TARGET-AS-PIR-1):** `binary_sensor.ziri_3_moving_target` (filed in Ziri Bedroom `motion_sensors`) has no word from `fan_veto.MMWAVE_NAME_PATTERN` (`mmwave|radar|presence|ld2410|ld2412`), so it passes `is_fan_immune_motion_witness` as a PIR; the room then counts as having PIR and the P24 4 h failsafe force-vacated a sleeping Ziri on 12-10 01:59. Config fix pending: `sensor_capabilities` override `kind: mmwave` for that entity. It is the only LD2410 bit in any room's `motion_sensors` (survey 12-10), recheck window factor 1.0 unless the room has a recognised slower family (Jaya/Ziri/Kitchen also carry ZK/ZX → ×2). Measured LD2410 clear-after-fan-off 28/132 s (p50/p90, Jaya) — faster than Zigbee, so 1.0 is adequate; the plan's LD24xx ×3 was unsupported. **No code needed.** Revisit only if the 2026-10-18 re-measure shows Study B's recheck false-negatives. They expose moving/still distance + energy (ESPHome) — the best candidates for the deferred fan-distance-band option.
 

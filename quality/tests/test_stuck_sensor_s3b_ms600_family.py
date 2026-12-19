@@ -59,19 +59,20 @@ def test_family_split_does_not_capture_other_hyphen_models():
 
 def test_family_golden_live_models():
     """Every live (model_id, model) pair: same family as develop, except the
-    ms600-un records, which become generic_radar."""
+    ms600-un records, which become generic_radar, and (BED-SENSOR-P22-
+    STILL-HOLDER-1) the ElevatedSensors BedPresenceMk1 record, which becomes
+    bed_pressure."""
     data = json.loads(FIXTURE.read_text())
     changed = []
+    intended = {"ms600-un": "generic_radar", "BedPresenceMk1": "bed_pressure"}
     for row in data["pairs"]:
         mid, mod, before = row["model_id"], row["model"], row["family_develop"]
-        expected = (
-            SC.SENSOR_FAMILY_GENERIC_RADAR if mod == "ms600-un" else before
-        )
+        expected = intended.get(mod, before)
         got = SC.family_for_model(mid, mod)
         assert got == expected, (mid, mod, before, got)
         if got != before:
             changed.append(mod)
-    assert changed == ["ms600-un"], changed
+    assert sorted(set(changed)) == ["BedPresenceMk1", "ms600-un"], changed
     # Each MS600 motion bit is owned by an ms600-un record (three rooms).
     owners = data["ms600_entity_owner"]
     assert len(owners) == 3

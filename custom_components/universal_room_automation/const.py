@@ -3929,6 +3929,12 @@ CROSSING_VISION_ANCHOR_STUCK_CLIENTS: Final = frozenset(
 # override): in these house states a `p22_continuous` exclusion does NOT
 # release the anchor (P22 has no house-state gate; a still sleeper on a
 # radar reaches it at 4 h). Empty = P22 releases in every state.
+# BED-SENSOR-P22-STILL-HOLDER-1 (2026-12-19): also read by the room-fusion
+# bed exemption (`coordinator._p22_stuck_sensor_set`): a bed-class input is
+# not P22-excluded while the house is in one of these states (or within
+# `_stuck_sensor_hours` of the last tick that saw one), up to
+# STUCK_P22_BED_MAX_HOURS. An unreadable house state is NOT a hold state
+# there (trust path), unlike the anchor above. Editing this set moves both.
 CROSSING_VISION_ANCHOR_P22_HOLD_STATES: Final = frozenset(
     {"sleep", "waking", "home_night"}
 )
@@ -6653,6 +6659,23 @@ STUCK_P22_HOURS: Final = 4.0
 # larger value would let a real seated person's drop-and-retrigger be ignored
 # (review B-3). Off / unavailable / unknown in any mix count as ONE stretch.
 STUCK_P22_OFF_GAP_TOLERANCE_S: Final = 10.0
+# BED-SENSOR-P22-STILL-HOLDER-1 (operator 2026-12-19, "12 hours", rung 1):
+# hard cap on how long a bed-class input (sensor_capability.is_p22_bed_class:
+# registry family `bed_pressure` + device class occupancy, or a `kind: bed`
+# override) may hold its room past the P22 rule. Measured on the bed's cap
+# clock (wall-clock since its last OBSERVED `off`; unavailable / unknown /
+# missing / restarts never reset it), so a stuck bed is excluded in every
+# house state once it is reached (HIGH page `p22_bed_cap`). 1.5x the longest
+# measured real run (8.08 h). Kill switch: any value <= the room's
+# `_stuck_sensor_hours` (incl. 0) = no bed exemption, no grace, no cap
+# additions (exact pre-change behaviour).
+STUCK_P22_BED_MAX_HOURS: Final = 12.0
+# Persist quantum (rung 1) for the bed exemption's last-hold-tick stamp: the
+# stuck Store's dirty gate sees the stamp floored to this many seconds, so a
+# room with a bed schedules at most one Store write per quantum during sleep
+# (the stamp moves every tick). After a restart the restored stamp is at most
+# one quantum + the save delay old: the grace ends earlier, never later.
+STUCK_P22_HOLD_STAMP_PERSIST_QUANTUM_S: Final = 300
 
 # D2 — Fix #9 duty-cycle variant. On-ratio over a rolling window catches
 # flapping stuck sensors that Fix #9's continuous-on check evades.
