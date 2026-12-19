@@ -80,6 +80,16 @@ def control(eid, name, cols=6, kind="switch", icon=None, ver=None):
     return tile(eid, name, cols, 1, {"action": "toggle"} if kind == "switch" else None, icon)
 
 
+def light_control(eid, name, kind, ver):
+    """A light by capability: dimmable/colour = brightness slider Pill (colour: hold = more-info picker); on/off = switch."""
+    if kind == "onoff" or not has("pill", ver):
+        return control(eid, name, ver=ver)
+    c = control(eid, name, kind="slider", ver=ver)
+    if kind == "colour":
+        c["hold_action"] = more(eid)
+    return c
+
+
 def door_control(eid, name, cols=6, ver=None):
     """A cover that is a way into the house: shows its state, a tap opens more-info (the dialog is the control)."""
     c = control(eid, name, cols, kind="state", icon="mdi:garage", ver=ver) if has("pill", ver) else tile(eid, name, cols, 1, more(eid), "mdi:garage")
@@ -101,16 +111,32 @@ def popup(name, link, entity, icon, cards):
 def room_popup(e, ver):
     """The room detail: expanded room card + the room's controls (built-ins). T5: hold the card for the v9 page."""
     cards = [room_card(e, detail=True, ver=ver)]
-    ctl = [control(l, n, ver=ver) for l, n in zip(e["lights"][:8], e["light_names"])]
+    kinds = e.get("light_kinds") or ["onoff"] * len(e["lights"])
+    ctl = [light_control(l, n, k, ver) for l, n, k in zip(e["lights"][:8], e["light_names"], kinds)]
+    ctl += [light_control(x["entity"], x["label"], x.get("kind", "onoff"), ver) for x in e.get("extras") or []]
     ctl += [control(f, n, ver=ver) for f, n in zip(e["fans"][:2], e["fan_names"])]
     # A1: a garage door, door or gate (registry/state device_class, never the id) is a state Pill that opens its dialog:
     # never a slider and never one tap. Blinds and shades keep the slider.
     for cv, n, door in list(zip(e["covers"], e["cover_names"], e["cover_is_door"]))[:4]:
         ctl.append(door_control(cv, n, ver=ver) if door else control(cv, n, kind="slider", ver=ver))
+    tilt = e.get("tilt_blinds") or []
+    if tilt and has("plugin_cards", ver):
+        # Tilt blinds (PowerView cells): cells are URA's own command in a tilt room; up/down alongside (operator 12-19)
+        T_ = {"entity_id": tilt}
+        cells_row = {"type": P + "qa-row", "tap_action": {"action": "none"}, "hold_action": {"action": "none"}, **g(12, 1), "actions": [
+            {"icon": "mdi:blinds-open", "label": "Open cells", "tap": {"action": "perform-action", "perform_action": "cover.open_cover_tilt", "target": T_}, "hold": {"action": "none"}},
+            {"icon": "mdi:blinds", "label": "Close cells", "tap": {"action": "perform-action", "perform_action": "cover.close_cover_tilt", "target": T_}, "hold": {"action": "none"}},
+            {"icon": "mdi:arrow-up", "label": "Up", "tap": {"action": "perform-action", "perform_action": "cover.open_cover", "target": T_}, "hold": {"action": "none"}},
+            {"icon": "mdi:arrow-down", "label": "Down", "tap": {"action": "perform-action", "perform_action": "cover.close_cover", "target": T_}, "hold": {"action": "none"}},
+        ]}
+    else:
+        cells_row = None
     if ctl:
         if len(ctl) % 2:
             ctl[-1]["grid_options"]["columns"] = 12
         cards += [separator("In this room", ver)] + ctl
+        if cells_row:
+            cards.append(cells_row)
     holds = [(e["auto"], "URA", "mdi:robot"), (e["hold_occ"], "Hold in use", "mdi:account-lock"), (e["hold_vac"], "Hold empty", "mdi:account-off"),
              (e["manual"], "Manual", "mdi:hand-back-right")]
     holds = [h for h in holds if h[0]]

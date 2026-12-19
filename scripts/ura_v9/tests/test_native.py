@@ -227,3 +227,18 @@ def test_release_matrix_complete():
             assert k in carried, f"{k} is {_status(row['native'])} on native but no native view carries it"
     non_full = [k for k, r in feats.items() if _status(r["native"]) != "full"]
     print(f"\nrelease matrix: {len(non_full)} of {len(feats)} native rows not full: " + ", ".join(non_full))
+
+
+def test_tilt_room_popup_has_cells_and_up_down():
+    """Tilt rooms (e['tilt_blinds']): the room popup carries Open/Close cells (tilt) and Up/Down for those blinds (operator 12-19)."""
+    from native import emit
+    e = dict(name="M", popup="#room-m", occ="binary_sensor.m", lights=[], light_names=[], fans=[], fan_names=[],
+             covers=["cover.mb"], cover_names=["Blind"], cover_is_door=[False], tilt_blinds=["cover.mb"],
+             auto=None, hold_occ=None, hold_vac=None, manual=None, t=None, h=None, v9_path="/ura-v9/room-m",
+             tov=None, tmo=None, cam=None, egress=None, motion=None, presence=None, nxt=None, off=None, timeout=300, tmin=None, tmax=None,
+             who=None, tsm=None, hocc=None, hmax=None, media=None, slug="m", type="bedroom", zone="", primary=True)
+    s = json.dumps(emit.room_popup(e, "2026.12.5"))
+    for svc in ("cover.open_cover_tilt", "cover.close_cover_tilt", "cover.open_cover", "cover.close_cover"):
+        assert svc in s, svc
+    e2 = dict(e, tilt_blinds=[])
+    assert "cover.open_cover_tilt" not in json.dumps(emit.room_popup(e2, "2026.12.5"))

@@ -59,7 +59,19 @@ behaviour (old behaviour pinned by the kill-switch test); `test_paused_room_gate
 name-diff vs 740390172: 0 regressions (1 new name, `test_chatter_wire_in::test_drill_10_camera_family_guard_wire`,
 passes in isolation, file untouched: order-dependent flake).
 
-## Live validation (prospective)
+## Validated 2026-12-17 (restart 13:21:58, up 13:24:21 CST, house home_day)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Release installed | PASS | Marketplace `marketplace/repository/install` v5.108.60 (HA MCP was down; websocket direct); manifest on disk v5.108.60; `update.universal_room_automation_update` installed v5.108.60; config check `valid` |
+| Clean boot | PASS | Loki URA ERROR/Traceback since 13:22: 1 line, shutdown-time (`Error logging energy snapshot: DB write failed: shutdown timeout` at 13:22:05); none after start |
+| New counters present | PASS | `sensor.master_bathroom_automation_health` attrs `sleep_gate_main_off_today=0`, `sleep_gate_restores_today=0`, `exit_still_on_after_retry_today=0` |
+| D3 device-area counts | PASS | 25 room `_lights_on` / `_switches_on` sensors non-zero after restart (e.g. `sensor.study_a_lights_on=7`, `sensor.living_room_lights_on=3`); before the fix they read 0 for device-area lights |
+| D3 no spurious retries | PASS | ~10 daytime exits 13:23-13:24 (Living Room, Upstairs Hallway, Ziri Bathroom, Kitchen Pantry, Kitchen...) each logged `light_turn_off`; Loki has 0 `Exit automation may have failed` / `still on after retry` lines |
+| D1 sleep-window vacancy turns mains off | PASS (12-18) | Night 12-17 22:00 -> 12-18 07:00 CST, `ura_activity_log`: 70 `occupancy_exit`; all 37 in `turn_off` rooms have a `light_turn_off` in the same second (e.g. Master Bathroom 01:33:16 "0 light(s) and 3 switch(es)", again 04:12, 05:57, 06:38; Master Closet 05:12; Oji Vanity 06:18). The 33 without one are all `exit_light_action: leave_on` rooms (Garage A 18, Ziri Bedroom 7, Master Hallway 4, Jaya Bathroom 3, Foyer 1), unchanged by design. 0 `exit_lights_still_on` signals |
+| D2 quick-return restore | Not exercised live (12-18) | No re-entry within 10 min of a gated vacancy with mains on last night (0 restore rows; the 9 `light_turn_on` rows are night lights or normal entries). Proven in-suite (34 tests, drills); `sleep_gate_restores_today` on Automation Health counts it when it happens |
+
+## Live validation (as written pre-deploy)
 
 - **D1:** the next sleep-window vacancy of a `turn_off` room with a main light on logs `light_turn_off` in
   `ura_activity_log` at the `occupancy_exit` timestamp, and the light reads off (recorder).

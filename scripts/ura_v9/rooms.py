@@ -13,6 +13,26 @@ PRIMARY_TYPES = {"bedroom", "common_area", "generic", "media_room", "utility"}
 ZONE_ORDER = ["Back Hallway", "Master Suite", "Entertainment", "Upstairs", "Outside", None, ""]
 
 
+# Dashboard-only extra controls per room (operator 2026-12-19), NOT URA room config: room name -> [(entity_id, label)].
+# They show as light controls on the v9 room page and in the native room popup, never in the room's `lights`.
+ROOM_EXTRAS = {
+    "Master Bedroom": [("light.polyfan_508s_rgb_light", "LEDs")],
+}
+ROOM_ROWS_MAX = 7   # "In this room" row cap on the v9 room page (Master Bedroom: 2 lights + Fan LEDs + 2 fans + blinds + URA)
+COLOUR_MODES = {"hs", "xy", "rgb", "rgbw", "rgbww"}
+DIM_MODES = {"brightness", "color_temp", "white"} | COLOUR_MODES
+
+
+def light_kind(R, eid):
+    """'colour' | 'dim' | 'onoff' from the light's own supported_color_modes (state attributes, never the id)."""
+    if not eid or not eid.startswith("light."):
+        return "onoff"
+    modes = set(((R.state(eid) or {}).get("attributes", {}) or {}).get("supported_color_modes") or [])
+    if modes & COLOUR_MODES:
+        return "colour"
+    return "dim" if modes & DIM_MODES else "onoff"
+
+
 def slug(title):
     return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
 
@@ -43,7 +63,10 @@ def room_ents(R, r):
         sleep=[cfg.get("sleep_start_hour"), cfg.get("sleep_end_hour")], timeout=cfg.get("occupancy_timeout"),
         heat=cfg.get("target_temp_heat"), cool=cfg.get("target_temp_cool"), hfan=cfg.get("humidity_fan_threshold"),
         fan_t=cfg.get("fan_temp_threshold"), adj=cfg.get("adjacent_rooms") or [], egress_cfg=bool(cfg.get("is_egress_window")),
+        cover_type=cfg.get("cover_type") or "shade",
         slug=slug(short(r["title"])),
+        # dashboard-only extra controls (ROOM_EXTRAS): kept OUT of `lights`, which feeds the room/zone light counts
+        extras=[dict(entity=R.ext(x, required=False), label=lab) for x, lab in ROOM_EXTRAS.get(short(r["title"]), []) if R.ext(x, required=False)],
     )
 
 
@@ -277,8 +300,9 @@ ${vol!=null?`<div class="row" style="margin-top:6px"><span class="sm dim">Volume
 
 
 def ctl_row(entity, label, kind):
-    """A full-width row button: label + state, tap = toggle, hold = more-info."""
-    state_js = {"light": "s==='on'?'on':'off'", "fan": "s==='on'?'on':'off'", "cover": "s", "switch": "s==='on'?'on':'off'"}[kind]
+    """A full-width row button: label + state, tap = toggle, hold = more-info. kind 'dim' shows 'on · 40%' while on."""
+    dim_js = ("s==='on'?('on · '+Math.round(Number(((states['%s']||{}).attributes||{}).brightness||0)/2.55)+'%%'):'off'") % entity
+    state_js = {"light": "s==='on'?'on':'off'", "dim": dim_js, "fan": "s==='on'?'on':'off'", "cover": "s", "switch": "s==='on'?'on':'off'"}[kind]
     body = ("[[[ const s=states['%s']?states['%s'].state:'unavailable';const on=['on','open','opening','playing'].includes(s);"
             "return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%%\"><span style=\"font-weight:600;white-space:normal;text-align:left;line-height:1.25;min-width:0\">%s <span style=\"color:#8a9299;font-weight:400\">${%s}</span></span>"
             "<span style=\"flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative\"><span style=\"position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%%;background:${on?'#5fc4cf':'#8a9299'}\"></span></span></div>` ]]]"
@@ -289,6 +313,57 @@ def ctl_row(entity, label, kind):
                                 {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
                        "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}]}},
             "custom_fields": {"b": body}}
+
+
+def light_row(entity, label, kind):
+    """A light row by capability. onoff = the plain row. dim/colour = one compact core HA tile: tap toggles, hold opens
+    more-info (HA's colour picker for colour lights), brightness slider inline beside the name; the tile icon takes the
+    light's colour, so colour lights need no separate swatch (12-19 visual review: a stacked slider tile was ~100px/light)."""
+    if kind == "onoff":
+        return ctl_row(entity, label, "light")
+    return {"type": "tile", "entity": entity, "name": label, "vertical": False, "features_position": "inline",
+            "features": [{"type": "light-brightness"}],
+            "tap_action": {"action": "toggle"}, "icon_tap_action": {"action": "toggle"}, "hold_action": {"action": "more-info"},
+            "card_mod": {"style": "ha-card { background:#16181a; border:none; box-shadow:none; border-radius:12px; }"}}
+
+
+COVER_OPEN_TILT, COVER_CLOSE_TILT = 16, 32   # CoverEntityFeature bits (HA cover/const.py)
+TILT_CLOSED_MAX = 5   # matches URA's _cover_at_target: tilt <= 5 reads as closed (automation.py)
+
+
+def tilt_blinds(R, e, blinds):
+    """URA drives this room's blinds by tilt (room cover_type 'tilt', automation.py) and every blind supports tilt."""
+    if (e.get("cover_type") or "shade") != "tilt" or not blinds:
+        return False
+    for c in blinds:
+        f = ((R.state(c) or {}).get("attributes", {}) or {}).get("supported_features") or 0
+        if not (int(f) & COVER_OPEN_TILT and int(f) & COVER_CLOSE_TILT):
+            return False
+    return True
+
+
+def tilt_blinds_row(covers):
+    """Tilt blinds (e.g. PowerView cells): label + 'Open/Close cells' (tilt, URA's own command) + 'Up/Down' (raise/lower)."""
+    ids = json.dumps(covers)
+    cells_open = "%s.some(c=>states[c]&&Number((states[c].attributes||{}).current_tilt_position||0)>%d)" % (ids, TILT_CLOSED_MAX)
+    raised = "%s.some(c=>states[c]&&['open','opening'].includes(states[c].state))" % ids
+    label = {"type": "custom:button-card", "show_name": False, "show_icon": False, "show_state": False,
+             "tap_action": {"action": "more-info", "entity": covers[0]}, "hold_action": {"action": "more-info", "entity": covers[0]},
+             "styles": {"card": [{"background": "none"}, {"box-shadow": "none"}, {"border": "none"}, {"padding": "0"},
+                                 {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
+                        "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}, {"text-align": "left"}]}},
+             "custom_fields": {"b": "<span style=\"font-weight:600\">Blinds</span>"}}
+    cells = small_btn("Cells",
+                      {"action": "perform-action", "perform_action": "[[[ return (%s) ? 'cover.close_cover_tilt' : 'cover.open_cover_tilt' ]]]" % cells_open,
+                       "target": {"entity_id": covers}}, pressed_js=cells_open, h="34px", radius="10px", pad="0 9px")
+    updown = small_btn("Up/Down",
+                       {"action": "perform-action", "perform_action": "[[[ return (%s) ? 'cover.close_cover' : 'cover.open_cover' ]]]" % raised,
+                        "target": {"entity_id": covers}}, pressed_js=raised, h="34px", radius="10px", pad="0 9px")
+    cells["custom_fields"] = {"b": "[[[ " + js.ICONS + " return `<span style=\"display:flex;align-items:center;gap:5px\">${ic('blinds',15)}${(%s) ? 'Close' : 'Open'}</span>` ]]]" % cells_open}
+    updown["custom_fields"] = {"b": "[[[ return (%s) ? 'Down' : 'Up' ]]]" % raised}
+    return {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True, "cards": [label, cells, updown],
+            "layout": {"grid-template-columns": "minmax(48px, 1fr) auto auto", "grid-gap": "6px", "align-items": "center", "margin": "0"},
+            "card_mod": {"style": "#root { background:#16181a; border-radius:12px; padding:6px 8px 6px 12px; }"}}
 
 
 def blinds_row(covers):
@@ -308,11 +383,18 @@ def blinds_row(covers):
 
 
 
-def nice(R, eid, fallback):
+def nice(R, eid, fallback, room=""):
+    """A short display label from the entity's friendly name (display only, never used to classify)."""
     s = R.state(eid)
     n = (s or {}).get("attributes", {}).get("friendly_name") or fallback
     n = re.sub(r"(?i)^(switch|dimmer|light|fan|cover)_[a-z0-9]+_(wifi|zigbee|zwave|matter|thread)_", "", n)
-    return n.replace("_", " ")[:24]
+    n = re.sub(r"(?i)_(wifi|zigbee|zwave|matter|thread)_[A-Za-z0-9]+$", "", n)   # PolyFan_508S_Wifi_MasterBedroom -> PolyFan_508S
+    n = n.replace("_", " ").strip()
+    first = (room or "").split(" ")[0]
+    if first and n.lower().startswith(first.lower() + " ") and len(n) > len(first) + 1:
+        n = n[len(first) + 1:]                                  # Master Ceiling fan 2 -> Ceiling fan 2
+        n = n[0].upper() + n[1:]
+    return (n or fallback)[:24]
 
 
 def room_page(R, e, owner):
@@ -324,10 +406,11 @@ def room_page(R, e, owner):
     scenes = {"type": "horizontal-stack", "cards": [], "card_mod": {"style": "#root { gap: 10px; width: fit-content; }"}}
     for i, l in enumerate(e["lights"][:1]):
         scenes["cards"].append(small_btn("", {"action": "toggle", "entity": l}, icon="bulb", w="52px", h="52px", radius="15px"))
-    for f in e["fans"][:1]:
+    tilt = tilt_blinds(R, e, blinds)
+    for f in e["fans"][:2]:
         scenes["cards"].append(small_btn("", {"action": "toggle", "entity": f}, icon="fan", w="52px", h="52px", radius="15px"))
     for c in blinds[:1]:
-        scenes["cards"].append(small_btn("", {"action": "perform-action", "perform_action": "cover.close_cover", "target": {"entity_id": blinds}}, icon="blinds", w="52px", h="52px", radius="15px"))
+        scenes["cards"].append(small_btn("", {"action": "perform-action", "perform_action": "cover.close_cover_tilt" if tilt else "cover.close_cover", "target": {"entity_id": blinds}}, icon="blinds", w="52px", h="52px", radius="15px"))
     hx = {"bk": (back_btn("Rooms", "/ura-v9/rooms"), [{"position": "absolute"}, {"left": "18px"}, {"top": "18px"}, {"z-index": "3"}])}
     if scenes["cards"]:
         hx["sc"] = (scenes, [{"position": "absolute"}, {"left": "24px"}, {"bottom": "24px"}, {"z-index": "2"}])
@@ -341,19 +424,22 @@ def room_page(R, e, owner):
     memory = tile("memory", ROOM_MEMORY, E=e)
     rows = []
     for i, l in enumerate(e["lights"][:3]):
-        rows.append(ctl_row(l, "Light" if len(e["lights"]) == 1 else f"Light {i + 1}", "light"))
-    for f in e["fans"][:1]:
-        rows.append(ctl_row(f, "Fan", "fan"))
+        rows.append(light_row(l, "Light" if len(e["lights"]) == 1 else f"Light {i + 1}", light_kind(R, l)))
+    for x in e.get("extras") or []:
+        rows.append(light_row(x["entity"], x["label"], light_kind(R, x["entity"])))
+    fans = e["fans"][:2]
+    for i, f in enumerate(fans):
+        rows.append(ctl_row(f, "Fan" if len(fans) == 1 else nice(R, f, f"Fan {i + 1}", e.get("name", "")), "fan"))
     if blinds:
-        rows.append(blinds_row(blinds))
+        rows.append(tilt_blinds_row(blinds) if tilt else blinds_row(blinds))
     for d in doors[:2]:
         r_ = ctl_row(d, "Garage door" if R.device_class(d) == "garage" else "Door", "cover")
         r_["tap_action"] = r_["hold_action"] = {"action": "more-info", "entity": d}
         rows.append(r_)
     if e["auto"]:
         rows.append(ctl_row(e["auto"], "URA automation", "switch"))
-    here = tile("here", ROOM_HERE, E=e, extra={"rows": ({"type": "vertical-stack", "cards": rows[:5], "card_mod": {"style": "#root { gap: 6px; }"}},
-                                                    [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"top": "74px"}, {"z-index": "2"}])} if rows else None)
+    here = tile("here", ROOM_HERE, E=e, extra={"rows": ({"type": "vertical-stack", "cards": rows[:ROOM_ROWS_MAX], "card_mod": {"style": "#root { gap: 6px; }"}},
+                                                    [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"top": "74px"}, {"bottom": "14px"}, {"overflow-y": "auto"}, {"z-index": "2"}])} if rows else None)
     music = tile("music", ROOM_MUSIC, E=e, tap={"action": "more-info", "entity": e["media"]}) if e["media"] else tile("music", "return CSS+`" + "${hd('music','Music','No speaker in this room')}`;")
     # Plan default P1 (URA-V9-DASHBOARD-1, HVAC-ZONE-PRESET-CONTROL-1 parked): no direct mode/preset writes from v9;
     # a raw thermostat write is reclaimed by S1 or booked by the arrester. The thermostat's own dialog is the control.

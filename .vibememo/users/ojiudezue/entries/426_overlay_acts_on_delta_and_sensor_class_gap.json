@@ -1,0 +1,35 @@
+{
+  "format_version": "2.1",
+  "entry_id": "426",
+  "author": "ojiudezue",
+  "session_id": "claude_20261218_attended",
+  "timestamp": "2026-12-18T17:40:00Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "An overlay acts only on the delta it adds; the EVSE-hold re-send was an accident, and the bed sensor drop is a class gap",
+  "summary": "Operator asked 'find out why first' on the 5-minute EVSE-hold reserve re-send and 'why, class of sensor?' on the bed sensor's 4 h drop. Both prior-art reads changed the fix: the re-send was never a deliberate heartbeat (the v3.11.0 overlay append was never routed through the strategy's reference gate), and the bed drop is the class-blind P22 continuous-on rule, with 'no harm' due only to the other bed side.",
+  "why": "Prior art showed 113/166 reserve writes in 8 days were same-value repeats with zero corrective effect and Enphase drops same-value writes anyway, so routing the overlay through _reserve_reference_decision costs nothing measured. Four code reviews then converged on one lesson: when the overlay re-decided the strategy's untouched action it substituted its own rule (T/L/G) for the owner's (blind release, nudge), suppressing legitimate sends. The fix gates only when the overlay raised the value. Bed sensor: P22 (v3.6.14) predates sensor classes; S1 made only the off-gap class-aware and listed class-aware P22 as a non-goal, so every still holder (bed, radar) is dropped after 4 h.",
+  "alternatives_considered": [
+    "Exclude same-value re-sends from the churn alarm only (cheap, leaves ~11 pointless calls/h)",
+    "Periodic 30-60 min heartbeat (both plan reviewers: heals nothing because same-value writes are dropped)",
+    "Bed sensor: declare kind bed only (does nothing for P22 today)"
+  ],
+  "implications": "Any future composer on top of another coordinator's decision must act only on what it adds; this is a QUALITY_CONTEXT candidate. The stale-cloud nights still re-send every tick (accepted, separate card) and the overlay-nudge hole is parked with a revival trigger. P22 needs capability classes; radars are an operator call.",
+  "confidence": "high",
+  "revisit_trigger": "A divergence/write_reverted row during an EVSE hold where the overlay skipped; any Master Bedroom vacancy while a bed side reads occupied.",
+  "refs": {
+    "files": [
+      "docs/planning/AUDIT_evse_hold_reserve_resend_prior_art.md",
+      "docs/planning/PLANNING_evse_hold_reserve_append_dedupe.md",
+      "docs/reviews/code-review/evse_hold_reserve_append_dedupe.md",
+      "docs/planning/AUDIT_bed_sensor_long_on_drop.md"
+    ],
+    "entries": [
+      "425"
+    ],
+    "commits": [
+      "931dffda7",
+      "6caeed251"
+    ]
+  }
+}

@@ -748,7 +748,7 @@
          "type": "pill",
          "entity": "light.switch_mmwave_inovelli",
          "name": "Light 1",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -763,7 +763,7 @@
          "type": "pill",
          "entity": "light.shellydimmer2_24d7ebe93470",
          "name": "Light 2",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -772,6 +772,25 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         }
+        },
+        {
+         "type": "pill",
+         "entity": "light.polyfan_508s_rgb_light",
+         "name": "LEDs",
+         "button_type": "slider",
+         "pill_show": [
+          "name",
+          "icon",
+          "state"
+         ],
+         "grid_options": {
+          "columns": 6,
+          "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.polyfan_508s_rgb_light"
          }
         },
         {
@@ -815,9 +834,88 @@
           "state"
          ],
          "grid_options": {
-          "columns": 12,
+          "columns": 6,
           "rows": 1
          }
+        },
+        {
+         "type": "plugin:ura-cards/qa-row",
+         "tap_action": {
+          "action": "none"
+         },
+         "hold_action": {
+          "action": "none"
+         },
+         "grid_options": {
+          "columns": 12,
+          "rows": 1
+         },
+         "actions": [
+          {
+           "icon": "mdi:blinds-open",
+           "label": "Open cells",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.open_cover_tilt",
+            "target": {
+             "entity_id": [
+              "cover.mb_shade"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:blinds",
+           "label": "Close cells",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.close_cover_tilt",
+            "target": {
+             "entity_id": [
+              "cover.mb_shade"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:arrow-up",
+           "label": "Up",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.open_cover",
+            "target": {
+             "entity_id": [
+              "cover.mb_shade"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:arrow-down",
+           "label": "Down",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.close_cover",
+            "target": {
+             "entity_id": [
+              "cover.mb_shade"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          }
+         ]
         },
         {
          "type": "separator",
@@ -964,7 +1062,7 @@
          "type": "pill",
          "entity": "light.smart_light_23031714641167590a0248e1e9c00955",
          "name": "Light 1",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -973,13 +1071,17 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.smart_light_23031714641167590a0248e1e9c00955"
          }
         },
         {
          "type": "pill",
          "entity": "light.switch_leviton_thread_studya_pucks",
          "name": "Light 2",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -994,7 +1096,7 @@
          "type": "pill",
          "entity": "light.switch_leviton_thread_studya_fancyoverhead",
          "name": "Light 3",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -1009,7 +1111,7 @@
          "type": "pill",
          "entity": "light.elgato_bw08k1a03085",
          "name": "Light 4",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -1024,7 +1126,7 @@
          "type": "pill",
          "entity": "light.elgato_cw39j1a00672",
          "name": "Light 5",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -1064,6 +1166,85 @@
           "columns": 12,
           "rows": 1
          }
+        },
+        {
+         "type": "plugin:ura-cards/qa-row",
+         "tap_action": {
+          "action": "none"
+         },
+         "hold_action": {
+          "action": "none"
+         },
+         "grid_options": {
+          "columns": 12,
+          "rows": 1
+         },
+         "actions": [
+          {
+           "icon": "mdi:blinds-open",
+           "label": "Open cells",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.open_cover_tilt",
+            "target": {
+             "entity_id": [
+              "cover.study_a_blinds"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:blinds",
+           "label": "Close cells",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.close_cover_tilt",
+            "target": {
+             "entity_id": [
+              "cover.study_a_blinds"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:arrow-up",
+           "label": "Up",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.open_cover",
+            "target": {
+             "entity_id": [
+              "cover.study_a_blinds"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:arrow-down",
+           "label": "Down",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.close_cover",
+            "target": {
+             "entity_id": [
+              "cover.study_a_blinds"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          }
+         ]
         },
         {
          "type": "separator",
@@ -1202,7 +1383,7 @@
          "type": "pill",
          "entity": "light.dimmer_shellyplus_wifi_studyb",
          "name": "Light 1",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -1217,7 +1398,7 @@
          "type": "pill",
          "entity": "light.dimmer_shellyplus_wifi_studyb1",
          "name": "Light 2",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -1536,7 +1717,7 @@
          "type": "pill",
          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_mastertoilet",
          "name": "Light 2",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -1545,6 +1726,10 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_mastertoilet"
          }
         },
         {
@@ -3973,7 +4158,7 @@
          "type": "pill",
          "entity": "light.dimmer_tapo_wifi_matter_kitchenoverhead",
          "name": "Overhead",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -4150,7 +4335,7 @@
          "type": "pill",
          "entity": "light.dimmer_inovelli_zigbee_pantryoverhead",
          "name": "Overhead",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -4165,7 +4350,7 @@
          "type": "pill",
          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_pantry",
          "name": "Light 2",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -4174,6 +4359,10 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_pantry"
          }
         },
         {
@@ -4316,7 +4505,7 @@
          "type": "pill",
          "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_laundry",
          "name": "Light 1",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -4325,6 +4514,10 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_laundry"
          }
         },
         {
@@ -4524,7 +4717,7 @@
          "type": "pill",
          "entity": "light.levds_dimmer_c26a_light",
          "name": "Light 1",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -4539,7 +4732,7 @@
          "type": "pill",
          "entity": "light.dimmer_tapo_wifi_matter_hallwaycabinet",
          "name": "Cabinet",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -4751,7 +4944,7 @@
          "type": "pill",
          "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath",
          "name": "Light 4",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -4760,6 +4953,10 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
          }
         },
         {
@@ -5054,7 +5251,7 @@
          "type": "pill",
          "entity": "light.dimmer_tapo_wifi_matter_khallway",
          "name": "Light",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -5198,7 +5395,7 @@
          "type": "pill",
          "entity": "light.dimmer_tapo_wifi_matter_garagekitchenhallway",
          "name": "Light",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -5540,7 +5737,7 @@
          "type": "pill",
          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_powder",
          "name": "Light 4",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -5549,6 +5746,10 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_powder"
          }
         },
         {
@@ -5715,7 +5916,7 @@
          "type": "pill",
          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_staircloset",
          "name": "Light 2",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -5724,6 +5925,10 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_staircloset"
          }
         },
         {
@@ -5860,7 +6065,7 @@
          "type": "pill",
          "entity": "light.staircase_staircase_chandelier_dimmer",
          "name": "Chandelier",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -5875,7 +6080,7 @@
          "type": "pill",
          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_stairs",
          "name": "Stairs",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -5884,6 +6089,10 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_stairs"
          }
         },
         {
@@ -6135,7 +6344,7 @@
          "type": "pill",
          "entity": "light.white_series_smart_2_1_switch_light_1",
          "name": "Light 1",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -6150,7 +6359,7 @@
          "type": "pill",
          "entity": "light.d2elv",
          "name": "String",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -6372,7 +6581,7 @@
          "type": "pill",
          "entity": "light.dimmer_shellyplus_wifi_receiving2",
          "name": "Light 1",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -7189,7 +7398,7 @@
          "type": "pill",
          "entity": "light.rgbw_motion_lux_3rd_zigbee_exercise",
          "name": "Light 2",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -7198,6 +7407,10 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_motion_lux_3rd_zigbee_exercise"
          }
         },
         {
@@ -7426,7 +7639,7 @@
          "type": "pill",
          "entity": "light.game_room_leviton_dimmer_game_room",
          "name": "Light 2",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -8018,7 +8231,7 @@
          "type": "pill",
          "entity": "light.dimmer_d2lv_thread_mediaroom",
          "name": "Light 1",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -8063,7 +8276,7 @@
          "type": "pill",
          "entity": "light.media_room_mediaroomdimmer",
          "name": "Light 4",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -9454,7 +9667,7 @@
          "type": "pill",
          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_ziribath",
          "name": "Light 1",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -9463,6 +9676,10 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_ziribath"
          }
         },
         {
@@ -9733,7 +9950,7 @@
          "type": "pill",
          "entity": "light.rgbw_light_jullison_wifi_patio1",
          "name": "Light 2",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -9742,13 +9959,17 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_light_jullison_wifi_patio1"
          }
         },
         {
          "type": "pill",
          "entity": "light.rgbw_light_jullison_wifi_patio2",
          "name": "Light 3",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -9757,13 +9978,17 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_light_jullison_wifi_patio2"
          }
         },
         {
          "type": "pill",
          "entity": "light.rgbw_light_jullison_wifi_patio3",
          "name": "Light 4",
-         "button_type": "switch",
+         "button_type": "slider",
          "pill_show": [
           "name",
           "icon",
@@ -9772,6 +9997,10 @@
          "grid_options": {
           "columns": 6,
           "rows": 1
+         },
+         "hold_action": {
+          "action": "more-info",
+          "entity": "light.rgbw_light_jullison_wifi_patio3"
          }
         },
         {

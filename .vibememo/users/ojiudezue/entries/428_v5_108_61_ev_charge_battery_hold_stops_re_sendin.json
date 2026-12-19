@@ -1,0 +1,27 @@
+{
+  "format_version": "2.1",
+  "entry_id": "428",
+  "author": "ojiudezue",
+  "session_id": "claude_20261219_123339_ship_v5_108_61",
+  "timestamp": "2026-12-19T12:33:39Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.108.61 shipped: EV-charge battery hold stops re-sending the same reserve; four overnight fixes",
+  "summary": "EV-charge battery hold stops re-sending the same reserve; four overnight fixes",
+  "why": "The EVSE hold overlay appended a reserve write every decision tick because its append leg was never routed through the strategy send/skip gate (v3.11.0 accident): 113/166 writes in a week were same-value repeats that tripped the write-churn alarm. Reusing the strategy's own reference decision (deadband, 900 s same-value gap, trusted local reserve) rather than a new dedupe keeps one gate for all reserve emissions; heartbeat off per both plan reviewers. Operator approved the morning window.",
+  "implications": "Shipped EC-EVSE-HOLD-RESERVE-RESEND-1, NM-ECHO-GUARD-SEND-RACE-1, OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1, TEST-SUITE-POLLUTION-AND-STALE-DRILLS-1, D7-PERIMETER-PAIR-DRILL-STALE-1 at v5.108.61; card(s) sit shipped_organic pending validation. Acceptance in README_v5.108.61.md (Live criteria).",
+  "revisit_trigger": "If the next overnight EV charge shows >2 reserve writes per charging hour or the reserve drops below the hold value",
+  "refs": {
+    "cards": [
+      "EC-EVSE-HOLD-RESERVE-RESEND-1",
+      "NM-ECHO-GUARD-SEND-RACE-1",
+      "OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1",
+      "TEST-SUITE-POLLUTION-AND-STALE-DRILLS-1",
+      "D7-PERIMETER-PAIR-DRILL-STALE-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.108.61.md"
+    ],
+    "release_notes": "EVSE-hold overlay reserve writes now go through the strategy's send/skip gate (no more same-value re-sends every 5-min tick during EV charging). NM echo guard seeds outbound text before the blocking send. Optimizer health sensors unsubscribe once. Test-suite pollution + stale D7 drill fixes. See docs/readmes/README_v5.108.61.md."
+  }
+}

@@ -1,6 +1,6 @@
 """Sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.60
+# Universal Room Automation vv5.108.61
 # Build: 2026-01-04
 # File: sensor.py
 # v3.3.1.3: Fixed PersonLikelyNextRoomSensor/PersonCurrentPathSensor __init__ signature
@@ -19480,8 +19480,12 @@ class RoomFanRecheckLastOutcomeSensor(UniversalRoomEntity, SensorEntity):
 #
 # Pattern (Bug Class #50 + #5 safe):
 # - Subscribe in async_added_to_hass to SIGNAL_OPTIMIZER_FINDING_EMITTED.
-# - Store the unsub on `self._signal_unsubs` (and via async_on_remove so
-#   HA tears it down on remove). Periodic rebuilds do NOT clear this list.
+# - Store the unsub on `self._signal_unsubs` ONLY; async_will_remove_from_hass
+#   calls each one. Periodic rebuilds do NOT clear this list. Do NOT also
+#   register it via async_on_remove: HA runs on-remove callbacks AND then
+#   async_will_remove_from_hass, so the unsub would run twice and the
+#   dispatcher logs "Unable to remove unknown dispatcher"
+#   (OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1).
 # - Initial state = "(initializing)" — first cycle populates real values.
 
 
@@ -19532,11 +19536,11 @@ class _OptimizerCMSensorBase(SensorEntity):
         unsub = async_dispatcher_connect(
             self.hass, SIGNAL_OPTIMIZER_FINDING_EMITTED, _on_finding,
         )
+        # Single teardown path: async_will_remove_from_hass drains
+        # _signal_unsubs (Bug Class #50 rebuild-safe). No async_on_remove
+        # here -- HA would call the unsub a second time on removal
+        # (OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1).
         self._signal_unsubs.append(unsub)
-        # async_on_remove ensures HA tears it down on entity remove;
-        # storing on self._signal_unsubs makes the rebuild-safe property
-        # explicit (Bug Class #50). Both safety nets present.
-        self.async_on_remove(unsub)
 
     async def async_will_remove_from_hass(self) -> None:
         for u in list(self._signal_unsubs):
@@ -20101,8 +20105,9 @@ class RoomOptimizationHealthSensor(UniversalRoomEntity, SensorEntity):
             SIGNAL_OPTIMIZER_FINDING_EMITTED,
             _on_finding,
         )
+        # Torn down by async_will_remove_from_hass only; see the
+        # OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1 note on _OptimizerCMSensorBase.
         self._signal_unsubs.append(unsub)
-        self.async_on_remove(unsub)
 
     async def async_will_remove_from_hass(self) -> None:
         for u in list(self._signal_unsubs):

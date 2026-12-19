@@ -1,0 +1,31 @@
+{
+  "format_version": "2.1",
+  "entry_id": "423",
+  "author": "ojiudezue",
+  "session_id": "claude_20261217_sleep_gate",
+  "timestamp": "2026-12-17T19:40:00Z",
+  "type": "counseling",
+  "weight": "notable",
+  "title": "Provenance from state.context dies after 5 s; area lookups must fall back to the device",
+  "summary": "Two lessons from v5.108.60 recorded as QUALITY_CONTEXT bug classes #65 and #66, plus a diagnosis correction.",
+  "why": "The first restore design keyed 'URA turned this off' on state.context; HA keeps a service context on an entity for only 5 s, so the check would silently fail after an attribute refresh and, as an OR-shortcut, override a person's OFF made through URA's own Room lights switch. last_changed is the durable signal. Separately, the exit verify counted lights by entity.area_id only; 87 of 89 room lights inherit area from their device, so the safety net had never fired. During diagnosis I first claimed the Master Bathroom Shellys had no area; they do, on child_devices records this HA build (2026.12) keeps separately from devices. Reading only one registry list produced a false finding.",
+  "implications": "Any future 'did URA write this' check must use a recorded write time plus last_changed, never a stale context. Any registry walk must include device-area fallback and, on this HA version, child devices (dr.async_get resolves them; raw .storage reads must read child_devices too).",
+  "alternatives_considered": [
+    "Keep is_ura_context as a positive shortcut alongside last_changed (rejected after review A-M1)",
+    "Walk parent/via_device for area (unnecessary: live template proved child device carries the area)"
+  ],
+  "confidence": "high",
+  "revisit_trigger": "If HA changes CONTEXT_RECENT_TIME_SECONDS or the child-device registry model.",
+  "refs": {
+    "cards": [
+      "SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1"
+    ],
+    "docs": [
+      "docs/QUALITY_CONTEXT.md",
+      "docs/reviews/code-review/v5.108.60_sleep_gate_vacancy_main_lights.md"
+    ],
+    "related_entries": [
+      "422"
+    ]
+  }
+}

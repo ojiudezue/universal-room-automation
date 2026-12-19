@@ -2887,6 +2887,7 @@ class NotificationManager:
             return True
         try:
             outbound_text = f"*{title}*\n{message}"
+            _echo_stamp = None
             payload: dict[str, Any] = {
                 "number": phone,
                 "message": outbound_text,
@@ -2911,18 +2912,26 @@ class NotificationManager:
                     )
                     self._update_channel_health("whatsapp", False)
                     return False
+            # NM-ECHO-GUARD-SEND-RACE-1 (supersedes Review B B2 order): seed
+            # the echo buffer BEFORE the blocking send. BlueBubbles reflects
+            # the outbound back through the inbound webhook WHILE this await
+            # is still running (~3 s with an attachment; echoes measured
+            # 25-110 ms before the delivery row), so recording after the call
+            # let the echo through as an unknown reply. B2's proof-of-send
+            # intent is kept by the except-branch forget below.
+            _echo_stamp = self._record_outbound_text(outbound_text)
             await self.hass.services.async_call(
                 wa_domain, "send_message",
                 payload,
                 blocking=True,
             )
-            # Review B B2: record only AFTER a successful dispatch — a
-            # failed send must not seed the echo buffer (proof-of-send).
-            self._record_outbound_text(outbound_text)
             self._update_channel_health("whatsapp", True)
             return True
         except Exception as e:
             _LOGGER.error("WhatsApp send failed: %s", e)
+            # Proof-of-send (Review B B2): a failed dispatch must not leave
+            # the slot this call seeded in the echo buffer.
+            self._forget_outbound_text(outbound_text, _echo_stamp)
             self._update_channel_health("whatsapp", False)
             return False
         finally:
@@ -3003,6 +3012,7 @@ class NotificationManager:
             return
         try:
             outbound_text = f"{title}\n{message}"
+            _echo_stamp = None
             payload: dict[str, Any] = {
                 "addresses": handle,
                 "message": outbound_text,
@@ -3011,17 +3021,25 @@ class NotificationManager:
                 payload["attachment"] = snapshot_path
             elif snapshot_url:
                 payload["media_url"] = snapshot_url
+            # NM-ECHO-GUARD-SEND-RACE-1 (supersedes Review B B2 order): seed
+            # the echo buffer BEFORE the blocking send. BlueBubbles reflects
+            # the outbound back through the inbound webhook WHILE this await
+            # is still running (~3 s with an attachment; echoes measured
+            # 25-110 ms before the delivery row), so recording after the call
+            # let the echo through as an unknown reply. B2's proof-of-send
+            # intent is kept by the except-branch forget below.
+            _echo_stamp = self._record_outbound_text(outbound_text)
             await self.hass.services.async_call(
                 "bluebubbles", "send_message",
                 payload,
                 blocking=True,
             )
-            # Review B B2: record only AFTER a successful dispatch — a
-            # failed send must not seed the echo buffer (proof-of-send).
-            self._record_outbound_text(outbound_text)
             self._update_channel_health("imessage", True)
         except Exception as e:
             _LOGGER.error("iMessage send via BlueBubbles failed: %s", e)
+            # Proof-of-send (Review B B2): a failed dispatch must not leave
+            # the slot this call seeded in the echo buffer.
+            self._forget_outbound_text(outbound_text, _echo_stamp)
             self._update_channel_health("imessage", False)
         finally:
             # Review B LOW-2: close windows again AFTER the send await — a
@@ -4491,20 +4509,50 @@ class NotificationManager:
                 return p.get(CONF_NM_PERSON_ENTITY)
         return None
 
-    def _record_outbound_text(self, text: str) -> None:
+    def _record_outbound_text(
+        self, text: str
+    ) -> tuple[datetime, datetime | None]:
         """Remember an outbound message body for echo detection.
 
         Dedup-on-append (Review A H-1): per-recipient fan-out sends the
         identical body N times — refresh the existing slot's timestamp
         instead of burning N slots, so eviction tracks DISTINCT texts.
+
+        Returns ``(stamp_written, previous_stamp_or_None)`` so a failed
+        send can undo exactly its own seed via ``_forget_outbound_text``.
         """
         candidate = text.strip()
         now = dt_util.utcnow()
-        for i, (existing, _sent_at) in enumerate(self._recent_outbound_texts):
+        for i, (existing, sent_at) in enumerate(self._recent_outbound_texts):
             if existing == candidate:
                 self._recent_outbound_texts[i] = (candidate, now)
-                return
+                return (now, sent_at)
         self._recent_outbound_texts.append((candidate, now))
+        return (now, None)
+
+    def _forget_outbound_text(
+        self, text: str, seed: tuple[datetime, datetime | None] | None
+    ) -> None:
+        """Undo a ``_record_outbound_text`` seed after a failed send.
+
+        Acts only while the slot still carries this call's stamp. If the
+        seed refreshed a slot from an earlier send of the same body, the
+        earlier stamp is restored (that send's echo cover survives);
+        otherwise the slot is removed. A slot re-stamped by a later send
+        belongs to that send and is left alone.
+        """
+        if seed is None:
+            return
+        stamp, previous = seed
+        candidate = text.strip()
+        for i, (existing, sent_at) in enumerate(self._recent_outbound_texts):
+            if existing == candidate:
+                if sent_at == stamp:
+                    if previous is None:
+                        del self._recent_outbound_texts[i]
+                    else:
+                        self._recent_outbound_texts[i] = (candidate, previous)
+                return
 
     def _is_self_echo(self, raw_text: str) -> bool:
         """True when an inbound text is one of our own recent sends.

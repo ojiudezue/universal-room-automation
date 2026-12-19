@@ -775,6 +775,15 @@ RESERVE_LOCAL_RATCHET_SPAN_PCT: Final = 20
 # CONFIRMATION_WINDOW_S 600 and >= measured apply-lag p90 (69 s, D0-P4).
 # Pinned equal to CONF_PENDING_ATTEMPT_1_AGE_S by a test. <= 0 disables.
 RESERVE_RESEND_MIN_GAP_S: Final = 900
+# EC-EVSE-HOLD-RESERVE-RESEND-1 (rung 1): heartbeat for an UNCHANGED EVSE
+# hold reserve that the overlay's send/skip gate (`_reserve_reference_decision`)
+# would otherwise skip. 0 (default) = NO periodic re-send: with a trusted local
+# witness a silent revert is caught by rule T the next tick; without one a
+# plain same-value heartbeat is dropped by the integration and heals nothing.
+# <= 0 disables the heartbeat. > 0 = re-send H when the last attempt was not
+# H or is older than this many seconds. Trust change on a reserve path, so
+# review-gated (module constant, not an entity knob).
+EVSE_HOLD_RESERVE_REFRESH_S: Final = 0
 # INV-R1 bound term: >= measured apply-lag p99 (177 s, D0-P4).
 RESERVE_APPLY_LAG_ALLOWANCE_S: Final = 900
 # INV-R1 convergence bound (derived; invariant/test constant, not a knob).
