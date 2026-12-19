@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T01:59:24-06:00_ - _Data commit: `7e536a7b63a8`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T01:59:57-06:00_ - _Data commit: `e65c552c9db9`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -719,11 +719,11 @@ _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
-_created 2026-12-07 14:10 · updated 2026-12-15 02:04_
+_created 2026-12-07 14:10 · updated 2026-12-19 02:02_
 - **⏰ Due:** 2026-12-22 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
 - **Origin:** 2026-12-07 - Operator: 'read latest update to kiosk satellite and see if v9 can be ported to kiosk satellite as a native dashboard. And if not the ura v8 Lovelace version' (https://kiosksatellite.com/docs/native-dashboards/)
 - **Next:** Task 3: operator reviews device shots (sent 19:03). Then: 15.6in check on Master (daytime), merge ks-native-fidelity to develop, Tier 2 reviews A+B, D0/D3/D4/D5 (Homelab told). V9-PANEL-LOAD-FLAKE-1 investigation in parallel.
-- **Forensic keys (22):**
+- **Forensic keys (23):**
   - `tier`: 1
   - `findings_2026_12_07`: KS 2026.12.3 (07 Dec) introduced native dashboards, 2026.12.4 added Gauge/Stack + on-screen-only entity reads. Vendor numbers, Echo Show 8, one dashboard: open 14.3 s vs 0.6 s, CPU 69.5% vs 2.4%, memory 556 vs 215 MB. Model = HA sections...
   - `ha_config_2026_12_08_aggregates`: [23:55 update: package regenerated with energy, energy_raw (5-min trigger), energy_series, security and climate sensors; installed via template.reload; attribute sizes 66-2700 B.] RESIDUAL: add a recorder exclude for sensor.ura_wall_* (d...
@@ -746,6 +746,7 @@ _created 2026-12-07 14:10 · updated 2026-12-15 02:04_
   - `round2_2026_12_10`: Round 2 + 2b/2c/2d built in ks-native-fidelity (c91679d97 merge develop .. 0c49ec261), plugin 0.5.82, 87 tests, mutation drills per site. Device-checked on Study B (openNativeDashboard path ura-wall, then closeNativeDashboard): Next-up c...
   - `INSTANCE_2026_12_12_aggregates_regex_split`: Overnight HA system log (websocket system_log/list, 02:02 CST): TemplateError 'No filter named regex_split found' at 12-11 20:17 from the energy synopsis attribute in /config/packages/ura_wall_aggregates.yaml (installed 12-08 23:55). reg...
   - `ks_gap_watch_2026_12_15`: Ran ks_release_watch.py 02:2x CST (rc 10): ks_version_seen 2026.12.6, 13 newer releases (2026.12.7-2026.12.19). Keyword matches: chart_card (12.8, 12.12, 12.13 Mini graph history up to a year, 12.14 Statistic card from long-term statisti...
+  - `recheck_2026_12_19_overnight`: The wall aggregates energy template still errors: HA system_log shows 'No filter named regex_split' x19 since 12-18 09:31 CST (template on sensor.ura_energy_coordinator_battery_strategy). The one-line regex_replace fix recorded 12-12 is ...
 
 ### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
@@ -979,7 +980,7 @@ _created 2026-12-19 00:35 · updated 2026-12-19 03:10_
 
 ### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#7 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **review** - approval: **approved**
-_created 2026-12-18 02:06 · updated 2026-12-19 01:10 · initial_
+_created 2026-12-18 02:06 · updated 2026-12-19 02:02 · initial_
 - **Problem / Solution:**
   - Problem: when an EV is charging, URA holds the home battery reserve so the battery is not drained into the car. It does this by sending the reserve value to Enphase on every 5-minute decision tick, even when the battery already holds tha...
 - **Origin:** 2026-12-18 - Overnight 12-18: anomaly_log battery_write_churn reserve_soc 13 writes/h at 01:19 CST; traced in recorder call_service events.
@@ -987,7 +988,7 @@ _created 2026-12-18 02:06 · updated 2026-12-19 01:10 · initial_
 - **Tags:** tier-3, measure-before-build, no-fabrication-verify
 - **Parsimony:** [AMBIGUOUS - operator pick (Tier 3)] During an EVSE hold URA dispatches an unchanged reserve value to Enphase every tick.
 - **Refs:** custom_components/universal_room_automation/domain_coordinators/energy.py; custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
-- **Forensic keys (8):**
+- **Forensic keys (9):**
   - `tier`: 3
   - `evidence_2026_12_18`: Recorder events (read-only, 02:0x CST): number.set_value value=48 on number.iq_battery_hacs_battery_reserve at 00:09:03 and every 5 min after (17 calls 00:09-01:29; 24 on 12-18 by 02:00, all value 48). Live entity already reads 48, pendi...
   - `gate_2026_12_18`: (1) VALIDITY: STILL-REAL, measured tonight. (1b) CONFIG-FIRST: no knob - raising the churn limit only hides it; the EVSE hold enable switch would drop the protection. (2) PRIOR-ART: REUSE the pre-write hardware read already taken for the...
@@ -996,6 +997,7 @@ _created 2026-12-18 02:06 · updated 2026-12-19 01:10 · initial_
   - `validated_suite_2026_12_18`: Full-suite name-diff 6caeed251 vs 6a27cf0b0 (URA_SOURCE_MUTATION=1): 0 new failures (18 vs 23 failed; 5 gone in test_dp_drain_target_value_stamp.py, mechanism not verified); isolated changed files 0/0; new file 85 passed; D7 hygiene 58 p...
   - `operator_2026_12_19_deploy`: Deploy the battery reserve fix at the next morning window
   - `validated_suite_2026_12_19`: Full-suite name-diff 12-19: candidate/rel-1219-morning 6ff683bc3 vs develop 7c181ba64 = 17->19 failed; the 2 NEW are b2b_ii order flakes (isolated PASS on both trees), none GONE. candidate/rel-1219-followup bf9884953 = exactly develop's ...
+  - `evidence_2026_12_19_overnight`: HA system_log (websocket read 2026-12-19 02:02 CST): 'Energy: failed to execute number.set_value on number.iq_battery_hacs_battery_reserve' x2, first 12-18 21:04 CST (energy.py:8729). Real reserve-write failures in the field, consistent ...
 
 ## ⏸️ Waiting on operator (45)
 _needs a human call — groomed first_
@@ -2045,7 +2047,7 @@ _live, awaiting proof_
 
 ### `MF-SPOTIFY-CONNECT-MA-PATH-1` - Music following still tries the Music Assistant path when a WiiM is playing Spotify Connect, and fails every time — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
 thread: **music** - status: **shipped_organic** - approval: **implied**
-_created 2026-12-13 02:06 · updated 2026-12-17 02:05 · initial_
+_created 2026-12-13 02:06 · updated 2026-12-19 02:02 · initial_
 - **⏰ Due:** 2026-12-21 02:00 — Soak exit: query music_follow_decision for app=spotify rows; dispose done or reopen.
 - **Problem / Solution:**
   - Problem: when someone plays Spotify to a WiiM speaker from their phone (Spotify Connect) and walks to another room, URA tries to move the music through Music Assistant, but Music Assistant has nothing queued, so the move fails. On 12-08 ...
@@ -2054,7 +2056,7 @@ _created 2026-12-13 02:06 · updated 2026-12-17 02:05 · initial_
 - **Next:** Soak exit by 12-21 (one DB query): a Spotify Connect room move logs source_not_transferable reason app=spotify and no ma HomeAssistantError -> done. No such move by 12-21 -> done on the zero-error evidence, residual noted.
 - **Parsimony:** [BUILD] With Spotify Connect playing on a WiiM source, _resolve_path returns PATH_MA and the move fails 9/9 (12-08).
 - **Refs:** custom_components/universal_room_automation/music_following.py:2855-2880; custom_components/universal_room_automation/music_following.py:249-269
-- **Forensic keys (9):**
+- **Forensic keys (10):**
   - `tier`: 1
   - `measured_2026_12_13_overnight`: URA DB memory_episodes music_follow_decision 12-08 12:13-13:07Z: 9 rows outcome failed, reason ma:HomeAssistantError, person Jaya, Jaya Bedroom -> Upstairs Hallway, path_reason 'ma src=media_player.jayas_room_7(wiim_uuid_match) dst=media...
   - `gate_2026_12_13_overnight`: (1) Validity STILL-REAL (above). (1b) Config-first: none; MF_MA_FIRST_ENABLED=False would also drop real MA queues. (2) Prior art REUSE: _resolve_path MA branch + the source_not_transferable outcome; no new mechanism. (3) Parsimony BUILD...
@@ -2064,10 +2066,11 @@ _created 2026-12-13 02:06 · updated 2026-12-17 02:05 · initial_
   - `suite_2026_12_14_overnight`: Full-suite name-diff (scripts/suite_namediff.py, xdist -n 6 loadfile, source-mutation drills on) of candidate/overnight-1214 (11a512ae8 = develop 8d04396b2 + fix/overnight-1214-a + fix/overnight-1214-b) vs develop: candidate 19 failed / ...
   - `validated_2026_12_14`: PENDING organic: needs a Spotify Connect room move. Discriminator unchanged (memory_episodes music_follow_decision outcome source_not_transferable reason app=spotify; zero ma:HomeAssistantError rows). In-suite: 4 tests, qualifier and cal...
   - `organic_check_2026_12_17_overnight`: PENDING, not yet testable (URA DB memory_episodes music_follow_decision, 02:0x CST): since the v5.108.59 restart 43 decisions, 0 with an ma HomeAssistantError (the 12-08 failure: 9 in 54 min), but 0 involve Spotify Connect, so the fix pa...
+  - `organic_check_2026_12_19_overnight`: Still PENDING (URA DB memory_episodes music_follow_decision since 12-14, 2026-12-19 02:02 CST): 67 decisions, 0 mention spotify, 0 HomeAssistantError. Fix path still not exercised; disposal at the 12-21 due date stands.
 
 ### `CAMERA-STREAM-RECOVERY-LOW-MISSING-1` - After a panel-camera outage, only some cameras send the "inputs count again" recovery note — _#2 · WSJF 2.5 · v2 tc1 u2 /e2_
 thread: **presence** - status: **shipped_organic** - approval: **implied**
-_created 2026-11-27 02:05 · updated 2026-12-17 02:05 · refined_
+_created 2026-11-27 02:05 · updated 2026-12-19 02:02 · refined_
 - **⏰ Due:** 2026-12-21 02:00 — Soak exit: any camera_stream_hold_released HIGH since 12-14? yes -> check exactly one LOW on recovery; no -> park with trigger.
 - **Problem / Solution:**
   - Problem: when a wall-panel camera dies, URA sends one HIGH alert after 15 minutes (works), and is meant to send a LOW note when the camera comes back. Only study_a got that note once (11-17); kitchen_panel and up_hallway_panel never did,...
@@ -2077,7 +2080,7 @@ _created 2026-11-27 02:05 · updated 2026-12-17 02:05 · refined_
 - **Tags:** measure-before-build
 - **Parsimony:** [BUILD if a one-line cause is found; else PARK] Recovery LOW is missing for 2 of 3 panel cameras after real outages.
 - **Refs:** docs/readmes/README_v5.108.22.md
-- **Forensic keys (17):**
+- **Forensic keys (18):**
   - `mergeprep_2026_12_04`: Overnight 12-04: develop moved under this branch (EC B2, v5.108.44-46; 24 source files including coordinator.py/sensor.py). It still merges cleanly. candidate/overnight-1204 (develop c8ba77c23 + the 3 review fixes + restore-state fix) su...
   - `mergeprep_2026_12_03_overnight`: Merge-prep 02:06 CST: fix/overnight-1202-camera-latch 3c7fb378c merges onto develop with 0 conflicts (git merge-tree), 33 commits behind but none of them touch custom_components or quality/tests, so its full-suite result still holds. Shi...
   - `measured_2026_11_27_overnight`: MECHANISM CONFIRMED for the 11-20 outage (read-only: HA recorder home-assistant_v2.db states + homeassistant_start events; URA notification_log). Timeline UTC: all three panels unavailable 22:46:40 -> one HIGH hold-released page each 23:...
@@ -2095,6 +2098,7 @@ _created 2026-11-27 02:05 · updated 2026-12-17 02:05 · refined_
   - `mergeprep_2026_12_10_overnight`: Re-merged onto current develop (after v5.108.55, 55 commits ahead of the 12-08 base) as candidate/overnight-1210 (eb76784a2), merge clean. Full suite on the merged tree (-n auto, 208 s): 18 failed / 24,534 passed. 17 are the known order-...
   - `mergeprep_2026_12_11_overnight`: Re-merged onto current develop (39 commits past the 12-10 candidate, incl. v5.108.56/57) as candidate/overnight-1211 (a6e9ccf04, pushed), merge clean. Full suite on the merged tree (-n auto, 235 s): 18 failed / 24,675 passed, the same 18...
   - `organic_check_2026_12_17_overnight`: PENDING, not testable yet (URA DB notification_log since 12-14, 02:0x CST): no panel-camera HIGH hold-released page since the v5.108.58 ship, so the recovery LOW path has not run (only two MEDIUM camera_stuck stuck-signal rows on 12-14 2...
+  - `organic_check_2026_12_19_overnight`: Still PENDING (URA DB notification_log since 12-14, 2026-12-19 02:02 CST): no camera hold-released HIGH and no recovery LOW; only the two MEDIUM camera_stuck rows of 12-14 20:30Z. Disposal at the 12-21 due date stands (park with trigger ...
 
 ### `HUMIDITY-FAN-STUCK-DWELL-LOOP-1` - Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **humidity_fan** - status: **shipped_organic**
