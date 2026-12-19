@@ -2701,7 +2701,10 @@ class AutomationHealthSensor(UniversalRoomEntity, SensorEntity):
             attrs["exit_still_on_after_retry_today"] = getattr(
                 a, "_exit_still_on_today", 0,
             )
-            # NIGHT-LIGHT-QUIET-HOURS-1 D3.
+            # NIGHT-LIGHT-QUIET-HOURS-1 D3. night_light_quiet_suppressed_today =
+            # canonical entry / sleep-gate events today in which quiet held
+            # >= 1 night light off (at most one per event; reconciler skips
+            # not counted; resets at local midnight).
             try:
                 attrs["night_light_quiet"] = a.night_light_quiet_status()
             except Exception:  # noqa: BLE001

@@ -253,18 +253,65 @@ def test_nlq_oracle_raises_still_filters(clk):
 
 
 def test_nlq_counter_one_per_suppressed_dispatch(clk):
+    """One count per canonical event; reconciler skips are not counted."""
     room = _room(clk, sleep=True)
-    _run(room.auto._turn_on_night_lights(mode="sleep"))
+    _run(room.auto._control_lights_entry({}))
     assert room.auto._nlq_suppressed_today == 1
-    _run(room.auto._turn_on_night_lights(mode="sleep"))
+    _run(room.auto._control_lights_entry({}))
+    assert room.auto._nlq_suppressed_today == 2
+    # Reconciler skip: reason recorded, counter unchanged (event flag
+    # cleared first so only count=False can keep it at 2).
+    room.auto._nlq_event_counted = False
+    _run(room.rec._reconcile_one(NIGHT))
+    assert room.rec._last_skip_reason == "night_light_quiet"
     assert room.auto._nlq_suppressed_today == 2
     # A dispatch with no night light does not count.
+    room.auto._nlq_event_counted = False
     room.auto.light_hold_allowed([MAIN], "on")
     assert room.auto._nlq_suppressed_today == 2
     # Local-midnight roll resets it.
     _at(clk, 3, 20, day=19)
     room.auto._sg_roll_counters()
     assert room.auto._nlq_suppressed_today == 0
+
+
+def test_nlq_counter_once_when_night_light_in_main_and_night_lists(clk):
+    """Night light listed in both CONF_LIGHTS and CONF_NIGHT_LIGHTS: one
+    entry event filters it on two calls but counts once."""
+    const = _c()
+    room = _room(clk, house="home_night", **{const.CONF_LIGHTS: [MAIN, NIGHT]})
+    _run(room.auto._control_lights_entry({const.STATE_ILLUMINANCE: 0}))
+    assert NIGHT not in _on(room)
+    assert room.auto._nlq_suppressed_today == 1
+    # Two filtering dispatches inside ONE event (event flag reset once, as
+    # at the top of _control_lights_entry) count once.
+    room.auto._nlq_event_counted = False
+    _run(room.auto._turn_on_night_lights(mode="sleep"))
+    room.auto.light_hold_allowed([MAIN, NIGHT], "on")
+    assert room.auto._nlq_suppressed_today == 2
+    # Sleep-gate event (handle_occupancy_change) counts once too.
+    room2 = _room(clk, sleep=True, **{const.CONF_SLEEP_PROTECTION_ENABLED: True,
+                                       const.CONF_SLEEP_BYPASS_MOTION: 3})
+    _run(room2.auto.handle_occupancy_change(True, {const.STATE_MOTION_DETECTED: False}))
+    _run(room2.auto.handle_occupancy_change(True, {const.STATE_MOTION_DETECTED: False}))
+    assert room2.auto._nlq_suppressed_today == 2
+
+
+def test_nlq_last_action_reports_dispatched_and_quiet(clk):
+    """LOW-1: the decision text names what was actually dispatched."""
+    const = _c()
+    actions = []
+    room = _room(clk, **{const.CONF_LIGHTS: []})
+    room.coord.set_last_action = lambda *a, **k: actions.append(a)
+    _run(room.auto._control_lights_entry({const.STATE_ILLUMINANCE: 0}))
+    assert actions[-1] == ("turn_on",
+                           "Turned on 0 night light(s) (sleep); 1 held off by night-light quiet",
+                           [])
+    _at(clk, 0, 30)
+    room = _room(clk, **{const.CONF_LIGHTS: []})
+    room.coord.set_last_action = lambda *a, **k: actions.append(a)
+    _run(room.auto._control_lights_entry({const.STATE_ILLUMINANCE: 0}))
+    assert actions[-1] == ("turn_on", "Turned on 1 night light(s) (sleep)", [NIGHT])
 
 
 def test_nlq_attributes_on_automation_health(clk):
@@ -335,9 +382,28 @@ def test_nlq_home_day_not_quiet(clk):
     assert room.auto.night_light_quiet_active() is True
 
 
-@pytest.mark.parametrize("house", ["sleep", "home_night", "away", "vacation"])
+@pytest.mark.parametrize("house", ["sleep", "home_night", "vacation", "guest"])
 def test_nlq_non_wake_states_are_quiet(clk, house):
     room = _room(clk, house=house)
+    assert room.auto.night_light_quiet_active() is True
+
+
+@pytest.mark.parametrize("house", ["waking", "home_day", "away", "arriving"])
+def test_nlq_wake_and_departure_states_end_quiet(clk, house):
+    """Fix-up 3: waking -> home_day -> away/arriving before the cap does not
+    re-arm quiet."""
+    room = _room(clk, house=house)
+    _at(clk, 7, 0)
+    assert room.auto.night_light_quiet_active() is False
+    _run(room.auto._turn_on_night_lights(mode="day"))
+    assert NIGHT in _on(room)
+
+
+def test_nlq_resleep_reenters_quiet(clk):
+    room = _room(clk, house="waking")
+    _at(clk, 5, 0)
+    assert room.auto.night_light_quiet_active() is False
+    room.hass.data[DOMAIN]["coordinator_manager"].house_state = "sleep"
     assert room.auto.night_light_quiet_active() is True
 
 
@@ -406,4 +472,4 @@ def test_nlq_bad_time_fails_open(clk):
 def test_nlq_max_hours_in_range():
     assert 1 <= _c().NIGHT_LIGHT_QUIET_MAX_HOURS <= 23
     assert _c().NIGHT_LIGHT_QUIET_MAX_HOURS == 10
-    assert tuple(_c().NIGHT_LIGHT_QUIET_WAKE_STATES) == ("waking", "home_day")
+    assert tuple(_c().NIGHT_LIGHT_QUIET_WAKE_STATES) == ("waking", "home_day", "away", "arriving")

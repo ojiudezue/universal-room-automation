@@ -1183,9 +1183,11 @@ DEFAULT_NIGHT_LIGHT_QUIET_START: Final = "01:00:00"
 # Rung 1 (module const): safety cap against a stuck quiet (house never
 # reports waking). Changing it should need review. Must be 1..23.
 NIGHT_LIGHT_QUIET_MAX_HOURS: Final = 10
-# House states that mean "morning" by the state machine's own account
-# (SLEEP -> WAKING -> HOME_DAY). Semantic, not tunable.
-NIGHT_LIGHT_QUIET_WAKE_STATES: Final = ("waking", "home_day")
+# House states that end quiet: "morning" by the state machine's own account
+# (SLEEP -> WAKING -> HOME_DAY), plus post-sleep departures / returns (AWAY,
+# ARRIVING), which are not sleepy-bathroom states. Re-sleep (WAKING -> SLEEP)
+# re-entering quiet inside the window is intended. Semantic, not tunable.
+NIGHT_LIGHT_QUIET_WAKE_STATES: Final = ("waking", "home_day", "away", "arriving")
 
 # Night light defaults
 DEFAULT_NIGHT_LIGHT_SLEEP_BRIGHTNESS: Final = 15  # 15% during sleep
