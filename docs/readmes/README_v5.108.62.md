@@ -63,7 +63,18 @@ forever though"; cap "12 hours"; grace "4 more hours after the house wakes, neve
 - Automation Health `state` / stuck-sensor attributes now follow the producer's boot guards and `>=` (display only).
 - First boot after deploy starts the bed cap clock fresh (once; still bounded at 12 h).
 
-## Live validation (prospective)
+## Validated 2026-12-19 (restart 06:41:55 CST, up 06:44:33, house home_day)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Release installed | PASS | Marketplace websocket install v5.108.62 (HA MCP down); manifest on disk v5.108.62; `NIGHT_LIGHT_QUIET_MAX_HOURS` present in installed const.py; config check `valid`; PR #742 merged (34 files, +2667/-49) |
+| Clean boot | PASS | Loki since 06:42:20: 0 ERROR/Traceback lines naming `universal_room_automation` (86 total, all other integrations) |
+| New attributes present | PASS | `night_light_quiet` and `p22_bed_exempt` on all 47 room Automation Health sensors; `sensor.master_bedroom_automation_health` state `normal`, `p22_bed_exempt=[]` (no run past 4 h yet) |
+| Kitchen Hallway Garage quiet ON + 01:00 | PASS | Options flow `options_lighting_behaviour` on entry 01KK0NSJX3HC9QVNNRHNZ4F1WE (backup `.claude/scratch/core.config_entries.bak-202612190645-khgquiet`); stored-options diff = exactly `night_light_quiet_enabled: True`, `night_light_quiet_start: 01:00:00`; `sensor.kitchen_hallway_garage_automation_health` `night_light_quiet=inactive` (daytime, house awake: correct), `suppressed_today=0` |
+| Quiet hours overnight: no automatic ON 01:00-wake | PENDING (tonight) | Check recorder + ura_activity_log for `light.dimmer_tapo_wifi_matter_garagekitchenhallway` 12-20 01:00-wake; `night_light_quiet=active` in the window |
+| Bed: no nightly P22 exclusion | PENDING (tonight) | No `continuous` anomaly_log row on a bed entity 21:00-06:00; `p22_bed_exempt` populated once a run passes 4 h; zero `p22_bed_cap` rows |
+
+## Live validation (as written pre-deploy)
 
 - **Quiet hours:** set Kitchen Hallway Garage quiet ON + 01:00. Next night: no automatic ON of
   `light.dimmer_tapo_wifi_matter_garagekitchenhallway` between 01:00 and the house waking (recorder + ura_activity_log);
