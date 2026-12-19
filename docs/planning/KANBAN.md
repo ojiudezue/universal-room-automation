@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T00:42:30-06:00_ - _Data commit: `676e3e446f0a`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T00:49:25-06:00_ - _Data commit: `d45d4eadbb9e`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -719,15 +719,16 @@ _being built_
 
 ### `NIGHT-LIGHT-QUIET-HOURS-1` - Per-room night-light quiet hours: Kitchen Hallway Garage night light must stay OFF from 01:00 until the house wakes — _#1 · WSJF 4.0 · v4 tc2 u2 /e2_
 thread: **lighting** - status: **in_progress**
-_created 2026-12-18 09:30 · updated 2026-12-19 00:35_
+_created 2026-12-18 09:30 · updated 2026-12-19 01:30_
 - **Why:** Kitchen Hallway Garage (night_lights = light.dimmer_tapo_wifi_matter_garagekitchenhallway, sleep_protection off) turns its night light on at 15% 2000K whenever the house is in sleep (last 12-18 03:20). No native per-room time window exis...
 - **Next:** Plan (ura-planner) -> 1 plan review -> build -> 2 code reviews -> ship -> set Kitchen Hallway Garage quiet start 01:00 -> live check.
-- **Forensic keys (5):**
+- **Forensic keys (6):**
   - `tier`: 2
   - `operator_2026_12_18_ask`: The Kitchen hallway garage - can we configure the night light to not turn on from 1am to waking. ... Maybe use the AI automation or chaining if we can't do it natively? Or suggest changes to URA to do it natively
   - `proposal`: NEW options-flow knob per room (rung 2): night_light_quiet_start (HH:MM, empty = off); quiet ends when the house leaves sleep. Inside the window URA does not turn on that room's night lights on any path (entry, sleep gate, sleep-bypass);...
   - `adjacency`: Swept board (night light, sleep gate, room rules): ADJACENT to SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 (same sleep-gate night-light path in automation.py); NEW capability.
   - `operator_2026_12_19_approve`: Kitchen Hallway Garage: OK to build ... Yes
+  - `operator_2026_12_19_decisions`: Manual on during quiet: 'Yes allow manual control'. Already on at 01:00: 'Leave it until room empties'.
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#2 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
@@ -834,17 +835,20 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 
 ### `BED-SENSOR-P22-STILL-HOLDER-1` - The 4-hour stuck-sensor rule drops the Master Bedroom bed sensor from occupancy while someone sleeps on it — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **in_progress**
-_created 2026-12-19 00:35_
+_created 2026-12-19 00:35 · updated 2026-12-19 01:30_
 - **Origin:** 2026-12-18 - Overnight finding on STUCK-SENSOR-S3B-S1-1, then root-caused in AUDIT_bed_sensor_long_on_drop.md.
 - **Why:** P22 (_p22_stuck_sensor_set coordinator.py:2850-2875, STUCK_P22_HOURS 4.0) is class-blind. The bed (ElevatedSensors BedPresenceMk1, the only bed device) resolves to capability kind occupancy and family unknown, so is_still_holder is False...
 - **Next:** Plan (ura-planner, measure the longest real bed session first) -> 1 plan review -> build -> reviews per tier -> ship -> live check on the next night (no p22_continuous exclusion of the bed during sleep).
 - **Refs:** docs/planning/AUDIT_bed_sensor_long_on_drop.md
-- **Forensic keys (5):**
+- **Forensic keys (8):**
   - `tier`: 2
   - `operator_2026_12_18`: WHy? The root cause is more interesting than the fact. And we should correct this properly vs declaring no harm. Class of sensor thing? This is the only bed sensor in the house.
   - `operator_2026_12_19_scope`: Just the bed sensor. Narrow is good. Make it can't be stuck on forever though
   - `scope`: Bed only (operator). Radars are out of scope; the SENSOR_FLEET_CLASSES radar-hold contradiction stays flagged to the operator separately.
   - `proposal`: Classify the bed by registry model (BedPresenceMk1 -> still holder / kind bed), never by name. Exempt it from P22 only while the house is in a sleep state (reuse CROSSING_VISION_ANCHOR_P22_HOLD_STATES const.py:3909 / _d2_house_state_allo...
+  - `operator_2026_12_19_cap`: 12 hours
+  - `operator_2026_12_19_gate_question`: So you mean it stops holding the room after 10am? Ie max 4 hours after sleep is off?
+  - `pending_2026_12_19`: Asked: adopt the operator's reading (after the house leaves sleep, the bed may hold up to 4 more hours, never past the 12 h total cap) instead of dropping at the wake transition? Recommended yes.
 
 ### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
