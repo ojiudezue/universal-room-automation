@@ -107,10 +107,24 @@ def room_popup(e, ver):
     # never a slider and never one tap. Blinds and shades keep the slider.
     for cv, n, door in list(zip(e["covers"], e["cover_names"], e["cover_is_door"]))[:4]:
         ctl.append(door_control(cv, n, ver=ver) if door else control(cv, n, kind="slider", ver=ver))
+    tilt = e.get("tilt_blinds") or []
+    if tilt and has("plugin_cards", ver):
+        # Tilt blinds (PowerView cells): cells are URA's own command in a tilt room; up/down alongside (operator 12-19)
+        T_ = {"entity_id": tilt}
+        cells_row = {"type": P + "qa-row", "tap_action": {"action": "none"}, "hold_action": {"action": "none"}, **g(12, 1), "actions": [
+            {"icon": "mdi:blinds-open", "label": "Open cells", "tap": {"action": "perform-action", "perform_action": "cover.open_cover_tilt", "target": T_}, "hold": {"action": "none"}},
+            {"icon": "mdi:blinds", "label": "Close cells", "tap": {"action": "perform-action", "perform_action": "cover.close_cover_tilt", "target": T_}, "hold": {"action": "none"}},
+            {"icon": "mdi:arrow-up", "label": "Up", "tap": {"action": "perform-action", "perform_action": "cover.open_cover", "target": T_}, "hold": {"action": "none"}},
+            {"icon": "mdi:arrow-down", "label": "Down", "tap": {"action": "perform-action", "perform_action": "cover.close_cover", "target": T_}, "hold": {"action": "none"}},
+        ]}
+    else:
+        cells_row = None
     if ctl:
         if len(ctl) % 2:
             ctl[-1]["grid_options"]["columns"] = 12
         cards += [separator("In this room", ver)] + ctl
+        if cells_row:
+            cards.append(cells_row)
     holds = [(e["auto"], "URA", "mdi:robot"), (e["hold_occ"], "Hold in use", "mdi:account-lock"), (e["hold_vac"], "Hold empty", "mdi:account-off"),
              (e["manual"], "Manual", "mdi:hand-back-right")]
     holds = [h for h in holds if h[0]]

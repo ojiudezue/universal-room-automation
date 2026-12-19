@@ -37,6 +37,12 @@
         },
         {
          "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+        },
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight"
+        },
+        {
+         "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
         }
        ],
        "detail": true,
@@ -88,6 +94,36 @@
        "type": "pill",
        "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce",
        "name": "Wall sconce",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight",
+       "name": "Shower",
+       "button_type": "switch",
+       "pill_show": [
+        "name",
+        "icon",
+        "state"
+       ],
+       "grid_options": {
+        "columns": 6,
+        "rows": 1
+       }
+      },
+      {
+       "type": "pill",
+       "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath",
+       "name": "Light 4",
        "button_type": "switch",
        "pill_show": [
         "name",
@@ -696,11 +732,6 @@
        "timeout": 300,
        "auto": "switch.dining_room_automation",
        "offline": "sensor.dining_room_unavailable_entities",
-       "lights": [
-        {
-         "entity": "light.rgbw_motion_lux_3rdr_wifi_matter_jayabath_2"
-        }
-       ],
        "grid_options": {
         "columns": 6,
         "rows": 2
@@ -790,6 +821,12 @@
         },
         {
          "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom1_wallsconce"
+        },
+        {
+         "entity": "switch.switch_shelly2pmg3_wifi_dnguestbathrooom2_showerlight"
+        },
+        {
+         "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
         }
        ],
        "grid_options": {

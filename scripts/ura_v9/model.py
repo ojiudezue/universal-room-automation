@@ -193,6 +193,8 @@ def build(R, panel="master"):
         e["fan_names"] = labels(R, e["fans"], e["name"], "Fan")
         e["cover_names"] = labels(R, e["covers"], e["name"], "Blind")
         e["cover_is_door"] = [R.device_class(c) in DOOR_CLASSES for c in e["covers"]]
+        # tilt rooms (room cover_type tilt + tilt-capable blinds, same rule as the v9 room page): cells controls too
+        e["tilt_blinds"] = [c for c, d in zip(e["covers"], e["cover_is_door"]) if not d] if roomsmod.tilt_blinds(R, e, [c for c, d in zip(e["covers"], e["cover_is_door"]) if not d]) else []
         rooms.append(e)
     zones = []
     for z, E in zs.items():

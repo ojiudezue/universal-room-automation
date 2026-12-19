@@ -3,7 +3,7 @@
  "apiVersion": 1,
  "id": "ura-cards",
  "name": "URA cards",
- "version": "0.4.0",
+ "version": "0.4.4",
  "minAndroidSdk": 24,
  "minAppVersion": "2026.12.3",
  "description": "Universal Room Automation cards and skin for the native wall dashboard.",
@@ -583,6 +583,76 @@
       "name": "Grid status",
       "domains": [
        "binary_sensor"
+      ]
+     }
+    ]
+   },
+   {
+    "key": "energy-today",
+    "template": "cards/energy-today.json",
+    "name": "URA energy today",
+    "icon": "mdi:counter",
+    "group": "information",
+    "size": {
+     "columns": 12,
+     "rows": 3
+    },
+    "description": "Grid in and out, net, solar and battery energy for today, plus this billing cycle.",
+    "settings": [
+     {
+      "key": "imp",
+      "type": "entity",
+      "name": "Grid today",
+      "domains": [
+       "sensor"
+      ]
+     },
+     {
+      "key": "exp",
+      "type": "entity",
+      "name": "Export today",
+      "domains": [
+       "sensor"
+      ]
+     },
+     {
+      "key": "cyc",
+      "type": "entity",
+      "name": "Cost this cycle",
+      "domains": [
+       "sensor"
+      ]
+     },
+     {
+      "key": "solt",
+      "type": "entity",
+      "name": "Solar today",
+      "domains": [
+       "sensor"
+      ]
+     },
+     {
+      "key": "bcg",
+      "type": "entity",
+      "name": "Battery charged from grid today",
+      "domains": [
+       "sensor"
+      ]
+     },
+     {
+      "key": "bcs",
+      "type": "entity",
+      "name": "Battery charged from sun today",
+      "domains": [
+       "sensor"
+      ]
+     },
+     {
+      "key": "bout",
+      "type": "entity",
+      "name": "Battery discharged today",
+      "domains": [
+       "sensor"
       ]
      }
     ]

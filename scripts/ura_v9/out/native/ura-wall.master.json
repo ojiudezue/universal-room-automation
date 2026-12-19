@@ -820,6 +820,85 @@
          }
         },
         {
+         "type": "plugin:ura-cards/qa-row",
+         "tap_action": {
+          "action": "none"
+         },
+         "hold_action": {
+          "action": "none"
+         },
+         "grid_options": {
+          "columns": 12,
+          "rows": 1
+         },
+         "actions": [
+          {
+           "icon": "mdi:blinds-open",
+           "label": "Open cells",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.open_cover_tilt",
+            "target": {
+             "entity_id": [
+              "cover.mb_shade"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:blinds",
+           "label": "Close cells",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.close_cover_tilt",
+            "target": {
+             "entity_id": [
+              "cover.mb_shade"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:arrow-up",
+           "label": "Up",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.open_cover",
+            "target": {
+             "entity_id": [
+              "cover.mb_shade"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:arrow-down",
+           "label": "Down",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.close_cover",
+            "target": {
+             "entity_id": [
+              "cover.mb_shade"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          }
+         ]
+        },
+        {
          "type": "separator",
          "name": "Automation",
          "separator_style": "line",
@@ -1064,6 +1143,85 @@
           "columns": 12,
           "rows": 1
          }
+        },
+        {
+         "type": "plugin:ura-cards/qa-row",
+         "tap_action": {
+          "action": "none"
+         },
+         "hold_action": {
+          "action": "none"
+         },
+         "grid_options": {
+          "columns": 12,
+          "rows": 1
+         },
+         "actions": [
+          {
+           "icon": "mdi:blinds-open",
+           "label": "Open cells",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.open_cover_tilt",
+            "target": {
+             "entity_id": [
+              "cover.study_a_blinds"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:blinds",
+           "label": "Close cells",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.close_cover_tilt",
+            "target": {
+             "entity_id": [
+              "cover.study_a_blinds"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:arrow-up",
+           "label": "Up",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.open_cover",
+            "target": {
+             "entity_id": [
+              "cover.study_a_blinds"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          },
+          {
+           "icon": "mdi:arrow-down",
+           "label": "Down",
+           "tap": {
+            "action": "perform-action",
+            "perform_action": "cover.close_cover",
+            "target": {
+             "entity_id": [
+              "cover.study_a_blinds"
+             ]
+            }
+           },
+           "hold": {
+            "action": "none"
+           }
+          }
+         ]
         },
         {
          "type": "separator",
