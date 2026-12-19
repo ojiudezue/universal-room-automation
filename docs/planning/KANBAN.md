@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T02:03:12-06:00_ - _Data commit: `10eb88631d06`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T02:23:24-06:00_ - _Data commit: `dca33af799a5`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -2037,7 +2037,7 @@ thread: **dashboard** - status: **waiting_me**
 _created 2026-12-19 02:35 · updated 2026-12-19 02:55_
 - **⏰ Due:** 2026-12-19 06:52
 - **Next:** Me, at 06:52 once the house is awake (quiet window waived for silent pushes; no Master screen while asleep): full release generate.py --save (v9 + native push to Master), together with V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1's pending pus...
-- **Forensic keys (7):**
+- **Forensic keys (9):**
   - `tier`: 1
   - `operator_2026_12_19`: In the Ura v9 dashboard master bedroom room only has one fan switch. It has 2. The DREO and the bond driven fanimation fan. Also the blinds control there are up down vs the actual tilt command is open the cell blinds. It also has up down...
   - `done_2026_12_19`: d4f9f6fb2 scripts/ura_v9/rooms.py: room_page shows all configured fans (up to 2, quick buttons + rows, labels from friendly names: 'PolyFan 508S', 'Ceiling fan 2'). Tilt rooms (room cover_type tilt + OPEN_TILT|CLOSE_TILT features) get a ...
@@ -2045,6 +2045,8 @@ _created 2026-12-19 02:35 · updated 2026-12-19 02:55_
   - `operator_2026_12_19_native`: Want that done? Yes
   - `native_built_2026_12_19`: Native room popup (emit.py room_popup) gets a qa-row in tilt rooms: Open cells / Close cells / Up / Down (cover.*_tilt + open/close), same tilt rule as v9 (model.py e['tilt_blinds']). Dry-run build confirmed for Master Bedroom and Study ...
   - `operator_2026_12_19_window`: Wall panel deploys don't need to respect quiet hours if basically silent
+  - `operator_2026_12_19_dimmer`: How do you want to handle dimmer and color controls in the dashboard for lights that support it? In theory the master bedroom has a third light - the DREO fan leds ... Yes.
+  - `dimmer_2026_12_19`: Merged feat/v9-light-dimmer-colour (145610330) + visual fix-up e8590f5b2. v9: dimmable/colour lights are one core tile with the brightness slider inline (tap toggles, hold more-info = colour picker; the icon takes the light colour); the ...
 
 ## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
