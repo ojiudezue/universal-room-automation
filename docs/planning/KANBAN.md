@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T01:47:23-06:00_ - _Data commit: `01f895939c58`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T01:57:05-06:00_ - _Data commit: `845a9562eeb0`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -16,10 +16,10 @@ _Generated: 2026-12-19T01:47:23-06:00_ - _Data commit: `01f895939c58`_ - _last_r
 | 🔨 In progress | 5 |
 | 🔍 Review | 7 |
 | ⏸️ Waiting on operator | 45 |
-| ⏳ Waiting on me (Claude) | 5 |
+| ⏳ Waiting on me (Claude) | 6 |
 | 🚀 Shipped (organic open) | 3 |
 | 🅿️ Parked | 161 |
-| ✅ Done | 544 |
+| ✅ Done | 543 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -1913,7 +1913,7 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (5)
+## ⏳ Waiting on me (Claude) (6)
 _I owe something_
 
 ### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#1 · WSJF 6.5 · v6 tc5 u2 /e2_
@@ -2025,6 +2025,19 @@ _created 2026-12-18 09:30 · updated 2026-12-19 01:10_
   - `operator_2026_12_19_trigger_happy`: Bed sensor actuation of that automation is trigger happy. Ezinne roller over and light came on and then turned off. A blip. It should catch real bed exits
   - `operator_2026_12_19_recal`: I can recalibrate the right sensor so hr weight is better registered ... The recalibration will be a new baseline though and it will make history less valid
   - `build_2026_12_19_pressure`: Measured over 8 nights (12-11..12-19, night hours). Both pads' trigger_pressure sits at ~75% of the empty-to-occupied band, so the fast binaries flip on weight shifts: the old 'fast off 2 s' rule would fire ~17 false lights/night per sid...
+
+### `V9-ROOM-FANS-AND-TILT-BLINDS-1` - v9 room page showed one fan per room and only up/down for tilt (cell) blinds — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **waiting_me**
+_created 2026-12-19 02:35 · updated 2026-12-19 02:55_
+- **⏰ Due:** 2026-12-19 10:47
+- **Next:** Me, after 10:40 (KS quiet window): full release generate.py --save (v9 + native push to Master), together with V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1's pending push; dashboardPreview the Master Bedroom popup and confirm the cells row ren...
+- **Forensic keys (6):**
+  - `tier`: 1
+  - `operator_2026_12_19`: In the Ura v9 dashboard master bedroom room only has one fan switch. It has 2. The DREO and the bond driven fanimation fan. Also the blinds control there are up down vs the actual tilt command is open the cell blinds. It also has up down...
+  - `done_2026_12_19`: d4f9f6fb2 scripts/ura_v9/rooms.py: room_page shows all configured fans (up to 2, quick buttons + rows, labels from friendly names: 'PolyFan 508S', 'Ceiling fan 2'). Tilt rooms (room cover_type tilt + OPEN_TILT|CLOSE_TILT features) get a ...
+  - `residual`: Native wall-panel room popup (scripts/ura_v9/native/emit.py room_popup) already shows fans[:2] but covers are a position slider only (no tilt). Needs a KS-capability check for a tilt control and an attended native push (after the 06:55-1...
+  - `operator_2026_12_19_native`: Want that done? Yes
+  - `native_built_2026_12_19`: Native room popup (emit.py room_popup) gets a qa-row in tilt rooms: Open cells / Close cells / Up / Down (cover.*_tilt + open/close), same tilt rule as v9 (model.py e['tilt_blinds']). Dry-run build confirmed for Master Bedroom and Study ...
 
 ## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
@@ -4404,17 +4417,8 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (544)
+## ✅ Done (543)
 _closed, evidence in refs_
-
-### `V9-ROOM-FANS-AND-TILT-BLINDS-1` - v9 room page showed one fan per room and only up/down for tilt (cell) blinds — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboard** - status: **done**
-_created 2026-12-19 02:35_
-- **Forensic keys (4):**
-  - `tier`: 1
-  - `operator_2026_12_19`: In the Ura v9 dashboard master bedroom room only has one fan switch. It has 2. The DREO and the bond driven fanimation fan. Also the blinds control there are up down vs the actual tilt command is open the cell blinds. It also has up down...
-  - `done_2026_12_19`: d4f9f6fb2 scripts/ura_v9/rooms.py: room_page shows all configured fans (up to 2, quick buttons + rows, labels from friendly names: 'PolyFan 508S', 'Ceiling fan 2'). Tilt rooms (room cover_type tilt + OPEN_TILT|CLOSE_TILT features) get a ...
-  - `residual`: Native wall-panel room popup (scripts/ura_v9/native/emit.py room_popup) already shows fans[:2] but covers are a position slider only (no tilt). Needs a KS-capability check for a tilt control and an attended native push (after the 06:55-1...
 
 ### `SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1` - A room vacated inside its sleep window leaves its main lights on all night (sleep gate turns off night lights only) — _WSJF 11.0 · v5 tc4 u2 /e1_
 thread: **lighting** - status: **done** - approval: **unreviewed**
