@@ -469,6 +469,10 @@ class EnergyCoordinator(BaseCoordinator):
         )
         self._evse_battery_hold_active: bool = False
         self._evse_hold_soc: int | None = None  # Captured SOC at start of EVSE hold
+        # EC-EVSE-HOLD-RESERVE-RESEND-1: RAM-only one-shot — the first
+        # overlay tick after HA start always sends the hold reserve (heals a
+        # restored-ledger vs hardware mismatch the send/skip gate can't see).
+        self._evse_overlay_booted_send_done: bool = False
         # v5.17.1 fix-up (B-MED-1): edge-detect completion for eager persist
         self._last_arbitrage_chunk_completed: bool = False
 
@@ -6191,6 +6195,95 @@ class EnergyCoordinator(BaseCoordinator):
             except Exception:  # noqa: BLE001
                 return False
 
+        def _overlay_should_send(value: int) -> bool:
+            """EC-EVSE-HOLD-RESERVE-RESEND-1 send/skip gate, shared by the
+            update-in-place (E3) and append (E4) legs. Reuses the strategy's
+            `_reserve_reference_decision` (rules C/T/L/G) called FRESH on the
+            composed hold value. The returned emit value is ignored — the
+            overlay always emits `value` and never nudges, so the strategy's
+            nudge clock is saved/restored around the call. Fails open (send)
+            on an absent/raising/malformed decision. The first overlay tick
+            after boot always sends; an optional heartbeat
+            (`EVSE_HOLD_RESERVE_REFRESH_S` > 0) re-sends an unchanged hold.
+            """
+            send = True
+            _bat = self._battery
+            try:
+                try:
+                    _cloud = _bat._get_state_float(reserve_entity)  # noqa: SLF001
+                except Exception:  # noqa: BLE001
+                    _cloud = None
+                _fn = getattr(_bat, "_reserve_reference_decision", None)
+                if _fn is not None:
+                    _missing = object()
+                    _nudge_saved = getattr(_bat, "_reserve_last_nudge_at", _missing)
+                    try:
+                        # Display-only side effect (intended): this overlay
+                        # call is the tick's last writer of
+                        # `_reserve_reference_source`, which the activity row
+                        # reads on an overlay send.
+                        _res = _fn(int(value), _cloud, _wv_overlay)
+                    finally:
+                        if _nudge_saved is not _missing:
+                            _bat._reserve_last_nudge_at = _nudge_saved  # noqa: SLF001
+                    if isinstance(_res, tuple) and len(_res) == 2:
+                        send = bool(_res[0])
+            except Exception:  # noqa: BLE001
+                send = True
+            if not getattr(self, "_evse_overlay_booted_send_done", False):
+                # Observation mode skips dispatch, so do not spend the
+                # one-shot there (B-LOW-1).
+                if not getattr(self, "_observation_mode", False):
+                    self._evse_overlay_booted_send_done = True
+                return True
+            if not send:
+                # D-LOW-1: a reading strictly BELOW H inside the deadband
+                # (e.g. hardware at H-1) is still a raise; send it, spaced
+                # by rule G's same-value gap so it stays ~4/h at most.
+                try:
+                    from . import energy_const as _ec_lo  # noqa: PLC0415
+                    from homeassistant.util import dt as _dt_lo  # noqa: PLC0415
+                    _ref = None
+                    if _wv_overlay is not None:
+                        try:
+                            _soc = _wv_overlay._read_soc_via_resolver(_bat)  # noqa: SLF001
+                            _ref, _ = _wv_overlay.trusted_local_reserve(
+                                _bat, int(value), _soc,
+                            )
+                        except Exception:  # noqa: BLE001
+                            _ref = None
+                    if _ref is None:
+                        _ref = _cloud
+                    if _ref is not None and float(_ref) < int(value):
+                        _gap = float(_ec_lo.RESERVE_RESEND_MIN_GAP_S)
+                        _lat = getattr(_bat, "_reserve_last_attempt_at", None)
+                        _lav = getattr(_bat, "_reserve_last_attempt_value", None)
+                        if (
+                            _gap <= 0
+                            or _lat is None
+                            or _lav != int(value)
+                            or (_dt_lo.utcnow() - _lat).total_seconds() >= _gap
+                        ):
+                            return True
+                except Exception:  # noqa: BLE001
+                    return True
+                try:
+                    from . import energy_const as _ec_ov  # noqa: PLC0415
+                    _hb = float(getattr(_ec_ov, "EVSE_HOLD_RESERVE_REFRESH_S", 0))
+                    if _hb > 0:
+                        from homeassistant.util import dt as _dt_ov  # noqa: PLC0415
+                        _at = getattr(_bat, "_reserve_last_attempt_at", None)
+                        _av = getattr(_bat, "_reserve_last_attempt_value", None)
+                        if (
+                            _at is None
+                            or _av != int(value)
+                            or (_dt_ov.utcnow() - _at).total_seconds() >= _hb
+                        ):
+                            return True
+                except Exception:  # noqa: BLE001
+                    return True
+            return send
+
         # Update existing reserve action or add new one. The EVSE hold may
         # only RAISE the reserve floor, never lower it: an existing reserve
         # action already carries the floor that the battery strategy decided
@@ -6249,7 +6342,35 @@ class EnergyCoordinator(BaseCoordinator):
                         if j != i
                     ]
                     return decision
-                decision["actions"][i] = {**action, "data": {"value": effective}}
+                # EC-EVSE-HOLD-RESERVE-RESEND-1 (E3): send/skip gate on the
+                # composed value. Skip removes the action (the overlay's max()
+                # already superseded the strategy's lower value); the ledger
+                # is stamped to `effective` below either way.
+                # Gate ONLY when the overlay raised the value; otherwise the
+                # strategy's own action (blind release, nudge, ...) passes
+                # through byte-identical.
+                _raised = True
+                try:
+                    _raised = int(effective) != int(existing_val)
+                except (TypeError, ValueError):
+                    _raised = True
+                if not _raised:
+                    pass
+                elif _overlay_should_send(int(effective)):
+                    decision["actions"][i] = {
+                        **action, "data": {"value": effective},
+                    }
+                else:
+                    _LOGGER.debug(
+                        "EVSE overlay: in-place reserve action SKIPPED "
+                        "(value=%d already held, ref=%s)",
+                        int(effective),
+                        getattr(self._battery, "_reserve_reference_source", None),
+                    )
+                    decision["actions"] = [
+                        a for j, a in enumerate(decision["actions"])
+                        if j != i
+                    ]
                 # D2 (INV-D2-LEDGER): stamp the hold-elevated reserve
                 # into the commanded ledger. `_result` (energy_battery.py
                 # :3562-3564) already stamped the pre-overlay strategy
@@ -6257,27 +6378,31 @@ class EnergyCoordinator(BaseCoordinator):
                 # so the write-verification sweep does NOT false-alarm
                 # `write_reverted` during standing holds with deadband
                 # suppressing dispatch (cloud sees `effective`, ledger
-                # must too). Only stamp when the overlay actually raised
-                # the emitted value (byte-identical on no-op path per
-                # INV-D2-DEADBAND / INV-EV-DEADBAND).
+                # must too). The anchor timestamp moves only per
+                # `_ledger_anchor_moves`, so a same-value stamp is a no-op.
                 # reserve_level unit = % SOC (0-100), sign = floor.
+                # EC-EVSE-HOLD-RESERVE-RESEND-1: when the overlay raised the
+                # value, stamp on send AND skip so the ledger equals H. A
+                # pass-through (not raised) is byte-identical to pre-cycle:
+                # no overlay stamp.
                 try:
-                    if int(effective) != int(existing_val):
-                        from homeassistant.util import dt as dt_util
-                        _new = int(max(0, min(100, int(effective))))
-                        # Round-2 HIGH-2: anchor rule via getattr, self-
-                        # contained (this method is exec-extracted by tests);
-                        # any failure degrades to `old != new`, never skips
-                        # the value stamp below.
-                        _old = self._battery._last_reserve_level  # noqa: SLF001
-                        _am = getattr(self, "_ledger_anchor_moves", None)
-                        try:
-                            _mv = bool(_am(_old, _new)) if _am else _old != _new
-                        except Exception:  # noqa: BLE001
-                            _mv = _old != _new
-                        if _mv:
-                            self._battery._last_reserve_level_at = dt_util.utcnow()  # noqa: SLF001
-                        self._battery._last_reserve_level = _new  # noqa: SLF001
+                    if not _raised:
+                        return decision
+                    from homeassistant.util import dt as dt_util
+                    _new = int(max(0, min(100, int(effective))))
+                    # Round-2 HIGH-2: anchor rule via getattr, self-
+                    # contained (this method is exec-extracted by tests);
+                    # any failure degrades to `old != new`, never skips
+                    # the value stamp below.
+                    _old = self._battery._last_reserve_level  # noqa: SLF001
+                    _am = getattr(self, "_ledger_anchor_moves", None)
+                    try:
+                        _mv = bool(_am(_old, _new)) if _am else _old != _new
+                    except Exception:  # noqa: BLE001
+                        _mv = _old != _new
+                    if _mv:
+                        self._battery._last_reserve_level_at = dt_util.utcnow()  # noqa: SLF001
+                    self._battery._last_reserve_level = _new  # noqa: SLF001
                 except (TypeError, ValueError, AttributeError):
                     pass
                 return decision
@@ -6345,11 +6470,22 @@ class EnergyCoordinator(BaseCoordinator):
                 int(hold_reserve),
             )
             return decision
-        decision["actions"].append({
-            "service": "number.set_value",
-            "target": reserve_entity,
-            "data": {"value": hold_reserve},
-        })
+        # EC-EVSE-HOLD-RESERVE-RESEND-1 (E4): H computed once; send/skip gate.
+        # A skip omits the append but still stamps the ledger below.
+        hold_reserve = int(hold_reserve)
+        if _overlay_should_send(hold_reserve):
+            decision["actions"].append({
+                "service": "number.set_value",
+                "target": reserve_entity,
+                "data": {"value": hold_reserve},
+            })
+        else:
+            _LOGGER.debug(
+                "EVSE overlay: reserve append SKIPPED "
+                "(value=%d already held, ref=%s)",
+                hold_reserve,
+                getattr(self._battery, "_reserve_reference_source", None),
+            )
         # D2 (INV-D2-LEDGER): stamp the hold-elevated reserve into the
         # commanded ledger so `current_park_floor()` sees the value the
         # hardware will actually see, not the pre-overlay strategy desired.
