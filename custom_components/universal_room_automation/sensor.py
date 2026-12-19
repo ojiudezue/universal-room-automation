@@ -2537,10 +2537,36 @@ class AutomationHealthSensor(UniversalRoomEntity, SensorEntity):
         "sleep_gate_main_off_today",
         "sleep_gate_restores_today",
         "exit_still_on_after_retry_today",
+        # NIGHT-LIGHT-QUIET-HOURS-1 D3 day counter.
+        "night_light_quiet_suppressed_today",
+        # BED-SENSOR-P22-STILL-HOLDER-1 D4: display-only bed exemption list.
+        "p22_bed_exempt",
     })
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "automation_health", "Automation Health")
+
+    @staticmethod
+    def _p22_tick_set(c) -> frozenset:
+        """BED-SENSOR-P22-STILL-HOLDER-1 D4 (review MED-2): the P22 set the
+        coordinator's producer returned on its last tick (stored once per
+        tick), never a re-derivation from ``_sensor_on_since``."""
+        tick_set = getattr(c, "_p22_last_tick_set", None)
+        if isinstance(tick_set, (set, frozenset)):
+            return frozenset(tick_set)
+        return frozenset()
+
+    @staticmethod
+    def _p22_on_since(c, eid: str):
+        """Run start shown for a P22 entry: the P22 run clock, or for a bed
+        the earlier of it and the bed cap clock (a cap-added bed whose run
+        clock an unavailable tick reset shows its cap-clock start)."""
+        starts = []
+        for src in ("_sensor_on_since", "_p22_bed_cap_since"):
+            m = getattr(c, src, None)
+            if isinstance(m, dict) and m.get(eid) is not None:
+                starts.append(m[eid])
+        return min(starts) if starts else None
 
     # -- primary state --------------------------------------------------
 
@@ -2553,13 +2579,9 @@ class AutomationHealthSensor(UniversalRoomEntity, SensorEntity):
         if c._failsafe_fired:
             return "failsafe"
 
-        # Stuck sensors
+        # Stuck sensors: the producer's last-tick P22 set (D4).
         now = dt_util.now()
-        stuck = [
-            eid for eid, since in c._sensor_on_since.items()
-            if (now - since).total_seconds() > c._stuck_sensor_hours * 3600
-        ]
-        if stuck:
+        if self._p22_tick_set(c):
             return "stuck_sensor"
 
         # Grace hold (all sensors unavailable)
@@ -2626,13 +2648,22 @@ class AutomationHealthSensor(UniversalRoomEntity, SensorEntity):
         attrs["failsafe_fired"] = c._failsafe_fired
 
         # --- Tier 1: Stuck sensors ---
+        # BED-SENSOR-P22-STILL-HOLDER-1 D4: read the producer's last-tick set.
         stuck = []
-        for eid, since in c._sensor_on_since.items():
-            on_hours = (now - since).total_seconds() / 3600
-            if on_hours > c._stuck_sensor_hours:
-                stuck.append({"entity_id": eid, "on_since": since.isoformat()})
+        for eid in sorted(self._p22_tick_set(c)):
+            since = self._p22_on_since(c, eid)
+            stuck.append({
+                "entity_id": eid,
+                "on_since": since.isoformat() if since is not None else None,
+            })
         attrs["stuck_sensors"] = stuck
         attrs["stuck_sensor_count"] = len(stuck)
+        _exempt = getattr(c, "_p22_bed_exempt", None)
+        attrs["p22_bed_exempt"] = [
+            {"entity_id": eid, "on_since": ts.isoformat()}
+            for eid, ts in sorted(_exempt.items())
+            if ts is not None
+        ] if isinstance(_exempt, dict) else []
 
         # STUCK-SENSOR-1 D2a — current-tick D1 exclusion set (dutycycle
         # sensors promoted into the exclusion path). Empty list when
@@ -2699,10 +2730,23 @@ class AutomationHealthSensor(UniversalRoomEntity, SensorEntity):
             attrs["exit_still_on_after_retry_today"] = getattr(
                 a, "_exit_still_on_today", 0,
             )
+            # NIGHT-LIGHT-QUIET-HOURS-1 D3. night_light_quiet_suppressed_today =
+            # canonical entry / sleep-gate events today in which quiet held
+            # >= 1 night light off (at most one per event; reconciler skips
+            # not counted; resets at local midnight).
+            try:
+                attrs["night_light_quiet"] = a.night_light_quiet_status()
+            except Exception:  # noqa: BLE001
+                attrs["night_light_quiet"] = "off"
+            attrs["night_light_quiet_suppressed_today"] = getattr(
+                a, "_nlq_suppressed_today", 0,
+            )
         else:
             attrs["sleep_gate_main_off_today"] = 0
             attrs["sleep_gate_restores_today"] = 0
             attrs["exit_still_on_after_retry_today"] = 0
+            attrs["night_light_quiet"] = "off"
+            attrs["night_light_quiet_suppressed_today"] = 0
             attrs["service_calls_today"] = 0
             attrs["service_failures_today"] = 0
             attrs["cover_attempts_today"] = 0

@@ -456,6 +456,10 @@ from .const import (
     CONF_NIGHT_LIGHTS,
     CONF_NIGHT_LIGHTS_BY_DAY,
     DEFAULT_NIGHT_LIGHTS_BY_DAY,
+    CONF_NIGHT_LIGHT_QUIET_ENABLED,
+    CONF_NIGHT_LIGHT_QUIET_START,
+    DEFAULT_NIGHT_LIGHT_QUIET_ENABLED,
+    DEFAULT_NIGHT_LIGHT_QUIET_START,
     CONF_NIGHT_LIGHT_SLEEP_BRIGHTNESS,
     CONF_NIGHT_LIGHT_SLEEP_COLOR,
     CONF_NIGHT_LIGHT_SLEEP_HUE,
@@ -14111,6 +14115,27 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     CONF_NIGHT_LIGHTS_BY_DAY, DEFAULT_NIGHT_LIGHTS_BY_DAY,
                 ),
             ): selector.BooleanSelector(),
+            # NIGHT-LIGHT-QUIET-HOURS-1 D2: toggle (kill switch) + start
+            # time, shown only when the room has night lights. Neither field
+            # is ever blank (EVSE onset precedent: TimeSelector rejects
+            # blank), so no clearable entry; toggle off is the clear. A
+            # hidden field keeps its stored value (merged over options).
+            **({
+                vol.Optional(
+                    CONF_NIGHT_LIGHT_QUIET_ENABLED,
+                    default=bool(self._get_current(
+                        CONF_NIGHT_LIGHT_QUIET_ENABLED,
+                        DEFAULT_NIGHT_LIGHT_QUIET_ENABLED,
+                    )),
+                ): selector.BooleanSelector(),
+                vol.Optional(
+                    CONF_NIGHT_LIGHT_QUIET_START,
+                    default=self._get_current(
+                        CONF_NIGHT_LIGHT_QUIET_START,
+                        DEFAULT_NIGHT_LIGHT_QUIET_START,
+                    ) or DEFAULT_NIGHT_LIGHT_QUIET_START,
+                ): selector.TimeSelector(),
+            } if stored_night else {}),
             vol.Optional(
                 CONF_LIGHTS_LEAVE_ON_WHEN_EMPTY, default=stored_leave_on,
             ): selector.EntitySelector(
