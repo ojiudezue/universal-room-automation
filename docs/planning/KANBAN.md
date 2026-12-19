@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-18T09:14:11-06:00_ - _Data commit: `ee454007480f`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-18T09:33:15-06:00_ - _Data commit: `6d95ecb48957`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -16,10 +16,10 @@ _Generated: 2026-12-18T09:14:11-06:00_ - _Data commit: `ee454007480f`_ - _last_r
 | 🔨 In progress | 5 |
 | 🔍 Review | 5 |
 | ⏸️ Waiting on operator | 46 |
-| ⏳ Waiting on me (Claude) | 4 |
+| ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 3 |
 | 🅿️ Parked | 161 |
-| ✅ Done | 544 |
+| ✅ Done | 543 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -1883,7 +1883,7 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (4)
+## ⏳ Waiting on me (Claude) (5)
 _I owe something_
 
 ### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#1 · WSJF 6.5 · v6 tc5 u2 /e2_
@@ -1966,6 +1966,20 @@ _created 2026-12-16 · updated 2026-12-18 02:06_
   - `done_2026_12_16`: pages.py: controls tile now flows header-then-controls (button-card centred #container with height:auto, controls were absolute at 74px). Top Energy tile gains a 'Sent to grid' column: today (ura energy_export_today), this cycle (energy_...
   - `done_2026_12_16b`: Operator asked for an import/export lockup like the SPAN flow: 'Sent to grid' column replaced by a compact Energy today strip under the cost table: grid in, grid out, net, solar, battery out (recorder change of Envoy lifetime discharged ...
   - `residual`: No all-time export shown: Envoy lifetime_net_energy_production says 3.5 MWh, Enphase cloud site_grid_export says 8,153 kWh; unreconciled, so neither is displayed.
+
+### `MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1` - Master Bedroom night light driven by the bed sensor, not motion (HA automation) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **lighting** - status: **waiting_me**
+_created 2026-12-18 09:30 · updated 2026-12-18 09:40_
+- **⏰ Due:** 2026-12-19 09:00
+- **Next:** Check the first night got_up after 12-19 00:10: recorder fan light on? logbook retry rows? Loki atm_light_on skip lines? Did red apply (operator)? Then close or fix the colour path.
+- **Forensic keys (7):**
+  - `tier`: 1
+  - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
+  - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
+  - `change_2026_12_18`: automation.master_bedroom_night_light (id 1797261311944) rewritten via the HA config API: triggers = bed_occupied_left_fast / right_fast off for 4 s (got up) and on for 1 s (lay down); got up at night (22-06 or house sleep) -> light.rgbw...
+  - `residual`: If one person lies down while the other is still up, the lights go off.
+  - `change_2026_12_18b`: Operator follow-ups: night ends 07:00 (was 06:00); got-up delay 4 s -> 2 s ('faster light up since bed is more precise'; 1-2 s flickers of the fast bed sensor were seen during turns, so 2 not 1). Renamed the device's 12 entities mastercl...
+  - `residual_2026_12_19_dreo`: 12-18 night: 3 got_up runs sent turn_on to both lights with no error. The Third Reality came on; the Dreo fan light (light.polyfan_508s_rgb_light) never changed, and it had never been on in HA all December. 12-19 00:02 live test with deb...
 
 ## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
@@ -4344,20 +4358,8 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (544)
+## ✅ Done (543)
 _closed, evidence in refs_
-
-### `MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1` - Master Bedroom night light driven by the bed sensor, not motion (HA automation) — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **lighting** - status: **done**
-_created 2026-12-18 09:30 · updated 2026-12-18 09:40_
-- **Next:** None (closed). Check a real night via the activity: light on within ~5 s of a side leaving the bed.
-- **Forensic keys (6):**
-  - `tier`: 1
-  - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
-  - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
-  - `change_2026_12_18`: automation.master_bedroom_night_light (id 1797261311944) rewritten via the HA config API: triggers = bed_occupied_left_fast / right_fast off for 4 s (got up) and on for 1 s (lay down); got up at night (22-06 or house sleep) -> light.rgbw...
-  - `residual`: If one person lies down while the other is still up, the lights go off.
-  - `change_2026_12_18b`: Operator follow-ups: night ends 07:00 (was 06:00); got-up delay 4 s -> 2 s ('faster light up since bed is more precise'; 1-2 s flickers of the fast bed sensor were seen during turns, so 2 not 1). Renamed the device's 12 entities mastercl...
 
 ### `SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1` - A room vacated inside its sleep window leaves its main lights on all night (sleep gate turns off night lights only) — _WSJF 11.0 · v5 tc4 u2 /e1_
 thread: **lighting** - status: **done** - approval: **unreviewed**
