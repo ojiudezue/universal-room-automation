@@ -2537,6 +2537,8 @@ class AutomationHealthSensor(UniversalRoomEntity, SensorEntity):
         "sleep_gate_main_off_today",
         "sleep_gate_restores_today",
         "exit_still_on_after_retry_today",
+        # NIGHT-LIGHT-QUIET-HOURS-1 D3 day counter.
+        "night_light_quiet_suppressed_today",
     })
 
     def __init__(self, coordinator) -> None:
@@ -2699,10 +2701,23 @@ class AutomationHealthSensor(UniversalRoomEntity, SensorEntity):
             attrs["exit_still_on_after_retry_today"] = getattr(
                 a, "_exit_still_on_today", 0,
             )
+            # NIGHT-LIGHT-QUIET-HOURS-1 D3. night_light_quiet_suppressed_today =
+            # canonical entry / sleep-gate events today in which quiet held
+            # >= 1 night light off (at most one per event; reconciler skips
+            # not counted; resets at local midnight).
+            try:
+                attrs["night_light_quiet"] = a.night_light_quiet_status()
+            except Exception:  # noqa: BLE001
+                attrs["night_light_quiet"] = "off"
+            attrs["night_light_quiet_suppressed_today"] = getattr(
+                a, "_nlq_suppressed_today", 0,
+            )
         else:
             attrs["sleep_gate_main_off_today"] = 0
             attrs["sleep_gate_restores_today"] = 0
             attrs["exit_still_on_after_retry_today"] = 0
+            attrs["night_light_quiet"] = "off"
+            attrs["night_light_quiet_suppressed_today"] = 0
             attrs["service_calls_today"] = 0
             attrs["service_failures_today"] = 0
             attrs["cover_attempts_today"] = 0

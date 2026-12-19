@@ -173,6 +173,10 @@ from .const import (
     CONF_NIGHT_LIGHTS,
     CONF_NIGHT_LIGHTS_BY_DAY,
     DEFAULT_NIGHT_LIGHTS_BY_DAY,
+    CONF_NIGHT_LIGHT_QUIET_ENABLED,
+    CONF_NIGHT_LIGHT_QUIET_START,
+    DEFAULT_NIGHT_LIGHT_QUIET_ENABLED,
+    DEFAULT_NIGHT_LIGHT_QUIET_START,
     CONF_NIGHT_LIGHT_SLEEP_BRIGHTNESS,
     CONF_NIGHT_LIGHT_SLEEP_COLOR,
     CONF_NIGHT_LIGHT_DAY_BRIGHTNESS,
@@ -523,6 +527,14 @@ class RoomAutomation:
         self._sg_main_off_today: int = 0
         self._sg_restores_today: int = 0
         self._exit_still_on_today: int = 0
+        # NIGHT-LIGHT-QUIET-HOURS-1: canonical entry / sleep-gate events
+        # today in which quiet suppressed >= 1 night light (at most one per
+        # event; reconciler skips are not counted); rolls with
+        # _sg_roll_counters.
+        self._nlq_suppressed_today: int = 0
+        self._nlq_event_counted: bool = False
+        self._nlq_logged_window: str | None = None
+        self._nlq_bad_time_logged: bool = False
         self._sg_counter_date: str = dt_util.now().strftime("%Y-%m-%d")
         self.coordinator = coordinator
         self._humidity_fan_triggered_time: datetime | None = None
@@ -819,6 +831,12 @@ class RoomAutomation:
         No oracle ⇒ everything allowed (today's behaviour).
         """
         entities = list(entities or [])
+        # NIGHT-LIGHT-QUIET-HOURS-1 (plan §3 / D1): quiet filter runs BEFORE
+        # the oracle-None early return and the try, so neither a missing
+        # oracle nor an oracle exception can bypass it. ON only: quiet
+        # never blocks a turn_off (INV-NLQ-OFF).
+        if direction == "on":
+            entities = self._nlq_filter(entities)
         oracle = self._light_oracle()
         if oracle is None or not entities:
             return entities
@@ -828,6 +846,84 @@ class RoomAutomation:
             )
         except Exception:  # noqa: BLE001
             return entities
+
+    # ------------------------------------------------------------------
+    # NIGHT-LIGHT-QUIET-HOURS-1 (PLANNING_night_light_quiet_hours.md)
+    # ------------------------------------------------------------------
+
+    def night_light_quiet_active(self) -> bool:
+        """Is this room's night-light quiet window active right now?"""
+        cfg = self.config or {}
+        if not bool(cfg.get(CONF_NIGHT_LIGHT_QUIET_ENABLED, DEFAULT_NIGHT_LIGHT_QUIET_ENABLED)):
+            return False
+        from .lighting.resolver import night_light_quiet_active, parse_quiet_start
+
+        raw = cfg.get(CONF_NIGHT_LIGHT_QUIET_START, DEFAULT_NIGHT_LIGHT_QUIET_START)
+        if parse_quiet_start(raw) is None:
+            if not getattr(self, "_nlq_bad_time_logged", False):
+                self._nlq_bad_time_logged = True
+                _LOGGER.warning(
+                    "Night-light quiet [%s]: unreadable start time %r; quiet disabled",
+                    cfg.get("room_name", "Unknown"), raw,
+                )
+            return False
+        return night_light_quiet_active(
+            cfg, dt_util.now(), self._read_current_house_state(),
+        )
+
+    def night_light_quiet_status(self) -> str:
+        """Diagnostic: ``off`` (toggle off) / ``active`` / ``inactive``."""
+        cfg = self.config or {}
+        if not bool(cfg.get(CONF_NIGHT_LIGHT_QUIET_ENABLED, DEFAULT_NIGHT_LIGHT_QUIET_ENABLED)):
+            return "off"
+        return "active" if self.night_light_quiet_active() else "inactive"
+
+    def _nlq_filter(self, entities: list, count: bool = True) -> list:
+        """Drop this room's night lights from an ON target list while quiet.
+
+        No-op (same list back) when no night light is in ``entities`` or
+        quiet is not active. When ``count`` is True (canonical paths) the daily counter is bumped
+        at most once per event (``_nlq_event_counted`` is reset at the top of
+        ``handle_occupancy_change`` / ``_control_lights_entry``); the
+        reconciler passes ``count=False``. Logs INFO once per quiet window.
+        """
+        if not entities:
+            return entities
+        cfg = self.config or {}
+        night = set(cfg.get(CONF_NIGHT_LIGHTS) or [])
+        if not night or not any(e in night for e in entities):
+            return entities
+        if not self.night_light_quiet_active():
+            return entities
+        kept = [e for e in entities if e not in night]
+        if count and not getattr(self, "_nlq_event_counted", False):
+            self._nlq_event_counted = True
+            self._sg_roll_counters()
+            self._nlq_suppressed_today = getattr(self, "_nlq_suppressed_today", 0) + 1
+        start = cfg.get(CONF_NIGHT_LIGHT_QUIET_START, DEFAULT_NIGHT_LIGHT_QUIET_START)
+        now = dt_util.now()
+        day = now
+        try:
+            from .lighting.resolver import parse_quiet_start
+
+            hms = parse_quiet_start(start)
+            if hms is not None and (now.hour, now.minute, now.second) < hms:
+                day = now - timedelta(days=1)
+        except Exception:  # noqa: BLE001
+            pass
+        window_key = f"{day.strftime('%Y-%m-%d')}|{start}"
+        if getattr(self, "_nlq_logged_window", None) != window_key:
+            self._nlq_logged_window = window_key
+            _LOGGER.info(
+                "Night-light quiet [%s]: not turning on %s (quiet from %s until the house wakes)",
+                cfg.get("room_name", "Unknown"),
+                [e for e in entities if e in night], start,
+            )
+        return kept
+
+    def night_light_quiet_blocks(self, entity_id: str) -> bool:
+        """Reconciler seam: True when quiet suppresses turning ``entity_id`` on."""
+        return not self._nlq_filter([entity_id], count=False)
 
     def note_manual_light(self, entity_id: str, direction: str) -> None:
         """Record a person's change to a room light (listener / Room lights)."""
@@ -1389,6 +1485,7 @@ class RoomAutomation:
         or writes the sleep-gate quick-return record (D2).
         """
         self._refresh_config()
+        self._nlq_event_counted = False  # NLQ: one counted suppression per event
         room_name = self.config.get('room_name', 'Unknown')
         # SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 D5 (F1): evaluate the gate ONCE
         # per call. It used to run inside the debug-log arguments too (always
@@ -1496,6 +1593,7 @@ class RoomAutomation:
             self._sg_main_off_today = 0
             self._sg_restores_today = 0
             self._exit_still_on_today = 0
+            self._nlq_suppressed_today = 0
             self._sg_counter_date = today
 
     def _sleep_gate_capture_record(
@@ -1650,6 +1748,7 @@ class RoomAutomation:
 
     async def _control_lights_entry(self, state_data: dict[str, Any]) -> None:
         """Control lights on entry with night light support."""
+        self._nlq_event_counted = False  # NLQ: one counted suppression per event
         room_name = self.config.get('room_name', 'Unknown')
 
         action = self.config.get(CONF_ENTRY_LIGHT_ACTION, LIGHT_ACTION_NONE)
@@ -1735,12 +1834,13 @@ class RoomAutomation:
             # the main-light sleep authority is untouched.
             if self._house_state_is_sleep():
                 _mode = "sleep"
-            await self._turn_on_night_lights(mode=_mode)
-            self.coordinator.set_last_action(
-                "turn_on",
-                f"Turned on {len(night_lights)} night light(s) ({_mode})",
-                list(night_lights),
-            )
+            _sent = await self._turn_on_night_lights(mode=_mode) or []
+            # NLQ review LOW-1: report what was actually dispatched.
+            _held = [e for e in night_lights if e not in _sent]
+            _msg = f"Turned on {len(_sent)} night light(s) ({_mode})"
+            if _held and self.night_light_quiet_active():
+                _msg += f"; {len(_held)} held off by night-light quiet"
+            self.coordinator.set_last_action("turn_on", _msg, list(_sent))
             return
 
         # Slice B' (v5.103.28): resolver decides the entry set. ABSENT
@@ -1967,6 +2067,16 @@ class RoomAutomation:
             scene_id = welcome or slot_scene(self.config, slot)
             if not scene_id:
                 return False
+            # NIGHT-LIGHT-QUIET-HOURS-1 D1b: strip quiet-suppressed night
+            # lights from the scene's hold-check set so the scene still fires
+            # for the main lights. Nothing left (a night-lights-only set) ⇒
+            # no scene; the caller's per-light path (itself filtered) runs.
+            entry_set = list(entry_set or [])
+            if entry_set and self.night_light_quiet_active():
+                _nset = set(self.config.get(CONF_NIGHT_LIGHTS) or [])
+                entry_set = [e for e in entry_set if e not in _nset]
+                if not entry_set:
+                    return False
             result = await self._activate_scene_checked(slot, scene_id, entry_set)
             if welcome:
                 if result in (ARRIVAL_SCENE_RESULT_UNAVAILABLE, ARRIVAL_SCENE_RESULT_ERROR):
@@ -2182,7 +2292,7 @@ class RoomAutomation:
             self.config.get("room_name", "Unknown"), len(off_set),
         )
 
-    async def _turn_on_night_lights(self, mode: str = "sleep") -> None:
+    async def _turn_on_night_lights(self, mode: str = "sleep") -> list:
         """Turn on night lights with mode-specific settings.
 
         Args:
@@ -2196,7 +2306,7 @@ class RoomAutomation:
         night_lights = self.light_hold_allowed(night_lights, "on")
 
         if not night_lights:
-            return
+            return []
 
         # NIGHTLIGHT-RED-RECONCILE-PARITY-1: the shared resolver owns the
         # ENTIRE night-light param decision — brightness / colour /
@@ -2270,7 +2380,8 @@ class RoomAutomation:
                 {"entity_id": switches_as_lights}, blocking=False
             )
             _LOGGER.debug("Turned on %d night switch(es)", len(switches_as_lights))
-    
+        return list(night_lights)
+
     async def _turn_off_non_night_lights(self) -> None:
         """Turn off all lights that are NOT night lights."""
         lights = self.config.get(CONF_LIGHTS, [])
