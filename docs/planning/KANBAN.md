@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T06:46:04-06:00_ - _Data commit: `f920d82002b2`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-19T06:55:07-06:00_ - _Data commit: `838954421e16`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -719,11 +719,11 @@ _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
-_created 2026-12-07 14:10 · updated 2026-12-19 02:02_
+_created 2026-12-07 14:10 · updated 2026-12-19 08:20_
 - **⏰ Due:** 2026-12-22 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
 - **Origin:** 2026-12-07 - Operator: 'read latest update to kiosk satellite and see if v9 can be ported to kiosk satellite as a native dashboard. And if not the ura v8 Lovelace version' (https://kiosksatellite.com/docs/native-dashboards/)
 - **Next:** Task 3: operator reviews device shots (sent 19:03). Then: 15.6in check on Master (daytime), merge ks-native-fidelity to develop, Tier 2 reviews A+B, D0/D3/D4/D5 (Homelab told). V9-PANEL-LOAD-FLAKE-1 investigation in parallel.
-- **Forensic keys (23):**
+- **Forensic keys (24):**
   - `tier`: 1
   - `findings_2026_12_07`: KS 2026.12.3 (07 Dec) introduced native dashboards, 2026.12.4 added Gauge/Stack + on-screen-only entity reads. Vendor numbers, Echo Show 8, one dashboard: open 14.3 s vs 0.6 s, CPU 69.5% vs 2.4%, memory 556 vs 215 MB. Model = HA sections...
   - `ha_config_2026_12_08_aggregates`: [23:55 update: package regenerated with energy, energy_raw (5-min trigger), energy_series, security and climate sensors; installed via template.reload; attribute sizes 66-2700 B.] RESIDUAL: add a recorder exclude for sensor.ura_wall_* (d...
@@ -747,6 +747,7 @@ _created 2026-12-07 14:10 · updated 2026-12-19 02:02_
   - `INSTANCE_2026_12_12_aggregates_regex_split`: Overnight HA system log (websocket system_log/list, 02:02 CST): TemplateError 'No filter named regex_split found' at 12-11 20:17 from the energy synopsis attribute in /config/packages/ura_wall_aggregates.yaml (installed 12-08 23:55). reg...
   - `ks_gap_watch_2026_12_15`: Ran ks_release_watch.py 02:2x CST (rc 10): ks_version_seen 2026.12.6, 13 newer releases (2026.12.7-2026.12.19). Keyword matches: chart_card (12.8, 12.12, 12.13 Mini graph history up to a year, 12.14 Statistic card from long-term statisti...
   - `recheck_2026_12_19_overnight`: The wall aggregates energy template still errors: HA system_log shows 'No filter named regex_split' x19 since 12-18 09:31 CST (template on sensor.ura_energy_coordinator_battery_strategy). The one-line regex_replace fix recorded 12-12 is ...
+  - `fixed_2026_12_19_regex_split`: Applied 08:20 (morning check): live /config/packages/ura_wall_aggregates.yaml line now {{ ew | regex_replace('[.;].*$', '') if ew else '' }} (backup .claude/scratch/ura_wall_aggregates.yaml.bak-20261219-regexsplit); same line committed o...
 
 ### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
@@ -1879,10 +1880,10 @@ _created 2026-12-16 · updated 2026-12-18 02:06_
 
 ### `MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1` - Master Bedroom night light driven by the bed sensor, not motion (HA automation) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **lighting** - status: **waiting_me**
-_created 2026-12-18 09:30 · updated 2026-12-19 01:10_
-- **⏰ Due:** 2026-12-19 09:00
+_created 2026-12-18 09:30 · updated 2026-12-19 08:20_
+- **⏰ Due:** 2026-12-20 09:00
 - **Next:** Check the first nights: false lights vs real exits (traces plus pressure history), and whether the right side still needs 8 s. If the operator recalibrates the right pad, the binaries improve (URA occupancy uses _slow) and the light rule...
-- **Forensic keys (35):**
+- **Forensic keys (36):**
   - `tier`: 1
   - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
   - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
@@ -1918,6 +1919,7 @@ _created 2026-12-18 09:30 · updated 2026-12-19 01:10_
   - `change_2026_12_19_calibrated`: Searched all 36 bed-device entities. The relative signal is calibrated_{left,right}_pressure (0-100% between the pad's own unoccupied/occupied calibration points). Triggers are now calibrated left <10% for 0.5 s and right <6% for 8 s; la...
   - `operator_2026_12_19_right3`: Now. Do 3s
   - `change_2026_12_19_right3`: Right hold 8 s -> 3 s (lay_down need matched). Backtest: ~4.5 s median latency, ~2.9 false lights/night (was 0.6 at 8 s). Operator accepted the trade-off. Backup .claude/scratch/automation_master_bedroom_night_light.pre-right3-20261219.j...
+  - `redate_2026_12_19`: Re-dated from 12-19 09:00: last night ran four different trigger settings (pressure rewrite, left 0.5 s, calibrated thresholds, right 8 s -> 3 s at ~08:30), so it cannot score false lights vs exits for the final rule. Tonight (12-19/20) ...
 
 ## 🚀 Shipped (organic open) (10)
 _live, awaiting proof_
