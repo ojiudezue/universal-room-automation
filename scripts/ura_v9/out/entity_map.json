@@ -435,6 +435,7 @@
  "light.levds_dimmer_c26a_light": "explicit, exists in registry/states",
  "light.media_room_mediaroomdimmer": "explicit, exists in registry/states",
  "light.minir4m_jayabath_overhead": "explicit, exists in registry/states",
+ "light.polyfan_508s_rgb_light": "explicit, exists in registry/states",
  "light.ratgdov25i_dbfe2a_light": "explicit, exists in registry/states",
  "light.rgbw_light_jullison_wifi_patio1": "explicit, exists in registry/states",
  "light.rgbw_light_jullison_wifi_patio2": "explicit, exists in registry/states",

@@ -13,6 +13,26 @@ PRIMARY_TYPES = {"bedroom", "common_area", "generic", "media_room", "utility"}
 ZONE_ORDER = ["Back Hallway", "Master Suite", "Entertainment", "Upstairs", "Outside", None, ""]
 
 
+# Dashboard-only extra controls per room (operator 2026-12-19), NOT URA room config: room name -> [(entity_id, label)].
+# They show as light controls on the v9 room page and in the native room popup, never in the room's `lights`.
+ROOM_EXTRAS = {
+    "Master Bedroom": [("light.polyfan_508s_rgb_light", "Fan LEDs")],
+}
+ROOM_ROWS_MAX = 7   # "In this room" row cap on the v9 room page (Master Bedroom: 2 lights + Fan LEDs + 2 fans + blinds + URA)
+COLOUR_MODES = {"hs", "xy", "rgb", "rgbw", "rgbww"}
+DIM_MODES = {"brightness", "color_temp", "white"} | COLOUR_MODES
+
+
+def light_kind(R, eid):
+    """'colour' | 'dim' | 'onoff' from the light's own supported_color_modes (state attributes, never the id)."""
+    if not eid or not eid.startswith("light."):
+        return "onoff"
+    modes = set(((R.state(eid) or {}).get("attributes", {}) or {}).get("supported_color_modes") or [])
+    if modes & COLOUR_MODES:
+        return "colour"
+    return "dim" if modes & DIM_MODES else "onoff"
+
+
 def slug(title):
     return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
 
@@ -45,6 +65,8 @@ def room_ents(R, r):
         fan_t=cfg.get("fan_temp_threshold"), adj=cfg.get("adjacent_rooms") or [], egress_cfg=bool(cfg.get("is_egress_window")),
         cover_type=cfg.get("cover_type") or "shade",
         slug=slug(short(r["title"])),
+        # dashboard-only extra controls (ROOM_EXTRAS): kept OUT of `lights`, which feeds the room/zone light counts
+        extras=[dict(entity=R.ext(x, required=False), label=lab) for x, lab in ROOM_EXTRAS.get(short(r["title"]), []) if R.ext(x, required=False)],
     )
 
 
@@ -278,8 +300,9 @@ ${vol!=null?`<div class="row" style="margin-top:6px"><span class="sm dim">Volume
 
 
 def ctl_row(entity, label, kind):
-    """A full-width row button: label + state, tap = toggle, hold = more-info."""
-    state_js = {"light": "s==='on'?'on':'off'", "fan": "s==='on'?'on':'off'", "cover": "s", "switch": "s==='on'?'on':'off'"}[kind]
+    """A full-width row button: label + state, tap = toggle, hold = more-info. kind 'dim' shows 'on · 40%' while on."""
+    dim_js = ("s==='on'?('on · '+Math.round(Number(((states['%s']||{}).attributes||{}).brightness||0)/2.55)+'%%'):'off'") % entity
+    state_js = {"light": "s==='on'?'on':'off'", "dim": dim_js, "fan": "s==='on'?'on':'off'", "cover": "s", "switch": "s==='on'?'on':'off'"}[kind]
     body = ("[[[ const s=states['%s']?states['%s'].state:'unavailable';const on=['on','open','opening','playing'].includes(s);"
             "return `<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%%\"><span style=\"font-weight:600;white-space:normal;text-align:left;line-height:1.25;min-width:0\">%s <span style=\"color:#8a9299;font-weight:400\">${%s}</span></span>"
             "<span style=\"flex-shrink:0;width:38px;height:22px;border-radius:11px;background:${on?'#2c6268':'#3a3f44'};position:relative\"><span style=\"position:absolute;top:3px;left:${on?19:3}px;width:16px;height:16px;border-radius:50%%;background:${on?'#5fc4cf':'#8a9299'}\"></span></span></div>` ]]]"
@@ -290,6 +313,35 @@ def ctl_row(entity, label, kind):
                                 {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
                        "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}]}},
             "custom_fields": {"b": body}}
+
+
+def colour_swatch(entity):
+    """A small round swatch of the light's current rgb_color; tap/hold open more-info (HA's own colour picker)."""
+    bg = ("[[[ const a=(states['%s']||{}).attributes||{};const c=a.rgb_color;"
+          "return (states['%s']||{}).state==='on'&&c?`rgb(${c[0]},${c[1]},${c[2]})`:'#3a3f44' ]]]") % (entity, entity)
+    return {"type": "custom:button-card", "entity": entity, "show_name": False, "show_icon": False, "show_state": False,
+            "tap_action": {"action": "more-info", "entity": entity}, "hold_action": {"action": "more-info", "entity": entity},
+            "styles": {"card": [{"width": "26px"}, {"height": "26px"}, {"border-radius": "50%"}, {"padding": "0"}, {"box-shadow": "none"},
+                                {"border": "2px solid #2b2f33"}, {"background": bg}]},
+            "extra_styles": ":host{max-width:none !important;width:26px;flex-shrink:0}"}
+
+
+def brightness_slider(entity):
+    """Core HA tile card with the light-brightness feature (calls light.turn_on brightness_pct); no new HACS card."""
+    return {"type": "tile", "entity": entity, "name": "Brightness", "icon": "mdi:brightness-6", "hide_state": True,
+            "tap_action": {"action": "none"}, "icon_tap_action": {"action": "none"}, "features": [{"type": "light-brightness"}],
+            "card_mod": {"style": "ha-card { background:#16181a; border:none; box-shadow:none; border-radius:12px; }"}}
+
+
+def light_row(entity, label, kind):
+    """A light row by capability: onoff = the plain row; dim = row with % + a brightness slider; colour = + a swatch."""
+    if kind == "onoff":
+        return ctl_row(entity, label, "light")
+    row = ctl_row(entity, label, "dim")
+    if kind == "colour":
+        row = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True, "cards": [row, colour_swatch(entity)],
+               "layout": {"grid-template-columns": "1fr auto", "grid-gap": "8px", "align-items": "center", "margin": "0"}}
+    return {"type": "vertical-stack", "cards": [row, brightness_slider(entity)], "card_mod": {"style": "#root { gap: 4px; }"}}
 
 
 COVER_OPEN_TILT, COVER_CLOSE_TILT = 16, 32   # CoverEntityFeature bits (HA cover/const.py)
@@ -390,7 +442,9 @@ def room_page(R, e, owner):
     memory = tile("memory", ROOM_MEMORY, E=e)
     rows = []
     for i, l in enumerate(e["lights"][:3]):
-        rows.append(ctl_row(l, "Light" if len(e["lights"]) == 1 else f"Light {i + 1}", "light"))
+        rows.append(light_row(l, "Light" if len(e["lights"]) == 1 else f"Light {i + 1}", light_kind(R, l)))
+    for x in e.get("extras") or []:
+        rows.append(light_row(x["entity"], x["label"], light_kind(R, x["entity"])))
     fans = e["fans"][:2]
     for i, f in enumerate(fans):
         rows.append(ctl_row(f, "Fan" if len(fans) == 1 else nice(R, f, f"Fan {i + 1}", e.get("name", "")), "fan"))
@@ -402,7 +456,7 @@ def room_page(R, e, owner):
         rows.append(r_)
     if e["auto"]:
         rows.append(ctl_row(e["auto"], "URA automation", "switch"))
-    here = tile("here", ROOM_HERE, E=e, extra={"rows": ({"type": "vertical-stack", "cards": rows[:6], "card_mod": {"style": "#root { gap: 6px; }"}},
+    here = tile("here", ROOM_HERE, E=e, extra={"rows": ({"type": "vertical-stack", "cards": rows[:ROOM_ROWS_MAX], "card_mod": {"style": "#root { gap: 6px; }"}},
                                                     [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"top": "74px"}, {"z-index": "2"}])} if rows else None)
     music = tile("music", ROOM_MUSIC, E=e, tap={"action": "more-info", "entity": e["media"]}) if e["media"] else tile("music", "return CSS+`" + "${hd('music','Music','No speaker in this room')}`;")
     # Plan default P1 (URA-V9-DASHBOARD-1, HVAC-ZONE-PRESET-CONTROL-1 parked): no direct mode/preset writes from v9;
