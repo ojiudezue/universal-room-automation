@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T00:20:39-06:00_ - _Data commit: `bf48179f541e`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T00:42:30-06:00_ - _Data commit: `676e3e446f0a`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -341,7 +341,9 @@ thread: **presence** - status: **planned**
 _created 2026-10-25 · updated 2026-11-04 02:11_
 - **Why:** Raw BLE flapping and floor jumps (Jaya Bedroom <-> Garage A) feed room occupancy, night lights and sleep logic; URA smoothing cuts it ~3.5x but the source is noisy.
 - **Next:** Me: revive the parked K-tick grace re-arm (plan §7; K=4 rescued 10-29 06:34 but held 4 of 36 exits >= 30 min vs 2) - re-read PRESENCE_ARCHITECTURE_STATE_OF_PLAY.md + SENSOR_FLEET_CLASSES.md in full, re-run the D1.0 replay on the 11-02/11...
-- **Forensic keys (19):**
+- **Forensic keys (21):**
+  - `applied_2026_12_19`: Applied 01:05 CST via Bermuda options flow calibration2_scanners (REST, backup .claude/scratch/core.config_entries.bak-202612190100-bermuda). Names resolved through the device registry (Wi-Fi MAC = BT MAC - 2) and asserted at 0 before sa...
+  - `discriminator_2026_12_19`: Morning 12-20: Oji/Ezinne room_transitions 22:00-06:00 vs 12-16/17 (Oji 87, Ziri 96): expect a clear drop in master-suite flips, and no new BLE misplacement in AV Closet / Ziri Bathroom.
   - `operator_2026_12_19_approve`: 3. The Bluetooth adjustments for the master suite, AV closet and Ziri's bathroom. YES
   - `approved_action_2026_12_19`: Me, morning once the house is awake: back up Bermuda options, set rssi_offsets (Master Bathroom 34:cd:b0:77:65:de and 34:b7:da:ca:42:16 -6, AV Closet d8:85:ac:f0:b5:a2 -9, Ziri Bathroom b0:81:84:f5:b9:22 -6), reload, then compare overnig...
   - `INSTANCE_2026_12_17_master_suite`: Night 12-16/17 (22:00-06:00, room_transitions): Oji 87 transitions (Master Bathroom<->Master Bedroom 55, AV Closet<->Master Bedroom 25), Ziri 96 (Jaya Bedroom<->Ziri Bathroom 43, Ziri Bathroom<->Ziri Bedroom 24, Game Room<->Jaya Bedroom ...
@@ -967,22 +969,23 @@ _created 2026-12-10 09:40 · updated 2026-12-16 02:32_
   - `built_2026_12_16_overnight`: Built on fix/overnight-1216-d7-perimeter-pair (54127c5bc + ce61da1de): retired the perimeter_alert_nm_routing _PAIR_DRILLS entry with a note (victim self-clears _pa_mod._scheduled at test_exterior_cycle2.py:375). D7 pair drills + victim ...
 
 ### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#5 · WSJF 0.8 · v5 tc3 u2 /e13_
-thread: **energy** - status: **review** - approval: **blocked**
-_created 2026-12-18 02:06 · updated 2026-12-18 11:30 · initial_
+thread: **energy** - status: **review** - approval: **approved**
+_created 2026-12-18 02:06 · updated 2026-12-19 01:10 · initial_
 - **Problem / Solution:**
   - Problem: when an EV is charging, URA holds the home battery reserve so the battery is not drained into the car. It does this by sending the reserve value to Enphase on every 5-minute decision tick, even when the battery already holds tha...
 - **Origin:** 2026-12-18 - Overnight 12-18: anomaly_log battery_write_churn reserve_soc 13 writes/h at 01:19 CST; traced in recorder call_service events.
-- **Next:** APPROVE: deploy the EVSE-hold reserve gate (Tier 3 checkpoint) -> I ship it and check the next overnight charge (<=2 reserve writes per charging hour, no churn alarm, reserve held).
+- **Next:** Me, the 12-19 morning window (house awake): merge fix/evse-hold-reserve-dedupe into develop with candidate/overnight-1218 (already merged), README, deploy.sh, restart, verify HACS + PR diff, then check the next overnight EV charge (<=2 r...
 - **Tags:** tier-3, measure-before-build, no-fabrication-verify
 - **Parsimony:** [AMBIGUOUS - operator pick (Tier 3)] During an EVSE hold URA dispatches an unchanged reserve value to Enphase every tick.
 - **Refs:** custom_components/universal_room_automation/domain_coordinators/energy.py; custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
-- **Forensic keys (6):**
+- **Forensic keys (7):**
   - `tier`: 3
   - `evidence_2026_12_18`: Recorder events (read-only, 02:0x CST): number.set_value value=48 on number.iq_battery_hacs_battery_reserve at 00:09:03 and every 5 min after (17 calls 00:09-01:29; 24 on 12-18 by 02:00, all value 48). Live entity already reads 48, pendi...
   - `gate_2026_12_18`: (1) VALIDITY: STILL-REAL, measured tonight. (1b) CONFIG-FIRST: no knob - raising the churn limit only hides it; the EVSE hold enable switch would drop the protection. (2) PRIOR-ART: REUSE the pre-write hardware read already taken for the...
   - `paged_2026_12_18_overnight`: Paged 02:08 CST in one quiet notification (notify.madronehapushover via HA REST, priority -1).
   - `build_2026_12_18`: Built 2026-12-18 on fix/evse-hold-reserve-dedupe (931dffda7 + fix-up 6caeed251 + docs fa7423901). Operator: 'Yes fix this but first find out why' -> audit AUDIT_evse_hold_reserve_resend_prior_art.md (accident: v3.11.0 overlay append neve...
   - `validated_suite_2026_12_18`: Full-suite name-diff 6caeed251 vs 6a27cf0b0 (URA_SOURCE_MUTATION=1): 0 new failures (18 vs 23 failed; 5 gone in test_dp_drain_target_value_stamp.py, mechanism not verified); isolated changed files 0/0; new file 85 passed; D7 hygiene 58 p...
+  - `operator_2026_12_19_deploy`: Deploy the battery reserve fix at the next morning window
 
 ## ⏸️ Waiting on operator (45)
 _needs a human call — groomed first_
@@ -1986,10 +1989,10 @@ _created 2026-12-16 · updated 2026-12-18 02:06_
 
 ### `MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1` - Master Bedroom night light driven by the bed sensor, not motion (HA automation) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **lighting** - status: **waiting_me**
-_created 2026-12-18 09:30 · updated 2026-12-18 09:40_
+_created 2026-12-18 09:30 · updated 2026-12-19 01:10_
 - **⏰ Due:** 2026-12-19 09:00
-- **Next:** Daytime test while the bed is empty: set the fan light white, turn it off, and expect flag on, then an immediate re-save (one flash), red stored and flag off. A plain bed-empty for 5 min with the flag off gives no flash (trace: failed_co...
-- **Forensic keys (19):**
+- **Next:** Check the first nights: false lights vs real exits (traces plus pressure history), and whether the right side still needs 8 s. If the operator recalibrates the right pad, the binaries improve (URA occupancy uses _slow) and the light rule...
+- **Forensic keys (22):**
   - `tier`: 1
   - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
   - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
@@ -2009,6 +2012,9 @@ _created 2026-12-18 09:30 · updated 2026-12-18 09:40_
   - `build_2026_12_19_tighten`: Reviewed against HA source: continue_on_error ignores only HomeAssistantError, while vol.Invalid/TemplateError/ServiceNotFound/ConditionError still stop the run (helpers/script.py:556-587); the time condition handles midnight crossing (c...
   - `operator_2026_12_19_no_flash`: I don't like the flash is it still there and how to eliminate it?
   - `build_2026_12_19_flag`: New helper input_boolean.master_bedroom_fan_light_needs_red (UI-created, restores across restarts). It is set when the fan light is turned off in a non-red colour (a step before choose, so it is recorded at night too) and cleared when re...
+  - `operator_2026_12_19_trigger_happy`: Bed sensor actuation of that automation is trigger happy. Ezinne roller over and light came on and then turned off. A blip. It should catch real bed exits
+  - `operator_2026_12_19_recal`: I can recalibrate the right sensor so hr weight is better registered ... The recalibration will be a new baseline though and it will make history less valid
+  - `build_2026_12_19_pressure`: Measured over 8 nights (12-11..12-19, night hours). Both pads' trigger_pressure sits at ~75% of the empty-to-occupied band, so the fast binaries flip on weight shifts: the old 'fast off 2 s' rule would fire ~17 false lights/night per sid...
 
 ## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
