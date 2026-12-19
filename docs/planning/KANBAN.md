@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T12:44:10-06:00_ - _Data commit: `8c72f85f0e46`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-19T15:25:40-06:00_ - _Data commit: `d33fec00c28b`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -1708,10 +1708,11 @@ _created 2026-10-10 16:00 · updated 2026-12-19 08:40_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** ANSWER: NM objective (proposed: one phone gets URA's safety/health pages - stuck or dead sensors, water/smoke when added, URA errors - and nothing routine) -> I enable NM. DO (household, ~10 min): press each wall switch once per room whi...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (11):**
+- **Forensic keys (12):**
   - `operator_2026_12_19_hybrid`: 'We may do a hybrid' (re: moving every relay to off-only). Plan updated: per-room groups A auto on+off via room lights + dark-only, B off-only, C untouched; auto_switches emptied (no darkness check).
   - `operator_2026_12_19_stage0`: Operator 12-19 PM (verbatim): 'Do these for sure' (anti-interference back on for the 4 radars; Master Bath 3 m -> 2.5 m and motion 5 -> 4, lights manual until it stops flapping; Grandma retune only if still above 4 re-triggers/day once t...
   - `done_2026_12_19_stage0`: Applied 12-19 ~15:20 CST via supervisor API (no restart): anti-interference ON on Living Room, Chinenye (0xa4c138a55ceaf91b), Grandma (0xa4c138e339839ae6), Kelechi (0xa4c1386323f3a289), registry-resolved; Master Bath radar distance 2.5, ...
+  - `car_2026_12_19`: Operator: 'car is reconnected'. Verified: jlr_incontrol entry loaded, 60/67 entities live (fuel 25, range, odometer, alarm Armed, 12 V 13.6, vehicle_state), 7 unavailable. Car page back in the v9 Wigton dashboard plan.
   - `plan_2026_12_19`: Audit docs/planning/AUDIT_wigton_lightup_2026_12_19.md (G2 PASS v5.108.62, G3 PASS, G4 FAIL anti-int OFF on Kelechi/Chinenye/Grandma/Living Room, G5 FAIL as written - gate mis-specified, Master Bath flapping 24.7/day since 12-13, G11 hal...
   - `superseded_next_2026_12_19_pm`: APPROVE: Stage 0 changes on Wigton (anti-interference ON x4, attach IRK trackers to persons + create Chinenye/Kelechi/Grandma Joe persons, drop 5 stray Madrone trackers from person.omonele, install layout-card + kiosk-mode, enable NM wit...
   - `operator_2026_12_19_lightup`: Wigton has irks now. So I'm preparing to light it up with Ura. Do an audit of what needs doing. Plan a urav9 style dashboard custom to that house as the new default. Look at the sensor fleet tuning needed. Refer to last tuning results we...
