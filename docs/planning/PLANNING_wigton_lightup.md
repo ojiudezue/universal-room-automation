@@ -44,11 +44,11 @@ sensors, no siren.
 | G5 | Flicker | **FAIL as written; gate is mis-specified** | operator PICK | Baseline (2.4/day) was measured AFTER tuning, so "halve it" asks for an improvement no step produces. Fleet is 1.86/day now (better than baseline). Proposal in §3. Real outliers: Master Bath (24.7/day, continuous since 12-13 14:00), Grandma (9.4/day). |
 | G11 | People enrolled | **NOT MET** (half done) | me **[change]** + household | 4 IRK trackers exist (Omonele, Chienye, Grandma Joe, Kelechi; created 12-19). Only `person.omonele` exists and its IRK tracker is not attached; it carries 5 Madrone-owner mobile_app trackers reading `unknown`. |
 | A1 | Notifications | **missing** | me **[change]** | NM is off; without it no alert (stuck radar, unavailable devices, camera person) reaches anyone. Enable NM + Companion app to Omonele's Android (+ operator). |
-| A2 | Areas | gap | me **[change]** | 17 Shelly 2PM devices (34 channels) and 4 dimmers have no area; rooms and the dashboard cannot see them. Assign from the household's answers (Q list). |
-| A3 | Health hygiene | open | me / household | 219 unavailable entities: JLR integration retired (64, remove), Music Assistant 57, Sonos 19, UniFi 19, Protect 18 (check). Overkiz needs re-auth (Master Bathroom + Chinenye blinds are in URA rooms). 3 blinds < 30% battery. |
+| A2 | Areas | gap | me **[change]** | 17 Shelly 2PM devices (34 channels) and 4 dimmers have no HA area. Several are already in room configs (e.g. Gym `shelly2pmg4_..._output_0/1`), so URA sees them; the area matters for the dashboard and for future room creation. Assign from the household's answers. |
+| A3 | Health hygiene | open | me / household | 219 unavailable entities. **The car:** `jlr_incontrol` is configured and enabled (Omonele's account, 63 enabled + 20 disabled entities) but every entity is unavailable. HA Repairs shows `config_entry_reauth_jlr_incontrol` since 12-07 and `incontrol_retired` since 12-19 12:19, i.e. the integration reports that JLR's InControl service was retired. Keep the car on the plan: re-auth if that is still possible, else move to the replacement integration (to confirm with the household / operator). Also Music Assistant 57, Sonos 19, UniFi 19, Protect 18 (check). Overkiz needs re-auth (Master Bathroom + Chinenye blinds are in URA rooms). 3 blinds < 30% battery. |
 | A4 | Dashboard cards | missing | me **[change]** | layout-card + kiosk-mode not installed (v9 needs both). |
 | A5 | Stuck-radar no-page gap | open card | - | WIGTON-STUCK-ZX-NO-PAGE-1: the room-level P22 page (4 h) is the real backstop once NM is on; the house-level trip-wire becomes partly live with IRKs. Re-assess after Stage 3; no build needed to start. |
-| A6 | Zoning | open | household | Gym and House have no zone; Formal Dining sits in Master Suite. Confirm (Q list). |
+| A6 | Zoning | open | household | Gym and House have no zone. Kitchen is in both Back hallway and Entertainment Zone, and both zones use the same downstairs Ecobee (`climate.master_closet_ecobee_downstairs`); Formal Dining sits in Master Suite. Confirm (Q list). |
 
 ## 2. Staging (runbook stages, adjusted for what the operator asked)
 
@@ -95,9 +95,9 @@ already tuned, and at off-only settings a re-trigger can only delay an auto-off,
 
 | Area | Setting at light-up | Why / what it does |
 |---|---|---|
-| Room lights | entry `none`, exit `turn_off`, night lights empty, sleep protection off | Nothing turns on by itself. Lights left on go off after the room is empty (occupancy timeout, 5 min default; confirm for radar rooms at Stage 2). |
-| Fans / plugs / relays | `manual_devices` / `manual_switches` only; Fan Mode `off`; humidity fans unset | Off when the room empties; never on. |
-| Covers (35 blinds) | no cover config in rooms; Cover Automation switch OFF | URA does not move blinds at all until asked. |
+| Room lights | Already set in every room (read 12-19): entry `none`, exit `turn_off`, no night lights, timeouts 2-30 min. Keep. Sleep protection off. | The lights lists are small (0-2 per room); most loads are Shelly relays in `auto_switches`, see next row. |
+| Relays / plugs (`auto_switches`) | **[change]** move every room's `auto_switches` to `manual_switches` (17 rooms, ~35 relays; Master Bathroom 8, Gym 4, Chinenye 4). Fan Mode `off`; humidity fans unset. | `auto_switches` turn ON at entry (automation.py:1728), which breaks 'never on'. `manual_switches` only turn off when the room empties (automation.py:1737). This is the one real config change for off-only. |
+| Covers (13 rooms have blinds configured, 35 blinds) | Cover Automation switch OFF in every room (keep the cover lists for the dashboard) | URA does not move blinds until the household asks. |
 | Climate | HVAC coordinator ON, observation ON, **and** Override Arrester, AC Nudge, AC Reset OFF | Observation alone is not read-only (arrester/nudge/reset are not gated by it). One week of logged decisions per Ecobee zone with zero writes; then the household picks a level (Q list). |
 | Presence | ON, kill switches at defaults (away veto ON) | Computes home/away/sleep from IRK phones + Bermuda (58 Shelly BLE proxies) + room radars. Drives nothing at Stage 1-2 because every consumer is off. |
 | Security | ON, no locks/entries configured (none exist), observation off, perimeter alerts only if the household wants them | 9 Protect cameras can send "person at the front door / back yard" alerts through NM. Off until answered. |
@@ -106,27 +106,31 @@ already tuned, and at off-only settings a re-trigger can only delay an auto-off,
 
 ## 5. Wigton v9 dashboard (the new default)
 
-Finding: the v9 generator builds rooms from the registry, but the house-level views are Madrone-hard-coded (energy,
-cameras, cars, Kwikset locks, persons, weather, 3 HVAC zones, `/ura-v9/` paths, ssh host `ha`). A Wigton build is a
-generator refactor, ~3-4 days, Tier 2 (dashboard code, no URA integration change).
+Corrected 12-19 after reading Wigton's URA config: the house facts the dashboard needs are already in URA settings,
+so there is no per-house settings file. The generator reads them from the config entries it already loads:
 
-- **Per-house config** `scripts/ura_v9/houses/wigton.yaml` (and `madrone.yaml` with today's values, so Madrone output is
-  byte-identical): ws URL + token env, ssh host, url_path `ura-wigton-v9`, title, zone order (Back hallway, Upstairs,
-  Entertainment, Master Suite), weather `the NWS weather entity (registry lookup)`, feature flags
-  `energy/vehicles/garages/locks: false`, `cameras: protect`.
-- **Views for Wigton:** Home (who's home from `person.*`, house state, weather, rooms needing attention), Rooms (by
-  zone, room popups with lights/fans/blinds), Climate (3 Ecobee zones derived from the zone manager, not `zone_1..3`),
-  Security-lite (Protect cameras + doorbell events, no locks), People, Health (unavailable devices, batteries, stuck
-  radars, URA automation health). Dropped: Energy, Draws, Cars, Actions (until Wigton has its own scripts).
-- **Registry, not names:** persons from `person.*`, cameras/covers/locks by platform + device_class, never by id
-  pattern. Removes the remaining string guesses (`pages.py:576, 622`).
-- **Default:** HA has a per-user/browser default dashboard setting; the generator has no "set default" step. Decide
-  with the household which devices default to it (Q list) and set it after a visual review. No KS native panel at
-  Wigton (`--only v9`).
-- **Tests:** synthetic Wigton snapshot build asserting no `envoy|span|phalanx|camera.<madrone>` strings, feature-flag
-  tests, Madrone output byte-identical before/after the refactor.
-- **Dependency:** the generator needs URA's entities, so it can only build after Stage 1. Order: refactor + tests now →
-  Stage 1 → build Wigton → visual review → household sees it.
+| Dashboard need | Where it lives in URA (Wigton values) |
+|---|---|
+| Zones, order, rooms per zone | Zone Manager `zones` (Back hallway, Entertainment Zone, Master Suite, Upstairs Zone) |
+| Climate zones | Zone Manager `zone_thermostat` per zone (3 Ecobees; two zones share the downstairs unit) |
+| Weather, outside temp/humidity | Home entry `weather_entity`, `outside_temp_sensor`, `outside_humidity_sensor` (NWS) |
+| People | Home entry `tracked_persons` (today only Omonele; add the others at Stage 0) |
+| Zone speakers | Zone Manager `zone_player_entity` |
+| Which coordinators exist | Coordinator Manager `*_coordinator_enabled` (energy off -> no energy page) |
+| Car | registry: the `jlr_incontrol` device's entities (range, fuel/charge, location), not id patterns |
+| Cameras | registry: `unifiprotect` camera entities |
+
+Generator changes: replace `ZONE_ORDER`, the hard-coded persons, weather, `zone_1..3` climate and the energy/camera/car
+id lists with reads of the above; show a page only when its source exists (energy off -> no Energy/Draws; car page from
+whichever vehicle integration the registry has); make the URL path and the ws/ssh host the only per-house arguments
+(`--house wigton`). Madrone's output must stay byte-identical. Tier 2 dashboard code, about a day with tests.
+
+- **Views for Wigton:** Home, Rooms by zone, Climate (3 Ecobees), Car (once the JLR integration works again),
+  Cameras (Protect), People, Health. No Energy/Draws.
+- **Default:** the generator has no "set default" step; set the HA default dashboard on the household's devices after
+  a visual review (Q list). No KS native panel at Wigton (`--only v9`).
+- **Tests:** Wigton snapshot build with no Madrone ids; Madrone byte-identical before/after.
+- **Dependency:** builds after Stage 1 (needs URA's entities).
 
 ### Acceptance criteria
 - **Verify:** Madrone `generate.py` output byte-identical before/after the refactor.
