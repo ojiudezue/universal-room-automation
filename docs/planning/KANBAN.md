@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T02:23:24-06:00_ - _Data commit: `dca33af799a5`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T02:28:54-06:00_ - _Data commit: `2d00aa934cee`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -2004,7 +2004,7 @@ thread: **lighting** - status: **waiting_me**
 _created 2026-12-18 09:30 · updated 2026-12-19 01:10_
 - **⏰ Due:** 2026-12-19 09:00
 - **Next:** Check the first nights: false lights vs real exits (traces plus pressure history), and whether the right side still needs 8 s. If the operator recalibrates the right pad, the binaries improve (URA occupancy uses _slow) and the light rule...
-- **Forensic keys (26):**
+- **Forensic keys (29):**
   - `tier`: 1
   - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
   - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
@@ -2028,9 +2028,12 @@ _created 2026-12-18 09:30 · updated 2026-12-19 01:10_
   - `operator_2026_12_19_recal`: I can recalibrate the right sensor so hr weight is better registered ... The recalibration will be a new baseline though and it will make history less valid
   - `build_2026_12_19_pressure`: Measured over 8 nights (12-11..12-19, night hours). Both pads' trigger_pressure sits at ~75% of the empty-to-occupied band, so the fast binaries flip on weight shifts: the old 'fast off 2 s' rule would fire ~17 false lights/night per sid...
   - `operator_2026_12_19_fan_first`: the master DREO light likely need the fan on first before the light can be turned on ... I turned the fan off and the automation stopped turning the light on. So maybe the sequence is fan on at zero. Light on and then color on? ... Red t...
-  - `finding_2026_12_19_fan_power`: CONFIRMED from recorder + Dreo debug: fan off at 01:51:56. Before that the LED came on (01:26, 01:37). After it (02:08, 02:18) atm_light_on True was sent with no skip, but the light never turned on, and the off->on retry failed too. The ...
+  - `finding_2026_12_19_fan_power`: CORRECTED: not fan power. Dreo debug: every working run sent atmon alone (brightness already level 2, skipped). From 02:00 the automation asks 40% (level 1), so atmbri was sent ~60 ms before atmon and the device dropped both (atm_brightn...
   - `change_2026_12_19_faster`: Left wait 3->2 s (lay_down need matched), night light transition 1->0. Right stays 8 s. Backup .claude/scratch/automation_master_bedroom_night_light.pre-fast-20261219.json.
-  - `pending_2026_12_19`: ANSWER: can the Dreo app light the backlight with the fan off (a light-only power mode)? If not: is fan speed 1 acceptable at night (fan on -> light -> red; lay_down restores the fan off only if the automation powered it)?
+  - `operator_2026_12_19_not_fan`: I checked in ha and I can turn on the LEDs without turning on the fan. So the light not turning on is puzzling ... It possible my attributing it to turning on the fan is spurious. Something else is up.
+  - `fix_2026_12_19_split`: Dreo turn_on now carries no data (atmon alone). After 'on' is confirmed and 1.5 s pass, brightness_pct is sent alone if it differs, then the colour backstop runs. Live test: on alone -> on, red, level 2. Backup .claude/scratch/automation...
+  - `operator_2026_12_19_pressure`: I guess the pressure threshold is fine. It's working and Ezinne's tossing hasn't triggered it. Note that the bed sensor is relative and can drift.
+  - `residual_2026_12_19_drift`: Raw thresholds (left 9, right 23) assume a fixed empty baseline; the pad is relative and drifts. Candidate trip-wire: a weekly read of the daytime empty-bed raw median per side; alert if it moves past ~half the gap to the threshold. Not ...
 
 ### `V9-ROOM-FANS-AND-TILT-BLINDS-1` - v9 room page showed one fan per room and only up/down for tilt (cell) blinds — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
