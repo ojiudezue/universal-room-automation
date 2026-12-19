@@ -534,8 +534,10 @@ def test_blind_one_reserve_action_per_tick(clock):
 @pytest.mark.asyncio
 async def test_blind_hold_with_standing_evse_hold(clock):
     """§12-6 / INV-2(b): blind floor 60, EVSE hold 45 → the overlay appends
-    60 every tick (pre-existing deadband-free re-send, value >= floor,
-    reason ends '+ EVSE hold'); never 45."""
+    60 (value >= floor, reason ends '+ EVSE hold'); never 45.
+    EC-EVSE-HOLD-RESERVE-RESEND-1: the deadband-free every-tick re-send is
+    gone — first overlay tick sends (post-boot one-shot), the second skips
+    (hardware already 60, rule C) but the ledger stays 60."""
     c, s = shell(clock, blind=True, hw="60")
     s._last_reserve_level_desired = 60
     c._evse_hold_soc = 45
@@ -544,7 +546,8 @@ async def test_blind_hold_with_standing_evse_hold(clock):
         d = tick(clock, s, t, "off_peak", seed=("full_hold", 60))
         assert writes(d) == []                     # decision side: deadband
         d = c._apply_evse_battery_hold(d)
-        assert writes(d) == [60]
+        assert writes(d) == ([60] if t == OCT_03 else [])
+        assert s._last_reserve_level == 60
         assert d["reason"].endswith("+ EVSE hold")
 
 

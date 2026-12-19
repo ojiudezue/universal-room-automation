@@ -274,6 +274,10 @@ async def test_reserve_row_gate_suppresses_identical_dispatch(clock):
     _st(c.hass, RESERVE_WRITE_EID, "60.0", unit="%", lu=clock.t)
     clock.t = clock.t + timedelta(minutes=5)
     now2 = clock.t.astimezone(_CDT)
+    # EC-EVSE-HOLD-RESERVE-RESEND-1: the overlay now SKIPS an unchanged hold
+    # the hardware already carries. Re-arm its post-boot one-shot so an
+    # identical send still reaches the row gate this test pins.
+    c._evse_overlay_booted_send_done = False
     d2 = c._apply_evse_battery_hold(s.determine_mode("mid_peak", "summer", now=now2))
     assert [a["data"]["value"] for a in d2["actions"] if a["service"] == "number.set_value"] == [60]
     await timer_tick(c, s, "mid_peak", now2, decision=d2)
@@ -356,6 +360,10 @@ async def test_reserve_row_failed_then_recovered_resend_is_logged(clock):
     c.hass.services.async_call = good
     clock.t = clock.t + timedelta(minutes=5)
     now2 = clock.t.astimezone(_CDT)
+    # EC-EVSE-HOLD-RESERVE-RESEND-1: hardware already reads 60 = H, so the
+    # overlay gate would skip; re-arm the post-boot one-shot so the recovered
+    # send this test pins still happens.
+    c._evse_overlay_booted_send_done = False
     d2 = c._apply_evse_battery_hold(s.determine_mode("mid_peak", "summer", now=now2))
     await timer_tick(c, s, "mid_peak", now2, decision=d2)
     assert [x[2]["value"] for x in c.calls] == [60]  # the recovered send
@@ -364,6 +372,7 @@ async def test_reserve_row_failed_then_recovered_resend_is_logged(clock):
     # And NOW the gate is armed: a third identical send is skipped.
     clock.t = clock.t + timedelta(minutes=5)
     now3 = clock.t.astimezone(_CDT)
+    c._evse_overlay_booted_send_done = False  # force the send to the row gate
     d3 = c._apply_evse_battery_hold(s.determine_mode("mid_peak", "summer", now=now3))
     await timer_tick(c, s, "mid_peak", now3, decision=d3)
     assert len(c.calls) == 2
