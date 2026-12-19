@@ -777,7 +777,7 @@
         {
          "type": "pill",
          "entity": "light.polyfan_508s_rgb_light",
-         "name": "Fan LEDs",
+         "name": "LEDs",
          "button_type": "slider",
          "pill_show": [
           "name",

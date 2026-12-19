@@ -58,20 +58,19 @@ def test_light_kind_from_color_modes():
     assert rooms.light_kind(R, "switch.x") == "onoff"
 
 
-def test_dimmable_light_gets_slider_and_percent():
+def test_dimmable_light_is_one_compact_tile():
+    """Dimmable: one core tile, slider inline beside the name, tap toggles, hold more-info (12-19 visual review)."""
     v = rooms.room_page(_R({"light.d": ["brightness"]}), _e(["light.d"]), "o")
-    assert len(_sliders(v, "light.d")) == 1
-    row = _row(v, "light.d")
-    assert len(row) == 1 and "brightness" in row[0]["custom_fields"]["b"] and "/2.55" in row[0]["custom_fields"]["b"]
-    assert row[0]["hold_action"] == {"action": "more-info"}
-    assert not _swatches(v, "light.d")
+    sl = _sliders(v, "light.d")
+    assert len(sl) == 1 and sl[0]["features_position"] == "inline" and sl[0]["vertical"] is False
+    assert sl[0]["tap_action"] == {"action": "toggle"} and sl[0]["hold_action"] == {"action": "more-info"}
+    assert not _row(v, "light.d") and not _swatches(v, "light.d")   # no separate row or swatch
 
 
-def test_colour_light_gets_swatch_with_more_info():
+def test_colour_light_compact_tile_hold_opens_colour_picker():
     v = rooms.room_page(_R({"light.c": ["hs"]}), _e(["light.c"]), "o")
-    sw = _swatches(v, "light.c")
-    assert len(sw) == 1 and sw[0]["hold_action"] == {"action": "more-info", "entity": "light.c"}
-    assert len(_sliders(v, "light.c")) == 1
+    sl = _sliders(v, "light.c")
+    assert len(sl) == 1 and sl[0]["hold_action"] == {"action": "more-info"} and sl[0]["features_position"] == "inline"
 
 
 def test_onoff_light_unchanged():
@@ -104,14 +103,14 @@ def test_master_bedroom_extra_in_page_and_popup_not_in_lights():
     r = {"entry_id": "m", "title": "Master Bedroom", "type": "bedroom", "zone": "Master Suite", "cfg": {"lights": ["light.m1"]}}
     e = rooms.room_ents(R, r)
     assert e["lights"] == ["light.m1"]
-    assert e["extras"] == [{"entity": EXTRA, "label": "Fan LEDs"}]
+    assert e["extras"] == [{"entity": EXTRA, "label": "LEDs"}]
     v = rooms.room_page(R, e, "o")
-    assert _row(v, EXTRA) and _swatches(v, EXTRA) and "Fan LEDs" in json.dumps(v)
+    assert _sliders(v, EXTRA) and "LEDs" in json.dumps(v)   # compact colour tile (12-19 visual review)
     ne = dict(e, light_names=["Light"], light_kinds=["onoff"], extras=[dict(e["extras"][0], kind="colour")], popup="#room-x", v9_path="/x",
               fan_names=[], cover_names=[], cover_is_door=[], egress=None)
     pop = emit.room_popup(ne, PILL_VER)
     pills = {c["entity"]: c for c in pop["cards"] if c.get("type") == "pill"}
-    assert pills[EXTRA]["name"] == "Fan LEDs" and pills[EXTRA]["button_type"] == "slider"
+    assert pills[EXTRA]["name"] == "LEDs" and pills[EXTRA]["button_type"] == "slider"
     assert EXTRA not in json.dumps(pop["cards"][0]["lights"])   # the room card's light count list
 
 

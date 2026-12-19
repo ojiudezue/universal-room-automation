@@ -16,7 +16,7 @@ ZONE_ORDER = ["Back Hallway", "Master Suite", "Entertainment", "Upstairs", "Outs
 # Dashboard-only extra controls per room (operator 2026-12-19), NOT URA room config: room name -> [(entity_id, label)].
 # They show as light controls on the v9 room page and in the native room popup, never in the room's `lights`.
 ROOM_EXTRAS = {
-    "Master Bedroom": [("light.polyfan_508s_rgb_light", "Fan LEDs")],
+    "Master Bedroom": [("light.polyfan_508s_rgb_light", "LEDs")],
 }
 ROOM_ROWS_MAX = 7   # "In this room" row cap on the v9 room page (Master Bedroom: 2 lights + Fan LEDs + 2 fans + blinds + URA)
 COLOUR_MODES = {"hs", "xy", "rgb", "rgbw", "rgbww"}
@@ -315,33 +315,16 @@ def ctl_row(entity, label, kind):
             "custom_fields": {"b": body}}
 
 
-def colour_swatch(entity):
-    """A small round swatch of the light's current rgb_color; tap/hold open more-info (HA's own colour picker)."""
-    bg = ("[[[ const a=(states['%s']||{}).attributes||{};const c=a.rgb_color;"
-          "return (states['%s']||{}).state==='on'&&c?`rgb(${c[0]},${c[1]},${c[2]})`:'#3a3f44' ]]]") % (entity, entity)
-    return {"type": "custom:button-card", "entity": entity, "show_name": False, "show_icon": False, "show_state": False,
-            "tap_action": {"action": "more-info", "entity": entity}, "hold_action": {"action": "more-info", "entity": entity},
-            "styles": {"card": [{"width": "26px"}, {"height": "26px"}, {"border-radius": "50%"}, {"padding": "0"}, {"box-shadow": "none"},
-                                {"border": "2px solid #2b2f33"}, {"background": bg}]},
-            "extra_styles": ":host{max-width:none !important;width:26px;flex-shrink:0}"}
-
-
-def brightness_slider(entity):
-    """Core HA tile card with the light-brightness feature (calls light.turn_on brightness_pct); no new HACS card."""
-    return {"type": "tile", "entity": entity, "name": "Brightness", "icon": "mdi:brightness-6", "hide_state": True,
-            "tap_action": {"action": "none"}, "icon_tap_action": {"action": "none"}, "features": [{"type": "light-brightness"}],
-            "card_mod": {"style": "ha-card { background:#16181a; border:none; box-shadow:none; border-radius:12px; }"}}
-
-
 def light_row(entity, label, kind):
-    """A light row by capability: onoff = the plain row; dim = row with % + a brightness slider; colour = + a swatch."""
+    """A light row by capability. onoff = the plain row. dim/colour = one compact core HA tile: tap toggles, hold opens
+    more-info (HA's colour picker for colour lights), brightness slider inline beside the name; the tile icon takes the
+    light's colour, so colour lights need no separate swatch (12-19 visual review: a stacked slider tile was ~100px/light)."""
     if kind == "onoff":
         return ctl_row(entity, label, "light")
-    row = ctl_row(entity, label, "dim")
-    if kind == "colour":
-        row = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True, "cards": [row, colour_swatch(entity)],
-               "layout": {"grid-template-columns": "1fr auto", "grid-gap": "8px", "align-items": "center", "margin": "0"}}
-    return {"type": "vertical-stack", "cards": [row, brightness_slider(entity)], "card_mod": {"style": "#root { gap: 4px; }"}}
+    return {"type": "tile", "entity": entity, "name": label, "vertical": False, "features_position": "inline",
+            "features": [{"type": "light-brightness"}],
+            "tap_action": {"action": "toggle"}, "icon_tap_action": {"action": "toggle"}, "hold_action": {"action": "more-info"},
+            "card_mod": {"style": "ha-card { background:#16181a; border:none; box-shadow:none; border-radius:12px; }"}}
 
 
 COVER_OPEN_TILT, COVER_CLOSE_TILT = 16, 32   # CoverEntityFeature bits (HA cover/const.py)
@@ -369,18 +352,17 @@ def tilt_blinds_row(covers):
              "styles": {"card": [{"background": "none"}, {"box-shadow": "none"}, {"border": "none"}, {"padding": "0"},
                                  {"color": "#eceff1"}, {"font-family": "'Open Sans',sans-serif"}, {"font-size": "14px"}],
                         "grid": [{"grid-template-areas": '"b"'}], "custom_fields": {"b": [{"width": "100%"}, {"text-align": "left"}]}},
-             "custom_fields": {"b": ("[[[ const co=%s;const up=%s;return `<span style=\"font-weight:600\">Blinds <span style=\"color:#8a9299;font-weight:400\">"
-                                    "cells ${co?'open':'closed'}${up?', raised':''}</span></span>` ]]]") % (cells_open, raised)}}
+             "custom_fields": {"b": "<span style=\"font-weight:600\">Blinds</span>"}}
     cells = small_btn("Cells",
                       {"action": "perform-action", "perform_action": "[[[ return (%s) ? 'cover.close_cover_tilt' : 'cover.open_cover_tilt' ]]]" % cells_open,
-                       "target": {"entity_id": covers}}, pressed_js=cells_open, h="34px", radius="10px", pad="0 12px")
+                       "target": {"entity_id": covers}}, pressed_js=cells_open, h="34px", radius="10px", pad="0 9px")
     updown = small_btn("Up/Down",
                        {"action": "perform-action", "perform_action": "[[[ return (%s) ? 'cover.close_cover' : 'cover.open_cover' ]]]" % raised,
-                        "target": {"entity_id": covers}}, pressed_js=raised, h="34px", radius="10px", pad="0 12px")
-    cells["custom_fields"] = {"b": "[[[ return (%s) ? 'Close cells' : 'Open cells' ]]]" % cells_open}
+                        "target": {"entity_id": covers}}, pressed_js=raised, h="34px", radius="10px", pad="0 9px")
+    cells["custom_fields"] = {"b": "[[[ " + js.ICONS + " return `<span style=\"display:flex;align-items:center;gap:5px\">${ic('blinds',15)}${(%s) ? 'Close' : 'Open'}</span>` ]]]" % cells_open}
     updown["custom_fields"] = {"b": "[[[ return (%s) ? 'Down' : 'Up' ]]]" % raised}
     return {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "v9_keep_cols": True, "cards": [label, cells, updown],
-            "layout": {"grid-template-columns": "1fr auto auto", "grid-gap": "6px", "align-items": "center", "margin": "0"},
+            "layout": {"grid-template-columns": "minmax(48px, 1fr) auto auto", "grid-gap": "6px", "align-items": "center", "margin": "0"},
             "card_mod": {"style": "#root { background:#16181a; border-radius:12px; padding:6px 8px 6px 12px; }"}}
 
 
@@ -457,7 +439,7 @@ def room_page(R, e, owner):
     if e["auto"]:
         rows.append(ctl_row(e["auto"], "URA automation", "switch"))
     here = tile("here", ROOM_HERE, E=e, extra={"rows": ({"type": "vertical-stack", "cards": rows[:ROOM_ROWS_MAX], "card_mod": {"style": "#root { gap: 6px; }"}},
-                                                    [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"top": "74px"}, {"z-index": "2"}])} if rows else None)
+                                                    [{"position": "absolute"}, {"left": "18px"}, {"right": "18px"}, {"top": "74px"}, {"bottom": "14px"}, {"overflow-y": "auto"}, {"z-index": "2"}])} if rows else None)
     music = tile("music", ROOM_MUSIC, E=e, tap={"action": "more-info", "entity": e["media"]}) if e["media"] else tile("music", "return CSS+`" + "${hd('music','Music','No speaker in this room')}`;")
     # Plan default P1 (URA-V9-DASHBOARD-1, HVAC-ZONE-PRESET-CONTROL-1 parked): no direct mode/preset writes from v9;
     # a raw thermostat write is reclaimed by S1 or booked by the arrester. The thermostat's own dialog is the control.
