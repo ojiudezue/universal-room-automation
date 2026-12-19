@@ -1,0 +1,32 @@
+{
+  "format_version": "2.1",
+  "entry_id": "427",
+  "author": "ojiudezue",
+  "session_id": "claude_20261219_attended",
+  "timestamp": "2026-12-19T07:50:00Z",
+  "type": "pivot",
+  "weight": "significant",
+  "title": "Bed exits are read from raw pressure, not the bed's on/off sensors; a cap clock is reset only by the event that ends the condition",
+  "summary": "Master Bedroom night light: the operator reported a roll-over lighting the room. Measurement showed both bed pads' on/off thresholds sit at ~75% of the empty-to-occupied band, so the fast binaries flip ~17x/night per side; a real exit drives pressure to empty and holds it. The automation pivoted from 'fast binary off 2 s' to raw pressure below the empty level for 3 s (left) / 8 s (right). Separately, the bed P22 still-holder fix's plan review found the 12 h cap clock reset on every unavailable blip and restart, which would have let a stuck bed hold the room forever.",
+  "why": "8-night backtest: the binary rule would fire ~17 false lights/night/side; raw pressure <empty for 3/8 s caught all 29/24 real exits at 0.4/0.8 false per night. The night-light PIR as a corroborator was refuted (caught 3 of 54 exits). Raw, not calibrated, pressure was chosen so the operator's recalibration ('it will make history less valid') does not move the thresholds. For the cap: the bed went unavailable 8 times in 8 days, so a clock reset by unavailable is unbounded in practice; only a real off ends 'continuously occupied'. A reviewer's suggestion to drop over-age restored clocks was rejected because daily restarts would re-arm 12 h each time.",
+  "alternatives_considered": [
+    "Longer binary 'off' wait (needed 8-10 s and still noisy on the right)",
+    "Motion-sensor corroboration (refuted by data)",
+    "Calibrated pressure (moves with every recalibration)",
+    "Cap clock reset on any not-on (plan v1; unbounded)",
+    "Dropping stale restored cap clocks at load (re-arms per restart)"
+  ],
+  "implications": "Any presence decision that needs 'did the person actually leave' should prefer the continuous physical signal over a vendor's thresholded binary, and measure the binary's false-flip rate first. Any bound on a 'stuck' condition must be reset only by the event that ends the condition, persisted, and never by unavailability or restarts; otherwise the bound is a promise the code can't keep.",
+  "confidence": "high",
+  "revisit_trigger": "Bed pad hardware/firmware change, a recalibration that moves the empty baseline (re-measure raw empty), or the right side's false-light rate exceeding ~1/night.",
+  "refs": {
+    "entries": [
+      "426"
+    ],
+    "files": [
+      "docs/planning/PLANNING_bed_sensor_p22_still_holder.md",
+      "docs/reviews/code-review/bed_sensor_p22_still_holder.md",
+      "docs/planning/AUDIT_bed_sensor_long_on_drop.md"
+    ]
+  }
+}
