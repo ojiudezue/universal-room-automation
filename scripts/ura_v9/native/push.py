@@ -81,7 +81,8 @@ def plugin_state(panel="master", _call=None):
     return (p.get("version"), bool(p.get("enabled"))) if p else (None, False)
 
 
-def push(zip_path: Path, docs: list[dict], version: str, panel="master", force_plugin=False, state_dir: Path | None = None, _call=None):
+def push(zip_path: Path, docs: list[dict], version: str, panel="master", force_plugin=False, state_dir: Path | None = None, _call=None,
+         ignore_quiet_window=False):
     """Install the plugin when its bytes changed or it is not installed+enabled at this version, then save each doc.
 
     Raises PushError on: the quiet window (checked once, with a margin), a failed install or enable (no document is
@@ -89,7 +90,10 @@ def push(zip_path: Path, docs: list[dict], version: str, panel="master", force_p
     enable both succeed, so a half-done install is retried next run.
     """
     _call = _call or call
-    if in_quiet_window(margin_min=PUSH_MARGIN_MIN):
+    # ignore_quiet_window: operator 2026-12-19 "Wall panel deploys don't need to respect quiet hours if basically
+    # silent". Opt-in per run (--ignore-quiet-window); the default still honours the window. The push only saves
+    # documents and installs/enables the plugin (no wake, reload or navigate), so it is silent.
+    if not ignore_quiet_window and in_quiet_window(margin_min=PUSH_MARGIN_MIN):
         raise PushError(f"KS quiet window {QUIET[0]:%H:%M}-{QUIET[1]:%H:%M} (with a {PUSH_MARGIN_MIN} min margin): push not started")
     out = {}
     data = zip_path.read_bytes()

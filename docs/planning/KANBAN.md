@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T06:40:31-06:00_ - _Data commit: `fb196173dc8c`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-19T06:46:04-06:00_ - _Data commit: `f920d82002b2`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -16,10 +16,10 @@ _Generated: 2026-12-19T06:40:31-06:00_ - _Data commit: `fb196173dc8c`_ - _last_r
 | 🔨 In progress | 5 |
 | 🔍 Review | 0 |
 | ⏸️ Waiting on operator | 45 |
-| ⏳ Waiting on me (Claude) | 6 |
+| ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 10 |
 | 🅿️ Parked | 161 |
-| ✅ Done | 543 |
+| ✅ Done | 544 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -1792,7 +1792,7 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (6)
+## ⏳ Waiting on me (Claude) (5)
 _I owe something_
 
 ### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#1 · WSJF 6.5 · v6 tc5 u2 /e2_
@@ -1862,9 +1862,9 @@ _created 2026-12-10 18:30 · updated 2026-12-17 02:06 · refined ×1_
 ### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
 _created 2026-12-16 · updated 2026-12-18 02:06_
-- **⏰ Due:** 2026-12-18 10:45 — Re-dated by the 12-18 overnight pass: the native ura-wall push to the Master panel is attended work (wall panel in an occupied bedroom at night, plus the 06:55-10:40 KS quiet window). git log shows no push since 12-17; the built cards.py...
-- **Next:** Push ura-cards with the EV_WHY line to Master after 10:40 (kspush.py + preview), confirm the line renders, then close.
-- **Forensic keys (10):**
+- **⏰ Due:** 2026-12-19 13:00 — Re-dated by the 12-18 overnight pass: the native ura-wall push to the Master panel is attended work (wall panel in an occupied bedroom at night, plus the 06:55-10:40 KS quiet window). git log shows no push since 12-17; the built cards.py...
+- **Next:** Me: re-run the energy dashboardPreview once sensor.ura_energy_coordinator_ev_charging_status next changes state (the panel holds stale state for entities unchanged since the 12-19 06:43 HA restart); confirm the Why paused line renders on...
+- **Forensic keys (11):**
   - `done_2026_12_17`: Operator 12-17: 'The EV pause reason is a bit scant on Ura v9 ... add something brief to all the skus'. v9 EV tile: Why paused line from sensor.ura_energy_coordinator_ev_charging_status pause_reason_human, grouped by reason (Garage A + B...
   - `done_2026_12_17b`: Operator: 'the state is hard to see. Maybe some highlight on paused or a color state'. v9: status is a coloured pill (Paused orange, Charging teal, else grey); Why paused line is an orange-tinted callout. Native car chip now Paused in or...
   - `done_2026_12_17c`: Operator asked what 'plan hold only' means (the drain-precedence resting state; read as charging blocked before). v9 header now drops the plan while resting and shows plain words only when active (checking/deciding/cars paused so the bat...
@@ -1875,6 +1875,7 @@ _created 2026-12-16 · updated 2026-12-18 02:06_
   - `done_2026_12_16`: pages.py: controls tile now flows header-then-controls (button-card centred #container with height:auto, controls were absolute at 74px). Top Energy tile gains a 'Sent to grid' column: today (ura energy_export_today), this cycle (energy_...
   - `done_2026_12_16b`: Operator asked for an import/export lockup like the SPAN flow: 'Sent to grid' column replaced by a compact Energy today strip under the cost table: grid in, grid out, net, solar, battery out (recorder change of Envoy lifetime discharged ...
   - `residual`: No all-time export shown: Envoy lifetime_net_energy_production says 3.5 MWh, Enphase cloud site_grid_export says 8,153 kWh; unreconciled, so neither is displayed.
+  - `pushed_2026_12_19`: Native ura-wall + ura-cards 0.4.4 pushed to Master 06:5x (EV_WHY in cards.py:366-374 is in the pushed plugin). Preview at 07:00 shows the EV tile as Not charging while HA reads paused: the panel kept stale state for entities unchanged si...
 
 ### `MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1` - Master Bedroom night light driven by the bed sensor, not motion (HA automation) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **lighting** - status: **waiting_me**
@@ -1917,22 +1918,6 @@ _created 2026-12-18 09:30 · updated 2026-12-19 01:10_
   - `change_2026_12_19_calibrated`: Searched all 36 bed-device entities. The relative signal is calibrated_{left,right}_pressure (0-100% between the pad's own unoccupied/occupied calibration points). Triggers are now calibrated left <10% for 0.5 s and right <6% for 8 s; la...
   - `operator_2026_12_19_right3`: Now. Do 3s
   - `change_2026_12_19_right3`: Right hold 8 s -> 3 s (lay_down need matched). Backtest: ~4.5 s median latency, ~2.9 false lights/night (was 0.6 at 8 s). Operator accepted the trade-off. Backup .claude/scratch/automation_master_bedroom_night_light.pre-right3-20261219.j...
-
-### `V9-ROOM-FANS-AND-TILT-BLINDS-1` - v9 room page showed one fan per room and only up/down for tilt (cell) blinds — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboard** - status: **waiting_me**
-_created 2026-12-19 02:35 · updated 2026-12-19 02:55_
-- **⏰ Due:** 2026-12-19 06:52
-- **Next:** Me, at 06:52 once the house is awake (quiet window waived for silent pushes; no Master screen while asleep): full release generate.py --save (v9 + native push to Master), together with V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1's pending pus...
-- **Forensic keys (9):**
-  - `tier`: 1
-  - `operator_2026_12_19`: In the Ura v9 dashboard master bedroom room only has one fan switch. It has 2. The DREO and the bond driven fanimation fan. Also the blinds control there are up down vs the actual tilt command is open the cell blinds. It also has up down...
-  - `done_2026_12_19`: d4f9f6fb2 scripts/ura_v9/rooms.py: room_page shows all configured fans (up to 2, quick buttons + rows, labels from friendly names: 'PolyFan 508S', 'Ceiling fan 2'). Tilt rooms (room cover_type tilt + OPEN_TILT|CLOSE_TILT features) get a ...
-  - `residual`: Native wall-panel room popup (scripts/ura_v9/native/emit.py room_popup) already shows fans[:2] but covers are a position slider only (no tilt). Needs a KS-capability check for a tilt control and an attended native push (after the 06:55-1...
-  - `operator_2026_12_19_native`: Want that done? Yes
-  - `native_built_2026_12_19`: Native room popup (emit.py room_popup) gets a qa-row in tilt rooms: Open cells / Close cells / Up / Down (cover.*_tilt + open/close), same tilt rule as v9 (model.py e['tilt_blinds']). Dry-run build confirmed for Master Bedroom and Study ...
-  - `operator_2026_12_19_window`: Wall panel deploys don't need to respect quiet hours if basically silent
-  - `operator_2026_12_19_dimmer`: How do you want to handle dimmer and color controls in the dashboard for lights that support it? In theory the master bedroom has a third light - the DREO fan leds ... Yes.
-  - `dimmer_2026_12_19`: Merged feat/v9-light-dimmer-colour (145610330) + visual fix-up e8590f5b2. v9: dimmable/colour lights are one core tile with the brightness slider inline (tap toggles, hold more-info = colour picker; the icon takes the light colour); the ...
 
 ## 🚀 Shipped (organic open) (10)
 _live, awaiting proof_
@@ -4442,8 +4427,23 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (543)
+## ✅ Done (544)
 _closed, evidence in refs_
+
+### `V9-ROOM-FANS-AND-TILT-BLINDS-1` - v9 room page showed one fan per room and only up/down for tilt (cell) blinds — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **done**
+_created 2026-12-19 02:35 · updated 2026-12-19 07:00_
+- **Next:** Done.
+- **Forensic keys (9):**
+  - `tier`: 1
+  - `operator_2026_12_19`: In the Ura v9 dashboard master bedroom room only has one fan switch. It has 2. The DREO and the bond driven fanimation fan. Also the blinds control there are up down vs the actual tilt command is open the cell blinds. It also has up down...
+  - `done_2026_12_19`: Native push to Master 06:5x (generate.py --save --ignore-quiet-window; operator waived the quiet window for silent pushes): installPlugin ura-cards 0.4.4 + enablePlugin + dashboardPut ura-wall OK, v9 saved. Live ura-wall doc: Master Bedr...
+  - `residual`: Native wall-panel room popup (scripts/ura_v9/native/emit.py room_popup) already shows fans[:2] but covers are a position slider only (no tilt). Needs a KS-capability check for a tilt control and an attended native push (after the 06:55-1...
+  - `operator_2026_12_19_native`: Want that done? Yes
+  - `native_built_2026_12_19`: Native room popup (emit.py room_popup) gets a qa-row in tilt rooms: Open cells / Close cells / Up / Down (cover.*_tilt + open/close), same tilt rule as v9 (model.py e['tilt_blinds']). Dry-run build confirmed for Master Bedroom and Study ...
+  - `operator_2026_12_19_window`: Wall panel deploys don't need to respect quiet hours if basically silent
+  - `operator_2026_12_19_dimmer`: How do you want to handle dimmer and color controls in the dashboard for lights that support it? In theory the master bedroom has a third light - the DREO fan leds ... Yes.
+  - `dimmer_2026_12_19`: Merged feat/v9-light-dimmer-colour (145610330) + visual fix-up e8590f5b2. v9: dimmable/colour lights are one core tile with the brightness slider inline (tap toggles, hold more-info = colour picker; the icon takes the light colour); the ...
 
 ### `SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1` - A room vacated inside its sleep window leaves its main lights on all night (sleep gate turns off night lights only) — _WSJF 11.0 · v5 tc4 u2 /e1_
 thread: **lighting** - status: **done** - approval: **unreviewed**

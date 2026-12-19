@@ -97,7 +97,8 @@ def release(art, a):
     """Push to the panel (after v9 is saved). Raises push.PushError on any failure."""
     from . import push
     docs = [art["doc"]] + ([art["probe"]] if a.probe else [])
-    res = push.push(art["zip"], docs, art["version"], a.panel, force_plugin=a.force_plugin)
+    res = push.push(art["zip"], docs, art["version"], a.panel, force_plugin=a.force_plugin,
+                    ignore_quiet_window=getattr(a, "ignore_quiet_window", False))
     print("push:", res)
     if "installPlugin" in res and a.preview:
         import time

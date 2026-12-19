@@ -157,6 +157,8 @@ async def main():
     ap.add_argument("--save", action="store_true", help="release: save v9 to HA, then push native to the panel")
     ap.add_argument("--force", action="store_true", help="v9: overwrite a UI-edited config")
     ap.add_argument("--force-plugin", action="store_true", help="native: reinstall the plugin even when unchanged")
+    ap.add_argument("--ignore-quiet-window", action="store_true",
+                    help="native: push inside the 06:55-10:40 KS quiet window (operator 12-19: silent pushes need not wait)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--only", choices=["v9", "native"], help="debug: build (and with --save, release) one target only")
     ap.add_argument("--panel", default="master")
