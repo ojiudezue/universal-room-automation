@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T00:05:10-06:00_ - _Data commit: `2ca8f1da7885`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T00:08:56-06:00_ - _Data commit: `cb3d1407f99b`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -1971,8 +1971,8 @@ _created 2026-12-16 · updated 2026-12-18 02:06_
 thread: **lighting** - status: **waiting_me**
 _created 2026-12-18 09:30 · updated 2026-12-18 09:40_
 - **⏰ Due:** 2026-12-19 09:00
-- **Next:** Check the first night got_up: the fan light is on and rgb_color is [255,30,10] in the recorder; look for logbook retry rows. Then close.
-- **Forensic keys (10):**
+- **Next:** Daytime: run the keep-red path live (set white, off, room empty) and confirm the stored colour comes back red. Night: the first got_up shows the fan light on in red with no 'came up not red' logbook row. Then close.
+- **Forensic keys (12):**
   - `tier`: 1
   - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
   - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
@@ -1983,6 +1983,8 @@ _created 2026-12-18 09:30 · updated 2026-12-18 09:40_
   - `operator_2026_12_19_colour`: Worked / Use night color / White again / The color is wrong
   - `finding_2026_12_19_colour`: CORRECTED: my 'HPF008S ignores colour writes' finding was wrong. The operator's colour picker sent the same atmcolor key and it applied. The cause is timing: a colour sent ~60 ms after atmbri/atmon is dropped, while a colour sent alone a...
   - `operator_2026_12_19_manual_red`: The light is on right now and red ... It turned it on manually through ha. You're doing something wrong or maybe you're not sending the right value of light it can accept?
+  - `operator_2026_12_19_no_white`: How would we simulate this so the operator never sees the sleep wasting white at all?
+  - `build_2026_12_19_keep_red`: Measured: the Dreo keeps its last colour while off. Red set, off, then on with brightness only came up [255,30,10] instantly, and so did a plain on. The earlier white was the stored colour left by my test. Changes: (1) the night light tu...
 
 ## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
