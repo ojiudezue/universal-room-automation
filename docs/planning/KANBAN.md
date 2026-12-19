@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T00:11:57-06:00_ - _Data commit: `a9850acf2588`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T00:12:33-06:00_ - _Data commit: `3afd542bced9`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -1972,7 +1972,7 @@ thread: **lighting** - status: **waiting_me**
 _created 2026-12-18 09:30 · updated 2026-12-18 09:40_
 - **⏰ Due:** 2026-12-19 09:00
 - **Next:** Daytime: run the keep-red path live (set white, off, room empty) and confirm the stored colour comes back red. Night: the first got_up shows the fan light on in red with no 'came up not red' logbook row. Then close.
-- **Forensic keys (13):**
+- **Forensic keys (15):**
   - `tier`: 1
   - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
   - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
@@ -1986,6 +1986,8 @@ _created 2026-12-18 09:30 · updated 2026-12-18 09:40_
   - `operator_2026_12_19_no_white`: How would we simulate this so the operator never sees the sleep wasting white at all?
   - `build_2026_12_19_keep_red`: Measured: the Dreo keeps its last colour while off. Red set, off, then on with brightness only came up [255,30,10] instantly, and so did a plain on. The earlier white was the stored colour left by my test. Changes: (1) the night light tu...
   - `operator_2026_12_19_bed_sensor`: We used the bed sensor for the automation
+  - `operator_2026_12_19_merge`: Combine the automations into 1. I don't need 2 to manage that light and night toilet visits. Make sure the main purpose of the master bedroom night light automation is preserved
+  - `build_2026_12_19_merge`: Merged the keep-red automation into automation.master_bedroom_night_light (id 1797261311944); 1797661000001 deleted (backup .claude/scratch/automation_fan_light_keep_red.bak-20261219.json; merged copy at .claude/scratch/automation_master...
 
 ## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
