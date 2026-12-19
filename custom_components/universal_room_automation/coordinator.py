@@ -226,6 +226,28 @@ async def _fire_stuck_sensor_nm(
     )
 
 
+async def _fire_p22_bed_cap_nm(
+    hass: HomeAssistant, room_name: str, entity_id: str, hours: float,
+    cap_hours: float,
+) -> None:
+    """BED-SENSOR-P22-STILL-HOLDER-1 D3: HIGH trip-wire when a bed-class
+    input passes the STUCK_P22_BED_MAX_HOURS cap (one per (room, entity) per
+    day through the shared latch; writes its anomaly row there)."""
+    from .domain_coordinators._stuck_signal_nm import fire_stuck_signal  # noqa: PLC0415
+    await fire_stuck_signal(
+        hass,
+        kind="p22_bed_cap",
+        key=(room_name, entity_id),
+        diagnosis=(
+            f"room {room_name}: bed sensor {entity_id} on continuously for "
+            f"{hours:.1f} h, past the {cap_hours:g} h cap; excluded from "
+            "occupancy; likely a stuck bed sensor"
+        ),
+        remedy="check the bed sensor; power-cycle it if it reads on with the bed empty",
+        severity="HIGH",
+    )
+
+
 async def _fire_max_active_failsafe_nm(
     hass: HomeAssistant, room_name: str, minutes: float, limit_min: float,
 ) -> None:
@@ -420,6 +442,30 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
         self._p22_off_state: dict[str, tuple] = {}
         self._p22_last_on_tick: dict[str, datetime] = {}
         self._p22_on_lc: dict[str, datetime] = {}
+        # BED-SENSOR-P22-STILL-HOLDER-1 (plan
+        # PLANNING_bed_sensor_p22_still_holder.md D2 / D2b / D4).
+        # `_p22_bed_cap_since`: per bed-class input, wall-clock start of the
+        # current run as the CAP sees it; set on a tick reading exactly `on`,
+        # popped ONLY by a tick reading exactly `off` (unavailable / unknown /
+        # missing / restarts never reset it). Persisted in the stuck Store.
+        self._p22_bed_cap_since: dict[str, datetime] = {}
+        # Bed-class inputs resolved on this tick's stamp (one resolution per
+        # input per tick; read by `_p22_stuck_sensor_set`).
+        self._p22_bed_inputs_tick: frozenset = frozenset()
+        # Registry answer cache per input: (family, device_class). A registry
+        # miss is not cached (resolve_sensor_family's rule).
+        self._p22_bed_registry_cache: dict[str, tuple] = {}
+        # Per-tick producer outputs (entry-reset in `_p22_stuck_sensor_set`):
+        # exempt beds -> run start, cap-added beds, run start per bed.
+        self._p22_bed_exempt: dict[str, datetime] = {}
+        self._p22_bed_capped: set[str] = set()
+        self._p22_bed_start: dict[str, datetime] = {}
+        # D2b: wall-clock of the last P22 evaluation that read a hold
+        # (sleep-family) house state. Persisted; None = no grace.
+        self._p22_hold_last_seen: datetime | None = None
+        # D4 (review MED-2): the producer's P22 set as of the last tick,
+        # assigned once per tick at the call site; display readers use it.
+        self._p22_last_tick_set: frozenset = frozenset()
 
         # Stuck-Signal Watchdog D2 (v5.35.0). Duty-cycle variant of Fix #9:
         # per binary sensor, keep a bounded ring of (monotonic_seconds, bool)
@@ -2867,12 +2913,184 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
         will not yet be in `_post_restart_seen_on`.
         """
         _boot_settled = self._d2_boot_settle_done()
-        return {
+        # BED-SENSOR-P22-STILL-HOLDER-1: per-tick outputs, entry-reset.
+        self._p22_bed_exempt = {}
+        self._p22_bed_capped = set()
+        self._p22_bed_start = {}
+        base = {
             s for s, since in self._sensor_on_since.items()
             if (now - since).total_seconds() / 3600 >= self._stuck_sensor_hours
             and _boot_settled
             and s in self._post_restart_seen_on
         }
+        try:
+            return self._p22_apply_bed_rule(now, base, _boot_settled)
+        except Exception:  # noqa: BLE001 — fail to today's P22 answer
+            _LOGGER.debug("P22 bed rule failed (swallowed)", exc_info=True)
+            self._p22_bed_exempt = {}
+            self._p22_bed_capped = set()
+            return base
+
+    def _p22_apply_bed_rule(
+        self, now: datetime, base: set[str], boot_settled: bool,
+    ) -> set[str]:
+        """BED-SENSOR-P22-STILL-HOLDER-1 D2 / D2b: the bed exemption + cap
+        applied to the P22 set ``base`` (plan
+        PLANNING_bed_sensor_p22_still_holder.md).
+
+        Only bed-class inputs (``_p22_bed_inputs_tick``, resolved by this
+        tick's stamp) can differ from ``base``; every other input is
+        returned exactly as ``base`` has it (INV-BED-NARROW).
+
+        Per bed, run start = the earlier of its cap clock and its P22 run
+        clock (the cap clock is never later in steady state; the run clock
+        covers a cap clock missing from an older Store). Then:
+          1. start age >= STUCK_P22_BED_MAX_HOURS, live `on`, seen live-on
+             since boot, boot settled -> IN the set (cap; any house state);
+          2. else in the window (house state readable and in
+             CROSSING_VISION_ANCHOR_P22_HOLD_STATES, or within
+             ``_stuck_sensor_hours`` after the last tick that read one) ->
+             NOT in the set (recorded in ``_p22_bed_exempt`` if the plain
+             rule had it);
+          3. else IN the set iff start age >= ``_stuck_sensor_hours`` with the
+             same live / boot guards (a restart's run-clock reset cannot
+             add another 4 h).
+        Kill switch: cap <= ``_stuck_sensor_hours`` -> ``base`` unchanged.
+        """
+        from . import const as _const  # noqa: PLC0415
+
+        thr = float(self._stuck_sensor_hours)
+        cap_h = float(_const.STUCK_P22_BED_MAX_HOURS)
+        if cap_h <= thr:
+            return base
+        beds = getattr(self, "_p22_bed_inputs_tick", None) or frozenset()
+        if not beds:
+            return base
+        hs = self._house_state_value()
+        in_hold = hs is not None and hs in set(
+            _const.CROSSING_VISION_ANCHOR_P22_HOLD_STATES
+        )
+        if in_hold:
+            self._p22_hold_last_seen = now
+        last = getattr(self, "_p22_hold_last_seen", None)
+        in_grace = (
+            last is not None
+            and last <= now
+            and (now - last).total_seconds() < thr * 3600
+        )
+        window = in_hold or in_grace
+        cap_clock = getattr(self, "_p22_bed_cap_since", None) or {}
+        seen_on = self._post_restart_seen_on
+        result = set(base)
+        for s in sorted(beds):
+            starts = [
+                t for t in (cap_clock.get(s), self._sensor_on_since.get(s))
+                if t is not None
+            ]
+            if not starts:
+                result.discard(s)
+                continue
+            start = min(starts)
+            self._p22_bed_start[s] = start
+            age_h = (now - start).total_seconds() / 3600
+            live = boot_settled and s in seen_on and self._p22_reads_on(s)
+            if age_h >= cap_h:
+                if live:
+                    result.add(s)
+                    self._p22_bed_capped.add(s)
+                else:
+                    result.discard(s)
+                continue
+            if window:
+                if s in result:
+                    result.discard(s)
+                    self._p22_bed_exempt[s] = start
+                continue
+            if age_h >= thr and live:
+                result.add(s)
+            else:
+                result.discard(s)
+        return result
+
+    def _p22_reads_on(self, sensor: str) -> bool:
+        """True iff the input's live state is exactly ``on`` this tick."""
+        state = self.hass.states.get(sensor)
+        return state is not None and state.state == "on"
+
+    def _p22_bed_class(self, sensor: str) -> bool | None:
+        """D1: is ``sensor`` a bed-class input of this room? True / False, or
+        None when the registry cannot answer yet (miss, error): treated as
+        not bed-class for exclusion, and its cap clock is left untouched.
+
+        Override first (``kind: bed`` only, no registry read); else registry
+        device family (``fan_veto.resolve_sensor_family``) is a bed family
+        AND the entity's registry device class is ``occupancy``. Never the
+        entity id.
+        """
+        try:
+            from .domain_coordinators.sensor_capability import (  # noqa: PLC0415
+                BED_SENSOR_FAMILIES,
+                derive_capability,
+                is_p22_bed_class,
+            )
+            room_config = {**self.entry.data, **(self.entry.options or {})}
+            cap = derive_capability(room_config, sensor)
+            if cap is None:
+                return False
+            if cap.source == "override":
+                return is_p22_bed_class(cap, "", None)
+            cache = self._p22_bed_registry_cache
+            hit = cache.get(sensor)
+            if hit is None:
+                from homeassistant.helpers import (  # noqa: PLC0415
+                    device_registry as dr,
+                    entity_registry as er,
+                )
+                from .fan_veto import resolve_sensor_family  # noqa: PLC0415
+                ent = er.async_get(self.hass).async_get(sensor)
+                if ent is None or not getattr(ent, "device_id", None):
+                    return None
+                if dr.async_get(self.hass).async_get(ent.device_id) is None:
+                    return None
+                family = resolve_sensor_family(self.hass, sensor)
+                dc = (
+                    getattr(ent, "device_class", None)
+                    or getattr(ent, "original_device_class", None)
+                )
+                hit = (family, dc)
+                cache[sensor] = hit
+            family, dc = hit
+            if family not in BED_SENSOR_FAMILIES:
+                return False
+            return is_p22_bed_class(cap, family, dc)
+        except Exception:  # noqa: BLE001 — not bed-class (today's P22)
+            return None
+
+    def _p22_bed_cap_stamp(self, now: datetime, inputs: set[str]) -> None:
+        """D2(a): keep the bed cap clock for this tick's inputs and publish
+        this tick's bed-class set. ``on`` sets (if absent); ``off`` pops;
+        any other reading or no state leaves it. An input no longer listed,
+        or resolved definitively not bed-class, is pruned; an unresolved
+        class (None) keeps its clock and is not bed-class this tick."""
+        beds: set[str] = set()
+        clock = self._p22_bed_cap_since
+        for sensor in sorted(inputs):
+            cls = self._p22_bed_class(sensor)
+            if cls is None:
+                continue
+            if not cls:
+                clock.pop(sensor, None)
+                continue
+            beds.add(sensor)
+            state = self.hass.states.get(sensor)
+            cur = state.state if state is not None else None
+            if cur == "on":
+                clock.setdefault(sensor, now)
+            elif cur == "off":
+                clock.pop(sensor, None)
+        for sensor in [s for s in clock if s not in inputs]:
+            clock.pop(sensor, None)
+        self._p22_bed_inputs_tick = frozenset(beds)
 
     def _p22_off_gap_tolerance_s(self, sensor: str) -> float:
         """S1: off-gap tolerance (seconds) for ``sensor``'s P22 run.
@@ -2996,6 +3214,13 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                     self._p22_off_state[sensor] = (cur, lc)
                     if (now - off_since).total_seconds() >= tol:
                         self._sensor_on_since.pop(sensor, None)
+        # BED-SENSOR-P22-STILL-HOLDER-1 D2(a): the bed cap clock (its own
+        # pop rule; the run clock above is untouched).
+        try:
+            self._p22_bed_cap_stamp(now, seen)
+        except Exception:  # noqa: BLE001 — no bed this tick (today's P22)
+            _LOGGER.debug("P22 bed cap stamp failed (swallowed)", exc_info=True)
+            self._p22_bed_inputs_tick = frozenset()
 
     def _emit_p22_stuck_sensor_for_tick(
         self, room_name: str, s: str, on_hours: float,
@@ -3028,6 +3253,28 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                 room_name, s, on_hours,
             )
 
+    def _emit_p22_bed_cap_for_tick(
+        self, room_name: str, s: str, on_hours: float,
+    ) -> None:
+        """D3: schedule the HIGH ``p22_bed_cap`` page once per (room, bed)
+        per day (task latch in ``_stuck_sensor_fired``, persisted and
+        cleared at day rollover like the continuous latch; the NM helper
+        also latches per day)."""
+        _fired_key = ("p22_bed_cap", room_name, s)
+        if _fired_key in self._stuck_sensor_fired:
+            return
+        from . import const as _const  # noqa: PLC0415
+        _LOGGER.warning(
+            "Room %s: bed sensor %s on for %.1f hours, past the %g h cap "
+            "- excluded",
+            room_name, s, on_hours, float(_const.STUCK_P22_BED_MAX_HOURS),
+        )
+        self._stuck_sensor_fired.add(_fired_key)
+        self.hass.async_create_task(_fire_p22_bed_cap_nm(  # noqa: untracked-ok
+            self.hass, room_name, s, on_hours,
+            float(_const.STUCK_P22_BED_MAX_HOURS),
+        ))
+
     def _stuck_store_key(self) -> str:
         """STUCK-SENSOR-1 D3 — per-room HA Store key."""
         return f"stuck_state_{self.entry.entry_id}"
@@ -3056,6 +3303,28 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                     self._sensor_on_since[eid] = dt_util.parse_datetime(iso_ts)
                 except Exception:  # noqa: BLE001
                     continue
+            # BED-SENSOR-P22-STILL-HOLDER-1: the bed cap clock and the D2b
+            # last-hold-tick stamp. A bad / missing value is skipped (no
+            # clock, no grace: fail closed).
+            bed_map = data.get("bed_cap_since", {}) or {}
+            if isinstance(bed_map, dict):
+                for eid, iso_ts in bed_map.items():
+                    try:
+                        ts = dt_util.parse_datetime(iso_ts)
+                    except Exception:  # noqa: BLE001
+                        ts = None
+                    if ts is not None and ts.tzinfo is not None:
+                        self._p22_bed_cap_since[eid] = ts
+            hold_iso = data.get("hold_last_seen")
+            try:
+                hold_ts = (
+                    dt_util.parse_datetime(hold_iso)
+                    if isinstance(hold_iso, str) else None
+                )
+            except Exception:  # noqa: BLE001
+                hold_ts = None
+            if hold_ts is not None and hold_ts.tzinfo is not None:
+                self._p22_hold_last_seen = hold_ts
             fired = data.get("stuck_sensor_fired", []) or []
             excluded_fired = data.get("stuck_excluded_fired", []) or []
             fired_date = data.get("fired_date")
@@ -3095,6 +3364,15 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
         of dict/set iteration order.
         """
         today = dt_util.now().date().isoformat()
+        # BED-SENSOR-P22-STILL-HOLDER-1 D2b: the last-hold-tick stamp floored
+        # to STUCK_P22_HOLD_STAMP_PERSIST_QUANTUM_S (dirty-gate value only;
+        # the payload writes the exact stamp). None when unset.
+        _p22_hold_bucket = None
+        _hold_last = getattr(self, "_p22_hold_last_seen", None)
+        if _hold_last is not None:
+            from . import const as _const  # noqa: PLC0415
+            _q = max(1, int(_const.STUCK_P22_HOLD_STAMP_PERSIST_QUANTUM_S))
+            _p22_hold_bucket = int(_hold_last.timestamp()) // _q
         return (
             tuple(sorted(
                 (eid, ts.isoformat())
@@ -3104,6 +3382,17 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
             tuple(sorted(tuple(k) for k in self._stuck_sensor_fired)),
             tuple(sorted(tuple(k) for k in self._stuck_excluded_fired)),
             today,
+            # BED-SENSOR-P22-STILL-HOLDER-1 (appended after `today`, which
+            # the scheduler reads as snapshot[3]): the bed cap clock and the
+            # last-hold-tick stamp floored to the persist quantum.
+            tuple(sorted(
+                (eid, ts.isoformat())
+                for eid, ts in (
+                    getattr(self, "_p22_bed_cap_since", None) or {}
+                ).items()
+                if ts is not None
+            )),
+            _p22_hold_bucket,
         )
 
     def _schedule_stuck_state_save(self) -> None:
@@ -3170,6 +3459,19 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                 list(k) for k in self._stuck_excluded_fired
             ],
             "fired_date": today,
+            # BED-SENSOR-P22-STILL-HOLDER-1 D2 / D2b.
+            "bed_cap_since": {
+                eid: ts.isoformat()
+                for eid, ts in (
+                    getattr(self, "_p22_bed_cap_since", None) or {}
+                ).items()
+                if ts is not None
+            },
+            "hold_last_seen": (
+                self._p22_hold_last_seen.isoformat()
+                if getattr(self, "_p22_hold_last_seen", None) is not None
+                else None
+            ),
         }
 
     async def _async_save_stuck_state(self) -> None:
@@ -4433,6 +4735,10 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
         self._exclusion_set.reset_tick()
 
         stuck_sensors = self._p22_stuck_sensor_set(now)
+        # BED-SENSOR-P22-STILL-HOLDER-1 D4: the producer's set for this tick,
+        # stored once for the display readers (before the duty-cycle loop
+        # below adds its promotions to the local `stuck_sensors`).
+        self._p22_last_tick_set = frozenset(stuck_sensors)
         # STEP D1 mirror: P22 promotions go into the shared set alongside
         # the local stuck_sensors alias (used unchanged by the STUCK-SENSOR-1
         # D1 recovered-NM scan below — per §D1.1 point 1 each writer keeps
@@ -4446,9 +4752,18 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
         self._stuck_sensor_kinds = {}
         if stuck_sensors:
             for s in stuck_sensors:
-                on_hours = (now - self._sensor_on_since[s]).total_seconds() / 3600
+                # A bed's run start is its cap-aware start (the P22 run clock
+                # may have been reset by an unavailable tick).
+                _p22_start = (
+                    (getattr(self, "_p22_bed_start", None) or {}).get(s)
+                    or self._sensor_on_since[s]
+                )
+                on_hours = (now - _p22_start).total_seconds() / 3600
                 self._stuck_sensor_kinds[s] = "continuous"
                 self._emit_p22_stuck_sensor_for_tick(room_name, s, on_hours)
+                # D3: a bed past the 12 h cap pages HIGH (once per day).
+                if s in (getattr(self, "_p22_bed_capped", None) or ()):
+                    self._emit_p22_bed_cap_for_tick(room_name, s, on_hours)
 
         # STUCK-SENSOR-1 D1: reset per-tick exclusion set BEFORE the D2
         # loop populates it. `_dutycycle_excluded_last_tick` snapshots
