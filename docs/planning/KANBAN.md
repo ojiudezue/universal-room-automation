@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-18T09:33:15-06:00_ - _Data commit: `6d95ecb48957`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T00:04:12-06:00_ - _Data commit: `f71df703fa1b`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -1971,8 +1971,8 @@ _created 2026-12-16 · updated 2026-12-18 02:06_
 thread: **lighting** - status: **waiting_me**
 _created 2026-12-18 09:30 · updated 2026-12-18 09:40_
 - **⏰ Due:** 2026-12-19 09:00
-- **Next:** Check the first night got_up after 12-19 00:10: recorder fan light on? logbook retry rows? Loki atm_light_on skip lines? Did red apply (operator)? Then close or fix the colour path.
-- **Forensic keys (7):**
+- **Next:** DO (operator): set the 508S light to red in the Dreo app. Then I check the first night got_up: fan light on in the recorder, and any logbook retry rows or Loki skip lines.
+- **Forensic keys (9):**
   - `tier`: 1
   - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
   - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
@@ -1980,6 +1980,8 @@ _created 2026-12-18 09:30 · updated 2026-12-18 09:40_
   - `residual`: If one person lies down while the other is still up, the lights go off.
   - `change_2026_12_18b`: Operator follow-ups: night ends 07:00 (was 06:00); got-up delay 4 s -> 2 s ('faster light up since bed is more precise'; 1-2 s flickers of the fast bed sensor were seen during turns, so 2 not 1). Renamed the device's 12 entities mastercl...
   - `residual_2026_12_19_dreo`: 12-18 night: 3 got_up runs sent turn_on to both lights with no error. The Third Reality came on; the Dreo fan light (light.polyfan_508s_rgb_light) never changed, and it had never been on in HA all December. 12-19 00:02 live test with deb...
+  - `operator_2026_12_19_colour`: Worked / Use night color / White again / The color is wrong
+  - `finding_2026_12_19_colour`: Model DR-HPF008S. Diagnostics: _atm_color 16764582 (warm white), _atm_mode 1, _has_rgbic_atmosphere_light False. atmcolor writes are acked but ignored, the device keeps its app colour, and the integration has no other colour path. The au...
 
 ## 🚀 Shipped (organic open) (3)
 _live, awaiting proof_
