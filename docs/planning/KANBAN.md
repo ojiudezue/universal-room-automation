@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T01:05:33-06:00_ - _Data commit: `7c181ba64ec0`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T01:26:48-06:00_ - _Data commit: `2dd176b4965b`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -896,7 +896,8 @@ thread: **quality** - status: **review**
 _created 2026-11-07 17:30 · updated 2026-12-18 02:10 · refined_
 - **Why:** (1) quality/tests/test_fan_incident_2026_08_01_replay.py:146-153 setattr()s MagicMock onto the REAL homeassistant.core (State/Event/HomeAssistant/callback) at import; it breaks later real-HA tests (lockout real-HA test needed a restore f...
 - **Next:** Merge at the next attended deploy (fix/overnight-1217-test-isolation, in candidate/overnight-1218). Residual on this card after merge: the ec_export_zero_fire + egress_display order-pollution leaker.
-- **Forensic keys (14):**
+- **Forensic keys (15):**
+  - `INSTANCE_2026_12_19_b2b_ii_order_flake`: 12-19 release candidates: test_evse_drain_precedence_session_b2b_ii.py::test_must_start_by_arm_skipped_when_fire_at_in_past and ::test_must_start_by_timer_armed_on_transitioned_entry failed in the full xdist run on candidate/rel-1219-mor...
   - `validated_2026_12_18`: VALIDATED 2026-12-18 (attended): candidate/overnight-1218 f56b9c3b2 full-suite name-diff vs develop 29741d48d = 0 new failures (17 vs 19 failed; the 2 gone are EVSE b2c2 order flakes outside the delta); URA_D7_HYGIENE=1 test_d7_donor_hyg...
   - `INSTANCE_2026_11_14_batch2`: Batch 2 gate fixes found more of this class. Fixed in release/batch-2: - d30c1160: test_fan_incident_2026_08_01_replay.py and test_activity_logger.py restore what they stub; - 75bd75e1: four collection-time leakers (test_fan_manual_off_c...
   - `tier`: 1
@@ -917,7 +918,7 @@ thread: **lighting** - status: **review**
 _created 2026-12-18 09:30 · updated 2026-12-19 02:10_
 - **Why:** Kitchen Hallway Garage (night_lights = light.dimmer_tapo_wifi_matter_garagekitchenhallway, sleep_protection off) turns its night light on at 15% 2000K whenever the house is in sleep (last 12-18 03:20). No native per-room time window exis...
 - **Next:** Full-suite name-diff (serial, with the bed build), merge to develop, ship in the release after the morning one, set Kitchen Hallway Garage quiet ON + 01:00, then live check the next night.
-- **Forensic keys (7):**
+- **Forensic keys (8):**
   - `tier`: 2
   - `operator_2026_12_18_ask`: The Kitchen hallway garage - can we configure the night light to not turn on from 1am to waking. ... Maybe use the AI automation or chaining if we can't do it natively? Or suggest changes to URA to do it natively
   - `proposal`: NEW options-flow knob per room (rung 2): night_light_quiet_start (HH:MM, empty = off); quiet ends when the house leaves sleep. Inside the window URA does not turn on that room's night lights on any path (entry, sleep gate, sleep-bypass);...
@@ -925,6 +926,7 @@ _created 2026-12-18 09:30 · updated 2026-12-19 02:10_
   - `operator_2026_12_19_approve`: Kitchen Hallway Garage: OK to build ... Yes
   - `operator_2026_12_19_decisions`: Manual on during quiet: 'Yes allow manual control'. Already on at 01:00: 'Leave it until room empties'.
   - `build_2026_12_19`: Built on feat/night-light-quiet-hours: 81f9c698e plus LOW fix-up 27bc94cfa (base 9c89f72b8). Reviews A and B both SHIP; review record docs/reviews/code-review/night_light_quiet_hours.md. 45 NLQ tests and 1020 sibling tests pass; 21 mutat...
+  - `validated_suite_2026_12_19`: Full-suite name-diff 12-19: candidate/rel-1219-morning 6ff683bc3 vs develop 7c181ba64 = 17->19 failed; the 2 NEW are b2b_ii order flakes (isolated PASS on both trees), none GONE. candidate/rel-1219-followup bf9884953 = exactly develop's ...
 
 ### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#4 · WSJF 3.0 · v2 tc2 u2 /e2_
 thread: **platform** - status: **review** - approval: **implied**
@@ -963,7 +965,7 @@ _created 2026-12-19 00:35 · updated 2026-12-19 03:10_
 - **Why:** P22 (_p22_stuck_sensor_set coordinator.py:2850-2875, STUCK_P22_HOURS 4.0) is class-blind. The bed (ElevatedSensors BedPresenceMk1, the only bed device) resolves to capability kind occupancy and family unknown, so is_still_holder is False...
 - **Next:** Full-suite name-diff on candidate/rel-1219-followup, then ship in the release after the morning one, then live check the next night (no bed P22 exclusion 21:00-06:00; Automation Health not stuck_sensor; p22_bed_exempt populated past 4 h).
 - **Refs:** docs/planning/AUDIT_bed_sensor_long_on_drop.md
-- **Forensic keys (9):**
+- **Forensic keys (10):**
   - `tier`: 2
   - `operator_2026_12_18`: WHy? The root cause is more interesting than the fact. And we should correct this properly vs declaring no harm. Class of sensor thing? This is the only bed sensor in the house.
   - `operator_2026_12_19_scope`: Just the bed sensor. Narrow is good. Make it can't be stuck on forever though
@@ -973,6 +975,7 @@ _created 2026-12-19 00:35 · updated 2026-12-19 03:10_
   - `operator_2026_12_19_gate_question`: So you mean it stops holding the room after 10am? Ie max 4 hours after sleep is off?
   - `operator_2026_12_19_grace`: Q: Shall I go with "4 more hours after the house wakes, never more than 12 hours total"? A: Yes
   - `build_2026_12_19`: Built on fix/bed-sensor-p22-still-holder c87e3ad22 + fix-up 89b4466e6. Reviews A/B/C SHIP; record docs/reviews/code-review/bed_sensor_p22_still_holder.md. Live 8-day replay: the bed's 3 nightly exclusions disappear and the radars are ide...
+  - `validated_suite_2026_12_19`: Full-suite name-diff 12-19: candidate/rel-1219-morning 6ff683bc3 vs develop 7c181ba64 = 17->19 failed; the 2 NEW are b2b_ii order flakes (isolated PASS on both trees), none GONE. candidate/rel-1219-followup bf9884953 = exactly develop's ...
 
 ### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#7 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **review** - approval: **approved**
@@ -984,7 +987,7 @@ _created 2026-12-18 02:06 · updated 2026-12-19 01:10 · initial_
 - **Tags:** tier-3, measure-before-build, no-fabrication-verify
 - **Parsimony:** [AMBIGUOUS - operator pick (Tier 3)] During an EVSE hold URA dispatches an unchanged reserve value to Enphase every tick.
 - **Refs:** custom_components/universal_room_automation/domain_coordinators/energy.py; custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
-- **Forensic keys (7):**
+- **Forensic keys (8):**
   - `tier`: 3
   - `evidence_2026_12_18`: Recorder events (read-only, 02:0x CST): number.set_value value=48 on number.iq_battery_hacs_battery_reserve at 00:09:03 and every 5 min after (17 calls 00:09-01:29; 24 on 12-18 by 02:00, all value 48). Live entity already reads 48, pendi...
   - `gate_2026_12_18`: (1) VALIDITY: STILL-REAL, measured tonight. (1b) CONFIG-FIRST: no knob - raising the churn limit only hides it; the EVSE hold enable switch would drop the protection. (2) PRIOR-ART: REUSE the pre-write hardware read already taken for the...
@@ -992,6 +995,7 @@ _created 2026-12-18 02:06 · updated 2026-12-19 01:10 · initial_
   - `build_2026_12_18`: Built 2026-12-18 on fix/evse-hold-reserve-dedupe (931dffda7 + fix-up 6caeed251 + docs fa7423901). Operator: 'Yes fix this but first find out why' -> audit AUDIT_evse_hold_reserve_resend_prior_art.md (accident: v3.11.0 overlay append neve...
   - `validated_suite_2026_12_18`: Full-suite name-diff 6caeed251 vs 6a27cf0b0 (URA_SOURCE_MUTATION=1): 0 new failures (18 vs 23 failed; 5 gone in test_dp_drain_target_value_stamp.py, mechanism not verified); isolated changed files 0/0; new file 85 passed; D7 hygiene 58 p...
   - `operator_2026_12_19_deploy`: Deploy the battery reserve fix at the next morning window
+  - `validated_suite_2026_12_19`: Full-suite name-diff 12-19: candidate/rel-1219-morning 6ff683bc3 vs develop 7c181ba64 = 17->19 failed; the 2 NEW are b2b_ii order flakes (isolated PASS on both trees), none GONE. candidate/rel-1219-followup bf9884953 = exactly develop's ...
 
 ## ⏸️ Waiting on operator (45)
 _needs a human call — groomed first_
