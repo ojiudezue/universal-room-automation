@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T01:26:48-06:00_ - _Data commit: `2dd176b4965b`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T01:47:23-06:00_ - _Data commit: `01f895939c58`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -19,7 +19,7 @@ _Generated: 2026-12-19T01:26:48-06:00_ - _Data commit: `2dd176b4965b`_ - _last_r
 | ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 3 |
 | 🅿️ Parked | 161 |
-| ✅ Done | 543 |
+| ✅ Done | 544 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -4404,8 +4404,17 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (543)
+## ✅ Done (544)
 _closed, evidence in refs_
+
+### `V9-ROOM-FANS-AND-TILT-BLINDS-1` - v9 room page showed one fan per room and only up/down for tilt (cell) blinds — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **done**
+_created 2026-12-19 02:35_
+- **Forensic keys (4):**
+  - `tier`: 1
+  - `operator_2026_12_19`: In the Ura v9 dashboard master bedroom room only has one fan switch. It has 2. The DREO and the bond driven fanimation fan. Also the blinds control there are up down vs the actual tilt command is open the cell blinds. It also has up down...
+  - `done_2026_12_19`: d4f9f6fb2 scripts/ura_v9/rooms.py: room_page shows all configured fans (up to 2, quick buttons + rows, labels from friendly names: 'PolyFan 508S', 'Ceiling fan 2'). Tilt rooms (room cover_type tilt + OPEN_TILT|CLOSE_TILT features) get a ...
+  - `residual`: Native wall-panel room popup (scripts/ura_v9/native/emit.py room_popup) already shows fans[:2] but covers are a position slider only (no tilt). Needs a KS-capability check for a tilt control and an attended native push (after the 06:55-1...
 
 ### `SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1` - A room vacated inside its sleep window leaves its main lights on all night (sleep gate turns off night lights only) — _WSJF 11.0 · v5 tc4 u2 /e1_
 thread: **lighting** - status: **done** - approval: **unreviewed**
