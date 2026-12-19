@@ -145,6 +145,7 @@ sys.modules["custom_components"] = _cc_pkg
 
 _ura_pkg = _mock_module("custom_components.universal_room_automation")
 _ura_pkg.__file__ = os.path.join(_ura_root, "__init__.py")
+_ura_pkg.__path__ = [_ura_root]  # real dir: lets production relative imports (..database, ..fan_veto) resolve when run alone
 sys.modules["custom_components.universal_room_automation"] = _ura_pkg
 
 _const = _load_module(
@@ -155,6 +156,7 @@ _ura_pkg.const = _const
 
 _dc_pkg = _mock_module("custom_components.universal_room_automation.domain_coordinators")
 _dc_pkg.__file__ = os.path.join(_dc_root, "__init__.py")
+_dc_pkg.__path__ = [_dc_root]
 sys.modules["custom_components.universal_room_automation.domain_coordinators"] = _dc_pkg
 
 hvac_const = _load_module(

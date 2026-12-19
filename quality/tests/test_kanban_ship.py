@@ -346,9 +346,17 @@ def test_arc_check_cli_refuses_then_passes_with_cut(tmp_path: Path) -> None:
 
 
 def test_record_arc_cuts_writes_reason_on_card_only(board_copy: Path) -> None:
-    board = kanban_ship.load_board(board_copy)
-    cid = kanban_ship.all_card_ids(board)[0]
     before = board_copy.read_text(encoding="utf-8")
+    # Use the first BLOCK-style card: the live board's first card can be a
+    # one-line flow card (TEST-SUITE-POLLUTION-AND-STALE-DRILLS-1, 12-10),
+    # where the cut rewrites that line instead of adding an indented one.
+    # Flow cards are covered by test_record_arc_cuts_on_flow_card_keeps_valid_yaml.
+    cid = next(
+        (l[len("- id: "):].strip() for l in before.splitlines() if l.startswith("- id: ")),
+        None,
+    )
+    if cid is None:
+        pytest.skip("live board has no block-style card")
     after = kanban_ship.record_arc_cuts_text(before, {cid: 'cut "for now"'}, "5.103.57")
     added = [l for l in difflib.ndiff(before.splitlines(), after.splitlines()) if l.startswith("+ ")]
     assert added == ['+   arc_cut_v5_103_57: "cut \\"for now\\""']

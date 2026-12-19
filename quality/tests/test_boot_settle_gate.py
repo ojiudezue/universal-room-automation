@@ -186,6 +186,7 @@ for _pkg_name, _path in [
         _mod = _mock_module(_pkg_name)
         if _path is not None:
             _mod.__file__ = str(_path)
+            _mod.__path__ = [str(Path(_path).parent)]  # real dir: lets production relative imports (..database, ..fan_veto) resolve when run alone
         sys.modules[_pkg_name] = _mod
 
 for _submod in ("const",):

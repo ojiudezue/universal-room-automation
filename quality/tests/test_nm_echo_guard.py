@@ -153,19 +153,106 @@ def test_process_inbound_checks_echo_before_command_parse():
     assert '"imessage", "whatsapp"' in src
 
 
-def test_senders_record_outbound_after_successful_send():
-    """Review A M-4 + B B2: recording must sit AFTER the service call
-    (proof-of-send: failed dispatch must not seed the echo buffer) and
-    must record the same variable that was sent."""
-    for fn_name in ("_send_imessage", "_send_whatsapp"):
-        src = _load_fn(NM_SRC, fn_name, is_async=True)
-        assert src is not None
-        record_at = src.index("_record_outbound_text")
-        call_at = src.index("services.async_call")
-        assert call_at < record_at, f"{fn_name}: record must follow the send"
-        # Same body variable is sent and recorded.
-        assert '"message": outbound_text' in src
-        assert "_record_outbound_text(outbound_text)" in src
+# --------------------------------------------------------------------------
+# NM-ECHO-GUARD-SEND-RACE-1 (2026-12-18): the echo is seeded BEFORE the
+# blocking send (BlueBubbles reflects the outbound during the ~3 s await),
+# and a failed send undoes only its own seed (Review B B2 proof-of-send).
+# Behavioural: drives the real NotificationManager senders. Replaces the
+# former source-order grep test.
+# --------------------------------------------------------------------------
+
+import asyncio as _asyncio
+from datetime import datetime as _dt_cls
+from unittest.mock import AsyncMock as _AsyncMock
+
+import pytest as _pytest
+
+
+@_pytest.fixture
+def _real_nm(monkeypatch):
+    """Real NotificationManager on the shared NM harness, with a real
+    (naive) clock pinned per test and restored afterwards."""
+    import sys as _sys
+    import test_notification_manager as _tnm
+
+    targets = []
+    for _m in (_sys.modules.get("homeassistant.util.dt"),
+               _tnm.NotificationManager.__init__.__globals__.get("dt_util")):
+        if _m is not None and all(_m is not _t for _t in targets):
+            targets.append(_m)
+    for _m in targets:
+        monkeypatch.setattr(_m, "utcnow", _dt_cls.utcnow, raising=False)
+    hass = _tnm._make_hass()
+    nm = _tnm.NotificationManager(hass, _tnm._make_config())
+    nm._dry_run_active = False
+    nm._wa_bridge_ready = lambda: (True, "connected")
+    nm._update_channel_health = lambda *a, **k: None
+    return nm
+
+
+def _send(nm, channel: str, title: str, message: str):
+    if channel == "imessage":
+        return nm._send_imessage(title, message, "+15550001111")
+    return nm._send_whatsapp(title, message, "+15550001111")
+
+
+def _body(channel: str, title: str, message: str) -> str:
+    # Independent oracle: the wire body each sender puts in "message".
+    return f"*{title}*\n{message}" if channel == "whatsapp" else f"{title}\n{message}"
+
+
+@_pytest.mark.parametrize("channel", ["imessage", "whatsapp"])
+def test_echo_arriving_during_blocking_send_is_self_echo(_real_nm, channel):
+    """The reflected echo lands WHILE the service call is awaiting (the
+    live 12-18 shape: echo rows 25-110 ms before the delivery row). It
+    must already be recognised as our own send."""
+    nm = _real_nm
+    seen: list[bool] = []
+
+    async def _call(domain, service, payload, blocking=False):
+        # Echo comes back mid-await with the exact wire body.
+        seen.append(nm._is_self_echo(payload["message"]))
+
+    nm.hass.services.async_call = _AsyncMock(side_effect=_call)
+    _asyncio.run(_send(nm, channel, "Perimeter Alert", "Person at front door"))
+    assert seen == [True], f"{channel}: in-flight echo not recognised"
+    # And still recognised after a successful send.
+    assert nm._is_self_echo(_body(channel, "Perimeter Alert", "Person at front door"))
+
+
+@_pytest.mark.parametrize("channel", ["imessage", "whatsapp"])
+def test_failed_send_leaves_no_seeded_entry(_real_nm, channel):
+    nm = _real_nm
+    nm.hass.services.async_call = _AsyncMock(side_effect=RuntimeError("down"))
+    _asyncio.run(_send(nm, channel, "URA", "status ok"))
+    assert not nm._is_self_echo(_body(channel, "URA", "status ok"))
+    assert len(nm._recent_outbound_texts) == 0
+
+
+@_pytest.mark.parametrize("channel", ["imessage", "whatsapp"])
+def test_failed_send_keeps_earlier_successful_seed(_real_nm, channel):
+    nm = _real_nm
+    nm.hass.services.async_call = _AsyncMock(return_value=None)
+    _asyncio.run(_send(nm, channel, "URA", "status ok"))
+    body = _body(channel, "URA", "status ok")
+    assert nm._is_self_echo(body)
+    first_stamp = nm._recent_outbound_texts[0][1]
+
+    nm.hass.services.async_call = _AsyncMock(side_effect=RuntimeError("down"))
+    _asyncio.run(_send(nm, channel, "URA", "status ok"))
+    assert nm._is_self_echo(body), "failed resend wiped the earlier send's cover"
+    assert list(nm._recent_outbound_texts) == [(body, first_stamp)]
+
+
+def test_failed_send_does_not_remove_slot_restamped_by_later_send(_real_nm):
+    """Overlapping sends of one body: A seeds, B refreshes and succeeds,
+    then A fails — B's stamp must survive."""
+    nm = _real_nm
+    seed_a = nm._record_outbound_text("hello")
+    seed_b = nm._record_outbound_text("hello")
+    assert seed_b[1] == seed_a[0]
+    nm._forget_outbound_text("hello", seed_a)
+    assert list(nm._recent_outbound_texts) == [("hello", seed_b[0])]
 
 
 def test_send_reply_routes_through_recording_senders():
