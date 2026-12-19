@@ -148,6 +148,7 @@ class _Disk:
         self.files: dict = {}
         self.pending: dict = {}
         self.writes = 0
+        self.schedules = 0
 
     def store_cls(self):
         disk = self
@@ -162,6 +163,7 @@ class _Disk:
 
             def async_delay_save(self, data_func, delay=0):
                 disk.pending[self.key] = data_func
+                disk.schedules += 1
 
         return _Store
 
@@ -1031,3 +1033,215 @@ def test_automation_health_shows_cap_added_bed(monkeypatch):
     assert state == "stuck_sensor"
     assert attrs["stuck_sensors"] == [{"entity_id": BED_R, "on_since": t0.isoformat()}]
     w.drain_tasks()
+
+
+# ===========================================================================
+# Fix-up (reviews A / B / C, 2026-12-19)
+# ===========================================================================
+
+UNREG = "binary_sensor.unregistered_bed_pad"
+
+
+def _task_names(w):
+    return [c.cr_code.co_name for c in w.tasks]
+
+
+def test_p22_bed_cap_single_high_page_and_latch(monkeypatch):
+    """A-L1 + M5: across several capped ticks exactly ONE task is scheduled,
+    the HIGH cap page (no MEDIUM continuous page); the coordinator latch
+    clears at the local day rollover and the cap pages once more."""
+    w = World(monkeypatch, presence=_Presence("sleep"))
+    t0 = D16 + _h(10)
+    run(w, t0, t0 + _h(12) + _m(30), step=_m(10), **{BED_R: "on"})
+    assert BED_R in w.c._p22_bed_capped
+    assert _task_names(w) == ["_fire_p22_bed_cap_nm"]
+    assert w.c._stuck_sensor_kinds[BED_R] == "continuous"
+    run(w, t0 + _h(12) + _m(40), D16 + _h(24) - _m(10), step=_m(10), **{BED_R: "on"})
+    assert _task_names(w) == ["_fire_p22_bed_cap_nm"]
+    w.tick(D16 + _h(24) + _m(5), **{BED_R: "on"})
+    assert _task_names(w) == ["_fire_p22_bed_cap_nm", "_fire_p22_bed_cap_nm"]
+
+
+def test_p22_bed_exempt_in_grace_never_dutycycle_promoted(monkeypatch):
+    """B-M1: a bed room WITH a motion corroborator (PIR off for hours), in
+    the post-sleep grace (house home_day), bed on-ratio 100 %: the exempt
+    bed is not promoted, while the same predicates pass for a non-exempt
+    name (control)."""
+    conf = dict(motion=[PIR], presence=[ZX], occupancy=[BED_R])
+    w = World(monkeypatch, conf=conf)
+    integ = MagicMock()
+    integ.data = {
+        CONST.CONF_ENTRY_TYPE: CONST.ENTRY_TYPE_INTEGRATION,
+        CONST.CONF_STUCK_SENSOR_DUTYCYCLE_MIN_TICKS: 3,
+    }
+    integ.options = {}
+    w.c.hass.config_entries.async_entries = lambda domain=None: [integ]
+    t = D16 + _h(1)
+    flagged = False
+    while t <= D16 + _h(7):
+        w.presence.house_state = night_house(t)
+        w.tick(t, **{BED_R: "on", PIR: "off", ZX: "off"})
+        dc = w.c._detect_duty_cycle_stuck(
+            now=t, motion_sensors=[PIR], mmwave_sensors=[ZX],
+            occupancy_sensors=[BED_R], room_name="Master Bedroom",
+        )
+        if t >= D16 + _h(6) + _m(30):
+            assert w.presence.house_state == "home_day"
+            assert BED_R in w.c._p22_bed_exempt
+            flagged = flagged or BED_R in dc
+            assert w.c._promote_dutycycle_to_exclusion(BED_R, t) is False
+            assert w.c._promote_dutycycle_to_exclusion("binary_sensor.x", t) is True
+        t += _m(5)
+    assert flagged
+
+
+def test_p22_persist_quantum_bounds_store_saves(monkeypatch):
+    """M1: during sleep with the bed steady on, only the hold stamp moves;
+    the dirty gate floors it to 300 s, so ticks inside one quantum schedule
+    no save and crossing the boundary schedules exactly one."""
+    w = World(monkeypatch, presence=_Presence("sleep"))
+    # The save is scheduled before this tick's P22 evaluation, so a tick
+    # sees the stamp written by the previous tick.
+    run(w, D16 + _h(22), D16 + _h(22) + _m(10) + _s(30), **{BED_R: "on"})
+    before = w.disk.schedules
+    run(w, D16 + _h(22) + _m(11), D16 + _h(22) + _m(15), **{BED_R: "on"})
+    assert w.disk.schedules == before              # 9 ticks inside one quantum
+    w.tick(D16 + _h(22) + _m(15) + _s(30), **{BED_R: "on"})
+    assert w.disk.schedules == before + 1          # boundary crossed (22:15:00 stamp)
+
+
+def test_p22_bed_override_on_unregistered_entity(monkeypatch):
+    """M2 / C-M2: an explicit `kind: bed` override is honoured with no
+    registry entry at all."""
+    w = World(monkeypatch, conf=dict(motion=[], presence=[], occupancy=[UNREG]),
+              caps={UNREG: {"kind": "bed"}}, presence=_Presence("sleep"))
+    assert w.c._p22_bed_class(UNREG) is True
+    t0 = D16 + _h(22)
+    run(w, t0, t0 + _h(5), step=_m(5), **{UNREG: "on"})
+    assert not p22_has(w, UNREG)
+    assert w.c._p22_bed_cap_since == {UNREG: t0}
+
+
+def test_p22_bed_class_error_mid_run_keeps_clock(monkeypatch):
+    """M2: class resolution erroring mid-run (clock already set) keeps the
+    clock; after the registry heals the cap counts from the original start."""
+    broken: set = set()
+    w = World(monkeypatch, presence=_Presence("sleep"), raise_on=broken)
+    t0 = D16 + _h(20)
+    run(w, t0, t0 + _h(1), step=_m(10), **{BED_R: "on"})
+    broken.add(BED_R)
+    w.c._p22_bed_registry_cache.clear()      # force a fresh (failing) lookup
+    run(w, t0 + _h(1) + _m(10), t0 + _h(2), step=_m(10), **{BED_R: "on"})
+    assert w.c._p22_bed_cap_since == {BED_R: t0}
+    broken.clear()
+    run(w, t0 + _h(2) + _m(10), t0 + _h(12), step=_m(10), **{BED_R: "on"})
+    assert BED_R in w.c._p22_bed_capped
+
+
+def test_p22_bed_upgrade_store_without_cap_clock(monkeypatch):
+    """M3: a Store written before this cycle (no bed_cap_since) with a run
+    clock 11 h old: the cap still fires within 1 h of the restart."""
+    disk = _Disk()
+    restart_at = D16 + _h(7)
+    disk.files["stuck_state_E_master"] = json.dumps({
+        "sensor_on_since": {BED_R: (restart_at - _h(11)).isoformat()},
+        "stuck_sensor_fired": [], "stuck_excluded_fired": [],
+        "fired_date": "2026-12-15",
+    })
+    w = World(monkeypatch, disk=disk, presence=_Presence("sleep"))
+    _run(w.c._async_load_stuck_state())
+    run(w, restart_at, restart_at + _h(1), step=_m(5), **{BED_R: "on"})
+    assert BED_R in w.c._p22_bed_capped
+
+
+def test_p22_bed_clock_pruned_when_removed_or_reclassified(monkeypatch):
+    """M4: an input removed from the room lists, or reclassified (override
+    `kind: pir`), loses its cap clock and it leaves the payload."""
+    for how in ("removed", "reclassified"):
+        w = World(monkeypatch, presence=_Presence("sleep"))
+        t0 = D16 + _h(22)
+        run(w, t0, t0 + _m(10), step=_m(5), **{BED_R: "on", BED_L: "on"})
+        assert set(w.c._p22_bed_cap_since) == {BED_R, BED_L}
+        if how == "removed":
+            w.c.entry.data[CONST.CONF_OCCUPANCY_SENSORS] = [BED_L]
+            w.conf["occupancy"] = [BED_L]
+        else:
+            w.c.entry.data[CONST.CONF_SENSOR_CAPABILITIES] = {BED_R: {"kind": "pir"}}
+        w.tick(t0 + _m(15), **{BED_R: "on", BED_L: "on"})
+        w.disk.flush()
+        payload = json.loads(w.disk.files["stuck_state_E_master"])
+        assert set(payload["bed_cap_since"]) == {BED_L}, how
+
+
+def test_p22_bed_rule_error_fails_to_plain_p22(monkeypatch):
+    """M6: an exception inside the bed rule returns the plain P22 set with
+    empty exempt / capped / start."""
+    w = World(monkeypatch, presence=_Presence("sleep"))
+    t0 = D16 + _h(22)
+    run(w, t0, t0 + _h(4) - _m(5), step=_m(5), **{BED_R: "on"})
+
+    def _boom(_s):
+        raise RuntimeError("state read exploded")
+
+    # Raises inside the per-bed loop, after its run start was recorded.
+    w.c._p22_reads_on = _boom
+    got = w.tick(t0 + _h(4), **{BED_R: "on"})
+    assert got == {BED_R}
+    assert w.c._p22_bed_exempt == {} and w.c._p22_bed_capped == set()
+    assert w.c._p22_bed_start == {}
+
+
+def test_p22_future_hold_stamp_gives_no_grace(monkeypatch):
+    """M7: a restored hold stamp 1 h in the future gives no grace."""
+    disk = _Disk()
+    now = D16 + _h(12)
+    disk.files["stuck_state_E_master"] = json.dumps({
+        "sensor_on_since": {}, "bed_cap_since": {BED_R: (now - _h(5)).isoformat()},
+        "hold_last_seen": (now + _h(1)).isoformat(),
+        "stuck_sensor_fired": [], "stuck_excluded_fired": [], "fired_date": "x",
+    })
+    w = World(monkeypatch, disk=disk, presence=_Presence("home_day"))
+    _run(w.c._async_load_stuck_state())
+    w.tick(now, **{BED_R: "on"})
+    assert p22_has(w, BED_R)
+
+
+def test_p22_cap_page_hours_use_cap_aware_start(monkeypatch):
+    """M8: run clock reset by an unavailable tick at 11 h; the cap page
+    reports 12 h (cap-aware start), not ~1 h."""
+    w = World(monkeypatch, presence=_Presence("sleep"))
+    t0 = D16 + _h(20)
+    _continue(w, t0, t0 + _h(12), t_unavail=t0 + _h(11))
+    caps = [c for c in w.tasks if c.cr_code.co_name == "_fire_p22_bed_cap_nm"]
+    assert len(caps) == 1
+    assert abs(caps[0].cr_frame.f_locals["hours"] - 12.0) < 0.01
+
+
+def test_p22_kill_switch_at_cap_equal_threshold(monkeypatch):
+    """M9: cap == threshold (4.0) is the kill switch: excluded at 4 h in
+    sleep, no exemption."""
+    monkeypatch.setattr(CONST, "STUCK_P22_BED_MAX_HOURS", 4.0)
+    w = World(monkeypatch, presence=_Presence("sleep"))
+    t0 = D16 + _h(22)
+    run(w, t0, t0 + _h(4), step=_m(5), **{BED_R: "on"})
+    assert p22_has(w, BED_R)
+    assert w.c._p22_bed_exempt == {}
+    assert w.c._p22_bed_capped == set()      # killed: no cap additions
+
+
+def test_p22_stale_capped_does_not_repage(monkeypatch):
+    """M10: after a capped tick the bed goes off and on again and reaches
+    the plain 4 h rule in home_day; the cap set is per tick, so no cap
+    page (only the continuous one)."""
+    w = World(monkeypatch, presence=_Presence("sleep"))
+    t0 = D16 + _h(20)
+    run(w, t0, t0 + _h(12), step=_m(10), **{BED_R: "on"})
+    assert BED_R in w.c._p22_bed_capped
+    w.drain_tasks()
+    w.tick(t0 + _h(12) + _m(5), **{BED_R: "off"})
+    w.c._stuck_sensor_fired.clear()
+    w.presence.house_state = "home_day"
+    run(w, t0 + _h(12) + _m(10), t0 + _h(16) + _m(10), step=_m(10), **{BED_R: "on"})
+    assert p22_has(w, BED_R)
+    assert w.c._p22_bed_capped == set()
+    assert _task_names(w) == ["_fire_stuck_sensor_nm"]

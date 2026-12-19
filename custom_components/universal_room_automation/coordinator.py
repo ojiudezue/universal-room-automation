@@ -2929,6 +2929,7 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("P22 bed rule failed (swallowed)", exc_info=True)
             self._p22_bed_exempt = {}
             self._p22_bed_capped = set()
+            self._p22_bed_start = {}
             return base
 
     def _p22_apply_bed_rule(
@@ -3017,7 +3018,9 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
         state = self.hass.states.get(sensor)
         return state is not None and state.state == "on"
 
-    def _p22_bed_class(self, sensor: str) -> bool | None:
+    def _p22_bed_class(
+        self, sensor: str, room_config: dict | None = None,
+    ) -> bool | None:
         """D1: is ``sensor`` a bed-class input of this room? True / False, or
         None when the registry cannot answer yet (miss, error): treated as
         not bed-class for exclusion, and its cap clock is left untouched.
@@ -3033,7 +3036,8 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                 derive_capability,
                 is_p22_bed_class,
             )
-            room_config = {**self.entry.data, **(self.entry.options or {})}
+            if room_config is None:
+                room_config = {**self.entry.data, **(self.entry.options or {})}
             cap = derive_capability(room_config, sensor)
             if cap is None:
                 return False
@@ -3074,8 +3078,10 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
         class (None) keeps its clock and is not bed-class this tick."""
         beds: set[str] = set()
         clock = self._p22_bed_cap_since
+        # Review B-L3: one merged room config per tick, not per input.
+        room_config = {**self.entry.data, **(self.entry.options or {})}
         for sensor in sorted(inputs):
-            cls = self._p22_bed_class(sensor)
+            cls = self._p22_bed_class(sensor, room_config)
             if cls is None:
                 continue
             if not cls:
@@ -3313,6 +3319,10 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                         ts = dt_util.parse_datetime(iso_ts)
                     except Exception:  # noqa: BLE001
                         ts = None
+                    # Review B-L1 (not taken): a restored clock older than
+                    # the cap is deliberately KEPT. Dropping it would give a
+                    # stuck bed a fresh 12 h after every restart (breaks
+                    # INV-BED-CAP); keeping it errs toward excluding.
                     if ts is not None and ts.tzinfo is not None:
                         self._p22_bed_cap_since[eid] = ts
             hold_iso = data.get("hold_last_seen")
@@ -4301,6 +4311,11 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
               for ≥ CORROBORATOR_DISAGREE_S seconds (per-entity
               wallclock timestamp maintained by `_detect_duty_cycle_stuck`).
         """
+        # BED-SENSOR-P22-STILL-HOLDER-1 review B-M1: a bed the P22 bed rule
+        # exempts this tick (sleep family or the post-sleep grace, which
+        # runs in home_day where predicate (2) passes) is never promoted.
+        if sensor in (getattr(self, "_p22_bed_exempt", None) or {}):
+            return False
         # (1) kill switches.
         if not self._stuck_exclusion_enabled():
             return False
@@ -4760,10 +4775,13 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
                 )
                 on_hours = (now - _p22_start).total_seconds() / 3600
                 self._stuck_sensor_kinds[s] = "continuous"
-                self._emit_p22_stuck_sensor_for_tick(room_name, s, on_hours)
-                # D3: a bed past the 12 h cap pages HIGH (once per day).
+                # D3 (review A-L1): a bed past the 12 h cap pages HIGH only
+                # (once per day); it does not also send the MEDIUM
+                # `continuous` page. Its label stays "continuous".
                 if s in (getattr(self, "_p22_bed_capped", None) or ()):
                     self._emit_p22_bed_cap_for_tick(room_name, s, on_hours)
+                else:
+                    self._emit_p22_stuck_sensor_for_tick(room_name, s, on_hours)
 
         # STUCK-SENSOR-1 D1: reset per-tick exclusion set BEFORE the D2
         # loop populates it. `_dutycycle_excluded_last_tick` snapshots
