@@ -680,6 +680,16 @@ class ActuatorReconciler:
                 except AttributeError:
                     # Older RoomAutomation without the accessor — fall through.
                     pass
+        # NIGHT-LIGHT-QUIET-HOURS-1 D1: inside the room's quiet window a
+        # night light is never asserted ON (distinct skip reason so the
+        # diagnostics do not call it a manual hold). ON only: vacancy OFF
+        # of a night light still happens (INV-NLQ-OFF).
+        if desired.service == "turn_on" and not self._is_fan(entity_id):
+            automation = self._automation()
+            blocks = getattr(automation, "night_light_quiet_blocks", None)
+            if callable(blocks) and blocks(entity_id):
+                self._record_skip(entity_id, "night_light_quiet")
+                return
         # Slice C (v5.103.28) D2: honour the light manual hold. A light a
         # person turned ON while occupied is not re-asserted OFF; one they
         # turned OFF is not re-asserted ON during its cooldown.

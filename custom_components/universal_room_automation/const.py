@@ -1171,6 +1171,22 @@ CONF_NIGHT_LIGHT_DAY_COLOR: Final = "night_light_day_color"
 CONF_NIGHT_LIGHTS_BY_DAY: Final = "night_lights_by_day"
 DEFAULT_NIGHT_LIGHTS_BY_DAY: Final = False
 
+# NIGHT-LIGHT-QUIET-HOURS-1 (PLANNING_night_light_quiet_hours.md): per-room
+# "night lights stay off from HH:MM until the house wakes". The toggle is
+# the kill switch (default False = today's behaviour); the start time is
+# ignored while it is off. Quiet ends at house_state waking/home_day, or at
+# start + NIGHT_LIGHT_QUIET_MAX_HOURS, whichever comes first.
+CONF_NIGHT_LIGHT_QUIET_ENABLED: Final = "night_light_quiet_enabled"
+DEFAULT_NIGHT_LIGHT_QUIET_ENABLED: Final = False
+CONF_NIGHT_LIGHT_QUIET_START: Final = "night_light_quiet_start"
+DEFAULT_NIGHT_LIGHT_QUIET_START: Final = "01:00:00"
+# Rung 1 (module const): safety cap against a stuck quiet (house never
+# reports waking). Changing it should need review. Must be 1..23.
+NIGHT_LIGHT_QUIET_MAX_HOURS: Final = 10
+# House states that mean "morning" by the state machine's own account
+# (SLEEP -> WAKING -> HOME_DAY). Semantic, not tunable.
+NIGHT_LIGHT_QUIET_WAKE_STATES: Final = ("waking", "home_day")
+
 # Night light defaults
 DEFAULT_NIGHT_LIGHT_SLEEP_BRIGHTNESS: Final = 15  # 15% during sleep
 DEFAULT_NIGHT_LIGHT_SLEEP_COLOR: Final = 2000  # Warm red (Kelvin)

@@ -46,8 +46,14 @@ from ..const import (
     CONF_NIGHT_LIGHT_SLEEP_BRIGHTNESS,
     CONF_NIGHT_LIGHT_SLEEP_COLOR,
     CONF_NIGHT_LIGHT_SLEEP_HUE,
+    CONF_NIGHT_LIGHT_QUIET_ENABLED,
+    CONF_NIGHT_LIGHT_QUIET_START,
     CONF_NIGHT_LIGHTS,
     DEFAULT_NIGHT_LIGHT_DAY_BRIGHTNESS,
+    DEFAULT_NIGHT_LIGHT_QUIET_ENABLED,
+    DEFAULT_NIGHT_LIGHT_QUIET_START,
+    NIGHT_LIGHT_QUIET_MAX_HOURS,
+    NIGHT_LIGHT_QUIET_WAKE_STATES,
     DEFAULT_NIGHT_LIGHT_DAY_COLOR,
     DEFAULT_NIGHT_LIGHT_SLEEP_BRIGHTNESS,
     DEFAULT_NIGHT_LIGHT_SLEEP_COLOR,
@@ -384,3 +390,53 @@ def slot_night_light_overrides(cfg: dict, slot: str) -> dict:
         except (TypeError, ValueError):
             pass
     return out
+
+
+# ---------------------------------------------------------------------------
+# NIGHT-LIGHT-QUIET-HOURS-1 (PLANNING_night_light_quiet_hours.md §2)
+# ---------------------------------------------------------------------------
+
+
+def parse_quiet_start(value: Any) -> tuple[int, int, int] | None:
+    """``"HH:MM"`` / ``"HH:MM:SS"`` -> (h, m, s); anything else -> None."""
+    if not isinstance(value, str):
+        return None
+    parts = value.strip().split(":")
+    if len(parts) not in (2, 3):
+        return None
+    try:
+        h, m = int(parts[0]), int(parts[1])
+        sec = int(parts[2]) if len(parts) == 3 else 0
+    except ValueError:
+        return None
+    if not (0 <= h <= 23 and 0 <= m <= 59 and 0 <= sec <= 59):
+        return None
+    return h, m, sec
+
+
+def night_light_quiet_active(cfg: dict, now_local: Any, house_state: Any) -> bool:
+    """Stateless quiet predicate (no latch, restart-safe by construction).
+
+    True when the room's quiet toggle is on, the local wall-clock time is
+    inside ``[start, start + NIGHT_LIGHT_QUIET_MAX_HOURS)`` (wraps midnight),
+    and the house is not in a wake state. An unreadable house state (``""``)
+    counts as quiet: failure lands on the operator's chosen behaviour, and
+    the clock end still bounds it. An unparseable start fails open (False).
+    """
+    if not bool(cfg.get(CONF_NIGHT_LIGHT_QUIET_ENABLED, DEFAULT_NIGHT_LIGHT_QUIET_ENABLED)):
+        return False
+    start = parse_quiet_start(
+        cfg.get(CONF_NIGHT_LIGHT_QUIET_START, DEFAULT_NIGHT_LIGHT_QUIET_START)
+    )
+    if start is None:
+        return False
+    try:
+        t = now_local.time()
+    except AttributeError:
+        return False
+    now_s = t.hour * 3600 + t.minute * 60 + t.second
+    start_s = start[0] * 3600 + start[1] * 60 + start[2]
+    if (now_s - start_s) % 86400 >= NIGHT_LIGHT_QUIET_MAX_HOURS * 3600:
+        return False
+    hs = str(house_state or "").strip().lower()
+    return hs not in NIGHT_LIGHT_QUIET_WAKE_STATES
