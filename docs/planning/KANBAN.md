@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-19T02:28:54-06:00_ - _Data commit: `2d00aa934cee`_ - _last_reconciled: 2026-12-17_
+_Generated: 2026-12-19T02:32:56-06:00_ - _Data commit: `9407e1374161`_ - _last_reconciled: 2026-12-17_
 
 
 ## Columns
@@ -2004,7 +2004,7 @@ thread: **lighting** - status: **waiting_me**
 _created 2026-12-18 09:30 · updated 2026-12-19 01:10_
 - **⏰ Due:** 2026-12-19 09:00
 - **Next:** Check the first nights: false lights vs real exits (traces plus pressure history), and whether the right side still needs 8 s. If the operator recalibrates the right pad, the binaries improve (URA occupancy uses _slow) and the light rule...
-- **Forensic keys (29):**
+- **Forensic keys (31):**
   - `tier`: 1
   - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
   - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
@@ -2034,6 +2034,8 @@ _created 2026-12-18 09:30 · updated 2026-12-19 01:10_
   - `fix_2026_12_19_split`: Dreo turn_on now carries no data (atmon alone). After 'on' is confirmed and 1.5 s pass, brightness_pct is sent alone if it differs, then the colour backstop runs. Live test: on alone -> on, red, level 2. Backup .claude/scratch/automation...
   - `operator_2026_12_19_pressure`: I guess the pressure threshold is fine. It's working and Ezinne's tossing hasn't triggered it. Note that the bed sensor is relative and can drift.
   - `residual_2026_12_19_drift`: Raw thresholds (left 9, right 23) assume a fixed empty baseline; the pad is relative and drifts. Candidate trip-wire: a weekly read of the daytime empty-bed raw median per side; alert if it moves past ~half the gap to the threshold. Not ...
+  - `operator_2026_12_19_faster`: adjust the timing. A confirmed bed exit should turn on the light faster
+  - `change_2026_12_19_left05`: Trace 08:30: trigger -> night light on in 60 ms; the delay is the pressure descent (~2 s) + hold. Left hold 2 s -> 0.5 s (lay_down need matched): backtest 29/29 exits, 0.6 false/night, median ~2.0 s from exit start (was ~3.5). Right kept...
 
 ### `V9-ROOM-FANS-AND-TILT-BLINDS-1` - v9 room page showed one fan per room and only up/down for tilt (cell) blinds — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
