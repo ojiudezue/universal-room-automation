@@ -80,6 +80,16 @@ def control(eid, name, cols=6, kind="switch", icon=None, ver=None):
     return tile(eid, name, cols, 1, {"action": "toggle"} if kind == "switch" else None, icon)
 
 
+def light_control(eid, name, kind, ver):
+    """A light by capability: dimmable/colour = brightness slider Pill (colour: hold = more-info picker); on/off = switch."""
+    if kind == "onoff" or not has("pill", ver):
+        return control(eid, name, ver=ver)
+    c = control(eid, name, kind="slider", ver=ver)
+    if kind == "colour":
+        c["hold_action"] = more(eid)
+    return c
+
+
 def door_control(eid, name, cols=6, ver=None):
     """A cover that is a way into the house: shows its state, a tap opens more-info (the dialog is the control)."""
     c = control(eid, name, cols, kind="state", icon="mdi:garage", ver=ver) if has("pill", ver) else tile(eid, name, cols, 1, more(eid), "mdi:garage")
@@ -101,7 +111,9 @@ def popup(name, link, entity, icon, cards):
 def room_popup(e, ver):
     """The room detail: expanded room card + the room's controls (built-ins). T5: hold the card for the v9 page."""
     cards = [room_card(e, detail=True, ver=ver)]
-    ctl = [control(l, n, ver=ver) for l, n in zip(e["lights"][:8], e["light_names"])]
+    kinds = e.get("light_kinds") or ["onoff"] * len(e["lights"])
+    ctl = [light_control(l, n, k, ver) for l, n, k in zip(e["lights"][:8], e["light_names"], kinds)]
+    ctl += [light_control(x["entity"], x["label"], x.get("kind", "onoff"), ver) for x in e.get("extras") or []]
     ctl += [control(f, n, ver=ver) for f, n in zip(e["fans"][:2], e["fan_names"])]
     # A1: a garage door, door or gate (registry/state device_class, never the id) is a state Pill that opens its dialog:
     # never a slider and never one tap. Blinds and shades keep the slider.

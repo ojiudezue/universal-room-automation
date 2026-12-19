@@ -124,7 +124,7 @@
        "type": "pill",
        "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath",
        "name": "Light 4",
-       "button_type": "switch",
+       "button_type": "slider",
        "pill_show": [
         "name",
         "icon",
@@ -133,6 +133,10 @@
        "grid_options": {
         "columns": 6,
         "rows": 1
+       },
+       "hold_action": {
+        "action": "more-info",
+        "entity": "light.rgbw_lux_motion_3rdr_wifi_matter_guestroom1bath"
        }
       },
       {
@@ -316,7 +320,7 @@
        "type": "pill",
        "entity": "light.dimmer_tapo_wifi_matter_kitchenoverhead",
        "name": "Overhead",
-       "button_type": "switch",
+       "button_type": "slider",
        "pill_show": [
         "name",
         "icon",
