@@ -20,8 +20,11 @@ TILE_CSS = [
     {"height": "100%"}, {"box-sizing": "border-box"}, {"color": "#eceff1"}, {"overflow": "hidden"},
     {"font-family": "'Open Sans',system-ui,sans-serif"}, {"cursor": "pointer"},
 ]
-NAV = [("home", "home", "Home"), ("actions", "power", "Quick actions"), ("rooms", "door", "Rooms"), ("climate", "thermo", "Climate"),
-       ("energy", "bolt", "Energy"), ("security", "shield", "Security"), ("people", "users", "People"), ("health", "heart", "House health")]
+NAV_ITEMS = {"home": ("home", "Home"), "actions": ("power", "Quick actions"), "rooms": ("door", "Rooms"), "climate": ("thermo", "Climate"),
+             "energy": ("bolt", "Energy"), "security": ("shield", "Security"), "car": ("car", "Car"), "cameras": ("eye", "Cameras"),
+             "people": ("users", "People"), "health": ("heart", "House health")}
+# The rail for the house being built: house.House.pages() order (set by build()). Default = Madrone's full set.
+NAV = [(p, *NAV_ITEMS[p]) for p in ("home", "actions", "rooms", "climate", "energy", "security", "people", "health")]
 
 
 TEMPLATES: dict = {}
@@ -261,6 +264,9 @@ def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100
 
 # ------------------------------------------------------------------ HOME
 def home(R):
+    H = R.house
+    if not H.full_home:
+        return home_compact(R)
     owner = R.owner_id()
     E = dict(
         hs=R.ura_entity("sensor.ura_presence_coordinator_presence_house_state"),
@@ -269,7 +275,7 @@ def home(R):
         tou=R.ura_entity("sensor.ura_energy_coordinator_tou_period"),
         cost=R.ura_entity("sensor.ura_energy_coordinator_energy_cost_today"),
         saved=R.ura_entity("sensor.ura_energy_coordinator_energy_savings_total_today"),
-        wx=R.ext("weather.phalanxmadrone"), sun=R.ext("sun.sun"),
+        wx=R.ext(H.weather), sun=R.ext("sun.sun"),
         inside=R.ura_entity("sensor.universal_room_automation_house_avg_temperature"),
         hvac=R.ura_entity("sensor.ura_hvac_coordinator_mode"),
         z1=R.ura_entity("sensor.ura_hvac_coordinator_zone_1_status"), z2=R.ura_entity("sensor.ura_hvac_coordinator_zone_2_status"),
@@ -295,7 +301,7 @@ def home(R):
         cx_fuel=R.ext("sensor.garage_a_2025_cx_90_phev_preferred_fuel_remaining_percentage"),
         inc=R.ura_entity("sensor.ura_energy_coordinator_inclement_state"),
         soc=R.ext("sensor.envoy_482543015950_battery"), grid=R.ext("binary_sensor.enpower_482348004678_grid_status"),
-        persons=[R.ext(p) for p in ("person.oji_udezue", "person.ezinne", "person.jaya", "person.ziri")],
+        persons=[R.ext(p) for p in H.persons],
     )
     E["offline"] = R.ura_entity("sensor.ura_coordinator_manager_devices_offline", required=False)
     sel = E["sel"]
@@ -375,10 +381,74 @@ def phoneify(node, top=True):
             phoneify(v, False)
 
 
+def home_compact(R):
+    """Home for a house without the energy + security + HVAC coordinators the designed (Madrone) Home reads:
+    clock + house summary, what needs you, the Zone Manager thermostats, people, the car (if any) and weather."""
+    H = R.house
+    owner = R.owner_id()
+    pres = H.enabled("presence")
+    E = dict(wx=R.ext(H.weather, required=False) if H.weather else None, sun=R.ext("sun.sun", required=False),
+             hs=R.ura_entity("sensor.ura_presence_coordinator_presence_house_state", required=False) if pres else None,
+             rooms=R.ura("universal_room_automation_rooms_occupied", required=False),
+             persons=[R.ext(p) for p in H.persons],
+             nm=R.ura("universal_room_automation_nm_alert_state", required=False) if H.enabled("notification_manager") else None,
+             offline=R.ura("universal_room_automation_devices_offline", required=False),
+             stats=[[R.ext(t["entity"], required=False), _stat_name(R, t), " · ".join(t["zones"])] for t in H.thermostats if R.ext(t["entity"], required=False)])
+    hero = tile("hero", js.HOME_HERO_C, E=E, OWNER=owner, css=[{"padding": "0"}], timer=60)
+    needs = tile("needs", js.HOME_NEEDS_C, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/health"},
+                 css=[{"padding": "12px 14px"}, {"background": "linear-gradient(165deg,#33261b,#221d19)"}, {"border": "1px solid #5a3d22"}])
+    climate = tile("climate", js.HOME_STATS, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/climate"})
+    people = tile("people", js.HOME_PEOPLE_C, E=E, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/people"})
+    wjs = js.HOME_WEATHER.replace("Inside ${ins??'—'}°<br>", "")  # no house-average temperature sensor here
+    weather = tile("weather", wjs, E=dict(wx=E["wx"], inside=None, inc=None), OWNER=owner,
+                   tap={"action": "more-info", "entity": E["wx"]} if E["wx"] else None, timer=60)
+    cards = [hero, needs, climate, people, weather]
+    if H.cars:
+        c = H.cars[0]
+        CE = dict(name=c["name"], **{k: c["roles"].get(k) for k in ("range", "fuel", "battery", "locked", "state", "charging")})
+        cards.append(tile("cars", js.HOME_CAR_C, E=CE, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/car"}))
+        areas = ["hero needs needs weather", "hero climate people weather", "hero climate cars weather"]
+    else:
+        areas = ["hero needs needs weather", "hero climate people weather", "hero climate people weather"]
+    return view("home", "Home", areas, "452px 1fr 1fr 1fr", "122px 1fr 1fr", cards, owner, tablet_full=("hero",))
+
+
+def _stat_name(R, t):
+    """A thermostat's display name: its own friendly name (state), else the zones it serves."""
+    return ((R.state(t["entity"]) or {}).get("attributes", {}) or {}).get("friendly_name") or " · ".join(t["zones"])
+
+
 def build(R):
     import rooms
     import pages
-    vs = ([home(R), pages.actions(R)] + rooms.rooms_views(R) + [pages.climate(R), pages.energy(R), pages.draws_view(R)] + pages.security(R)
-          + [pages.people(R)] + (lambda h: h if isinstance(h, list) else [h])(pages.health(R)))
+    global NAV
+    H = R.house
+    P = H.pages()
+    NAV = [(p, *NAV_ITEMS[p]) for p in P]
+    vs = [home(R)]
+    if "actions" in P:
+        vs.append(pages.actions(R))
+    vs += rooms.rooms_views(R)
+    if "climate" in P:
+        vs.append(pages.climate(R) if H.climate_style == "hvac" else pages.climate_stats(R))
+    if "energy" in P:
+        vs += [pages.energy(R), pages.draws_view(R)]
+    if "security" in P:
+        vs += pages.security(R)
+    if "car" in P:
+        vs.append(pages.car(R))
+    if "cameras" in P:
+        vs.append(pages.cameras(R))
+    if "people" in P:
+        vs.append(pages.people(R))
+    vs += (lambda h: h if isinstance(h, list) else [h])(pages.health(R))
     phoneify(vs)
     return {"kiosk_mode": {"hide_header": True, "hide_sidebar": True}, "button_card_templates": TEMPLATES, "views": vs}
+
+
+def rebase(cfg, url_path):
+    """Point every generated /ura-v9/ link at this house's dashboard path (identity for Madrone's ura-v9)."""
+    if url_path == "ura-v9":
+        return cfg
+    s = json.dumps(cfg).replace('/ura-v9/', f'/{url_path}/')
+    return json.loads(s)

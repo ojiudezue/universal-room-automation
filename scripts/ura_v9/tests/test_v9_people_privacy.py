@@ -24,8 +24,9 @@ def _walk(o, gate=None):
 
 def test_person_more_info_is_owner_only():
     users = [{"id": "o", "is_owner": True}, {"id": "kiosk"}, {"id": "guest"}]
-    states = [{"entity_id": p[0], "state": "not_home", "attributes": {}} for p in pages.PERSONS]
-    R = Resolver([], [], states, users)
+    persons = ["person.a", "person.b", "person.c"]   # the Home entry's tracked_persons (house.py)
+    states = [{"entity_id": p, "state": "not_home", "attributes": {}} for p in persons]
+    R = Resolver([], [], states, users, {"home": {"entry_type": "integration", "tracked_persons": persons}})
     view = pages.people(R)
     opened = [(o, g) for o, g in _walk(view)
               if isinstance(o.get("tap_action"), dict) and str(o["tap_action"].get("entity", "")).startswith("person.")

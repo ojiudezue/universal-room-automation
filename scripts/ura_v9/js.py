@@ -229,3 +229,96 @@ ${hrs}<div style="margin-top:4px">${days}</div>
 HOME_MUSIC = r"""
 return CSS+`<div style="position:absolute;inset:0;background:radial-gradient(120px 120px at 30% 40%,#e7a35a,transparent 70%),radial-gradient(140px 140px at 80% 70%,#4fb3b8,transparent 70%),#22303a"></div>`;
 """
+
+# ----------------------------------------------------------------- compact HOME (houses without energy/security/HVAC)
+HOME_HERO_C = r"""
+const now=HD(new Date());let h=now.getHours()%12||12;const mm=String(now.getMinutes()).padStart(2,'0');
+const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],mons=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const t=N(A(E.wx,'temperature'));const cond=V(E.wx);const set=T12(A(E.sun,'next_setting'));
+const hs=E.hs?V(E.hs):null;const inuse=A(E.rooms,'rooms')||[];
+const P=(E.persons||[]).map(p=>({n:(A(p,'friendly_name')||'').split(' ')[0],home:V(p)==='home'}));const ph=P.filter(p=>p.home).length;
+const PH={home_day:'Home for the day.',home_evening:'Home for the evening.',home_night:'Home for the night.',sleep:'The house is asleep.',waking:'The house is waking up.',away:'Nobody is home.',arriving:'Someone is arriving.',guest:'Guest mode.',vacation:'Vacation mode.'};
+const s1=ok(hs)?(PH[hs]||cap(hs)+'.'):(P.length?(ph?`${ph} of ${P.length} home.`:'Nobody is home.'):'');
+const s2=inuse.length?(inuse.length===1?`${inuse[0]} is the only room in use.`:(inuse.length===2?`${inuse[0]} and ${inuse[1]} are in use.`:`${inuse.length} rooms in use.`)):'No rooms in use.';
+return CSS+`<div style="position:absolute;inset:0;background:linear-gradient(165deg,#1d3a3d 0%,#1d1f21 70%)"></div>
+<div style="position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:26px;box-sizing:border-box">
+ <div style="font-size:60px;font-weight:300;line-height:1">${h}:${mm}</div>
+ <div class="s" style="font-size:14px;margin-top:6px;color:#dfe3e6">${days[now.getDay()]} ${now.getDate()} ${mons[now.getMonth()]}${t?` · ${t}° ${cond?cond.replace('partlycloudy','partly cloudy').replace('clear-night','clear'):''}`:''}${set?` · sunset ${set}`:''}</div>
+ <div class="grow"></div>${ok(hs)?`<div class="cap" style="color:#eac578">${cap(hs)}</div>`:''}
+ <div class="ph" style="font-size:28px;font-weight:300;line-height:1.3;margin-top:10px">${s1} ${s2}</div>
+</div>`;
+"""
+
+HOME_NEEDS_C = r"""
+const L=[];const nm=E.nm?V(E.nm):null;
+if(nm&&!['idle','clear','none','ok'].includes(nm))L.push(['#e5645a',`Alert ${nm}`]);
+if(E.offline&&parseInt(V(E.offline))>0)L.push(['#f0a35a',`${V(E.offline)} devices offline`]);
+const st=(E.stats||[]).filter(s=>!ok(V(s[0]))).length;if(st)L.push(['#f0a35a',`${st} thermostat${st>1?'s':''} not reporting`]);
+if(!L.length)return CSS+`<div class="cap" style="color:#7cc68d">All clear</div><div class="sm dim" style="margin-top:8px">Nothing needs you</div>`;
+return CSS+`<div class="row"><div class="cap" style="color:#f0a35a">Needs you · ${L.length}</div><span class="teal" style="font-weight:600">→</span></div>
+<div style="margin-top:2px;line-height:1.2">${L.slice(0,3).map(x=>`<div class="row" style="justify-content:flex-start;gap:8px;padding:1px 0"><span style="width:8px;height:8px;border-radius:50%;background:${x[0]};flex-shrink:0"></span><span class="xs ell" style="font-weight:600">${x[1]}</span></div>`).join('')}</div>`;
+"""
+
+HOME_STATS = r"""
+const rows=(E.stats||[]).map(([c,n,z])=>{const a=S(c)?S(c).attributes:{};const t=N(a.current_temperature);const act=a.hvac_action||V(c)||'';
+ return `<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span style="min-width:0"><span class="sm ell" style="display:block;font-weight:600">${n}</span><span class="xs dim ell" style="display:block">${z}</span></span><span class="sm" style="white-space:nowrap"><b>${t??'—'}°</b> <span class="${['heating','cooling'].includes(act)?'gold':'dim'}">${cap(act)}</span></span></div>`}).join('');
+return CSS+`${hd('thermo','Climate',`${(E.stats||[]).length} thermostats`)}<div style="margin-top:10px">${rows}</div>`;
+"""
+
+HOME_PEOPLE_C = r"""
+const own=user&&user.id===OWNER;const P=(E.persons||[]).map(p=>({n:(A(p,'friendly_name')||'').split(' ')[0],home:V(p)==='home'}));
+const av=on=>`<div style="width:28px;height:28px;flex-shrink:0;box-sizing:border-box;border-radius:50%;background:${on?'#2a2e31':'#1f2225'};border:2px solid ${on?'#5fc4cf':'transparent'};display:flex;align-items:center;justify-content:center;color:${on?'#5fc4cf':'#6b737a'}">${ic('user',16)}</div>`;
+const home=P.filter(p=>p.home);
+return CSS+`${hd('users','People',`${home.length} of ${P.length} home`,'w')}<div style="margin-top:14px;display:flex;gap:4px">${P.map(p=>av(p.home)).join('')}</div><div class="grow"></div>
+<div class="sm">${home.length} home · ${P.length-home.length} out</div><div class="xs dim" style="margin-top:2px">${home.map(p=>p.n).join(', ')||'Everyone is out'}</div>`;
+"""
+
+HOME_CAR_C = r"""
+const rng=N(V(E.range));const fuel=N(V(E.fuel));const bat=N(V(E.battery));const lk=E.locked?V(E.locked):null;
+const sub=[fuel!=null?`fuel ${fuel}%`:'',bat!=null?`battery ${bat}%`:''].filter(Boolean).join(' · ');
+return CSS+`${hd('car',E.name,E.state&&ok(V(E.state))?cap(String(V(E.state)).toLowerCase()):'Car')}
+<div class="mid" style="margin-top:10px">${rng??'—'}<span class="u">${A(E.range,'unit_of_measurement')||'mi'}</span></div><div class="xs dim">${sub}</div>
+<div class="grow"></div>${lk==='off'?'<div class="sm green">Locked</div>':(lk==='on'?'<div class="sm orange">Unlocked</div>':'')}`;
+"""
+
+# ----------------------------------------------------------------- Climate: one tile per Zone Manager thermostat
+CL_STAT = r"""
+const a=S(E.c)?S(E.c).attributes:{};const t=N(a.current_temperature);const hum=N(a.current_humidity);const act=a.hvac_action||'';const mode=V(E.c);
+const lo=parseFloat(a.target_temp_low),hi=parseFloat(a.target_temp_high),sp=parseFloat(a.temperature);
+const X=(v)=>Math.max(0,Math.min(100,(v-60)/25*100));const tc=parseFloat(t);const col=['heating','cooling'].includes(act)?'#eac578':'#5fc4cf';
+return CSS+`<div class="row">${hd('thermo',E.name,`${t??'—'}° · ${hum??'—'}% · ${act||'idle'}`,['heating','cooling'].includes(act)?'w':'')}<span style="font-size:24px;font-weight:300;color:${col}">${ok(mode)?cap(mode).replace('Heat cool','Heat-cool'):'Offline'}</span></div>
+<div class="sm dim" style="margin-top:6px">Serves ${E.zones}</div>
+${isNaN(lo)||isNaN(hi)?(isNaN(sp)?'':`<div class="mid" style="margin-top:12px">${Math.round(sp)}°<span class="u">set</span></div>`):`<div style="position:relative;height:34px;margin:10px 6px 0"><div style="position:absolute;left:0;right:0;top:13px;height:8px;border-radius:4px;background:#16181a"></div>
+<div style="position:absolute;left:${X(lo)}%;width:${X(hi)-X(lo)}%;top:13px;height:8px;border-radius:4px;background:${col}"></div>
+<div style="position:absolute;left:calc(${X(lo)}% - 11px);top:6px;width:22px;height:22px;border-radius:50%;background:#fff"></div><div style="position:absolute;left:calc(${X(hi)}% - 11px);top:6px;width:22px;height:22px;border-radius:50%;background:#fff"></div>
+${isNaN(tc)?'':`<div style="position:absolute;left:calc(${X(tc)}% - 1px);top:0;width:2px;height:34px;background:#eceff1;opacity:.6"></div>`}</div>
+<div class="row sm dim" style="margin:2px 6px 0"><span>heat ${lo}°</span><span>now ${t}°</span><span>cool ${hi}°</span></div>`}
+<div class="grow"></div><div class="sm dim" style="margin-top:8px">${a.preset_mode?'Preset '+cap(a.preset_mode):''}${a.fan_mode?' · fan '+a.fan_mode:''}</div>`;
+"""
+
+CL_OUTSIDE = r"""
+const t=N(V(E.t));const h=N(V(E.h));const wt=N(A(E.wx,'temperature'));
+return CSS+`${hd('cloud','Outside',E.wx?cap(String(V(E.wx)||'').replace('partlycloudy','partly cloudy')):'')}<div class="big" style="margin-top:12px">${t??wt??'—'}<sup>°</sup></div><div class="sm dim">${h??N(A(E.wx,'humidity'))??'—'}% humidity</div>`;
+"""
+
+# ----------------------------------------------------------------- Car (vehicle integration device, registry roles)
+CAR_HERO = r"""
+const RK={range:E.range,fuel:E.fuel,fuel_range:E.fuel_range,battery:E.battery,battery_range:E.battery_range,charging:E.charging,odometer:E.odometer,locked:E.locked,state:E.state,location:E.location,service:E.service,updated:E.updated};
+const v=k=>RK[k]?V(RK[k]):null;const n=(k,d=0)=>N(v(k),d);const u=k=>A(RK[k],'unit_of_measurement')||'';
+const cell=(a,b,c='')=>`<div class="li" style="margin:0;flex-direction:column;align-items:flex-start;gap:2px"><span class="xs dim">${a}</span><span style="font-size:19px;font-weight:600" class="${c}">${b}</span></div>`;
+const lk=v('locked');const st=v('state');const loc=v('location');
+return CSS+`${hd('car',E.name,ok(st)?cap(String(st).toLowerCase()):'')}<div style="display:flex;align-items:flex-end;gap:14px;margin-top:12px"><div class="big">${n('range')??'—'}<span class="u">${u('range')||'mi'}</span></div><div class="sm dim" style="padding-bottom:6px">total range</div></div>
+<div class="mg" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px">
+${E.fuel?cell('Fuel',(n('fuel')??'—')+'%'):''}${E.fuel_range?cell('Fuel range',(n('fuel_range')??'—')+' '+u('fuel_range')):''}${E.battery?cell('Battery',(n('battery')??'—')+'%'):''}
+${E.battery_range?cell('Battery range',(n('battery_range')??'—')+' '+u('battery_range')):''}${E.charging?cell('Charging',cap(v('charging')||'—')):''}${E.odometer?cell('Odometer',(Number(v('odometer'))||0).toLocaleString()+' '+u('odometer')):''}
+${E.locked?cell('Doors',lk==='off'?'Locked':(lk==='on'?'Unlocked':'—'),lk==='on'?'orange':'green'):''}${E.location?cell('Where',loc==='home'?'Home':(ok(loc)?cap(loc.replace('not_home','away')):'—')):''}${E.service?cell('Service in',(n('service')??'—')+' '+u('service')):''}</div>
+<div class="grow"></div><div class="xs dim" style="margin-top:8px">${E.updated&&ok(v('updated'))?'Car reported '+T12(v('updated')):''}</div>`;
+"""
+
+CAR_CHECKS = r"""
+const pr=E.problems.filter(e=>V(e)==='on');const op=E.openings.filter(e=>V(e)==='on');const fn=e=>(A(e,'friendly_name')||e).replace(E.name,'').trim();
+const row=(c,t,s)=>`<div class="row" style="padding:6px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="sm">${t}</span><span class="xs ${c}">${s}</span></div>`;
+return CSS+`${hd('check','Checks',`${pr.length+op.length?pr.length+op.length+' to look at':'all fine'}`,pr.length?'o':'g')}<div style="margin-top:8px">
+${pr.map(e=>row('orange',fn(e),'warning')).join('')}${op.map(e=>row('orange',fn(e),'open')).join('')}
+${row(pr.length?'orange':'green','Warnings',pr.length?pr.length+' on':`${E.problems.length} checks clear`)}${row(op.length?'orange':'green','Doors + windows',op.length?op.length+' open':'all shut')}</div>`;
+"""

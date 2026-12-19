@@ -7,8 +7,14 @@ room entities resolve by config entry + unique_id suffix) and saves it with a ha
   python3 scripts/ura_v9/generate.py --dry-run          # write JSON to scripts/ura_v9/out/
   python3 scripts/ura_v9/generate.py --save             # save to the ura-v9 dashboard (hash guard)
   python3 scripts/ura_v9/generate.py --save --force     # overwrite a UI-edited config
+  python3 scripts/ura_v9/generate.py --house wigton --snapshot scripts/ura_v9/tests/fixtures/wigton_inputs.json --dry-run
 
-Token: URA_V9_HA_TOKEN env var, else the home-assistant MCP env in .mcp.json (local only, never committed).
+--house (house.py PROFILES) picks the dashboard URL path and how to reach the house; every other house fact is read
+from that house's URA config entries and registries (house.House). Non-default houses write to out/<house>/ and
+build v9 only (no KS native panel).
+
+Token: URA_V9_HA_TOKEN env var, else the home-assistant MCP env in .mcp.json (local only, never committed). Houses
+whose profile says ws=env need URA_V9_HA_URL (e.g. http://host:8123) and URA_V9_HA_TOKEN.
 """
 from __future__ import annotations
 
@@ -26,14 +32,21 @@ REPO = HERE.parents[1]
 OUT = HERE / "out"
 sys.path.insert(0, str(HERE))
 import views  # noqa: E402
+import house as housemod  # noqa: E402
 from resolve import Resolver  # noqa: E402
 
-URL_PATH = "ura-v9"
-TITLE = "URA v9"
+URL_PATH = housemod.DEFAULT_URL_PATH   # set per --house in main()
+TITLE = housemod.PROFILES[housemod.DEFAULT_HOUSE]["title"]
+HOUSE = housemod.DEFAULT_HOUSE
 
 
 def ha_conn():
     tok = os.environ.get("URA_V9_HA_TOKEN")
+    if housemod.PROFILES[HOUSE]["ws"] == "env":
+        url = os.environ.get("URA_V9_HA_URL")
+        if not url or not tok:
+            sys.exit(f"--house {HOUSE}: set URA_V9_HA_URL and URA_V9_HA_TOKEN (or use --snapshot)")
+        return url.rstrip("/") + "/api/websocket", tok
     # URA_MCP_JSON lets a git worktree (which has no .mcp.json) read the main checkout's copy.
     cfg = json.load(open(os.environ.get("URA_MCP_JSON") or (REPO / ".mcp.json")))["mcpServers"]["home-assistant"]["env"]
     url = cfg["HOMEASSISTANT_URL"].rstrip("/") + "/api/websocket"
@@ -103,25 +116,36 @@ async def load_inputs(snapshot=None, save_snapshot=False):
     """Registries, states, users and URA config-entry options: live (ws + ssh), or from a snapshot file (offline)."""
     if snapshot:
         d = json.loads(Path(snapshot).read_text())
-        return d["entities"], d["entries"], d["states"], d["users"], d["opts"]
+        return d["entities"], d["entries"], d["states"], d["users"], d["opts"], d.get("devices", [])
     reg = await ws_run([{"type": "config/entity_registry/list"}, {"type": "config_entries/get"},
-                        {"type": "get_states"}, {"type": "config/auth/list"}])
+                        {"type": "get_states"}, {"type": "config/auth/list"}, {"type": "config/device_registry/list"}])
     import subprocess
-    raw = subprocess.run(["ssh", "ha", "cat /config/.storage/core.config_entries"], capture_output=True, text=True, check=True).stdout
+    raw = subprocess.run(["ssh", housemod.PROFILES[HOUSE]["ssh"], "cat /config/.storage/core.config_entries"],
+                         capture_output=True, text=True, check=True).stdout
     opts = {e["entry_id"]: {**e.get("data", {}), **e.get("options", {})} for e in json.loads(raw)["data"]["entries"]
             if e["domain"] == "universal_room_automation"}
-    ins = (reg[0]["result"], reg[1]["result"], reg[2]["result"], reg[3]["result"], opts)
+    ins = (reg[0]["result"], reg[1]["result"], reg[2]["result"], reg[3]["result"], opts, reg[4]["result"])
     if save_snapshot:
         import time
         SNAP_DIR.mkdir(parents=True, exist_ok=True)
-        p = SNAP_DIR / f"ha_inputs_{time.strftime('%Y%m%d_%H%M%S')}.json"
-        p.write_text(json.dumps(dict(zip(("entities", "entries", "states", "users", "opts"), ins))))
+        p = SNAP_DIR / f"ha_inputs_{HOUSE}_{time.strftime('%Y%m%d_%H%M%S')}.json"
+        p.write_text(json.dumps(dict(zip(("entities", "entries", "states", "users", "opts", "devices"), ins))))
         print(f"WARNING: {p} holds every HA state and the HA user list. It is gitignored; do not copy it anywhere shared.")
     return ins
 
 
-async def save_v9(cfg, force):
-    state_file = OUT / ".last_saved_hash"
+def build_v9(ins, house=housemod.DEFAULT_HOUSE):
+    """Offline core of the v9 build: inputs -> (config, resolver). Pure (no HA, no files); tests call it."""
+    R = Resolver(*ins, house=house)
+    views.TEMPLATES.clear()  # module-level template registry: one build per call
+    cfg = views.build(R)
+    cfg = views.rebase(cfg, R.house.url_path)
+    cfg = scale_fonts(cfg)
+    return cfg, R
+
+
+async def save_v9(cfg, force, out=None):
+    state_file = (out or OUT) / ".last_saved_hash"
     r = await ws_run([{"type": "lovelace/dashboards/list"}])
     if URL_PATH not in [d["url_path"] for d in r[0]["result"]]:
         r = await ws_run([{"type": "lovelace/dashboards/create", "url_path": URL_PATH, "title": TITLE, "mode": "storage",
@@ -137,7 +161,7 @@ async def save_v9(cfg, force):
                 print(f"REFUSING: {state_file} is missing, so a UI edit cannot be ruled out (use --force).")
                 sys.exit(3)
             if chash(live) != state_file.read_text().strip():
-                print("REFUSING: live ura-v9 config was edited since the last generator save (use --force).")
+                print(f"REFUSING: live {URL_PATH} config was edited since the last generator save (use --force).")
                 sys.exit(3)
     r = await ws_run([{"type": "lovelace/config/save", "url_path": URL_PATH, "config": cfg}])
     print("save", r[0].get("success"), r[0].get("error"))
@@ -168,8 +192,19 @@ async def main():
     ap.add_argument("--preview", action="store_true", help="native: dashboardPreview every view into out/native/previews")
     ap.add_argument("--snapshot", help="read HA inputs from this JSON instead of live")
     ap.add_argument("--save-snapshot", action="store_true", help="also write the live HA inputs to out/snapshots/ (gitignored)")
+    ap.add_argument("--house", default=housemod.DEFAULT_HOUSE, choices=sorted(housemod.PROFILES),
+                    help="which house: picks the dashboard URL path and ws/ssh host; all other facts come from its URA settings")
     a = ap.parse_args()
-    if a.only:
+    global URL_PATH, TITLE, HOUSE
+    HOUSE = a.house
+    prof = housemod.PROFILES[HOUSE]
+    URL_PATH, TITLE = prof["url_path"], prof["title"]
+    out_dir = OUT / prof["out"] if prof["out"] else OUT
+    if not prof["native"] and a.only != "v9":
+        if a.only == "native":
+            sys.exit(f"--house {HOUSE} has no KS native panel")
+        a.only = "v9"   # no KS wall panel at this house: v9 only, without the --only warning
+    elif a.only:
         print(f"WARNING: --only {a.only}: one target only. Releases go through the full build (no --only).")
 
     import fcntl
@@ -184,27 +219,26 @@ async def main():
         sys.exit(5)
 
     ins = await load_inputs(a.snapshot, a.save_snapshot)
-    R = Resolver(*ins)
-    cfg = views.build(R)
-    cfg = scale_fonts(cfg)
+    cfg, R = build_v9(ins, HOUSE)
     missing = R.missing()
     if missing:  # before any write: out/ura_v9.json must never hold null entity refs (review A H1)
         print("UNRESOLVED:", missing)
         sys.exit(2)
     if a.only != "native":
-        (OUT / "ura_v9.json").write_text(json.dumps(cfg, indent=1))
-        (OUT / "entity_map.json").write_text(json.dumps(R.used_map(), indent=1, sort_keys=True))
-    print(f"v9: views={len(cfg['views'])} entities={len(R.used_map())}")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "ura_v9.json").write_text(json.dumps(cfg, indent=1))
+        (out_dir / "entity_map.json").write_text(json.dumps(R.used_map(), indent=1, sort_keys=True))
+    print(f"v9[{HOUSE} /{URL_PATH}]: views={len(cfg['views'])} entities={len(R.used_map())} pages={','.join(R.house.pages())}")
     native_err = None
     art = None
     if a.only != "v9":
         import native.build as nb
         try:
-            art = nb.build(Resolver(*ins), cfg, R.used_map(), a)
+            art = nb.build(Resolver(*ins, house=HOUSE), cfg, R.used_map(), a)
         except nb.NativeBuildError as e:
             native_err = str(e)
     if a.save and a.only != "native":
-        await save_v9(cfg, a.force)          # v9 first: a panel problem never holds back the v9 release
+        await save_v9(cfg, a.force, out_dir)  # v9 first: a panel problem never holds back the v9 release
     if art and a.save and not native_err:
         from native import push
         try:
