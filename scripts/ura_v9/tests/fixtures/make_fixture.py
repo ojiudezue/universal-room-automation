@@ -12,6 +12,8 @@ Keeps only what the v9 generator reads, then removes personal data:
   - URA options: Home / Zone Manager / Coordinator Manager entries reduced to the keys house.py reads; room entries lose
     any key that looks like a credential, address or notification target
   - --replace OLD=NEW rewrites a substring everywhere (the NWS weather entity id encodes the home's coordinates)
+  - --enable=presence,safety also keeps what the build references with those coordinators switched on in the Coordinator
+    Manager entry (a house about to turn them on) and checks that build too; the fixture keeps the house's real flags
 Then it rebuilds from the scrubbed fixture and refuses to write it unless the output is identical to the full build.
 """
 from __future__ import annotations
@@ -30,7 +32,8 @@ import house as housemod  # noqa: E402
 ENT_KEYS = ("entity_id", "platform", "unique_id", "device_id", "disabled_by", "device_class", "original_device_class", "translation_key")
 SCAN_PLATFORMS = {"universal_room_automation", "span_panel"} | set(housemod.CAR_PLATFORMS) | set(housemod.CAMERA_PLATFORMS)
 DROP_ATTRS = {"latitude", "longitude", "gps_accuracy", "entity_picture", "access_token", "altitude", "course", "speed", "vertical_accuracy",
-              "user_id", "device_trackers", "source", "ip", "ip_address", "mac", "mac_address", "host", "serial_number"}
+              "user_id", "device_trackers", "source", "ip", "ip_address", "mac", "mac_address", "host", "serial_number",
+              "active_queue"}   # Music Assistant queue id = the player's hardware id (Sonos RINCON_<mac>)
 PRIVATE_DOMAINS = ("person.", "device_tracker.", "zone.")
 SECRETISH = re.compile(r"(token|password|passwd|secret|api_?key|apikey|webhook|phone|email|e_mail|address|recipient|chat_id|"
                        r"pushover|imessage|whatsapp|bluebubbles|_url$|^url$|host|user_key|notification_target|notify)", re.I)
@@ -104,15 +107,29 @@ def build_hash(ins, house):
     return hashlib.sha256(json.dumps(cfg, indent=1).encode()).hexdigest(), cfg, R
 
 
+def with_enabled(ins, coords):
+    """The same inputs with these coordinators switched on in the Coordinator Manager entry."""
+    ins = json.loads(json.dumps(list(ins)))
+    for o in ins[4].values():
+        if o.get("entry_type") == "coordinator_manager":
+            o.update({housemod.COORDINATOR_ENABLED_KEYS[c]: True for c in coords})
+    return tuple(ins)
+
+
 def main():
     src, house, dst = sys.argv[1], sys.argv[2], sys.argv[3]
-    reps = [tuple(x.split("=", 1)) for x in sys.argv[4:] if "=" in x]
+    enable = [c for x in sys.argv[4:] if x.startswith("--enable=") for c in x.split("=", 1)[1].split(",") if c]
+    reps = [tuple(x.split("=", 1)) for x in sys.argv[4:] if "=" in x and not x.startswith("--")]
     d = json.loads(Path(src).read_text())
     d.setdefault("devices", [])
     ins = tuple(d[k] for k in ("entities", "entries", "states", "users", "opts", "devices"))
     full_hash, cfg, R = build_hash(ins, house)
     assert not R.missing(), R.missing()
     ref = set(ENTITY_RE.findall(json.dumps(cfg))) | set(R.used_map())
+    if enable:
+        on_cfg, on_R = build_hash(with_enabled(ins, enable), house)[1:]
+        assert not on_R.missing(), on_R.missing()
+        ref |= set(ENTITY_RE.findall(json.dumps(on_cfg))) | set(on_R.used_map())
     def scanned(e):
         if e["platform"] in housemod.CAMERA_PLATFORMS:
             return e["entity_id"].startswith("camera.")
@@ -144,6 +161,11 @@ def main():
     got = build_hash(tuple(fx[k] for k in ("entities", "entries", "states", "users", "opts", "devices")), house)[0]
     if got != ref_hash:
         sys.exit(f"REFUSING: scrubbed fixture builds differently ({got[:12]} != {ref_hash[:12]})")
+    if enable:
+        on_ref = build_hash(with_enabled(tuple(replace_all(x, reps) for x in ins), enable), house)[0]
+        on_got = build_hash(with_enabled(tuple(fx[k] for k in ("entities", "entries", "states", "users", "opts", "devices")), enable), house)[0]
+        if on_got != on_ref:
+            sys.exit(f"REFUSING: scrubbed fixture with {','.join(enable)} on builds differently ({on_got[:12]} != {on_ref[:12]})")
     Path(dst).write_text(json.dumps(fx, separators=(",", ":"), sort_keys=False))
     print(f"wrote {dst} ({Path(dst).stat().st_size // 1024} KB) build sha256={got}")
 

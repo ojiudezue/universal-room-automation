@@ -230,33 +230,79 @@ HOME_MUSIC = r"""
 return CSS+`<div style="position:absolute;inset:0;background:radial-gradient(120px 120px at 30% 40%,#e7a35a,transparent 70%),radial-gradient(140px 140px at 80% 70%,#4fb3b8,transparent 70%),#22303a"></div>`;
 """
 
-# ----------------------------------------------------------------- compact HOME (houses without energy/security/HVAC)
-HOME_HERO_C = r"""
-const now=HD(new Date());let h=now.getHours()%12||12;const mm=String(now.getMinutes()).padStart(2,'0');
-const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],mons=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const t=N(A(E.wx,'temperature'));const cond=V(E.wx);const set=T12(A(E.sun,'next_setting'));
-const hs=E.hs?V(E.hs):null;const inuse=A(E.rooms,'rooms')||[];
-const P=(E.persons||[]).map(p=>({n:(A(p,'friendly_name')||'').split(' ')[0],home:V(p)==='home'}));const ph=P.filter(p=>p.home).length;
-const PH={home_day:'Home for the day.',home_evening:'Home for the evening.',home_night:'Home for the night.',sleep:'The house is asleep.',waking:'The house is waking up.',away:'Nobody is home.',arriving:'Someone is arriving.',guest:'Guest mode.',vacation:'Vacation mode.'};
-const s1=ok(hs)?(PH[hs]||cap(hs)+'.'):(P.length?(ph?`${ph} of ${P.length} home.`:'Nobody is home.'):'');
-const s2=inuse.length?(inuse.length===1?`${inuse[0]} is the only room in use.`:(inuse.length===2?`${inuse[0]} and ${inuse[1]} are in use.`:`${inuse.length} rooms in use.`)):'No rooms in use.';
-return CSS+`<div style="position:absolute;inset:0;background:linear-gradient(165deg,#1d3a3d 0%,#1d1f21 70%)"></div>
-<div style="position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:26px;box-sizing:border-box">
- <div style="font-size:60px;font-weight:300;line-height:1">${h}:${mm}</div>
- <div class="s" style="font-size:14px;margin-top:6px;color:#dfe3e6">${days[now.getDay()]} ${now.getDate()} ${mons[now.getMonth()]}${t?` · ${t}° ${cond?cond.replace('partlycloudy','partly cloudy').replace('clear-night','clear'):''}`:''}${set?` · sunset ${set}`:''}</div>
- <div class="grow"></div>${ok(hs)?`<div class="cap" style="color:#eac578">${cap(hs)}</div>`:''}
- <div class="ph" style="font-size:28px;font-weight:300;line-height:1.3;margin-top:10px">${s1} ${s2}</div>
-</div>`;
+# ----------------------------------------------------------------- house-adaptive HOME (views.home_house)
+# Houses without Madrone's energy + security + HVAC coordinators get Madrone's Home layout and look: HOME_HERO,
+# HOME_NEEDS, HOME_PEOPLE and HOME_WEATHER are reused through checked text edits (views._edit), and the slots whose
+# Madrone source is absent get the tiles below, in the same visual language.
+
+# Presence off: the hero's first sentence counts tracked persons at home instead of the house state.
+HERO_S1_PERSONS = ("let s1=PH[hs]||cap(hs)+'.';",
+                   "const P0=(E.persons||[]).map(p=>V(p)==='home');const ph=P0.filter(Boolean).length;"
+                   "let s1=ok(hs)?(PH[hs]||cap(hs)+'.'):(P0.length?(ph?`${ph} of ${P0.length} home.`:'Nobody is home.'):'');")
+# Safety coordinator: an active hazard is an act-now line in the hero and a Needs row.
+HERO_SAFETY = ("IT.sort((a,b)=>b[0]-a[0]);",
+               "if(E.safety){const sf=V(E.safety);if(ok(sf)&&sf!=='normal')IT.push([3,`Safety: ${cap(sf)}.`]);}IT.sort((a,b)=>b[0]-a[0]);")
+# The mood photos live in the house's /config/www/wallpanel/moods; until they are copied there the hero shows the
+# teal gradient under where the photo would be.
+HERO_IMG_FALLBACK = ("background:url('${img}') center/cover no-repeat\"",
+                     "background:url('${img}') center/cover no-repeat,linear-gradient(165deg,#1d3a3d 0%,#1d1f21 100%)\"")
+
+NEEDS_LOCKS = "const locks=[E.lk1,E.lk2,E.lk3].filter(l=>!ok(V(l))).length;if(locks)L.push(['#f0a35a',`${locks} lock${locks>1?'s':''} silent`]);"
+NEEDS_HOUSE = ("const st=(E.stats||[]).filter(s=>!ok(V(s[0]))).length;if(st)L.push(['#f0a35a',`${st} thermostat${st>1?'s':''} not reporting`]);"
+               "if(E.safety){const sf=V(E.safety);if(ok(sf)&&sf!=='normal')L.push(['#e5645a',`Safety ${sf}`]);}")
+NEEDS_GEN = "const gs=V(E.gen);if(gs&&!['off','standby','ready'].includes(gs))L.push(['#f0a35a',`Generator ${gs}`]);"
+NEEDS_ANOM = "const an=V(E.anom);if(an&&!['normal','nominal','ok'].includes(an))L.push(['#f0a35a',`HVAC ${an}`]);"
+NEEDS_HH = HOME_NEEDS[HOME_NEEDS.index("if(E.hh&&"):HOME_NEEDS.index("\nif(!L.length)")]
+
+# Weather entities without a daily forecast (NWS: hourly + twice_daily) fold day/night periods into days.
+WX_TWICE_SUB = ("['hourly','daily'].forEach(", "['hourly','twice_daily'].forEach(")
+WX_TWICE_DAYS = ("const D=((WX[key]||{}).daily||[]).filter(x=>HD(new Date(x.datetime)).toDateString()!==today).slice(0,2);",
+                 "const DM={};((WX[key]||{}).twice_daily||[]).forEach(x=>{const k=HD(new Date(x.datetime)).toDateString();"
+                 "const o=DM[k]=DM[k]||{datetime:x.datetime,temperature:null,templow:null,condition:null,precipitation_probability:0};"
+                 "if(x.is_daytime===false){o.templow=x.temperature}else{o.temperature=x.temperature;o.condition=x.condition;o.datetime=x.datetime}"
+                 "o.precipitation_probability=Math.max(o.precipitation_probability,x.precipitation_probability||0)});"
+                 "const D=Object.keys(DM).filter(k=>k!==today&&DM[k].temperature!=null).map(k=>DM[k]).slice(0,2);")
+WX_INSIDE = "Inside ${ins??'—'}°<br>"
+
+HOME_NEXT_H = r"""
+const chips=[];const sr=A(E.sun,'next_rising'),ss=A(E.sun,'next_setting');
+if(sr&&ss){const up=TD(ss)<TD(sr);chips.push(['sun','#eac578',T12(up?ss:sr),up?'Sunset':'Sunrise']);}
+const HF=(((window.__v9wx||{})[E.wx]||{}).hourly||[]).filter(x=>{const d=new Date(x.datetime)-Date.now();return d>0&&d<12*3600e3});
+const rn=HF.find(x=>(x.precipitation_probability||0)>=40);if(rn)chips.push(['cloud','#5fc4cf',T12(rn.datetime),`Rain ${Math.round(rn.precipitation_probability)}%`]);
+const st=E.stats||[];const act=st.map(s=>A(s[0],'hvac_action')).filter(a=>['heating','cooling'].includes(a));
+if(st.length)chips.push(['thermo','#5fc4cf','Now',act.length?`${act.length} of ${st.length} ${act[0]}`:'Thermostats idle']);
+return CSS+`<div class="row" style="margin-bottom:6px"><div class="cap">Next up</div></div>
+<div style="display:flex;gap:8px">${chips.slice(0,3).map(c=>`<div style="flex:1;min-width:0;padding:8px 12px;border-radius:14px;background:#16181a"><div class="row" style="justify-content:flex-start;gap:6px;color:${c[1]}">${ic(c[0],15)}<span class="xs" style="font-weight:700">${c[2]}</span></div><div class="sm ell" style="font-weight:600;margin-top:3px;line-height:1.25">${c[3]}</div></div>`).join('')}</div>`;
 """
 
-HOME_NEEDS_C = r"""
-const L=[];const nm=E.nm?V(E.nm):null;
-if(nm&&!['idle','clear','none','ok'].includes(nm))L.push(['#e5645a',`Alert ${nm}`]);
-if(E.offline&&parseInt(V(E.offline))>0)L.push(['#f0a35a',`${V(E.offline)} devices offline`]);
-const st=(E.stats||[]).filter(s=>!ok(V(s[0]))).length;if(st)L.push(['#f0a35a',`${st} thermostat${st>1?'s':''} not reporting`]);
-if(!L.length)return CSS+`<div class="cap" style="color:#7cc68d">All clear</div><div class="sm dim" style="margin-top:8px">Nothing needs you</div>`;
-return CSS+`<div class="row"><div class="cap" style="color:#f0a35a">Needs you · ${L.length}</div><span class="teal" style="font-weight:600">→</span></div>
-<div style="margin-top:2px;line-height:1.2">${L.slice(0,3).map(x=>`<div class="row" style="justify-content:flex-start;gap:8px;padding:1px 0"><span style="width:8px;height:8px;border-radius:50%;background:${x[0]};flex-shrink:0"></span><span class="xs ell" style="font-weight:600">${x[1]}</span></div>`).join('')}</div>`;
+HOME_ROOMS = r"""
+const rs=A(E.rooms,'rooms')||[];const pz=A(E.rooms,'per_zone_breakdown')||{};const n=ok(V(E.rooms))?parseInt(V(E.rooms)):rs.length;
+const rows=(E.zones||[]).map(z=>{const k=pz[z]||0;return `<div class="row" style="padding:7px 0;border-top:1px solid rgba(255,255,255,.05)"><span class="sm ell">${z}</span><span class="sm" style="white-space:nowrap"><b>${k}</b> <span class="${k?'gold':'dim'}">in use</span></span></div>`}).join('');
+const cv=E.covers||[];const op=cv.filter(c=>['open','opening'].includes(V(c))).length;
+return CSS+`${hd('door','Rooms',`${n} of ${E.total} in use`)}<div style="margin-top:12px">${rows}</div><div class="grow"></div>
+${cv.length?(op?`<div class="sm orange">${op} of ${cv.length} blinds open</div>`:`<div class="sm green">All ${cv.length} blinds shut</div>`):''}`;
+"""
+
+HOME_CAMS = r"""
+const C=E.cams||[];const now=C.filter(c=>c[2]&&V(c[2])==='on').map(c=>c[1]);
+const dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const when=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':(m<60?`${m} min ago`:(m<1440?T12(t):`${dn[HD(t).getDay()]} ${T12(t)}`))};
+let lp=null;C.forEach(c=>{if(!c[3])return;const s=S(c[3]);if(!s||!ok(s.state)||A(c[3],'event_type')!=='person')return;const t=TD(s.state);if(!isNaN(t)&&(!lp||t>lp[0]))lp=[t,c[1]]});
+const bell=(E.bells||[]).map(b=>S(b[0])&&ok(V(b[0]))?[TD(V(b[0])),b[1]]:null).filter(x=>x&&!isNaN(x[0])).sort((a,b)=>b[0]-a[0])[0];
+return CSS+`${hd('eye','Cameras',`${C.length} camera${C.length===1?'':'s'}`,now.length?'o':'g')}
+<div style="margin-top:16px" class="mid">${now.length?`Person at ${now.slice(0,2).join(', ')}${now.length>2?` +${now.length-2}`:''}`:'No one in view'}</div>
+${lp?`<div class="sm dim" style="margin-top:4px">Last person: ${lp[1]} · ${when(lp[0])}</div>`:''}
+<div class="grow"></div>${bell?`<div class="sm teal">${bell[1]} rang ${when(bell[0])}</div>`:''}`;
+"""
+
+HOME_CAR_P = r"""
+const rng=N(V(E.range));const fuel=N(V(E.fuel));const bat=N(V(E.battery));const lk=E.locked?V(E.locked):null;const st=E.state?V(E.state):null;
+const sub=[bat!=null?`${bat}%`:'',fuel!=null?`fuel ${fuel}%`:''].filter(Boolean).join(' · ');
+const where=lk==='off'?'locked':(lk==='on'?'unlocked':'');
+return CSS+`${hd('car','Car',ok(st)?cap(String(st).toLowerCase()):'1 linked',lk==='on'?'o':'')}<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px" class="grow">
+<div style="flex:1;min-width:0;position:relative;overflow:hidden;border-radius:14px;background:#16181a;padding:10px;display:flex;flex-direction:column;gap:2px">
+<div class="xs ${lk==='on'?'orange':'dim'}">${E.name}${where?' · '+where:''}</div><div class="mid">${rng??'—'}<span class="u">${A(E.range,'unit_of_measurement')||'mi'}</span></div><div class="xs dim" style="position:relative;z-index:1">${sub}</div>
+<svg style="position:absolute;right:-6px;bottom:6px;opacity:.75" width="110" height="40" viewBox="0 0 230 86"><path d="M20 70 L26 42 Q32 26 58 22 L140 16 Q176 16 192 32 L210 54 L212 70 Z" fill="none" stroke="#5b6166" stroke-width="2.5"/><circle cx="62" cy="72" r="13" fill="none" stroke="#5b6166" stroke-width="2.5"/><circle cx="172" cy="72" r="13" fill="none" stroke="#5b6166" stroke-width="2.5"/></svg></div></div>`;
 """
 
 HOME_STATS = r"""
@@ -271,14 +317,6 @@ const av=on=>`<div style="width:28px;height:28px;flex-shrink:0;box-sizing:border
 const home=P.filter(p=>p.home);
 return CSS+`${hd('users','People',`${home.length} of ${P.length} home`,'w')}<div style="margin-top:14px;display:flex;gap:4px">${P.map(p=>av(p.home)).join('')}</div><div class="grow"></div>
 <div class="sm">${home.length} home · ${P.length-home.length} out</div><div class="xs dim" style="margin-top:2px">${home.map(p=>p.n).join(', ')||'Everyone is out'}</div>`;
-"""
-
-HOME_CAR_C = r"""
-const rng=N(V(E.range));const fuel=N(V(E.fuel));const bat=N(V(E.battery));const lk=E.locked?V(E.locked):null;
-const sub=[fuel!=null?`fuel ${fuel}%`:'',bat!=null?`battery ${bat}%`:''].filter(Boolean).join(' · ');
-return CSS+`${hd('car',E.name,E.state&&ok(V(E.state))?cap(String(V(E.state)).toLowerCase()):'Car')}
-<div class="mid" style="margin-top:10px">${rng??'—'}<span class="u">${A(E.range,'unit_of_measurement')||'mi'}</span></div><div class="xs dim">${sub}</div>
-<div class="grow"></div>${lk==='off'?'<div class="sm green">Locked</div>':(lk==='on'?'<div class="sm orange">Unlocked</div>':'')}`;
 """
 
 # ----------------------------------------------------------------- Climate: one tile per Zone Manager thermostat
