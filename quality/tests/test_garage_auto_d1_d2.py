@@ -891,3 +891,17 @@ async def test_sweep_motion_only_garage_waits_dwell():
     await r.w.advance(1)
     await sweep(r)
     assert closes(r.w) == [DOOR_A]
+
+
+@pytest.mark.asyncio
+async def test_no_ask_when_another_blocker_is_present():
+    """No healthy input AND a car in the door path: no Close prompt."""
+    r = await make(opts=_opts(**NO_HOLD), cams=(CAM,), vehicle=(VEH,))
+    r.w.set_state(MOT, "unavailable")
+    r.w.set_state(PRES, "unavailable")
+    open_door(r)
+    r.w.set_state(VEH, "on")
+    await at(r, 1800)
+    await settle()
+    assert _asks(r) == []
+    assert closes(r.w) == []
