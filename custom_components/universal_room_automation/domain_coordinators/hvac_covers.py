@@ -813,8 +813,14 @@ class CoverController:
         attribute is unset, so a currently-unavailable garage door is
         still guarded.
         """
-        from ..cover_ownership import is_security_owned_cover
-        return is_security_owned_cover(self.hass, entity_id)
+        # D-L5: configured garage list FIRST (the device-class leg fails open).
+        from ..cover_ownership import (
+            configured_security_garages,
+            is_security_owned_or_configured_cover,
+        )
+        return is_security_owned_or_configured_cover(
+            self.hass, entity_id, configured_security_garages(self.hass)
+        )
 
     def get_cover_status(self) -> dict[str, Any]:
         """Return cover status for sensor attributes.

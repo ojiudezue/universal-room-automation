@@ -337,3 +337,18 @@ async def test_person_coordinator_teardown_stops_the_producer():
     await pc.async_teardown()
     assert "arrival_approach" not in r.w.hass.data[const.DOMAIN]
     assert not any(rec["active"] for rec in r.w.listeners)
+
+
+@pytest.mark.asyncio
+async def test_stale_closing_speed_expires_after_300_s():
+    """A-M2: no new fix for > 300 s drops the closing speed (ring, not
+    approach); at exactly 300 s it still holds."""
+    r = await rig()
+    gps(r, 1450)
+    await r.w.advance(10)
+    gps(r, 1300)
+    assert r.prod.latest(P, DOOR)["signals"]["phone_gps"] == "approach"
+    await r.w.advance(300)
+    assert r.prod.signals(P, DOOR, r.w.now)["phone_gps"] == "approach"
+    await r.w.advance(1)
+    assert r.prod.signals(P, DOOR, r.w.now)["phone_gps"] == "ring"

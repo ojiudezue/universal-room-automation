@@ -87,6 +87,9 @@ from .signals import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# D-L6: domains that can raise a garage door from the opener's device.
+_GARAGE_DEVICE_DOMAINS = frozenset({"cover", "switch", "button"})
+
 # Metrics tracked by anomaly detection
 # ANOMALY-METRIC-DISPOSITION-1 (2026-11-06): entry_anomaly_score was
 # UNDECLARED. Declared since v3.6.0 with no producer; the entry verdicts it
@@ -2340,13 +2343,14 @@ class SecurityCoordinator(BaseCoordinator):
 
         # GARAGE-REMOTE-LOCKOUT-SCHEDULE-1 D4b Layer 2: SC-owned covers
         # (configured garage list first, then garage/gate device class).
-        if target.startswith("cover."):
+        # D-L6: any entity on the opener's DEVICE (switch / button), too.
+        if target.split(".", 1)[0] in _GARAGE_DEVICE_DOMAINS:
             try:
                 from ..cover_ownership import (  # noqa: PLC0415
-                    is_security_owned_or_configured_cover,
+                    is_on_security_garage_device,
                 )
 
-                owned = is_security_owned_or_configured_cover(
+                owned = is_on_security_garage_device(
                     self.hass, target, self._garage_entities
                 )
             except Exception:  # noqa: BLE001 — fail closed

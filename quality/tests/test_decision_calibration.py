@@ -736,3 +736,108 @@ async def test_result_never_hands_a_threshold_when_target_is_zero():
     d = rig.cal._decisions["garage_open"]
     d.state, d.threshold = "operator_accepted", 0.6
     assert rig.r().threshold is None
+
+
+# ------------------------------------------------- Tier-3 review fix-up
+
+
+@pytest.mark.asyncio
+async def test_manual_close_after_entry_evidence_is_not_a_reversal():
+    """A-H2 (calibrator): entry evidence since the URA open makes a manual
+    close the driver closing behind them; a later confirm counts."""
+    rig = Rig()
+    await rig.start()
+    rig.ev(acted=True)
+    rig.cal.note_ura_command(DOOR, "open_cover", rig.now, "auto_open_auto")
+    rig.door("opening")
+    rig.door("open")
+    rig.at(20)
+    assert rig.cal.note_outcome("garage_open", P, DOOR, "entry", rig.now) is True
+    assert rig.cal.latest_episode("garage_open", P, DOOR)["label"] is None
+    rig.at(60)
+    rig.manual_close()
+    assert rig.cal.latest_episode("garage_open", P, DOOR)["label"] is None
+    rig.at(90)
+    rig.cal.note_outcome("garage_open", P, DOOR, "confirm", rig.now)
+    assert rig.cal.latest_episode("garage_open", P, DOOR)["label"] == "hit"
+
+
+class _FlushStore(_Store):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.flushed = []
+
+    async def async_save(self, data):
+        self.flushed.append(data)
+
+
+@pytest.mark.asyncio
+async def test_async_stop_flushes_the_store_now():
+    """B-M1: a reload inside the 5 s delay_save window loses nothing."""
+    st = _FlushStore()
+    rig = Rig(store=st)
+    await rig.start()
+    rig.ev()
+    await rig.cal.async_stop()
+    assert len(st.flushed) == 1
+    assert st.flushed[0]["decisions"]["garage_open"]["episodes"]
+
+
+@pytest.mark.asyncio
+async def test_async_stop_does_not_flush_after_a_failed_load():
+    st = _FlushStore(fail=True)
+    rig = Rig(store=st)
+    await rig.cal.async_load()
+    await rig.cal.async_stop()
+    assert st.flushed == []
+
+
+@pytest.mark.asyncio
+async def test_after_stop_no_save_no_resubscribe_and_hass_slot_dropped():
+    st = _FlushStore()
+    rig = Rig(store=st)
+    rig.cal._hass.data[const.DOMAIN] = {"decision_calibrator": rig.cal}
+    await rig.start()
+    await rig.cal.async_stop()
+    assert rig.listeners == []
+    assert "decision_calibrator" not in rig.cal._hass.data[const.DOMAIN]
+    saves = st.saves
+    rig.ev()
+    assert st.saves == saves
+    rig.cal.register(rig.spec(), rig.now)
+    assert rig.listeners == []
+    assert st.saves == saves
+
+
+@pytest.mark.asyncio
+async def test_stop_keeps_a_newer_calibrator_in_hass_data():
+    rig = Rig()
+    other = object()
+    rig.cal._hass.data[const.DOMAIN] = {"decision_calibrator": other}
+    await rig.start()
+    await rig.cal.async_stop()
+    assert rig.cal._hass.data[const.DOMAIN]["decision_calibrator"] is other
+
+
+@pytest.mark.asyncio
+async def test_per_subject_recall_rule_blocks_on_its_own():
+    """C-5: every other bar passes; one subject's recall 0.49 (< 0.5) blocks."""
+    rig = Rig()
+    await rig.start()
+    d = rig.cal._decisions["garage_open"]
+    m = {"p_meets": 1.0, "p_local": 1.0, "recall": 1.0,
+         "recall_by_subject": {P: 1.0, Q: 0.49}}
+    assert rig.cal._pass_reasons(d, m, 1000, 1000.0) == ["subject_recall_below_min"]
+    m["recall_by_subject"] = {P: 1.0, Q: 1.0}
+    assert rig.cal._pass_reasons(d, m, 1000, 1000.0) == []
+
+
+@pytest.mark.asyncio
+async def test_dropped_ura_command_is_not_attributed():
+    """D-L1 (calibrator): a dropped ledger note no longer makes a change URA's."""
+    rig = Rig()
+    await rig.start()
+    rig.cal.note_ura_command(DOOR, "open_cover", rig.now, "auto_open_auto")
+    assert rig.cal.attribute("garage_open", DOOR, "closed", "opening", rig.now) == "ura"
+    rig.cal.drop_ura_command(DOOR, "open_cover", rig.now)
+    assert rig.cal.attribute("garage_open", DOOR, "closed", "opening", rig.now) == "manual"

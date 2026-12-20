@@ -530,7 +530,8 @@ async def test_ask_prompt_band_then_yes_opens_and_labels_hit():
     assert acts == [f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR}", f"URA_GARAGE_ARRIVE|no|{P}|{DOOR}"]
     assert opens(r.w) == []
     assert await consider(r) is None  # once per episode
-    r.cal.evaluate("garage_open", P, DOOR, r.w.now, IN, table_version=1)
+    r.cal.evaluate("garage_open", P, DOOR, r.w.now, IN, table_version=1,
+                   episode_hint="ep1")
     nm_self = SimpleNamespace(hass=r.w.hass)
     NM_MOD.NotificationManager._handle_companion_action(
         nm_self, SimpleNamespace(data={"action": acts[0]}))
@@ -550,7 +551,9 @@ async def test_ask_learned_band_lower_edge():
 async def test_ask_no_labels_false_alarm_and_never_opens():
     r = await make()
     await ready(r, score=0.5)
-    r.cal.evaluate("garage_open", P, DOOR, r.w.now, IN, table_version=1)
+    assert await consider(r) == "prompted"
+    r.cal.evaluate("garage_open", P, DOOR, r.w.now, IN, table_version=1,
+                   episode_hint="ep1")
     assert await r.ao.async_handle_action(f"URA_GARAGE_ARRIVE|no|{P}|{DOOR}") == "labelled_no"
     assert opens(r.w) == []
     assert r.cal.latest_episode("garage_open", P, DOOR)["label"] == "false"
@@ -564,15 +567,20 @@ async def test_ask_zero_is_off():
 
 
 @pytest.mark.asyncio
-async def test_ask_above_open_threshold_is_an_empty_band():
-    """Inverted knobs: ask 0.9 > open 0.6. No prompts; auto-open unchanged."""
+async def test_ask_above_open_threshold_is_clamped_below_open():
+    """Inverted knobs: ask 0.9 > open 0.6. A-L1: ask clamps to 0.8 x 0.6 =
+    0.48 (logged once); auto-open unchanged above the open threshold."""
     r = await make(_opts(garage_ask_min_confidence=0.9))
     await ready(r, score=0.95, t=0.6)
     assert await consider(r) == "sent"
     assert not [p for p in r.nm.pages if p["hazard_type"] == "garage_arrival_prompt"]
     r2 = await make(_opts(garage_ask_min_confidence=0.9))
     await ready(r2, score=0.59, t=0.6)
-    assert await consider(r2) is None
+    assert r2.ao.ask_threshold(r2.cal.result("garage_open")) == pytest.approx(0.48)
+    assert await consider(r2) == "prompted"
+    r3 = await make(_opts(garage_ask_min_confidence=0.9))
+    await ready(r3, score=0.4799, t=0.6)
+    assert await consider(r3) is None
 
 
 @pytest.mark.asyncio
@@ -597,7 +605,7 @@ async def test_no_prompt_when_the_house_is_asleep():
 @pytest.mark.asyncio
 async def test_im_arriving_opens_without_graduation_and_labels_miss():
     r = await make()
-    r.prod.set(P, DOOR, 0.1, signals={**IN, "in_car": "off"})
+    r.prod.set(P, DOOR, 0.1, signals={**IN, "in_car": "off", "house_ble": "away"})
     assert await r.ao.async_im_arriving(P) == "sent"
     assert opens(r.w) == [DOOR]
     assert r.cal.result("garage_open").misses == 1
@@ -942,3 +950,248 @@ async def test_d3_tripwire_counts_real_door_and_person_events():
     r.ao.tick(r.w.now)
     await settle()
     assert any(p["title"] == "Arrival confidence is silent" for p in r.nm.pages)
+
+
+# ------------------------------------------------- Tier-3 review fix-up
+
+
+@pytest.mark.asyncio
+async def test_no_confirm_entity_means_no_no_entry_close_and_no_false_label():
+    """A-H1: without a confirm entity "no entry" is unknowable; the person
+    who walked in and left the door open is never a FALSE + page."""
+    r = await make(_opts(garage_confirm_entities=[]))
+    await ready(r)
+    assert await consider(r) == "sent"
+    r.w.set_state(DOOR, "open")
+    await r.w.advance(1000)
+    assert closes(r.w) == []
+    assert r.cal.latest_episode("garage_open", P, DOOR)["label"] is None
+    assert not [p for p in r.nm.pages if p["hazard_type"] == "garage_false_open"]
+
+
+@pytest.mark.asyncio
+async def test_driver_closing_behind_them_after_entry_is_not_a_reversal():
+    """A-H2: occupancy after the open = entry; the manual close is not a
+    reversal and the later confirm still labels HIT."""
+    r = await make()
+    await ready(r)
+    assert await consider(r) == "sent"
+    r.w.set_state(DOOR, "open")
+    await r.w.advance(20)
+    r.w.set_state(PRES, "on")
+    await r.w.advance(40)
+    r.w.set_state(DOOR, "closing")
+    r.w.set_state(DOOR, "closed")
+    assert r.cal.latest_episode("garage_open", P, DOOR)["label"] is None
+    await r.w.advance(30)
+    r.w.set_state(CONFIRM, "on")
+    assert r.cal.latest_episode("garage_open", P, DOOR)["label"] == "hit"
+
+
+@pytest.mark.asyncio
+async def test_manual_close_with_no_entry_evidence_is_still_a_reversal():
+    r = await make()
+    await ready(r)
+    assert await consider(r) == "sent"
+    r.w.set_state(DOOR, "open")
+    await r.w.advance(60)
+    r.w.set_state(DOOR, "closing")
+    r.w.set_state(DOOR, "closed")
+    assert r.cal.latest_episode("garage_open", P, DOOR)["label"] == "false"
+
+
+@pytest.mark.asyncio
+async def test_prompt_yes_without_evidence_is_blocked():
+    """C-1: the prompt_yes gate in open_blockers refuses a Yes when the
+    evidence is gone by the time of the tap."""
+    r = await make()
+    await ready(r, score=0.5)
+    assert await consider(r) == "prompted"
+    r.prod.set(P, DOOR, 0.5, signals={"phone_gps": "far", "in_car": "off",
+                                       "house_ble": "away", "camera_vehicle": "off"})
+    out = await r.ao.async_handle_action(f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR}")
+    assert out == "blocked"
+    assert "no_evidence" in r.ctrl.last_decision["blockers"]
+    assert opens(r.w) == []
+
+
+@pytest.mark.asyncio
+async def test_auto_open_holdoff_refuses_every_close_but_no_entry():
+    """C-2: sweep / empty-garage / departure closes go through the helper and
+    are refused 'holdoff'; only the no_entry close passes."""
+    r = await make(_opts(auto_open_no_entry_s=0))
+    await ready(r)
+    assert await consider(r) == "sent"
+    r.w.set_state(DOOR, "open")
+    await r.w.advance(200)
+    for reason, kw in (("sweep", {}), ("empty_garage", {}), ("departure", {"departure": True})):
+        assert await r.ctrl.request_close(DOOR, reason, **kw) == "blocked", reason
+        assert r.ctrl.last_decision["blockers"] == ["holdoff"], reason
+    assert closes(r.w) == []
+    assert await r.ctrl.request_close(DOOR, "no_entry", no_entry=True) == "sent"
+    assert closes(r.w) == [DOOR]
+
+
+@pytest.mark.asyncio
+async def test_consider_ignores_a_person_not_on_the_allowlist():
+    """C-3: async_consider's own allowlist check (no decision at all)."""
+    r = await make()
+    await ready(r)
+    r.prod.set("person.ada", DOOR, 0.99, tv=r.cal.result("garage_open").table_version)
+    assert await r.ao.async_consider("person.ada", DOOR) is None
+    assert r.ctrl.last_decision == {}
+    assert opens(r.w) == []
+
+
+@pytest.mark.asyncio
+async def test_open_and_close_calls_carry_the_ura_context():
+    """C-4: the one cover call carries ura_write_context()."""
+    uc = load("ura_context")
+    r = await make()
+    seen = []
+    orig = r.w.hass.services.async_call
+
+    async def _spy(domain, service, data, blocking=False, **kw):
+        seen.append((service, kw.get("context")))
+        return await orig(domain, service, data, blocking, **kw)
+
+    r.w.hass.services.async_call = _spy
+    await ready(r)
+    assert await consider(r) == "sent"
+    assert [s for s, _c in seen] == ["open_cover"]
+    assert all(uc.is_ura_context(c) for _s, c in seen)
+
+
+@pytest.mark.asyncio
+async def test_closing_delay_ignores_a_number_with_another_name():
+    """C-6: only the integration-declared Closing Delay name counts."""
+    vol = "number.ratgdo_garage_b_volume"
+    r = await make(door_entities_extra=[SimpleNamespace(
+        entity_id=vol, domain="number", original_name="Volume")])
+    r.w.seed(vol, "50", {}, LONG_AGO)
+    assert r.ctrl.closing_delay_s(DOOR) == 0.0
+
+
+@pytest.mark.asyncio
+async def test_lockdown_close_refused_in_readback_retries_once():
+    """B-M2: a lockdown close refused for readback_window gets ONE retry
+    after the read-back window, through the helper."""
+    r = await make()
+    r.w.set_state(DOOR, "open")
+    assert await r.ctrl.request_close(DOOR, "lockdown", alert=True) == "sent"
+    r.w.set_state(DOOR, "open")  # reversed (obstruction)
+    await r.w.advance(5)
+    assert await r.ctrl.request_close(DOOR, "lockdown", alert=True) == "readback_window"
+    assert closes(r.w) == [DOOR]
+    await r.w.advance(29)
+    assert closes(r.w) == [DOOR]
+    await r.w.advance(1)
+    await settle()
+    assert closes(r.w) == [DOOR, DOOR]
+    assert r.ctrl.last_decision["reason"] == "lockdown"
+
+
+@pytest.mark.asyncio
+async def test_lockdown_retry_is_single_and_cancelled_by_teardown():
+    r = await make()
+    r.w.set_state(DOOR, "open")
+    await r.ctrl.request_close(DOOR, "lockdown", alert=True)
+    r.w.set_state(DOOR, "open")
+    assert await r.ctrl.request_close(DOOR, "lockdown", alert=True) == "readback_window"
+    await r.ctrl.async_teardown()
+    await r.w.advance(120)
+    await settle()
+    assert closes(r.w) == [DOOR]
+    assert r.ctrl._lockdown_retry_unsubs == {}
+
+
+@pytest.mark.asyncio
+async def test_failed_open_call_is_dropped_from_the_ledger():
+    """D-L1: a raised service call leaves no URA note, so a human open in
+    the next 30 s is the human's."""
+    r = await make()
+
+    async def _boom(*a, **k):
+        raise RuntimeError("esphome down")
+
+    r.w.hass.services.async_call = _boom
+    await ready(r)
+    assert await consider(r) == "call_failed"
+    assert r.ctrl.ledger == type(r.ctrl.ledger)(maxlen=r.ctrl.ledger.maxlen)
+    assert r.cal.attribute("garage_open", DOOR, "closed", "opening", r.w.now) == "manual"
+
+
+@pytest.mark.asyncio
+async def test_tap_without_a_sent_prompt_does_nothing():
+    """D-L3: a Yes (or No) for a prompt URA never sent is ignored."""
+    r = await make()
+    await ready(r, score=0.5)
+    out = await r.ao.async_handle_action(f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR}")
+    assert out == "no_prompt"
+    assert opens(r.w) == []
+
+
+@pytest.mark.asyncio
+async def test_prompt_answer_labels_only_the_prompted_episode():
+    """A-L3: a late No labels the prompted episode, not a newer one."""
+    r = await make()
+    await ready(r, score=0.5)
+    r.cal.evaluate("garage_open", P, DOOR, r.w.now, IN, table_version=1, episode_hint="ep1")
+    assert await consider(r) == "prompted"
+    await r.w.advance(400)  # > 180 s episode gap
+    r.cal.evaluate("garage_open", P, DOOR, r.w.now, IN, table_version=1, episode_hint="ep2")
+    assert await r.ao.async_handle_action(f"URA_GARAGE_ARRIVE|no|{P}|{DOOR}") == "labelled_no"
+    eps = {e["hint"]: e for e in r.cal._decisions["garage_open"].episodes}
+    assert eps["ep1"]["label"] == "false"
+    assert eps["ep2"]["label"] is None
+
+
+@pytest.mark.asyncio
+async def test_im_arriving_double_tap_is_one_miss():
+    """A-L2."""
+    r = await make()
+    r.prod.set(P, DOOR, 0.1, signals={**IN, "in_car": "off", "house_ble": "away"})
+    await r.ao.async_im_arriving(P)
+    await r.w.advance(10)
+    await r.ao.async_im_arriving(P)
+    assert r.cal.result("garage_open").misses == 1
+
+
+@pytest.mark.asyncio
+async def test_im_arriving_when_ble_home_records_no_miss():
+    """D-L2: already home by BLE = not a missed arrival."""
+    r = await make()
+    r.prod.set(P, DOOR, 0.1, signals={**IN, "in_car": "off", "house_ble": "home"})
+    assert await r.ao.async_im_arriving(P) == "sent"
+    assert r.cal.result("garage_open").misses == 0
+
+
+@pytest.mark.asyncio
+async def test_delayed_ura_close_is_attributed_to_ura():
+    """A-M1: a URA close may take 30 s + the opener's Closing Delay."""
+    r = await make(delay=10)
+    t = r.w.now
+    r.ctrl.note_ura_command(DOOR, "close_cover", t, "sweep")
+    assert r.cal.attribute("garage_open", DOOR, "open", "closing",
+                           t + timedelta(seconds=40)) == "ura"
+    assert r.cal.attribute("garage_open", DOOR, "open", "closing",
+                           t + timedelta(seconds=41)) == "manual"
+
+
+@pytest.mark.asyncio
+async def test_lockdown_retry_refused_again_is_not_retried():
+    """B-M2: exactly ONE retry; a refused retry schedules nothing more."""
+    r = await make()
+    r.w.set_state(DOOR, "open")
+    await r.ctrl.request_close(DOOR, "lockdown", alert=True)
+    r.w.set_state(DOOR, "open")
+    assert await r.ctrl.request_close(DOOR, "lockdown", alert=True) == "readback_window"
+    r.w.set_state(DOOR, "closing")  # in travel when the retry fires
+    await r.w.advance(30)
+    await settle()
+    assert r.ctrl.last_decision["outcome"] == "in_flight"
+    assert r.ctrl._lockdown_retry_unsubs == {}
+    r.w.set_state(DOOR, "open")
+    await r.w.advance(120)
+    await settle()
+    assert closes(r.w) == [DOOR]

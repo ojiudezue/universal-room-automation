@@ -42,6 +42,7 @@ from homeassistant.core import callback
 
 from .const import (
     AUTO_OPEN_APPROACH_RADIUS_M,
+    AUTO_OPEN_CLOSING_SPEED_MAX_AGE_S,
     AUTO_OPEN_EPISODE_CLOSE_S,
     AUTO_OPEN_EPISODE_MAX_S,
     AUTO_OPEN_MIN_AWAY_MIN,
@@ -424,8 +425,12 @@ class ArrivalApproachProducer:
                     self._closing[person] = (prev[0] - dist) / dt_s * 3.6
             if prev is None or prev[0] != dist:
                 self._last_dist[person] = (dist, now)
+        closing = self._closing.get(person)
+        last = self._last_dist.get(person)
+        if last is None or (now - last[1]).total_seconds() > AUTO_OPEN_CLOSING_SPEED_MAX_AGE_S:
+            closing = None  # A-M2: a stale speed never holds `approach`
         gps_state = phone_gps_state(
-            dist, self._closing.get(person), tracker_home, radius_m=self._radius()
+            dist, closing, tracker_home, radius_m=self._radius()
         )
         car = in_car_state([getattr(self._hass.states.get(e), "state", None)
                             for e in r["in_car"]])

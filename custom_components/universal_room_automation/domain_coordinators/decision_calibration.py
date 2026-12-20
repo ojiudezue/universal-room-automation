@@ -77,6 +77,10 @@ UNCONFIRMED = "unconfirmed"
 
 OUTCOME_KINDS = frozenset({
     "confirm", "reversal", "prompt_yes", "prompt_no", "fail_safe_open",
+    # A-H2: entry evidence after a URA open (marks the acted episode; a
+    # later manual close is then the driver closing behind them, not a
+    # reversal). Never a label on its own.
+    "entry",
 })
 
 _OPEN_STATES = frozenset({"opening", "open"})
@@ -212,6 +216,10 @@ class DecisionTarget:
         ("closed", "opening"), ("closed", "open"),
     )
     confirm_entities: tuple[str, ...] = ()
+    # A-M1: extra seconds a URA CLOSE command on this target may take to
+    # reach the door (the opener's own pre-close delay). Read at attribution
+    # time, OUTSIDE the ledger hash (a live device setting, not a schema).
+    close_extra_s: Callable[[], float] | None = None
 
 
 @dataclass
@@ -401,6 +409,7 @@ class DecisionCalibrator:
         self._loaded = False
         self._load_failed = False
         self._state_unsub: Any = None
+        self._stopped = False  # B-M1: no resubscribe / save after stop
         self._paged: dict[str, str] = {}  # key -> ISO day
         self.evaluations = 0  # since setup (diagnostic)
 
@@ -432,7 +441,7 @@ class DecisionCalibrator:
         self._loaded = True
 
     def _save(self) -> None:
-        if self._load_failed or not self._loaded:
+        if self._stopped or self._load_failed or not self._loaded:
             return
         try:
             self._get_store().async_delay_save(self._payload, 5)
@@ -498,7 +507,7 @@ class DecisionCalibrator:
         self._save()
 
     def _resubscribe(self) -> None:
-        if self._track_state is None:
+        if self._track_state is None or self._stopped:
             return
         if self._state_unsub is not None:
             try:
@@ -514,12 +523,28 @@ class DecisionCalibrator:
             self._state_unsub = self._track_state(self._hass, ents, self._on_label_state)
 
     async def async_stop(self) -> None:
+        """B-M1: unsubscribe, flush the Store NOW (a reload inside the 5 s
+        delay_save window must not lose a label), then go inert."""
         if self._state_unsub is not None:
             try:
                 self._state_unsub()
             except Exception:  # noqa: BLE001
                 pass
             self._state_unsub = None
+        if not self._stopped and self._loaded and not self._load_failed:
+            try:
+                await self._get_store().async_save(self._payload())
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning("Decision calibration: final save failed", exc_info=True)
+        self._stopped = True
+        try:
+            from ..const import DOMAIN  # noqa: PLC0415
+
+            bucket = (getattr(self._hass, "data", None) or {}).get(DOMAIN)
+            if isinstance(bucket, dict) and bucket.get("decision_calibrator") is self:
+                bucket.pop("decision_calibrator", None)
+        except Exception:  # noqa: BLE001
+            pass
 
     # ---------------------------------------------------------- evaluate
 
@@ -622,6 +647,33 @@ class DecisionCalibrator:
                                  "at": now.isoformat(), "source": source})
         self._save()
 
+    def drop_ura_command(self, target: str, service: str, at: datetime) -> None:
+        """D-L1: forget a ledger note whose service call raised (the door
+        never moved, so a human change right after is the human's)."""
+        stamp = at.isoformat()
+        for d in self._decisions.values():
+            for i in range(len(d.ledger) - 1, -1, -1):
+                rec = d.ledger[i]
+                if (rec["target"], rec["service"], rec["at"]) == (target, service, stamp):
+                    del d.ledger[i]
+                    break
+        self._save()
+
+    def _attribution_s(self, d: _Decision, target: str, direction: str) -> float:
+        """INV-T2 window: ``ura_attribution_s``, plus the target's own
+        pre-close delay for a close (A-M1)."""
+        base = float(d.spec.ura_attribution_s)
+        if direction != "close":
+            return base
+        for t in d.spec.targets:
+            if t.label_entity == target and t.close_extra_s is not None:
+                try:
+                    extra = float(t.close_extra_s())
+                except Exception:  # noqa: BLE001
+                    extra = 0.0
+                return base + max(0.0, extra)
+        return base
+
     def _ura_command_within(self, d: _Decision, target: str, direction: str,
                             now: datetime, window_s: float) -> dict[str, Any] | None:
         want = "open_cover" if direction == "open" else "close_cover"
@@ -655,7 +707,9 @@ class DecisionCalibrator:
             direction = "close"
         else:
             return None
-        if self._ura_command_within(d, target, direction, now, d.spec.ura_attribution_s):
+        if self._ura_command_within(
+            d, target, direction, now, self._attribution_s(d, target, direction)
+        ):
             return "ura"
         try:
             from ..ura_context import is_ura_context  # noqa: PLC0415
@@ -767,26 +821,43 @@ class DecisionCalibrator:
 
     def _label_manual_close(self, d: _Decision, target: str, now: datetime) -> None:
         """C5 reversal: a manual close within ``reversal_window_s`` of a URA
-        open on the target -> the acted episode is FALSE."""
+        open on the target, with NO entry evidence since that open, -> the
+        acted episode is FALSE. With entry evidence it is the driver closing
+        behind them (A-H2): no label, a later confirm still counts."""
         rec = self._ura_command_within(d, target, "open", now, d.spec.reversal_window_s)
         if rec is None:
             return
         for ep in reversed(d.episodes):
             if ep["target"] == target and ep.get("acted") and ep.get("label") is None:
+                if ep.get("entry_seen"):
+                    return
                 self._label(d, ep, FALSE, "reversal", None, now)
                 return
 
     def note_outcome(self, decision_id: str, subject: str, target: str,
-                     kind: str, now: datetime) -> bool:
-        """C6 acted labels + the amendment's prompt / fail-safe kinds."""
+                     kind: str, now: datetime, *,
+                     episode_hint: str | None = None) -> bool:
+        """C6 acted labels + the amendment's prompt / fail-safe kinds.
+        ``episode_hint`` (A-L3): label only that episode, never a newer or
+        older one of the same subject/target."""
         d = self._decisions.get(decision_id)
         if d is None or d.spec is None or kind not in OUTCOME_KINDS:
             return False
         ep = None
         for cand in reversed(d.episodes):
             if cand["subject"] == subject and cand["target"] == target:
+                if episode_hint is not None and cand.get("hint") != episode_hint:
+                    continue
                 ep = cand
                 break
+        if episode_hint is not None and ep is None:
+            return False
+        if kind == "entry":
+            if ep is None or not ep.get("acted") or ep.get("label") is not None:
+                return False
+            ep["entry_seen"] = True
+            self._save()
+            return True
         if kind == "fail_safe_open":
             if ep is not None and ep.get("label") is None and self._in_scope(d, ep):
                 self._label(d, ep, HIT, "fail_safe_open", None, now)

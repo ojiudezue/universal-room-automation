@@ -4595,6 +4595,12 @@ AUTO_OPEN_POST_LOCKDOWN_BLOCK_MIN: Final = 30
 AUTO_OPEN_MIN_AWAY_MIN: Final = 15
 AUTO_OPEN_CONFIRM_S: Final = 180
 AUTO_OPEN_MIN_SPEED_KMH: Final = 20
+# Review A-M2: a closing speed older than this (s since the last distance
+# change) is dropped, so a phone that stops reporting can never hold the
+# `approach` state. Module-constant rung: it is a protocol window, not an
+# operator policy. 300 s = well above the companion app's ~1-2 min fix
+# cadence while driving, well below the 900 s episode ceiling.
+AUTO_OPEN_CLOSING_SPEED_MAX_AGE_S: Final = 300
 AUTO_OPEN_LIVE_CHECK_S: Final = 5
 # Phone within this distance (m) of home = the `near` state.
 AUTO_OPEN_NEAR_M: Final = 500

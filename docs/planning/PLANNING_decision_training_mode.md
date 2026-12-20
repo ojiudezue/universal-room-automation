@@ -176,7 +176,12 @@ in the same direction (open: → `opening`/`open`; close: → `closing`/`closed`
 before it, or (b) its context passes `is_ura_context` (`ura_context.py:87`), a confirming signal only. Otherwise it is
 **manual**. Transitional and unknown states (`RULE_REVERSAL_IGNORED_STATES`, `const.py:5237`) are never a manual action;
 reaching the commanded state (`RULE_REVERSAL_TARGET_STATE`, `const.py:5243`) is never a reversal. A manual change in the
-direction **opposite** to a URA command on that target within `reversal_window_s` is a **reversal**.
+direction **opposite** to a URA command on that target within `reversal_window_s` is a **reversal** only if no entry
+evidence was seen since that command (garage occupancy, a vehicle, a confirm entity, or the subject's house BLE turning
+home, reported by the consumer as `note_outcome(kind="entry")`); with entry evidence it is the driver closing the door
+behind them: no label, and a later confirm still labels HIT (Tier-3 review A-H2). For a **close** command the
+attribution window is `ura_attribution_s` plus the target's own pre-close delay (`DecisionTarget.close_extra_s`, the
+opener's Closing Delay; review A-M1), so a delayed URA close is never booked as human.
 
 **C6. Labels (calibrator).**
 - *In scope:* an episode counts only if `gate_fn` held at its peak. Otherwise it is `out_of_scope` (walk-ups with no
@@ -192,7 +197,9 @@ direction **opposite** to a URA command on that target within `reversal_window_s
 - *MISS:* a manual open with no in-scope episode on that target in the preceding `label_window_s`; stored with the best
   recent below-floor snapshot (if any).
 - *Acted* (after graduation): HIT on `note_outcome(kind="confirm")` within `confirm_window_s` with no reversal; FALSE on
-  a reversal (C5) or on `note_outcome(kind="reversal")` (garage: the no-entry auto-close). If `confirm_entities` is empty
+  a reversal (C5) or on `note_outcome(kind="reversal")` (garage: the no-entry auto-close, which runs ONLY when a confirm
+  entity is configured: without one "no entry" is unknowable, so a person who walked in and left the door open would
+  become a FALSE + page; review A-H1). If `confirm_entities` is empty
   or the confirm producer is unhealthy, an acted episode with neither confirm nor reversal is `unconfirmed`: excluded
   from both counts, and if `unconfirmed` exceeds `TRAINING_UNCONFIRMED_PAGE_SHARE` of acted episodes over 14 days, NM
   pages "set a confirm entity for <target>". Misses keep flowing through the passive path after graduation.
