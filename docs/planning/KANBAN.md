@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T02:04:27-06:00_ - _Data commit: `75eb9f2b9ba5`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T02:05:16-06:00_ - _Data commit: `3809b325e38d`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -13,8 +13,8 @@ _Generated: 2026-12-20T02:04:27-06:00_ - _Data commit: `75eb9f2b9ba5`_ - _last_r
 | 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 6 |
-| 🔍 Review | 0 |
+| 🔨 In progress | 5 |
+| 🔍 Review | 1 |
 | ⏸️ Waiting on operator | 46 |
 | ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 5 |
@@ -31,7 +31,7 @@ _measuring; truth not yet known_
 
 ### `TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1` - 17 tests fail only inside the full suite (EC export zero-fire + egress display), so every release gate carries 17 known failures — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
 thread: **quality** - status: **investigating** - approval: **implied**
-_created 2026-12-20 02:04 · initial_
+_created 2026-12-20 02:04 · updated 2026-12-20 02:15 · initial_
 - **Problem / Solution:**
   - Problem: 12 tests in test_ec_export_zero_fire.py and 5 in test_egress_display_reread_and_tz.py pass when run on their own but fail inside the full test suite, because some earlier test leaves shared state behind. Every release gate there...
 - **Origin:** 2026-12-20 - Residual of TEST-SUITE-POLLUTION-AND-STALE-DRILLS-1 at its soak-exit disposal (overnight 12-20); first measured 12-08 (INSTANCE_2026_12_08_overnight).
@@ -40,9 +40,10 @@ _created 2026-12-20 02:04 · initial_
 - **Tags:** measure-before-build, velocity
 - **Parsimony:** [BUILD after the bisect finds the leaker] 17 tests fail in full-suite order and pass alone on develop (12-08 through 12-19 gates).
 - **Refs:** quality/tests/test_ec_export_zero_fire.py; quality/tests/test_egress_display_reread_and_tz.py
-- **Forensic keys (2):**
+- **Forensic keys (3):**
   - `tier`: 1
   - `residual_b2b_ii_2026_12_19`: Also seen 12-19: test_evse_drain_precedence_session_b2b_ii.py::test_must_start_by_arm_skipped_when_fire_at_in_past and ::test_must_start_by_timer_armed_on_transitioned_entry failed in one xdist full run and passed alone on both trees (IN...
+  - `INSTANCE_2026_12_20_opt_health`: 12-20 develop full run (3809b325e, -n 6 loadfile): 19 failed, i.e. the known 17 plus test_opt_health_sensor_double_unsub.py::test_cm_base_sensor_unsubscribes_once and ::test_room_health_sensor_unsubscribes_once, which passed in the branc...
 
 ## 🧭 Pre-planning (14)
 _idea being decomposed_
@@ -727,23 +728,10 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (6)
+## 🔨 In progress (5)
 _being built_
 
-### `NM-DIGEST-TIME-HHMMSS-1` - NM digest never scheduled when the time was saved from the options form (HH:MM:SS) — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
-status: **in_progress** - approval: **implied**
-_created 2026-12-19 · updated 2026-12-20 02:05_
-- **Problem / Solution:**
-  - Problem: when the person's digest time is saved through the URA options form, Home Assistant stores it with seconds ('08:00:00'), and the Notification Manager only understands '08:00', so it logs a warning and never sends that person's d...
-- **Why:** Found 12-19 enabling NM at Wigton: the persons step's TimeSelector returns '08:00:00'; NotificationManager does hour, minute = map(int, morning_time.split(':')) (notification_manager.py:6257, evening :6278), which raises ValueError on th...
-- **Next:** Building tonight (ura-builder, worktree) -> one Tier-1 review -> review lane. No deploy.
-- **Tags:** tier-1, portability, institutional-context
-- **Forensic keys (3):**
-  - `gate_2026_12_20_overnight`: FOUR-STEP GATE PASS. (1) Validity STILL-REAL: notification_manager.py:6257 and :6278 still do map(int, t.split(':')) (develop 75eb9f2b9). (1b) Config-first: a re-save via API with 'HH:MM' works around it per install (done at Wigton) but ...
-  - `tier`: 1
-  - `lane`: build
-
-### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#2 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-07 14:10 · updated 2026-12-19 08:20_
 - **⏰ Due:** 2026-12-22 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
@@ -775,7 +763,7 @@ _created 2026-12-07 14:10 · updated 2026-12-19 08:20_
   - `recheck_2026_12_19_overnight`: The wall aggregates energy template still errors: HA system_log shows 'No filter named regex_split' x19 since 12-18 09:31 CST (template on sensor.ura_energy_coordinator_battery_strategy). The one-line regex_replace fix recorded 12-12 is ...
   - `fixed_2026_12_19_regex_split`: Applied 08:20 (morning check): live /config/packages/ura_wall_aggregates.yaml line now {{ ew | regex_replace('[.;].*$', '') if ew else '' }} (backup .claude/scratch/ura_wall_aggregates.yaml.bak-20261219-regexsplit); same line committed o...
 
-### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
 _created 2026-11-01 · updated 2026-11-05 02:40_
 - **Why:** Already decided in VISION_optimization_coordinator_self_fixing_house.md:157 ('Knowledge, loaded fresh every run': HA concepts; URA_ARCHITECTURE_MAP, HVAC + presence state-of-play, SENSOR_FLEET_CLASSES, DEVICE_TREE; live config snapshot; ...
@@ -785,7 +773,7 @@ _created 2026-11-01 · updated 2026-11-05 02:40_
   - `tier`: 2
   - `eval_round_2026_11_07`: Operator-funded iteration ($50 cap, spent $40.31; worktree agent-a657e58090fb1df32 commits e1b08b13 b0d29379 12ac1780; ITERATIONS_2026_11_07.md, LEDGER_2026_11_07.md, RUBRIC.md). NOT PASSING: Sonnet 5.5 3/15 runs, 0 cases by majority; he...
 
-### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#4 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#3 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **in_progress**
 _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 - **Why:** 6.0.0 consumers (arrival/departure keyed to person_id, guest gate) need to know what a known person's arrival should DO. Today nothing records which rooms belong to whom or a person's preferences, so person-keyed actions have no target.
@@ -815,7 +803,7 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -848,7 +836,7 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
   - `status_2026_12_09`: Live on HA (generator scripts/ura_v9, 64 views). Start page ura-v9/home on Master, Study A and Study B (select.*_panel_dashboard_view); Media, Kitchen, Entry and Up Hallway still on v8. 12-09 evening: lock-tile template error fixed (V9-L...
   - `d4_tripwire_test_2026_12_09`: Forced test (knob 70 -> 10, then back to 70): traces show entry_way 04:00Z, study_a 04:04Z and media_room 04:05Z stopped at the screen-on condition (screens off, correct); kitchen 04:05:14Z (screen on) ran the Pushover action to finish. ...
 
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#6 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#5 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -898,10 +886,25 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (0)
+## 🔍 Review (1)
 _under review_
 
-_(none)_
+### `NM-DIGEST-TIME-HHMMSS-1` - NM digest never scheduled when the time was saved from the options form (HH:MM:SS) — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
+status: **review** - approval: **implied**
+_created 2026-12-19 · updated 2026-12-20 02:15_
+- **Problem / Solution:**
+  - Problem: when the person's digest time is saved through the URA options form, Home Assistant stores it with seconds ('08:00:00'), and the Notification Manager only understands '08:00', so it logs a warning and never sends that person's d...
+- **Why:** Found 12-19 enabling NM at Wigton: the persons step's TimeSelector returns '08:00:00'; NotificationManager does hour, minute = map(int, morning_time.split(':')) (notification_manager.py:6257, evening :6278), which raises ValueError on th...
+- **Next:** Ship at the next attended deploy: merge fix/overnight-1220-nm-digest-time to develop, README, deploy.sh --cards NM-DIGEST-TIME-HHMMSS-1 (run the mutation/D7 gate there). Live: no 'Invalid morning digest time' warning in Loki after restar...
+- **Tags:** tier-1, portability, institutional-context
+- **Forensic keys (7):**
+  - `residual_quiet_hours_2026_12_20`: Same seconds-format bug, pre-existing, NOT fixed here (outside the card, alert-gating path): _is_quiet_hours (notification_manager.py:5461-5468) compares now 'HH:MM' with the stored manual start/end, which the options form saves as 'HH:M...
+  - `suite_2026_12_20_overnight`: Full-suite name-diff (scripts/suite_namediff.py, -n 6 loadfile) branch a0c7fefee vs develop 3809b325e: exit 0, 0 NEW failures. develop 19 failed / 24914 passed; branch 17 failed / 24920 passed; 2 GONE = test_opt_health_sensor_double_unsu...
+  - `review_2026_12_20_overnight`: Tier-1 review A: SHIP, 0 CRIT/HIGH/MED (docs/reviews/code-review/nm_digest_time_hhmmss_review_A.md on the branch). Every value the old code scheduled still schedules; out-of-range like '25:00' now warns instead of arming a never-firing t...
+  - `build_2026_12_20_overnight`: Built to review, NOT deployed: branch fix/overnight-1220-nm-digest-time, fix 33d0ea05b + review record a0c7fefee (base develop 3809b325e, 0 behind). notification_manager.py:180 imports energy_pool._parse_hhmm; both read sites (:6258-6264...
+  - `gate_2026_12_20_overnight`: FOUR-STEP GATE PASS. (1) Validity STILL-REAL: notification_manager.py:6257 and :6278 still do map(int, t.split(':')) (develop 75eb9f2b9). (1b) Config-first: a re-save via API with 'HH:MM' works around it per install (done at Wigton) but ...
+  - `tier`: 1
+  - `lane`: build
 
 ## ⏸️ Waiting on operator (46)
 _needs a human call — groomed first_
