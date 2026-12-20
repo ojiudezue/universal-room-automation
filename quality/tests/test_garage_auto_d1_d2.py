@@ -420,7 +420,8 @@ async def test_in_flight_lock_refuses_second_command():
     lock = r.ctrl._locks.setdefault(DOOR_A, GA.asyncio.Lock())
     await lock.acquire()
     try:
-        assert await r.ctrl.request_close(DOOR_A, "sweep") == "in_flight"
+        out = await GA.asyncio.wait_for(r.ctrl.request_close(DOOR_A, "sweep"), 1.0)
+        assert out == "in_flight"
     finally:
         lock.release()
     assert closes(r.w) == []
@@ -757,3 +758,136 @@ def test_stale_source_departure_pure():
                                      person_state=_S("home", {"source": src}, T0)) is False
     assert AE.stale_source_departure(
         {}.get, P, 10.0, person_state=_S("not_home", {"source": src}, T0)) is True
+
+
+# ------------------------------------------- Amendment 2 (no healthy input)
+
+NM_MOD = load("domain_coordinators.notification_manager")
+
+
+def _asks(r):
+    return [p for p in r.nm.pages if p["hazard_type"] == "garage_open_unconfirmed"]
+
+
+@pytest.mark.asyncio
+async def test_no_healthy_input_asks_once_per_episode_never_closes():
+    r = await make(room_b=False)  # Garage B: no room, no input at all
+    open_door(r, DOOR_B)
+    await at(r, 1199)
+    assert _asks(r) == []
+    await at(r, 1200)
+    asks = _asks(r)
+    assert len(asks) == 1
+    assert asks[0]["companion_actions"] == [
+        {"action": "URA_GARAGE_CLOSE|" + DOOR_B, "title": "Close"}]
+    await at(r, 3600)
+    await sweep(r)
+    await settle()
+    assert closes(r.w) == []
+    assert len(_asks(r)) == 1  # no repeat inside the episode
+    r.w.set_state(DOOR_B, "closed")
+    open_door(r, DOOR_B)  # new episode at T0+3600
+    await at(r, 3600 + 1200)
+    assert len(_asks(r)) == 2
+
+
+@pytest.mark.asyncio
+async def test_unavailable_inputs_ask_and_never_close():
+    r = await make(opts=_opts(**NO_HOLD))
+    r.w.set_state(MOT, "unavailable")
+    r.w.set_state(PRES, "unavailable")
+    open_door(r)
+    await at(r, 1200)
+    await sweep(r)
+    await settle()
+    assert closes(r.w) == []
+    assert len(_asks(r)) == 1
+
+
+@pytest.mark.asyncio
+async def test_one_healthy_input_no_ask():
+    r = await make(opts=_opts(**NO_HOLD))
+    r.w.set_state(PRES, "unavailable")  # MOT stays healthy
+    r.w.set_state(MOT, "on")  # ... and says someone is there
+    open_door(r)
+    await at(r, 1800)
+    await settle()
+    assert closes(r.w) == []
+    assert _asks(r) == []
+
+
+@pytest.mark.asyncio
+async def test_opener_motion_alone_is_a_valid_input():
+    """Amendment 2 (3): motion-class input alone closes on the long dwell."""
+    r = await make(opts=_opts(**NO_HOLD), presence=())
+    open_door(r)
+    await at(r, 1200)
+    await settle()
+    assert closes(r.w) == [DOOR_A]
+    assert _asks(r) == []
+
+
+@pytest.mark.asyncio
+async def test_every_automatic_close_is_announced_without_button():
+    r = await make(opts=_opts(**NO_HOLD))
+    open_door(r)
+    await at(r, 300)
+    await settle()
+    ann = [p for p in r.nm.pages if p["hazard_type"] == "garage_auto_close"]
+    assert len(ann) == 1 and "companion_actions" not in ann[0]
+    r.w.set_state(DOOR_A, "closed")
+    open_door(r, DOOR_B)
+    await r.w.advance(400)
+    await sweep(r)
+    await settle()
+    assert len([p for p in r.nm.pages if p["hazard_type"] == "garage_auto_close"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_operator_close_button_routes_through_helper():
+    r = await make(room_b=False)
+    open_door(r, DOOR_B)
+    await r.w.advance(1300)
+    r.w.hass.data[const.DOMAIN]["coordinator_manager"] = SimpleNamespace(
+        coordinators={"security": r.sc})
+    nm_self = SimpleNamespace(hass=r.w.hass)
+    NM_MOD.NotificationManager._handle_companion_action(
+        nm_self, SimpleNamespace(data={"action": "URA_GARAGE_CLOSE|" + DOOR_B}))
+    await settle()
+    assert closes(r.w) == [DOOR_B]
+    assert r.ctrl.last_decision["reason"] == "operator_button"
+    # The operator's close is not re-announced.
+    assert [p for p in r.nm.pages if p["hazard_type"] == "garage_auto_close"] == []
+
+
+@pytest.mark.asyncio
+async def test_companion_push_carries_extra_actions():
+    sent = []
+
+    class _Svc:
+        async def async_call(self, domain, service, data, blocking=False, **kw):
+            sent.append(data)
+
+    self_ns = SimpleNamespace(
+        _diag_send_epoch=0, _dry_run_active=False,
+        hass=SimpleNamespace(services=_Svc()),
+        _update_channel_health=lambda *a: None,
+    )
+    btn = {"action": "URA_GARAGE_CLOSE|cover.x", "title": "Close"}
+    await NM_MOD.NotificationManager._send_companion(
+        self_ns, "t", "m", NM_MOD.Severity.MEDIUM, "notify.mobile_app_p",
+        extra_actions=[btn])
+    assert sent[0]["data"]["actions"][0] == btn
+
+
+@pytest.mark.asyncio
+async def test_sweep_motion_only_garage_waits_dwell():
+    """INV-G3(c) on the sweep path (D1 has its own dwell)."""
+    r = await make(opts=_opts(**NO_HOLD), presence=())
+    open_door(r)
+    await r.w.advance(1199)
+    await sweep(r)
+    assert closes(r.w) == []
+    await r.w.advance(1)
+    await sweep(r)
+    assert closes(r.w) == [DOOR_A]

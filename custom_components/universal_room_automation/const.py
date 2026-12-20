@@ -4526,6 +4526,9 @@ GARAGE_DIAG_RING_MAX: Final = 50
 GARAGE_AUTO_TICK_S: Final = 30
 # Camera / input resolution cache lifetime (seconds).
 GARAGE_INPUT_RESOLVE_TTL_S: Final = 600
+# Amendment 2: Companion action id prefix for the operator's "Close" button
+# on the can't-confirm-empty notice (suffix = the cover entity id).
+GARAGE_CLOSE_ACTION_PREFIX: Final = "URA_GARAGE_CLOSE|"
 # SECURITY-LOCK-STALE-STATE-1 (PLANNING_security_lock_freshness.md §6).
 # N: a swept zwave lock with an enabled last_seen sensor whose newest REAL
 # report is older than this is "stale": the sweep pages (HIGH,

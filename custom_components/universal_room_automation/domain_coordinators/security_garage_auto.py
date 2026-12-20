@@ -49,6 +49,7 @@ from ..const import (
     DOMAIN,
     ENTRY_TYPE_ROOM,
     GARAGE_AUTO_TICK_S,
+    GARAGE_CLOSE_ACTION_PREFIX,
     GARAGE_CLOSE_CLEAR_S,
     GARAGE_CLOSE_READBACK_S,
     GARAGE_DEPART_BIND_S,
@@ -153,6 +154,9 @@ class GarageAutoController:
         # D2: door -> {"deadline": datetime, "due": datetime, "person": str}
         self._depart_pending: dict[str, dict[str, Any]] = {}
         self._readback_unsubs: dict[str, Any] = {}
+        # Amendment 2: door -> open-episode key (the door's open stamp) for
+        # which the "can't confirm empty" notice was already sent.
+        self._ask_sent: dict[str, str] = {}
         self._depart_due_unsubs: dict[str, Any] = {}
         self.ledger: deque = deque(maxlen=GARAGE_DIAG_RING_MAX)
         self.last_decision: dict[str, Any] = {}
@@ -437,6 +441,13 @@ class GarageAutoController:
             lc = getattr(st, "last_changed", None)
             if isinstance(lc, datetime) and (now - lc).total_seconds() < GARAGE_CLOSE_CLEAR_S:
                 out.append(f"recent:{eid}")  # (a) on within CLEAR_S
+        # Amendment 2 prerequisite 2: at least one healthy occupancy input
+        # (available, not quarantined). None configured counts as none.
+        unhealthy = sum(
+            1 for b in out if b.startswith(("input_unavailable:", "input_quarantined:"))
+        )
+        if not inputs.inputs or unhealthy >= len(inputs.inputs):
+            out.append("no_healthy_input")
         for coord in inputs.room_coords:
             try:
                 occupied = bool((getattr(coord, "data", None) or {}).get(STATE_OCCUPIED))
@@ -557,6 +568,8 @@ class GarageAutoController:
                 return self._decide(door, service, reason, "call_failed")
             if service == "close_cover":
                 self._schedule_readback(door)
+                if reason != "operator_button":
+                    self._announce_close(door, reason)
             return self._decide(door, service, reason, SENT)
         finally:
             lock.release()
@@ -654,6 +667,27 @@ class GarageAutoController:
             self._hass, GARAGE_CLOSE_READBACK_S, _readback
         )
 
+    _CLOSE_WHY = {
+        "empty_garage": "the garage has been empty",
+        "departure": "you left",
+        "sweep": "the periodic lock check found it open",
+        "lockdown": "of a security alert",
+    }
+
+    def _announce_close(self, door: str, reason: str) -> None:
+        """Amendment 2: every URA automatic close is announced (no button)."""
+        nm = (self._hass.data.get(DOMAIN) or {}).get("notification_manager")
+        if nm is None:
+            return
+        from .base import Severity  # noqa: PLC0415
+
+        why = self._CLOSE_WHY.get(reason, reason)
+        self._spawn(self._notify(
+            nm, Severity.LOW, f"Closing {self._friendly(door)}",
+            f"URA is closing {self._friendly(door)} because {why}.",
+            "garage_auto_close", f"garage_auto:close:{door}",
+        ))
+
     def _mark_unhealthy(self, door: str, reason: str) -> None:
         self._unhealthy[door] = reason
         self._page_once(
@@ -693,11 +727,12 @@ class GarageAutoController:
         self._spawn(self._notify(nm, Severity.MEDIUM, title, message, hazard, location))
 
     @staticmethod
-    async def _notify(nm, severity, title, message, hazard, location) -> None:
+    async def _notify(nm, severity, title, message, hazard, location, *, actions=None) -> None:
         try:
+            kw = {"companion_actions": actions} if actions else {}
             await nm.async_notify(
                 coordinator_id="security", severity=severity, title=title,
-                message=message, hazard_type=hazard, location=location,
+                message=message, hazard_type=hazard, location=location, **kw,
             )
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Garage auto: NM notify failed", exc_info=True)
@@ -723,6 +758,7 @@ class GarageAutoController:
         if new_s == "closed":
             self._close_failures.pop(door, None)
             self._depart_pending.pop(door, None)
+            self._ask_sent.pop(door, None)
             self._opened_at.pop(door, None)
             if self._unhealthy.get(door) in ("door_stuck", "door_state_unknown"):
                 self._unhealthy.pop(door, None)
@@ -848,6 +884,9 @@ class GarageAutoController:
             if st is not None and st.state in _TRAVEL:
                 if self.door_health(door, now=now) == "door_stuck":
                     self._mark_unhealthy(door, "door_stuck")
+        if not getattr(self._sc, "observation_mode", False):
+            for door in self._doors:
+                self._maybe_ask_close(door, now)
         if not self.auto_close_enabled():
             return
         await self.async_run_departures()
@@ -864,8 +903,6 @@ class GarageAutoController:
         ):
             return  # stopped trying until the door is seen closed
         inputs = self.door_inputs(door)
-        if not inputs.has_room:
-            return  # go/no-go: no healthy occupancy input -> D1 inert
         self._page_dead_inputs(inputs, now)
         if self.close_blockers(door, now=now):
             return
@@ -875,6 +912,46 @@ class GarageAutoController:
         if (now - anchor).total_seconds() < self._empty_dwell_s(inputs.has_still):
             return
         await self.request_close(door, "empty_garage")
+
+    # Blockers that only say "no healthy input" (Amendment 2). Any other
+    # blocker (occupied, recent, room occupied, vehicle, hold-off) = no ask.
+    _NO_INPUT_BLOCKERS = ("no_healthy_input", "input_unavailable:",
+                          "input_quarantined:", "motion_only_dwell")
+
+    def _maybe_ask_close(self, door: str, now: datetime) -> None:
+        """Amendment 2: door open >= the motion-only dwell and INV-G3 blocks
+        ONLY for lack of a healthy input -> ONE notice per open episode with
+        a Close action. Never closes here."""
+        st = self._hass.states.get(door)
+        lc = getattr(st, "last_changed", None)
+        if st is None or st.state != "open" or not isinstance(lc, datetime):
+            return
+        if (now - lc).total_seconds() < self._empty_dwell_s(False):
+            return
+        episode = lc.isoformat()
+        if self._ask_sent.get(door) == episode:
+            return
+        blockers = self.close_blockers(door, now=now)
+        if "no_healthy_input" not in blockers:
+            return
+        if any(not b.startswith(self._NO_INPUT_BLOCKERS) for b in blockers):
+            return
+        self._ask_sent[door] = episode
+        minutes = int((now - lc).total_seconds() // 60)
+        nm = (self._hass.data.get(DOMAIN) or {}).get("notification_manager")
+        if nm is None:
+            return
+        from .base import Severity  # noqa: PLC0415
+
+        self._spawn(self._notify(
+            nm, Severity.MEDIUM,
+            f"{self._friendly(door)} open {minutes} min",
+            f"{self._friendly(door)} has been open {minutes} min and I can't "
+            "confirm the garage is empty (no working occupancy sensor). Tap "
+            "Close to close it.",
+            "garage_open_unconfirmed", f"garage_auto:ask_close:{door}",
+            actions=[{"action": f"{GARAGE_CLOSE_ACTION_PREFIX}{door}", "title": "Close"}],
+        ))
 
     def _page_dead_inputs(self, inputs: _DoorInputs, now: datetime) -> None:
         if self._setup_at is None:
