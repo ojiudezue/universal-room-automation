@@ -46,7 +46,7 @@ ENTITY_RE = re.compile(r"\b[a-z_]+\.[a-z0-9_]+\b")
 
 def _bad_value(v):
     s = json.dumps(v)
-    return bool(EMAIL.search(s) or PHONE.search(s))
+    return bool(EMAIL.search(s) or PHONE.search(s) or "RINCON_" in s)   # Sonos hardware id (from the MAC), e.g. in media_content_id
 
 
 def scrub_opts(opts):
