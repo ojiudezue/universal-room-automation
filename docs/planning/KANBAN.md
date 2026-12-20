@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T12:31:52-06:00_ - _Data commit: `4edd7d451989`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T12:34:46-06:00_ - _Data commit: `24f4c6e1e5dd`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -890,12 +890,14 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-20 12:34_
-- **⏰ Due:** 2026-12-20 12:35 — G9/G10 one-shot for Back hallway zone (on 10:33): every URA light action has a matching occupancy edge, no off->on pairs <10 s, no household complaint. Pass -> Upstairs zone next.
+_created 2026-10-10 16:00 · updated 2026-12-20 12:35_
+- **⏰ Due:** 2026-12-20 14:35 — G9/G10 one-shot for Upstairs zone (on 12:35): every URA light action has a matching occupancy edge, no off->on pairs <10 s. Pass -> Entertainment zone (Kitchen, Living Room, Receiving Room).
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** Me: Back hallway check (agent running) -> Upstairs -> Entertainment -> Master Suite zones 2 h apart; dashboard Places-by-registry (agent running); auto-on dark-only for closets/hallways/laundry on switch-walk-confirmed relays; climate ra...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (32):**
+- **Forensic keys (34):**
+  - `stage2_upstairs_2026_12_20`: 12:35 CST: switch.{chinenye_room,game_room,kelechi_room,media_room,up_guest_bedroom}_automation ON (registry: config entry zone == 'Upstairs Zone' + original_name 'Automation'). Grandma Room stays OFF (excluded from auto-off per househol...
+  - `back_hallway_check_2026_12_20`: PASS 12:34 (read-only prober, recorder + URA DB + core logs 10:33-12:34): G9 4 light_turn_off, each with a same-second occupancy_exit, 0 turn-ons; G10 0 off->on pairs; no URA errors until the 12:33 camera-save reload (expected listener-r...
   - `cameras_2026_12_20`: Done ~12:45 CST via the Home entry options flow (camera_census step), backup .storage/core.config_entries.bak-20261220-cams on Wigton. Registry-resolved (unifiprotect camera entities, device model): egress = Front Doorbell (G4 Doorbell P...
   - `notify_2026_12_20`: Operator: 'since its just Wigton, we could use my number as the notification layer. I also got back my Whatsapp ... add it as a second number on the consumer side instead of the more finicky business side.' -> Wigton NM sends to Oji's ph...
   - `build_2026_12_20`: 10:20-10:34 CST, no HA restart. (1) Home port merged to develop (V9-WIGTON-HOME-FULL-1) and saved to /ura-wigton-v9 (33 views, 661 entities), still NOT the default; UI-edit guard hash carried over from the 12-19 save, matched (no hand ed...
