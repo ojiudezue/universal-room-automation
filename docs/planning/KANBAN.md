@@ -2,29 +2,51 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T11:50:02-06:00_ - _Data commit: `eb2885154ee5`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T11:55:57-06:00_ - _Data commit: `9a73fd962d40`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
 
 | Column | Count |
 |---|---:|
-| 📥 Inbox | 0 |
+| 📥 Inbox | 2 |
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 15 |
-| 📝 Planned | 31 |
+| 📝 Planned | 29 |
 | 🔨 In progress | 7 |
 | 🔍 Review | 1 |
-| ⏸️ Waiting on operator | 47 |
+| ⏸️ Waiting on operator | 49 |
 | ⏳ Waiting on me (Claude) | 4 |
 | 🚀 Shipped (organic open) | 5 |
 | 🅿️ Parked | 161 |
 | ✅ Done | 548 |
 
-## 📥 Inbox (0)
+## 📥 Inbox (2)
 _raw capture_
 
-_(none)_
+### `GARAGE-CLOSE-BY-TIME-1` - Garage is shut by a set time every day, per house — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **security** - status: **inbox** - approval: **unreviewed**
+_created 2026-12-20 12:09 · initial_
+- **Problem / Solution:**
+  - Problem: Omonele asked that the garage be shut by a set time each day; the garage arc plans list it as a non-goal and nothing else tracks it. Solution: a per-house 'garage shut by' time that closes an open, empty garage through the same ...
+- **Origin:** 2026-12-20 - Wigton household answer (Omonele): garage shut by a set time every day; surfaced as a non-goal by the garage plan rev 2
+- **Why:** The hourly sweep exists at Madrone but is not a per-house 'by this time' rule; reuse the garage arc's close helper and safety checks rather than a second closer.
+- **Next:** Me: fold into the garage arc after D1 (empty-garage close) ships; check the existing sweep first (config-first).
+- **Tags:** institutional-context, numbers-get-knobs
+- **Parsimony:** [BUILD after D1 ships (reuses its helper)] No per-house close-by-time rule exists.
+- **Refs:** docs/planning/PLANNING_garage_arrive_depart.md
+
+### `LOCK-REGIME-CONTEXT-UNMARKED-1` - Lock regime's own lock/unlock writes carry no URA mark, so they look like a person's actions — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **security** - status: **inbox** - approval: **unreviewed**
+_created 2026-12-20 12:09 · initial_
+- **Problem / Solution:**
+  - Problem: when URA's lock regime locks or unlocks a door, the command carries no 'URA did this' mark, so anything that learns from people's actions (training mode, reversal watches) would count URA's own actions as human. Solution: route ...
+- **Origin:** 2026-12-20 - Found by the garage/training plan rev 2 (completeness review H5 extension)
+- **Why:** Same attribution gap as garage commands; HA drops call context after ~5 s, so a time-window command log is the reliable mark.
+- **Next:** Me: revisit when training mode gets a lock-related consumer or the garage command log ships.
+- **Tags:** institutional-context
+- **Parsimony:** [BUILD when a consumer learns from lock events; until then low value] Lock writes are unattributed to URA.
+- **Refs:** docs/planning/PLANNING_decision_training_mode.md
 
 ## 🔬 Investigating (0)
 _measuring; truth not yet known_
@@ -245,7 +267,7 @@ _updated 2026-10-21 22:05_
   - `verified_capabilities`: Per-room MQTT identity already fleet-safe: clientId wall-tablet-<room>, topics home/wallpanel/<room>/{led,sensors,status}; LWT availability; self-registers via MQTT Discovery (no YAML).
   - `orchestrator_assessment`: HIGHEST VALUE IS THE SENSORS, NOT THE CONTROL SURFACE. Per-room lux is a first-class input URA's lighting logic already consumes; a tablet in every room is a lux+temp+humidity fleet arriving for free. That likely beats the quick-action U...
 
-## 📝 Planned (31)
+## 📝 Planned (29)
 _has plan / acceptance_
 
 ### `DASH-ANOMALY-COVERAGE-BADGE-1` - PWA badge shows anomaly severity only: add coverage (e.g. HVAC 3/5 partial) so blind coordinators are visible without reading attributes — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
@@ -712,19 +734,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
 
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#29 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
-thread: **coordinator_manager** - status: **planned** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-20 11:55 · refined ×1_
-- **Problem / Solution:**
-  - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
-- **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
-- **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
-- **Next:** Me: Tier-3 plan reviews running alongside the garage plan; then operator picks Q1 storage (A HA storage file, rec), Q2 graduation confidence (A 80% + show 95%, rec), Q3 on graduation (B one-tap enable for garage, rec).
-- **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
-- **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
-- **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
-
-### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#30 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#29 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **planned** - approval: **unreviewed**
 _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -738,20 +748,6 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `operator_decision_2026_09_12`: UNBLOCKED + APPROVED — operator decided (on ROUTINE-DETECTOR-NO-DISCHARGE-1) to build the care dashboard in ura-v8 Presence tab + 14d auto-decay. Blocker resolved (discharge design = time-TTL). NEXT: build the Presence-tab care surface (...
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
-
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#31 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
-thread: **security** - status: **planned** - approval: **unreviewed**
-_created 2026-12-20 10:40 · updated 2026-12-20 11:55 · refined ×2_
-- **Problem / Solution:**
-  - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
-- **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
-- **Why:** Prior art covers half: approach-open is already designed (PLANNING_sc_garage_remote_lockout.md Phase 2, Tier 3, never built, blocked on its D0 probe + the sweep hold-off); the proximity distance/direction sensors are live at Madrone but ...
-- **Next:** Me: Tier-3 plan reviews running (completeness, build-prediction, goal fidelity G) across both plans + the seam; then operator picks Q1-Q4 (garage) and Q1-Q3 (training) on the Decisions queue before D0/T0 probes.
-- **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
-- **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
-- **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (1):**
-  - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
 
 ## 🔨 In progress (7)
 _being built_
@@ -987,7 +983,7 @@ _created 2026-12-19 · updated 2026-12-20 02:15_
   - `tier`: 1
   - `lane`: build
 
-## ⏸️ Waiting on operator (47)
+## ⏸️ Waiting on operator (49)
 _needs a human call — groomed first_
 
 ### `MB-SONOS-DELETED-ENTITY-REFS-1` - Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos — _#1 · WSJF 18.0 · v7 tc7 u4 /e1_
@@ -1935,7 +1931,19 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#46 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#46 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+thread: **coordinator_manager** - status: **waiting_operator** - approval: **explicit**
+_created 2026-12-20 11:49 · updated 2026-12-20 12:09 · refined ×1_
+- **Problem / Solution:**
+  - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
+- **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
+- **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
+- **Next:** PICK (rev 2): Q2 graduation bar 0.80 (A, recommended: clean stream reaches 0.88 at day 7, 0.91 at day 14, 0.93 at day 21; the house's own data must reach 0.5 and recall must be at least 50%) or B 0.90; Q3 on graduation auto-open turns on...
+- **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
+- **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
+- **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
+
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#47 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1950,7 +1958,21 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#47 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#48 · WSJF 0.9 · v5 tc3 u4 /e13 ⚠_
+thread: **security** - status: **waiting_operator** - approval: **unreviewed**
+_created 2026-12-20 10:40 · updated 2026-12-20 12:09 · refined ×2_
+- **Problem / Solution:**
+  - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
+- **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
+- **Why:** Prior art covers half: approach-open is already designed (PLANNING_sc_garage_remote_lockout.md Phase 2, Tier 3, never built, blocked on its D0 probe + the sweep hold-off); the proximity distance/direction sensors are live at Madrone but ...
+- **Next:** PICK (rev 2 plan, 3 Tier-3 reviews fixed): Q1 open when score passes AND in-car evidence fired, house Bluetooth a strong input not required (A, recommended: phone-only arrivals count) or B require house Bluetooth; Q2 empty-garage close O...
+- **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
+- **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
+- **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
+- **Forensic keys (1):**
+  - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
+
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#49 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**

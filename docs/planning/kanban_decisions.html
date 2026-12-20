@@ -264,12 +264,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-20T11:50:02-06:00</b></span>
-<span>data <b>eb2885154ee5</b></span>
+<span>generated <b>2026-12-20T11:55:57-06:00</b></span>
+<span>data <b>9a73fd962d40</b></span>
 <span>reconciled <b>2026-12-19</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
-<h2 id="decisions-h">Decisions <span class="count">47</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
+<h2 id="decisions-h">Decisions <span class="count">49</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
 <article class="decision" data-id="CAMERA-SEAM-VALIDATION-1">
 <div class="dhd">
 <span class="id">CAMERA-SEAM-VALIDATION-1</span>
@@ -788,6 +788,26 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Wigton dashboard presence is sparse: only Omonele&#x27;s Android has GPS, no addresses; add Places (and iCloud3 only if family iPhones exist) and show addresses to Omonele&#x27;s account</div>
 <p class="ask"><b>DO</b>: Omonele runs the phone steps (logins in the doc&#x27;s Logins tab; Oji fills the passwords) -&gt; as each phone appears I add its tracker to the person and create its Places entry; then registry lookup for Places sensors in the dashboard and addresses visible to Omonele only.</p>
 <form class="answer"><label for="ans-WIGTON-PEOPLE-PLACES-1">Your answer for WIGTON-PEOPLE-PLACES-1</label><textarea id="ans-WIGTON-PEOPLE-PLACES-1" rows="2" placeholder="Your answer for WIGTON-PEOPLE-PLACES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="DECISION-TRAINING-MODE-1">
+<div class="dhd">
+<span class="id">DECISION-TRAINING-MODE-1</span>
+<span class="since">waiting since 2026-12-20 12:09</span>
+</div>
+<div class="dtitle">Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts</div>
+<p class="ask"><b>PICK</b> (rev 2): Q2 graduation bar 0.80 (A, recommended: clean stream reaches 0.88 at day 7, 0.91 at day 14, 0.93 at day 21; the house&#x27;s own data must reach 0.5 and recall must be at least 50%) or B 0.90; Q3 on graduation auto-open turns on for people already on the allowlist with a page and one-tap Undo (A, recommended) or B one-tap enable only. Storage settled: one HA storage file. -&gt; I run T0 (read-only probe) alongside garage D0, then build T1+T2.</p>
+<form class="answer"><label for="ans-DECISION-TRAINING-MODE-1">Your answer for DECISION-TRAINING-MODE-1</label><textarea id="ans-DECISION-TRAINING-MODE-1" rows="2" placeholder="Your answer for DECISION-TRAINING-MODE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="GARAGE-ARRIVE-DEPART-AUTO-1">
+<div class="dhd">
+<span class="id">GARAGE-ARRIVE-DEPART-AUTO-1</span>
+<span class="since">waiting since 2026-12-20 12:09</span>
+</div>
+<div class="dtitle">Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals</div>
+<p class="ask"><b>PICK</b> (rev 2 plan, 3 Tier-3 reviews fixed): Q1 open when score passes AND in-car evidence fired, house Bluetooth a strong input not required (A, recommended: phone-only arrivals count) or B require house Bluetooth; Q2 empty-garage close ON at ship (A, recommended) or off; Q3 lockdown close respects occupancy except on an alarm (A, recommended); Q4 skip iCloud3 for now (recommended); Q5 keep the hourly sweep close behind the new checks (recommended); Q6 DO: set Garage A&#x27;s room cameras so it can hold a still person -&gt; I run D0 (read-only Madrone probe) then build D1+D2.</p>
+<form class="answer"><label for="ans-GARAGE-ARRIVE-DEPART-AUTO-1">Your answer for GARAGE-ARRIVE-DEPART-AUTO-1</label><textarea id="ans-GARAGE-ARRIVE-DEPART-AUTO-1" rows="2" placeholder="Your answer for GARAGE-ARRIVE-DEPART-AUTO-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 </section>
