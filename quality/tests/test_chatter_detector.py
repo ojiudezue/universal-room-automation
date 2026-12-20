@@ -764,3 +764,39 @@ def test_entity_to_kind_rebuilt_on_reregister(chatter_mod):
     assert set(det._entity_to_meta.keys()) == {eid_b}, (
         "_entity_to_meta must rebuild on re-register; stale sensor a leaked"
     )
+
+
+def test_opener_device_motion_is_exempt_from_chatter(chatter_mod, monkeypatch):
+    """GARAGE-ARRIVE-DEPART-AUTO-1 review fix (a): a garage opener's own motion
+    entity (GDO blaQ: real motion as ~3 s pulses) is never scored as chatter
+    once its device carries an SC-configured garage cover. The device decision
+    is the registry helper's (cover_ownership.is_on_security_garage_device);
+    another motion sensor in the same room is still scored."""
+    opener = "binary_sensor.gdo_blaq_motion"
+    other = "binary_sensor.garage_mmwave_motion"
+    seen = []
+    stub = types.ModuleType("test_ura_pkg.cover_ownership")
+    stub.configured_security_garages = lambda hass: ["cover.gdo_blaq_door"]
+
+    def _on_dev(hass, eid, garages):
+        seen.append((eid, tuple(garages)))
+        return eid == opener
+
+    stub.is_on_security_garage_device = _on_dev
+    monkeypatch.setitem(sys.modules, "test_ura_pkg.cover_ownership", stub)
+    coord, det, hass = _make(chatter_mod, motion=[opener, other])
+    det.async_register_listeners()
+    assert opener not in det._entity_to_meta
+    assert other in det._entity_to_meta
+    assert (opener, ("cover.gdo_blaq_door",)) in seen
+
+
+def test_no_configured_garages_keeps_scoring_opener_motion(chatter_mod, monkeypatch):
+    opener = "binary_sensor.gdo_blaq_motion"
+    stub = types.ModuleType("test_ura_pkg.cover_ownership")
+    stub.configured_security_garages = lambda hass: []
+    stub.is_on_security_garage_device = lambda *a: True
+    monkeypatch.setitem(sys.modules, "test_ura_pkg.cover_ownership", stub)
+    coord, det, hass = _make(chatter_mod, motion=[opener])
+    det.async_register_listeners()
+    assert opener in det._entity_to_meta

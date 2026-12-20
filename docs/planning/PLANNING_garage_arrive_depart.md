@@ -201,7 +201,7 @@ connected car can open that person's door. Mitigation is the gate set, not elimi
 | Door state + health | the door's cover entity (A `cover.konnected_f0f5bd523b00_garage_door`, B `cover.ratgdov25i_dbfe2a_door`, read 11-07 as `device_class: garage`) + optional position contact | D0 re-reads device class, platform, command semantics (from integration source), and the state set each door emits (`opening` or a jump). |
 | Departure fact | `person.*` `home -> not_home` edge, held `GARAGE_DEPART_EDGE_HOLD_S`, `stale_source_departure` false, bound to door D | latency unmeasured; D0 |
 | Arrival confidence | `arrival_approach.score(signals, lr_table)` | inputs §4.2 |
-| House entry from the garage (confirm) | per door `CONF_GARAGE_CONFIRM_ENTITIES` (garage→house door contact or the adjoining room's occupancy), registry-resolved | **unidentified today**; D0 names a candidate per door and fire-checks it on real arrivals (bar ≥ 90 %). Egress direction is not used (biased, §1.5). Fallback if none qualifies: seam C6 `unconfirmed` path (acted false-rate comes from reversals and the no-entry close only). |
+| House entry from the garage (confirm) | per door `CONF_GARAGE_CONFIRM_ENTITIES` (garage→house door contact or the adjoining room's occupancy), registry-resolved | **unidentified today**; D0 names a candidate per door and fire-checks it on real arrivals (bar ≥ 90 %). Egress direction is not used (biased, §1.5). Fallback if none qualifies: seam C6 `unconfirmed` path; with no confirm entity there is NO no-entry close and no FALSE label (review A-H1: "no entry" is unknowable, so the walk-in-and-leave-it-open arrival must not page "nobody came in"); the unconfirmed-share page asks for a confirm entity. |
 | Threshold, LR table, state | calibrator | not built |
 
 ### 4.2 D3 evidence groups (per physical device, INV-G5)
@@ -488,7 +488,12 @@ in the same direction (open: → `opening`/`open`; close: → `closing`/`closed`
 before it, or (b) its context passes `is_ura_context` (`ura_context.py:87`), a confirming signal only. Otherwise it is
 **manual**. Transitional and unknown states (`RULE_REVERSAL_IGNORED_STATES`, `const.py:5237`) are never a manual action;
 reaching the commanded state (`RULE_REVERSAL_TARGET_STATE`, `const.py:5243`) is never a reversal. A manual change in the
-direction **opposite** to a URA command on that target within `reversal_window_s` is a **reversal**.
+direction **opposite** to a URA command on that target within `reversal_window_s` is a **reversal** only if no entry
+evidence was seen since that command (garage occupancy, a vehicle, a confirm entity, or the subject's house BLE turning
+home, reported by the consumer as `note_outcome(kind="entry")`); with entry evidence it is the driver closing the door
+behind them: no label, and a later confirm still labels HIT (Tier-3 review A-H2). For a **close** command the
+attribution window is `ura_attribution_s` plus the target's own pre-close delay (`DecisionTarget.close_extra_s`, the
+opener's Closing Delay; review A-M1), so a delayed URA close is never booked as human.
 
 **C6. Labels (calibrator).**
 - *In scope:* an episode counts only if `gate_fn` held at its peak. Otherwise it is `out_of_scope` (walk-ups with no
@@ -504,7 +509,9 @@ direction **opposite** to a URA command on that target within `reversal_window_s
 - *MISS:* a manual open with no in-scope episode on that target in the preceding `label_window_s`; stored with the best
   recent below-floor snapshot (if any).
 - *Acted* (after graduation): HIT on `note_outcome(kind="confirm")` within `confirm_window_s` with no reversal; FALSE on
-  a reversal (C5) or on `note_outcome(kind="reversal")` (garage: the no-entry auto-close). If `confirm_entities` is empty
+  a reversal (C5) or on `note_outcome(kind="reversal")` (garage: the no-entry auto-close, which runs ONLY when a confirm
+  entity is configured: without one "no entry" is unknowable, so a person who walked in and left the door open would
+  become a FALSE + page; review A-H1). If `confirm_entities` is empty
   or the confirm producer is unhealthy, an acted episode with neither confirm nor reversal is `unconfirmed`: excluded
   from both counts, and if `unconfirmed` exceeds `TRAINING_UNCONFIRMED_PAGE_SHARE` of acted episodes over 14 days, NM
   pages "set a confirm entity for <target>". Misses keep flowing through the passive path after graduation.
@@ -654,3 +661,12 @@ healthy occupancy input (clause b, or no inputs configured), send one NM notific
 action ("Garage A open 20 min; I can't confirm it's empty") instead of closing or staying silent. Same notification,
 without the button, announces every URA automatic close. Opener-side pre-close warning (light/beep) if the opener exposes
 one; verify per integration in D0, do not assume. Re-arm per open episode; no repeat inside the episode.
+
+## Known limits (Tier-3 fix-up, 2026-12-20)
+
+- **B-L2: the no-entry timer is not persisted.** A restart inside `AUTO_OPEN_NO_ENTRY_S` after a URA open drops the
+  pending no-entry close; the episode then ends `unconfirmed` (or labelled by a later confirm / reversal). The SC sweep
+  still closes a door left open once the auto-open hold-off ends. Accepted: a restart in a 180 s window is rare and the
+  sweep is the backstop.
+- **B-L3: the allowlist (persons) is captured at setup** for the arrival producer's subscriptions. Adding a person
+  takes effect on the next config-manager reload (an options save reloads it).

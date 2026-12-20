@@ -170,3 +170,27 @@ def test_setup_entry_wires_census_ble_listeners_through_public_api(monkeypatch):
     for cb in list(hass.bus._listeners.get("homeassistant_started", [])):
         cb(None)
     assert calls == ["register", "refresh"]
+
+
+def test_person_coordinator_helper_starts_the_arrival_producer(monkeypatch):
+    """GARAGE-ARRIVE-DEPART-AUTO-1 D3 wire-in: the start helper builds the
+    arrival-confidence producer after the first refresh."""
+    init_mod = importlib.import_module("custom_components.universal_room_automation")
+    order = []
+
+    class _PC:
+        def __init__(self, hass, entry):
+            pass
+
+        async def async_load_fleet_memory(self):
+            order.append("fleet")
+
+        async def async_config_entry_first_refresh(self):
+            order.append("refresh")
+
+        async def async_setup_arrival_approach(self):
+            order.append("arrival")
+
+    monkeypatch.setattr(init_mod, "PersonTrackingCoordinator", _PC)
+    asyncio.run(init_mod._async_start_person_coordinator(None, None))
+    assert order == ["fleet", "refresh", "arrival"]

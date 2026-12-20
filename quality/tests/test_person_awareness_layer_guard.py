@@ -65,7 +65,9 @@ def test_allowlist_is_final_post_census_p2():
     # +2 at step 7 S1 (edge-anchor confidence const R8, trip-wire delegate R2).
     # -5 at LAYER-LEAK-CLEANUP-1 L4 (the five identity-veto person.<slug>
     # f-strings, #31, now resolve through person_ids.person_entity_for_slug).
-    assert A.LAYER_ALLOWLIST_TOTAL == 254 and len(A.ROWS) == 226
+    # +6 / +5 rows at GARAGE-ARRIVE-DEPART-AUTO-1 (group GAD: F5 producer GPS
+    # reads + garage departure person-edge subscription).
+    assert A.LAYER_ALLOWLIST_TOTAL == 260 and len(A.ROWS) == 231
     assert A.LAYER_ALLOWLIST_TOTAL == sum(r["max"] for r in A.ROWS.values())
 
 

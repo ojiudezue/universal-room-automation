@@ -4589,15 +4589,16 @@ class OptimizationCoordinator(BaseCoordinator):
         # SC-owned covers are disallowed here, at every level, whether or
         # not Security is running. Configured garage list first; any raise
         # in the predicate fails CLOSED.
-        if target_entity.startswith("cover."):
+        # D-L6: any entity on the opener's DEVICE (switch / button), too.
+        if target_entity.split(".", 1)[0] in ("cover", "switch", "button"):
             from ..const import CONF_SECURITY_GARAGE_ENTITIES  # noqa: PLC0415
 
             try:
                 from ..cover_ownership import (  # noqa: PLC0415
-                    is_security_owned_or_configured_cover,
+                    is_on_security_garage_device,
                 )
 
-                owned = is_security_owned_or_configured_cover(
+                owned = is_on_security_garage_device(
                     self.hass, target_entity,
                     cm_config.get(CONF_SECURITY_GARAGE_ENTITIES) or [],
                 )

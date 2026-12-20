@@ -182,3 +182,69 @@ def test_owned_or_configured_predicate():
     assert co.is_security_owned_or_configured_cover(hass, BLIND, [BLIND]) is True
     assert co.is_security_owned_or_configured_cover(hass, BLIND, []) is False
     assert co.is_security_owned_or_configured_cover(hass, GARAGE_A, None) is True
+
+
+# ------------------------------------------------- Tier-3 review fix-up
+
+
+def _opener_device_registry(monkeypatch):
+    """Registry stub: GARAGE_A and its opener's switch/button share a device."""
+    co = load("cover_ownership")
+    devices = {GARAGE_A: "dev_opener", "switch.opener_relay": "dev_opener",
+               "button.opener_toggle": "dev_opener", "switch.lamp": "dev_lamp"}
+
+    class _E:
+        def __init__(self, eid):
+            self.entity_id = eid
+            self.device_id = devices.get(eid)
+            self.device_class = None
+            self.original_device_class = None
+
+    class _R:
+        def async_get(self, eid):
+            return _E(eid) if eid in devices else None
+
+    reg = _R()
+    stub = SimpleNamespace(
+        async_get=lambda _h: reg,
+        async_entries_for_device=lambda r, did, include_disabled_entities=False: [
+            _E(e) for e, d in devices.items() if d == did],
+    )
+    monkeypatch.setattr(co, "er", stub)
+    return co
+
+
+@pytest.mark.asyncio
+async def test_optimizer_disallows_a_switch_on_the_opener_device(monkeypatch):
+    """D-L6 (optimizer): device-level, not cover.* only."""
+    _opener_device_registry(monkeypatch)
+    hass = _hass({GARAGE_A: _state(GARAGE_A, "door")})
+    cfg = {const.CONF_SECURITY_GARAGE_ENTITIES: [GARAGE_A]}
+    outcome, dispatched, _ = await _apply(hass, cfg, "switch.opener_relay", "switch.turn_on")
+    assert outcome == opt.OPTIMIZER_OUTCOME_DISALLOWED
+    assert dispatched == []
+    outcome, dispatched, _ = await _apply(hass, cfg, "switch.lamp", "switch.turn_on")
+    assert len(dispatched) == 1
+
+
+def test_sc_vetoes_a_button_on_the_opener_device(monkeypatch):
+    """D-L6 (SC veto)."""
+    _opener_device_registry(monkeypatch)
+    hass = _hass({GARAGE_A: _state(GARAGE_A, "door")})
+    sc = _sc(hass)
+    assert sc.honor_optimizer_intent({"target_entity": "button.opener_toggle"}) is False
+    assert sc._last_veto_reason == "security_owned_cover"
+    assert sc.honor_optimizer_intent({"target_entity": "switch.lamp"}) is True
+
+
+def test_hvac_covers_skip_a_configured_garage_without_class():
+    """D-L5: hvac_covers routes through the configured-first check."""
+    hc = load("domain_coordinators.hvac_covers")
+    cm = SimpleNamespace(
+        data={"entry_type": const.ENTRY_TYPE_COORDINATOR_MANAGER,
+              const.CONF_SECURITY_GARAGE_ENTITIES: [GARAGE_B]}, options={})
+    hass = _hass({GARAGE_B: _state(GARAGE_B, "door"), BLIND: _state(BLIND, "blind")})
+    hass.config_entries = SimpleNamespace(async_entries=lambda *a, **k: [cm])
+    ctrl = SimpleNamespace(hass=hass)
+    assert hc.CoverController._is_garage_cover(ctrl, GARAGE_B) is True
+    assert hc.CoverController._is_garage_cover(ctrl, BLIND) is False

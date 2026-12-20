@@ -4469,6 +4469,231 @@ SECURITY_LOCK_RETRY_CAP: Final = 3
 # (fresh N tries + one fresh notice) while it is still unlocked/open.
 # 0 = never re-arm (stay capped until the device is seen locked/closed).
 SECURITY_LOCK_RETRY_REARM_S: Final = 86400
+
+# GARAGE-ARRIVE-DEPART-AUTO-1 D1/D2 (PLANNING_garage_arrive_depart.md rev 2 §7).
+# GarageAutoController (domain_coordinators/security_garage_auto.py) owns every
+# URA garage command through ONE helper (_issue_garage_command).
+# Rung 3 (options-backed switch): the one kill for D1 (empty-garage close) and
+# D2 (departure fast-close). Operator pick Q2 A (2026-12-20): ON at ship.
+# OFF leaves the sweep / lockdown closes (they still route through the helper).
+CONF_GARAGE_AUTO_CLOSE_ENABLED: Final = "garage_auto_close_enabled"
+DEFAULT_GARAGE_AUTO_CLOSE_ENABLED: Final = True
+# Rung 3 (Numbers, CM options-backed, read live). Household tunes by feel.
+# Minutes a door must read open with the garage clear before D1 closes it.
+CONF_GARAGE_EMPTY_CLOSE_MIN: Final = "garage_empty_close_min"
+GARAGE_EMPTY_CLOSE_MIN: Final = 5
+# Same, for a garage with no still-capable input (motion-class only).
+CONF_GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY: Final = "garage_empty_close_min_motion_only"
+GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY: Final = 20
+# Seconds after a held departure edge before D2 closes the bound door. 0 = D2 off.
+CONF_GARAGE_DEPART_CLOSE_S: Final = "garage_depart_close_s"
+GARAGE_DEPART_CLOSE_S: Final = 60
+# Minutes a manual open holds off every URA close on that door. 0 = off.
+CONF_GARAGE_MANUAL_OPEN_HOLDOFF_MIN: Final = "garage_manual_open_holdoff_min"
+GARAGE_MANUAL_OPEN_HOLDOFF_MIN: Final = 10
+# Rung 1 (module constants, review-only safety bounds / protocol windows).
+# A departure edge must hold this long (a blip back home inside it cancels).
+GARAGE_DEPART_EDGE_HOLD_S: Final = 10
+# A departure binds to door D only if D opened within this many seconds
+# before the edge (the door the leaver used).
+GARAGE_DEPART_BIND_S: Final = 600
+# The departure stale-source boundary (mirror of LOCK_ARRIVAL_STALE_SOURCE_S).
+GARAGE_DEPART_STALE_SOURCE_S: Final = 10.0
+# Vehicle detection at the garage's cameras must be clear this long.
+GARAGE_VEHICLE_CLEAR_S: Final = 20
+# An occupancy input must have been off this long to count as clear.
+GARAGE_CLOSE_CLEAR_S: Final = 120
+# No second command on a door within this window of the last one; also the
+# read-back delay after a close.
+GARAGE_CLOSE_READBACK_S: Final = 30
+# Longer than this in opening / closing = stuck (door marked unhealthy).
+GARAGE_TRAVEL_MAX_S: Final = 45
+# INV-G6 allowlist: cover platforms verified from integration source to send
+# a DISCRETE close (never a toggle pulse). esphome: HA
+# components/esphome/cover.py async_close_cover sends cover_command(position=0.0)
+# (verified against the installed HA source 2026-12-20). D0 confirms per door
+# firmware. A door on any other platform is refused (one NM per day).
+GARAGE_DISCRETE_COMMAND_PLATFORMS: Final = frozenset({"esphome"})
+# No dead-input NM until this long after controller setup (boot grace).
+GARAGE_INPUT_DEAD_GRACE_S: Final = 600
+# Seam C4 `ura_attribution_s`: a door transition within this long after a URA
+# command in the same direction is URA's (D0 sets it at >= p99 latency).
+GARAGE_URA_ATTRIBUTION_S: Final = 30
+# Diagnostic ring of URA garage commands (in memory, display only).
+GARAGE_DIAG_RING_MAX: Final = 50
+# D1 evaluation tick (seconds). Dwell precision is state-anchored, not tick-
+# anchored; the tick only bounds how late a due close is sent.
+GARAGE_AUTO_TICK_S: Final = 30
+# Camera / input resolution cache lifetime (seconds).
+GARAGE_INPUT_RESOLVE_TTL_S: Final = 600
+# Amendment 2: Companion action id prefix for the operator's "Close" button
+# on the can't-confirm-empty notice (suffix = the cover entity id).
+GARAGE_CLOSE_ACTION_PREFIX: Final = "URA_GARAGE_CLOSE|"
+# Review fix (b): the read-back / in-flight window adds the opener's own
+# "Closing Delay" (ratgdo / GDO blaQ pre-close warning) when the cover's
+# registry DEVICE exposes a number entity whose integration-declared
+# ``original_name`` is one of these (lower-cased). Resolved per door through
+# the device registry, never from the cover's entity id. Rung 1.
+GARAGE_CLOSING_DELAY_ENTITY_NAMES: Final = frozenset({"closing delay"})
+# Upper bound on the added delay (a corrupt value cannot park a door).
+GARAGE_CLOSING_DELAY_MAX_S: Final = 300
+
+# ---------------------------------------------------------------------------
+# GARAGE-ARRIVE-DEPART-AUTO-1 D3 / D4 (plan rev 2 §7 + operator amendment).
+# D3 = person-layer arrival-confidence producer (arrival_approach.py, F5 fact,
+# acts on nothing). D4 = Security's auto-open consumer (security_garage_auto
+# AutoOpenController). Policy (allowlist, threshold, minimum signal, gates)
+# lives in D4.
+# ---------------------------------------------------------------------------
+# Rung 3 (options-backed switch): kill for every URA garage OPEN (auto, ask
+# prompt Yes, "I'm arriving"). Default on: the allowlist is the opt-in (G-9).
+CONF_SECURITY_AUTO_OPEN_ENABLED: Final = "security_auto_open_enabled"
+DEFAULT_SECURITY_AUTO_OPEN_ENABLED: Final = True
+# Rung 2 (options flow): allowlisted person entities. Empty = no auto-open
+# (no shipped person default; portability G-7). Every allowlisted person is
+# bound to every configured garage door.
+CONF_SECURITY_AUTO_OPEN_PERSONS: Final = "security_auto_open_persons"
+# Rung 2: in-car evidence entities (phone Bluetooth/CarPlay/Android Auto/
+# activity, iOS Shortcut input_boolean). Assigned to a person through the
+# registry: the entity's device is the device of one of the person's
+# device_trackers. A dict {person: [entities]} in the options is honoured
+# as an explicit assignment (device-less helpers).
+CONF_PERSON_IN_CAR_ENTITIES: Final = "person_in_car_entities"
+# Rung 2: garage-to-house confirm entities (house entry from the garage),
+# applied to every configured door. Empty = acted episodes are `unconfirmed`.
+CONF_GARAGE_CONFIRM_ENTITIES: Final = "garage_confirm_entities"
+# Rung 2: the minimum-signal rule (`gate_fn`): every listed signal must show
+# its "present" state. Empty = score only (config-extreme tested).
+CONF_GARAGE_OPEN_REQUIRED_SIGNALS: Final = "garage_open_required_signals"
+GARAGE_OPEN_REQUIRED_SIGNALS: Final = ("in_car",)
+# Rung 2: the one number the operator sets: tolerated false opens / month.
+CONF_GARAGE_OPEN_TARGET_FALSE_OPENS_PER_MONTH: Final = (
+    "garage_open_target_false_opens_per_month"
+)
+GARAGE_OPEN_TARGET_FALSE_OPENS_PER_MONTH: Final = 1.0
+# Rung 3 (Numbers, read live). Open-threshold override: 0 = use the learned
+# threshold (the calibrator's graduation state gate still applies).
+CONF_GARAGE_OPEN_MIN_CONFIDENCE: Final = "garage_open_min_confidence"
+GARAGE_OPEN_MIN_CONFIDENCE: Final = 0.0
+# Ask-prompt threshold ("I think you're arriving. True?"). Option absent =
+# learned (GARAGE_ASK_FRACTION_OF_OPEN x the open threshold); 0 = no prompts;
+# a value >= the open threshold leaves an empty band (no prompts).
+CONF_GARAGE_ASK_MIN_CONFIDENCE: Final = "garage_ask_min_confidence"
+GARAGE_ASK_FRACTION_OF_OPEN: Final = 0.8
+# Approach ring radius (m), REUSED value of the lockout radius.
+CONF_AUTO_OPEN_APPROACH_RADIUS_M: Final = "auto_open_approach_radius_m"
+AUTO_OPEN_APPROACH_RADIUS_M: Final = 1500
+# Seconds after a URA open with no confirm before the no-entry close.
+# 0 = no no-entry action.
+CONF_AUTO_OPEN_NO_ENTRY_S: Final = "auto_open_no_entry_s"
+AUTO_OPEN_NO_ENTRY_S: Final = 180
+# Rung 1 safety bounds / protocol windows.
+AUTO_OPEN_EPISODE_MAX_S: Final = 900
+AUTO_OPEN_EPISODE_CLOSE_S: Final = 120
+AUTO_OPEN_SWEEP_HOLDOFF_S: Final = 900
+AUTO_OPEN_POST_LOCKDOWN_BLOCK_MIN: Final = 30
+AUTO_OPEN_MIN_AWAY_MIN: Final = 15
+AUTO_OPEN_CONFIRM_S: Final = 180
+AUTO_OPEN_MIN_SPEED_KMH: Final = 20
+# Review A-M2: a closing speed older than this (s since the last distance
+# change) is dropped, so a phone that stops reporting can never hold the
+# `approach` state. Module-constant rung: it is a protocol window, not an
+# operator policy. 300 s = well above the companion app's ~1-2 min fix
+# cadence while driving, well below the 900 s episode ceiling.
+AUTO_OPEN_CLOSING_SPEED_MAX_AGE_S: Final = 300
+AUTO_OPEN_LIVE_CHECK_S: Final = 5
+# Phone within this distance (m) of home = the `near` state.
+AUTO_OPEN_NEAR_M: Final = 500
+# A camera vehicle detection counts for this long after it clears.
+AUTO_OPEN_VEHICLE_RECENT_S: Final = 30
+# INV-1A house-state gates (lockout plan): no auto-open in these states.
+AUTO_OPEN_BLOCKED_HOUSE_STATES: Final = frozenset({"vacation", "sleep"})
+# In-car entity states read as "in the car" (lower-cased compare).
+GARAGE_IN_CAR_ON_STATES: Final = frozenset({
+    "on", "true", "in_vehicle", "automotive", "driving", "carplay",
+})
+# Registry platforms of house-BLE person trackers (house BLE group).
+GARAGE_BLE_TRACKER_PLATFORMS: Final = frozenset({"bermuda", "private_ble_device"})
+# GPS trackers on these platforms are not read (pick Q4: skip iCloud3).
+GARAGE_GPS_SKIPPED_PLATFORMS: Final = frozenset({"icloud3"})
+# Seam windows (part of the ledger hash).
+GARAGE_OPEN_EPISODE_GAP_S: Final = 180
+GARAGE_OPEN_LABEL_WINDOW_S: Final = 600
+GARAGE_OPEN_REVERSAL_WINDOW_S: Final = 300
+GARAGE_OPEN_CONFIRM_WINDOW_S: Final = 300
+GARAGE_OPEN_CO_SUBJECT_S: Final = 120
+# Trip-wires (NM, once per key per day).
+GARAGE_TRIPWIRE_MIN_ARRIVALS: Final = 3
+GARAGE_TRIPWIRE_WINDOW_D: Final = 7
+GARAGE_TRIPWIRE_SWEEP_CLOSES: Final = 2
+GARAGE_READINESS_NAG_D: Final = 7
+# Companion action ids (suffix fields joined by "|").
+GARAGE_ARRIVE_ACTION_PREFIX: Final = "URA_GARAGE_ARRIVE|"
+
+# ---------------------------------------------------------------------------
+# DECISION-TRAINING-MODE-1 (PLANNING_decision_training_mode.md rev 2 §6).
+# The CM-owned calibrator (domain_coordinators/decision_calibration.py).
+# All rung 1 (review-only).
+# ---------------------------------------------------------------------------
+TRAINING_MIN_POSITIVES: Final = 30
+TRAINING_MIN_SUBJECT_POSITIVES: Final = 8
+TRAINING_MIN_DAYS: Final = 7
+TRAINING_MAX_DAYS: Final = 21
+GRAD_CONFIDENCE_ACCESS: Final = 0.80
+GRAD_CONFIDENCE_COMFORT: Final = 0.60
+TRAINING_LOCAL_MIN_P: Final = 0.5
+TRAINING_MIN_RECALL: Final = 0.5
+PRIOR_EXPOSURE_MONTHS: Final = 1.0
+THRESHOLD_GRID: Final = tuple(round(0.50 + 0.01 * i, 2) for i in range(50))
+TRAINING_UNCONFIRMED_PAGE_SHARE: Final = 0.5
+TRAINING_UNCONFIRMED_WINDOW_DAYS: Final = 14
+EPISODE_RING_MAX: Final = 1000
+ZERO_FIRE_H: Final = 72
+DRIFT_FACTOR: Final = 3
+DRIFT_WINDOW_DAYS: Final = 14
+DECLINE_REMINDER_DAYS: Final = 7
+CLOCK_INTERVAL_MIN: Final = 60
+DAYS_PER_MONTH: Final = 30.44
+# Companion action ids: URA_TRAINING|<decision_id>|accept|keep|off.
+TRAINING_ACTION_PREFIX: Final = "URA_TRAINING|"
+# Decisions that get Accept / Keep training / Turn off buttons on the CM.
+TRAINING_BUTTON_DECISIONS: Final = ("garage_open",)
+
+# T3: the Madrone-measured day-1 prior for `garage_open`. Source: the D0
+# audit (docs/planning/AUDIT_garage_d0_t0_probe_2026_12_20.md §5-§6, 7.35 d,
+# 12-13..12-20). Derived by decision_calibration.derive_garage_open_prior()
+# from DECISION_PRIOR_GARAGE_OPEN_V1_INPUTS; a test pins that the constant
+# equals the derivation. Per signal state: hits / falses observed (TP120 vs
+# n_lab - TP120 on hits; unmatched onsets on falses, out of the 49-onset
+# phone-OR-BLE false population). in_car and camera_vehicle are NOT seeded
+# (D0 measured them only undirected); they start at Laplace (LR 1).
+# `false_by_t` is empty: D0 could not produce a score sweep (no D3 then), so
+# the prior adds exposure with zero prior falses; TRAINING_LOCAL_MIN_P keeps
+# a house from graduating on the prior alone.
+DECISION_PRIOR_GARAGE_OPEN_V1_INPUTS: Final = {
+    "exposure_days": 7.35,
+    "false_population": 49,
+    "fit_date": "2026-12-20",
+    "source": "AUDIT_garage_d0_t0_probe_2026_12_20.md §5-6",
+    # signal -> (present_state, hits_present, hits_absent, falses_present);
+    # the absent bucket is stored as state "_other" (totals only).
+    "signals": {
+        "house_ble": ("home", 20, 1, 24),
+        "phone_gps": ("near", 8, 8, 1),
+    },
+}
+DECISION_PRIOR_GARAGE_OPEN_V1: Final = {
+    "exposure_months": 0.2415,
+    "hits": 21,
+    "falses": 49,
+    "false_by_t": {},
+    "signal_counts": {
+        "house_ble": {"hits": {"home": 20, "_other": 1}, "falses": {"home": 24, "_other": 25}},
+        "phone_gps": {"hits": {"near": 8, "_other": 8}, "falses": {"near": 1, "_other": 48}},
+    },
+    "fit_date": "2026-12-20",
+    "source": "AUDIT_garage_d0_t0_probe_2026_12_20.md §5-6",
+}
 # SECURITY-LOCK-STALE-STATE-1 (PLANNING_security_lock_freshness.md §6).
 # N: a swept zwave lock with an enabled last_seen sensor whose newest REAL
 # report is older than this is "stale": the sweep pages (HIGH,

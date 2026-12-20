@@ -8783,6 +8783,13 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             CONF_SECURITY_LOCK_SWEEP_EXCLUDE,
             CONF_SECURITY_AWAY_LOCK_ENTITIES,
             CONF_SECURITY_AWAY_LOCK_PERSONS,
+            CONF_SECURITY_AUTO_OPEN_PERSONS,
+            CONF_PERSON_IN_CAR_ENTITIES,
+            CONF_GARAGE_CONFIRM_ENTITIES,
+            CONF_GARAGE_OPEN_REQUIRED_SIGNALS,
+            CONF_GARAGE_OPEN_TARGET_FALSE_OPENS_PER_MONTH,
+            GARAGE_OPEN_REQUIRED_SIGNALS,
+            GARAGE_OPEN_TARGET_FALSE_OPENS_PER_MONTH,
         )
         from .domain_coordinators.security_lock_regime import (
             lock_exclude_not_subset,
@@ -8895,6 +8902,50 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     domain="cover",
                     device_class=["garage"],
                     multiple=True,
+                )
+            ),
+            # GARAGE-ARRIVE-DEPART-AUTO-1 D4 (rung 2).
+            vol.Optional(
+                CONF_SECURITY_AUTO_OPEN_PERSONS,
+                default=self._get_current(CONF_SECURITY_AUTO_OPEN_PERSONS, []),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="person", multiple=True)
+            ),
+            vol.Optional(
+                CONF_PERSON_IN_CAR_ENTITIES,
+                default=self._get_current(CONF_PERSON_IN_CAR_ENTITIES, []),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(
+                    domain=["binary_sensor", "sensor"], multiple=True
+                )
+            ),
+            vol.Optional(
+                CONF_GARAGE_CONFIRM_ENTITIES,
+                default=self._get_current(CONF_GARAGE_CONFIRM_ENTITIES, []),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="binary_sensor", multiple=True)
+            ),
+            vol.Optional(
+                CONF_GARAGE_OPEN_REQUIRED_SIGNALS,
+                default=list(self._get_current(
+                    CONF_GARAGE_OPEN_REQUIRED_SIGNALS, list(GARAGE_OPEN_REQUIRED_SIGNALS)
+                )),
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=["in_car", "house_ble", "phone_gps", "camera_vehicle"],
+                    multiple=True,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            ),
+            vol.Optional(
+                CONF_GARAGE_OPEN_TARGET_FALSE_OPENS_PER_MONTH,
+                default=self._get_current(
+                    CONF_GARAGE_OPEN_TARGET_FALSE_OPENS_PER_MONTH,
+                    GARAGE_OPEN_TARGET_FALSE_OPENS_PER_MONTH,
+                ),
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=30, step=0.5, mode=selector.NumberSelectorMode.BOX,
                 )
             ),
             vol.Optional(

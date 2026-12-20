@@ -161,8 +161,10 @@ async def test_lockdown_skips_excluded():
     # Caller 2: entry alert path.
     actions = sc._verdict_to_actions(sec.EntryVerdict.ALERT_HIGH, "binary_sensor.front_door")
     assert _lock_targets(actions) == [DOOR, HALL]
-    # Garage covers unchanged.
-    assert any(getattr(a, "service", None) == "cover.close_cover" for a in actions)
+    # Garage covers: still closed on lockdown, now queued for the garage
+    # helper as a security-alert close (GARAGE-ARRIVE-DEPART-AUTO-1 D1).
+    assert not any(getattr(a, "service", None) == "cover.close_cover" for a in actions)
+    assert (COVER, "lockdown", True) in sc._pending_garage_closes
 
 
 def test_lockdown_without_exclude_locks_all():

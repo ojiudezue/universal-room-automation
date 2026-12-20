@@ -32,7 +32,8 @@ LAYER_ALLOWLIST_TOTAL_PROVISIONAL = 260
 # (R8, the plan's 0.75) and the nightly trip-wire delegate in database.py (R2).
 # LAYER-LEAK-CLEANUP-1 L4: -5, the five identity-veto inline person.<slug>
 # f-strings (#31) now resolve through person_ids.person_entity_for_slug.
-LAYER_ALLOWLIST_TOTAL = 254
+# GARAGE-ARRIVE-DEPART-AUTO-1: +6 (group GAD, five rows).
+LAYER_ALLOWLIST_TOTAL = 260
 RULED = 'plan rev 3.3 §17 (4d337e44) + coordinator lifecycle ruling; final run post-census-p2'
 
 # group -> (card, reason). '#N' = plan §9 row N; 'UNEXPLAINED' = STOP.
@@ -64,6 +65,7 @@ GROUPS = {
     'OWN': ('PERSON-AWARENESS-READ-API-1', 'owner row named by the plan'),
     'R13': ('PERSON-AWARENESS-READ-API-1', 'pinned ingest feeder (plan §5 D7 R13)'),
     'R8': ('PERSON-AWARENESS-READ-API-1', 'class-threshold-equal confidence constant, seed (contract §9 Q3)'),
+    'GAD': ('GARAGE-ARRIVE-DEPART-AUTO-1', 'garage arc raw person.* reads: the F5 arrival-confidence producer reads person GPS (its own source, as the security geofence #1 does) and the garage departure-close controller subscribes person home->not_home edges like #1; candidate migration onto PRESENCE.subscribe_person_edges is a planner question, not done in a fix-up'),
     'S7S1': ('EGRESS-DIRECTION-AWARE-IDENTITY-1', 'step 7 S1: the edge-anchor confidence const (0.75, plan §9) and the nightly zero-fire trip-wire delegate (plan D2, a health check, no person fact)'),
 }
 
@@ -294,6 +296,12 @@ ROWS = {
     ('R9', 'domain_coordinators/security_lock_regime.py', 'LockRegimeController._subscribe_person:async_track_state_change_event'): {'max': 1, 'group': '#2', 'reserved': False, 'explained': True},
     ('R9', 'domain_coordinators/security_lock_regime.py', 'LockRegimeController.async_setup:async_track_state_added_domain'): {'max': 1, 'group': '#2', 'reserved': False, 'explained': True},
     ('R9', 'perimeter_alert.py', 'PerimeterAlertManager.async_setup:async_track_state_change_event'): {'max': 1, 'group': '#3', 'reserved': False, 'explained': True},
+    # GARAGE-ARRIVE-DEPART-AUTO-1 (2026-12-20): +6 / +5 rows, group GAD.
+    ('R3', 'arrival_approach.py', 'ArrivalApproachProducer.resolve:states.get'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
+    ('R3', 'arrival_approach.py', 'ArrivalApproachProducer.update:states.get'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
+    ('R9', 'arrival_approach.py', 'ArrivalApproachProducer.resolve:polling_ledger'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
+    ('R9', 'arrival_approach.py', 'ArrivalApproachProducer.update:polling_ledger'): {'max': 2, 'group': 'GAD', 'reserved': False, 'explained': True},
+    ('R3', 'domain_coordinators/security_garage_auto.py', 'GarageAutoController.async_setup:async_all'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
 }
 
 # R10 listed listeners (plan §3; conforming, not leaks; not in the total).

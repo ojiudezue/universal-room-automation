@@ -793,3 +793,18 @@ rows:
     reason: "own-entity"
     owner: ROOM-OCCUPIED-ENTITY-REGISTRY-RESOLVE-1
     note: "memory node slug -> room entry match; tie returns None"
+  # GARAGE-ARRIVE-DEPART-AUTO-1 (2026-12-20): URA's own button entity ids.
+  - file: button.py
+    qualname: "DecisionTrainingButton.__init__"
+    rule: N3_FSTR_ID
+    max_count: 1
+    reason: "own-entity"
+    owner: GARAGE-ARRIVE-DEPART-AUTO-1
+    note: "URA-owned button.ura_training_<decision_id>_<verb>; ids from URA's own decision registry"
+  - file: button.py
+    qualname: "GarageImArrivingButton.__init__"
+    rule: N3_FSTR_ID
+    max_count: 1
+    reason: "own-entity"
+    owner: GARAGE-ARRIVE-DEPART-AUTO-1
+    note: "URA-owned button.ura_garage_im_arriving_<person_ids.slug_of(person)>"

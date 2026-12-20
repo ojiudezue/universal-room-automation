@@ -1789,15 +1789,28 @@ class UniversalRoomCoordinator(DataUpdateCoordinator):
         entity_id = target.get("entity_id")
         # ROOM-COVERS-NO-GARAGE-DOOR-GUARD-1 (review LOW): AI rules must not
         # move a garage door / gate either — Security owns those covers.
-        if domain == "cover" and entity_id:
-            from .cover_ownership import is_security_owned_cover  # noqa: PLC0415
+        # GARAGE-ARRIVE-DEPART-AUTO-1 D1 (INV-G1): configured-first check, and
+        # extended to button / switch / cover entities on the SAME registry
+        # device as an SC-owned garage cover (a relay or button on the opener
+        # raises the door as surely as cover.open_cover).
+        if domain in ("cover", "button", "switch") and entity_id:
+            from .cover_ownership import (  # noqa: PLC0415
+                configured_security_garages,
+                is_on_security_garage_device,
+            )
 
             _ids = [entity_id] if isinstance(entity_id, str) else list(entity_id)
-            if any(is_security_owned_cover(self.hass, e) for e in _ids):
+            _cfg_garages = configured_security_garages(self.hass)
+            if any(
+                is_on_security_garage_device(self.hass, e, _cfg_garages)
+                for e in _ids
+            ):
                 _LOGGER.warning(
-                    "[%s] AI rule %s blocked: cover.%s targets a garage door "
-                    "or gate, which only Security controls",
-                    room_name, action.get("rule_id") or "<unknown>", service,
+                    "[%s] AI rule %s blocked: %s.%s targets a garage door "
+                    "or gate (or its opener device), which only Security "
+                    "controls",
+                    room_name, action.get("rule_id") or "<unknown>", domain,
+                    service,
                 )
                 return "security_cover"
         if entity_id:

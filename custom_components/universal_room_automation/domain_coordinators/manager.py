@@ -219,6 +219,29 @@ class CoordinatorManager:
                 exc_info=True,
             )
             self._fan_oracle = None
+        # DECISION-TRAINING-MODE-1 T2: the CM-hosted calibrator (seam C0),
+        # constructed before any coordinator so a consumer finds it at its
+        # own setup. None-tolerant: a construction failure = consumers do
+        # not act (seam C0). Store loaded in async_start BEFORE coordinators.
+        self._decision_calibrator = None
+        self._decision_clock_unsub = None
+        try:
+            from .decision_calibration import DecisionCalibrator  # noqa: PLC0415
+            from homeassistant.helpers.event import (  # noqa: PLC0415
+                async_track_state_change_event,
+            )
+
+            self._decision_calibrator = DecisionCalibrator(
+                hass, notify=self._calibrator_notify,
+                track_state=async_track_state_change_event,
+            )
+            if hass is not None:
+                hass.data.setdefault(DOMAIN, {})["decision_calibrator"] = (
+                    self._decision_calibrator
+                )
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Decision calibrator construction failed", exc_info=True)
+            self._decision_calibrator = None
         self._coordinators: dict[str, BaseCoordinator] = {}
         self._intent_queue: list[Intent] = []
         self._conflict_resolver = ConflictResolver()
@@ -490,6 +513,11 @@ class CoordinatorManager:
         # coordinator setup should also be persisted).
         self._wire_house_state_persistence()
 
+        # DECISION-TRAINING-MODE-1 T2: load the calibrator Store BEFORE any
+        # coordinator (consumer) setup registers a decision, then start the
+        # hourly clock.
+        await self._async_start_decision_calibrator()
+
         # Set up all registered coordinators.
         # v3.21.0 D2: Startup ordering dependency — HVAC waits on Presence
         # _ready_event (set after initial inference). Dict insertion order
@@ -538,6 +566,64 @@ class CoordinatorManager:
             "Coordinator Manager started with %d coordinators",
             len(self._coordinators),
         )
+
+    # ------------------------------------------------------------------
+    # DECISION-TRAINING-MODE-1 T2: calibrator hosting
+    # ------------------------------------------------------------------
+    @property
+    def decision_calibrator(self):
+        """The DecisionCalibrator, or None."""
+        return self._decision_calibrator
+
+    async def _async_start_decision_calibrator(self) -> None:
+        cal = self._decision_calibrator
+        if cal is None:
+            return
+        try:
+            await cal.async_load()
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Decision calibrator load raised", exc_info=True)
+        from ..const import CLOCK_INTERVAL_MIN  # noqa: PLC0415
+
+        @callback
+        def _tick(_now: Any = None) -> None:
+            self.hass.async_create_task(cal.async_tick(dt_util.utcnow()))
+
+        try:
+            self._decision_clock_unsub = async_track_time_interval(
+                self.hass, _tick, timedelta(minutes=CLOCK_INTERVAL_MIN)
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Decision calibrator clock failed", exc_info=True)
+
+    async def _async_stop_decision_calibrator(self) -> None:
+        if self._decision_clock_unsub is not None:
+            try:
+                self._decision_clock_unsub()
+            except Exception:  # noqa: BLE001
+                pass
+            self._decision_clock_unsub = None
+        if self._decision_calibrator is not None:
+            try:
+                await self._decision_calibrator.async_stop()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Decision calibrator stop raised", exc_info=True)
+
+    async def _calibrator_notify(self, *, title: str, message: str, key: str,
+                                 actions: list | None = None) -> None:
+        """Calibrator pages (graduation + Undo, decline offer, trip-wires)."""
+        nm = (self.hass.data.get(DOMAIN) or {}).get("notification_manager")
+        if nm is None:
+            return
+        try:
+            kw = {"companion_actions": actions} if actions else {}
+            await nm.async_notify(
+                coordinator_id="coordinator_manager", severity=Severity.MEDIUM,
+                title=title, message=message, hazard_type="decision_training",
+                location=f"decision_training:{key}", **kw,
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Decision calibrator page failed", exc_info=True)
 
     # ------------------------------------------------------------------
     # ANOMALY-BASELINES-NEVER-SAVED-ON-RESTART-1
@@ -819,6 +905,7 @@ class CoordinatorManager:
     async def async_stop(self) -> None:
         """Stop the coordinator manager and tear down all coordinators."""
         self._running = False
+        await self._async_stop_decision_calibrator()
 
         # Cancel pending batch timer
         if self._batch_timer_unsub is not None:

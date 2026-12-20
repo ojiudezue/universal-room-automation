@@ -146,22 +146,34 @@ def test_jammed_not_commanded_and_continues_episode():
     assert total == 1  # 2 already spent before the jam
 
 
+def _garage_queued(coord, eid):
+    """GARAGE-ARRIVE-DEPART-AUTO-1: sweep garage closes are queued for the
+    garage helper (drained in evaluate()), not emitted as CM actions."""
+    q = [d for d, reason, _alert in coord._pending_garage_closes
+         if d == eid and reason == "sweep"]
+    coord._pending_garage_closes = []
+    return q
+
+
 def test_garage_cover_capped_and_bounce_through_closing():
     coord, states = _make(locks=(), garages=(GARAGE,))
     cmds, notes = 0, 0
     for i in range(9):
         states.set(GARAGE, "closing" if i % 3 == 2 else "open")
         acts = _run(coord)
-        c = _cmds(acts, GARAGE)
-        assert all(a.service == "cover.close_cover" for a in c)
-        cmds += len(c)
+        assert _cmds(acts, GARAGE) == []  # never a CM ServiceCallAction now
+        cmds += len(_garage_queued(coord, GARAGE))
         notes += len(_cap_notes(acts))
     assert cmds == 3
     assert notes == 1
     states.set(GARAGE, "closed")
     _run(coord)
     states.set(GARAGE, "open")
-    assert sum(len(_cmds(_run(coord), GARAGE)) for _ in range(5)) == 3
+    total = 0
+    for _ in range(5):
+        _run(coord)
+        total += len(_garage_queued(coord, GARAGE))
+    assert total == 3
 
 
 def test_cap_zero_is_unlimited(monkeypatch):

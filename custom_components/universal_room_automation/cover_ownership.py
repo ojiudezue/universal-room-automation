@@ -143,3 +143,65 @@ def is_security_owned_or_configured_cover(
     if entity_id in configured:
         return True
     return is_security_owned_cover(hass, entity_id)
+
+
+def configured_security_garages(hass: HomeAssistant) -> list[str]:
+    """``security_garage_entities`` from the live CM entry (data+options).
+
+    GARAGE-ARRIVE-DEPART-AUTO-1 D1: lets room-tier guards use the
+    configured-first check without holding a SecurityCoordinator. Any error
+    or no CM entry = [] (the device-class leg still applies).
+    """
+    from .const import (  # noqa: PLC0415
+        CONF_ENTRY_TYPE,
+        CONF_SECURITY_GARAGE_ENTITIES,
+        DOMAIN,
+        ENTRY_TYPE_COORDINATOR_MANAGER,
+    )
+
+    try:
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if (entry.data or {}).get(CONF_ENTRY_TYPE) != ENTRY_TYPE_COORDINATOR_MANAGER:
+                continue
+            raw = {**(entry.data or {}), **(entry.options or {})}.get(
+                CONF_SECURITY_GARAGE_ENTITIES
+            )
+            if isinstance(raw, str):
+                return [raw]
+            if isinstance(raw, (list, tuple, set, frozenset)):
+                return [str(x) for x in raw]
+            return []
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("configured_security_garages: read failed", exc_info=True)
+    return []
+
+
+def is_on_security_garage_device(
+    hass: HomeAssistant, entity_id: str, configured_garages: object
+) -> bool:
+    """True if ``entity_id`` is, or shares a registry device with, an
+    SC-owned garage cover (GARAGE-ARRIVE-DEPART-AUTO-1 INV-G1).
+
+    A ``button`` / ``switch`` / ``cover`` on the opener's device can raise the
+    door as surely as ``cover.open_cover``. Ownership of the sibling is
+    decided by the registry ``device_id`` only (never by the entity name).
+    Registry failure: False for the device leg (the direct-cover leg still
+    applies).
+    """
+    if is_security_owned_or_configured_cover(hass, entity_id, configured_garages):
+        return True
+    try:
+        registry = er.async_get(hass)
+        ent = registry.async_get(entity_id)
+        did = getattr(ent, "device_id", None) if ent is not None else None
+        if not did:
+            return False
+        for sib in er.async_entries_for_device(registry, did, include_disabled_entities=True):
+            sib_id = getattr(sib, "entity_id", "")
+            if sib_id == entity_id or not sib_id.startswith("cover."):
+                continue
+            if is_security_owned_or_configured_cover(hass, sib_id, configured_garages):
+                return True
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("is_on_security_garage_device: registry read failed", exc_info=True)
+    return False
