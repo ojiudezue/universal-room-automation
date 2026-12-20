@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T11:04:02-06:00_ - _Data commit: `d50235b3351c`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T11:05:32-06:00_ - _Data commit: `b573ac14a983`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -1842,12 +1842,13 @@ _created 2026-12-18 09:30 · updated 2026-12-20 06:30_
 
 ### `WIGTON-PEOPLE-PLACES-1` - Wigton dashboard presence is sparse: only Omonele's Android has GPS, no addresses; add Places (and iCloud3 only if family iPhones exist) and show addresses to Omonele's account — _#42 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator** - approval: **unreviewed**
-_created 2026-12-20 07:05 · updated 2026-12-20 11:05 · refined ×1_
+_created 2026-12-20 07:05 · updated 2026-12-20 11:09 · refined ×1_
 - **Problem / Solution:**
   - Problem: at Wigton the People part of the dashboard has little to show. Only Omonele's Android phone reports a location; the children and Grandma are tracked by Bluetooth only (home or not, no place), the operator's iPhone just re-logged...
 - **Origin:** 2026-12-20 - Operator: 'The dashboard is sparse presence. And it doesn't feel as well crafted. We may need the places integration and the iCloud3 integration to be able to place with address as needed especially for Omonele view'
-- **Next:** DO: Omonele runs the phone steps (logins are in the doc's Logins tab) -> as each phone appears I add its tracker to the person and create its Places entry; then registry lookup for Places sensors in the dashboard and addresses visible to...
-- **Forensic keys (8):**
+- **Next:** DO: Omonele runs the phone steps (logins in the doc's Logins tab; Oji fills the passwords) -> as each phone appears I add its tracker to the person and create its Places entry; then registry lookup for Places sensors in the dashboard and...
+- **Forensic keys (9):**
+  - `marketplace_reinstall_2026_12_20`: Done 11:07: Places reinstalled through Wigton's Marketplace (marketplace/repository/install, repo 131915802, v3.1.1), config check ok, Wigton restarted. After restart: update.places v3.1.1 tracked, Omonele Place entry loaded (sensors unk...
   - `logins_2026_12_20`: Operator: 'Add the logins as a doc tab' then 'leave placeholders and I'll add them in the doc'. The doc's 'Logins' tab lists the usernames (chienye, kelechi, grandma) with 'Password: [Oji to add]'. The passwords live in HA now are the te...
   - `correction_2026_12_20_marketplace`: I said 'Wigton has no HACS' and hand-copied Places from Madrone. WRONG: HACS is built into HA as the Marketplace integration (operator 12-20), loaded at Wigton. The hand copy works but is untracked (no update.places_update at Wigton; Mad...
   - `done_2026_12_20`: 10:50 CST: Places 3.1.0 copied from Madrone (Wigton has no HACS) to /config/custom_components/places, config check valid, HA restarted (Wigton 2026.12.3), all URA entries loaded after. Places entry 'Omonele Place' on person.omonele (zone...

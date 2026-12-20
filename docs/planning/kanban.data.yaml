@@ -33566,6 +33566,7 @@ cards:
   links: {parent: WIGTON-URA-REENABLE-1, related: [V9-GENERATOR-REVIEW-RESIDUALS-1]}
 
 - id: WIGTON-PEOPLE-PLACES-1
+  marketplace_reinstall_2026_12_20: "Done 11:07: Places reinstalled through Wigton's Marketplace (marketplace/repository/install, repo 131915802, v3.1.1), config check ok, Wigton restarted. After restart: update.places v3.1.1 tracked, Omonele Place entry loaded (sensors unknown until her phone reports GPS), all 22 URA entries loaded, only the pre-existing TV + printer retrying."
   logins_2026_12_20: "Operator: 'Add the logins as a doc tab' then 'leave placeholders and I'll add them in the doc'. The doc's 'Logins' tab lists the usernames (chienye, kelechi, grandma) with 'Password: [Oji to add]'. The passwords live in HA now are the temporary ones in ~/Documents/wigton_logins.txt (0600): Chinenye's and Kelechi's unused credentials were deleted and recreated (admin_change_password is owner-only), Grandma's was created new. Oji either pastes those or sets new ones in HA under Settings > People > Users. The earlier doc revision with the passwords stays in Google Docs version history. Never in the repo."
   correction_2026_12_20_marketplace: "I said 'Wigton has no HACS' and hand-copied Places from Madrone. WRONG: HACS is built into HA as the Marketplace integration (operator 12-20), loaded at Wigton. The hand copy works but is untracked (no update.places_update at Wigton; Madrone shows 3.1.0 -> 3.1.1 available). Fix: reinstall Places through Wigton's Marketplace (overwrites the copy, registers it, 3.1.1), then one restart; can ride the next planned restart."
   done_2026_12_20: "10:50 CST: Places 3.1.0 copied from Madrone (Wigton has no HACS) to /config/custom_components/places, config check valid, HA restarted (Wigton 2026.12.3), all URA entries loaded after. Places entry 'Omonele Place' on person.omonele (zone_name, place; home zone.home); sensors exist, waiting for her next GPS update. Users: Chinenye ('Chienye') and Kelechi already had HA logins linked to their persons; Grandma had none -> created non-admin user 'grandma', linked to person.grandmaj; temp password in ~/Documents/wigton_grandma_login.txt (operator Mac only, 0600). Questionnaire round 2 extended with phone-setup steps for Omonele; Google Doc 1wmqx8crGE69bX30UGTn_Ej71daom-DD77y9ZUC2H6R0 (owner operator, writer Omonele)."
@@ -33575,7 +33576,7 @@ cards:
   status: "waiting_operator"
   tier: 2
   created: "2026-12-20 07:05"
-  updated: "2026-12-20 11:05"
+  updated: "2026-12-20 11:09"
   refinement_status: refined
   approval: unreviewed
   origin: {"date": "2026-12-20", "gist": "Operator: 'The dashboard is sparse presence. And it doesn't feel as well crafted. We may need the places integration and the iCloud3 integration to be able to place with address as needed especially for Omonele view'"}
@@ -33585,7 +33586,7 @@ cards:
   parked_alts: ["iCloud3: dropped 12-20, most of Wigton is Android (operator); the companion app is the GPS source."]
   operator_2026_12_20_android: "Most of Wigton has Android"
   refinement: ["Places + iCloud3 proposed -> operator: most of Wigton is Android, so iCloud3 is dropped; the location source for the others is the HA companion app on each phone."]
-  next: "DO: Omonele runs the phone steps (logins are in the doc's Logins tab) -> as each phone appears I add its tracker to the person and create its Places entry; then registry lookup for Places sensors in the dashboard and addresses visible to Omonele only. Also: reinstall Places through Wigton's Marketplace (untracked hand copy) at the next restart."
+  next: "DO: Omonele runs the phone steps (logins in the doc's Logins tab; Oji fills the passwords) -> as each phone appears I add its tracker to the person and create its Places entry; then registry lookup for Places sensors in the dashboard and addresses visible to Omonele only."
   links: {parent: WIGTON-URA-REENABLE-1, related: [V9-WIGTON-HOME-FULL-1, HA-ICLOUD3-PEOPLE-TAB-SWAP-1], context: "V9-WIGTON-HOME-FULL-1 is the Home port this extends (People tile); HA-ICLOUD3-PEOPLE-TAB-SWAP-1 is the Madrone precedent (iCloud3 replaced flaky built-in iCloud for Places)."}
   swept_2026_12_20: "NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item."
 
