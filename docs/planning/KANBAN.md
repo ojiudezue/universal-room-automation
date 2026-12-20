@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T02:26:18-06:00_ - _Data commit: `7eb91bfa3bbb`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T02:28:48-06:00_ - _Data commit: `469b1d0437e7`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -13,7 +13,7 @@ _Generated: 2026-12-20T02:26:18-06:00_ - _Data commit: `7eb91bfa3bbb`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 6 |
+| 🔨 In progress | 7 |
 | 🔍 Review | 1 |
 | ⏸️ Waiting on operator | 46 |
 | ⏳ Waiting on me (Claude) | 5 |
@@ -714,7 +714,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (6)
+## 🔨 In progress (7)
 _being built_
 
 ### `TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1` - 17 tests fail only inside the full suite (EC export zero-fire + egress display), so every release gate carries 17 known failures — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
@@ -839,7 +839,18 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
   - `status_2026_12_09`: Live on HA (generator scripts/ura_v9, 64 views). Start page ura-v9/home on Master, Study A and Study B (select.*_panel_dashboard_view); Media, Kitchen, Entry and Up Hallway still on v8. 12-09 evening: lock-tile template error fixed (V9-L...
   - `d4_tripwire_test_2026_12_09`: Forced test (knob 70 -> 10, then back to 70): traces show entry_way 04:00Z, study_a 04:04Z and media_room 04:05Z stopped at the screen-on condition (screens off, correct); kitchen 04:05:14Z (screen on) ran the Pushover action to finish. ...
 
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#6 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `V9-WIGTON-HOME-FULL-1` - Wigton v9 Home is the bare compact layout; port Madrone's full Home with each tile adapting to what the house has — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **in_progress**
+_created 2026-12-20 03:40_
+- **Problem / Solution:**
+  - Problem: views.home falls back to home_compact when the house lacks energy+security+HVAC (house.full_home); compact drops the mode pill, quick actions, Next, Security, Music, inside temperature and forecast. Solution: one house-adaptive ...
+- **Origin:** 2026-12-20 - Operator: 'The home is kinda bare. Weather is meh, etc. You can mke it look a lot more like Madrone's version.'
+- **Next:** Me: build in a worktree (general-purpose agent), one adversarial review, then save to /ura-wigton-v9 (still non-default) and send screenshots-by-description to the operator.
+- **Forensic keys (2):**
+  - `tier`: 1
+  - `swept_2026_12_20`: NEW. Swept board (V9-*, WIGTON-*): WIGTON-DASHBOARD-V8-REFRESH-1 done (old v8 dashboard), V9-GENERATOR-REVIEW-RESIDUALS-1 adjacent (optional misses silent; this build must not add silent misses). PLANNING_wigton_lightup.md sec 5 is the p...
+
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -1740,7 +1751,8 @@ _created 2026-10-10 16:00 · updated 2026-12-19 08:40_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** ANSWER: NM objective (proposed: one phone gets URA's safety/health pages - stuck or dead sensors, water/smoke when added, URA errors - and nothing routine) -> I enable NM. DO (household, ~10 min): press each wall switch once per room whi...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (19):**
+- **Forensic keys (20):**
+  - `operator_2026_12_20_presence`: Operator: 'Why is URA presence coordinator off on wigton? Its also doesn't have external count of people on the property even though there ar external cameras'. Finding: Presence, Safety and Security were never enabled (False in CM optio...
   - `handoff_2026_12_20`: Session handoff before Mac upgrade: docs/planning/SESSION_HANDOFF_2026-12-20_wigton_lightup.md (live state, operator asks, 12-21 checks, gotchas).
   - `operator_2026_12_19_hybrid`: 'We may do a hybrid' (re: moving every relay to off-only). Plan updated: per-room groups A auto on+off via room lights + dark-only, B off-only, C untouched; auto_switches emptied (no darkness check).
   - `operator_2026_12_19_stage0`: Operator 12-19 PM (verbatim): 'Do these for sure' (anti-interference back on for the 4 radars; Master Bath 3 m -> 2.5 m and motion 5 -> 4, lights manual until it stops flapping; Grandma retune only if still above 4 re-triggers/day once t...
