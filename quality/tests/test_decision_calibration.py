@@ -679,3 +679,60 @@ def test_naive_bayes_one_contribution_per_shared_group():
     assert s == pytest.approx(4.0 / 5.0)
     s2 = DC.naive_bayes_score({"a": "on", "b": "on"}, table, {"a": "g1", "b": "g2"})
     assert s2 == pytest.approx(8.0 / 9.0)
+
+
+@pytest.mark.asyncio
+async def test_manual_open_after_out_of_scope_episode_is_a_miss_not_a_hit():
+    rig = Rig()
+    await rig.start()
+    rig.ev(sig=OUT)  # gate (in_car) fails
+    rig.at(30)
+    rig.manual_open()
+    assert rig.cal.latest_episode("garage_open", P, DOOR)["label"] is None
+    assert rig.r().misses == 1
+
+
+@pytest.mark.asyncio
+async def test_manual_open_after_episode_with_door_open_at_peak_is_not_a_hit():
+    rig = Rig()
+    rig.states[DOOR] = FakeState(DOOR, "open")
+    await rig.start()
+    rig.ev()
+    rig.at(10)
+    rig.manual_close()
+    rig.at(30)
+    rig.manual_open()
+    assert rig.cal.latest_episode("garage_open", P, DOOR)["label"] is None
+
+
+@pytest.mark.asyncio
+async def test_recall_rule_blocks_on_its_own(monkeypatch):
+    monkeypatch.setattr(DC, "TRAINING_MIN_RECALL", 1.01)
+    rig = Rig()
+    await rig.start()
+    _hits(rig, 30)
+    await rig.ticks(8 * 24)
+    assert rig.r().state == "training"
+    assert "recall_below_min" in rig.r().blocked_by
+
+
+@pytest.mark.asyncio
+async def test_target_zero_is_its_own_blocker(monkeypatch):
+    """Isolate the target rule: rate + local bars disabled."""
+    monkeypatch.setattr(DC, "GRAD_CONFIDENCE_ACCESS", 0.0)
+    monkeypatch.setattr(DC, "TRAINING_LOCAL_MIN_P", 0.0)
+    rig = Rig(target=0.0)
+    await rig.start()
+    _hits(rig, 30)
+    await rig.ticks(8 * 24)
+    assert rig.cal._decisions["garage_open"].state == "training"
+    assert "target_nonpositive" in rig.r().blocked_by
+
+
+@pytest.mark.asyncio
+async def test_result_never_hands_a_threshold_when_target_is_zero():
+    rig = Rig(target=0.0)
+    await rig.start()
+    d = rig.cal._decisions["garage_open"]
+    d.state, d.threshold = "operator_accepted", 0.6
+    assert rig.r().threshold is None
