@@ -32,6 +32,11 @@ Written before the operator's Mac upgrade and session restart. Read this, then t
 - Dashboard `/ura-wigton-v9` saved, NOT default (views 33, entities 639).
 - Nothing deployed or restarted by me.
 
+## ON HOLD (operator 12-20 ~04:00 CST: "Hold off and update the handoff")
+Do NOT do the Wigton reload (Presence/Safety enable, camera config), do NOT save any dashboard to Wigton, and do not
+make the new Home the default, until the operator says go in a new session. The 12-21 radar check is read-only and
+may still be run and reported. If the home-port build branch exists, review it but leave it unmerged and unsaved.
+
 ## Update 03:45 CST 12-20 (after the first handoff)
 - **Finding, my miss:** Presence, Safety and Security were never enabled at Wigton (CM options False before and
   after Stage 1; the plan said ON). House state reads `away` with 3 people home. Outside count is 0 because the Home

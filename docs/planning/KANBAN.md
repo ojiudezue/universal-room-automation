@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T02:28:48-06:00_ - _Data commit: `469b1d0437e7`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T03:19:52-06:00_ - _Data commit: `0d01898345d6`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -1751,7 +1751,8 @@ _created 2026-10-10 16:00 · updated 2026-12-19 08:40_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** ANSWER: NM objective (proposed: one phone gets URA's safety/health pages - stuck or dead sensors, water/smoke when added, URA errors - and nothing routine) -> I enable NM. DO (household, ~10 min): press each wall switch once per room whi...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (20):**
+- **Forensic keys (21):**
+  - `operator_2026_12_20_hold`: Operator 12-20 ~04:00 CST: 'Hold off and update the handoff'. No Wigton reload, no camera config, no dashboard save or default change until the operator says go. Read-only checks allowed.
   - `operator_2026_12_20_presence`: Operator: 'Why is URA presence coordinator off on wigton? Its also doesn't have external count of people on the property even though there ar external cameras'. Finding: Presence, Safety and Security were never enabled (False in CM optio...
   - `handoff_2026_12_20`: Session handoff before Mac upgrade: docs/planning/SESSION_HANDOFF_2026-12-20_wigton_lightup.md (live state, operator asks, 12-21 checks, gotchas).
   - `operator_2026_12_19_hybrid`: 'We may do a hybrid' (re: moving every relay to off-only). Plan updated: per-room groups A auto on+off via room lights + dark-only, B off-only, C untouched; auto_switches emptied (no darkness check).
