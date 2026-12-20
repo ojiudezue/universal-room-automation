@@ -115,11 +115,12 @@ def _state(R, eid):
 def build(R, panel="master"):
     """The model: {"house", "rooms", "zones", "hvac", "energy", "security", "pages", "paths"}."""
     U, X = R.ura_entity, R.ext
+    H = R.house
     house = dict(
         hs=U("sensor.ura_presence_coordinator_presence_house_state"),
         sel=U("select.ura_presence_coordinator_house_state_override"),
         guest_left=U("button.ura_presence_coordinator_guest_left"),
-        wx=X("weather.phalanxmadrone"), sun=X("sun.sun"),
+        wx=X(H.weather), sun=X("sun.sun"),
         inside=U("sensor.universal_room_automation_house_avg_temperature"),
         rooms=U("sensor.universal_room_automation_rooms_occupied"),
         census=U("sensor.universal_room_automation_total_persons_on_property"),
@@ -128,7 +129,7 @@ def build(R, panel="master"):
         gen=U("sensor.ura_energy_coordinator_generator_status"),
         anom=U("sensor.ura_hvac_coordinator_hvac_anomaly"),
         offline=U("sensor.ura_coordinator_manager_devices_offline", required=False),
-        persons=[X(p) for p in ("person.oji_udezue", "person.ezinne", "person.jaya", "person.ziri")],
+        persons=[X(p) for p in H.persons],
         script_lights_off="script.ura_qa_common_areas_off",
         script_blinds_close="script.ura_qa_all_blinds_close",
         modes=[("auto", "Auto"), ("sleep", "Sleep"), ("guest", "Guest"), ("away", "Away")],
@@ -173,8 +174,8 @@ def build(R, panel="master"):
     # Rooms and zones: the v9 resolvers, one record per room.
     allr = R.rooms()
     pairs = [(r, roomsmod.room_ents(R, r)) for r in allr]
-    order = list(roomsmod.ZONE_ORDER)
-    if panel == "master":  # Master Suite first on the Master panel (§8)
+    order = list(H.zone_order)
+    if panel == "master" and "Master Suite" in order:  # Master Suite first on the Master panel (§8)
         order.remove("Master Suite")
         order.insert(0, "Master Suite")
     zs = zonesmod.zones(R, pairs, order)
@@ -201,7 +202,7 @@ def build(R, panel="master"):
     zones = []
     for z, E in zs.items():
         # v9 builds a zone page for every zone except Outside (rooms.py pills); Outside's hold goes to v9 Rooms
-        v9p = f"{V9_BASE}/rooms" if E["outdoor"] or z == "Outside" else f"{V9_BASE}/rooms-z-{E['slug']}"
+        v9p = f"{V9_BASE}/rooms" if E["outdoor"] or z in H.outdoor_zones else f"{V9_BASE}/rooms-z-{E['slug']}"
         zones.append(dict(E, v9_path=v9p, popup=f"#zone-{E['slug']}",
                           room_slugs=[x["slug"] for x in E["rooms"]]))
     # Rooms without a zone (the garages today) form a group of their own, after the zones.

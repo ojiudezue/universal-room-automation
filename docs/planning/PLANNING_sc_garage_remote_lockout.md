@@ -1,5 +1,7 @@
 # PLANNING — Security Coordinator: lock regime + garage remote lockout (+ gated operator auto-open trial)
 
+**Superseded in part (2026-12-20):** INV-1B, the parked no-entry auto-close and the Phase 2 shadow-with-exit-bar are superseded by `docs/planning/PLANNING_garage_arrive_depart.md` (rev 2, §1.4). INV-1 and INV-1A carry over.
+
 **Card:** GARAGE-REMOTE-LOCKOUT-SCHEDULE-1 (operator picked option B, 2026-11-07; decisions recorded in the card field `operator_2026_11_07_decisions`).
 **Rev:** 5 (2026-11-07). Rev 5 folds every item of plan review 3 (`docs/reviews/code-review/sc_garage_lockout_plan_review_3_delta.md`, delta, FIX-PLAN); see §16. Where rev 5 text contradicts earlier text, **§6.1b / §16 win** (stale rev 3 rows are struck inline). Rev 4 history: rev 1 = commit ea4bc6a8. Rev 2 = commit 5a9fb5ea (+ 2b691a77 kill switch, 7283f0aa Phase 2 answers). Rev 3 = commit da0ec039 (plan review 1 folded, table §14). Rev 4 folds every finding of plan review 2 (`docs/reviews/code-review/sc_garage_lockout_plan_review_2.md`, adversarial build-prediction, FIX-PLAN); see the findings → resolution table in §15. Where rev 4 text contradicts rev 3 text elsewhere in this file, **§6.1a / §6.3 / §15 win**.
 **Tier:** Phase 1 (lock regime + lockout + optimizer cover veto) = Tier 2, operator-elevated to the Tier 2-DB three-review protocol. Phase 2 (auto-open) = **Tier 3**, its own release. See §11.

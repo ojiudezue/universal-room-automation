@@ -154,6 +154,75 @@ def climate(R):
                 [hdr, vac] + zones + [saved, feats, watch], owner, tablet_full=("vac",))
 
 
+def climate_stats(R):
+    """Climate for a house without the HVAC coordinator page: one tile per Zone Manager thermostat (a thermostat that
+    serves two zones shows once, naming both), plus outside conditions from the Home entry."""
+    H = R.house
+    owner = R.owner_id()
+    from views import _stat_name
+    stats = [t for t in H.thermostats if R.ext(t["entity"], required=False)]
+    cards, names = [], []
+    for i, t in enumerate(stats):
+        names.append(f"s{i}")
+        cards.append(tile(f"s{i}", js.CL_STAT, E={"c": t["entity"], "name": _stat_name(R, t), "zones": " and ".join(t["zones"])},
+                          tap={"action": "more-info", "entity": t["entity"]}))
+    out_t = R.ext(H.outside_temp, required=False) if H.outside_temp else None
+    out_h = R.ext(H.outside_humidity, required=False) if H.outside_humidity else None
+    wx = R.ext(H.weather, required=False) if H.weather else None
+    if out_t or wx:
+        names.append("out")
+        cards.append(tile("out", js.CL_OUTSIDE, E={"t": out_t, "h": out_h, "wx": wx}, tap={"action": "more-info", "entity": out_t or wx}))
+    sub = ("URA climate control is off: thermostats run on their own schedules · tap one to change it" if not H.enabled("hvac")
+           else "Thermostats by zone · tap one to change it")
+    hdr = header("hdr", "Climate", sub)
+    n = max(len(names), 1)
+    return view("climate", "Climate", [" ".join(["hdr"] * n), " ".join(names) if names else "hdr"], " ".join(["1fr"] * n), "64px minmax(252px, auto)",
+                [hdr] + cards, owner)
+
+
+CAR_ROLES_SHOWN = ("range", "fuel", "fuel_range", "battery", "battery_range", "charging", "odometer", "locked", "state", "location", "service", "updated")
+
+
+def car(R):
+    """Car page: each vehicle device of a known vehicle integration (house.CAR_PLATFORMS), roles by translation_key;
+    warnings = the device's problem binary sensors, openings = its door/window binary sensors (registry device class)."""
+    H = R.house
+    owner = R.owner_id()
+    cards, areas = [], []
+    for i, c in enumerate(H.cars):
+        E = {k: R.ext(c["roles"][k]) if c["roles"].get(k) else None for k in CAR_ROLES_SHOWN}
+        E["name"] = c["name"]
+        bins = [x for x in c["entities"] if x.startswith("binary_sensor.")]
+        E2 = dict(name=c["name"], problems=[R.ext(x) for x in bins if R.device_class(x) == "problem"],
+                  openings=[R.ext(x) for x in bins if R.device_class(x) in ("door", "window")])
+        cards.append(tile(f"c{i}", js.CAR_HERO, E=E, tap={"action": "more-info", "entity": E["range"] or c["entities"][0]}))
+        cards.append(tile(f"k{i}", js.CAR_CHECKS, E=E2))
+        areas.append(f"c{i} c{i} k{i}")
+    hdr = header("hdr", "Car", f"{len(H.cars)} linked · from the car’s own integration")
+    return view("car", "Car", ["hdr hdr hdr"] + areas, "1fr 1fr 1fr", "64px " + " ".join(["minmax(300px, auto)"] * len(H.cars)), [hdr] + cards, owner)
+
+
+def cameras(R):
+    """Cameras page (houses without the security coordinator): every enabled camera of the camera NVR integrations
+    (house.CAMERA_PLATFORMS, registry), one per device. Wall accounts leave the live view after V9_LIVE_VIEW_CLOSE_S."""
+    H = R.house
+    owner = R.owner_id()
+    cams = [[R.ext(c), n] for c, n in H.cameras]
+    cards = [{"type": "picture-entity", "entity": c, "name": n, "show_state": False, "camera_view": "auto",
+              "card_mod": {"style": "ha-card { border-radius: 14px !important; overflow: hidden; }"}} for c, n in cams]
+    others = [u["id"] for u in R.users if u["id"] != owner and not u.get("system_generated")]
+    closer = {"type": "custom:button-card", "show_name": False, "show_icon": False, "show_state": False, "show_label": False,
+              "variables": {"close": V9_LIVE_VIEW_CLOSE_S, "back": "/ura-v9/home"}, "update_timer": 10,
+              "tap_action": {"action": "none"}, "hold_action": {"action": "none"}, "custom_fields": {"b": CAM_CLOSE_JS},
+              "styles": {"card": [{"height": "0"}, {"padding": "0"}, {"margin": "0"}, {"background": "transparent"}, {"box-shadow": "none"}, {"border": "none"}]},
+              "visibility": [{"condition": "user", "users": others}]}
+    grid = {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
+            "layout": {"grid-template-columns": "repeat(3,1fr)", "grid-gap": "10px", "margin": "0"}, "cards": cards}
+    body = {"type": "vertical-stack", "cards": [closer, grid], "view_layout": {"grid-area": "grid"}, "card_mod": {"style": "#root { gap: 0; }"}}
+    hdr = header("hdr", "Cameras", f"{len(cams)} cameras · tap one for live")
+    return view("cameras", "Cameras", ["hdr", "grid"], "1fr", "64px auto", [hdr, body], owner, scroll=True)
+
+
 # ======================================================================= ENERGY
 EN_POSTURE = r"""
 const rate=parseFloat(A(E.tou,'import_rate'));const nxt=A(E.tou,'next_period');const hrs=A(E.tou,'hours_until_transition');
@@ -753,38 +822,62 @@ ${cell('Phones',pr)}${cell('Bluetooth',`${ba??'—'} of ${bt??'—'} up`)}${cell
 <div class="li" style="margin:0;flex-direction:column;align-items:stretch;gap:4px"><span class="sm dim">Last 3 door crossings</span>${ev.slice(0,3).map(x=>`<span class="sm"><b>${T12(x[0])}</b> ${x[1]} · ${x[2]==='unidentified'?'unidentified':cap(x[2]).split(' ')[0]}</span>`).join('')}</div></div>`;
 """
 
-PERSONS = [("person.oji_udezue", "oji_udezue", "oji"), ("person.ezinne", "ezinne", "ezinne"), ("person.jaya", "jaya", "jaya"), ("person.ziri", "ziri", "ziri")]
+PE_HOMECOUNT = r"""
+const P=E.persons.map(p=>V(p)==='home');const h=P.filter(Boolean).length;
+const c=(a,b,cl='')=>`<div><div class="cap">${a}</div><div class="big ${cl}" style="font-size:44px">${b}</div></div>`;
+return CSS+`<div class="row pw" style="justify-content:flex-start;gap:28px">${c('Home',`${h}<span class="u">of ${P.length}</span>`)}${c('Out',P.length-h)}
+<div><div class="cap">House presence</div><div class="sm dim" style="margin-top:10px">From each person’s phone · URA presence is off</div></div></div>`;
+"""
 
 
 def people(R):
-    owner = R.owner_id()
+    """People page: persons = Home entry tracked_persons (house.py). The census, mode and 'how URA knows' tiles need the
+    presence coordinator; without it the page shows who is home from the person entities alone."""
+    H = R.house
+    owner = H.places_user()   # the one account that sees where people are (the owner unless the house names one)
     U = R.ura_entity
-    hs = U("sensor.ura_presence_coordinator_presence_house_state")
-    census = tile("census", PE_CENSUS, E=dict(census=U("sensor.universal_room_automation_total_persons_on_property"), hs=hs, guests=U("sensor.ura_census_guests_around"),
-                                              persons=[p[0] for p in PERSONS]),
-                  css=[{"background": "linear-gradient(135deg,#2e2a20,#1e1f1f 70%)"}],
-                  extra={"g": (small_btn("Guest left", {"action": "perform-action", "perform_action": "button.press", "target": {"entity_id": U("button.ura_presence_coordinator_guest_left")},
-                                                        "confirmation": {"text": "End guest mode now?"}}, h="44px", radius="12px"),
-                               [{"position": "absolute"}, {"right": "18px"}, {"top": "28px"}, {"z-index": "2"}])})
+    pres = H.enabled("presence")
+    persons = [(p, H.person_key(p)) for p in H.persons]
+    if pres:
+        hs = U("sensor.ura_presence_coordinator_presence_house_state")
+        census = tile("census", PE_CENSUS, E=dict(census=U("sensor.universal_room_automation_total_persons_on_property"), hs=hs, guests=U("sensor.ura_census_guests_around"),
+                                                  persons=[p[0] for p in persons]),
+                      css=[{"background": "linear-gradient(135deg,#2e2a20,#1e1f1f 70%)"}],
+                      extra={"g": (small_btn("Guest left", {"action": "perform-action", "perform_action": "button.press", "target": {"entity_id": U("button.ura_presence_coordinator_guest_left")},
+                                                            "confirmation": {"text": "End guest mode now?"}}, h="44px", radius="12px"),
+                                   [{"position": "absolute"}, {"right": "18px"}, {"top": "28px"}, {"z-index": "2"}])})
+    else:
+        census = tile("census", PE_HOMECOUNT, E=dict(persons=[R.ext(p[0]) for p in persons]), css=[{"background": "linear-gradient(135deg,#2e2a20,#1e1f1f 70%)"}])
     others = [u["id"] for u in R.users if u["id"] != owner and not u.get("system_generated")]
     cards = []
-    for i, (p, k, pl) in enumerate(PERSONS):
-        e = dict(p=R.ext(p), loc=U(f"sensor.universal_room_automation_{k}_location"), prev=U(f"sensor.universal_room_automation_{k}_previous_location"),
-                 nxt=U(f"sensor.universal_room_automation_{k}_likely_next_room"), left=U(f"binary_sensor.universal_room_automation_{k}_phone_left_behind", required=False),
-                 pname=R.ext(f"sensor.{pl}_place_place_name", required=False), pcity=R.ext(f"sensor.{pl}_place_city", required=False),
-                 pdist=R.ext(f"sensor.{pl}_place_distance_from_home", required=False))
+    for i, (p, k) in enumerate(persons):
+        pl = {r: H.place(p, r) for r in ("place_name", "city", "distance_from_home")}
+        # URA person sensors exist only with presence on (registry by unique_id via R.ura_person; optional without presence)
+        e = dict(p=R.ext(p), loc=R.ura_person(k, "location", required=pres), prev=R.ura_person(k, "previous_location", required=pres),
+                 nxt=R.ura_person(k, "likely_next_room", required=pres),
+                 left=R.ura_person(k, "phone_left_behind", required=False) if pres else None,
+                 pname=R.ext(pl["place_name"], required=False) if pl["place_name"] else None,
+                 pcity=R.ext(pl["city"], required=False) if pl["city"] else None,
+                 pdist=R.ext(pl["distance_from_home"], required=False) if pl["distance_from_home"] else None)
         # Privacy (plan 5.2): the person more-info dialog shows zone, map and history, so only the owner's copy of the
         # tile opens it; every other account (wall kiosks included) gets the same tile with no tap or hold action.
         cards.append(tile(f"p{i}", PE_PERSON, E=e, OWNER=owner, tap={"action": "more-info", "entity": e["p"]},
                           vis=[{"condition": "user", "users": [owner]}]))
         cards.append(tile(f"p{i}", PE_PERSON, E=e, OWNER=owner, vis=[{"condition": "user", "users": others}]))
-    know = tile("know", PE_KNOW, OWNER=owner, E=dict(trk=U("sensor.universal_room_automation_person_tracking_status"), bta=R.ext("sensor.bermuda_global_active_proxy_count"),
+    n = len(persons)
+    pa = " ".join(f"p{i}" for i in range(n))
+    first = R.user_first_name(owner)
+    if not pres:
+        hdr = header("hdr", "People", "", f"Where people are: {first}’s account only. Other accounts and wall panels see “Away”.")
+        return view("people", "People", [" ".join(["hdr"] * n), " ".join(["census"] * n), pa], " ".join(["1fr"] * n), "44px 128px 1fr",
+                    [hdr, census] + cards, R.owner_id())   # owner tools (Health rail) stay with the real owner
+    know = tile("know", PE_KNOW, OWNER=R.owner_id(), E=dict(trk=U("sensor.universal_room_automation_person_tracking_status"), bta=R.ext("sensor.bermuda_global_active_proxy_count"),
                                                      btt=R.ext("sensor.bermuda_global_total_proxy_count"), cam=U("binary_sensor.ura_coordinator_manager_camera_input_dark"),
                                                      conf=U("sensor.universal_room_automation_census_confidence"), inn=U("sensor.universal_room_automation_persons_entered_today"),
                                                      out=U("sensor.universal_room_automation_persons_exited_today"), rooms=U("sensor.universal_room_automation_rooms_occupied")))
-    hdr = header("hdr", "People", "", "Places and distances: Oji’s account only. Other accounts and wall panels see “Away”.")
-    return view("people", "People", ["hdr hdr hdr hdr", "census census census census", "p0 p1 p2 p3", "know know know know"],
-                "1fr 1fr 1fr 1fr", "44px 128px 1fr 212px", [hdr, census] + cards + [know], owner)
+    hdr = header("hdr", "People", "", f"Places and distances: {first}’s account only. Other accounts and wall panels see “Away”.")
+    return view("people", "People", [" ".join(["hdr"] * n), " ".join(["census"] * n), pa, " ".join(["know"] * n)],
+                " ".join(["1fr"] * n), "44px 128px 1fr 212px", [hdr, census] + cards + [know], R.owner_id())
 
 
 # ======================================================================= HEALTH (owner)
@@ -819,15 +912,29 @@ return CSS+`<div class="row"><div><div style="font-size:28px;font-weight:300">De
 
 def health(R):
     owner = R.owner_id()
+    H = R.house
     U = R.ura_entity
     vis = [{"condition": "user", "users": [owner]}]
-    E = dict(nm=U("sensor.ura_notification_manager_nm_alert_state"), nmc=U("sensor.ura_notification_manager_notifications_today"),
-             nmd=U("sensor.ura_notification_manager_notification_delivery_rate"), coord=U("sensor.ura_coordinator_manager_coordinator_summary"),
-             hahm=R.ext("sensor.hahm_layers"), off=U("sensor.ura_coordinator_manager_devices_offline", required=False),
-             gen=R.ext("sensor.generac_2325624_status_2"), ups1=R.ext("sensor.av_closet_madrone_av_ups_status"), ups2=R.ext("sensor.study_a_closet_cabinet_status"), ups2b=R.ext("sensor.study_a_closet_cabinet_battery_charge", required=False),
+    first = R.owner_first_name()
+    nm_on, saf_on, hv_on, sec_on = H.enabled("notification_manager"), H.enabled("safety"), H.enabled("hvac"), H.enabled("security")
+    # Rows follow the house: a coordinator's row only when it runs; the HA-health and backup-power rows only where their
+    # sensors exist (Madrone's hahm + Generac/UPS today: explicit ids, see the report on remaining Madrone assumptions).
+    # the backup-power hardware rows sit with the energy system, and only where that hardware is in the registry
+    # (review M2: a non-Madrone house turning energy on must not fail UNRESOLVED on Madrone's Generac/UPS ids)
+    madrone_hw = H.enabled("energy") and all(x in R.ent for x in ("sensor.hahm_layers", "sensor.generac_2325624_status_2",
+                                                                    "sensor.av_closet_madrone_av_ups_status", "sensor.study_a_closet_cabinet_status"))
+    E = dict(nm=U("sensor.ura_notification_manager_nm_alert_state", required=nm_on) if nm_on else None,
+             nmc=U("sensor.ura_notification_manager_notifications_today", required=nm_on) if nm_on else None,
+             nmd=U("sensor.ura_notification_manager_notification_delivery_rate", required=nm_on) if nm_on else None, coord=U("sensor.ura_coordinator_manager_coordinator_summary"),
+             hahm=R.ext("sensor.hahm_layers", required=madrone_hw), off=U("sensor.ura_coordinator_manager_devices_offline", required=False),
+             gen=R.ext("sensor.generac_2325624_status_2", required=madrone_hw), ups1=R.ext("sensor.av_closet_madrone_av_ups_status", required=madrone_hw),
+             ups2=R.ext("sensor.study_a_closet_cabinet_status", required=madrone_hw), ups2b=R.ext("sensor.study_a_closet_cabinet_battery_charge", required=False),
                                           ups2l=R.ext("sensor.study_a_closet_cabinet_load", required=False), ups2r=R.ext("sensor.cabinet_battery_runtime", required=False),
-             last=U("sensor.ura_coordinator_manager_last_activity"), safety=U("sensor.ura_safety_coordinator_safety_status"),
-             mem=U("sensor.ura_coordinator_manager_memory_usage"), hh=U("sensor.ura_hvac_coordinator_hvac_health", required=False))
+             last=U("sensor.ura_coordinator_manager_last_activity"), safety=U("sensor.ura_safety_coordinator_safety_status") if saf_on else None,
+             mem=U("sensor.ura_coordinator_manager_memory_usage"), hh=U("sensor.ura_hvac_coordinator_hvac_health", required=False) if hv_on else None)
+    if not madrone_hw:
+        for k in ("gen", "ups1", "ups2", "ups2b", "ups2l", "ups2r"):
+            E[k] = E[k] if E["gen"] else None
     taps = {
         "nm": {"action": "perform-action", "perform_action": "button.press", "target": {"entity_id": U("button.ura_notification_manager_acknowledge_alert")},
                "confirmation": {"text": "Acknowledge the active alert?"}},
@@ -835,29 +942,42 @@ def health(R):
         "off": {"action": "navigate", "navigation_path": "/ura-v9/devices-offline"}, "gen": {"action": "more-info", "entity": E["gen"]},
         "saf": {"action": "more-info", "entity": E["safety"]}, "hvac": {"action": "more-info", "entity": E["hh"]}, "last": {"action": "more-info", "entity": E["last"]}, "db": {"action": "more-info", "entity": E["mem"]},
     }
+    he_row, he_head = HE_ROW, HE_HEAD
+    # Rows whose source this house lacks are dropped from the JS row list too (so the header counts stay true).
+    # Madrone has every source, so its template text is unchanged.
+    guards = [(E["nm"], "const nm=V(E.nm);R.push(", "const nm=V(E.nm);if(E.nm)R.push("),
+              (E["hahm"], "const lw=ly.filter(l=>l.status!=='ok');R.push(", "const lw=ly.filter(l=>l.status!=='ok');if(E.hahm)R.push("),
+              (E["gen"], "const u2=V(E.ups2);R.push(", "const u2=V(E.ups2);if(E.gen)R.push("),
+              (E["safety"], "R.push({k:'saf'", "if(E.safety)R.push({k:'saf'")]
+    for present, a, b in guards:
+        if not present:
+            he_row, he_head = he_row.replace(a, b), he_head.replace(a, b)
+    he_head = he_head.replace("Oji’s account only", f"{first}’s account only")
     row_cards = []
     for k in ["nm", "coord", "ha", "off", "gen", "hvac", "saf", "last", "db"]:
         if (k == "off" and not E["off"]) or (k == "hvac" and not E["hh"]):
             continue
-        c = tile("x", HE_ROW, E=dict(E, k=k), tap=taps[k], hold={"action": "more-info", "entity": E["nm"] if k == "nm" else taps[k].get("entity", E["off"])},
+        if (k == "nm" and not E["nm"]) or (k == "ha" and not E["hahm"]) or (k == "gen" and not E["gen"]) or (k == "saf" and not E["safety"]):
+            continue
+        c = tile("x", he_row, E=dict(E, k=k), tap=taps[k], hold={"action": "more-info", "entity": E["nm"] if k == "nm" else taps[k].get("entity", E["off"])},
                  css=[{"background": "#16181a"}, {"border": "none"}, {"border-radius": "12px"}, {"padding": "8px 14px"}, {"height": "auto"}, {"min-height": "0"}])
         c.pop("view_layout", None)
         row_cards.append(c)
-    rows = tile("rows", HE_HEAD, E=E, vis=vis, extra={"r": (stack(row_cards, 6), at("80px"))},
+    rows = tile("rows", he_head, E=E, vis=vis, extra={"r": (stack(row_cards, 6), at("80px"))},
                 css=[{"cursor": "default"}, {"height": "calc(100vh - 32px)"}])
-    sw = stack([sw_row(U("switch.ura_security_coordinator_enabled"), "Security system", conf="Turn the security system on or off?"),
-                sw_row(U("switch.ura_notification_manager_enabled"), "Notifications on", conf="Turn notifications on or off?"),
-                sw_row(U("switch.ura_notification_manager_messaging_suppressed"), "Mute all messaging", conf="Mute or unmute all messaging?"),
-                sw_row(U("switch.ura_notification_manager_dry_run"), "Notification dry run", conf="Toggle notification dry run?")]
+    sw = stack(([sw_row(U("switch.ura_security_coordinator_enabled"), "Security system", conf="Turn the security system on or off?")] if sec_on else [])
+               + ([sw_row(U("switch.ura_notification_manager_enabled"), "Notifications on", conf="Turn notifications on or off?"),
+                   sw_row(U("switch.ura_notification_manager_messaging_suppressed"), "Mute all messaging", conf="Mute or unmute all messaging?"),
+                   sw_row(U("switch.ura_notification_manager_dry_run"), "Notification dry run", conf="Toggle notification dry run?")] if nm_on else [])
                + ([sw_row(U("switch.ura_hvac_coordinator_hvac_health_alerts", required=False), "HVAC health alerts", conf="Turn HVAC equipment-health alerts on or off?")]
-                  if U("switch.ura_hvac_coordinator_hvac_health_alerts", required=False) else [])
+                  if hv_on and U("switch.ura_hvac_coordinator_hvac_health_alerts", required=False) else [])
                + ([small_btn("Re-baseline HVAC airflow", {"action": "perform-action", "perform_action": "button.press",
                                                           "target": {"entity_id": U("button.ura_hvac_coordinator_rebaseline_airflow", required=False)},
                                                           "confirmation": {"text": "Re-baseline airflow? Use only after a filter change or duct work: the airflow check re-learns its normal static pressure from the next runs."}},
                                   w="100%", h="44px", radius="12px")]
-                  if U("button.ura_hvac_coordinator_rebaseline_airflow", required=False) else []), 6)
+                  if hv_on and U("button.ura_hvac_coordinator_rebaseline_airflow", required=False) else []), 6)
     ctl = tile("ctl", r"""return CSS+`${hd('heart','Owner controls','URA systems')}`;""", vis=vis, extra={"s": (sw, at("74px"))}, css=[{"cursor": "default"}, {"height": "calc(100vh - 32px)"}])
-    deny = tile("rows", r"""return CSS+`<div class="mid dim">House health is on Oji’s account only.</div>`;""",
+    deny = tile("rows", r"""return CSS+`<div class="mid dim">House health is on Oji’s account only.</div>`;""".replace("Oji’s", f"{first}’s"),
                 vis=[{"condition": "user", "users": [u["id"] for u in R.users if u["id"] != owner and not u.get("system_generated")]}])
     v = view("health", "House health", ["rows ctl"], "1fr 300px", "1fr", [rows, ctl, deny], owner)
     # Devices offline subview (owner)
@@ -980,3 +1100,162 @@ def actions(R):
         btn("Guest left", act("button.press", "End guest mode now?", {"entity_id": U("button.ura_presence_coordinator_guest_left")}), "exit")], None)
     hdr = header("hdr", "Quick actions", "Garage, patio, doors, lights and blinds · one tap each")
     return view("actions", "Quick actions", ["hdr hdr hdr hdr", "g1 g2 g3 g4"], "1fr 1fr 1fr 1fr", "72px 1fr", [hdr, garage, patio, doors, lights], owner)
+
+
+# ----------------------------------------------------------------------- QUICK ACTIONS (house-driven, no Security)
+QA_HOUSE_HDR = r"""
+let sub=E.s,c='';
+if(E.k==='blinds'){const o=E.ids.filter(e=>['open','opening'].includes(V(e))).length;sub=`${E.ids.length} blinds | ${o?o+' open':'All closed'}`;c=o?'o':'';}
+else if(E.k==='lights'){const n=E.ids.filter(e=>V(e)==='on').length;sub=`${E.ids.length} circuits | ${n} on`;c=n?'w':'';}
+else if(E.k==='climate'){const n=E.ids.filter(e=>!['off','unavailable','unknown'].includes(V(e))).length;sub=`${E.ids.length} thermostats | ${n} running`;}
+return CSS+`${hd(E.i,E.t,sub,c)}`;"""
+
+AREA_HDR = r"""return CSS+`<div class="cap" style="padding:2px 2px 0">${E.t}</div>`;"""
+
+SHELLY_PREFIX = re.compile(r"(?i)^shelly\s*(1\s*pm|2\s*pm|dimmer)?\s*(mini)?\s*(g4|gen\s*4)\s*")
+
+
+def _qa_label(R, eid):
+    """Display label (never used to classify): the friendly name without a leading Shelly model string."""
+    n = ((R.state(eid) or {}).get("attributes") or {}).get("friendly_name") or eid.split(".", 1)[1]
+    n = SHELLY_PREFIX.sub("", n).strip() or n
+    return n[0].upper() + n[1:]
+
+
+def _qa_caption(text):
+    c = tile("x", AREA_HDR, E={"t": text}, css=[{"background": "none"}, {"border": "none"}, {"padding": "10px 4px 0"}, {"height": "auto"}, {"min-height": "0"}])
+    c.pop("view_layout", None)
+    return c
+
+
+def _qa_grid(cards, cols=4):
+    return {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
+            "layout": {"grid-template-columns": f"repeat({cols}, minmax(0, 1fr))", "grid-gap": "9px", "margin": "0", "align-items": "start",
+                       "mediaquery": {"(max-width: 700px)": {"grid-template-columns": "minmax(0, 1fr)"},
+                                      "(min-width: 701px) and (max-width: 1200px)": {"grid-template-columns": "repeat(2, minmax(0, 1fr))"}}},
+            "v9_keep_cols": True, "cards": cards}
+
+
+def _qa_sub(R, path, title, sub, cards, owner):
+    head = tile("x", HDR, E={"title": title, "sub": sub, "note": ""},
+                css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"height": "auto"}, {"min-height": "64px"}])
+    head.pop("view_layout", None)
+    return {"title": title, "path": path, "subview": True, "back_path": "/ura-v9/actions", "type": "panel",
+            "background": view("x", "x", ["a"], "1fr", "1fr", [], owner)["background"],
+            "cards": [{"type": "vertical-stack", "cards": [back_bar("Quick actions", "/ura-v9/actions", head)] + cards,
+                       "card_mod": {"style": "#root { gap: 8px; padding: 16px; }"}}]}
+
+
+def actions_house(R):
+    """Quick actions for a house without the Security coordinator (house.quick_actions): whole-house scripts, blinds by
+    room, lights by zone and room, thermostats. Every entity comes from the registry; a missing one is dropped. Anything
+    that moves blinds or switches off many lights asks first. Returns [page, blinds subview?, lights subview?]."""
+    H = R.house
+    owner = R.owner_id()
+    qa = H.quick_actions()
+    S = {k: R.ext(v) for k, v in qa["scripts"].items()}
+    act = lambda svc, conf=None, target=None: dict({"action": "perform-action", "perform_action": svc}, **({"confirmation": {"text": conf}} if conf else {}), **({"target": target} if target else {}))
+    script = lambda role, conf: act(S[role], conf) if role in S else None
+    nav = lambda p: {"action": "navigate", "navigation_path": f"/ura-v9/{p}"}
+    btn = act_btn
+    pair = lambda a, b: stack([a, b], 8, cols=2)
+
+    def grp(area, icon, title, kind, ids, rows, bottom):
+        extra = {"r": (stack(rows, 8), at("74px"))}
+        if bottom:
+            extra["z"] = (bottom, at(None, bottom="18px"))
+        return tile(area, QA_HOUSE_HDR, E={"i": icon, "t": title, "s": "", "k": kind, "ids": ids}, extra=extra, css=[{"cursor": "default"}])
+
+    blinds = [(a, [R.ext(c) for c in cs]) for a, cs in qa["blinds"]]
+    lights = [(a, [R.ext(e) for e in es]) for a, es in qa["lights"]]
+    all_covers = [c for _, cs in blinds for c in cs]
+    all_lights = [e for _, es in lights for e in es]
+    cards, cols = [], []
+
+    # g1 whole house
+    rows = [pict(None, "", "pendant", bg=False)]
+    for role, label, glyph, conf in (("common_lights_off", "Common lights off", "sofa", "Turn off the common-area lights?"),
+                                     ("all_lights_off", "All lights off", "power", "Turn off every light in the house?"),
+                                     ("media_off", "Media off", "music", "Turn off the media players?")):
+        if role in S:
+            rows.append(btn(label, script(role, conf), glyph))
+    rows += [sw_row(R.ext(m), _qa_label(R, m), icon="music") for m in qa["media"]]
+    if len(rows) > 1:
+        cols.append("g1")
+        cards.append(grp("g1", "home", "Whole house", "", [], rows, None))
+
+    # g2 blinds
+    if all_covers or "blinds_open" in S or "blinds_close" in S:
+        ob = btn("Open all", script("blinds_open", "Open every blind in the house?") or act("cover.open_cover", "Open every blind in the house?", {"entity_id": all_covers}), "blinds")
+        cb = btn("Close all", script("blinds_close", "Close every blind in the house?") or act("cover.close_cover", "Close every blind in the house?", {"entity_id": all_covers}), "blinds")
+        rows = [btn(f"Blinds by room · {len(blinds)}", nav("actions-blinds"), "window")] if blinds else []
+        cols.append("g2")
+        cards.append(grp("g2", "blinds", "Blinds", "blinds", all_covers, rows, pair(ob, cb)))
+
+    # g3 lights by zone
+    zone_of = {a: H.area_zone(a) for a, _ in lights}
+    zones = [z for z in H.zone_order if z and any(zone_of[a] == z for a, _ in lights)]
+    if lights:
+        rows = []
+        for z in zones:
+            ids = [e for a, es in lights if zone_of[a] == z for e in es]
+            rows.append(btn(f"{z} off", act("homeassistant.turn_off", f"Turn off all {len(ids)} lights and switches in {z}?", {"entity_id": ids}), "power"))
+        rows.append(btn(f"Lights by room · {len(lights)}", nav("actions-lights"), "bulb"))
+        cols.append("g3")
+        cards.append(grp("g3", "bulb", "Lights", "lights", all_lights, rows, None))
+
+    # g4 thermostats: the house's own presets, behind a confirmation (URA climate control is not on here yet)
+    from views import _stat_name
+    stats = [t for t in H.thermostats if R.ext(t["entity"], required=False)]
+    presets = [(r, l, c) for r, l, c in (("cool_72", "Cool 72", "Set every thermostat to cool at 72°?"), ("eco_78", "Eco 78", "Set every thermostat to eco at 78°?"),
+                                         ("thermostats_off", "All off", "Turn every thermostat off?")) if r in S]
+    if stats or presets:
+        rows = [sw_row(t["entity"], _stat_name(R, t), tap={"action": "more-info"}, icon="thermo",
+                       txt={"heat": ["Heat", "#f0a35a"], "cool": ["Cool", "#5fc4cf"], "heat_cool": ["Auto", "#eac578"], "auto": ["Auto", "#eac578"],
+                            "off": ["Off", "#8a9299"], "unavailable": ["Offline", "#8a9299"]}) for t in stats]
+        if presets:
+            rows.append(note("Thermostat presets: these run the house’s own scripts until URA climate control is switched on here."))
+        bottom = stack([btn(l, script(r, c), center=True) for r, l, c in presets], 8, cols=len(presets)) if presets else None
+        cols.append("g4")
+        cards.append(grp("g4", "thermo", "Thermostats", "climate", [t["entity"] for t in stats], rows, bottom))
+
+    n = max(len(cols), 1)
+    hdr = header("hdr", "Quick actions", "Whole house, blinds, lights and thermostats · anything that moves blinds or switches off many lights asks first")
+    page = view("actions", "Quick actions", [" ".join(["hdr"] * n), " ".join(cols) if cols else "hdr"], " ".join(["1fr"] * n), "72px 1fr", [hdr] + cards, owner)
+    out = [page]
+
+    if blinds:
+        tiles = []
+        for a, cs in blinds:
+            name = R.area_name(a)
+            body = [dict(stack([pict(c, _qa_label(R, c), "cover", conf=f"Move {_qa_label(R, c)}?", bg=False) for c in cs], 4, cols=min(len(cs), 4)), v9_keep_cols=True),
+                    pair(btn("Open", act("cover.open_cover", f"Open the {name} blinds?", {"entity_id": cs}), center=True),
+                         btn("Close", act("cover.close_cover", f"Close the {name} blinds?", {"entity_id": cs}), center=True))]
+            t = tile("x", AREA_HDR, E={"t": f"{name} · {len(cs)}"}, extra={"r": (stack(body, 8), at("46px")), }, css=[{"cursor": "default"}, {"min-height": "236px"}])
+            t.pop("view_layout", None)
+            tiles.append(t)
+        out.append(_qa_sub(R, "actions-blinds", "Blinds by room", f"{len(all_covers)} blinds in {len(blinds)} rooms · tap a blind to move it", [_qa_grid(tiles)], owner))
+
+    if lights:
+        secs = []
+        for z in zones + [None]:
+            group = [(a, es) for a, es in lights if zone_of[a] == z]
+            if not group:
+                continue
+            secs.append(_qa_caption(f"{z or 'Other rooms'} · {sum(len(es) for _, es in group)}"))
+            tiles = []
+            for a, es in group:
+                rows = [_qa_caption_inline(R.area_name(a))] + [sw_row(e, _qa_label(R, e)) for e in es]
+                tiles.append(stack(rows, 6))
+            secs.append(_qa_grid(tiles))
+        sub = f"{len(all_lights)} light and switch circuits by zone and room · tap to switch"
+        if qa["unplaced"]:
+            sub += f" · {len(qa['unplaced'])} with no room in HA are not listed"
+        out.append(_qa_sub(R, "actions-lights", "Lights by room", sub, secs, owner))
+    return out
+
+
+def _qa_caption_inline(text):
+    c = tile("x", AREA_HDR, E={"t": text}, css=[{"background": "none"}, {"border": "none"}, {"padding": "4px 2px 0"}, {"height": "auto"}, {"min-height": "0"}])
+    c.pop("view_layout", None)
+    return c

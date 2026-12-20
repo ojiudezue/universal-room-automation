@@ -1,0 +1,31 @@
+{
+  "format_version": "2.1",
+  "author": "ojiudezue",
+  "session_id": "claude_20261220_wigton_rehydrate",
+  "entry_id": "431",
+  "timestamp": "2026-12-20T17:25:00Z",
+  "type": "pivot",
+  "weight": "significant",
+  "title": "Garage arrival-open: from 'never on the phone alone' to tunable evidence fusion",
+  "summary": "I had made a car-tied second factor mandatory for auto-open. Operator rejected it: the phone may be all there is, so open is a fused-confidence decision over many weak signals with an operator-set threshold and minimum-signal rule.",
+  "why": "Operator: 'the phone will be all we have in some cases... cannot rule that out or we will never build this... each weak but all together gives high confidence... calculate the probabilities of false positive... specify the minimum signal necessary (with a default)'. A hard phone+car rule would block every house without a garage-facing camera (Wigton today). The safety argument still holds, but it belongs in a calibrated threshold, not a structural ban. Verified the in-car signals before designing on them: Android companion app has Bluetooth Connection (connected paired devices), Android Auto and Activity in_vehicle, all off by default; iOS has Activity=Automotive but no Bluetooth/CarPlay sensor (Shortcuts would be needed, untested); iCloud3 car-Bluetooth support unverified (docs did not render).",
+  "alternatives_considered": [
+    "Keep the hard two-factor rule (phone + car/camera): safest, but unbuildable where the phone is the only signal.",
+    "GPS speed alone as trigger: phone-only and slow without high-accuracy mode; now one input among several, not the trigger.",
+    "Count every integration as a signal: rejected, Places re-geocodes the same GPS fix (zero new evidence) and iCloud on the same phone is correlated; fusion counts evidence sources, matching the census dedup doctrine."
+  ],
+  "implications": "The D0 probe must now measure per-signal true and false rates over real arrivals AND near-home non-arrivals, so likelihood ratios and a default threshold come from data. Every open logs the signals and computed confidence, so operators can calibrate. Safety nets stay: auto-close if nobody enters, never close on a person, hourly-sweep hold-off first. Still Tier 3 because open is an access decision.",
+  "confidence": "medium",
+  "revisit_trigger": "D0 shows a signal combination whose measured false-open rate can't get under one per month at a usable threshold; or iOS Shortcuts CarPlay triggers prove unreliable.",
+  "refs": {
+    "cards": [
+      "GARAGE-ARRIVE-DEPART-AUTO-1",
+      "SC-SWEEP-CLOSES-OPEN-GARAGE-1",
+      "GARAGE-REMOTE-LOCKOUT-SCHEDULE-1"
+    ],
+    "docs": [
+      "docs/planning/PLANNING_sc_garage_remote_lockout.md",
+      "docs/planning/AUDIT_arrival_to_garage_open_gap.md"
+    ]
+  }
+}

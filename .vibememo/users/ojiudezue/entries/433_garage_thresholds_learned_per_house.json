@@ -1,0 +1,28 @@
+{
+  "format_version": "2.1",
+  "author": "ojiudezue",
+  "session_id": "claude_20261220_wigton_rehydrate",
+  "entry_id": "433",
+  "timestamp": "2026-12-20T17:45:00Z",
+  "type": "decision",
+  "weight": "notable",
+  "title": "Garage open thresholds are learned per house by self-labelling training, not typed",
+  "summary": "Operator: operators should not guess the confidence threshold. Each house runs a bounded training period where its own manual garage opens label real arrivals and unanswered predictions label false alarms; the threshold is derived from a target false-open rate.",
+  "why": "Signal reliability differs per house (phones, cars, cameras, street layout), so one global number is wrong somewhere. Manual opens already happen daily and are free ground truth, so labelling costs nobody anything. The training period graduates on its own (N arrivals or 2 weeks) to avoid an open-ended shadow mode, which the operator has seen kill features.",
+  "alternatives_considered": [
+    "Ship a fixed global default: simplest, but miscalibrated for any house unlike Madrone.",
+    "Ask the operator to set the threshold: exactly the guessing the operator ruled out.",
+    "Indefinite observe-only mode: rejected, shadow modes never get switched on."
+  ],
+  "implications": "The Madrone D0 probe now produces the day-1 prior every new house starts from. The only operator-facing number becomes a target false-open rate with a default; the confidence knob shows the learned value as an override.",
+  "confidence": "medium",
+  "revisit_trigger": "Manual-open labels prove too sparse or noisy (e.g. most arrivals use the auto-open once live, starving re-calibration).",
+  "refs": {
+    "cards": [
+      "GARAGE-ARRIVE-DEPART-AUTO-1"
+    ],
+    "entries": [
+      "431"
+    ]
+  }
+}

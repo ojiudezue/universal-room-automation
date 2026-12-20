@@ -301,6 +301,18 @@ EXPECTED_SUPPRESS_KEYS: set[str] = {
     "fan_recheck_hvac_suppress_s",
     "fan_recheck_mmwave_history_ticks",
     "fan_recheck_family_scaling_enabled",
+    # GARAGE-ARRIVE-DEPART-AUTO-1 (garage arc): Number/Switch knobs, each read
+    # per call via GarageAutoController._cfg / ArrivalApproach._cfg (live).
+    "garage_auto_close_enabled",
+    "garage_empty_close_min",
+    "garage_empty_close_min_motion_only",
+    "garage_depart_close_s",
+    "garage_manual_open_holdoff_min",
+    "garage_open_min_confidence",
+    "garage_ask_min_confidence",
+    "security_auto_open_enabled",
+    "auto_open_approach_radius_m",
+    "auto_open_no_entry_s",
 }
 
 
@@ -475,7 +487,8 @@ def test_options_reload_suppress_keys_count_matches_part2_scope():
     # +1 EC strategy revision build 2 energy_battery_rte -> 151
     # -1 REV 4 B very_poor drain retired -> 150
     # +2 REV 4 B export floor + export safety margin -> 152
-    assert len(ns["OPTIONS_RELOAD_SUPPRESS_KEYS"]) == 152
+    # +10 GARAGE-ARRIVE-DEPART-AUTO-1 garage arc live-read knobs -> 162
+    assert len(ns["OPTIONS_RELOAD_SUPPRESS_KEYS"]) == 162
 
 
 # ---------------------------------------------------------------------------

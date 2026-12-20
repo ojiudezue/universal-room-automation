@@ -264,12 +264,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-19T02:36:10-06:00</b></span>
-<span>data <b>ef7a4baca302</b></span>
-<span>reconciled <b>2026-12-17</b></span>
+<span>generated <b>2026-12-20T16:14:26-06:00</b></span>
+<span>data <b>ab999a38a827</b></span>
+<span>reconciled <b>2026-12-19</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
-<h2 id="decisions-h">Decisions <span class="count">45</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
+<h2 id="decisions-h">Decisions <span class="count">47</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
 <article class="decision" data-id="CAMERA-SEAM-VALIDATION-1">
 <div class="dhd">
 <span class="id">CAMERA-SEAM-VALIDATION-1</span>
@@ -764,6 +764,30 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">BlueBubbles v0.7.0 adds send-by-chat-GUID — lets NM target a chat by GUID instead of address, decoupling alert sends from the iMessage account so URA stops messaging the operator&#x27;s own thread</div>
 <p class="ask"><b>DO</b> (after the trip, back Sun 10-18): create the house Apple ID; save it as contact &#x27;House&#x27; on your iPhone and reply once (Filter Unknown Senders); sign Messages on the Mac mini into it; exchange a few messages -&gt; I check NM&#x27;s person-handle mapping, send one test alert + one test ack, then switch over. Gotchas recorded in chat 10-14 (new-account iMessage activation, 2FA recovery, other BlueBubbles clients move with the account). Separately, APPROVE (optional) the interim Tier-1 guard in INSTANCE_2026_11_12 (no &#x27;Unknown command&#x27; reply to multi-line/long texts) -&gt; I build it to review.</p>
 <form class="answer"><label for="ans-NM-BB-CHATGUID-SELFSEND-1">Your answer for NM-BB-CHATGUID-SELFSEND-1</label><textarea id="ans-NM-BB-CHATGUID-SELFSEND-1" rows="2" placeholder="Your answer for NM-BB-CHATGUID-SELFSEND-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1">
+<div class="dhd">
+<span class="id">MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</span>
+<span class="since">waiting since 2026-12-20 06:30</span>
+</div>
+<div class="dtitle">Master Bedroom night light driven by the bed sensor, not motion (HA automation)</div>
+<p class="ask"><b>PICK</b>: A (recommended) lay_down for a side also fires when that side&#x27;s calibrated pressure is back above ~15% for 2 s, so a light-sleeper who barely moves the pad still turns the light off; or B you recalibrate the right pad (Calibrate Unoccupied with the bed empty, then Occupied) so the fast binary sees her weight, and I re-measure. -&gt; I edit the automation (backup first) or re-measure after recal, then score one more night and close.</p>
+<div class="picks">
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) lay_down for a side also fires when that side&#x27;s calib...</button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>you recalibrate the right pad (Calibrate Unoccupied with the bed em...</button>
+</div>
+<form class="answer"><label for="ans-MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1">Your answer for MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</label><textarea id="ans-MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1" rows="2" placeholder="Your answer for MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="WIGTON-PEOPLE-PLACES-1">
+<div class="dhd">
+<span class="id">WIGTON-PEOPLE-PLACES-1</span>
+<span class="since">waiting since 2026-12-20 11:09</span>
+</div>
+<div class="dtitle">Wigton dashboard presence is sparse: only Omonele&#x27;s Android has GPS, no addresses; add Places (and iCloud3 only if family iPhones exist) and show addresses to Omonele&#x27;s account</div>
+<p class="ask"><b>DO</b>: Omonele runs the phone steps (logins in the doc&#x27;s Logins tab; Oji fills the passwords) -&gt; as each phone appears I add its tracker to the person and create its Places entry; then registry lookup for Places sensors in the dashboard and addresses visible to Omonele only.</p>
+<form class="answer"><label for="ans-WIGTON-PEOPLE-PLACES-1">Your answer for WIGTON-PEOPLE-PLACES-1</label><textarea id="ans-WIGTON-PEOPLE-PLACES-1" rows="2" placeholder="Your answer for WIGTON-PEOPLE-PLACES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 </section>

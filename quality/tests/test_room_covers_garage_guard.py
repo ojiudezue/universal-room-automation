@@ -150,7 +150,8 @@ def _pin_registry_stub(monkeypatch):
     monkeypatch.setattr(co, "er", stub)
     # The automation module may hold helpers bound to an EARLIER load of
     # cover_ownership (suite-order dependent); pin the stub in their globals.
-    for fn_name in ("is_security_owned_cover", "is_security_owned_cover_by_registry"):
+    for fn_name in ("is_security_owned_cover", "is_security_owned_cover_by_registry",
+                    "is_security_owned_or_configured_cover"):
         fn = getattr(_automation, fn_name, None)
         if fn is not None and "er" in fn.__globals__:
             monkeypatch.setitem(fn.__globals__, "er", stub)
@@ -337,3 +338,112 @@ def test_ai_rule_can_still_open_a_shade():
               "target": {"entity_id": "cover.shade"}, "rule_id": "r2"}
     asyncio.get_event_loop().run_until_complete(fn(self_ns, action, "Study A"))
     hass.services.async_call.assert_awaited_once()
+
+
+# ---------------------------------------------------------------------------
+# GARAGE-ARRIVE-DEPART-AUTO-1 D1: configured-first guards + same-device block.
+# ---------------------------------------------------------------------------
+
+CFG_GARAGE = "cover.side_opener_no_class"   # configured SC garage, no device_class
+GARAGE_DEV_BUTTON = "button.opener_a_toggle"
+GARAGE_DEV_SWITCH = "switch.opener_a_relay"
+OTHER_BUTTON = "button.doorbell_chime"
+
+
+def _cm_entry(garages):
+    entry = MagicMock()
+    entry.data = {"entry_type": "coordinator_manager"}
+    entry.options = {"security_garage_entities": list(garages)}
+    return entry
+
+
+def _device_registry_stub(monkeypatch):
+    """Registry stub with device_id + siblings, pinned on cover_ownership."""
+    import types as _types
+
+    devices = {
+        CFG_GARAGE: "dev_opener", GARAGE_DEV_BUTTON: "dev_opener",
+        GARAGE_DEV_SWITCH: "dev_opener", OTHER_BUTTON: "dev_bell",
+    }
+
+    class _E:
+        def __init__(self, eid):
+            self.entity_id = eid
+            self.device_id = devices.get(eid)
+            self.device_class = None
+            self.original_device_class = None
+
+    class _R:
+        def async_get(self, eid):
+            return _E(eid) if eid in devices else None
+
+    reg = _R()
+    stub = _types.SimpleNamespace(
+        async_get=lambda _h: reg,
+        async_entries_for_device=lambda r, did, include_disabled_entities=False: [
+            _E(e) for e, d in devices.items() if d == did
+        ],
+    )
+    co = sys.modules["custom_components.universal_room_automation.cover_ownership"]
+    monkeypatch.setattr(co, "er", stub)
+
+
+def _run_rule(domain, service, entity, garages=(CFG_GARAGE,)):
+    fn, self_ns, hass = _ai_rule_harness(None)
+    hass.config_entries.async_entries = lambda *a, **k: [_cm_entry(garages)]
+    action = {"domain": domain, "service": service,
+              "target": {"entity_id": entity}, "rule_id": "rg"}
+    out = asyncio.get_event_loop().run_until_complete(fn(self_ns, action, "Garage A"))
+    return out, hass
+
+
+def test_room_rule_cannot_move_garage_device_entity(monkeypatch):
+    _device_registry_stub(monkeypatch)
+    for domain, service, ent in (
+        ("button", "press", GARAGE_DEV_BUTTON),
+        ("switch", "turn_on", GARAGE_DEV_SWITCH),
+    ):
+        out, hass = _run_rule(domain, service, ent)
+        assert out == "security_cover", (domain, ent)
+        hass.services.async_call.assert_not_called()
+    # A button on an unrelated device still fires.
+    out, hass = _run_rule("button", "press", OTHER_BUTTON)
+    assert out != "security_cover"
+    hass.services.async_call.assert_awaited_once()
+
+
+def test_configured_garage_without_garage_device_class_still_guarded(monkeypatch):
+    """The configured-first check: a configured SC garage whose device_class
+    is not garage is blocked at the rule executor AND at both room-cover
+    sites (the device-class-only check failed open)."""
+    _device_registry_stub(monkeypatch)
+    out, hass = _run_rule("cover", "open_cover", CFG_GARAGE)
+    assert out == "security_cover"
+    hass.services.async_call.assert_not_called()
+    # Not configured -> a plain cover (no garage class) moves.
+    out, hass = _run_rule("cover", "open_cover", CFG_GARAGE, garages=())
+    assert out != "security_cover"
+
+
+def test_room_covers_skip_configured_garage_without_class():
+    shade = "cover.garage_shade"
+    states = _FakeStates()
+    states.set(CFG_GARAGE, "closed", device_class=None)
+    states.set(shade, "open", device_class="shade")
+    automation, hass = _make_automation([CFG_GARAGE, shade], states)
+    hass.config_entries.async_entries = lambda *a, **k: [_cm_entry([CFG_GARAGE])]
+    assert automation._get_available_covers() == [shade]
+
+
+@pytest.mark.asyncio
+async def test_send_covers_refuses_configured_garage_without_class():
+    states = _FakeStates()
+    states.set(CFG_GARAGE, "open", device_class=None)
+    automation, hass = _make_automation([CFG_GARAGE], states)
+    hass.config_entries.async_entries = lambda *a, **k: [_cm_entry([CFG_GARAGE])]
+    with patch("asyncio.sleep", new=AsyncMock()):
+        success, failed = await automation._send_covers_with_verify(
+            [CFG_GARAGE], "close_cover",
+        )
+    assert success is True and failed == []
+    assert hass.services.async_call.call_count == 0

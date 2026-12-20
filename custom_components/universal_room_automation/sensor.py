@@ -1,6 +1,6 @@
 """Sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.108.62
+# Universal Room Automation vv5.109.0
 # Build: 2026-01-04
 # File: sensor.py
 # v3.3.1.3: Fixed PersonLikelyNextRoomSensor/PersonCurrentPathSensor __init__ signature
@@ -253,6 +253,8 @@ async def async_setup_entry(
             DevicesOfflineSensor(hass, entry),
             # Hierarchical Memory MVP Stage 1 — live write-volume watch.
             URAMemoryStatusSensor(hass, entry),
+            # DECISION-TRAINING-MODE-1 T2: decisions in training (CM device).
+            DecisionTrainingSensor(hass, entry),
             # AI-ROOM-RULES-TRUST-REPAIR-1 D6.3: room-rule accuracy (CM device).
             RoomRulesAccuracySensor(hass, entry),
             # House-State Rung 2a (v5.39.0): CM-device house-policy diagnostic
@@ -5712,6 +5714,64 @@ class CoordinatorManagerSensor(AggregationEntity, SensorEntity):
             # EC-LOADED-VS-INSTALLED-VERSION-1 (version_check.py)
             **_version_status_attrs(self.hass),
         }
+
+
+class DecisionTrainingSensor(AggregationEntity, SensorEntity):
+    """DECISION-TRAINING-MODE-1 T2 (display only).
+
+    Entity: sensor.ura_decision_training
+    Device: URA: Coordinator Manager
+    State: number of decisions in ``training``. Attributes: the per-decision
+    calibrator result (state, threshold, p_meets_target, p_local, recall,
+    counts, blocked_by, declined_offer). Refreshed every 5 min.
+    """
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:school-outline"
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        super().__init__(hass, entry)
+        from homeassistant.helpers.device_registry import DeviceInfo
+        from .const import VERSION
+        self._attr_unique_id = f"{DOMAIN}_decision_training"
+        self._attr_name = "Decision Training"
+        self.entity_id = "sensor.ura_decision_training"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, "coordinator_manager")},
+            name="URA: Coordinator Manager",
+            manufacturer="Universal Room Automation",
+            model="Coordinator Manager",
+            sw_version=VERSION,
+        )
+
+    def _cal(self):
+        return self.hass.data.get(DOMAIN, {}).get("decision_calibrator")
+
+    @property
+    def native_value(self):
+        cal = self._cal()
+        return cal.training_count() if cal is not None else 0
+
+    @property
+    def extra_state_attributes(self):
+        cal = self._cal()
+        return {"decisions": cal.snapshot()} if cal is not None else {}
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        from datetime import timedelta as _timedelta  # noqa: PLC0415
+        from homeassistant.helpers.event import (  # noqa: PLC0415
+            async_track_time_interval,
+        )
+
+        @callback
+        def _tick(_now):
+            self.async_write_ha_state()
+
+        self.async_on_remove(async_track_time_interval(
+            self.hass, _tick, _timedelta(minutes=5),
+        ))
 
 
 class URAMemoryStatusSensor(AggregationEntity, SensorEntity):

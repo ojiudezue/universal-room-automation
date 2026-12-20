@@ -1,0 +1,25 @@
+{
+  "format_version": "2.0",
+  "author": "ojiudezue",
+  "session_id": "a8e9df0b",
+  "entry_id": "435",
+  "timestamp": "2026-12-20T21:10:21Z",
+  "type": "pivot",
+  "weight": "significant",
+  "title": "Garage training labels: a close is a 'false open' only without entry evidence; no-entry close needs a confirm sensor",
+  "summary": "Tier-3 review A found that the plan's own outcome definitions would have taught the house wrong lessons. C5 counted any manual close within 300 s of a URA open as a reversal (false open), so a driver closing the door behind themselves after walking in was a false open. C6 ran the no-entry close and FALSE label even with no confirm (house-door) sensor configured, so at Madrone every real arrival where the person walked in and left the door open would be closed after 3 min, paged 'nobody came in', and labelled false. Both plan definitions were amended and the code fixed (6eb897c9f): a manual close is a reversal only if no entry evidence (garage occupancy, vehicle, confirm entity, the person's house BLE turning home) arrived since the open; the no-entry close runs only when a confirm entity exists, otherwise the episode ends 'unconfirmed' and the existing unconfirmed-share page asks for a confirm sensor.",
+  "why": "Training graduates on the measured false-open rate. Labels that call normal behaviour a false open would hold every house in training forever (or decline at day 21) and the no-entry close would actively close doors on real arrivals. The safety gates were never the problem: framings B, D and G found no gate leak. The defect lived in the plan's definitions, which the build copied faithfully, so only a framing that re-derived the definitions (local correctness) caught it.",
+  "alternatives_considered": [
+    "Keep the definitions and require a confirm entity before training can start: rejected, it blocks houses without a house-door sensor and the operator wants it to work with the phone alone.",
+    "Treat any close as neutral (no reversal label at all): rejected, loses the main false-open signal the operator asked for ('detecting false opens and closing quickly')."
+  ],
+  "implications": "Houses without a confirm sensor still train, but on fewer labelled outcomes (hits need entry evidence or the fail-safe/prompt; falses need a no-entry signal they cannot produce), so graduation leans on prompt answers and the unconfirmed page pushes the operator to configure a confirm entity. Same review round also blocked on 10 guard tests (registry-not-names ratchet in the new controller, a Bug Class #34 shadow import), now in a second fix-up.",
+  "confidence": "high",
+  "revisit_trigger": "Live data shows a house never graduating because too many episodes end 'unconfirmed', or a confirm sensor that fires on non-arrivals (pets, other residents) inflating hits.",
+  "refs": [
+    "docs/planning/PLANNING_garage_arrive_depart.md (C5, C6 amendments)",
+    "docs/planning/PLANNING_decision_training_mode.md",
+    "commit 6eb897c9f on garage-arrive-depart-d1d2",
+    "card GARAGE-ARRIVE-DEPART-AUTO-1"
+  ]
+}

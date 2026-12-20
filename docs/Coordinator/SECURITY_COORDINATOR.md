@@ -549,7 +549,7 @@ SECURITY_LIGHT_PATTERNS = {
 
 ---
 
-## 7b. LOCK REGIME VS ARMING (GARAGE-REMOTE-LOCKOUT-SCHEDULE-1 Phase 1, branch `feature/sc-garage-lockout-phase1`, NOT deployed)
+## 7b. LOCK REGIME VS ARMING (GARAGE-REMOTE-LOCKOUT-SCHEDULE-1 Phase 1, shipped v5.108.1)
 
 Arming (ArmedState, auto-follow, sanction checker, alerts) and the **lock regime** (what is
 locked) are separate. `domain_coordinators/security_lock_regime.py` `LockRegimeController`,
@@ -573,8 +573,8 @@ step rejects overlap). It never touches ArmedState and never goes through `evalu
   egress unlock configured, kill switch ON → OFF, and SC teardown when the LIVE CM entry says SC
   should not run (the Enabled switch's real disable path). **Release is never suppressed by SC
   observation mode.** A release also unlocks a lockout whose `lock.lock` is still in flight.
-- **House edges never release on their own (HOUSE-STATE-FIRST-PRINCIPLES-1 step 1a D4, branch
-  `feature/house-state-step1a`, NOT deployed; plan `docs/planning/PLANNING_house_state_axes_step1.md` rev 3, INV-LOCK).**
+- **House edges never release on their own (HOUSE-STATE-FIRST-PRINCIPLES-1 step 1a D4, shipped
+  v5.108.19; plan `docs/planning/PLANNING_house_state_axes_step1.md` rev 3, INV-LOCK).**
   HOME_* and ARRIVING are body evidence (census or any zone occupied), not identity. While an episode is open
   (reason != `none`) a HOME_* / ARRIVING edge (or the boot recheck reading one) releases ONLY when its trigger is in
   `LOCK_HOUSE_RELEASE_OPERATOR_TRIGGERS` (`override_set`, `override_clear`; rung 1); otherwise it records
@@ -633,7 +633,7 @@ step rejects overlap). It never touches ArmedState and never goes through `evalu
   (teardown reads "should run", no release); Presence observation ON (no edges); first 120 s
   after a restart (edges do not engage); SC observation ON is not "zero writes" for releases.
 
-### 7c. Never-auto-lock locks + the away lock (SC-LOCK-SWEEP-EXCLUDE-1 + SC-LOCK-REGIME-DOOR-LOCKS-1, branch `feature/sc-lock-exclude-away-lock`, NOT deployed)
+### 7c. Never-auto-lock locks + the away lock (SC-LOCK-SWEEP-EXCLUDE-1 + SC-LOCK-REGIME-DOOR-LOCKS-1, shipped)
 
 Plan: `docs/planning/PLANNING_sc_lock_exclude_and_door_regime.md` rev 3.
 
@@ -677,6 +677,41 @@ Plan: `docs/planning/PLANNING_sc_lock_exclude_and_door_regime.md` rev 3.
   cover them), its no-target early return, the re-arm kill-switch / entities gate (the engage
   predicate re-checks both), and `_clear_attempted`'s save (always paired with the stamp-pop
   save). Each is backed by a tested layer; removing one alone cannot cause a wrong lock write.
+
+### 7d. Garage command helper, empty-garage close, departure close (GARAGE-ARRIVE-DEPART-AUTO-1 D1/D2)
+
+Plan `docs/planning/PLANNING_garage_arrive_depart.md` rev 2 (+ operator amendment 2026-12-20).
+`domain_coordinators/security_garage_auto.py` `GarageAutoController` (built in SC `async_setup`) is the ONE
+place a URA garage command is issued (`_issue_garage_command`). The periodic sweep and the lockdown no
+longer put `cover.close_cover` in the CM action batch: they queue `(door, reason, alert)` on
+`SecurityCoordinator._pending_garage_closes`, and `evaluate()` drains the queue through the helper AFTER
+the observation gate (observation mode logs `would close`, sends nothing). The helper applies, with no
+`await` between the last check and the call:
+- **INV-G6:** the cover's registry `platform` must be in `GARAGE_DISCRETE_COMMAND_PLATFORMS`
+  (`esphome` today, verified from HA `components/esphome/cover.py`: close = `cover_command(position=0.0)`),
+  and the door must read `open`/`closed` (unknown/unavailable or stuck in travel > `GARAGE_TRAVEL_MAX_S`
+  = refused + NM once per door per day). A door on another platform is never commanded, sweep included.
+- **INV-G4:** per-door in-flight lock; no second command within `GARAGE_CLOSE_READBACK_S`.
+- **INV-G3** (skipped only for a security-alert lockdown; both lockdown callers are alerts): the garage
+  room's inputs (room entries whose `area_id` is the door's registry area; motion / presence / occupancy
+  lists + room-camera person legs) must be available, not quarantined (`input_room_quarantined`, error =
+  quarantined), off for `GARAGE_CLOSE_CLEAR_S`; the room's fused occupancy off; a garage with no
+  still-capable input waits `GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY`; room-camera vehicle legs clear for
+  `GARAGE_VEHICLE_CLEAR_S`; no manual-open hold-off (`GARAGE_MANUAL_OPEN_HOLDOFF_MIN`).
+- Seam C4 ledger note (local ring + `decision_calibrator` when loaded) BEFORE the service call, which
+  carries `context=ura_write_context()`.
+
+The sweep pre-checks INV-G3 and spends no retry on a held door (`_last_lock_sweep["garage_held"]`).
+D1 (tick every `GARAGE_AUTO_TICK_S`): an open door, clear, whose activity anchor (door change and every
+input change) is older than `GARAGE_EMPTY_CLOSE_MIN` (or the motion-only dwell) closes, reason
+`empty_garage`; a garage with no resolved room is inert. D2: a `home -> not_home` person edge held
+`GARAGE_DEPART_EDGE_HOLD_S` (a return cancels), not a stale source (`arrival_edges.stale_source_departure`),
+binds to doors opened within `GARAGE_DEPART_BIND_S` before the edge; after `GARAGE_DEPART_CLOSE_S` the
+bound door closes, reason `departure`, retried on the tick while a vehicle/occupancy blocker clears. The
+bound departure skips a MANUAL hold-off only (the leaver's own open). Kill: `switch.ura_security_garage_auto_close`
+(D1 and D2 only; the sweep and lockdown keep closing through the helper).
+Room rules: the executor blocks `cover` / `button` / `switch` entities on the same registry device as a
+configured or garage-class cover; room cover automation uses the configured-first guard.
 
 ## 8. HOUSE STATE INTEGRATION
 

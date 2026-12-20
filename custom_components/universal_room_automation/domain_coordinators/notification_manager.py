@@ -45,6 +45,9 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 
 from ..const import (
+    GARAGE_ARRIVE_ACTION_PREFIX,
+    GARAGE_CLOSE_ACTION_PREFIX,
+    TRAINING_ACTION_PREFIX,
     CONF_NM_ALERT_LIGHTS,
     CONF_NM_COMPANION_ENABLED,
     CONF_NM_COMPANION_SEVERITY,
@@ -1734,8 +1737,13 @@ class NotificationManager:
         route_reason: str | None = None,
         *,
         quiet: bool = False,
+        companion_actions: list[dict[str, Any]] | None = None,
     ) -> bool:
         """Main notification entry point — called by coordinators.
+
+        ``companion_actions`` (GARAGE-ARRIVE-DEPART-AUTO-1 Amendment 2):
+        extra Companion App action buttons placed before the standard ones
+        on a non-critical, non-quiet push (e.g. ``URA_GARAGE_CLOSE|<cover>``).
 
         Returns True when the notification went through the delivery path,
         False when it was dropped before it (disabled, kill switch, quiet
@@ -2298,6 +2306,7 @@ class NotificationManager:
                         snapshot_url=snapshot_url,
                         snapshot_path=snapshot_path,
                         quiet=quiet,
+                        extra_actions=companion_actions,
                     )
                     channels_fired.append("companion")
                     fired_for_person.append("companion")
@@ -2786,6 +2795,7 @@ class NotificationManager:
         menu_safe: bool = False,
         reply: bool = False,
         quiet: bool = False,
+        extra_actions: list[dict[str, Any]] | None = None,
     ) -> None:
         """Send notification via HA Companion App.
 
@@ -2830,6 +2840,7 @@ class NotificationManager:
             else:
                 data["data"] = {
                     "actions": [
+                        *(extra_actions or []),
                         {"action": "ACKNOWLEDGE_URA", "title": "Acknowledge"},
                         {"action": "STATUS_URA", "title": "Status"},
                         {"action": "SILENCE_URA", "title": "Silence 30min"},
@@ -4274,6 +4285,38 @@ class NotificationManager:
     def _handle_companion_action(self, event: Event) -> None:
         """Handle companion app notification action button press."""
         action = event.data.get("action", "")
+        if isinstance(action, str) and action.startswith(GARAGE_CLOSE_ACTION_PREFIX):
+            # GARAGE-ARRIVE-DEPART-AUTO-1 Amendment 2: the operator's Close
+            # on "open N min; I can't confirm it's empty". Routed through the
+            # ONE garage helper (INV-G6 / G4 still apply; the operator's tap
+            # stands in for the occupancy check).
+            door = action[len(GARAGE_CLOSE_ACTION_PREFIX):]
+            manager = self.hass.data.get(DOMAIN, {}).get("coordinator_manager")
+            sc = manager.coordinators.get("security") if manager is not None else None
+            ctrl = getattr(sc, "garage_auto", None) if sc is not None else None
+            if ctrl is not None and door:
+                self.hass.async_create_task(
+                    ctrl.request_close(door, "operator_button", alert=True)
+                )
+            return
+        if isinstance(action, str) and action.startswith(GARAGE_ARRIVE_ACTION_PREFIX):
+            # GARAGE-ARRIVE-DEPART-AUTO-1 D4 (operator amendment): the ask
+            # prompt's Yes / No and the "I'm arriving" fail-safe. Policy and
+            # every gate live in the consumer (AutoOpenController).
+            manager = self.hass.data.get(DOMAIN, {}).get("coordinator_manager")
+            sc = manager.coordinators.get("security") if manager is not None else None
+            ctrl = getattr(sc, "garage_auto", None) if sc is not None else None
+            auto_open = getattr(ctrl, "auto_open", None) if ctrl is not None else None
+            if auto_open is not None:
+                self.hass.async_create_task(auto_open.async_handle_action(action))
+            return
+        if isinstance(action, str) and action.startswith(TRAINING_ACTION_PREFIX):
+            # DECISION-TRAINING-MODE-1 T2: Accept / Keep training / Turn off
+            # (decline page) and Undo (graduation page).
+            cal = self.hass.data.get(DOMAIN, {}).get("decision_calibrator")
+            if cal is not None:
+                cal.handle_action(action, dt_util.utcnow())
+            return
         if action == "ACKNOWLEDGE_URA":
             # C-MED-2: companion route is operator-grade — stamp the
             # authority reason so the ack audit row records it.

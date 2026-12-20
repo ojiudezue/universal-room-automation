@@ -7,39 +7,94 @@ in entity_map.json with how it was resolved.
 """
 from __future__ import annotations
 
+import re
+
 
 DOOR_CLASSES = {"garage", "door", "gate"}  # covers that open a way into the house: never a one-tap or slider control
 
 
 class Resolver:
-    def __init__(self, entities, entries, states, users, entry_opts=None):
+    def __init__(self, entities, entries, states, users, entry_opts=None, devices=None, areas=None, house=None):
         self.entry_opts = entry_opts or {}
+        self.areas = {a["area_id"]: a.get("name") or a["area_id"] for a in (areas or [])}
         self.ent = {e["entity_id"]: e for e in entities}
         self.by_uid = {(e["platform"], e["unique_id"]): e["entity_id"] for e in entities}
         self.entries = entries
         self.states = {s["entity_id"]: s for s in states}
         self.users = users
+        self.devices = {d["id"]: d for d in (devices or [])}
         self._used: dict[str, str] = {}
         self._missing: list[str] = []
+        self._house_name = house
+        self._house = None
+
+    # --- house facts (house.py): built on first use, so tests that build a bare Resolver get the default house
+    @property
+    def house(self):
+        if self._house is None:
+            import house as _h
+            self._house = _h.House(self, self._house_name or _h.DEFAULT_HOUSE)
+        return self._house
+
+    def device(self, device_id):
+        return self.devices.get(device_id) if device_id else None
+
+    # --- areas (registry): the entity's own area, else its device's area
+    def area_of(self, entity_id):
+        e = self.ent.get(entity_id) or {}
+        return e.get("area_id") or (self.device(e.get("device_id")) or {}).get("area_id")
+
+    def area_name(self, area_id):
+        return self.areas.get(area_id) or area_id
+
+    def controls(self, domain, platforms=None):
+        """User-facing entities of a domain from the registry (optionally only these integrations): not disabled,
+        not hidden, no entity_category (config/diagnostic switches are not controls). Sorted by entity id."""
+        out = []
+        for eid, e in self.ent.items():
+            if eid.split(".", 1)[0] != domain or (platforms is not None and e.get("platform") not in platforms):
+                continue
+            if e.get("disabled_by") or e.get("hidden_by") or e.get("entity_category"):
+                continue
+            out.append(eid)
+        return sorted(out)
 
     # --- users
     def owner_id(self) -> str:
         return next(u["id"] for u in self.users if u.get("is_owner"))
+
+    def owner_first_name(self, default="the owner") -> str:
+        u = next((u for u in self.users if u.get("is_owner")), {})
+        return (u.get("name") or "").split(" ")[0] or default
+
+    def user_first_name(self, user_id, default="the owner") -> str:
+        u = next((u for u in self.users if u["id"] == user_id), {})
+        if u.get("is_owner"):
+            return self.owner_first_name(default)
+        return (u.get("name") or "").split(" ")[0] or default
 
     # --- rooms
     def room_cfg(self, entry_id):
         return self.entry_opts.get(entry_id, {})
 
     def rooms(self):
-        """URA room config entries (data from config entries; order = title)."""
+        """URA room config entries (data from config entries; order = title). Zone = the Zone Manager's zone_rooms
+        membership (house.py), else the room's own zone field."""
         out = []
+        zm = {}
+        for o in self.entry_opts.values():
+            if isinstance(o.get("zones"), dict):
+                for z, c in o["zones"].items():
+                    for rid in (c or {}).get("zone_rooms") or []:
+                        zm.setdefault(rid, z)
+                break
         for e in self.entries:
             if e["domain"] != "universal_room_automation":
                 continue
             eid = e["entry_id"]
             if (("universal_room_automation", f"{eid}_occupied") in self.by_uid):
                 cfg = self.entry_opts.get(eid, {})
-                out.append({"entry_id": eid, "title": e["title"], "type": cfg.get("room_type"), "zone": cfg.get("zone"), "cfg": cfg})
+                out.append({"entry_id": eid, "title": e["title"], "type": cfg.get("room_type"), "zone": zm.get(eid, cfg.get("zone")), "cfg": cfg})
         return sorted(out, key=lambda r: r["title"])
 
     def room(self, entry_id: str, suffix: str, required=False):
@@ -59,11 +114,30 @@ class Resolver:
             self._missing.append(f"ura:{unique_id}")
         return eid
 
-    def ura_entity(self, entity_id: str, required=True):
+    def ura_person(self, person_key: str, suffix: str, required=True):
+        """A URA per-person entity by its registry unique_id (universal_room_automation_person_<name>_<suffix>).
+
+        URA builds the <name> part from the tracked person's name with mixed casing/slugging per sensor class, so
+        both sides are normalised (lowercase, non-alphanumerics to "_") before comparing. Never by entity id.
+        """
+        def norm(s):
+            return re.sub(r"[^a-z0-9]+", "_", s.lower()).strip("_")
+        pfx, want = "universal_room_automation_person_", norm(person_key)
+        for (plat, uid), eid in self.by_uid.items():
+            if plat == "universal_room_automation" and isinstance(uid, str) and uid.startswith(pfx) and uid.endswith("_" + suffix):
+                if norm(uid[len(pfx):-len(suffix) - 1]) == want:
+                    self._used[eid] = f"ura person {person_key} {suffix}"
+                    return eid
+        if required:
+            self._missing.append(f"ura_person:{person_key}:{suffix}")
+        return None
+
+    def ura_entity(self, entity_id: str, required=True, record=True):
         """A URA house-level entity named explicitly; must be a URA-platform entity in the registry."""
         e = self.ent.get(entity_id)
         if e and e["platform"] == "universal_room_automation":
-            self._used[entity_id] = f"ura entity (registry platform check)"
+            if record:
+                self._used[entity_id] = f"ura entity (registry platform check)"
             return entity_id
         if required:
             self._missing.append(entity_id)

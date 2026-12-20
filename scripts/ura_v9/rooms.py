@@ -10,14 +10,9 @@ from resolve import DOOR_CLASSES
 from views import tile, view, small_btn, TEAL, PHONE_TILE_CSS, back_bar, back_btn
 
 PRIMARY_TYPES = {"bedroom", "common_area", "generic", "media_room", "utility"}
-ZONE_ORDER = ["Back Hallway", "Master Suite", "Entertainment", "Upstairs", "Outside", None, ""]
-
-
-# Dashboard-only extra controls per room (operator 2026-12-19), NOT URA room config: room name -> [(entity_id, label)].
-# They show as light controls on the v9 room page and in the native room popup, never in the room's `lights`.
-ROOM_EXTRAS = {
-    "Master Bedroom": [("light.polyfan_508s_rgb_light", "LEDs")],
-}
+# Zone display order and dashboard-only room extras are house facts (house.py): R.house.zone_order (Zone Manager
+# zones) and R.house.room_extras() (room name -> [(entity_id, label)], operator 2026-12-19, NOT URA room config;
+# shown as light controls on the v9 room page and in the native room popup, never in the room's `lights`).
 ROOM_ROWS_MAX = 7   # "In this room" row cap on the v9 room page (Master Bedroom: 2 lights + Fan LEDs + 2 fans + blinds + URA)
 COLOUR_MODES = {"hs", "xy", "rgb", "rgbw", "rgbww"}
 DIM_MODES = {"brightness", "color_temp", "white"} | COLOUR_MODES
@@ -65,8 +60,8 @@ def room_ents(R, r):
         fan_t=cfg.get("fan_temp_threshold"), adj=cfg.get("adjacent_rooms") or [], egress_cfg=bool(cfg.get("is_egress_window")),
         cover_type=cfg.get("cover_type") or "shade",
         slug=slug(short(r["title"])),
-        # dashboard-only extra controls (ROOM_EXTRAS): kept OUT of `lights`, which feeds the room/zone light counts
-        extras=[dict(entity=R.ext(x, required=False), label=lab) for x, lab in ROOM_EXTRAS.get(short(r["title"]), []) if R.ext(x, required=False)],
+        # dashboard-only extra controls (house room_extras): kept OUT of `lights`, which feeds the room/zone light counts
+        extras=[dict(entity=R.ext(x, required=False), label=lab) for x, lab in R.house.room_extras().get(short(r["title"]), []) if R.ext(x, required=False)],
     )
 
 
@@ -109,9 +104,13 @@ def room_card(R, e, area=None, wrap=False):
 
 def rooms_views(R):
     owner = R.owner_id()
+    H = R.house
+    ZONE_ORDER = H.zone_order
+    outdoor = H.outdoor_zones
     allr = [r for r in R.rooms()]
+    nrooms = len(allr)
     ents = {r["entry_id"]: room_ents(R, r) for r in allr}
-    prim = [r for r in allr if (r["type"] in PRIMARY_TYPES) and (r["zone"] or "") != "Outside"]
+    prim = [r for r in allr if (r["type"] in PRIMARY_TYPES) and (r["zone"] or "") not in outdoor]
     def occ7(r):
         s = R.state(ents[r["entry_id"]]["occ7"] or "")
         try:
@@ -131,10 +130,10 @@ def rooms_views(R):
         return {"type": "conditional", "conditions": [{"condition": "state", "entity": e["occ"], "state": occ_state}], "card": c}
     cards = [vis_card(ents[r["entry_id"]], "on") for r in prim] + [vis_card(ents[r["entry_id"]], "off") for r in top16]
     attn_js = r"""const rooms=E.rooms;let n=0;for(const r of rooms){const off=parseInt(V(r[0])||0)||0;const au=r[1]?V(r[1]):'on';const mm=r[2]?V(r[2]):'off';if(off>0||au==='off'||mm==='on')n++;}"""
-    pills = [("In use first", "/ura-v9/rooms", True)] + [(z, f"/ura-v9/rooms-z-{slug(z)}", False) for z in ZONE_ORDER if z and any((r["zone"] or "") == z for r in allr) and z != "Outside"]
+    pills = [("In use first", "/ura-v9/rooms", True)] + [(z, f"/ura-v9/rooms-z-{slug(z)}", False) for z in ZONE_ORDER if z and any((r["zone"] or "") == z for r in allr) and z not in outdoor]
     ZE = zmod.zones(R, [(r, ents[r["entry_id"]]) for r in allr], ZONE_ORDER)
     pills_html = "".join(f'<span class="btn{" t" if on else ""}" style="pointer-events:none">{t}</span>' for t, _, on in pills)
-    hdr = tile("hdr", attn_js + r"""const now=new Date();return CSS+`<div class="row" style="align-items:flex-start"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">${V(E.n)} of 47 in use · ${T12(now)}</div></div></div>`;""",
+    hdr = tile("hdr", attn_js + r"""const now=new Date();return CSS+`<div class="row" style="align-items:flex-start"><div><div style="font-size:28px;font-weight:300">Rooms</div><div class="s" style="font-size:14px">${V(E.n)} of """ + str(nrooms) + r""" in use · ${T12(now)}</div></div></div>`;""",
                E={"n": R.ura_entity("sensor.universal_room_automation_rooms_occupied"),
                   "rooms": [[e["off"], e["auto"], e["manual"]] for e in all_e]},
                css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"cursor": "default"}, {"height": "auto"}, {"min-height": "68px"}, {"overflow": "visible"}])
@@ -163,7 +162,7 @@ def rooms_views(R):
     legend = tile("x", r"""return CSS+`<div class="xs dim" style="padding-top:6px">● in use · ○ empty (URA’s call) · red = devices offline · orange = window open · lights on/total · fan · blinds · music · Paused = URA off</div>`;""",
                   css=[{"background": "none"}, {"border": "none"}, {"padding": "0 4px"}, {"cursor": "default"}, {"height": "auto"}, {"min-height": "0"}])
     legend.pop("view_layout", None)
-    allbtn = small_btn("All 47 rooms ↓", {"action": "navigate", "navigation_path": "/ura-v9/rooms-all"}, h="44px", radius="12px")
+    allbtn = small_btn(f"All {nrooms} rooms ↓", {"action": "navigate", "navigation_path": "/ura-v9/rooms-all"}, h="44px", radius="12px")
     foot = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "view_layout": {"grid-area": "foot"},
             "layout": {"grid-template-columns": "1fr auto", "grid-gap": "12px", "margin": "0", "align-items": "center"}, "cards": [legend, allbtn]}
     v_rooms = view("rooms", "Rooms", ["hdr pills", "grid grid", "foot foot"], "1fr auto", "auto minmax(0, 1fr) auto", [hdr, pill_row, grid, foot], owner)
@@ -199,7 +198,7 @@ def rooms_views(R):
     zones = {}
     for r in allr:
         zones.setdefault(r["zone"] or "Unzoned", []).append(r)
-    cards = [tile("auto", "return CSS+`<div style=\"font-size:28px;font-weight:300\">All 47 rooms</div><div class=\"s\" style=\"font-size:14px\">Scrolls down by zone · tap a room for its page</div>`;",
+    cards = [tile("auto", f"return CSS+`<div style=\"font-size:28px;font-weight:300\">All {nrooms} rooms</div>" + "<div class=\"s\" style=\"font-size:14px\">Scrolls down by zone · tap a room for its page</div>`;",
                   css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"height": "auto"}, {"min-height": "70px"}])]
     for z in sorted(zones, key=lambda z: ZONE_ORDER.index(z) if z in ZONE_ORDER else 9):
         cards.append(tile("auto", f"return CSS+`<div class=\"cap\">{z} · {len(zones[z])} rooms</div>`;", css=[{"background": "none"}, {"border": "none"}, {"padding": "8px 4px 0"}, {"height": "34px"}]))
