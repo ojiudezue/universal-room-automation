@@ -28,7 +28,7 @@ Do this with each person who agreed in question 9 (Chinenye, Kelechi, Grandma, a
 
 1. **Install** the **Home Assistant** app from the Google Play Store (the icon is a blue house).
 2. **Open it at home, on the home Wi-Fi.** It should find the house by itself. If it does not, ask Oji for the house address to type in.
-3. **Sign in with that person’s own login.** Chinenye and Kelechi already have one. Grandma’s login is new. Oji will send each person’s username and password privately (not in this document). Change the password after the first sign-in if you like.
+3. **Sign in with that person’s own login.** Chinenye and Kelechi already have one. Grandma’s login is new. Each person’s username and password is in the “Logins” tab of the shared Google Doc (not in this repo copy). Change the password after the first sign-in if you like.
 4. **Name the phone** when the app asks (for example “Kelechi Phone”).
 5. **Allow everything the app asks for:** location set to **“Allow all the time”** (not “only while using the app”), notifications, and nearby devices/Bluetooth.
 6. **Keep it running in the background:** in the phone’s Settings → Apps → Home Assistant → Battery, choose **Unrestricted** (or turn off battery optimization). Otherwise Android stops it and the house loses track.
