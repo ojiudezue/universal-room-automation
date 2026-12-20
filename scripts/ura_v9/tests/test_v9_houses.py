@@ -271,7 +271,8 @@ def test_wigton_home_hero_mode_pill_bound_to_unique_id_select(wigton_pres):
     svcs = {o.get("perform_action") for o in acts}
     assert svcs == {None, "homeassistant.turn_off", "cover.close_cover", "button.press", "select.select_option"}  # Away asks first
     s = json.dumps(home)
-    assert "lock.lock" not in s and "script." not in s and "garage" not in s.replace('"garages": []', "")
+    # garage check is on the quick actions only: Wigton's car entities carry "garage" in their ids
+    assert "lock.lock" not in s and "script." not in s and "garage" not in json.dumps(acts)
     blinds = next(o for o in acts if o.get("perform_action") == "cover.close_cover")["target"]["entity_id"]
     rooms_cfg = {c for r in R.rooms() for c in r["cfg"].get("covers") or []}
     assert blinds and set(blinds) <= rooms_cfg and all(R.device_class(c) == "blind" for c in blinds)
