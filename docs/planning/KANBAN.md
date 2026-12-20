@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T17:23:56-06:00_ - _Data commit: `16d780f941d8`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T17:25:15-06:00_ - _Data commit: `87e8e999fe79`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -13,8 +13,8 @@ _Generated: 2026-12-20T17:23:56-06:00_ - _Data commit: `16d780f941d8`_ - _last_r
 | 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 17 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 9 |
-| 🔍 Review | 2 |
+| 🔨 In progress | 8 |
+| 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 4 |
 | 🚀 Shipped (organic open) | 7 |
@@ -784,7 +784,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (9)
+## 🔨 In progress (8)
 _being built_
 
 ### `TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1` - 17 tests fail only inside the full suite (EC export zero-fire + egress display), so every release gate carries 17 known failures — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
@@ -981,19 +981,7 @@ _created 2026-12-20 16:14 · updated 2026-12-20 17:23 · refined_
   - `plan_2026_12_20`: Plan written (Tier 2-DB): D1 battery_configured flag gates 16 battery/Envoy page sites + blind-window guard + battery writes; D2 CONF_ENERGY_RATE_PLAN_SOURCE legacy/rate_file/builtin_pec/none (missing key = legacy, so Madrone unchanged; ...
   - `residual_cost_display`: With rate plan none the EC still prices on PEC internally, so Wigton cost sensors are meaningless until a rate file exists. Non-goal here; folded as a residual (not a new card): fix when Wigton's rate plan arrives.
 
-### `TRAINING-DASHBOARD-1` - A small URA training dashboard: each decision's fit, score, and how soon it graduates — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboarding** - status: **in_progress** - approval: **explicit**
-_created 2026-12-20 17:24 · initial_
-- **Problem / Solution:**
-  - Problem: training progress lives in one sensor's attributes, so nobody can see how a decision is doing or when it will start acting. Solution: a separate small dashboard in the v9 style showing, per decision, the three fit checks (score,...
-- **Origin:** 2026-12-20 - Operator: 'Find candidate decisions for every coordinator. I generally want training to run for no more than a week so we can transition to value quickly... training should likely have a small URA dashboard that shows those ...
-- **Why:** Training is a feature with its own purpose (operator 12-20); it needs its own visible surface, separate from v9.
-- **Next:** Me: mock as a live dashboard at Madrone (ura-training) reading the real garage_open entry; candidates panel filled from TRAINING-CANDIDATES-1.
-- **Tags:** port-look-1to1-visual
-- **Parsimony:** [BUILD (mock first)] No way to see training progress.
-- **Refs:** scripts/ura_v9/
-
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#9 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#8 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -1043,7 +1031,7 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (2)
+## 🔍 Review (3)
 _under review_
 
 ### `NM-DIGEST-TIME-HHMMSS-1` - NM digest never scheduled when the time was saved from the options form (HH:MM:SS) — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -1077,6 +1065,20 @@ _created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
 - **Forensic keys (2):**
   - `root_cause_2026_12_20`: Not a design gap: the v9 home header shows a mood photo chosen by sun elevation + weather (scripts/ura_v9/js.py:91, /local/wallpanel/moods/<mood>/nature_0N.jpg). Madrone has the set in /config/www/wallpanel/moods (8 moods x 6 nature phot...
   - `fix_2026_12_20`: Copied the 48 nature_0*.jpg mood photos (18 MB) from Madrone to Wigton /config/www/wallpanel/moods. No code change, no restart (/config/www existed at Wigton boot so /local is registered). Could not fetch /local from the ssh add-on (no r...
+
+### `TRAINING-DASHBOARD-1` - A small URA training dashboard: each decision's fit, score, and how soon it graduates — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboarding** - status: **review** - approval: **explicit**
+_created 2026-12-20 17:24 · updated 2026-12-20 17:26 · initial_
+- **Problem / Solution:**
+  - Problem: training progress lives in one sensor's attributes, so nobody can see how a decision is doing or when it will start acting. Solution: a separate small dashboard in the v9 style showing, per decision, the three fit checks (score,...
+- **Origin:** 2026-12-20 - Operator: 'Find candidate decisions for every coordinator. I generally want training to run for no more than a week so we can transition to value quickly... training should likely have a small URA dashboard that shows those ...
+- **Why:** Training is a feature with its own purpose (operator 12-20); it needs its own visible surface, separate from v9.
+- **Next:** REVIEW: operator opens URA Training (sidebar) at Madrone and says what to change; I fill the candidates panel when the audit lands.
+- **Tags:** port-look-1to1-visual
+- **Parsimony:** [BUILD (mock first)] No way to see training progress.
+- **Refs:** scripts/ura_v9/
+- **Forensic keys (1):**
+  - `mock_2026_12_20`: Live at Madrone /ura-training (scripts/ura_training/generate.py --save). Renders every decision in sensor.ura_decision_training client-side: 3 fit checks (score/threshold, checkable outcome + clear-answer share, events per week vs 30), f...
 
 ## ⏸️ Waiting on operator (47)
 _needs a human call — groomed first_
@@ -2214,7 +2216,7 @@ _created 2026-12-13 18:30 · updated 2026-12-20 02:04_
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#5 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-20 13:50 · refined ×2_
+_created 2026-12-20 11:49 · updated 2026-12-20 17:26 · refined ×3_
 - **Problem / Solution:**
   - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
 - **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
