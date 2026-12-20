@@ -1,0 +1,19 @@
+{
+ "format_version": "2.0",
+ "entry_id": "438",
+ "author": "ojiudezue",
+ "session_id": "2026-12-20-wigton-garage",
+ "timestamp": "2026-12-20T23:41:53Z",
+ "type": "decision",
+ "weight": "significant",
+ "title": "Training candidates ranked by livable impact, not event volume",
+ "summary": "Operator asked to prioritise training candidates by real livable impact. Measured delivered notifications first: 740 of 889 phone alerts in 7 days at Madrone were perimeter person alerts (207 CRITICAL on all four channels). Order: perimeter alerts, false Away while home, lights-on darkness, garage arrival (in flight), pre-arrival HVAC, egress names, lights-off (skip).",
+ "why": "Volume-based ranking put lights-off first (1353/wk) though it is already 99% right; residents feel alert floods and false Away far more. The notification log turned 'perimeter is noisy' from a hunch into the dominant share of what reaches phones.",
+ "implications": "After the charger build: setup-calibration cycle builds garage then perimeter then Away then lights-on. The perimeter flood likely deserves a direct look at its top sources before training exists.",
+ "revisit_trigger": "Perimeter alert share drops below about a third of delivered notifications, or false-Away spells stop.",
+ "refs": [
+  "docs/planning/AUDIT_training_candidates.md",
+  "kanban TRAINING-CANDIDATES-1",
+  "scripts/ura_training/generate.py"
+ ]
+}
