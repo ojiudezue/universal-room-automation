@@ -299,6 +299,11 @@ class PersonTrackingCoordinator(DataUpdateCoordinator):
         # latch) and after any below-floor / unknown / unavailable reading.
         self._proxy_entity_id: str | None = None
         self._proxy_unsub: Any = None
+        # GARAGE-ARRIVE-DEPART-AUTO-1 D3: the arrival-confidence producer
+        # (arrival_approach.ArrivalApproachProducer, F5 fact, acts on
+        # nothing). Started by async_start_arrival_approach after the first
+        # refresh; published at hass.data[DOMAIN]["arrival_approach"].
+        self.arrival_approach: Any = None
         self._fleet_healthy_since: datetime | None = None
         self._fleet_armed_last: bool = False
         # D2 fleet fraction (PLANNING_ble_rearm_and_fleet_fraction rev 2
@@ -880,10 +885,37 @@ class PersonTrackingCoordinator(DataUpdateCoordinator):
             return raw_state
         return raw_state
 
+    async def async_start_arrival_approach(self) -> None:
+        """D3 wiring: build and start the producer. A failure never blocks
+        the person coordinator (D4 then never acts: no confidence)."""
+        try:
+            from .arrival_approach import ArrivalApproachProducer  # noqa: PLC0415
+
+            producer = ArrivalApproachProducer(self.hass)
+            await producer.async_setup()
+            self.arrival_approach = producer
+            self.hass.data.setdefault(DOMAIN, {})["arrival_approach"] = producer
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Arrival approach producer setup failed", exc_info=True)
+
+    def get_arrival_confidence(self, person: str, door: str) -> tuple | None:
+        """D3 read API: ``(score, episode_hint, groups_fired, table_version)``."""
+        if self.arrival_approach is None:
+            return None
+        return self.arrival_approach.get_arrival_confidence(person, door)
+
     async def async_teardown(self) -> None:
         """Release the proxy listener and flush a pending fleet-memory save
         (called before the unload pop)."""
         self._release_proxy_listener()
+        if self.arrival_approach is not None:
+            try:
+                await self.arrival_approach.async_teardown()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Arrival approach teardown raised", exc_info=True)
+            if self.hass.data.get(DOMAIN, {}).get("arrival_approach") is self.arrival_approach:
+                self.hass.data[DOMAIN].pop("arrival_approach", None)
+            self.arrival_approach = None
         if self._fleet_save_pending and self._fleet_store is not None:
             self._fleet_save_pending = False
             try:

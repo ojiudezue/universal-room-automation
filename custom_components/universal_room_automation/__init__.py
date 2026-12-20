@@ -2234,6 +2234,8 @@ async def _async_start_person_coordinator(
     person_coordinator = PersonTrackingCoordinator(hass, entry)
     await person_coordinator.async_load_fleet_memory()
     await person_coordinator.async_config_entry_first_refresh()
+    # GARAGE-ARRIVE-DEPART-AUTO-1 D3: the arrival-confidence producer.
+    await person_coordinator.async_start_arrival_approach()
     return person_coordinator
 
 
@@ -7533,6 +7535,12 @@ _NO_LIVE_ATTR_KEYS: frozenset[str] = frozenset({
     "garage_empty_close_min_motion_only",
     "garage_depart_close_s",
     "garage_manual_open_holdoff_min",
+    # GARAGE-ARRIVE-DEPART-AUTO-1 D4: read live by the auto-open consumer.
+    "security_auto_open_enabled",
+    "garage_open_min_confidence",
+    "garage_ask_min_confidence",
+    "auto_open_approach_radius_m",
+    "auto_open_no_entry_s",
     # VISION-CROSSING-SHADOW-1: the crossing-vision daily cap Number
     # publishes its value to hass.data; the producer reads it live.
     "crossing_vision_daily_calls",
@@ -7903,6 +7911,12 @@ OPTIONS_RELOAD_SUPPRESS_KEYS: frozenset[str] = frozenset({
     "garage_empty_close_min_motion_only",
     "garage_depart_close_s",
     "garage_manual_open_holdoff_min",
+    # GARAGE-ARRIVE-DEPART-AUTO-1 D4: read live by the auto-open consumer.
+    "security_auto_open_enabled",
+    "garage_open_min_confidence",
+    "garage_ask_min_confidence",
+    "auto_open_approach_radius_m",
+    "auto_open_no_entry_s",
     # VISION-CROSSING-SHADOW-1: read live from hass.data (no CM reload).
     "crossing_vision_daily_calls",
     # VISION-INTERIOR-SIGHTINGS-1 D3: read live from hass.data (no CM reload).

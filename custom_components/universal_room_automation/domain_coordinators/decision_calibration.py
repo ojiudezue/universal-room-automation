@@ -1,0 +1,1264 @@
+"""DECISION-TRAINING-MODE-1 T1 + T2: the CM-owned decision calibrator.
+
+Plan: ``docs/planning/PLANNING_decision_training_mode.md`` rev 2 + operator
+amendment; the seam contract (seam-v2) is identical in the garage plan.
+
+The calibrator owns, per registered decision: episodes (C3), the URA-command
+ledger and attribution (C4/C5), labels (C6), the likelihood-ratio table, the
+threshold, graduation / decline / operator acceptance (C7), the training
+clock, and persistence (one HA Store, ``f"{DOMAIN}.decision_calibration"``).
+It never actuates anything (INV-T4): no ``hass.services`` call anywhere in
+this module. NM pages go through an injected ``notify`` callable.
+
+The consumer (garage: ``AutoOpenController`` in security_garage_auto.py)
+owns the signals, ``score_fn``, ``gate_fn``, the action, the allowlist, the
+target rate and the safety floors (C0).
+
+Every caller passes ``now``; there is no wall-clock read in the math.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import math
+import uuid
+from collections import deque
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any, Callable
+
+from homeassistant.core import callback
+
+from ..const import (
+    CLOCK_INTERVAL_MIN,
+    DAYS_PER_MONTH,
+    DECLINE_REMINDER_DAYS,
+    DOMAIN,
+    DRIFT_FACTOR,
+    DRIFT_WINDOW_DAYS,
+    EPISODE_RING_MAX,
+    GRAD_CONFIDENCE_ACCESS,
+    GRAD_CONFIDENCE_COMFORT,
+    PRIOR_EXPOSURE_MONTHS,
+    RULE_REVERSAL_IGNORED_STATES,
+    THRESHOLD_GRID,
+    TRAINING_ACTION_PREFIX,
+    TRAINING_LOCAL_MIN_P,
+    TRAINING_MAX_DAYS,
+    TRAINING_MIN_DAYS,
+    TRAINING_MIN_POSITIVES,
+    TRAINING_MIN_RECALL,
+    TRAINING_MIN_SUBJECT_POSITIVES,
+    TRAINING_UNCONFIRMED_PAGE_SHARE,
+    TRAINING_UNCONFIRMED_WINDOW_DAYS,
+    ZERO_FIRE_H,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+STORE_KEY = f"{DOMAIN}.decision_calibration"
+STORE_VERSION = 1
+
+TRAINING = "training"
+GRADUATED = "graduated"
+OPERATOR_ACCEPTED = "operator_accepted"
+DECLINED = "declined"
+OFF = "off"
+UNAVAILABLE = "unavailable"
+ACTING_STATES = frozenset({GRADUATED, OPERATOR_ACCEPTED})
+
+HIT = "hit"
+FALSE = "false"
+UNLABELABLE = "unlabelable"
+OUT_OF_SCOPE = "out_of_scope"
+UNCONFIRMED = "unconfirmed"
+
+OUTCOME_KINDS = frozenset({
+    "confirm", "reversal", "prompt_yes", "prompt_no", "fail_safe_open",
+})
+
+_OPEN_STATES = frozenset({"opening", "open"})
+_CLOSE_STATES = frozenset({"closing", "closed"})
+_LEDGER_MAX = 200
+
+
+# --------------------------------------------------------------------- math
+
+
+def gammp(a: float, x: float) -> float:
+    """Regularized lower incomplete gamma P(a, x) (series / continued
+    fraction, Numerical Recipes 6.2). ``a > 0``; ``x <= 0`` -> 0."""
+    if x <= 0.0:
+        return 0.0
+    if a <= 0.0:
+        return 1.0
+    gln = math.lgamma(a)
+    if x < a + 1.0:
+        ap, total, delta = a, 1.0 / a, 1.0 / a
+        for _ in range(1000):
+            ap += 1.0
+            delta *= x / ap
+            total += delta
+            if abs(delta) < abs(total) * 1e-14:
+                break
+        return min(1.0, total * math.exp(-x + a * math.log(x) - gln))
+    b = x + 1.0 - a
+    c = 1.0 / 1e-300
+    d = 1.0 / b
+    h = d
+    for i in range(1, 1000):
+        an = -i * (i - a)
+        b += 2.0
+        d = an * d + b
+        if abs(d) < 1e-300:
+            d = 1e-300
+        c = b + an / c
+        if abs(c) < 1e-300:
+            c = 1e-300
+        d = 1.0 / d
+        de = d * c
+        h *= de
+        if abs(de - 1.0) < 1e-14:
+            break
+    return max(0.0, 1.0 - math.exp(-x + a * math.log(x) - gln) * h)
+
+
+def gamma_cdf(shape: float, rate: float, x: float) -> float:
+    """P(Gamma(shape, rate) <= x). ``rate <= 0`` (no exposure) -> 0."""
+    if rate <= 0.0:
+        return 0.0
+    return gammp(shape, rate * x)
+
+
+def gamma_quantile(shape: float, rate: float, q: float) -> float | None:
+    """Inverse of :func:`gamma_cdf` by bisection (display only)."""
+    if rate <= 0.0:
+        return None
+    lo, hi = 0.0, 1.0
+    while gamma_cdf(shape, rate, hi) < q and hi < 1e9:
+        hi *= 2.0
+    for _ in range(60):
+        mid = (lo + hi) / 2.0
+        if gamma_cdf(shape, rate, mid) < q:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+def derive_garage_open_prior(inputs: dict[str, Any]) -> dict[str, Any]:
+    """T3: build ``DECISION_PRIOR_GARAGE_OPEN_V1`` from the D0 audit numbers
+    (``DECISION_PRIOR_GARAGE_OPEN_V1_INPUTS``). Absent buckets are stored as
+    state ``_other`` (they move totals only)."""
+    fpop = int(inputs["false_population"])
+    counts: dict[str, Any] = {}
+    hits_total = 0
+    for name, (state, h_on, h_off, f_on) in inputs["signals"].items():
+        f_on = min(int(f_on), fpop)
+        counts[name] = {
+            "hits": {state: int(h_on), "_other": int(h_off)},
+            "falses": {state: f_on, "_other": fpop - f_on},
+        }
+        hits_total = max(hits_total, int(h_on) + int(h_off))
+    return {
+        "exposure_months": round(float(inputs["exposure_days"]) / DAYS_PER_MONTH, 4),
+        "hits": hits_total,
+        "falses": fpop,
+        "false_by_t": {},
+        "signal_counts": counts,
+        "fit_date": inputs["fit_date"],
+        "source": inputs["source"],
+    }
+
+
+def naive_bayes_score(signals: dict[str, Any], lr_table: dict[str, Any] | None,
+                      groups: dict[str, str] | None = None) -> float:
+    """Shared scoring arithmetic: odds = base_odds x prod LR, at most ONE
+    contribution per independence group (the strongest |log LR| wins,
+    INV-G5). Unknown signal / state = LR 1. Returns a probability."""
+    table = lr_table or {}
+    try:
+        log_odds = math.log(max(1e-9, float(table.get("base_odds", 1.0))))
+    except (TypeError, ValueError):
+        log_odds = 0.0
+    per_group: dict[str, float] = {}
+    sig_tab = table.get("signals") or {}
+    for name, state in (signals or {}).items():
+        lr = (sig_tab.get(name) or {}).get(str(state))
+        if lr is None:
+            continue
+        try:
+            llr = math.log(max(1e-9, float(lr)))
+        except (TypeError, ValueError):
+            continue
+        group = (groups or {}).get(name, name)
+        prev = per_group.get(group)
+        if prev is None or abs(llr) > abs(prev):
+            per_group[group] = llr
+    log_odds += sum(per_group.values())
+    log_odds = max(-50.0, min(50.0, log_odds))
+    return 1.0 / (1.0 + math.exp(-log_odds))
+
+
+# ----------------------------------------------------------------- spec
+
+
+@dataclass
+class DecisionTarget:
+    label_entity: str
+    manual_open_transitions: tuple[tuple[str, str], ...] = (
+        ("closed", "opening"), ("closed", "open"),
+    )
+    confirm_entities: tuple[str, ...] = ()
+
+
+@dataclass
+class DecisionSpec:
+    decision_id: str
+    safety_class: str
+    signals: dict[str, dict[str, Any]]  # name -> {"states": (...), "group": str}
+    score_fn: Callable[[dict[str, Any], dict[str, Any]], float]
+    score_fn_version: str
+    gate_fn: Callable[[dict[str, Any]], bool]
+    gate_fn_version: str
+    targets: tuple[DecisionTarget, ...]
+    episode_gap_s: float
+    label_window_s: float
+    reversal_window_s: float
+    confirm_window_s: float
+    co_subject_s: float
+    ura_attribution_s: float
+    record_floor: float
+    target_false_per_month: float
+    seed_prior: str | None = None
+
+    def ledger_hash(self) -> str:
+        """C2: score_fn_version, signal schema, label + confirm entities and
+        the windows. Gate, target rate and seed are OUTSIDE the hash."""
+        payload = {
+            "score_fn_version": self.score_fn_version,
+            "signals": {
+                k: {"states": sorted(str(s) for s in v.get("states", ())),
+                    "group": str(v.get("group", k))}
+                for k, v in sorted(self.signals.items())
+            },
+            "targets": sorted(
+                [t.label_entity, sorted(t.confirm_entities)] for t in self.targets
+            ),
+            "windows": [self.episode_gap_s, self.label_window_s,
+                        self.reversal_window_s, self.confirm_window_s,
+                        self.co_subject_s, self.ura_attribution_s],
+        }
+        raw = json.dumps(payload, sort_keys=True, default=str)
+        return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+    def groups(self) -> dict[str, str]:
+        return {k: str(v.get("group", k)) for k, v in self.signals.items()}
+
+
+@dataclass
+class CalibrationResult:
+    state: str
+    threshold: float | None = None
+    lr_table: dict[str, Any] | None = None
+    table_version: int | None = None
+    p_meets_target: float | None = None
+    p_local: float | None = None
+    false_per_month_ucb95: float | None = None
+    recall_at_threshold: float | None = None
+    recall_by_subject: dict[str, float] = field(default_factory=dict)
+    hits: int = 0
+    falses: int = 0
+    misses: int = 0
+    out_of_scope: int = 0
+    unlabelable: int = 0
+    unconfirmed: int = 0
+    days: float = 0.0
+    exposure_months: float = 0.0
+    blocked_by: list[str] = field(default_factory=list)
+    declined_offer: dict[str, Any] | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return dict(self.__dict__)
+
+
+# ------------------------------------------------------------ calibrator
+
+
+def _iso(dt: datetime | None) -> str | None:
+    return dt.isoformat() if isinstance(dt, datetime) else None
+
+
+def _dt(raw: Any) -> datetime | None:
+    if isinstance(raw, datetime):
+        return raw
+    if isinstance(raw, str) and raw:
+        try:
+            return datetime.fromisoformat(raw)
+        except ValueError:
+            return None
+    return None
+
+
+class _Decision:
+    """Mutable per-decision state (persisted except ``spec`` / ``last_accrual``)."""
+
+    def __init__(self, decision_id: str) -> None:
+        self.decision_id = decision_id
+        self.spec: DecisionSpec | None = None
+        self.ledger_hash: str | None = None
+        self.registered_at: datetime | None = None
+        self.exposure_months = 0.0
+        self.last_accrual: datetime | None = None  # memory only
+        self.state = TRAINING
+        self.threshold: float | None = None
+        self.accepted_t: float | None = None
+        self.extensions = 0
+        self.table_version = 0
+        self.lr_table: dict[str, Any] = {}
+        self.episodes: deque = deque(maxlen=EPISODE_RING_MAX)
+        self.misses: deque = deque(maxlen=EPISODE_RING_MAX)
+        self.ledger: deque = deque(maxlen=_LEDGER_MAX)
+        self.offer: dict[str, Any] | None = None
+        self.last_eval_at: datetime | None = None
+        self.last_label_at: datetime | None = None
+        self.decline_paged = False
+        self.declined_at: datetime | None = None
+        self.reminder_sent = False
+        self.last_metrics: dict[str, Any] = {}
+        self.blocked_by: list[str] = []
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "ledger_hash": self.ledger_hash,
+            "registered_at": _iso(self.registered_at),
+            "exposure_months": self.exposure_months,
+            "state": self.state,
+            "threshold": self.threshold,
+            "accepted_t": self.accepted_t,
+            "extensions": self.extensions,
+            "table_version": self.table_version,
+            "lr_table": self.lr_table,
+            "episodes": list(self.episodes),
+            "misses": list(self.misses),
+            "ledger": list(self.ledger),
+            "offer": self.offer,
+            "last_eval_at": _iso(self.last_eval_at),
+            "last_label_at": _iso(self.last_label_at),
+            "decline_paged": self.decline_paged,
+            "declined_at": _iso(self.declined_at),
+            "reminder_sent": self.reminder_sent,
+        }
+
+    def load(self, raw: dict[str, Any]) -> None:
+        self.ledger_hash = raw.get("ledger_hash")
+        self.registered_at = _dt(raw.get("registered_at"))
+        self.exposure_months = float(raw.get("exposure_months") or 0.0)
+        self.state = str(raw.get("state") or TRAINING)
+        self.threshold = raw.get("threshold")
+        self.accepted_t = raw.get("accepted_t")
+        self.extensions = int(raw.get("extensions") or 0)
+        self.table_version = int(raw.get("table_version") or 0)
+        self.lr_table = dict(raw.get("lr_table") or {})
+        self.episodes = deque(raw.get("episodes") or [], maxlen=EPISODE_RING_MAX)
+        self.misses = deque(raw.get("misses") or [], maxlen=EPISODE_RING_MAX)
+        self.ledger = deque(raw.get("ledger") or [], maxlen=_LEDGER_MAX)
+        self.offer = raw.get("offer")
+        self.last_eval_at = _dt(raw.get("last_eval_at"))
+        self.last_label_at = _dt(raw.get("last_label_at"))
+        self.decline_paged = bool(raw.get("decline_paged"))
+        self.declined_at = _dt(raw.get("declined_at"))
+        self.reminder_sent = bool(raw.get("reminder_sent"))
+
+
+class DecisionCalibrator:
+    """Seam C0-C10. Construct, ``await async_load()``, consumers
+    ``register()``; the CM drives ``async_tick()`` hourly and
+    ``async_stop()`` at teardown."""
+
+    def __init__(
+        self,
+        hass: Any,
+        *,
+        store: Any = None,
+        notify: Callable[..., Any] | None = None,
+        track_state: Callable[..., Any] | None = None,
+        states_get: Callable[[str], Any] | None = None,
+        priors: dict[str, dict[str, Any]] | None = None,
+    ) -> None:
+        self._hass = hass
+        self._store = store
+        self._notify = notify
+        self._track_state = track_state
+        self._states_get = states_get or (
+            (lambda eid: hass.states.get(eid)) if hass is not None else (lambda eid: None)
+        )
+        self._priors = priors
+        self._decisions: dict[str, _Decision] = {}
+        self._raw_loaded: dict[str, Any] = {}
+        self._loaded = False
+        self._load_failed = False
+        self._state_unsub: Any = None
+        self._paged: dict[str, str] = {}  # key -> ISO day
+        self.evaluations = 0  # since setup (diagnostic)
+
+    # ------------------------------------------------------------ store
+
+    def _get_store(self) -> Any:
+        if self._store is None:
+            from homeassistant.helpers.storage import Store  # noqa: PLC0415
+
+            self._store = Store(self._hass, STORE_VERSION, STORE_KEY)
+        return self._store
+
+    async def async_load(self) -> None:
+        """Load before any consumer registers. A failure = every decision
+        ``unavailable`` (the consumer never acts) and nothing is saved, so a
+        good Store is never overwritten by an empty one."""
+        try:
+            raw = await self._get_store().async_load()
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Decision calibration: Store load failed", exc_info=True)
+            self._load_failed = True
+            self._loaded = True
+            return
+        if raw is not None and not isinstance(raw, dict):
+            self._load_failed = True
+            self._loaded = True
+            return
+        self._raw_loaded = dict((raw or {}).get("decisions") or {})
+        self._loaded = True
+
+    def _save(self) -> None:
+        if self._load_failed or not self._loaded:
+            return
+        try:
+            self._get_store().async_delay_save(self._payload, 5)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Decision calibration: save scheduling failed", exc_info=True)
+
+    def _payload(self) -> dict[str, Any]:
+        out = dict(self._raw_loaded)
+        for did, d in self._decisions.items():
+            out[did] = d.to_dict()
+        return {"decisions": out}
+
+    # ---------------------------------------------------------- register
+
+    def _prior(self, spec: DecisionSpec) -> dict[str, Any] | None:
+        if not spec.seed_prior:
+            return None
+        if self._priors is not None and spec.seed_prior in self._priors:
+            return self._priors[spec.seed_prior]
+        from .. import const as _c  # noqa: PLC0415
+
+        prior = getattr(_c, spec.seed_prior, None)
+        return prior if isinstance(prior, dict) else None
+
+    def register(self, spec: DecisionSpec, now: datetime) -> None:
+        """C2. Same ledger hash = no-op for clock and ledger (restarts and
+        re-registers never reset training). A changed hash resets the ledger
+        and the clock and pages once."""
+        d = self._decisions.get(spec.decision_id)
+        if d is None:
+            d = _Decision(spec.decision_id)
+            raw = self._raw_loaded.get(spec.decision_id)
+            if isinstance(raw, dict):
+                try:
+                    d.load(raw)
+                except Exception:  # noqa: BLE001
+                    _LOGGER.warning("Decision calibration: bad stored record for %s",
+                                    spec.decision_id, exc_info=True)
+                    d = _Decision(spec.decision_id)
+            self._decisions[spec.decision_id] = d
+        new_hash = spec.ledger_hash()
+        d.spec = spec
+        if d.ledger_hash != new_hash or d.registered_at is None:
+            had_history = d.ledger_hash is not None
+            fresh = _Decision(spec.decision_id)
+            fresh.spec = spec
+            fresh.ledger_hash = new_hash
+            fresh.registered_at = now
+            self._decisions[spec.decision_id] = fresh
+            d = fresh
+            if had_history:
+                self._page(
+                    f"hash_reset:{spec.decision_id}", now,
+                    f"Training restarted: {spec.decision_id}",
+                    f"The signals or windows of {spec.decision_id} changed, so its "
+                    "training ledger and clock restarted.",
+                )
+        if d.table_version == 0 or not d.lr_table:
+            d.lr_table = self._derive_table(d)
+            d.table_version = max(1, d.table_version + 1)
+        d.last_accrual = now
+        self._resubscribe()
+        self._save()
+
+    def _resubscribe(self) -> None:
+        if self._track_state is None:
+            return
+        if self._state_unsub is not None:
+            try:
+                self._state_unsub()
+            except Exception:  # noqa: BLE001
+                pass
+            self._state_unsub = None
+        ents = sorted({
+            t.label_entity for d in self._decisions.values() if d.spec
+            for t in d.spec.targets
+        })
+        if ents:
+            self._state_unsub = self._track_state(self._hass, ents, self._on_label_state)
+
+    async def async_stop(self) -> None:
+        if self._state_unsub is not None:
+            try:
+                self._state_unsub()
+            except Exception:  # noqa: BLE001
+                pass
+            self._state_unsub = None
+
+    # ---------------------------------------------------------- evaluate
+
+    def evaluate(
+        self, decision_id: str, subject: str, target: str, now: datetime,
+        signals: dict[str, Any], *, table_version: int | None,
+        acted: bool = False, episode_hint: str | None = None,
+    ) -> str | None:
+        """C3. Returns the episode id (None if not registered / unavailable)."""
+        d = self._decisions.get(decision_id)
+        if d is None or d.spec is None or self._load_failed:
+            return None
+        spec = d.spec
+        if target not in {t.label_entity for t in spec.targets}:
+            return None
+        self.evaluations += 1
+        d.last_eval_at = now
+        ep = self._open_episode(d, subject, target, now)
+        if ep is None:
+            ep = {
+                "id": uuid.uuid4().hex, "subject": subject, "target": target,
+                "start": now.isoformat(), "last": now.isoformat(),
+                "peak_at": now.isoformat(), "signals": {}, "score": -1.0,
+                "gate": False, "closed": False, "table_version": table_version,
+                "acted": False, "acted_at": None, "status": "open",
+                "label": None, "label_source": None, "group": None,
+                "hint": episode_hint, "snapshot": True,
+            }
+            d.episodes.append(ep)
+        ep["last"] = now.isoformat()
+        if episode_hint and not ep.get("hint"):
+            ep["hint"] = episode_hint
+        try:
+            score = float(spec.score_fn(dict(signals), d.lr_table))
+        except Exception:  # noqa: BLE001
+            score = 0.0
+        if ep.get("label") is None and score >= float(ep.get("score", -1.0)):
+            ep["score"] = score
+            ep["signals"] = {k: str(v) for k, v in signals.items()}
+            ep["peak_at"] = now.isoformat()
+            try:
+                ep["gate"] = bool(spec.gate_fn(dict(signals)))
+            except Exception:  # noqa: BLE001
+                ep["gate"] = False
+            st = self._states_get(target)
+            ep["closed"] = getattr(st, "state", None) == "closed"
+            ep["table_version"] = table_version
+            ep["snapshot"] = score >= spec.record_floor
+        if acted and not ep.get("acted"):
+            ep["acted"] = True
+            ep["acted_at"] = now.isoformat()
+        self._save()
+        return ep["id"]
+
+    def _open_episode(self, d: _Decision, subject: str, target: str,
+                      now: datetime) -> dict[str, Any] | None:
+        gap = d.spec.episode_gap_s if d.spec else 0
+        for ep in reversed(d.episodes):
+            if ep["subject"] != subject or ep["target"] != target:
+                continue
+            if ep["status"] != "open":
+                return None
+            last = _dt(ep["last"])
+            if last is not None and (now - last).total_seconds() > gap:
+                ep["status"] = "closed"
+                return None
+            return ep
+        return None
+
+    def end_episode(self, decision_id: str, subject: str, target: str,
+                    now: datetime) -> None:
+        d = self._decisions.get(decision_id)
+        if d is None:
+            return
+        for ep in reversed(d.episodes):
+            if ep["subject"] == subject and ep["target"] == target:
+                if ep["status"] == "open":
+                    ep["status"] = "closed"
+                    self._save()
+                return
+
+    def latest_episode(self, decision_id: str, subject: str,
+                       target: str) -> dict[str, Any] | None:
+        d = self._decisions.get(decision_id)
+        if d is None:
+            return None
+        for ep in reversed(d.episodes):
+            if ep["subject"] == subject and ep["target"] == target:
+                return ep
+        return None
+
+    # ------------------------------------------------ ledger + attribution
+
+    def note_ura_command(self, target: str, service: str, now: datetime,
+                         source: str) -> None:
+        """C4: every URA command on a label entity, BEFORE the call."""
+        for d in self._decisions.values():
+            if d.spec and target in {t.label_entity for t in d.spec.targets}:
+                d.ledger.append({"target": target, "service": service,
+                                 "at": now.isoformat(), "source": source})
+        self._save()
+
+    def _ura_command_within(self, d: _Decision, target: str, direction: str,
+                            now: datetime, window_s: float) -> dict[str, Any] | None:
+        want = "open_cover" if direction == "open" else "close_cover"
+        for rec in reversed(d.ledger):
+            if rec["target"] != target or rec["service"] != want:
+                continue
+            at = _dt(rec["at"])
+            if at is None:
+                continue
+            age = (now - at).total_seconds()
+            if 0 <= age <= window_s:
+                return rec
+            if age > window_s:
+                return None
+        return None
+
+    def attribute(self, decision_id: str, target: str, old: str | None,
+                  new: str | None, now: datetime, context: Any = None) -> str | None:
+        """C5: ``"ura"`` / ``"manual"`` for a direction-bearing change out of
+        a settled state, else None (transitional, unknown, completion)."""
+        d = self._decisions.get(decision_id)
+        if d is None or d.spec is None:
+            return None
+        if new in RULE_REVERSAL_IGNORED_STATES - _OPEN_STATES - _CLOSE_STATES:
+            return None
+        if old not in ("open", "closed") or new in (None, old):
+            return None
+        if old == "closed" and new in _OPEN_STATES:
+            direction = "open"
+        elif old == "open" and new in _CLOSE_STATES:
+            direction = "close"
+        else:
+            return None
+        if self._ura_command_within(d, target, direction, now, d.spec.ura_attribution_s):
+            return "ura"
+        try:
+            from ..ura_context import is_ura_context  # noqa: PLC0415
+
+            if is_ura_context(context):
+                return "ura"
+        except Exception:  # noqa: BLE001
+            pass
+        return "manual"
+
+    @callback
+    def _on_label_state(self, event: Any) -> None:
+        data = getattr(event, "data", {}) or {}
+        new = data.get("new_state")
+        old = data.get("old_state")
+        now = getattr(new, "last_changed", None) or getattr(event, "time_fired", None)
+        if not isinstance(now, datetime):
+            from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+            now = dt_util.utcnow()
+        self.note_state_change(
+            data.get("entity_id"), getattr(old, "state", None),
+            getattr(new, "state", None), now, getattr(new, "context", None),
+        )
+
+    def note_state_change(self, target: str, old: str | None, new: str | None,
+                          now: datetime, context: Any = None) -> None:
+        for did, d in self._decisions.items():
+            if d.spec is None or target not in {t.label_entity for t in d.spec.targets}:
+                continue
+            who = self.attribute(did, target, old, new, now, context)
+            if who != "manual":
+                continue
+            if old == "closed":
+                spec_t = next(t for t in d.spec.targets if t.label_entity == target)
+                if (old, new) in spec_t.manual_open_transitions:
+                    self._label_manual_open(d, target, now)
+            elif old == "open":
+                self._label_manual_close(d, target, now)
+        self._save()
+
+    # ------------------------------------------------------------ labels
+
+    def _label(self, d: _Decision, ep: dict[str, Any], label: str, source: str,
+               group: str | None, now: datetime) -> None:
+        ep["label"] = label
+        ep["label_source"] = source
+        ep["group"] = group or ep["id"]
+        ep["labelled_at"] = now.isoformat()
+        if ep["status"] == "open":
+            ep["status"] = "closed"
+        if not ep.get("snapshot"):
+            # record_floor gates snapshot storage, never the counts.
+            ep["score"] = None
+        d.last_label_at = now
+
+    def _in_scope(self, d: _Decision, ep: dict[str, Any]) -> bool:
+        try:
+            return bool(d.spec.gate_fn(dict(ep.get("signals") or {})))
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _label_manual_open(self, d: _Decision, target: str, now: datetime) -> None:
+        spec = d.spec
+        window = spec.label_window_s
+        cands = []
+        for ep in d.episodes:
+            if ep["target"] != target or ep.get("label") is not None or ep.get("acted"):
+                continue
+            peak = _dt(ep["peak_at"])
+            if peak is None or not (0 <= (now - peak).total_seconds() <= window):
+                continue
+            if not self._in_scope(d, ep) or not ep.get("closed"):
+                continue
+            cands.append((peak, ep))
+        if not cands:
+            best = None
+            for ep in d.episodes:
+                peak = _dt(ep["peak_at"])
+                if ep["target"] == target and peak is not None and (
+                    0 <= (now - peak).total_seconds() <= window
+                ):
+                    if best is None or (ep.get("score") or 0) > (best.get("score") or 0):
+                        best = ep
+            d.misses.append({
+                "target": target, "at": now.isoformat(), "source": "manual_open",
+                "snapshot": dict(best["signals"]) if best else None,
+                "subject": best["subject"] if best else None,
+            })
+            d.last_label_at = now
+            return
+        cands.sort(key=lambda x: x[0])
+        anchor = cands[-1][0]
+        group = uuid.uuid4().hex
+        members = [ep for peak, ep in cands
+                   if abs((anchor - peak).total_seconds()) <= spec.co_subject_s]
+        subjects = {ep["subject"] for ep in members}
+        for ep in members:
+            self._label(d, ep, HIT, "manual_open", group, now)
+        # C6: the same subject's episodes on OTHER targets in the window.
+        for ep in d.episodes:
+            peak = _dt(ep["peak_at"])
+            if (
+                ep["target"] != target and ep["subject"] in subjects
+                and ep.get("label") is None and not ep.get("acted")
+                and peak is not None and 0 <= (now - peak).total_seconds() <= window
+            ):
+                self._label(d, ep, UNLABELABLE, "sibling_target", None, now)
+
+    def _label_manual_close(self, d: _Decision, target: str, now: datetime) -> None:
+        """C5 reversal: a manual close within ``reversal_window_s`` of a URA
+        open on the target -> the acted episode is FALSE."""
+        rec = self._ura_command_within(d, target, "open", now, d.spec.reversal_window_s)
+        if rec is None:
+            return
+        for ep in reversed(d.episodes):
+            if ep["target"] == target and ep.get("acted") and ep.get("label") is None:
+                self._label(d, ep, FALSE, "reversal", None, now)
+                return
+
+    def note_outcome(self, decision_id: str, subject: str, target: str,
+                     kind: str, now: datetime) -> bool:
+        """C6 acted labels + the amendment's prompt / fail-safe kinds."""
+        d = self._decisions.get(decision_id)
+        if d is None or d.spec is None or kind not in OUTCOME_KINDS:
+            return False
+        ep = None
+        for cand in reversed(d.episodes):
+            if cand["subject"] == subject and cand["target"] == target:
+                ep = cand
+                break
+        if kind == "fail_safe_open":
+            if ep is not None and ep.get("label") is None and self._in_scope(d, ep):
+                self._label(d, ep, HIT, "fail_safe_open", None, now)
+            else:
+                d.misses.append({"target": target, "at": now.isoformat(),
+                                 "source": "fail_safe_open", "subject": subject,
+                                 "snapshot": dict(ep["signals"]) if ep else None})
+                d.last_label_at = now
+            self._save()
+            return True
+        if ep is None or ep.get("label") not in (None, UNCONFIRMED):
+            return False
+        if kind == "confirm":
+            if not ep.get("acted"):
+                return False
+            self._label(d, ep, HIT, "confirm", None, now)
+        elif kind == "reversal":
+            self._label(d, ep, FALSE, "no_entry_close", None, now)
+        elif kind == "prompt_yes":
+            self._label(d, ep, HIT, "prompt_yes", None, now)
+        elif kind == "prompt_no":
+            self._label(d, ep, FALSE, "prompt_no", None, now)
+        self._save()
+        return True
+
+    def _sweep_labels(self, d: _Decision, now: datetime) -> None:
+        """Close idle episodes; label passive FALSE / out_of_scope /
+        unlabelable / acted unconfirmed once their windows passed."""
+        spec = d.spec
+        pending: list[dict[str, Any]] = []
+        for ep in d.episodes:
+            if ep["status"] == "open":
+                last = _dt(ep["last"])
+                if last is not None and (now - last).total_seconds() > spec.episode_gap_s:
+                    ep["status"] = "closed"
+            if ep["status"] != "closed" or ep.get("label") is not None:
+                continue
+            peak = _dt(ep["peak_at"])
+            if peak is None:
+                continue
+            age = (now - peak).total_seconds()
+            if ep.get("acted"):
+                acted_at = _dt(ep.get("acted_at")) or peak
+                if (now - acted_at).total_seconds() > max(
+                    spec.confirm_window_s, spec.reversal_window_s
+                ):
+                    self._label(d, ep, UNCONFIRMED, "no_outcome", None, now)
+                continue
+            if not self._in_scope(d, ep):
+                self._label(d, ep, OUT_OF_SCOPE, "gate", None, now)
+                continue
+            if not ep.get("closed"):
+                self._label(d, ep, UNLABELABLE, "door_not_closed", None, now)
+                continue
+            if age > spec.label_window_s:
+                pending.append(ep)
+        pending.sort(key=lambda e: (e["target"], e["peak_at"]))
+        i = 0
+        while i < len(pending):
+            anchor = pending[i]
+            a_peak = _dt(anchor["peak_at"])
+            group = uuid.uuid4().hex
+            j = i
+            while j < len(pending) and pending[j]["target"] == anchor["target"] and (
+                (_dt(pending[j]["peak_at"]) - a_peak).total_seconds() <= spec.co_subject_s
+            ):
+                self._label(d, pending[j], FALSE, "no_manual_open", group, now)
+                j += 1
+            i = j
+
+    # -------------------------------------------------------- derivation
+
+    def _labelled(self, d: _Decision) -> list[dict[str, Any]]:
+        return [ep for ep in d.episodes if ep.get("label") in (HIT, FALSE)
+                and self._in_scope(d, ep)]
+
+    def _derive_table(self, d: _Decision) -> dict[str, Any]:
+        """LR(s) per seam: Laplace + prior counts scaled to PRIOR_EXPOSURE_MONTHS."""
+        spec = d.spec
+        prior = self._prior(spec) if spec else None
+        scale = 0.0
+        if prior and float(prior.get("exposure_months") or 0) > 0:
+            scale = PRIOR_EXPOSURE_MONTHS / float(prior["exposure_months"])
+        labelled = self._labelled(d) if spec else []
+        hits = [ep for ep in labelled if ep["label"] == HIT]
+        falses = [ep for ep in labelled if ep["label"] == FALSE]
+        H = len(hits) + scale * float((prior or {}).get("hits") or 0)
+        F = len(falses) + scale * float((prior or {}).get("falses") or 0)
+        sig_out: dict[str, dict[str, float]] = {}
+        for name, meta in (spec.signals if spec else {}).items():
+            states = [str(s) for s in meta.get("states", ())]
+            n = max(1, len(states))
+            pc = ((prior or {}).get("signal_counts") or {}).get(name) or {}
+            ph, pf = pc.get("hits") or {}, pc.get("falses") or {}
+            ph_tot = scale * sum(float(v) for v in ph.values())
+            pf_tot = scale * sum(float(v) for v in pf.values())
+            h_tot = len(hits) + ph_tot
+            f_tot = len(falses) + pf_tot
+            sig_out[name] = {}
+            for s in states:
+                h_s = sum(1 for ep in hits if (ep.get("signals") or {}).get(name) == s)
+                f_s = sum(1 for ep in falses if (ep.get("signals") or {}).get(name) == s)
+                num = (h_s + 1 + scale * float(ph.get(s, 0))) / (h_tot + n)
+                den = (f_s + 1 + scale * float(pf.get(s, 0))) / (f_tot + n)
+                sig_out[name][s] = round(num / den, 6)
+        return {"base_odds": round((H + 1) / (F + 1), 6), "signals": sig_out}
+
+    def _metrics_at(self, d: _Decision, t: float, groups: dict[str, Any],
+                    k_prior_scale: float, prior: dict[str, Any] | None) -> dict[str, Any]:
+        spec = d.spec
+        target = float(spec.target_false_per_month)
+        k = sum(1 for g in groups["false"].values() if g >= t)
+        kp = 0.0
+        if prior:
+            kp = float((prior.get("false_by_t") or {}).get(f"{t:.2f}", 0)) * k_prior_scale
+        E = d.exposure_months
+        prior_e = PRIOR_EXPOSURE_MONTHS if prior else 0.0
+        p_meets = gamma_cdf(0.5 + kp + k, prior_e + E, target) if target > 0 else 0.0
+        p_local = gamma_cdf(0.5 + k, E, target) if target > 0 else 0.0
+        pos = list(groups["hit"].values())
+        recall = (sum(1 for s in pos if s >= t) / len(pos)) if pos else 0.0
+        by_subj: dict[str, float] = {}
+        for subj, scores in groups["by_subject"].items():
+            if len(scores) >= TRAINING_MIN_SUBJECT_POSITIVES:
+                by_subj[subj] = sum(1 for s in scores if s >= t) / len(scores)
+        return {"t": t, "k": k, "p_meets": p_meets, "p_local": p_local,
+                "recall": recall, "recall_by_subject": by_subj,
+                "_shape": 0.5 + kp + k, "_rate": prior_e + E}
+
+    @staticmethod
+    def _with_ucb(m: dict[str, Any] | None) -> dict[str, Any] | None:
+        """The 95 % bound is a bisection: computed only for the operating
+        point actually kept (passing or offered), not every grid step."""
+        if m is None or "ucb95" in m:
+            return m
+        m = dict(m)
+        m["ucb95"] = gamma_quantile(m["_shape"], m["_rate"], 0.95)
+        return m
+
+    def _groups(self, d: _Decision) -> dict[str, Any]:
+        """Rescore every labelled in-scope episode with the current table and
+        collapse to groups (a group's score = its max member)."""
+        spec = d.spec
+        hit_g: dict[str, float] = {}
+        false_g: dict[str, float] = {}
+        by_subject: dict[str, list[float]] = {}
+        for ep in self._labelled(d):
+            try:
+                s = float(spec.score_fn(dict(ep.get("signals") or {}), d.lr_table))
+            except Exception:  # noqa: BLE001
+                s = 0.0
+            bucket = hit_g if ep["label"] == HIT else false_g
+            g = ep.get("group") or ep["id"]
+            bucket[g] = max(bucket.get(g, -1.0), s)
+            if ep["label"] == HIT:
+                by_subject.setdefault(ep["subject"], []).append(s)
+        return {"hit": hit_g, "false": false_g, "by_subject": by_subject}
+
+    def _grad_bar(self, spec: DecisionSpec) -> float:
+        return GRAD_CONFIDENCE_ACCESS if spec.safety_class == "access" else GRAD_CONFIDENCE_COMFORT
+
+    def _pass_reasons(self, d: _Decision, m: dict[str, Any], hits: int,
+                      days: float) -> list[str]:
+        spec = d.spec
+        out = []
+        if float(spec.target_false_per_month) <= 0:
+            out.append("target_nonpositive")
+        if m["p_meets"] < self._grad_bar(spec):
+            out.append("rate_above_target")
+        if m["p_local"] < TRAINING_LOCAL_MIN_P:
+            out.append("local_below_min")
+        if m["recall"] < TRAINING_MIN_RECALL:
+            out.append("recall_below_min")
+        if any(r < TRAINING_MIN_RECALL for r in m["recall_by_subject"].values()):
+            out.append("subject_recall_below_min")
+        if hits < TRAINING_MIN_POSITIVES:
+            out.append("positives_below_min")
+        if days < TRAINING_MIN_DAYS:
+            out.append("days_below_min")
+        return out
+
+    def derive(self, decision_id: str, now: datetime) -> None:
+        """C7 for one decision (no table re-derivation: that is the tick's)."""
+        d = self._decisions.get(decision_id)
+        if d is None or d.spec is None:
+            return
+        spec = d.spec
+        self._sweep_labels(d, now)
+        prior = self._prior(spec)
+        kps = 0.0
+        if prior and float(prior.get("exposure_months") or 0) > 0:
+            kps = PRIOR_EXPOSURE_MONTHS / float(prior["exposure_months"])
+        groups = self._groups(d)
+        hits = len(groups["hit"])
+        days = ((now - d.registered_at).total_seconds() / 86400.0) if d.registered_at else 0.0
+        passing = None
+        best_offer = None
+        first_block: list[str] = []
+        for t in THRESHOLD_GRID:
+            m = self._metrics_at(d, t, groups, kps, prior)
+            reasons = self._pass_reasons(d, m, hits, days)
+            if not first_block:
+                first_block = reasons
+            if not reasons:
+                passing = m
+                break
+            if m["recall"] >= TRAINING_MIN_RECALL and (
+                best_offer is None or m["p_meets"] > best_offer["p_meets"]
+            ):
+                best_offer = m
+        passing = self._with_ucb(passing)
+        best_offer = self._with_ucb(best_offer)
+        d.blocked_by = [] if passing else first_block
+        d.last_metrics = passing or {}
+        if d.state in (OFF,):
+            return
+        if d.state == OPERATOR_ACCEPTED:
+            return  # frozen until a new accept
+        if passing is not None:
+            was = d.state
+            d.state = GRADUATED
+            d.threshold = passing["t"]
+            if was != GRADUATED:
+                self._page(
+                    f"graduated:{decision_id}", now,
+                    f"Auto-open is now on: {decision_id}",
+                    (f"Training finished at threshold {passing['t']:.2f}: "
+                     f"{hits} arrivals, recall {passing['recall']:.0%}, "
+                     f"P(false opens <= {spec.target_false_per_month:g}/month) "
+                     f"{passing['p_meets']:.2f}. Tap Undo to turn it off."),
+                    actions=[{"action": f"{TRAINING_ACTION_PREFIX}{decision_id}|off",
+                              "title": "Undo"}],
+                )
+            return
+        if d.state == GRADUATED:
+            return  # keep the last threshold; blocked_by shows why
+        deadline = (d.registered_at or now) + timedelta(
+            days=TRAINING_MAX_DAYS * (1 + d.extensions)
+        )
+        if d.state == TRAINING and now >= deadline:
+            d.state = DECLINED
+            d.threshold = None
+            d.declined_at = now
+            d.offer = self._offer(d, best_offer, hits)
+            self._page_decline(d, now)
+        elif d.state == DECLINED and not d.reminder_sent and d.declined_at and (
+            now - d.declined_at
+        ).total_seconds() >= DECLINE_REMINDER_DAYS * 86400:
+            d.reminder_sent = True
+            self._page_decline(d, now, reminder=True)
+
+    def _offer(self, d: _Decision, m: dict[str, Any] | None, hits: int) -> dict[str, Any] | None:
+        if m is None:
+            return None
+        E = d.exposure_months
+        return {
+            "t": m["t"], "recall": round(m["recall"], 3), "arrivals": hits,
+            "false_per_month_measured": round(m["k"] / E, 3) if E > 0 else None,
+            "false_per_month_ucb95": round(m["ucb95"], 3) if m["ucb95"] is not None else None,
+            "p_meets": round(m["p_meets"], 3),
+        }
+
+    def _page_decline(self, d: _Decision, now: datetime, *, reminder: bool = False) -> None:
+        if not reminder and d.decline_paged:
+            return
+        d.decline_paged = True
+        o = d.offer
+        if o is None:
+            body = (f"{d.decision_id} did not graduate in its training window and "
+                    "no operating point had evidence (no labelled episodes).")
+            actions = [
+                {"action": f"{TRAINING_ACTION_PREFIX}{d.decision_id}|keep",
+                 "title": "Keep training"},
+                {"action": f"{TRAINING_ACTION_PREFIX}{d.decision_id}|off",
+                 "title": "Turn off"},
+            ]
+        else:
+            body = (f"At t={o['t']:.2f}: {o['false_per_month_measured']} false "
+                    f"opens/month measured, 95% bound {o['false_per_month_ucb95']}, "
+                    f"recall {o['recall']:.0%}, {o['arrivals']} arrivals.")
+            actions = [
+                {"action": f"{TRAINING_ACTION_PREFIX}{d.decision_id}|accept",
+                 "title": "Accept"},
+                {"action": f"{TRAINING_ACTION_PREFIX}{d.decision_id}|keep",
+                 "title": "Keep training"},
+                {"action": f"{TRAINING_ACTION_PREFIX}{d.decision_id}|off",
+                 "title": "Turn off"},
+            ]
+        self._page(
+            f"declined:{d.decision_id}:{'r' if reminder else 'p'}", now,
+            f"Training {'reminder' if reminder else 'ended'}: {d.decision_id}",
+            body, actions=actions, force=True,
+        )
+
+    # --------------------------------------------------- operator actions
+
+    def accept_offer(self, decision_id: str, now: datetime) -> bool:
+        d = self._decisions.get(decision_id)
+        if d is None or d.offer is None or d.state != DECLINED:
+            return False
+        d.state = OPERATOR_ACCEPTED
+        d.accepted_t = float(d.offer["t"])
+        d.threshold = d.accepted_t
+        self._save()
+        return True
+
+    def keep_training(self, decision_id: str, now: datetime) -> bool:
+        d = self._decisions.get(decision_id)
+        if d is None or d.state not in (DECLINED, TRAINING):
+            return False
+        d.extensions += 1
+        d.state = TRAINING
+        d.threshold = None
+        d.decline_paged = False
+        d.reminder_sent = False
+        d.declined_at = None
+        self._save()
+        return True
+
+    def turn_off(self, decision_id: str, now: datetime) -> bool:
+        d = self._decisions.get(decision_id)
+        if d is None:
+            return False
+        d.state = OFF
+        d.threshold = None
+        self._save()
+        return True
+
+    def handle_action(self, action: str, now: datetime) -> bool:
+        """``URA_TRAINING|<decision_id>|accept|keep|off`` (NM / buttons)."""
+        if not isinstance(action, str) or not action.startswith(TRAINING_ACTION_PREFIX):
+            return False
+        parts = action[len(TRAINING_ACTION_PREFIX):].split("|")
+        if len(parts) != 2:
+            return False
+        did, verb = parts
+        return {
+            "accept": self.accept_offer, "keep": self.keep_training,
+            "off": self.turn_off,
+        }.get(verb, lambda *_a: False)(did, now)
+
+    # -------------------------------------------------------------- clock
+
+    async def async_tick(self, now: datetime) -> None:
+        """Hourly: accrue exposure, sweep labels, re-derive the LR table
+        (the ONLY place ``table_version`` moves), C7, trip-wires."""
+        if self._load_failed:
+            return
+        for did, d in self._decisions.items():
+            if d.spec is None:
+                continue
+            if d.last_accrual is not None:
+                dt_s = (now - d.last_accrual).total_seconds()
+                dt_s = max(0.0, min(dt_s, 2 * CLOCK_INTERVAL_MIN * 60))
+                d.exposure_months += dt_s / 86400.0 / DAYS_PER_MONTH
+            d.last_accrual = now
+            self._sweep_labels(d, now)
+            table = self._derive_table(d)
+            if table != d.lr_table:
+                d.lr_table = table
+                d.table_version += 1
+            self.derive(did, now)
+            self._tripwires(d, now)
+        self._save()
+
+    def _tripwires(self, d: _Decision, now: datetime) -> None:
+        spec = d.spec
+        if d.state == TRAINING:
+            since = d.last_eval_at or d.registered_at
+            if since and (now - since).total_seconds() > ZERO_FIRE_H * 3600:
+                self._page(f"zero_eval:{d.decision_id}", now,
+                           f"Training silent: {d.decision_id}",
+                           f"No evaluations for {d.decision_id} in {ZERO_FIRE_H} h. "
+                           "The producer may be broken or not configured.")
+            since_l = d.last_label_at or d.registered_at
+            if since_l and (now - since_l).total_seconds() > ZERO_FIRE_H * 3600:
+                self._page(f"zero_label:{d.decision_id}", now,
+                           f"Training has no labels: {d.decision_id}",
+                           f"No labels for {d.decision_id} in {ZERO_FIRE_H} h.")
+        if d.state in ACTING_STATES and d.threshold is not None:
+            cutoff = now - timedelta(days=DRIFT_WINDOW_DAYS)
+            fg = set()
+            for ep in self._labelled(d):
+                la = _dt(ep.get("labelled_at"))
+                if ep["label"] == FALSE and la and la >= cutoff:
+                    fg.add(ep.get("group") or ep["id"])
+            expected = float(spec.target_false_per_month) * DRIFT_WINDOW_DAYS / DAYS_PER_MONTH
+            if len(fg) > DRIFT_FACTOR * max(expected, 1e-9):
+                self._page(f"drift:{d.decision_id}", now,
+                           f"False opens rising: {d.decision_id}",
+                           f"{len(fg)} false groups in {DRIFT_WINDOW_DAYS} days "
+                           f"(expected about {expected:.1f}).")
+        acted = [ep for ep in d.episodes if ep.get("acted") and _dt(ep.get("acted_at"))
+                 and (now - _dt(ep["acted_at"])).days < TRAINING_UNCONFIRMED_WINDOW_DAYS]
+        if acted:
+            share = sum(1 for ep in acted if ep.get("label") == UNCONFIRMED) / len(acted)
+            if share > TRAINING_UNCONFIRMED_PAGE_SHARE:
+                tgt = ", ".join(sorted({ep["target"] for ep in acted}))
+                self._page(f"unconfirmed:{d.decision_id}", now,
+                           "Set a confirm entity",
+                           f"Set a confirm entity for {tgt}: most URA opens could "
+                           "not be confirmed or refuted.")
+
+    # --------------------------------------------------------------- NM
+
+    def _page(self, key: str, now: datetime, title: str, message: str, *,
+              actions: list[dict[str, Any]] | None = None, force: bool = False) -> None:
+        day = now.date().isoformat()
+        if not force and self._paged.get(key) == day:
+            return
+        self._paged[key] = day
+        if self._notify is None:
+            return
+        try:
+            res = self._notify(title=title, message=message, key=key, actions=actions)
+            if hasattr(res, "__await__") and self._hass is not None:
+                self._hass.async_create_task(res)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Decision calibration: page failed", exc_info=True)
+
+    # ------------------------------------------------------------- result
+
+    def result(self, decision_id: str) -> CalibrationResult:
+        """C8. Anything but a registered, loaded decision = ``unavailable``."""
+        d = self._decisions.get(decision_id)
+        if self._load_failed or d is None or d.spec is None:
+            return CalibrationResult(state=UNAVAILABLE)
+        counts = {HIT: set(), FALSE: set()}
+        n = {OUT_OF_SCOPE: 0, UNLABELABLE: 0, UNCONFIRMED: 0}
+        for ep in d.episodes:
+            lab = ep.get("label")
+            if lab in counts:
+                counts[lab].add(ep.get("group") or ep["id"])
+            elif lab in n:
+                n[lab] += 1
+        m = d.last_metrics or {}
+        threshold = d.threshold if d.state in ACTING_STATES else None
+        if threshold is not None and float(d.spec.target_false_per_month) <= 0:
+            threshold = None  # INV-T1: target <= 0 never hands out a threshold
+        state = d.state
+        if state in ACTING_STATES and threshold is None:
+            state = TRAINING
+        reg = d.registered_at
+        return CalibrationResult(
+            state=state,
+            threshold=threshold,
+            lr_table=dict(d.lr_table) if d.lr_table else None,
+            table_version=d.table_version or None,
+            p_meets_target=m.get("p_meets"),
+            p_local=m.get("p_local"),
+            false_per_month_ucb95=m.get("ucb95"),
+            recall_at_threshold=m.get("recall"),
+            recall_by_subject=dict(m.get("recall_by_subject") or {}),
+            hits=len(counts[HIT]), falses=len(counts[FALSE]),
+            misses=len(d.misses), out_of_scope=n[OUT_OF_SCOPE],
+            unlabelable=n[UNLABELABLE], unconfirmed=n[UNCONFIRMED],
+            days=round(((d.last_accrual or reg) - reg).total_seconds() / 86400.0, 3)
+            if reg and (d.last_accrual or reg) else 0.0,
+            exposure_months=round(d.exposure_months, 4),
+            blocked_by=list(d.blocked_by),
+            declined_offer=d.offer,
+        )
+
+    def snapshot(self) -> dict[str, Any]:
+        """Display (sensor attributes)."""
+        out = {}
+        for did in self._decisions:
+            r = self.result(did).as_dict()
+            r.pop("lr_table", None)
+            out[did] = r
+        return out
+
+    def training_count(self) -> int:
+        return sum(1 for did in self._decisions
+                   if self.result(did).state == TRAINING)

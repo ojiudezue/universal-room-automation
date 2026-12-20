@@ -5626,6 +5626,8 @@ def _build_security_lockout_switches(
 ) -> list[SwitchEntity]:
     from .const import (  # noqa: PLC0415
         CONF_GARAGE_AUTO_CLOSE_ENABLED,
+        CONF_SECURITY_AUTO_OPEN_ENABLED,
+        DEFAULT_SECURITY_AUTO_OPEN_ENABLED,
         CONF_SECURITY_AWAY_LOCK_ENABLED,
         CONF_SECURITY_GARAGE_LOCKOUT_ENABLED,
         CONF_SECURITY_LOCKOUT_ENGAGE_ON_GUEST_SLEEP,
@@ -5674,6 +5676,16 @@ def _build_security_lockout_switches(
             name="Garage Auto Close",
             object_id="ura_security_garage_auto_close",
             icon="mdi:garage-variant-lock",
+            release_on_off=False,
+        ),
+        # GARAGE-ARRIVE-DEPART-AUTO-1 D4: kill for every URA garage open.
+        SecurityLockoutOptionSwitch(
+            hass, entry,
+            conf_key=CONF_SECURITY_AUTO_OPEN_ENABLED,
+            default=DEFAULT_SECURITY_AUTO_OPEN_ENABLED,
+            name="Garage Auto Open",
+            object_id="ura_security_garage_auto_open",
+            icon="mdi:garage-open-variant",
             release_on_off=False,
         ),
     ]

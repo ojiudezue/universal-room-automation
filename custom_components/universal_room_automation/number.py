@@ -4951,6 +4951,13 @@ def _build_security_lockout_numbers(hass: HomeAssistant, entry: ConfigEntry) -> 
         GARAGE_EMPTY_CLOSE_MIN,
         GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY,
         GARAGE_MANUAL_OPEN_HOLDOFF_MIN,
+        AUTO_OPEN_APPROACH_RADIUS_M,
+        AUTO_OPEN_NO_ENTRY_S,
+        CONF_AUTO_OPEN_APPROACH_RADIUS_M,
+        CONF_AUTO_OPEN_NO_ENTRY_S,
+        CONF_GARAGE_ASK_MIN_CONFIDENCE,
+        CONF_GARAGE_OPEN_MIN_CONFIDENCE,
+        GARAGE_OPEN_MIN_CONFIDENCE,
     )
     return [
         # 0 = proximity release (P5) off.
@@ -5064,6 +5071,51 @@ def _build_security_lockout_numbers(hass: HomeAssistant, entry: ConfigEntry) -> 
             name="Garage Manual Open Hold-off",
             icon="mdi:timer-pause-outline",
             entity_id="number.ura_garage_manual_open_holdoff_min",
+        ),
+        # GARAGE-ARRIVE-DEPART-AUTO-1 D4 (plan §7 + amendment, rung 3).
+        # 0 = use the learned threshold (graduation still required).
+        _SecurityLockoutNumber(
+            hass, entry,
+            conf_key=CONF_GARAGE_OPEN_MIN_CONFIDENCE,
+            default=float(GARAGE_OPEN_MIN_CONFIDENCE),
+            min_val=0.0, max_val=1.0, step=0.01, unit=None,
+            unique_suffix="garage_open_min_confidence",
+            name="Garage Auto-Open Confidence Override",
+            icon="mdi:garage-open",
+            entity_id="number.ura_garage_open_min_confidence",
+        ),
+        # Ask prompt threshold. Unset = learned (0.8 x the open threshold);
+        # 0 = no prompts. Shows 0 until set.
+        _SecurityLockoutNumber(
+            hass, entry,
+            conf_key=CONF_GARAGE_ASK_MIN_CONFIDENCE,
+            default=0.0,
+            min_val=0.0, max_val=1.0, step=0.01, unit=None,
+            unique_suffix="garage_ask_min_confidence",
+            name="Garage Arrival Ask Confidence",
+            icon="mdi:message-question-outline",
+            entity_id="number.ura_garage_ask_min_confidence",
+        ),
+        _SecurityLockoutNumber(
+            hass, entry,
+            conf_key=CONF_AUTO_OPEN_APPROACH_RADIUS_M,
+            default=float(AUTO_OPEN_APPROACH_RADIUS_M),
+            min_val=200.0, max_val=10000.0, step=100.0, unit="m",
+            unique_suffix="auto_open_approach_radius_m",
+            name="Garage Arrival Approach Radius",
+            icon="mdi:map-marker-radius",
+            entity_id="number.ura_auto_open_approach_radius_m",
+        ),
+        # 0 = no no-entry close after a URA open.
+        _SecurityLockoutNumber(
+            hass, entry,
+            conf_key=CONF_AUTO_OPEN_NO_ENTRY_S,
+            default=float(AUTO_OPEN_NO_ENTRY_S),
+            min_val=0.0, max_val=900.0, step=10.0, unit="s",
+            unique_suffix="auto_open_no_entry_s",
+            name="Garage Close If Nobody Enters",
+            icon="mdi:garage-alert",
+            entity_id="number.ura_auto_open_no_entry_s",
         ),
     ]
 

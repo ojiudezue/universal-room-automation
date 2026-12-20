@@ -83,6 +83,23 @@ async def async_setup_entry(
             # GUEST-MODE-SPLIT: "Guest left" (Presence Coordinator device).
             GuestLeftButton(hass, entry),
         ]
+        # DECISION-TRAINING-MODE-1 T2: Accept measured / Keep training /
+        # Turn off per decision (CM device).
+        from .const import (  # noqa: PLC0415
+            CONF_SECURITY_AUTO_OPEN_PERSONS,
+            TRAINING_BUTTON_DECISIONS,
+        )
+        for _did in TRAINING_BUTTON_DECISIONS:
+            for _verb in ("accept", "keep", "off"):
+                cm_entities.append(DecisionTrainingButton(hass, entry, _did, _verb))
+        # GARAGE-ARRIVE-DEPART-AUTO-1 D4 fail-safe: one "I'm arriving" button
+        # per allowlisted person (Security device). An options change
+        # reloads the CM entry, which rebuilds the set.
+        _cmc = {**entry.data, **entry.options}
+        _ao = _cmc.get(CONF_SECURITY_AUTO_OPEN_PERSONS) or []
+        for _pid in ([_ao] if isinstance(_ao, str) else _ao):
+            if isinstance(_pid, str) and _pid.startswith("person."):
+                cm_entities.append(GarageImArrivingButton(hass, entry, _pid))
         # NM Cycle C C4: one primary-channel mute button per configured
         # person. Priority order: pushover > imessage > whatsapp >
         # companion (matches operator's paging-fatigue frequency). The
@@ -1684,6 +1701,92 @@ class VacuumDatabaseButton(ButtonEntity):
 
 # ============================================================================
 # GUEST-MODE-SPLIT-VISITORS-1: "Guest left" button (operator 2026-11-09)
+class DecisionTrainingButton(ButtonEntity):
+    """DECISION-TRAINING-MODE-1 T2: Accept measured / Keep training / Turn
+    off for one decision (same verbs as the NM decline / graduation page).
+
+    Entity: button.ura_training_<decision>_<verb>; Device: URA: Coordinator Manager.
+    """
+
+    _attr_has_entity_name = True
+    _VERBS = {"accept": ("Accept measured", "mdi:check-decagram"),
+              "keep": ("Keep training", "mdi:school-outline"),
+              "off": ("Turn off", "mdi:power")}
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, decision_id: str,
+                 verb: str) -> None:
+        from homeassistant.helpers.device_registry import DeviceInfo
+        from .const import VERSION
+
+        self.hass = hass
+        self._decision_id = decision_id
+        self._verb = verb
+        label, icon = self._VERBS[verb]
+        self._attr_unique_id = f"{DOMAIN}_training_{decision_id}_{verb}"
+        self._attr_name = f"Training {decision_id.replace('_', ' ')}: {label}"
+        self._attr_icon = icon
+        self.entity_id = f"button.ura_training_{decision_id}_{verb}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, "coordinator_manager")},
+            name="URA: Coordinator Manager",
+            manufacturer="Universal Room Automation",
+            model="Coordinator Manager",
+            sw_version=VERSION,
+        )
+
+    async def async_press(self) -> None:
+        from homeassistant.util import dt as dt_util
+        from .const import TRAINING_ACTION_PREFIX
+
+        cal = self.hass.data.get(DOMAIN, {}).get("decision_calibrator")
+        if cal is None:
+            _LOGGER.warning("Training button: calibrator not running")
+            return
+        cal.handle_action(
+            f"{TRAINING_ACTION_PREFIX}{self._decision_id}|{self._verb}", dt_util.utcnow()
+        )
+
+
+class GarageImArrivingButton(ButtonEntity):
+    """GARAGE-ARRIVE-DEPART-AUTO-1 D4 fail-safe (operator amendment): "I'm
+    arriving" for one allowlisted person. Opens through the auto-open gates
+    minus the confidence threshold; every press is a labelled MISS.
+
+    Entity: button.ura_garage_im_arriving_<person slug>; Device: URA: Security Coordinator.
+    """
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:garage-open-variant"
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, person: str) -> None:
+        from homeassistant.helpers.device_registry import DeviceInfo
+        from .const import VERSION
+
+        self.hass = hass
+        self._person = person
+        slug = person.split(".", 1)[1]
+        self._attr_unique_id = f"{DOMAIN}_garage_im_arriving_{slug}"
+        self._attr_name = f"Garage: I'm arriving ({slug})"
+        self.entity_id = f"button.ura_garage_im_arriving_{slug}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, "security_coordinator")},
+            name="URA: Security Coordinator",
+            manufacturer="Universal Room Automation",
+            model="Security Coordinator",
+            sw_version=VERSION,
+        )
+
+    async def async_press(self) -> None:
+        manager = self.hass.data.get(DOMAIN, {}).get("coordinator_manager")
+        sc = manager.coordinators.get("security") if manager is not None else None
+        ctrl = getattr(sc, "garage_auto", None) if sc is not None else None
+        ao = getattr(ctrl, "auto_open", None) if ctrl is not None else None
+        if ao is None:
+            _LOGGER.warning("I'm arriving: garage auto-open not running")
+            return
+        await ao.async_im_arriving(self._person)
+
+
 class GuestLeftButton(ButtonEntity):
     """Ends the current guest stay now.
 

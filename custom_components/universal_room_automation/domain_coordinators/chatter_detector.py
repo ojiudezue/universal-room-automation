@@ -364,12 +364,20 @@ class ChatterDetector:
         operator_t_floor = self._effective_t_floor_default()
 
         gated_entities: list[str] = []
+        garages = self._security_garages()
         for eid, kind in self._iter_configured_entities():
             provider, integration, device_class = self._resolve_provider(eid)
             in_scope, provider_used = _classify(
                 eid, kind, provider, integration, device_class,
             )
             if not in_scope:
+                continue
+            # GARAGE-ARRIVE-DEPART-AUTO-1 review fix (a): an opener's own
+            # motion sensor (e.g. GDO blaQ) reports real motion as ~3 s
+            # pulses; the blind-time physics would call that chatter and the
+            # garage would lose a healthy input. Exempt any entity on an
+            # SC-configured garage cover's registry DEVICE (never by name).
+            if garages and self._on_garage_opener(eid, garages):
                 continue
             # Rung ordering: operator override (if set) overrides family
             # default. Per-entity sensor_capability override would sit
@@ -410,6 +418,22 @@ class ChatterDetector:
                 self._room_name, exc_info=True,
             )
             self._chatter_unsub = None
+
+    def _security_garages(self) -> list[str]:
+        try:
+            from ..cover_ownership import configured_security_garages  # noqa: PLC0415
+
+            return list(configured_security_garages(self.hass) or [])
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _on_garage_opener(self, eid: str, garages: list[str]) -> bool:
+        try:
+            from ..cover_ownership import is_on_security_garage_device  # noqa: PLC0415
+
+            return bool(is_on_security_garage_device(self.hass, eid, garages))
+        except Exception:  # noqa: BLE001
+            return False
 
     def _drain_listener(self) -> None:
         if self._chatter_unsub is not None:
