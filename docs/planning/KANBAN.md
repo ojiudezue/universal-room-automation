@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T17:43:50-06:00_ - _Data commit: `55598fed3bb7`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T17:44:51-06:00_ - _Data commit: `6504f51d7df9`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2026-12-20T17:43:50-06:00_ - _Data commit: `55598fed3bb7`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 2 |
-| 🔬 Investigating | 1 |
+| 🔬 Investigating | 2 |
 | 🧭 Pre-planning | 18 |
 | 📝 Planned | 29 |
 | 🔨 In progress | 8 |
@@ -48,10 +48,21 @@ _created 2026-12-20 12:09 · initial_
 - **Parsimony:** [BUILD when a consumer learns from lock events; until then low value] Lock writes are unattributed to URA.
 - **Refs:** docs/planning/PLANNING_decision_training_mode.md
 
-## 🔬 Investigating (1)
+## 🔬 Investigating (2)
 _measuring; truth not yet known_
 
-### `VACATION-MODE-FRAGILE-1` - Vacation mode silently ends the first time URA's own house state changes, and has never been used at Madrone — _#1 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **presence** - status: **investigating** - approval: **unreviewed**
+_created 2026-12-20 17:47 · initial_
+- **Problem / Solution:**
+  - Problem: with every resident away, Madrone stays 'home' because the Master Hallway camera (Frigate) has reported one person since 17:10 and the census counts it as one unidentified person inside; a snapshot at 17:46 shows an empty hallwa...
+- **Origin:** 2026-12-20 - Operator: 'Why is Ezinne showing at home. What's sticking her?' -> her stale tracker removed; the house then stayed home_day on a camera census of 1.
+- **Why:** Live 12-20 17:46: person.ezinne not_home after removing the stale mobile_app tracker; sensor.ura_presence_coordinator_presence_house_state home_day (inferred), census_count 1, residents_home 0, all_tracked_persons_away True; sensor.ura_c...
+- **Next:** Me: check Frigate master_hallway event history (stationary object, score, zone), propose the Frigate mask/score fix; then decide the URA-side bound.
+- **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
+- **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
+
+### `VACATION-MODE-FRAGILE-1` - Vacation mode silently ends the first time URA's own house state changes, and has never been used at Madrone — _#2 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **presence** - status: **investigating** - approval: **unreviewed**
 _created 2026-12-20 17:43 · initial_
 - **Problem / Solution:**
