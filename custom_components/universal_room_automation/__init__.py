@@ -7527,6 +7527,12 @@ _NO_LIVE_ATTR_KEYS: frozenset[str] = frozenset({
     # SECURITY-LOCK-STALE-STATE-1: freshness Numbers, read live by the sweep.
     "security_lock_stale_hours",
     "security_lock_dead_repage_hours",
+    # GARAGE-ARRIVE-DEPART-AUTO-1 D1/D2: knobs read live by the garage helper.
+    "garage_auto_close_enabled",
+    "garage_empty_close_min",
+    "garage_empty_close_min_motion_only",
+    "garage_depart_close_s",
+    "garage_manual_open_holdoff_min",
     # VISION-CROSSING-SHADOW-1: the crossing-vision daily cap Number
     # publishes its value to hass.data; the producer reads it live.
     "crossing_vision_daily_calls",
@@ -7891,6 +7897,12 @@ OPTIONS_RELOAD_SUPPRESS_KEYS: frozenset[str] = frozenset({
     # SECURITY-LOCK-STALE-STATE-1: freshness Numbers, read live by the sweep.
     "security_lock_stale_hours",
     "security_lock_dead_repage_hours",
+    # GARAGE-ARRIVE-DEPART-AUTO-1 D1/D2: knobs read live by the garage helper.
+    "garage_auto_close_enabled",
+    "garage_empty_close_min",
+    "garage_empty_close_min_motion_only",
+    "garage_depart_close_s",
+    "garage_manual_open_holdoff_min",
     # VISION-CROSSING-SHADOW-1: read live from hass.data (no CM reload).
     "crossing_vision_daily_calls",
     # VISION-INTERIOR-SIGHTINGS-1 D3: read live from hass.data (no CM reload).

@@ -4469,6 +4469,63 @@ SECURITY_LOCK_RETRY_CAP: Final = 3
 # (fresh N tries + one fresh notice) while it is still unlocked/open.
 # 0 = never re-arm (stay capped until the device is seen locked/closed).
 SECURITY_LOCK_RETRY_REARM_S: Final = 86400
+
+# GARAGE-ARRIVE-DEPART-AUTO-1 D1/D2 (PLANNING_garage_arrive_depart.md rev 2 §7).
+# GarageAutoController (domain_coordinators/security_garage_auto.py) owns every
+# URA garage command through ONE helper (_issue_garage_command).
+# Rung 3 (options-backed switch): the one kill for D1 (empty-garage close) and
+# D2 (departure fast-close). Operator pick Q2 A (2026-12-20): ON at ship.
+# OFF leaves the sweep / lockdown closes (they still route through the helper).
+CONF_GARAGE_AUTO_CLOSE_ENABLED: Final = "garage_auto_close_enabled"
+DEFAULT_GARAGE_AUTO_CLOSE_ENABLED: Final = True
+# Rung 3 (Numbers, CM options-backed, read live). Household tunes by feel.
+# Minutes a door must read open with the garage clear before D1 closes it.
+CONF_GARAGE_EMPTY_CLOSE_MIN: Final = "garage_empty_close_min"
+GARAGE_EMPTY_CLOSE_MIN: Final = 5
+# Same, for a garage with no still-capable input (motion-class only).
+CONF_GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY: Final = "garage_empty_close_min_motion_only"
+GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY: Final = 20
+# Seconds after a held departure edge before D2 closes the bound door. 0 = D2 off.
+CONF_GARAGE_DEPART_CLOSE_S: Final = "garage_depart_close_s"
+GARAGE_DEPART_CLOSE_S: Final = 60
+# Minutes a manual open holds off every URA close on that door. 0 = off.
+CONF_GARAGE_MANUAL_OPEN_HOLDOFF_MIN: Final = "garage_manual_open_holdoff_min"
+GARAGE_MANUAL_OPEN_HOLDOFF_MIN: Final = 10
+# Rung 1 (module constants, review-only safety bounds / protocol windows).
+# A departure edge must hold this long (a blip back home inside it cancels).
+GARAGE_DEPART_EDGE_HOLD_S: Final = 10
+# A departure binds to door D only if D opened within this many seconds
+# before the edge (the door the leaver used).
+GARAGE_DEPART_BIND_S: Final = 600
+# The departure stale-source boundary (mirror of LOCK_ARRIVAL_STALE_SOURCE_S).
+GARAGE_DEPART_STALE_SOURCE_S: Final = 10.0
+# Vehicle detection at the garage's cameras must be clear this long.
+GARAGE_VEHICLE_CLEAR_S: Final = 20
+# An occupancy input must have been off this long to count as clear.
+GARAGE_CLOSE_CLEAR_S: Final = 120
+# No second command on a door within this window of the last one; also the
+# read-back delay after a close.
+GARAGE_CLOSE_READBACK_S: Final = 30
+# Longer than this in opening / closing = stuck (door marked unhealthy).
+GARAGE_TRAVEL_MAX_S: Final = 45
+# INV-G6 allowlist: cover platforms verified from integration source to send
+# a DISCRETE close (never a toggle pulse). esphome: HA
+# components/esphome/cover.py async_close_cover sends cover_command(position=0.0)
+# (verified against the installed HA source 2026-12-20). D0 confirms per door
+# firmware. A door on any other platform is refused (one NM per day).
+GARAGE_DISCRETE_COMMAND_PLATFORMS: Final = frozenset({"esphome"})
+# No dead-input NM until this long after controller setup (boot grace).
+GARAGE_INPUT_DEAD_GRACE_S: Final = 600
+# Seam C4 `ura_attribution_s`: a door transition within this long after a URA
+# command in the same direction is URA's (D0 sets it at >= p99 latency).
+GARAGE_URA_ATTRIBUTION_S: Final = 30
+# Diagnostic ring of URA garage commands (in memory, display only).
+GARAGE_DIAG_RING_MAX: Final = 50
+# D1 evaluation tick (seconds). Dwell precision is state-anchored, not tick-
+# anchored; the tick only bounds how late a due close is sent.
+GARAGE_AUTO_TICK_S: Final = 30
+# Camera / input resolution cache lifetime (seconds).
+GARAGE_INPUT_RESOLVE_TTL_S: Final = 600
 # SECURITY-LOCK-STALE-STATE-1 (PLANNING_security_lock_freshness.md §6).
 # N: a swept zwave lock with an enabled last_seen sensor whose newest REAL
 # report is older than this is "stale": the sweep pages (HIGH,

@@ -4943,6 +4943,14 @@ def _build_security_lockout_numbers(hass: HomeAssistant, entry: ConfigEntry) -> 
         CONF_SECURITY_LOCK_STALE_HOURS,
         SECURITY_LOCK_DEAD_REPAGE_HOURS,
         SECURITY_LOCK_STALE_HOURS,
+        CONF_GARAGE_DEPART_CLOSE_S,
+        CONF_GARAGE_EMPTY_CLOSE_MIN,
+        CONF_GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY,
+        CONF_GARAGE_MANUAL_OPEN_HOLDOFF_MIN,
+        GARAGE_DEPART_CLOSE_S,
+        GARAGE_EMPTY_CLOSE_MIN,
+        GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY,
+        GARAGE_MANUAL_OPEN_HOLDOFF_MIN,
     )
     return [
         # 0 = proximity release (P5) off.
@@ -5012,6 +5020,50 @@ def _build_security_lockout_numbers(hass: HomeAssistant, entry: ConfigEntry) -> 
             name="Lock Unverified Re-page",
             icon="mdi:bell-ring-outline",
             entity_id="number.ura_security_lock_dead_repage_hours",
+        ),
+        # GARAGE-ARRIVE-DEPART-AUTO-1 D1/D2 (plan §7, rung 3). Read live by
+        # the garage helper; the kill is switch.ura_security_garage_auto_close.
+        _SecurityLockoutNumber(
+            hass, entry,
+            conf_key=CONF_GARAGE_EMPTY_CLOSE_MIN,
+            default=float(GARAGE_EMPTY_CLOSE_MIN),
+            min_val=1.0, max_val=120.0, step=1.0, unit="min",
+            unique_suffix="garage_empty_close_min",
+            name="Garage Empty Close After",
+            icon="mdi:garage-alert",
+            entity_id="number.ura_garage_empty_close_min",
+        ),
+        _SecurityLockoutNumber(
+            hass, entry,
+            conf_key=CONF_GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY,
+            default=float(GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY),
+            min_val=1.0, max_val=240.0, step=1.0, unit="min",
+            unique_suffix="garage_empty_close_min_motion_only",
+            name="Garage Empty Close After (Motion Sensors Only)",
+            icon="mdi:garage-alert-variant",
+            entity_id="number.ura_garage_empty_close_min_motion_only",
+        ),
+        # 0 = departure fast-close off.
+        _SecurityLockoutNumber(
+            hass, entry,
+            conf_key=CONF_GARAGE_DEPART_CLOSE_S,
+            default=float(GARAGE_DEPART_CLOSE_S),
+            min_val=0.0, max_val=600.0, step=10.0, unit="s",
+            unique_suffix="garage_depart_close_s",
+            name="Garage Close After Departure",
+            icon="mdi:car-arrow-right",
+            entity_id="number.ura_garage_depart_close_s",
+        ),
+        # 0 = a manual open does not hold off URA closes.
+        _SecurityLockoutNumber(
+            hass, entry,
+            conf_key=CONF_GARAGE_MANUAL_OPEN_HOLDOFF_MIN,
+            default=float(GARAGE_MANUAL_OPEN_HOLDOFF_MIN),
+            min_val=0.0, max_val=120.0, step=1.0, unit="min",
+            unique_suffix="garage_manual_open_holdoff_min",
+            name="Garage Manual Open Hold-off",
+            icon="mdi:timer-pause-outline",
+            entity_id="number.ura_garage_manual_open_holdoff_min",
         ),
     ]
 

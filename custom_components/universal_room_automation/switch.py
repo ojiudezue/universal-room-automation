@@ -5625,9 +5625,11 @@ def _build_security_lockout_switches(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> list[SwitchEntity]:
     from .const import (  # noqa: PLC0415
+        CONF_GARAGE_AUTO_CLOSE_ENABLED,
         CONF_SECURITY_AWAY_LOCK_ENABLED,
         CONF_SECURITY_GARAGE_LOCKOUT_ENABLED,
         CONF_SECURITY_LOCKOUT_ENGAGE_ON_GUEST_SLEEP,
+        DEFAULT_GARAGE_AUTO_CLOSE_ENABLED,
         DEFAULT_SECURITY_AWAY_LOCK_ENABLED,
         DEFAULT_SECURITY_GARAGE_LOCKOUT_ENABLED,
         DEFAULT_SECURITY_LOCKOUT_ENGAGE_ON_GUEST_SLEEP,
@@ -5662,6 +5664,17 @@ def _build_security_lockout_switches(
             object_id="ura_security_coordinator_away_lock",
             icon="mdi:lock-clock",
             release_on_off=True,
+        ),
+        # GARAGE-ARRIVE-DEPART-AUTO-1: the one kill for D1 (empty-garage
+        # close) and D2 (departure close). Read live; no release semantics.
+        SecurityLockoutOptionSwitch(
+            hass, entry,
+            conf_key=CONF_GARAGE_AUTO_CLOSE_ENABLED,
+            default=DEFAULT_GARAGE_AUTO_CLOSE_ENABLED,
+            name="Garage Auto Close",
+            object_id="ura_security_garage_auto_close",
+            icon="mdi:garage-variant-lock",
+            release_on_off=False,
         ),
     ]
 

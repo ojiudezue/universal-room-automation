@@ -29,8 +29,9 @@ from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import sun
 
 from .cover_ownership import (
-    is_security_owned_cover,
+    configured_security_garages,
     is_security_owned_cover_by_registry,
+    is_security_owned_or_configured_cover,
 )
 from homeassistant.util import dt as dt_util
 from homeassistant.const import (
@@ -1261,11 +1262,16 @@ class RoomAutomation:
             garage_skip_logged = set()
             self._garage_skip_logged = garage_skip_logged
         filtered_cover_ids: list[str] = []
+        # GARAGE-ARRIVE-DEPART-AUTO-1 D1: configured SC garages first (the
+        # device-class leg alone fails open on a garage whose class is unset).
+        _cfg_garages = set(configured_security_garages(self.hass))
         for cover_id in cover_ids:
             # Registry-only variant at the choke point (no hass.states.get
             # here — device_class is static and registry is authoritative;
             # avoids a redundant state read against a mid-flight entity).
-            if is_security_owned_cover_by_registry(self.hass, cover_id):
+            if cover_id in _cfg_garages or is_security_owned_cover_by_registry(
+                self.hass, cover_id
+            ):
                 if cover_id not in garage_skip_logged:
                     garage_skip_logged.add(cover_id)
                     _LOGGER.info(
@@ -2787,11 +2793,15 @@ class RoomAutomation:
         if garage_skip_logged is None:
             garage_skip_logged = set()
             self._garage_skip_logged = garage_skip_logged
+        _cfg_garages = configured_security_garages(self.hass)
         for cover_id in covers:
             # Guard FIRST — a garage/gate cover currently 'unavailable'
             # must still be excluded (not routed to the unavailable-log
             # path either, which would misattribute the skip).
-            if is_security_owned_cover(self.hass, cover_id):
+            # GARAGE-ARRIVE-DEPART-AUTO-1 D1: configured-first variant.
+            if is_security_owned_or_configured_cover(
+                self.hass, cover_id, _cfg_garages
+            ):
                 if cover_id not in garage_skip_logged:
                     garage_skip_logged.add(cover_id)
                     _LOGGER.info(

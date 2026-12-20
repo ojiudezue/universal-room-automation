@@ -675,6 +675,13 @@ class SecurityCoordinator(BaseCoordinator):
         # separate from arming). Built in async_setup.
         self._lock_regime = None
 
+        # GARAGE-ARRIVE-DEPART-AUTO-1 D1: the ONE garage command helper
+        # (security_garage_auto.GarageAutoController). Built in async_setup.
+        # The sweep and lockdown queue their garage closes here; evaluate()
+        # drains the queue through the helper AFTER the observation gate.
+        self._garage_auto = None
+        self._pending_garage_closes: list[tuple[str, str, bool]] = []
+
     @property
     def lock_regime(self):
         """The LockRegimeController, or None before setup / if it failed."""
@@ -834,6 +841,43 @@ class SecurityCoordinator(BaseCoordinator):
                 ))
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Lock freshness anomaly emit failed", exc_info=True)
+
+    @property
+    def garage_auto(self):
+        """The GarageAutoController, or None before setup / if it failed."""
+        return self._garage_auto
+
+    async def _async_setup_garage_auto(self) -> None:
+        """Build and start the garage command helper (D1/D2). A failure never
+        blocks SC setup; garage closes are then dropped (logged), never sent
+        around the helper."""
+        try:
+            from .security_garage_auto import GarageAutoController  # noqa: PLC0415
+
+            ctrl = GarageAutoController(self.hass, self)
+            await ctrl.async_setup()
+            self._garage_auto = ctrl
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Garage auto setup failed", exc_info=True)
+
+    async def _drain_garage_closes(self) -> None:
+        """Send the sweep / lockdown garage closes queued this evaluate()
+        through the helper (INV-G4: every URA garage command passes it)."""
+        pending, self._pending_garage_closes = self._pending_garage_closes, []
+        if not pending:
+            return
+        ctrl = self._garage_auto
+        if ctrl is None:
+            _LOGGER.warning(
+                "Garage close(s) dropped, garage helper not running: %s",
+                ", ".join(d for d, _r, _a in pending),
+            )
+            return
+        for door, reason, alert in pending:
+            try:
+                await ctrl.request_close(door, reason, alert=alert)
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning("Garage close %s (%s) raised", door, reason, exc_info=True)
 
     async def _async_setup_lock_regime(self) -> None:
         """Build and start the lock regime; a failure never blocks SC setup."""
@@ -1004,6 +1048,7 @@ class SecurityCoordinator(BaseCoordinator):
             _LOGGER.debug("Failed to load security anomaly baselines (non-fatal)")
 
         await self._async_setup_lock_regime()
+        await self._async_setup_garage_auto()
 
         _LOGGER.info("Security Coordinator setup complete")
 
@@ -1031,14 +1076,24 @@ class SecurityCoordinator(BaseCoordinator):
         # v3.21.1 D1: Observation mode — entry evaluation and armed state
         # tracking run normally, but no actions are executed (lock commands,
         # NM alerts, camera triggers).
-        if self.observation_mode and actions:
-            _LOGGER.info(
-                "[observation mode] Security would execute %d action(s) — suppressed: %s",
-                len(actions),
-                ", ".join(a.description for a in actions[:5]),
-            )
+        if self.observation_mode:
+            # GARAGE-ARRIVE-DEPART-AUTO-1: queued garage closes keep the old
+            # meaning (logged, never sent): the helper records would_close.
+            pending, self._pending_garage_closes = self._pending_garage_closes, []
+            if pending:
+                _LOGGER.info(
+                    "[observation mode] Security would close garage(s): %s",
+                    ", ".join(f"{d} ({r})" for d, r, _a in pending),
+                )
+            if actions:
+                _LOGGER.info(
+                    "[observation mode] Security would execute %d action(s) — suppressed: %s",
+                    len(actions),
+                    ", ".join(a.description for a in actions[:5]),
+                )
             return []
 
+        await self._drain_garage_closes()
         return actions
 
     def is_hazard_active(self, hazard_type: str, location: str) -> bool:
@@ -1055,6 +1110,12 @@ class SecurityCoordinator(BaseCoordinator):
         # GARAGE-REMOTE-LOCKOUT-SCHEDULE-1 C1 / M-1: release on the real
         # disable path (live CM entry says SC should not run), then cancel
         # every regime timer. Both before _cancel_listeners.
+        if self._garage_auto is not None:
+            try:
+                await self._garage_auto.async_teardown()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Garage auto teardown raised", exc_info=True)
+        self._pending_garage_closes = []
         if self._lock_regime is not None:
             try:
                 await self._lock_regime.async_release_if_disabled()
@@ -1868,7 +1929,7 @@ class SecurityCoordinator(BaseCoordinator):
         return actions
 
     def _generate_lockdown_actions(
-        self, reason: str
+        self, reason: str, *, alert: bool = True
     ) -> list[ServiceCallAction]:
         """Generate actions to lock all doors and close garage doors."""
         actions: list[ServiceCallAction] = []
@@ -1887,17 +1948,13 @@ class SecurityCoordinator(BaseCoordinator):
                 )
             )
 
+        # GARAGE-ARRIVE-DEPART-AUTO-1 D1: garage closes leave the CM batch and
+        # are queued for the helper (drained in evaluate() after the
+        # observation gate). Both lockdown callers are security alerts
+        # (entry ALERT / unknown person), so INV-G3 is skipped (plan Q3);
+        # INV-G6 and INV-G4 always apply.
         for garage_id in self._garage_entities:
-            actions.append(
-                ServiceCallAction(
-                    coordinator_id=self.COORDINATOR_ID,
-                    target_device=garage_id,
-                    severity=Severity.HIGH,
-                    service="cover.close_cover",
-                    service_data={"entity_id": garage_id},
-                    description=f"Close garage ({reason}): {garage_id}",
-                )
-            )
+            self._pending_garage_closes.append((garage_id, "lockdown", alert))
 
         return actions
 
@@ -1962,6 +2019,8 @@ class SecurityCoordinator(BaseCoordinator):
         # Every device seen unlocked/open (incl. capped ones) for the sensor;
         # ``unlocked`` below is the subset actually commanded this sweep.
         found: list[str] = []
+        # GARAGE-ARRIVE-DEPART-AUTO-1: open garages the sweep held (INV-G3).
+        garage_held: list[str] = []
         # SECURITY-LOCK-STALE-STATE-1 D2: one synchronous freshness pass,
         # before any await. None (no tracker, or N = 0) = sweep unchanged.
         freshness = None
@@ -2029,19 +2088,18 @@ class SecurityCoordinator(BaseCoordinator):
                 self._lock_retry_episodes.pop(garage_id, None)
             elif state.state == "open":
                 found.append(garage_id)
+                # GARAGE-ARRIVE-DEPART-AUTO-1 D1 (Q5 A): the sweep close is
+                # kept behind INV-G3 (occupancy, quarantine, hold-off,
+                # vehicle). A held door spends no retry (it was not tried);
+                # the helper re-checks after the drain's await.
+                ctrl = self._garage_auto
+                if ctrl is not None and ctrl.close_blockers(garage_id):
+                    garage_held.append(garage_id)
+                    continue
                 if not self._lock_retry_allows(garage_id, retry_capped):
                     continue
                 unlocked.append(garage_id)
-                actions.append(
-                    ServiceCallAction(
-                        coordinator_id=self.COORDINATOR_ID,
-                        target_device=garage_id,
-                        severity=Severity.MEDIUM,
-                        service="cover.close_cover",
-                        service_data={"entity_id": garage_id},
-                        description=f"Periodic lock check: closing {garage_id}",
-                    )
-                )
+                self._pending_garage_closes.append((garage_id, "sweep", False))
 
         if unavailable:
             _LOGGER.warning(
@@ -2151,6 +2209,7 @@ class SecurityCoordinator(BaseCoordinator):
             "unavailable": unavailable,
             "excluded": excluded_seen,
             "checks_today": self._lock_checks_today.value,
+            "garage_held": garage_held,
         }
         if freshness is not None:
             # D4 observability (display only).

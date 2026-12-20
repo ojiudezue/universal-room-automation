@@ -107,6 +107,40 @@ def stale_source_arrival(
     return (p_lc - s_lc).total_seconds() > stale_s
 
 
+def stale_source_departure(
+    states_get: Callable[[str], Any],
+    person_id: str,
+    stale_s: float,
+    *,
+    person_state: Any = None,
+) -> bool:
+    """GARAGE-ARRIVE-DEPART-AUTO-1 D2: mirror of :func:`stale_source_arrival`
+    for the departure side.
+
+    True iff the person reads ``not_home`` AND its ``source`` tracker did not
+    itself change at the person's edge (``source`` missing, source has no
+    state, a ``last_changed`` missing, or ``person.last_changed -
+    source.last_changed > stale_s``). A person that does not read
+    ``not_home`` returns False (nothing to judge). Pure and synchronous.
+    """
+    st = person_state if person_state is not None else states_get(person_id)
+    if st is None:
+        return False
+    if getattr(st, "state", None) != "not_home":
+        return False
+    src = (getattr(st, "attributes", None) or {}).get("source")
+    if not src:
+        return True
+    src_st = states_get(str(src))
+    if src_st is None:
+        return True
+    p_lc = getattr(st, "last_changed", None)
+    s_lc = getattr(src_st, "last_changed", None)
+    if not isinstance(p_lc, datetime) or not isinstance(s_lc, datetime):
+        return True
+    return (p_lc - s_lc).total_seconds() > stale_s
+
+
 # ---------------------------------------------------------------------------
 # HOUSE-STATE-FIRST-PRINCIPLES-1 step 1a D1 (PLANNING_house_state_axes_step1.md
 # rev 3): the ONE counted-return rule and the ONE ``_last_real`` ledger rule.
