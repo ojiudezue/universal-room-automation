@@ -1,0 +1,27 @@
+{
+  "format_version": "2.0",
+  "author": "ojiudezue",
+  "session_id": "a8e9df0b",
+  "entry_id": "434",
+  "timestamp": "2026-12-20T19:12:13Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Empty-garage close: minimum prerequisites, and an unverifiable garage asks instead of acting",
+  "summary": "Operator asked what reliably detects an empty garage when many houses have no garage camera and no dense BLE. The answer, now the plan's prerequisite list, is three parts: door state from the smart opener itself, one healthy occupancy input (the opener's own motion sensor is enough, with a 20-minute motion-only wait), and the opener's photo eye. Cameras and BLE are not prerequisites. A garage whose inputs are all unhealthy no longer gets closed blind or left silent: it sends one alert per open episode with a Close button. Every automatic close is announced.",
+  "why": "Routing the old hourly sweep through the new no-close-onto-a-person rule would have silently stopped URA closing Garage A, whose only inputs both looked unhealthy. The D0 probe and the chatter audit showed the real picture: the Garage A mmWave (a motion-class ZG-204ZV) loops on an empty garage since November, but the opener's motion sensor is real motion that the chatter detector mislabels. Fewest moving parts wins: the opener already exists in every installation that could auto-close at all, so it is the universal floor; still-capable sensors only shorten the wait. Asking the human is the one fallback that works in every garage without new hardware.",
+  "alternatives_considered": [
+    "Keep the blind hourly close for unverifiable garages: rejected, it closed on the obstruction beam at Garage A on 12-20 04:43.",
+    "Require a camera or still-capable radar before any auto close: rejected, most houses lack one and the feature would never reach them.",
+    "Use BLE as an occupancy input: rejected, sparse and not a body detector.",
+    "ratgdo32 disco laser: adopted as an enhancer only (car presence and built-in pre-close beep), it cannot see a person."
+  ],
+  "implications": "Every new house can get empty-garage closing with just a ratgdo-class opener. The chatter detector must not disqualify pulse-style opener motion, or the floor collapses; that is a review item. A replaced Garage A radar (ZG-204ZK/ZX) shortens the wait but changes nothing structural.",
+  "confidence": "high",
+  "revisit_trigger": "If the opener motion proves unable to see a person working quietly in a garage for 20 minutes (a close announced while someone is inside), the floor needs a still-capable sensor or a longer wait.",
+  "refs": [
+    "docs/planning/PLANNING_garage_arrive_depart.md Amendment 2",
+    "docs/planning/AUDIT_garage_d0_t0_probe_2026_12_20.md",
+    "docs/planning/AUDIT_garage_sensor_chatter_2026_12_20.md",
+    "GARAGE-ARRIVE-DEPART-AUTO-1"
+  ]
+}
