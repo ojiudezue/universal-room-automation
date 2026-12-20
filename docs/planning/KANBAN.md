@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T02:15:30-06:00_ - _Data commit: `44f69903cc9c`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T02:26:18-06:00_ - _Data commit: `7eb91bfa3bbb`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -1740,7 +1740,8 @@ _created 2026-10-10 16:00 · updated 2026-12-19 08:40_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** ANSWER: NM objective (proposed: one phone gets URA's safety/health pages - stuck or dead sensors, water/smoke when added, URA errors - and nothing routine) -> I enable NM. DO (household, ~10 min): press each wall switch once per room whi...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (18):**
+- **Forensic keys (19):**
+  - `handoff_2026_12_20`: Session handoff before Mac upgrade: docs/planning/SESSION_HANDOFF_2026-12-20_wigton_lightup.md (live state, operator asks, 12-21 checks, gotchas).
   - `operator_2026_12_19_hybrid`: 'We may do a hybrid' (re: moving every relay to off-only). Plan updated: per-room groups A auto on+off via room lights + dark-only, B off-only, C untouched; auto_switches emptied (no darkness check).
   - `operator_2026_12_19_stage0`: Operator 12-19 PM (verbatim): 'Do these for sure' (anti-interference back on for the 4 radars; Master Bath 3 m -> 2.5 m and motion 5 -> 4, lights manual until it stops flapping; Grandma retune only if still above 4 re-triggers/day once t...
   - `done_2026_12_19_stage0`: Applied 12-19 ~15:20 CST via supervisor API (no restart): anti-interference ON on Living Room, Chinenye (0xa4c138a55ceaf91b), Grandma (0xa4c138e339839ae6), Kelechi (0xa4c1386323f3a289), registry-resolved; Master Bath radar distance 2.5, ...
