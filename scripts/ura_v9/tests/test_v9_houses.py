@@ -26,7 +26,7 @@ import generate  # noqa: E402
 import house as housemod  # noqa: E402
 
 FX = HERE / "fixtures"
-KEYS = ("entities", "entries", "states", "users", "opts", "devices")
+KEYS = ("entities", "entries", "states", "users", "opts", "devices", "areas")
 
 # sha256 of out/ura_v9.json (json.dumps(cfg, indent=1)) and out/entity_map.json built from madrone_inputs.json by the
 # generator BEFORE the house-facts refactor (develop 7b1a84e99). The refactor must reproduce them exactly; the same was
@@ -103,10 +103,11 @@ def test_wigton_resolves_everything_and_no_madrone_ids(wigton):
 def test_wigton_pages_follow_its_coordinators(wigton):
     cfg, R = wigton
     top = [v["path"] for v in cfg["views"] if not v.get("subview")]
-    assert top == ["home", "rooms", "climate", "car", "cameras", "people", "health"]
-    # energy, HVAC, security, presence and safety are off in Wigton's Coordinator Manager: none of their pages
+    assert top == ["home", "actions", "rooms", "climate", "car", "cameras", "people", "health"]
+    # energy, HVAC, security, presence and safety are off in Wigton's Coordinator Manager: none of their pages.
+    # Quick actions comes from the house's own controls (house.quick_actions), not from Security.
     paths = {v["path"] for v in cfg["views"]}
-    assert not paths & {"energy", "energy-draws", "security", "actions"}
+    assert not paths & {"energy", "energy-draws", "security"}
     assert not R.house.enabled("energy") and not R.house.enabled("security") and R.house.enabled("notification_manager")
     # every navigation lands on the Wigton dashboard
     navs = {o["tap_action"]["navigation_path"] for o in _walk(cfg) if isinstance(o.get("tap_action"), dict) and o["tap_action"].get("action") == "navigate"}
@@ -158,9 +159,9 @@ def test_wigton_car_page_from_registry(wigton):
 
 
 def test_no_vehicle_integration_no_car_page():
-    ents, entries, states, users, opts, devices = _ins("wigton")
+    ents, entries, states, users, opts, devices, areas = _ins("wigton")
     ents = [e for e in ents if e["platform"] not in housemod.CAR_PLATFORMS]
-    cfg, R = generate.build_v9((ents, entries, states, users, opts, devices), "wigton")
+    cfg, R = generate.build_v9((ents, entries, states, users, opts, devices, areas), "wigton")
     assert not R.missing()
     assert "car" not in {v["path"] for v in cfg["views"]}
     assert not any(o["variables"].get("icon") == "car" for o in _walk(cfg["views"][0]) if isinstance(o.get("variables"), dict))  # no rail button
@@ -168,11 +169,11 @@ def test_no_vehicle_integration_no_car_page():
 
 def test_coordinator_off_page_off():
     """Turning a coordinator off in the CM entry removes its page (Madrone, energy off -> no Energy/Draws)."""
-    ents, entries, states, users, opts, devices = _ins("madrone")
+    ents, entries, states, users, opts, devices, areas = _ins("madrone")
     opts = copy.deepcopy(opts)
     cm = next(o for o in opts.values() if o.get("entry_type") == "coordinator_manager")
     cm["energy_coordinator_enabled"] = False
-    cfg, R = generate.build_v9((ents, entries, states, users, opts, devices), "madrone")
+    cfg, R = generate.build_v9((ents, entries, states, users, opts, devices, areas), "madrone")
     paths = {v["path"] for v in cfg["views"]}
     assert "energy" not in paths and "energy-draws" not in paths
     assert "rooms" in paths and "climate" in paths
@@ -331,11 +332,11 @@ def test_wigton_home_presence_off_still_builds(wigton):
 
 
 def test_house_home_rebalances_without_cameras_car_or_players():
-    ents, entries, states, users, opts, devices = _wigton_with(presence_coordinator_enabled=True)
+    ents, entries, states, users, opts, devices, areas = _wigton_with(presence_coordinator_enabled=True)
     ents = [e for e in ents if e["platform"] not in set(housemod.CAR_PLATFORMS) | set(housemod.CAMERA_PLATFORMS)]
     ents = [e for e in ents if not e["entity_id"].startswith("media_player.")]
     states = [s for s in states if not s["entity_id"].startswith("media_player.")]
-    cfg, R = generate.build_v9((ents, entries, states, users, opts, devices), "wigton")
+    cfg, R = generate.build_v9((ents, entries, states, users, opts, devices, areas), "wigton")
     assert R.missing() == []
     lay = _home(cfg)["cards"][0]["layout"]
     assert lay["grid-template-columns"] == "64px 452px 1fr 1fr 1fr"

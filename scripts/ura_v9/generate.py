@@ -116,9 +116,10 @@ async def load_inputs(snapshot=None, save_snapshot=False):
     """Registries, states, users and URA config-entry options: live (ws + ssh), or from a snapshot file (offline)."""
     if snapshot:
         d = json.loads(Path(snapshot).read_text())
-        return d["entities"], d["entries"], d["states"], d["users"], d["opts"], d.get("devices", [])
+        return d["entities"], d["entries"], d["states"], d["users"], d["opts"], d.get("devices", []), d.get("areas", [])
     reg = await ws_run([{"type": "config/entity_registry/list"}, {"type": "config_entries/get"},
-                        {"type": "get_states"}, {"type": "config/auth/list"}, {"type": "config/device_registry/list"}])
+                        {"type": "get_states"}, {"type": "config/auth/list"}, {"type": "config/device_registry/list"},
+                        {"type": "config/area_registry/list"}])
     import subprocess
     raw = subprocess.run(["ssh", housemod.PROFILES[HOUSE]["ssh"], "cat /config/.storage/core.config_entries"],
                          capture_output=True, text=True, check=True).stdout
@@ -129,12 +130,12 @@ async def load_inputs(snapshot=None, save_snapshot=False):
     for e in reg[1]["result"]:
         if e.get("entry_id") in follows:
             e["devicetracker_id"] = follows[e["entry_id"]]
-    ins = (reg[0]["result"], reg[1]["result"], reg[2]["result"], reg[3]["result"], opts, reg[4]["result"])
+    ins = (reg[0]["result"], reg[1]["result"], reg[2]["result"], reg[3]["result"], opts, reg[4]["result"], reg[5]["result"])
     if save_snapshot:
         import time
         SNAP_DIR.mkdir(parents=True, exist_ok=True)
         p = SNAP_DIR / f"ha_inputs_{HOUSE}_{time.strftime('%Y%m%d_%H%M%S')}.json"
-        p.write_text(json.dumps(dict(zip(("entities", "entries", "states", "users", "opts", "devices"), ins))))
+        p.write_text(json.dumps(dict(zip(("entities", "entries", "states", "users", "opts", "devices", "areas"), ins))))
         print(f"WARNING: {p} holds every HA state and the HA user list. It is gitignored; do not copy it anywhere shared.")
     return ins
 

@@ -14,8 +14,9 @@ DOOR_CLASSES = {"garage", "door", "gate"}  # covers that open a way into the hou
 
 
 class Resolver:
-    def __init__(self, entities, entries, states, users, entry_opts=None, devices=None, house=None):
+    def __init__(self, entities, entries, states, users, entry_opts=None, devices=None, areas=None, house=None):
         self.entry_opts = entry_opts or {}
+        self.areas = {a["area_id"]: a.get("name") or a["area_id"] for a in (areas or [])}
         self.ent = {e["entity_id"]: e for e in entities}
         self.by_uid = {(e["platform"], e["unique_id"]): e["entity_id"] for e in entities}
         self.entries = entries
@@ -37,6 +38,26 @@ class Resolver:
 
     def device(self, device_id):
         return self.devices.get(device_id) if device_id else None
+
+    # --- areas (registry): the entity's own area, else its device's area
+    def area_of(self, entity_id):
+        e = self.ent.get(entity_id) or {}
+        return e.get("area_id") or (self.device(e.get("device_id")) or {}).get("area_id")
+
+    def area_name(self, area_id):
+        return self.areas.get(area_id) or area_id
+
+    def controls(self, domain, platforms=None):
+        """User-facing entities of a domain from the registry (optionally only these integrations): not disabled,
+        not hidden, no entity_category (config/diagnostic switches are not controls). Sorted by entity id."""
+        out = []
+        for eid, e in self.ent.items():
+            if eid.split(".", 1)[0] != domain or (platforms is not None and e.get("platform") not in platforms):
+                continue
+            if e.get("disabled_by") or e.get("hidden_by") or e.get("entity_category"):
+                continue
+            out.append(eid)
+        return sorted(out)
 
     # --- users
     def owner_id(self) -> str:

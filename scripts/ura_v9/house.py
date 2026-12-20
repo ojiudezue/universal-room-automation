@@ -37,6 +37,19 @@ PROFILES = {
         # The one account that sees where people are (People page places, person more-info): this person's HA login.
         # Houses without it use the owner account.
         "places_account": "person.omonele",
+        # Quick actions (no Security coordinator here, so the page is built from this house's own controls).
+        # scripts: the house's whole-house scripts by role; each must exist in the registry or it is dropped.
+        # switch_platforms / light_platforms: integrations whose switch / light entities are the room light (and fan)
+        # circuits. Blinds are every cover in the registry that is not a door (resolve.DOOR_CLASSES).
+        "quick_actions": {
+            "scripts": {"all_lights_off": "script.wigton_qa_all_lights_off", "common_lights_off": "script.wigton_qa_common_lights_off",
+                        "media_off": "script.wigton_qa_media_off", "blinds_open": "script.wigton_qa_blinds_open",
+                        "blinds_close": "script.wigton_qa_blinds_close", "cool_72": "script.wigton_qa_thermostats_cool_72",
+                        "eco_78": "script.wigton_qa_thermostats_eco_78", "thermostats_off": "script.wigton_qa_thermostats_off"},
+            "media": ["media_player.home_theater"],
+            "light_platforms": ["shelly"],
+            "switch_platforms": ["shelly"],
+        },
     },
 }
 DEFAULT_HOUSE = "madrone"
@@ -161,12 +174,62 @@ class House:
             return "hvac"
         return "thermostats" if self.thermostats else ""
 
+    @property
+    def actions_style(self) -> str:
+        """'security' = the Security coordinator's quick controls (garages, locks, patio covers: Madrone's page);
+        'house' = this house's own whole-house scripts, blinds, lights and thermostats (quick_actions()); '' = none."""
+        if self.enabled("security"):
+            return "security"
+        qa = self.quick_actions()
+        return "house" if (qa["scripts"] or qa["blinds"] or qa["lights"] or qa["media"]) else ""
+
+    def quick_actions(self):
+        """Controls for the house-driven Quick actions page, all from the registry (a missing entity is dropped):
+          scripts  {role: script entity} from the profile
+          media    media players from the profile
+          blinds   [(area_id, [covers])]: every non-door cover, grouped by registry area (entity area, else device area)
+          lights   [(area_id, [entities])]: light/switch entities of the profile's integrations that have an area
+          unplaced  those light/switch entities with no area (cannot be put in a room; counted on the page)
+        Areas are in registry name order."""
+        R = self._R
+        cfg = self.profile.get("quick_actions") or {}
+        exists = lambda e: e in R.ent or e in R.states
+        scripts = {k: v for k, v in (cfg.get("scripts") or {}).items() if exists(v)}
+        media = [m for m in cfg.get("media") or [] if exists(m)]
+        import resolve as _rs
+
+        def by_area(eids):
+            g, loose = {}, []
+            for e in eids:
+                a = R.area_of(e)
+                if a:
+                    g.setdefault(a, []).append(e)
+                else:
+                    loose.append(e)
+            return sorted(g.items(), key=lambda kv: (R.area_name(kv[0]).lower(), kv[0])), loose
+
+        covers = [c for c in R.controls("cover") if R.device_class(c) not in _rs.DOOR_CLASSES]
+        blinds, _ = by_area(covers)
+        lp, sp = cfg.get("light_platforms"), cfg.get("switch_platforms")
+        circuits = (R.controls("light", lp) if lp else []) + (R.controls("switch", sp) if sp else [])
+        lights, unplaced = by_area(circuits)
+        return {"scripts": scripts, "media": media, "blinds": blinds, "lights": lights, "unplaced": unplaced}
+
+    def area_zone(self, area_id):
+        """Zone Manager zone of the URA room whose area_id is this area, else None."""
+        for e in self._R.entries:
+            if e.get("domain") == "universal_room_automation" and (self._R.room_cfg(e["entry_id"]) or {}).get("area_id") == area_id:
+                z = self.room_zone.get(e["entry_id"])
+                if z:
+                    return z
+        return None
+
     def pages(self):
         """Which v9 pages this house gets, in nav order."""
         sec = self.enabled("security")
         p = ["home"]
-        if sec:
-            p.append("actions")  # garages, locks, patio covers: the security page's quick controls
+        if self.actions_style:
+            p.append("actions")  # Madrone: the security page's quick controls; others: the house's own (quick_actions)
         p.append("rooms")
         if self.climate_style:
             p.append("climate")

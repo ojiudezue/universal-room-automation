@@ -29,7 +29,9 @@ sys.path.insert(0, str(V9))
 import generate  # noqa: E402
 import house as housemod  # noqa: E402
 
-ENT_KEYS = ("entity_id", "platform", "unique_id", "device_id", "disabled_by", "device_class", "original_device_class", "translation_key", "config_entry_id")
+ENT_KEYS = ("entity_id", "platform", "unique_id", "device_id", "disabled_by", "device_class", "original_device_class", "translation_key", "config_entry_id",
+            "area_id", "hidden_by", "entity_category")   # Quick actions: room by area, controls only
+FX_KEYS = ("entities", "entries", "states", "users", "opts", "devices", "areas")
 SCAN_PLATFORMS = {"universal_room_automation", "span_panel"} | set(housemod.CAR_PLATFORMS) | set(housemod.CAMERA_PLATFORMS)
 DROP_ATTRS = {"latitude", "longitude", "gps_accuracy", "entity_picture", "access_token", "altitude", "course", "speed", "vertical_accuracy",
               "user_id", "device_trackers", "source", "ip", "ip_address", "mac", "mac_address", "host", "serial_number",
@@ -124,10 +126,12 @@ def main():
     reps = [tuple(x.split("=", 1)) for x in sys.argv[4:] if "=" in x and not x.startswith("--")]
     d = json.loads(Path(src).read_text())
     d.setdefault("devices", [])
-    ins = tuple(d[k] for k in ("entities", "entries", "states", "users", "opts", "devices"))
+    d.setdefault("areas", [])
+    ins = tuple(d[k] for k in FX_KEYS)
     full_hash, cfg, R = build_hash(ins, house)
     assert not R.missing(), R.missing()
     ref = set(ENTITY_RE.findall(json.dumps(cfg))) | set(R.used_map())
+    ref |= set(R.house.quick_actions()["unplaced"])   # counted (not shown) on the Lights by room page
     if enable:
         on_cfg, on_R = build_hash(with_enabled(ins, enable), house)[1:]
         assert not on_R.missing(), on_R.missing()
@@ -148,7 +152,13 @@ def main():
     keep = {e["entity_id"] for e in ents} | ref
     states = [scrub_state(s, ref) for s in d["states"] if s["entity_id"] in keep]
     devs_needed = {e["device_id"] for e in ents if e.get("device_id") and e["platform"] in (set(housemod.CAR_PLATFORMS) | set(housemod.CAMERA_PLATFORMS))}
-    devices = [{"id": x["id"], "name": x.get("name"), "name_by_user": x.get("name_by_user")} for x in d["devices"] if x["id"] in devs_needed]
+    # Quick actions read a referenced entity's device area (house.quick_actions): keep those devices' area_id only
+    devs_area = {e["device_id"] for e in ents if e.get("device_id") and e["entity_id"] in ref}
+    devices = [dict({"id": x["id"], "name": x.get("name"), "name_by_user": x.get("name_by_user")} if x["id"] in devs_needed else {"id": x["id"]},
+                    **({"area_id": x.get("area_id")} if x["id"] in devs_area else {}))
+               for x in d["devices"] if x["id"] in devs_needed | devs_area]
+    used_areas = {e.get("area_id") for e in ents} | {x.get("area_id") for x in devices}
+    areas = [{"area_id": a["area_id"], "name": a.get("name")} for a in d["areas"] if a["area_id"] in used_areas]
     users = []
     places_user = R.house.places_user()
     for u in d["users"]:
@@ -158,16 +168,16 @@ def main():
         users.append(x)
     entries = [{"domain": e["domain"], "entry_id": e["entry_id"], "title": e["title"]} for e in d["entries"] if e["domain"] == "universal_room_automation"]
     entries += [{"domain": "places", "entry_id": e["entry_id"], "devicetracker_id": e.get("devicetracker_id")} for e in d["entries"] if e["domain"] == "places"]
-    fx = dict(entities=ents, entries=entries, states=states, users=users, opts=scrub_opts(d["opts"]), devices=devices)
+    fx = dict(entities=ents, entries=entries, states=states, users=users, opts=scrub_opts(d["opts"]), devices=devices, areas=areas)
     # the same substitutions applied to the full input give the reference the scrubbed fixture must reproduce
     ref_hash = build_hash(tuple(replace_all(x, reps) for x in ins), house)[0] if reps else full_hash
     fx = replace_all(fx, reps)
-    got = build_hash(tuple(fx[k] for k in ("entities", "entries", "states", "users", "opts", "devices")), house)[0]
+    got = build_hash(tuple(fx[k] for k in FX_KEYS), house)[0]
     if got != ref_hash:
         sys.exit(f"REFUSING: scrubbed fixture builds differently ({got[:12]} != {ref_hash[:12]})")
     if enable:
         on_ref = build_hash(with_enabled(tuple(replace_all(x, reps) for x in ins), enable), house)[0]
-        on_got = build_hash(with_enabled(tuple(fx[k] for k in ("entities", "entries", "states", "users", "opts", "devices")), enable), house)[0]
+        on_got = build_hash(with_enabled(tuple(fx[k] for k in FX_KEYS), enable), house)[0]
         if on_got != on_ref:
             sys.exit(f"REFUSING: scrubbed fixture with {','.join(enable)} on builds differently ({on_got[:12]} != {on_ref[:12]})")
     Path(dst).write_text(json.dumps(fx, separators=(",", ":"), sort_keys=False))
