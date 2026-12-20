@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T16:15:35-06:00_ - _Data commit: `789bb99ee8d4`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T16:26:27-06:00_ - _Data commit: `2c35853be1a4`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -2188,7 +2188,7 @@ _created 2026-12-20 11:49 · updated 2026-12-20 13:50 · refined ×2_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#6 · WSJF 0.9 · v5 tc3 u4 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **unreviewed**
-_created 2026-12-20 10:40 · updated 2026-12-20 15:28 · refined ×3_
+_created 2026-12-20 10:40 · updated 2026-12-20 17:15 · refined ×5_
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
 - **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
@@ -2197,7 +2197,7 @@ _created 2026-12-20 10:40 · updated 2026-12-20 15:28 · refined ×3_
 - **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (12):**
+- **Forensic keys (13):**
   - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
@@ -2210,6 +2210,7 @@ _created 2026-12-20 10:40 · updated 2026-12-20 15:28 · refined ×3_
   - `build_full_arc_2026_12_20`: Whole arc built on garage-arrive-depart-d1d2 (tip 84a3cd5b0, tag pre-review-garage-arc): training core T1-T3 (decision_calibration.py, CM-owned), D3 arrival confidence (arrival_approach.py, F5, acts on nothing), D4 auto-open + ask prompt...
   - `review_round_2026_12_20`: Tier-3 round on 84a3cd5b0. G goal fidelity: SHIP, no drift (operator notes: each person needs one phone in-car entity under the default minimum signal; one early false open likely means day-21 decline-and-offer, not graduation; 'car reco...
   - `fixup_and_suite_2026_12_20`: Fix-up 6eb897c9f (18 findings, 34/34 drills RED; orchestrator re-mutated A-H1 + A-H2 in a separate worktree: both RED). Full suite at 6eb897c9f BLOCKED on 10 new guard failures (own-entity f-strings, cover.{service} string, Bug Class #34...
+  - `followup_vehicle_source_2026_12_20`: Split camera_vehicle into exterior_vehicle (driveway / approach cameras, pre-open evidence) and garage_vehicle (interior camera or ratgdo32 laser: post-open entry confirmation + training label). Small change in arrival_approach + GarageA...
 
 ### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#7 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **shipped_organic** - approval: **approved**
