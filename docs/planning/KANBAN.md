@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T11:05:32-06:00_ - _Data commit: `b573ac14a983`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T11:09:43-06:00_ - _Data commit: `d31978748fb1`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -232,15 +232,17 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#15 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **pre_planning** - approval: **unreviewed**
-_created 2026-12-20 10:40 · initial_
+_created 2026-12-20 10:40 · updated 2026-12-20 11:32 · refined ×1_
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
 - **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
 - **Why:** Prior art covers half: approach-open is already designed (PLANNING_sc_garage_remote_lockout.md Phase 2, Tier 3, never built, blocked on its D0 probe + the sweep hold-off); the proximity distance/direction sensors are live at Madrone but ...
-- **Next:** Me: D0 read-only probe at Madrone over the last 30 days of real arrivals/departures: proximity distance update cadence and lead time before the door opened, Android/iOS speed availability, camera vehicle detections at the garage cameras,...
+- **Next:** Me: D0 read-only probe at Madrone, now sized for fusion: for each real arrival in 30 days and each non-arrival drive-past/near-home event, which signals fired and when (app distance/speed cadence, activity sensor, BLE edge, camera car de...
 - **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep)
+- **Forensic keys (1):**
+  - `signals_2026_12_20`: phone_location: HA app GPS: distance, direction of travel, speed (Madrone proximity sensors already live)
 
 ### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#16 · WSJF 0.6 · v2 tc1 u2 /e8_
 thread: **tablets** - status: **pre_planning** - approval: **unreviewed**
