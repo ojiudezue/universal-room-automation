@@ -669,3 +669,13 @@ async def test_cm_async_start_and_stop_drive_the_calibrator(monkeypatch):
     assert calls == ["load"]
     await cm.async_stop()
     assert calls == ["load", "stop"]
+
+
+def test_naive_bayes_one_contribution_per_shared_group():
+    """INV-G5 in the shared arithmetic: two signals in ONE group contribute
+    only the strongest LR (4), never the product (4 x 2 = 8)."""
+    table = {"base_odds": 1.0, "signals": {"a": {"on": 4.0}, "b": {"on": 2.0}}}
+    s = DC.naive_bayes_score({"a": "on", "b": "on"}, table, {"a": "g", "b": "g"})
+    assert s == pytest.approx(4.0 / 5.0)
+    s2 = DC.naive_bayes_score({"a": "on", "b": "on"}, table, {"a": "g1", "b": "g2"})
+    assert s2 == pytest.approx(8.0 / 9.0)
