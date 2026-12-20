@@ -1,0 +1,18 @@
+{
+  "format_version": "2.1",
+  "entry_id": "430",
+  "author": "ojiudezue",
+  "session_id": "claude_20261220_wigton_rehydrate",
+  "timestamp": "2026-12-20T12:25:00Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "Wigton light-up: everything off first, off-only relays, household sets preferences; Presence/Safety missed at Stage 1; operator hold",
+  "summary": "URA came back at the second home with all 38 room automations OFF and relays off-only; a dashboard generator now reads each house's facts from its URA settings; Presence/Safety/Security were never enabled (my miss); operator put all further Wigton changes on hold.",
+  "why": "Wigton was disabled since 10-10 after lights fired on motion with automation off and flickery radars. The operator wanted conservative settings ('turn things off vs auto on') and 'we will actuate but we will find the customers preferences'. Enabling a room entry starts its AutomationSwitch ON by code default, so entries were enabled and all switches flipped off within ~2 min, with zero actuations observed. Relays moved from auto_switches to manual_switches because auto_switches has no darkness check; the hybrid A/B/C relay groups wait on the household switch walk. The v9 dashboard was made per-house from URA settings (registry, not names) so the second home is a build input, not a fork; Madrone output stays byte-identical. The miss: the plan said Presence ON at Stage 1 but CM options were never changed, so house state read 'away' with 3 people home and the outside count was 0 (no perimeter/egress cameras configured).",
+  "implications": "Stage 2 (rooms on one at a time, off-only lights; climate inside household ranges) waits on the switch walk and questionnaire. The Presence/Safety enable and camera config are config-only but each save reloads the integration entry, so daytime only. Operator hold 12-20 ~04:00: no Wigton reload, dashboard save or default change until they say go. A build agent killed by the Mac restart left uncommitted work; it was recovered by WIP-committing on its own branch, which is the cheap protection for any in-flight worktree.",
+  "revisit_trigger": "Operator lifts the hold; or the 12-21 radar check shows Grandma > 4 re-triggers/day or Master Bath still flapping.",
+  "refs": {
+    "cards": ["WIGTON-URA-REENABLE-1", "V9-WIGTON-HOME-FULL-1", "NM-DIGEST-TIME-HHMMSS-1"],
+    "docs": ["docs/planning/PLANNING_wigton_lightup.md", "docs/planning/SESSION_HANDOFF_2026-12-20_wigton_lightup.md", "docs/planning/AUDIT_wigton_lightup_2026_12_19.md"]
+  }
+}
