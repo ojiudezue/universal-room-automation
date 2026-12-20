@@ -197,6 +197,8 @@ def test_fixtures_hold_no_personal_data():
         # coordinates: NWS entity ids (nws_<lat>_<lon>_...) and lat/lon pairs in unique ids
         assert not re.search(r"nws_\d+_\d+_\d+_\d+", s), f"{name}: NWS entity id with coordinates"
         assert not re.search(r"-?\d{2}\.\d{5,}_?-{1,2}\d{2,3}\.\d{5,}", s), f"{name}: lat/lon pair"
+        # player queues and Sonos hardware ids (make_fixture drops them; guard a regeneration)
+        assert '"active_queue"' not in s and "RINCON" not in s, f"{name}: player queue / Sonos id"
 
 
 # ------------------------------------------------------------------ review M1 / M2: other coordinators switched on
@@ -267,7 +269,7 @@ def test_wigton_home_hero_mode_pill_bound_to_unique_id_select(wigton_pres):
     assert hero_E["hs"] == _uid(ents, "universal_room_automation_presence_house_state")
     assert "if(E.safety)" in hero_js and hero_E["safety"] == _uid(ents, "universal_room_automation_safety_status")
     # quick actions only for what this house has: cameras, room lights, room blinds, guest left (no locks, garages, scripts)
-    acts = [o for o in _walk(home) if o.get("action") in ("perform-action", "navigate") and "confirmation" in o or o.get("navigation_path") == "/ura-wigton-v9/cameras"]
+    acts = [o for o in _walk(home) if (o.get("action") in ("perform-action", "navigate") and "confirmation" in o) or o.get("navigation_path") == "/ura-wigton-v9/cameras"]
     svcs = {o.get("perform_action") for o in acts}
     assert svcs == {None, "homeassistant.turn_off", "cover.close_cover", "button.press", "select.select_option"}  # Away asks first
     s = json.dumps(home)
