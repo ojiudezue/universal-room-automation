@@ -197,6 +197,8 @@ def test_fixtures_hold_no_personal_data():
         # coordinates: NWS entity ids (nws_<lat>_<lon>_...) and lat/lon pairs in unique ids
         assert not re.search(r"nws_\d+_\d+_\d+_\d+", s), f"{name}: NWS entity id with coordinates"
         assert not re.search(r"-?\d{2}\.\d{5,}_?-{1,2}\d{2,3}\.\d{5,}", s), f"{name}: lat/lon pair"
+        # player queues and Sonos hardware ids (make_fixture drops them; guard a regeneration)
+        assert '"active_queue"' not in s and "RINCON" not in s, f"{name}: player queue / Sonos id"
 
 
 # ------------------------------------------------------------------ review M1 / M2: other coordinators switched on
@@ -210,10 +212,139 @@ def _wigton_with(**flags):
 
 
 def test_wigton_presence_on_resolves_person_sensors_by_unique_id():
-    # (the fixture keeps only entities today's build references, so presence-page extras such as Bermuda's global proxy
-    # counts are absent from it; this checks the person sensors only)
+    # the fixture was made with --enable=presence,safety, so it holds everything the presence-on build references
     cfg, R = generate.build_v9(_wigton_with(presence_coordinator_enabled=True), "wigton")
-    assert not [m for m in R.missing() if m.startswith("ura_person:")], R.missing()
+    assert R.missing() == []
     used = R.used_map()
     assert "sensor.house_universal_room_automation_omonele_location" in used
+
+
+# ------------------------------------------------------------------ V9-WIGTON-HOME-FULL-1: Madrone's Home, fed by Wigton
+def _uid(ents, uid):
+    return next(e["entity_id"] for e in ents if e["platform"] == "universal_room_automation" and e["unique_id"] == uid)
+
+
+def _home(cfg):
+    return next(v for v in cfg["views"] if v["path"] == "home")
+
+
+def _tiles(cfg, view):
+    """grid-area -> (E, template JS) for every button-card tile on the view."""
+    out = {}
+    for o in _walk(view):
+        if isinstance(o.get("template"), list) and isinstance(o.get("variables"), dict) and o.get("view_layout"):
+            out[o["view_layout"]["grid-area"]] = (o["variables"]["E"], cfg["button_card_templates"][o["template"][1]]["custom_fields"]["b"])
+    return out
+
+
+def _known(ents, states):
+    return {e["entity_id"] for e in ents} | {x["entity_id"] for x in states}
+
+
+@pytest.fixture(scope="module")
+def wigton_pres():
+    ins = _wigton_with(presence_coordinator_enabled=True, safety_coordinator_enabled=True)
+    cfg, R = generate.build_v9(ins, "wigton")
+    return cfg, R, ins
+
+
+def test_wigton_home_has_madrones_layout(wigton_pres):
+    cfg, R, _ = wigton_pres
+    lay = _home(cfg)["cards"][0]["layout"]
+    assert lay["grid-template-columns"] == "64px 452px 1fr 1fr 1fr 44px"   # Madrone's columns, music strip included
+    assert lay["grid-template-areas"].split("\n") == ['"rail hero needs next next music"', '"rail hero climate rooms cameras music"',
+                                                      '"rail hero people cars weather music"']
+    assert set(_tiles(cfg, _home(cfg))) == {"hero", "needs", "next", "climate", "rooms", "cameras", "people", "cars", "weather", "music"}
+
+
+def test_wigton_home_hero_mode_pill_bound_to_unique_id_select(wigton_pres):
+    cfg, R, ins = wigton_pres
+    ents = ins[0]
+    sel = _uid(ents, "universal_room_automation_presence_house_state_override")
+    home = _home(cfg)
+    opts = [o["data"]["option"] for o in _walk(home) if isinstance(o.get("data"), dict) and o.get("perform_action") == "select.select_option"]
+    tgts = {o["target"]["entity_id"] for o in _walk(home) if o.get("perform_action") == "select.select_option"}
+    assert opts == ["auto", "sleep", "guest", "away"] and tgts == {sel}
+    hero_E, hero_js = _tiles(cfg, home)["hero"]
+    assert hero_E["hs"] == _uid(ents, "universal_room_automation_presence_house_state")
+    assert "if(E.safety)" in hero_js and hero_E["safety"] == _uid(ents, "universal_room_automation_safety_status")
+    # quick actions only for what this house has: cameras, room lights, room blinds, guest left (no locks, garages, scripts)
+    acts = [o for o in _walk(home) if (o.get("action") in ("perform-action", "navigate") and "confirmation" in o) or o.get("navigation_path") == "/ura-wigton-v9/cameras"]
+    svcs = {o.get("perform_action") for o in acts}
+    assert svcs == {None, "homeassistant.turn_off", "cover.close_cover", "button.press", "select.select_option"}  # Away asks first
+    s = json.dumps(home)
+    # garage check is on the quick actions only: Wigton's car entities carry "garage" in their ids
+    assert "lock.lock" not in s and "script." not in s and "garage" not in json.dumps(acts)
+    blinds = next(o for o in acts if o.get("perform_action") == "cover.close_cover")["target"]["entity_id"]
+    rooms_cfg = {c for r in R.rooms() for c in r["cfg"].get("covers") or []}
+    assert blinds and set(blinds) <= rooms_cfg and all(R.device_class(c) == "blind" for c in blinds)
+    gl = next(o for o in acts if o.get("perform_action") == "button.press")["target"]["entity_id"]
+    assert gl == _uid(ents, "universal_room_automation_guest_left")
+
+
+def test_wigton_home_weather_people_rooms_cameras(wigton_pres):
+    cfg, R, ins = wigton_pres
+    ents = ins[0]
+    T = _tiles(cfg, _home(cfg))
+    wE, wjs = T["weather"]
+    assert wE["inside"] == _uid(ents, "universal_room_automation_house_avg_temperature") and "Inside ${ins" in wjs
+    assert "twice_daily" in wjs   # NWS: hourly + twice-daily forecasts only (supported_features 6)
+    assert "Storm watch" in wjs and wE.get("inc") is None    # energy off: no inclement source
+    pE, pjs = T["people"]
+    assert pE["census"] == _uid(ents, "universal_room_automation_census_total_persons_on_property") and "inside_count" in pjs
+    assert pE["guests"] == _uid(ents, "universal_room_automation_census_guests_around")
+    rE, _ = T["rooms"]
+    assert rE["rooms"] == _uid(ents, "universal_room_automation_rooms_occupied") and rE["total"] == 19
+    assert rE["zones"] == ["Back hallway", "Entertainment Zone", "Master Suite", "Upstairs Zone"]
+    cE, _ = T["cameras"]
+    reg = {e["entity_id"]: e for e in ents}
+    assert len(cE["cams"]) == 9
+    for cam, _name, person, smart in cE["cams"]:
+        dev = reg[cam]["device_id"]
+        assert reg[person]["translation_key"] == "person_detected" and reg[person]["device_id"] == dev
+        assert reg[smart]["translation_key"] == "smart_detection" and reg[smart]["device_id"] == dev
+    assert [reg[b]["translation_key"] for b, _ in cE["bells"]] == ["doorbell"]
+    nE, njs = T["needs"]
+    assert "silent" not in njs and "Generator" not in njs and "HVAC" not in njs and "not reporting" in njs and "E.safety" in njs
+
+
+def test_wigton_home_references_only_fixture_entities(wigton_pres):
+    cfg, R, ins = wigton_pres
+    assert R.missing() == []
+    s = json.dumps(_home(cfg))
+    for m in MADRONE_MARKERS:
+        assert m not in s, m
+    unknown = sorted(set(ENTITY_RE.findall(s)) - _known(ins[0], ins[2]) - {"select.select_option", "button.press", "cover.close_cover"})
+    assert unknown == []
+
+
+def test_wigton_home_presence_off_still_builds(wigton):
+    cfg, R = wigton
+    assert R.missing() == []
+    home = _home(cfg)
+    s = json.dumps(home)
+    assert "select.select_option" not in s and "button.press" not in s   # no mode pill, no guest-left without presence
+    T = _tiles(cfg, home)
+    assert T["hero"][0]["hs"] is None and "of ${P0.length} home." in T["hero"][1]
+    assert "inside_count" not in T["people"][1]   # person entities, not the census
+    assert set(T) == {"hero", "needs", "next", "climate", "rooms", "cameras", "people", "cars", "weather", "music"}
+
+
+def test_house_home_rebalances_without_cameras_car_or_players():
+    ents, entries, states, users, opts, devices = _wigton_with(presence_coordinator_enabled=True)
+    ents = [e for e in ents if e["platform"] not in set(housemod.CAR_PLATFORMS) | set(housemod.CAMERA_PLATFORMS)]
+    ents = [e for e in ents if not e["entity_id"].startswith("media_player.")]
+    states = [s for s in states if not s["entity_id"].startswith("media_player.")]
+    cfg, R = generate.build_v9((ents, entries, states, users, opts, devices), "wigton")
+    assert R.missing() == []
+    lay = _home(cfg)["cards"][0]["layout"]
+    assert lay["grid-template-columns"] == "64px 452px 1fr 1fr 1fr"
+    assert lay["grid-template-areas"].split("\n") == ['"rail hero needs next next"', '"rail hero climate rooms rooms"',
+                                                      '"rail hero people weather weather"']
+
+
+def test_home_template_edit_fails_loudly_on_drift():
+    import views
+    with pytest.raises(ValueError):
+        views._edit("abc", ("xyz", ""))
 
