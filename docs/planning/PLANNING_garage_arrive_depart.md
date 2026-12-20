@@ -630,3 +630,27 @@ Operator, verbatim: "we solve this through detecting false opens and closing qui
 4. **Picks taken (operator "get building", recommended defaults):** garage Q1 A (in-car evidence + score; house Bluetooth not required), Q2 A (empty-garage close on at ship), Q3 A, Q4 skip iCloud3, Q5 keep sweep behind new checks; training Q2 A (0.80), Q3 A (auto-enable for allowlisted people with page + one-tap Undo). Q6 (Garage A room cameras) is an operator action, still open.
 5. **Sequencing unchanged:** D0+T0 probes → D1+D2 (Tier 2-DB) → D3 + T1/T2 → D4 with fast close, ask prompt and fail-safe (Tier 3). The ask prompt and fail-safe ship with D4, not before.
 6. **Notification channel at Wigton:** Oji's own phone (companion app) for now; WhatsApp on a consumer-side second number later (see WIGTON card). Channel choice lives in NM config, not in this arc.
+
+## Amendment 2 (2026-12-20 12:53): empty-garage prerequisites, fewest moving parts (operator)
+
+Operator: "What is needed to detect this reliably? not everyone has a camera in the garage or even guaranteed dense
+BLE... make sure the pre-reqs and assumptions are understood... the fewer moving parts the better."
+
+**Prerequisites for an automatic close on door D (complete list):**
+1. Door state from the opener entity itself (ratgdo / GDO blaQ cover), discrete close command (INV-G6). Add-on contact
+   sensors are not a door-state source (Garage A contact saw 10 of 178 open minutes, D0 §4).
+2. At least one healthy occupancy input in D's garage (not unavailable/unknown, not quarantined, not chattering). The
+   opener's own motion sensor is sufficient (motion-class → `GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY` dwell). A still-capable
+   input (presence radar or room camera) only shortens the dwell. Cameras and BLE are NOT prerequisites; BLE is not an
+   occupancy input for this at all.
+3. The opener's photo-eye (hardware last line; it reversed the 12-20 04:43 sweep close).
+Garage-to-house confirm entities are not a D1/D2 prerequisite (D4 only).
+
+**Assumption surfaced:** routing the hourly sweep through INV-G3 means a garage with NO healthy input (Garage A today)
+stops being closed by URA at all, silently, where today the sweep closes it blind.
+
+**Change (D1 scope):** when D has been open `GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY` and INV-G3 blocks ONLY because D has no
+healthy occupancy input (clause b, or no inputs configured), send one NM notification per open episode with a Close
+action ("Garage A open 20 min; I can't confirm it's empty") instead of closing or staying silent. Same notification,
+without the button, announces every URA automatic close. Opener-side pre-close warning (light/beep) if the opener exposes
+one; verify per integration in D0, do not assume. Re-arm per open episode; no repeat inside the episode.

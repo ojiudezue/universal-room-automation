@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T12:09:42-06:00_ - _Data commit: `b9843f8e1ec4`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T13:14:47-06:00_ - _Data commit: `a60c3d58afd8`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -11,9 +11,9 @@ _Generated: 2026-12-20T12:09:42-06:00_ - _Data commit: `b9843f8e1ec4`_ - _last_r
 |---|---:|
 | 📥 Inbox | 2 |
 | 🔬 Investigating | 0 |
-| 🧭 Pre-planning | 15 |
-| 📝 Planned | 30 |
-| 🔨 In progress | 8 |
+| 🧭 Pre-planning | 16 |
+| 📝 Planned | 29 |
+| 🔨 In progress | 9 |
 | 🔍 Review | 1 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 4 |
@@ -53,7 +53,7 @@ _measuring; truth not yet known_
 
 _(none)_
 
-## 🧭 Pre-planning (15)
+## 🧭 Pre-planning (16)
 _idea being decomposed_
 
 ### `EC-TOU-TRANSITION-DOUBLE-CONSUME-1` - Manager and timer both consume the TOU-period change; if the manager wins, the arbitrage chunk reset and transition-into-peak check are skipped for that boundary — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -241,7 +241,21 @@ _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
   - `measured_2026_10_16_overnight`: CONFIRMED, with mechanism (read-only, live URA DB ~02:10 CDT + code trace; orchestrator re-read the key lines). optimizer_shadow_samples: 0 rows ever. optimization_findings: 6,886 rows 09-18..10-16, ~550-576 house + 160-500 room per day;...
   - `verify_2026_11_09_overnight`: STILL-REAL: optimizer_shadow_samples = 0 rows (URA DB, 02:09 CST). CARD-WAS-WRONG on next: it still showed the A/B PICK that was settled 10-17; corrected.
 
-### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#14 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#14 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+thread: **hvac** - status: **pre_planning** - approval: **unreviewed**
+_created 2026-12-20 12:48 · initial_
+- **Problem / Solution:**
+  - Problem: URA lets each zone have its own cooling range (Dynamic Preset Management) but every zone gets the same house-wide heating numbers, and DPM only runs inside the Energy coordinator, so a house without solar/battery gets no per-zon...
+- **Origin:** 2026-12-20 - Operator on Wigton climate: 'we built all this thermostat abstraction layer in URA for this purpose. Does it not work' / 'We have DPM' / 'It adjusts the range' / 'what is the most parsimonious and smallest change we can make...
+- **Why:** Verified 12-20: PresetOverride.heat_low/heat_high are 'reserved; not exposed' (preset_overrides.py:40-66); DPM emits only cool_low/cool_high (both cooling bounds) per zone per weather bucket (dynamic_preset.py:927-958); S10 always takes ...
+- **Next:** Me: plan after the garage + training arcs (operator order: Wigton, garage, training). Not started.
+- **Tags:** tier-2db, institutional-context, numbers-get-knobs, hvac-state-of-play-required
+- **Parsimony:** [BUILD (portability), after the garage + training arcs per operator order; Wigton today: Omonele sets ecobee comfort settings.] No per-zone heating range anywhere in URA.
+- **Refs:** docs/planning/PLANNING_wigton_climate_stage.md
+- **Forensic keys (1):**
+  - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
+
+### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#15 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **energy** - status: **pre_planning**
 _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
 - **Next:** NOT greenfield — ready Tier 2-DB v3 spec exists (PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md supersedes v1.1/v2; BACKLOG B5: P7 strictness, D2 options-flow, D8 Rainbird kill switch). Run marginal-benefit decomposition AGAINST that plan's...
@@ -252,7 +266,7 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
   - `disposition_2026_09_12_sweep4`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL greenfield (~30-40h): no appliance/thinq/rainbird coordinator exists (0 files). Ready v3 spec at PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md. Run marginal-benefit d...
   - `problem`: No appliance_coordinator exists (thinq/rainbird->0 files). Deferring washer/dishwasher starts and skipping sprinkler runs to off-peak/solar windows is recurring-$ value but ~30-40h of work.
 
-### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#15 · WSJF 0.6 · v2 tc1 u2 /e8_
+### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#16 · WSJF 0.6 · v2 tc1 u2 /e8_
 thread: **tablets** - status: **pre_planning** - approval: **unreviewed**
 _updated 2026-10-21 22:05_
 - **Origin:** 2026-08-08 - operator: master tablet upgrades tested and working (sensors, lights, all over MQTT); thinking house-device tablet control, wake on URA room occupancy, conditional room quick-actions. NO ACTION YET - thoughts requested.
@@ -267,7 +281,7 @@ _updated 2026-10-21 22:05_
   - `verified_capabilities`: Per-room MQTT identity already fleet-safe: clientId wall-tablet-<room>, topics home/wallpanel/<room>/{led,sensors,status}; LWT availability; self-registers via MQTT Discovery (no YAML).
   - `orchestrator_assessment`: HIGHEST VALUE IS THE SENSORS, NOT THE CONTROL SURFACE. Per-room lux is a first-class input URA's lighting logic already consumes; a tablet in every room is a lux+temp+humidity fleet arriving for free. That likely beats the quick-action U...
 
-## 📝 Planned (30)
+## 📝 Planned (29)
 _has plan / acceptance_
 
 ### `DASH-ANOMALY-COVERAGE-BADGE-1` - PWA badge shows anomaly severity only: add coverage (e.g. HVAC 3/5 partial) so blind coordinators are visible without reading attributes — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
@@ -734,21 +748,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
 
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#29 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
-thread: **coordinator_manager** - status: **planned** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-20 12:31 · refined ×2_
-- **Problem / Solution:**
-  - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
-- **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
-- **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
-- **Next:** Me: T0 probe running with garage D0; T1+T2 build after D1+D2 ship.
-- **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
-- **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
-- **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (1):**
-  - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
-
-### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#30 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#29 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **planned** - approval: **unreviewed**
 _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -763,7 +763,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (8)
+## 🔨 In progress (9)
 _being built_
 
 ### `TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1` - 17 tests fail only inside the full suite (EC export zero-fire + egress display), so every release gate carries 17 known failures — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
@@ -890,12 +890,22 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-20 12:31_
-- **⏰ Due:** 2026-12-20 12:35 — G9/G10 one-shot for Back hallway zone (on 10:33): every URA light action has a matching occupancy edge, no off->on pairs <10 s, no household complaint. Pass -> Upstairs zone next.
+_created 2026-10-10 16:00 · updated 2026-12-20 13:14_
+- **⏰ Due:** 2026-12-20 15:15 — G9/G10 one-shot for Entertainment zone (on 13:14). Pass -> Master Suite (Formal Dining, Master Bedroom, Study, Study Hallway; Master Bathroom excluded).
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
-- **Next:** Me: 12:35 Back hallway check, then Upstairs -> Entertainment -> Master Suite (2 h apart, Master Bath excluded, Grandma excluded from auto-off). ANSWER: does the back_gym camera watch a door? -> I set URA cameras: front doorbell = entry, ...
+- **Next:** Me: Upstairs check 14:35 -> Entertainment -> Master Suite; tonight confirm house state reaches sleep; after Omonele writes 'done' on the thermostat section, add HVAC (plan steps 5-8). Auto-on dark-only for switch-walk-confirmed closets/h...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (31):**
+- **Forensic keys (41):**
+  - `perimeter_alert_2026_12_20`: First Wigton perimeter alert after the camera hookup: HIGH 'Perimeter Alert - Person Detected' via companion at 12:40 (to Oji's phone per the notification plan). Not yet judged real or false.
+  - `stage2_entertainment_2026_12_20`: switch.kitchen_automation, switch.living_room_automation, switch.receiving_room_automation on at 13:14 (registry-resolved: config entry title + original_name Automation; all were off).
+  - `upstairs_check_2026_12_20`: PASS 13:14 (run early, operator asked): since 12:35, 7 light_turn_off each with a same-second occupancy_exit (Gym, Laundry x2, Chinenye x2, Kelechi, Game room), 0 turn-ons, no manual re-on within 10 s (HA history). Caveat as before: ligh...
+  - `entry_lights_2026_12_20`: Laundry: entry_light_action none -> turn_on_if_dark at 12:48 via options flow (options_lighting_behaviour; only that key changed, backup core.config_entries.bak-20261220-laundry; 22/22 entries loaded). Light light.shellydimmerg4us_acebe6...
+  - `climate_2026_12_20`: Plan docs/planning/PLANNING_wigton_climate_stage.md (HVAC state-of-play read in full). No code: ranges live on each ecobee's Home/Sleep/Away comfort settings, URA selects which. Picks taken at the plan's defaults: cool = heat + 5 (ecobee...
+  - `stray_tracker_2026_12_20`: device_tracker.madroneair (a Mac on Wigton's app, gps) was on BOTH person.omonele and person.oji. Removed from Omonele (it could place her wherever the laptop is and feed her Places address); left on Oji.
+  - `dashboard_places_2026_12_20`: Saved live to /ura-wigton-v9 (33 views, 681 entities) with Omonele's Places tiles, visible on her login only; Places found via the registry (merge 2bfd49e1b + 28b9c1172, Tier-1 reviewed: owner tools stay with the owner, places account mu...
+  - `stage2_upstairs_2026_12_20`: 12:35 CST: switch.{chinenye_room,game_room,kelechi_room,media_room,up_guest_bedroom}_automation ON (registry: config entry zone == 'Upstairs Zone' + original_name 'Automation'). Grandma Room stays OFF (excluded from auto-off per househol...
+  - `back_hallway_check_2026_12_20`: PASS 12:34 (read-only prober, recorder + URA DB + core logs 10:33-12:34): G9 4 light_turn_off, each with a same-second occupancy_exit, 0 turn-ons; G10 0 off->on pairs; no URA errors until the 12:33 camera-save reload (expected listener-r...
+  - `cameras_2026_12_20`: Done ~12:45 CST via the Home entry options flow (camera_census step), backup .storage/core.config_entries.bak-20261220-cams on Wigton. Registry-resolved (unifiprotect camera entities, device model): egress = Front Doorbell (G4 Doorbell P...
   - `notify_2026_12_20`: Operator: 'since its just Wigton, we could use my number as the notification layer. I also got back my Whatsapp ... add it as a second number on the consumer side instead of the more finicky business side.' -> Wigton NM sends to Oji's ph...
   - `build_2026_12_20`: 10:20-10:34 CST, no HA restart. (1) Home port merged to develop (V9-WIGTON-HOME-FULL-1) and saved to /ura-wigton-v9 (33 views, 661 entities), still NOT the default; UI-edit guard hash carried over from the 12-19 save, matched (no hand ed...
   - `operator_2026_12_20_go`: Operator 12-20 ~10:25 CST: 'Ok let's start on building. What's the sequence?' = hold lifted, build Wigton now.
@@ -978,20 +988,42 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#8 · WSJF 0.9 · v5 tc3 u4 /e13 ⚠_
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#8 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+thread: **coordinator_manager** - status: **in_progress** - approval: **explicit**
+_created 2026-12-20 11:49 · updated 2026-12-20 13:50 · refined ×2_
+- **Problem / Solution:**
+  - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
+- **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
+- **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
+- **Next:** Me: T0 probe running with garage D0; T1+T2 build after D1+D2 ship.
+- **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
+- **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
+- **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
+- **Forensic keys (2):**
+  - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
+  - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
+
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#9 · WSJF 0.9 · v5 tc3 u4 /e13 ⚠_
 thread: **security** - status: **in_progress** - approval: **unreviewed**
-_created 2026-12-20 10:40 · updated 2026-12-20 12:31 · refined ×3_
+_created 2026-12-20 10:40 · updated 2026-12-20 13:50 · refined ×3_
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
 - **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
 - **Why:** Prior art covers half: approach-open is already designed (PLANNING_sc_garage_remote_lockout.md Phase 2, Tier 3, never built, blocked on its D0 probe + the sweep hold-off); the proximity distance/direction sensors are live at Madrone but ...
-- **Next:** Me: D0 probe running; D1+D2 build (command helper, empty-garage close, departure close; Tier 2-DB) dispatched. Operator still owes Q6: set Garage A room cameras.
+- **Next:** Me: Tier-3 build of the whole arc dispatched (ura-super-builder, continuing the D1/D2 worktree); then one review round (A/B/C/D/G), README, deploy, measure.
 - **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (2):**
+- **Forensic keys (9):**
   - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
+  - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
+  - `hardware_ratgdo32_disco_2026_12_20`: Operator suggested ratgdo32 disco. Verified from firmware source (github ratgdo/esphome-ratgdo: v32disco.yaml, components/ratgdo/ratgdo.cpp, door_control_impl.h; product page was rate-limited 429): ceiling laser time-of-flight sensor (VL...
+  - `sensor_chatter_audit_2026_12_20`: AUDIT_garage_sensor_chatter_2026_12_20.md (7-day recorder, read-only): Garage A mmWave (Hobeian ZG-204ZV, motion class, registry-confirmed) loops on an EMPTY garage: 30 s on (= its 30 s fading time), ~1.7 s off, retrigger; 1,562 of 1,608...
+  - `residual_chatter_exempt`: D1 consequence: if 'healthy' excludes inputs Security flags as chattering, Garage A's only trustworthy input (opener motion) would be excluded. Fix in review/fix-up: the chatter check must not disqualify pulse-style opener motion (count ...
+  - `mmwave_history_2026_12_20`: URA DB occupancy_events, Garage A room 01:00-05:00 local: Apr-Oct 0-16 events/month (1-7 nights) -> Nov 179 (28 nights) -> Dec 98 (9 nights so far). Onset November; device added 2026-02-09; battery 50%, sensitivity 16 of 0-19, fading 30 ...
+  - `mmwave_battery_2026_12_20`: Recorder long-term stats, sensor.occupancy_lux_temp_humidity_garagea_battery: 100% every month Feb-Oct, then Nov min 75 (mean 87), Dec min 50 (mean 65). The drop lines up exactly with the November onset of the empty-garage loop (night ev...
+  - `operator_decision_2026_12_20_unshard`: Operator 13:20: 'if you're waiting around you should start the garage arc. I want it done without sharding and done well. Even the current split points seem synthetic. Best to get to done and measure after and adjust.' -> ONE build to do...
 
 ## 🔍 Review (1)
 _under review_
