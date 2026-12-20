@@ -32,6 +32,23 @@ Written before the operator's Mac upgrade and session restart. Read this, then t
 - Dashboard `/ura-wigton-v9` saved, NOT default (views 33, entities 639).
 - Nothing deployed or restarted by me.
 
+## Update 03:45 CST 12-20 (after the first handoff)
+- **Finding, my miss:** Presence, Safety and Security were never enabled at Wigton (CM options False before and
+  after Stage 1; the plan said ON). House state reads `away` with 3 people home. Outside count is 0 because the Home
+  (integration) entry has no `perimeter_cameras` / `egress_cameras` (camera_census.py:2430-2431); the 9 Protect cameras
+  are not configured in URA. Details on card WIGTON-URA-REENABLE-1 field `operator_2026_12_20_presence`.
+- **Proposed to the operator, awaiting yes + time (~09:00 CST):** one parent-entry reload doing (1) CM add Presence +
+  Safety, (2) Home entry: egress = front doorbell, perimeter = other 8 (ask whether back_gym watches a door). Security
+  stays OFF until the household answers Q18 (perimeter alerts would page). Each save reloads the integration entry
+  (config_flow.py `_cm_save_and_reload`), so not while the house sleeps.
+- **Build in flight (may be killed by the restart):** V9-WIGTON-HOME-FULL-1, a general-purpose agent in a worktree
+  under `.claude/worktrees/` porting Madrone's full Home to Wigton (house-adaptive tiles, unique_id resolution,
+  Madrone hashes unchanged, fixture regenerated via make_fixture.py, no live save). If it died: check
+  `git worktree list` / `git branch` for its branch and commits; otherwise re-dispatch from the card. After it lands:
+  one adversarial review, then `generate.py --house wigton --save` (still non-default) and tell the operator.
+- The three leftover files (Madrone snapshot, scratch wigton_raw/, wigton_full.json) were deleted with the
+  operator's permission. The old worktree `agent-a2dbfe2aeb209f064` still holds uncommitted live-built out/wigton files.
+
 ## In flight / waiting
 **Operator:**
 1. Enable login for person Oji at Wigton and re-log the companion app as Oji (root cause of the iPhone tracker re-attaching to Omonele: the app is logged in as Omonele). Then I re-point NM's companion service if its name changes and remove any leftover iPhone tracker from Omonele.
