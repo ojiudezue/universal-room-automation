@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T17:44:51-06:00_ - _Data commit: `6504f51d7df9`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T17:47:07-06:00_ - _Data commit: `01392a5b9523`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -10,9 +10,9 @@ _Generated: 2026-12-20T17:44:51-06:00_ - _Data commit: `6504f51d7df9`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 2 |
-| 🔬 Investigating | 2 |
+| 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 18 |
-| 📝 Planned | 29 |
+| 📝 Planned | 30 |
 | 🔨 In progress | 8 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 47 |
@@ -48,21 +48,10 @@ _created 2026-12-20 12:09 · initial_
 - **Parsimony:** [BUILD when a consumer learns from lock events; until then low value] Lock writes are unattributed to URA.
 - **Refs:** docs/planning/PLANNING_decision_training_mode.md
 
-## 🔬 Investigating (2)
+## 🔬 Investigating (1)
 _measuring; truth not yet known_
 
-### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **presence** - status: **investigating** - approval: **unreviewed**
-_created 2026-12-20 17:47 · initial_
-- **Problem / Solution:**
-  - Problem: with every resident away, Madrone stays 'home' because the Master Hallway camera (Frigate) has reported one person since 17:10 and the census counts it as one unidentified person inside; a snapshot at 17:46 shows an empty hallwa...
-- **Origin:** 2026-12-20 - Operator: 'Why is Ezinne showing at home. What's sticking her?' -> her stale tracker removed; the house then stayed home_day on a camera census of 1.
-- **Why:** Live 12-20 17:46: person.ezinne not_home after removing the stale mobile_app tracker; sensor.ura_presence_coordinator_presence_house_state home_day (inferred), census_count 1, residents_home 0, all_tracked_persons_away True; sensor.ura_c...
-- **Next:** Me: check Frigate master_hallway event history (stationary object, score, zone), propose the Frigate mask/score fix; then decide the URA-side bound.
-- **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
-- **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
-
-### `VACATION-MODE-FRAGILE-1` - Vacation mode silently ends the first time URA's own house state changes, and has never been used at Madrone — _#2 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `VACATION-MODE-FRAGILE-1` - Vacation mode silently ends the first time URA's own house state changes, and has never been used at Madrone — _#1 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **presence** - status: **investigating** - approval: **unreviewed**
 _created 2026-12-20 17:43 · initial_
 - **Problem / Solution:**
@@ -328,7 +317,7 @@ _updated 2026-10-21 22:05_
   - `verified_capabilities`: Per-room MQTT identity already fleet-safe: clientId wall-tablet-<room>, topics home/wallpanel/<room>/{led,sensors,status}; LWT availability; self-registers via MQTT Discovery (no YAML).
   - `orchestrator_assessment`: HIGHEST VALUE IS THE SENSORS, NOT THE CONTROL SURFACE. Per-room lux is a first-class input URA's lighting logic already consumes; a tablet in every room is a lux+temp+humidity fleet arriving for free. That likely beats the quick-action U...
 
-## 📝 Planned (29)
+## 📝 Planned (30)
 _has plan / acceptance_
 
 ### `DASH-ANOMALY-COVERAGE-BADGE-1` - PWA badge shows anomaly severity only: add coverage (e.g. HVAC 3/5 partial) so blind coordinators are visible without reading attributes — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
@@ -717,7 +706,22 @@ _created 2026-12-05 02:00 · updated 2026-12-10 02:09_
   - `recheck_2026_12_09_overnight`: Still waiting (HA REST ~02:03 CST): sensor.ups_battery_voltage 25.7 V, self-test 'No test initiated'. Not replaced.
   - `verified_2026_12_10_overnight`: HARDWARE DONE (recorder + HA REST, ~02:05 CST): sensor.ups_battery_voltage stepped up from 25.7 V to 26.1-26.5 V at 09:48-09:50 CST 12-09 (battery swapped), sensor.ups_self_test_result 'Done and passed' at 10:04 CST, float 27.0 V from 13...
 
-### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#26 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#26 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **presence** - status: **planned** - approval: **unreviewed**
+_created 2026-12-20 17:47 · updated 2026-12-20 17:52 · refined_
+- **Problem / Solution:**
+  - Problem: with every resident away, Madrone stays 'home' because the Master Hallway camera (Frigate) has reported one person since 17:10 and the census counts it as one unidentified person inside; a snapshot at 17:46 shows an empty hallwa...
+- **Origin:** 2026-12-20 - Operator: 'Why is Ezinne showing at home. What's sticking her?' -> her stale tracker removed; the house then stayed home_day on a camera census of 1.
+- **Why:** Live 12-20 17:46: person.ezinne not_home after removing the stale mobile_app tracker; sensor.ura_presence_coordinator_presence_house_state home_day (inferred), census_count 1, residents_home 0, all_tracked_persons_away True; sensor.ura_c...
+- **Next:** Me: plan + build after the charger build (Tier 2-DB, house state). Knob: D1 fast-path minutes (rung 3 number entity).
+- **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
+- **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
+- **Forensic keys (3):**
+  - `prior_art_2026_12_20`: Prior-art probe (ura-prober): the guard EXISTS and did not fail. Stuck-Signal D1 (v5.35.0 0192ac2c3, never-zero rule v5.36.1) in camera_census.py:3035-3221 discounts an interior Frigate count held >0 for DEFAULT_STUCK_CAMERA_HOURS=3.0 (c...
+  - `root_cause`: D1's 3 h/6 h windows were tuned for the 11 h foyer hold and have no fast path for an interior, single-source, non-active detection while every tracked resident is away; it holds the trust census and therefore the house state for up to 3 h.
+  - `fix_plan`: Extend D1 (not a new guard): fast path when count>0 AND the same Frigate device's active count (resolved via registry device, not suffix) has been 0 for N min (knob, e.g. 15-20) AND no area corroboration AND all_tracked_persons_away -> d...
+
+### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#27 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
 _updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -734,7 +738,7 @@ _updated 2026-09-29 01:05_
   - `d0_impact_2026_08_17`: D0 probe impact: the gate ("D1 identity accurate") CANNOT be met via faces — face coverage at egress is ~7% even post-suffix-fix. So the identity-based interior-count reinforcement is not viable on current sensing. IF cycle 3 rescopes to...
   - `coverage_ceiling_2026_08_18`: CORRECTION 2026-08-18 (operator): the ~7% figure is NOT a coverage ceiling and must not be cited as one. It came from PROBE_protect_face_egress.md which measured the WRONG camera (front door madrone_g6_entry). Most family entries are via...
 
-### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#27 · WSJF 1.6 · v7 tc4 u2 /e8_
+### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#28 · WSJF 1.6 · v7 tc4 u2 /e8_
 thread: **platform** - status: **planned** - approval: **needs_operator**
 _updated 2026-10-15 02:14_
 - **Origin:** 2026-08-21 - Operator, on the governed-excursion primitive: "Especially the restartability. I almost want to generalize that. Ura is not universally restart safe." Correct, and this session produced four independent instances without loo...
@@ -754,7 +758,7 @@ _updated 2026-10-15 02:14_
   - `SCOPE_DECISION_NO_CARD_SPRAY_2026_08_21`: The audit recommends CHECKLIST + one narrow primitive, and I agree with that shape — the existing persistence mechanisms are diverse because each is fitted to its data shape, and a shared library would flatten correct choices. The real g...
   - `INSTANCE_2026_09_16_TEARDOWN_ONLY_BASELINES`: MEASURED INSTANCE of this card's general rule, found while confirming residual B on HVAC-ANOMALY-BLIND-1 (see its MEASURED_2026_09_16 for the evidence and the method, including the immutable=1 freshness validation). Filed here as an inst...
 
-### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#28 · WSJF 1.5 · v9 tc8 u2 /e13_
+### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#29 · WSJF 1.5 · v9 tc8 u2 /e13_
 thread: **platform** - status: **planned** - approval: **explicit**
 _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
 - **Next:** Epic, open: the next slice (what poisons test_v47x_weather_manager.py in suite order) is the same production-stub shadowing class carried by TEST-SUITE-ORDER-INDEP-PRODSTUBS-1; drive it there. Keep this card as the parent of the test-ord...
@@ -795,7 +799,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
 
-### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#29 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#30 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **planned** - approval: **unreviewed**
 _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
