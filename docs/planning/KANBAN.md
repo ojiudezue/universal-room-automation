@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T03:26:02-06:00_ - _Data commit: `738439851154`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T06:16:28-06:00_ - _Data commit: `ee9f5fa1eae6`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -15,8 +15,8 @@ _Generated: 2026-12-20T03:26:02-06:00_ - _Data commit: `738439851154`_ - _last_r
 | 📝 Planned | 29 |
 | 🔨 In progress | 6 |
 | 🔍 Review | 2 |
-| ⏸️ Waiting on operator | 46 |
-| ⏳ Waiting on me (Claude) | 5 |
+| ⏸️ Waiting on operator | 47 |
+| ⏳ Waiting on me (Claude) | 4 |
 | 🚀 Shipped (organic open) | 5 |
 | 🅿️ Parked | 161 |
 | ✅ Done | 548 |
@@ -921,7 +921,7 @@ _created 2026-12-20 03:40 · updated 2026-12-20 06:20_
   - `recovered_2026_12_20`: Build agent died at the Mac restart with uncommitted work in worktree agent-a9d938469a23fba43 (branch v9-wigton-home-full-1). WIP-committed as 1fc44299e (views.py +193, js.py, tests +134, fixture regen). One red test was overbroad (banne...
   - `swept_2026_12_20`: NEW. Swept board (V9-*, WIGTON-*): WIGTON-DASHBOARD-V8-REFRESH-1 done (old v8 dashboard), V9-GENERATOR-REVIEW-RESIDUALS-1 adjacent (optional misses silent; this build must not add silent misses). PLANNING_wigton_lightup.md sec 5 is the p...
 
-## ⏸️ Waiting on operator (46)
+## ⏸️ Waiting on operator (47)
 _needs a human call — groomed first_
 
 ### `MB-SONOS-DELETED-ENTITY-REFS-1` - Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos — _#1 · WSJF 18.0 · v7 tc7 u4 /e1_
@@ -1775,7 +1775,50 @@ _created 2026-10-10 16:00 · updated 2026-12-19 08:40_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#42 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1` - Master Bedroom night light driven by the bed sensor, not motion (HA automation) — _#42 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **lighting** - status: **waiting_operator**
+_created 2026-12-18 09:30 · updated 2026-12-20 06:30_
+- **Next:** PICK: A (recommended) lay_down for a side also fires when that side's calibrated pressure is back above ~15% for 2 s, so a light-sleeper who barely moves the pad still turns the light off; or B you recalibrate the right pad (Calibrate Un...
+- **Forensic keys (37):**
+  - `tier`: 1
+  - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
+  - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
+  - `change_2026_12_18`: automation.master_bedroom_night_light (id 1797261311944) rewritten via the HA config API: triggers = bed_occupied_left_fast / right_fast off for 4 s (got up) and on for 1 s (lay down); got up at night (22-06 or house sleep) -> light.rgbw...
+  - `residual`: If one person lies down while the other is still up, the lights go off.
+  - `change_2026_12_18b`: Operator follow-ups: night ends 07:00 (was 06:00); got-up delay 4 s -> 2 s ('faster light up since bed is more precise'; 1-2 s flickers of the fast bed sensor were seen during turns, so 2 not 1). Renamed the device's 12 entities mastercl...
+  - `residual_2026_12_19_dreo`: 12-18 night: 3 got_up runs sent turn_on to both lights with no error. The Third Reality came on; the Dreo fan light (light.polyfan_508s_rgb_light) never changed, and it had never been on in HA all December. 12-19 00:02 live test with deb...
+  - `operator_2026_12_19_colour`: Worked / Use night color / White again / The color is wrong
+  - `finding_2026_12_19_colour`: CORRECTED: my 'HPF008S ignores colour writes' finding was wrong. The operator's colour picker sent the same atmcolor key and it applied. The cause is timing: a colour sent ~60 ms after atmbri/atmon is dropped, while a colour sent alone a...
+  - `operator_2026_12_19_manual_red`: The light is on right now and red ... It turned it on manually through ha. You're doing something wrong or maybe you're not sending the right value of light it can accept?
+  - `operator_2026_12_19_no_white`: How would we simulate this so the operator never sees the sleep wasting white at all?
+  - `build_2026_12_19_keep_red`: Measured: the Dreo keeps its last colour while off. Red set, off, then on with brightness only came up [255,30,10] instantly, and so did a plain on. The earlier white was the stored colour left by my test. Changes: (1) the night light tu...
+  - `operator_2026_12_19_bed_sensor`: We used the bed sensor for the automation
+  - `operator_2026_12_19_merge`: Combine the automations into 1. I don't need 2 to manage that light and night toilet visits. Make sure the main purpose of the master bedroom night light automation is preserved
+  - `build_2026_12_19_merge`: Merged the keep-red automation into automation.master_bedroom_night_light (id 1797261311944); 1797661000001 deleted (backup .claude/scratch/automation_fan_light_keep_red.bak-20261219.json; merged copy at .claude/scratch/automation_master...
+  - `operator_2026_12_19_tighten`: Yes study the automation rules in Ha and tighten the automation code and mode to suit
+  - `build_2026_12_19_tighten`: Reviewed against HA source: continue_on_error ignores only HomeAssistantError, while vol.Invalid/TemplateError/ServiceNotFound/ConditionError still stop the run (helpers/script.py:556-587); the time condition handles midnight crossing (c...
+  - `operator_2026_12_19_no_flash`: I don't like the flash is it still there and how to eliminate it?
+  - `build_2026_12_19_flag`: New helper input_boolean.master_bedroom_fan_light_needs_red (UI-created, restores across restarts). It is set when the fan light is turned off in a non-red colour (a step before choose, so it is recorded at night too) and cleared when re...
+  - `operator_2026_12_19_trigger_happy`: Bed sensor actuation of that automation is trigger happy. Ezinne roller over and light came on and then turned off. A blip. It should catch real bed exits
+  - `operator_2026_12_19_recal`: I can recalibrate the right sensor so hr weight is better registered ... The recalibration will be a new baseline though and it will make history less valid
+  - `build_2026_12_19_pressure`: Measured over 8 nights (12-11..12-19, night hours). Both pads' trigger_pressure sits at ~75% of the empty-to-occupied band, so the fast binaries flip on weight shifts: the old 'fast off 2 s' rule would fire ~17 false lights/night per sid...
+  - `operator_2026_12_19_fan_first`: the master DREO light likely need the fan on first before the light can be turned on ... I turned the fan off and the automation stopped turning the light on. So maybe the sequence is fan on at zero. Light on and then color on? ... Red t...
+  - `finding_2026_12_19_fan_power`: CORRECTED: not fan power. Dreo debug: every working run sent atmon alone (brightness already level 2, skipped). From 02:00 the automation asks 40% (level 1), so atmbri was sent ~60 ms before atmon and the device dropped both (atm_brightn...
+  - `change_2026_12_19_faster`: Left wait 3->2 s (lay_down need matched), night light transition 1->0. Right stays 8 s. Backup .claude/scratch/automation_master_bedroom_night_light.pre-fast-20261219.json.
+  - `operator_2026_12_19_not_fan`: I checked in ha and I can turn on the LEDs without turning on the fan. So the light not turning on is puzzling ... It possible my attributing it to turning on the fan is spurious. Something else is up.
+  - `fix_2026_12_19_split`: Dreo turn_on now carries no data (atmon alone). After 'on' is confirmed and 1.5 s pass, brightness_pct is sent alone if it differs, then the colour backstop runs. Live test: on alone -> on, red, level 2. Backup .claude/scratch/automation...
+  - `operator_2026_12_19_pressure`: I guess the pressure threshold is fine. It's working and Ezinne's tossing hasn't triggered it. Note that the bed sensor is relative and can drift.
+  - `residual_2026_12_19_drift`: SUPERSEDED: no drift monitor (operator: no new alert). Calibrated thresholds track recalibration.
+  - `operator_2026_12_19_faster`: adjust the timing. A confirmed bed exit should turn on the light faster
+  - `change_2026_12_19_left05`: Trace 08:30: trigger -> night light on in 60 ms; the delay is the pressure descent (~2 s) + hold. Left hold 2 s -> 0.5 s (lay_down need matched): backtest 29/29 exits, 0.6 false/night, median ~2.0 s from exit start (was ~3.5). Right kept...
+  - `operator_2026_12_19_durable`: I don't want another automation alert. Search the sensor entities and see if there is something else we can use that's more relative and durable
+  - `change_2026_12_19_calibrated`: Searched all 36 bed-device entities. The relative signal is calibrated_{left,right}_pressure (0-100% between the pad's own unoccupied/occupied calibration points). Triggers are now calibrated left <10% for 0.5 s and right <6% for 8 s; la...
+  - `operator_2026_12_19_right3`: Now. Do 3s
+  - `change_2026_12_19_right3`: Right hold 8 s -> 3 s (lay_down need matched). Backtest: ~4.5 s median latency, ~2.9 false lights/night (was 0.6 at 8 s). Operator accepted the trade-off. Backup .claude/scratch/automation_master_bedroom_night_light.pre-right3-20261219.j...
+  - `redate_2026_12_19`: Re-dated from 12-19 09:00: last night ran four different trigger settings (pressure rewrite, left 0.5 s, calibrated thresholds, right 8 s -> 3 s at ~08:30), so it cannot score false lights vs exits for the final rule. Tonight (12-19/20) ...
+  - `result_2026_12_20_first_clean_night`: First clean night 12-19/20 (left 0.5 s, right 3 s), recorder + automation_triggered events: 8 got-up fires, 7 real exits, 1 early-but-real (04:19:35, a 6.6 s dip then a 35 min exit). 12-19 03:00-07:00 under the same rule: 5 fires, 4 real...
+
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#43 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1795,7 +1838,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#43 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#44 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -1818,7 +1861,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#44 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#45 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -1838,7 +1881,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#45 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#46 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1853,7 +1896,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#46 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#47 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
@@ -1867,7 +1910,7 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (5)
+## ⏳ Waiting on me (Claude) (4)
 _I owe something_
 
 ### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#1 · WSJF 6.5 · v6 tc5 u2 /e2_
@@ -1936,10 +1979,10 @@ _created 2026-12-10 18:30 · updated 2026-12-17 02:06 · refined ×1_
 
 ### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
-_created 2026-12-16 · updated 2026-12-18 02:06_
-- **⏰ Due:** 2026-12-19 13:00 — Re-dated by the 12-18 overnight pass: the native ura-wall push to the Master panel is attended work (wall panel in an occupied bedroom at night, plus the 06:55-10:40 KS quiet window). git log shows no push since 12-17; the built cards.py...
+_created 2026-12-16 · updated 2026-12-20 06:32_
+- **⏰ Due:** 2026-12-20 11:00 — Re-dated 12-20 06:32: the push is DONE (pushed_2026_12_19); only the panel dashboardPreview remains, after the Master quiet window. Earlier: re-dated by the 12-18 overnight pass: the native ura-wall push to the Master panel is attended w...
 - **Next:** Me: re-run the energy dashboardPreview once sensor.ura_energy_coordinator_ev_charging_status next changes state (the panel holds stale state for entities unchanged since the 12-19 06:43 HA restart); confirm the Why paused line renders on...
-- **Forensic keys (11):**
+- **Forensic keys (12):**
   - `done_2026_12_17`: Operator 12-17: 'The EV pause reason is a bit scant on Ura v9 ... add something brief to all the skus'. v9 EV tile: Why paused line from sensor.ura_energy_coordinator_ev_charging_status pause_reason_human, grouped by reason (Garage A + B...
   - `done_2026_12_17b`: Operator: 'the state is hard to see. Maybe some highlight on paused or a color state'. v9: status is a coloured pill (Paused orange, Charging teal, else grey); Why paused line is an orange-tinted callout. Native car chip now Paused in or...
   - `done_2026_12_17c`: Operator asked what 'plan hold only' means (the drain-precedence resting state; read as charging blocked before). v9 header now drops the plan while resting and shows plain words only when active (checking/deciding/cars paused so the bat...
@@ -1951,49 +1994,7 @@ _created 2026-12-16 · updated 2026-12-18 02:06_
   - `done_2026_12_16b`: Operator asked for an import/export lockup like the SPAN flow: 'Sent to grid' column replaced by a compact Energy today strip under the cost table: grid in, grid out, net, solar, battery out (recorder change of Envoy lifetime discharged ...
   - `residual`: No all-time export shown: Envoy lifetime_net_energy_production says 3.5 MWh, Enphase cloud site_grid_export says 8,153 kWh; unreconciled, so neither is displayed.
   - `pushed_2026_12_19`: Native ura-wall + ura-cards 0.4.4 pushed to Master 06:5x (EV_WHY in cards.py:366-374 is in the pushed plugin). Preview at 07:00 shows the EV tile as Not charging while HA reads paused: the panel kept stale state for entities unchanged si...
-
-### `MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1` - Master Bedroom night light driven by the bed sensor, not motion (HA automation) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **lighting** - status: **waiting_me**
-_created 2026-12-18 09:30 · updated 2026-12-19 08:20_
-- **⏰ Due:** 2026-12-20 09:00
-- **Next:** Check the first nights: false lights vs real exits (traces plus pressure history), and whether the right side still needs 8 s. If the operator recalibrates the right pad, the binaries improve (URA occupancy uses _slow) and the light rule...
-- **Forensic keys (36):**
-  - `tier`: 1
-  - `operator_2026_12_18_spec`: Bed sensor is the key. At night turn on when someone gets up. Also turn on the fan light in that room (same hue). When someone lies down, turn it off in one second. We can remove the motion trigger entirely. For bed actuation, if can be ...
-  - `evidence`: 15 night turn-ons 12-14..12-18 under the motion version; 1 (12-18 05:54) with both sides in bed and no bed change. Motion version: off 2 min after the sensor cleared (~2.5 min after the last movement).
-  - `change_2026_12_18`: automation.master_bedroom_night_light (id 1797261311944) rewritten via the HA config API: triggers = bed_occupied_left_fast / right_fast off for 4 s (got up) and on for 1 s (lay down); got up at night (22-06 or house sleep) -> light.rgbw...
-  - `residual`: If one person lies down while the other is still up, the lights go off.
-  - `change_2026_12_18b`: Operator follow-ups: night ends 07:00 (was 06:00); got-up delay 4 s -> 2 s ('faster light up since bed is more precise'; 1-2 s flickers of the fast bed sensor were seen during turns, so 2 not 1). Renamed the device's 12 entities mastercl...
-  - `residual_2026_12_19_dreo`: 12-18 night: 3 got_up runs sent turn_on to both lights with no error. The Third Reality came on; the Dreo fan light (light.polyfan_508s_rgb_light) never changed, and it had never been on in HA all December. 12-19 00:02 live test with deb...
-  - `operator_2026_12_19_colour`: Worked / Use night color / White again / The color is wrong
-  - `finding_2026_12_19_colour`: CORRECTED: my 'HPF008S ignores colour writes' finding was wrong. The operator's colour picker sent the same atmcolor key and it applied. The cause is timing: a colour sent ~60 ms after atmbri/atmon is dropped, while a colour sent alone a...
-  - `operator_2026_12_19_manual_red`: The light is on right now and red ... It turned it on manually through ha. You're doing something wrong or maybe you're not sending the right value of light it can accept?
-  - `operator_2026_12_19_no_white`: How would we simulate this so the operator never sees the sleep wasting white at all?
-  - `build_2026_12_19_keep_red`: Measured: the Dreo keeps its last colour while off. Red set, off, then on with brightness only came up [255,30,10] instantly, and so did a plain on. The earlier white was the stored colour left by my test. Changes: (1) the night light tu...
-  - `operator_2026_12_19_bed_sensor`: We used the bed sensor for the automation
-  - `operator_2026_12_19_merge`: Combine the automations into 1. I don't need 2 to manage that light and night toilet visits. Make sure the main purpose of the master bedroom night light automation is preserved
-  - `build_2026_12_19_merge`: Merged the keep-red automation into automation.master_bedroom_night_light (id 1797261311944); 1797661000001 deleted (backup .claude/scratch/automation_fan_light_keep_red.bak-20261219.json; merged copy at .claude/scratch/automation_master...
-  - `operator_2026_12_19_tighten`: Yes study the automation rules in Ha and tighten the automation code and mode to suit
-  - `build_2026_12_19_tighten`: Reviewed against HA source: continue_on_error ignores only HomeAssistantError, while vol.Invalid/TemplateError/ServiceNotFound/ConditionError still stop the run (helpers/script.py:556-587); the time condition handles midnight crossing (c...
-  - `operator_2026_12_19_no_flash`: I don't like the flash is it still there and how to eliminate it?
-  - `build_2026_12_19_flag`: New helper input_boolean.master_bedroom_fan_light_needs_red (UI-created, restores across restarts). It is set when the fan light is turned off in a non-red colour (a step before choose, so it is recorded at night too) and cleared when re...
-  - `operator_2026_12_19_trigger_happy`: Bed sensor actuation of that automation is trigger happy. Ezinne roller over and light came on and then turned off. A blip. It should catch real bed exits
-  - `operator_2026_12_19_recal`: I can recalibrate the right sensor so hr weight is better registered ... The recalibration will be a new baseline though and it will make history less valid
-  - `build_2026_12_19_pressure`: Measured over 8 nights (12-11..12-19, night hours). Both pads' trigger_pressure sits at ~75% of the empty-to-occupied band, so the fast binaries flip on weight shifts: the old 'fast off 2 s' rule would fire ~17 false lights/night per sid...
-  - `operator_2026_12_19_fan_first`: the master DREO light likely need the fan on first before the light can be turned on ... I turned the fan off and the automation stopped turning the light on. So maybe the sequence is fan on at zero. Light on and then color on? ... Red t...
-  - `finding_2026_12_19_fan_power`: CORRECTED: not fan power. Dreo debug: every working run sent atmon alone (brightness already level 2, skipped). From 02:00 the automation asks 40% (level 1), so atmbri was sent ~60 ms before atmon and the device dropped both (atm_brightn...
-  - `change_2026_12_19_faster`: Left wait 3->2 s (lay_down need matched), night light transition 1->0. Right stays 8 s. Backup .claude/scratch/automation_master_bedroom_night_light.pre-fast-20261219.json.
-  - `operator_2026_12_19_not_fan`: I checked in ha and I can turn on the LEDs without turning on the fan. So the light not turning on is puzzling ... It possible my attributing it to turning on the fan is spurious. Something else is up.
-  - `fix_2026_12_19_split`: Dreo turn_on now carries no data (atmon alone). After 'on' is confirmed and 1.5 s pass, brightness_pct is sent alone if it differs, then the colour backstop runs. Live test: on alone -> on, red, level 2. Backup .claude/scratch/automation...
-  - `operator_2026_12_19_pressure`: I guess the pressure threshold is fine. It's working and Ezinne's tossing hasn't triggered it. Note that the bed sensor is relative and can drift.
-  - `residual_2026_12_19_drift`: SUPERSEDED: no drift monitor (operator: no new alert). Calibrated thresholds track recalibration.
-  - `operator_2026_12_19_faster`: adjust the timing. A confirmed bed exit should turn on the light faster
-  - `change_2026_12_19_left05`: Trace 08:30: trigger -> night light on in 60 ms; the delay is the pressure descent (~2 s) + hold. Left hold 2 s -> 0.5 s (lay_down need matched): backtest 29/29 exits, 0.6 false/night, median ~2.0 s from exit start (was ~3.5). Right kept...
-  - `operator_2026_12_19_durable`: I don't want another automation alert. Search the sensor entities and see if there is something else we can use that's more relative and durable
-  - `change_2026_12_19_calibrated`: Searched all 36 bed-device entities. The relative signal is calibrated_{left,right}_pressure (0-100% between the pad's own unoccupied/occupied calibration points). Triggers are now calibrated left <10% for 0.5 s and right <6% for 8 s; la...
-  - `operator_2026_12_19_right3`: Now. Do 3s
-  - `change_2026_12_19_right3`: Right hold 8 s -> 3 s (lay_down need matched). Backtest: ~4.5 s median latency, ~2.9 false lights/night (was 0.6 at 8 s). Operator accepted the trade-off. Backup .claude/scratch/automation_master_bedroom_night_light.pre-right3-20261219.j...
-  - `redate_2026_12_19`: Re-dated from 12-19 09:00: last night ran four different trigger settings (pressure rewrite, left 0.5 s, calibrated thresholds, right 8 s -> 3 s at ~08:30), so it cannot score false lights vs exits for the final rule. Tonight (12-19/20) ...
+  - `probe_2026_12_20`: sensor.ura_energy_coordinator_ev_charging_status changed ~13 times since the 12-19 06:43 restart (paused/charging/idle with pause_reason_human per charger); paused since 12-20 05:00:46 with TOU peak/mid-peak pause on both garages. The pr...
 
 ## 🚀 Shipped (organic open) (5)
 _live, awaiting proof_
