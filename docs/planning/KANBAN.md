@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T17:34:55-06:00_ - _Data commit: `c85b9bd971fe`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T17:38:03-06:00_ - _Data commit: `7893116d127f`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -4605,7 +4605,7 @@ _closed, evidence in refs_
 
 ### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **coordinator_manager** - status: **done** - approval: **explicit**
-_created 2026-12-20 17:24 · updated 2026-12-20 17:34 · initial_
+_created 2026-12-20 17:24 · updated 2026-12-20 17:41 · initial_
 - **Problem / Solution:**
   - Problem: training mode can learn any yes/no decision's threshold per house, but only 'open the garage' uses it. Solution: go through every coordinator and list decisions that fit (a yes/no from a confidence score, an outcome we can check...
 - **Origin:** 2026-12-20 - Operator: 'Find candidate decisions for every coordinator. I generally want training to run for no more than a week so we can transition to value quickly... training should likely have a small URA dashboard that shows those ...
@@ -4613,8 +4613,9 @@ _created 2026-12-20 17:24 · updated 2026-12-20 17:34 · initial_
 - **Next:** Done. Follow-on: register perimeter demote + light-on darkness after the training one-week change.
 - **Tags:** institutional-context, measure-before-build
 - **Parsimony:** [BUILD (audit first)] Only one decision uses training.
-- **Forensic keys (1):**
+- **Forensic keys (2):**
   - `verdict_2026_12_20`: Audit done: docs/planning/AUDIT_training_candidates.md. 30 candidates: 3 fit a week (perimeter single-camera demote once a Real/False reply exists; light-on darkness, house-wide; light-off at vacancy, low value), 5 slow (egress name ~10 ...
+  - `livable_impact_rank_2026_12_20`: Operator: 'prioritize the training candidates based on real livable impact.' Ranked by what residents feel: 1 perimeter person alerts (740 of 889 notifications delivered at Madrone in 7 d; 207 CRITICAL on all four channels: alert fatigue...
 
 ### `V9-WIGTON-HOME-FULL-1` - Wigton v9 Home is the bare compact layout; port Madrone's full Home with each tile adapting to what the house has — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **done**

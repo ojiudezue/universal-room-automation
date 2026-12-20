@@ -38,17 +38,21 @@ META = {
 RULES = {"min_pos": 30, "min_days": 7, "max_days": 21, "min_recall": 0.5}
 
 # Candidates panel. Filled from docs/planning/AUDIT_training_candidates.md once the audit lands.
-CANDIDATES: list[dict] = [  # AUDIT_training_candidates.md (2026-12-20, Madrone, last 7 days)
-    {"name": "Perimeter person alert: demote single-camera alerts", "coord": "Security", "per_week": 655,
-     "outcome": "a 'Real / False alarm' reply (new)", "fit": "fits a week once the reply exists"},
+CANDIDATES: list[dict] = [  # ranked by livable impact (operator 12-20); counts Madrone, last 7 days
+    {"name": "Perimeter person alerts: stop the flood", "coord": "Security", "per_week": 740,
+     "outcome": "a 'Real / False alarm' reply", "fit": "1 week; 740 of 889 phone alerts this week"},
+    {"name": "House goes Away while people are home", "coord": "Presence", "per_week": 30,
+     "outcome": "Away that ends within 10 min", "fit": "needs a score first; 36 of 61 Away spells < 10 min"},
     {"name": "Lights on at entry: how dark is dark", "coord": "Rooms", "per_week": 1317,
-     "outcome": "turned off by hand within 2 min", "fit": "fits a week (one house-wide setting)"},
+     "outcome": "turned off by hand soon after", "fit": "1 week; 8% switched off within 10 min"},
+    {"name": "Garage opens as you arrive", "coord": "Security", "per_week": 21,
+     "outcome": "someone comes in", "fit": "training now"},
+    {"name": "House warm or cool before you arrive", "coord": "HVAC", "per_week": 8,
+     "outcome": "arrival happens / manual change after", "fit": "slow; low volume"},
     {"name": "Name on a door crossing", "coord": "Census", "per_week": 29,
-     "outcome": "matches a resident arriving or leaving", "fit": "about 10 days"},
-    {"name": "House goes Away", "coord": "Presence", "per_week": 30,
-     "outcome": "Away that ends within 10 min", "fit": "needs a score first, about 2 weeks"},
+     "outcome": "matches a resident arriving or leaving", "fit": "about 10 days; mostly behind the scenes"},
     {"name": "Lights off when the room empties", "coord": "Rooms", "per_week": 1353,
-     "outcome": "turned back on within 2 min", "fit": "fits a week, already 99% right"},
+     "outcome": "turned back on within 2 min", "fit": "already 99% right"},
 ]
 
 CSS = """const CSS=`<style>.r{display:flex;align-items:center;justify-content:space-between;gap:10px}
