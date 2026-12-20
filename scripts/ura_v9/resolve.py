@@ -46,6 +46,12 @@ class Resolver:
         u = next((u for u in self.users if u.get("is_owner")), {})
         return (u.get("name") or "").split(" ")[0] or default
 
+    def user_first_name(self, user_id, default="the owner") -> str:
+        u = next((u for u in self.users if u["id"] == user_id), {})
+        if u.get("is_owner"):
+            return self.owner_first_name(default)
+        return (u.get("name") or "").split(" ")[0] or default
+
     # --- rooms
     def room_cfg(self, entry_id):
         return self.entry_opts.get(entry_id, {})

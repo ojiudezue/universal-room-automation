@@ -122,8 +122,13 @@ async def load_inputs(snapshot=None, save_snapshot=False):
     import subprocess
     raw = subprocess.run(["ssh", housemod.PROFILES[HOUSE]["ssh"], "cat /config/.storage/core.config_entries"],
                          capture_output=True, text=True, check=True).stdout
-    opts = {e["entry_id"]: {**e.get("data", {}), **e.get("options", {})} for e in json.loads(raw)["data"]["entries"]
-            if e["domain"] == "universal_room_automation"}
+    stored = json.loads(raw)["data"]["entries"]
+    opts = {e["entry_id"]: {**e.get("data", {}), **e.get("options", {})} for e in stored if e["domain"] == "universal_room_automation"}
+    # Places entries: the tracker each follows (entry data), which ties its sensors to a person (house._places)
+    follows = {e["entry_id"]: {**e.get("data", {}), **e.get("options", {})}.get("devicetracker_id") for e in stored if e["domain"] == "places"}
+    for e in reg[1]["result"]:
+        if e.get("entry_id") in follows:
+            e["devicetracker_id"] = follows[e["entry_id"]]
     ins = (reg[0]["result"], reg[1]["result"], reg[2]["result"], reg[3]["result"], opts, reg[4]["result"])
     if save_snapshot:
         import time
