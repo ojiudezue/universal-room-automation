@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T11:39:28-06:00_ - _Data commit: `b4dc92ef7795`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T11:40:14-06:00_ - _Data commit: `95e9d794a910`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -232,7 +232,7 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#15 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **pre_planning** - approval: **unreviewed**
-_created 2026-12-20 10:40 · updated 2026-12-20 11:40 · refined ×2_
+_created 2026-12-20 10:40 · updated 2026-12-20 11:41 · refined ×2_
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
 - **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
@@ -242,7 +242,7 @@ _created 2026-12-20 10:40 · updated 2026-12-20 11:40 · refined ×2_
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep)
 - **Forensic keys (1):**
-  - `signals_2026_12_20`: phone_location: HA app GPS: distance, direction of travel, speed (Madrone proximity sensors already live)
+  - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
 
 ### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#16 · WSJF 0.6 · v2 tc1 u2 /e8_
 thread: **tablets** - status: **pre_planning** - approval: **unreviewed**
