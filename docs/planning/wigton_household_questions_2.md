@@ -4,6 +4,15 @@ Dec 20, 2026
 
 Thank you for the first answers. The house automation is now on at Wigton, starting with the back hallway rooms (lights there turn **off** when a room empties; nothing turns on by itself yet). This short round covers the garage, phones, alerts and a few things we could not settle. “Not sure” is a fine answer. Please type your answers right under each question.
 
+## Start here, Omonele: car test (2 minutes)
+
+You go first. From the house side we have already switched on three sensors in your Home Assistant app: which Bluetooth devices your phone is connected to, whether Android Auto is connected, and whether you are walking or driving. They let the garage tell that your car is arriving, not just your phone nearby. They only report to our own Home Assistant.
+
+1. If your phone shows a Home Assistant notification asking for a permission, tap it and allow it (Nearby devices, Physical activity).  
+2. If no notification appears: open the Home Assistant app, go to Settings, then Companion app, then Manage sensors, and check that Bluetooth connection, Android Auto and Activity are on. Turn on any that are off and allow the permission it asks for.  
+3. Next time you get in the car, let the phone connect to the car (Bluetooth or Android Auto) and sit for a minute.  
+4. Text Oji when done, and write your car's Bluetooth name (as your phone shows it) here:
+
 ## 1\. Garage
 
 You asked whether the garage can recognize your car, open as you arrive, close as you leave, and be shut by a set time every day. It can, but MyQ no longer works with our system, so we will fit a small controller (a ratgdo or similar) wired to the opener. Your remotes and wall button keep working.
