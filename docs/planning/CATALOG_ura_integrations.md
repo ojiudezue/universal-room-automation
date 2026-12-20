@@ -6,6 +6,8 @@ Audit date: 2026-12-20 10:40 CST. Read-only. URA version on both houses: v5.108.
 
 1. Install and verify Table A first. Without those rows a coordinator is blind, not merely degraded.
 2. Walk Table B top to bottom and install only what matches the house's hardware. URA never requires a brand; it reads whatever the registry holds (see "Registry, never name guessing" in CLAUDE.md).
+
+**Where "HACS" components come from now (operator 2026-12-20):** HACS is built into Home Assistant as the **Marketplace** integration (`marketplace` domain, loaded at both houses). Install every "(HACS)" row below through Settings → Marketplace, never by copying a folder into `/config/custom_components`: the marketplace tracks what it installed with an `update.<name>_update` entity, and a hand-copied component has none, so it never gets updates. (12-20 miss: Places was hand-copied to Wigton; Madrone's marketplace shows `update.places_update` 3.1.0 -> 3.1.1, Wigton has no such entity.) A restart is still needed after installing a new component.
 3. Table C is optional insurance. Set it up when a single source has failed you before (weather, battery state of charge, camera person detection).
 4. Table D is display or comfort. Skip it on day one.
 5. Nothing in URA's `manifest.json` depends on any other integration. The only declared dependencies are `http`, `frontend`, `logbook`, and there are no `after_dependencies` (`custom_components/universal_room_automation/manifest.json`). Every other integration is consumed late-bound through the registry or entity states, so a missing integration degrades a feature; it does not block URA setup.
@@ -100,7 +102,7 @@ State at 2026-12-20 10:40 CST: all 22 URA entries loaded; hold lifted by the ope
 | 6 | Energy stack: `enphase_envoy`, `enphase_ev`, `span_panel`, `emporia_vue`, `solcast_solar`, `forecast_solar` | Not applicable unless Wigton has solar, battery or a smart panel (none seen in its config entries). Also, Wigton's v9 dashboard has no Energy page ("Still Madrone-only in v9", handoff doc) | HACS component installs need a restart |
 | 7 | `bluebubbles` | iMessage channel; only useful if the household uses iMessage via a Mac | Custom component: restart |
 | 8 | `frigate` | Wigton has Protect for all 9 cameras; Frigate adds face names and the F2 person legs. `PLANNING_wigton_lightup.md:33` records "no Frigate". Not needed for census (Protect-only is supported, `camera_census.py:299`) | Add-on / HACS: restart for the component |
-| 9 | `places` | Dashboard People page only | Custom component: restart |
+| 9 | `places` | Dashboard People page only. **Installed 12-20 by hand-copy (untracked); reinstall via Marketplace so it gets updates (3.1.1 available)** | Custom component: restart |
 
 Wigton-only issue found: `ecobee` native entry and one `homekit_controller` entry are `not_loaded`; the 3 loaded HomeKit ecobees are the ones the adapter targets.
 
