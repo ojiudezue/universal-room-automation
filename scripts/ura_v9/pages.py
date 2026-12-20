@@ -870,14 +870,14 @@ def people(R):
     if not pres:
         hdr = header("hdr", "People", "", f"Where people are: {first}’s account only. Other accounts and wall panels see “Away”.")
         return view("people", "People", [" ".join(["hdr"] * n), " ".join(["census"] * n), pa], " ".join(["1fr"] * n), "44px 128px 1fr",
-                    [hdr, census] + cards, owner)
-    know = tile("know", PE_KNOW, OWNER=owner, E=dict(trk=U("sensor.universal_room_automation_person_tracking_status"), bta=R.ext("sensor.bermuda_global_active_proxy_count"),
+                    [hdr, census] + cards, R.owner_id())   # owner tools (Health rail) stay with the real owner
+    know = tile("know", PE_KNOW, OWNER=R.owner_id(), E=dict(trk=U("sensor.universal_room_automation_person_tracking_status"), bta=R.ext("sensor.bermuda_global_active_proxy_count"),
                                                      btt=R.ext("sensor.bermuda_global_total_proxy_count"), cam=U("binary_sensor.ura_coordinator_manager_camera_input_dark"),
                                                      conf=U("sensor.universal_room_automation_census_confidence"), inn=U("sensor.universal_room_automation_persons_entered_today"),
                                                      out=U("sensor.universal_room_automation_persons_exited_today"), rooms=U("sensor.universal_room_automation_rooms_occupied")))
     hdr = header("hdr", "People", "", f"Places and distances: {first}’s account only. Other accounts and wall panels see “Away”.")
     return view("people", "People", [" ".join(["hdr"] * n), " ".join(["census"] * n), pa, " ".join(["know"] * n)],
-                " ".join(["1fr"] * n), "44px 128px 1fr 212px", [hdr, census] + cards + [know], owner)
+                " ".join(["1fr"] * n), "44px 128px 1fr 212px", [hdr, census] + cards + [know], R.owner_id())
 
 
 # ======================================================================= HEALTH (owner)

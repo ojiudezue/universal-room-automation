@@ -116,3 +116,44 @@ def test_places_account_without_linked_user_fails_loudly():
     R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
     with pytest.raises(ValueError, match="places_account"):
         pages.people(R)
+
+
+def test_places_account_with_dangling_user_fails_loudly():
+    ents, entries, states, users, opts, devices = _ins("wigton")
+    for s in states:
+        if s["entity_id"] == "person.omonele":
+            s["attributes"]["user_id"] = "no-such-user"
+    R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
+    with pytest.raises(ValueError, match="missing, inactive or system-generated"):
+        pages.people(R)
+
+
+def _health_gates(o, acc):
+    if isinstance(o, dict):
+        c = o.get("card")
+        if o.get("type") == "conditional" and isinstance(c, dict) and "/health" in json.dumps(c.get("tap_action") or {}):
+            acc.append(o["conditions"][0]["users"])
+        for x in o.values():
+            _health_gates(x, acc)
+    elif isinstance(o, list):
+        for x in o:
+            _health_gates(x, acc)
+    return acc
+
+
+@pytest.mark.parametrize("presence", [False, True])
+def test_owner_tools_stay_with_the_real_owner_on_wigton_people(presence):
+    R = Resolver(*_ins("wigton"), house="wigton")
+    R.house.coordinators["presence"] = presence
+    assert R.owner_id() != R.house.places_user()
+    gates = _health_gates(pages.people(R), [])
+    assert gates and all(g == [R.owner_id()] for g in gates), gates
+
+
+def test_two_places_entries_for_one_person_fail_loudly():
+    ents, entries, states, users, opts, devices = _ins("wigton")
+    ents.append(_places_ent("sensor.dup_name", "place_name", "dup-entry"))
+    entries.append({"entry_id": "dup-entry", "domain": "places", "devicetracker_id": "person.omonele"})
+    R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
+    with pytest.raises(ValueError, match="more than one Places entry"):
+        R.house.places

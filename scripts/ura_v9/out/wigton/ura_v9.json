@@ -59891,8 +59891,7 @@
           {
            "condition": "user",
            "users": [
-            "wigton-wall",
-            "wigton-omonele"
+            "wigton-wall"
            ]
           }
          ]
@@ -60470,7 +60469,7 @@
           {
            "condition": "user",
            "users": [
-            "wigton-omonele"
+            "wigton-owner"
            ]
           }
          ],
@@ -61056,7 +61055,7 @@
           {
            "condition": "user",
            "users": [
-            "wigton-omonele"
+            "wigton-owner"
            ]
           }
          ],
@@ -61221,7 +61220,7 @@
         "E": {
          "title": "People",
          "sub": "",
-         "note": "Where people are: Omonele\u2019s account only. Other accounts and wall panels see \u201cAway\u201d."
+         "note": "Where people are: Owner\u2019s account only. Other accounts and wall panels see \u201cAway\u201d."
         },
         "OWNER": ""
        },
@@ -61302,7 +61301,7 @@
         {
          "condition": "user",
          "users": [
-          "wigton-omonele"
+          "wigton-owner"
          ]
         }
        ],
@@ -61318,11 +61317,11 @@
           "prev": "sensor.house_universal_room_automation_omonele_previous_location",
           "nxt": "sensor.house_universal_room_automation_omonele_likely_next_room",
           "left": null,
-          "pname": "sensor.omonele_place_place_name",
-          "pcity": "sensor.omonele_place_city",
-          "pdist": "sensor.omonele_place_distance_from_home"
+          "pname": null,
+          "pcity": null,
+          "pdist": null
          },
-         "OWNER": "wigton-omonele"
+         "OWNER": "wigton-owner"
         },
         "type": "custom:button-card",
         "tap_action": {
@@ -61348,7 +61347,6 @@
         {
          "condition": "user",
          "users": [
-          "wigton-owner",
           "wigton-wall"
          ]
         }
@@ -61365,11 +61363,11 @@
           "prev": "sensor.house_universal_room_automation_omonele_previous_location",
           "nxt": "sensor.house_universal_room_automation_omonele_likely_next_room",
           "left": null,
-          "pname": "sensor.omonele_place_place_name",
-          "pcity": "sensor.omonele_place_city",
-          "pdist": "sensor.omonele_place_distance_from_home"
+          "pname": null,
+          "pcity": null,
+          "pdist": null
          },
-         "OWNER": "wigton-omonele"
+         "OWNER": "wigton-owner"
         },
         "type": "custom:button-card",
         "tap_action": {
@@ -61394,7 +61392,7 @@
         {
          "condition": "user",
          "users": [
-          "wigton-omonele"
+          "wigton-owner"
          ]
         }
        ],
@@ -61414,7 +61412,7 @@
           "pcity": null,
           "pdist": null
          },
-         "OWNER": "wigton-omonele"
+         "OWNER": "wigton-owner"
         },
         "type": "custom:button-card",
         "tap_action": {
@@ -61440,7 +61438,6 @@
         {
          "condition": "user",
          "users": [
-          "wigton-owner",
           "wigton-wall"
          ]
         }
@@ -61461,7 +61458,7 @@
           "pcity": null,
           "pdist": null
          },
-         "OWNER": "wigton-omonele"
+         "OWNER": "wigton-owner"
         },
         "type": "custom:button-card",
         "tap_action": {
@@ -61486,7 +61483,7 @@
         {
          "condition": "user",
          "users": [
-          "wigton-omonele"
+          "wigton-owner"
          ]
         }
        ],
@@ -61506,7 +61503,7 @@
           "pcity": null,
           "pdist": null
          },
-         "OWNER": "wigton-omonele"
+         "OWNER": "wigton-owner"
         },
         "type": "custom:button-card",
         "tap_action": {
@@ -61532,7 +61529,6 @@
         {
          "condition": "user",
          "users": [
-          "wigton-owner",
           "wigton-wall"
          ]
         }
@@ -61553,7 +61549,7 @@
           "pcity": null,
           "pdist": null
          },
-         "OWNER": "wigton-omonele"
+         "OWNER": "wigton-owner"
         },
         "type": "custom:button-card",
         "tap_action": {
@@ -61578,7 +61574,7 @@
         {
          "condition": "user",
          "users": [
-          "wigton-omonele"
+          "wigton-owner"
          ]
         }
        ],
@@ -61598,7 +61594,7 @@
           "pcity": null,
           "pdist": null
          },
-         "OWNER": "wigton-omonele"
+         "OWNER": "wigton-owner"
         },
         "type": "custom:button-card",
         "tap_action": {
@@ -61624,7 +61620,6 @@
         {
          "condition": "user",
          "users": [
-          "wigton-owner",
           "wigton-wall"
          ]
         }
@@ -61645,7 +61640,7 @@
           "pcity": null,
           "pdist": null
          },
-         "OWNER": "wigton-omonele"
+         "OWNER": "wigton-owner"
         },
         "type": "custom:button-card",
         "tap_action": {
@@ -63503,8 +63498,7 @@
         {
          "condition": "user",
          "users": [
-          "wigton-wall",
-          "wigton-omonele"
+          "wigton-wall"
          ]
         }
        ],

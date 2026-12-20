@@ -144,6 +144,9 @@ class House:
             uid = ((self._R.state(p) or {}).get("attributes") or {}).get("user_id")
             if not uid:
                 raise ValueError(f"places_account {p}: no HA user linked to that person")
+            u = next((u for u in self._R.users if u.get("id") == uid), None)
+            if u is None or u.get("system_generated") or u.get("is_active") is False:
+                raise ValueError(f"places_account {p}: linked user {uid} is missing, inactive or system-generated")
             return uid
         return self._R.owner_id()
 
@@ -250,8 +253,10 @@ def _places(R, tracker_person):
     for eid, s in R.states.items():
         if eid.split(".", 1)[0] == "person":
             for t in (s.get("attributes") or {}).get("device_trackers") or []:
-                owner_of.setdefault(t, eid)
-    out = {}
+                if t in owner_of and owner_of[t] != eid:
+                    raise ValueError(f"tracker {t} is listed on two persons ({owner_of[t]}, {eid}); places cannot be assigned")
+                owner_of[t] = eid
+    out, entry_of = {}, {}
     for e in sorted(R.ent.values(), key=lambda e: e["entity_id"]):
         if e.get("platform") != "places" or e.get("disabled_by") or not e.get("translation_key"):
             continue
@@ -260,5 +265,8 @@ def _places(R, tracker_person):
             continue
         person = t if t.split(".", 1)[0] == "person" else owner_of.get(t) or tracker_person.get(t)
         if person:
+            entry_of.setdefault(person, e.get("config_entry_id"))
+            if entry_of[person] != e.get("config_entry_id"):
+                raise ValueError(f"{person} has more than one Places entry; keep one")
             out.setdefault(person, {}).setdefault(e["translation_key"], e["entity_id"])
     return out
