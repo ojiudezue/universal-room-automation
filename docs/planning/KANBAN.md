@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T17:18:10-06:00_ - _Data commit: `336064547cb9`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T17:18:59-06:00_ - _Data commit: `2fbdd210fcfd`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -11,10 +11,10 @@ _Generated: 2026-12-20T17:18:10-06:00_ - _Data commit: `336064547cb9`_ - _last_r
 |---|---:|
 | 📥 Inbox | 2 |
 | 🔬 Investigating | 0 |
-| 🧭 Pre-planning | 18 |
+| 🧭 Pre-planning | 17 |
 | 📝 Planned | 29 |
 | 🔨 In progress | 7 |
-| 🔍 Review | 1 |
+| 🔍 Review | 2 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 4 |
 | 🚀 Shipped (organic open) | 7 |
@@ -53,7 +53,7 @@ _measuring; truth not yet known_
 
 _(none)_
 
-## 🧭 Pre-planning (18)
+## 🧭 Pre-planning (17)
 _idea being decomposed_
 
 ### `EC-TOU-TRANSITION-DOUBLE-CONSUME-1` - Manager and timer both consume the TOU-period change; if the manager wins, the arbitrage chunk reset and transition-into-peak check are skipped for that boundary — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -215,19 +215,7 @@ _updated 2026-10-21 22:05_
   - `adjacency_2026_10_16`: ADJACENT to ROADMAP-STALE-AGENTIC-LAYER-1 (rooms as agents): same vision surface (goals, tools, memory, loops). One vision doc covers both; separate cards for the OC redesign vs room agents.
   - `residual_2026_10_21_never_fires_restart_repeat`: From OC-STUCK-SENSOR-GENERALIZE-1 disposal: the (sensor_never_fires, eid) dedup is in memory and resets each HA restart, so the same silent sensor is re-reported ~18 min after every start. Belongs in the first slice (persistent problem d...
 
-### `V9-WIGTON-IMAGERY-1` - Wigton's v9 home dashboard is bland: add room and header imagery (placeholders OK) — _#12 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboarding** - status: **pre_planning** - approval: **explicit**
-_created 2026-12-20 16:14 · initial_
-- **Problem / Solution:**
-  - Problem: the new Wigton main dashboard (v9, now the default) is text and dark tiles only, with no pictures, so it reads as bland. Solution: give the home page and room tiles images: real room photos where we have them, generated or stock...
-- **Origin:** 2026-12-20 - Operator: Wigton v9 main dashboard needs images, placeholders OK.
-- **Why:** v9 generator pages.py renders text/colour tiles; grep 12-20 found no image/picture fields in scripts/ura_v9/house.py or pages.py. Check first how Madrone's v9 / old dashboards do imagery (prior art) before adding a mechanism.
-- **Next:** Me: after the v5.109.0 deploy and Wigton update, survey Madrone/old Wigton dashboards for imagery patterns, pick placeholder source, build in the v9 generator per house, save live, visual check.
-- **Tags:** institutional-context, port-look-1to1-visual
-- **Parsimony:** [BUILD (Tier 1-2, dashboard only)] Default Wigton dashboard has no imagery.
-- **Refs:** scripts/ura_v9/pages.py
-
-### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#13 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#12 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **pre_planning** - approval: **explicit**
 _created 2026-12-20 16:14 · updated 2026-12-20 17:18 · refined_
 - **Problem / Solution:**
@@ -243,7 +231,7 @@ _created 2026-12-20 16:14 · updated 2026-12-20 17:18 · refined_
   - `operator_decision_2026_12_20`: PICK A: turn on the energy coordinator at Wigton for the charger only ('Yes'). Rate plan: ask in the questionnaire (added as Garage Q7).
   - `scope_probe_2026_12_20`: Read-only probe (ura-prober 17:14, key sites re-read by me): enabling EC as-is at Wigton would fight manual control. (1) No rate file -> the built-in PEC table applies (energy_tou.py:66 'rate_table or PEC_TOU_RATES'); December mid_peak 0...
 
-### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#14 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#13 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **pre_planning**
 _created 2026-11-16 00:20 · updated 2026-11-16 02:25 · refined_
 - **Problem / Solution:**
@@ -254,7 +242,7 @@ _created 2026-11-16 00:20 · updated 2026-11-16 02:25 · refined_
   - `tier`: 1
   - `measured_2026_11_16_overnight`: SPURIOUS, measured (ura-prober, recorder metadata_id 28987 + URA DB, read-only). Episodes CST: 11-11 = 11 (08:45-13:52, median 3 min, longest 25 min); 11-12 = 8 (07:42-12:56, median 6 min, one 112 min 11:04-12:56); 11-10 = 1 (13 min). Gr...
 
-### `OC-SHADOW-SAMPLES-EMPTY-1` - Optimization Coordinator shadow track record never accumulates: optimizer_shadow_samples has 0 rows while OC logged 6,822 findings in 14 days (~90% tier-1 noise), so the v2 promotion gate can never be met — _#15 · WSJF 1.4 · v6 tc3 u2 /e8_
+### `OC-SHADOW-SAMPLES-EMPTY-1` - Optimization Coordinator shadow track record never accumulates: optimizer_shadow_samples has 0 rows while OC logged 6,822 findings in 14 days (~90% tier-1 noise), so the v2 promotion gate can never be met — _#14 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **optimization** - status: **pre_planning**
 _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
 - **Problem / Solution:**
@@ -269,7 +257,7 @@ _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
   - `measured_2026_10_16_overnight`: CONFIRMED, with mechanism (read-only, live URA DB ~02:10 CDT + code trace; orchestrator re-read the key lines). optimizer_shadow_samples: 0 rows ever. optimization_findings: 6,886 rows 09-18..10-16, ~550-576 house + 160-500 room per day;...
   - `verify_2026_11_09_overnight`: STILL-REAL: optimizer_shadow_samples = 0 rows (URA DB, 02:09 CST). CARD-WAS-WRONG on next: it still showed the A/B PICK that was settled 10-17; corrected.
 
-### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#16 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#15 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **pre_planning** - approval: **unreviewed**
 _created 2026-12-20 12:48 · initial_
 - **Problem / Solution:**
@@ -283,7 +271,7 @@ _created 2026-12-20 12:48 · initial_
 - **Forensic keys (1):**
   - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
 
-### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#17 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#16 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **energy** - status: **pre_planning**
 _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
 - **Next:** NOT greenfield — ready Tier 2-DB v3 spec exists (PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md supersedes v1.1/v2; BACKLOG B5: P7 strictness, D2 options-flow, D8 Rainbird kill switch). Run marginal-benefit decomposition AGAINST that plan's...
@@ -294,7 +282,7 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
   - `disposition_2026_09_12_sweep4`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL greenfield (~30-40h): no appliance/thinq/rainbird coordinator exists (0 files). Ready v3 spec at PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md. Run marginal-benefit d...
   - `problem`: No appliance_coordinator exists (thinq/rainbird->0 files). Deferring washer/dishwasher starts and skipping sprinkler runs to off-peak/solar windows is recurring-$ value but ~30-40h of work.
 
-### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#18 · WSJF 0.6 · v2 tc1 u2 /e8_
+### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#17 · WSJF 0.6 · v2 tc1 u2 /e8_
 thread: **tablets** - status: **pre_planning** - approval: **unreviewed**
 _updated 2026-10-21 22:05_
 - **Origin:** 2026-08-08 - operator: master tablet upgrades tested and working (sensors, lights, all over MQTT); thinking house-device tablet control, wake on URA room occupancy, conditional room quick-actions. NO ACTION YET - thoughts requested.
@@ -1020,7 +1008,7 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (1)
+## 🔍 Review (2)
 _under review_
 
 ### `NM-DIGEST-TIME-HHMMSS-1` - NM digest never scheduled when the time was saved from the options form (HH:MM:SS) — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -1039,6 +1027,21 @@ _created 2026-12-19 · updated 2026-12-20 02:15_
   - `gate_2026_12_20_overnight`: FOUR-STEP GATE PASS. (1) Validity STILL-REAL: notification_manager.py:6257 and :6278 still do map(int, t.split(':')) (develop 75eb9f2b9). (1b) Config-first: a re-save via API with 'HH:MM' works around it per install (done at Wigton) but ...
   - `tier`: 1
   - `lane`: build
+
+### `V9-WIGTON-IMAGERY-1` - Wigton's v9 home dashboard is bland: add room and header imagery (placeholders OK) — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboarding** - status: **review** - approval: **explicit**
+_created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
+- **Problem / Solution:**
+  - Problem: the new Wigton main dashboard (v9, now the default) is text and dark tiles only, with no pictures, so it reads as bland. Solution: give the home page and room tiles images: real room photos where we have them, generated or stock...
+- **Origin:** 2026-12-20 - Operator: Wigton v9 main dashboard needs images, placeholders OK.
+- **Why:** v9 generator pages.py renders text/colour tiles; grep 12-20 found no image/picture fields in scripts/ura_v9/house.py or pages.py. Check first how Madrone's v9 / old dashboards do imagery (prior art) before adding a mechanism.
+- **Next:** VERIFY: operator opens URA Wigton on a phone/tablet: header should show a photo (evening/night now). If still plain, I check the browser console. Room-tile photos are a separate, optional enhancement (Madrone has none either).
+- **Tags:** institutional-context, port-look-1to1-visual
+- **Parsimony:** [BUILD (Tier 1-2, dashboard only)] Default Wigton dashboard has no imagery.
+- **Refs:** scripts/ura_v9/pages.py
+- **Forensic keys (2):**
+  - `root_cause_2026_12_20`: Not a design gap: the v9 home header shows a mood photo chosen by sun elevation + weather (scripts/ura_v9/js.py:91, /local/wallpanel/moods/<mood>/nature_0N.jpg). Madrone has the set in /config/www/wallpanel/moods (8 moods x 6 nature phot...
+  - `fix_2026_12_20`: Copied the 48 nature_0*.jpg mood photos (18 MB) from Madrone to Wigton /config/www/wallpanel/moods. No code change, no restart (/config/www existed at Wigton boot so /local is registered). Could not fetch /local from the ssh add-on (no r...
 
 ## ⏸️ Waiting on operator (47)
 _needs a human call — groomed first_
