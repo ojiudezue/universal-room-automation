@@ -33566,7 +33566,7 @@ cards:
   links: {parent: WIGTON-URA-REENABLE-1, related: [V9-GENERATOR-REVIEW-RESIDUALS-1]}
 
 - id: WIGTON-PEOPLE-PLACES-1
-  logins_2026_12_20: "Operator: 'Add the logins as a doc tab to the doc.' Chinenye (username chienye) and Kelechi had never signed in (0 sessions), so their password credentials were deleted and recreated with temporary passwords (admin_change_password is owner-only and was refused; delete+create works with the admin token). All three logins (chienye, kelechi, grandma) are in the doc's 'Logins' tab and in ~/Documents/wigton_logins.txt (0600). Never in the repo."
+  logins_2026_12_20: "Operator: 'Add the logins as a doc tab' then 'leave placeholders and I'll add them in the doc'. The doc's 'Logins' tab lists the usernames (chienye, kelechi, grandma) with 'Password: [Oji to add]'. The passwords live in HA now are the temporary ones in ~/Documents/wigton_logins.txt (0600): Chinenye's and Kelechi's unused credentials were deleted and recreated (admin_change_password is owner-only), Grandma's was created new. Oji either pastes those or sets new ones in HA under Settings > People > Users. The earlier doc revision with the passwords stays in Google Docs version history. Never in the repo."
   correction_2026_12_20_marketplace: "I said 'Wigton has no HACS' and hand-copied Places from Madrone. WRONG: HACS is built into HA as the Marketplace integration (operator 12-20), loaded at Wigton. The hand copy works but is untracked (no update.places_update at Wigton; Madrone shows 3.1.0 -> 3.1.1 available). Fix: reinstall Places through Wigton's Marketplace (overwrites the copy, registers it, 3.1.1), then one restart; can ride the next planned restart."
   done_2026_12_20: "10:50 CST: Places 3.1.0 copied from Madrone (Wigton has no HACS) to /config/custom_components/places, config check valid, HA restarted (Wigton 2026.12.3), all URA entries loaded after. Places entry 'Omonele Place' on person.omonele (zone_name, place; home zone.home); sensors exist, waiting for her next GPS update. Users: Chinenye ('Chienye') and Kelechi already had HA logins linked to their persons; Grandma had none -> created non-admin user 'grandma', linked to person.grandmaj; temp password in ~/Documents/wigton_grandma_login.txt (operator Mac only, 0600). Questionnaire round 2 extended with phone-setup steps for Omonele; Google Doc 1wmqx8crGE69bX30UGTn_Ej71daom-DD77y9ZUC2H6R0 (owner operator, writer Omonele)."
   operator_2026_12_20_places_approved: "Operator 12-20: 'Approved.' (install Places at Wigton, daytime restart) + household phone onboarding instructions into the round-2 questionnaire, as a Google Doc owned by the operator and shared with Omonele."
@@ -33575,7 +33575,7 @@ cards:
   status: "waiting_operator"
   tier: 2
   created: "2026-12-20 07:05"
-  updated: "2026-12-20 11:08"
+  updated: "2026-12-20 11:05"
   refinement_status: refined
   approval: unreviewed
   origin: {"date": "2026-12-20", "gist": "Operator: 'The dashboard is sparse presence. And it doesn't feel as well crafted. We may need the places integration and the iCloud3 integration to be able to place with address as needed especially for Omonele view'"}
