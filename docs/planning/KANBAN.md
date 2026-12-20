@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T17:15:42-06:00_ - _Data commit: `01070e8b2c8d`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T17:18:10-06:00_ - _Data commit: `336064547cb9`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -918,12 +918,13 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-20 15:09_
-- **⏰ Due:** 2026-12-20 17:15 — G9/G10 one-shot for Master Suite (on 15:09): same-second exit pairing on any turn_off, no unexpected turn-on, no manual re-on. Then tonight: first dark Laundry entry + house reaches sleep.
+_created 2026-10-10 16:00 · updated 2026-12-20 17:18_
+- **⏰ Due:** 2026-12-20 23:30 — Tonight: first dark Laundry entry (light on?) + house reaches sleep; then add HVAC once Omonele marks the thermostat section done.
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** Me: Upstairs check 14:35 -> Entertainment -> Master Suite; tonight confirm house state reaches sleep; after Omonele writes 'done' on the thermostat section, add HVAC (plan steps 5-8). Auto-on dark-only for switch-walk-confirmed closets/h...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (44):**
+- **Forensic keys (45):**
+  - `master_suite_check_2026_12_20`: PASS 17:18: no URA turn-on/turn-off and no manual re-on in Formal Dining / Master Bedroom / Study / Study Hallway since 15:09. Only Master Bedroom has a light configured (light.shellydimmerg4us_acebe6e99ab0, on since 14:03, before automa...
   - `stage3_master_suite_2026_12_20`: ON 15:09: switch.formal_dining_automation, master_bedroom_automation, study_automation, study_hallway_automation (registry-resolved by config entry + original_name 'Automation'). Master Bathroom stays OFF by plan.
   - `stage2_entertainment_check_2026_12_20`: PASS 15:09: since 13:14 (19:14Z) Kitchen/Living Room/Receiving Room logged 4 entries, 4 exits, 1 Kitchen light_turn_off paired with its exit, 0 turn-ons, no manual re-on (Kitchen dimmer stayed off). Thin evidence (light already off, dayl...
   - `quick_actions_default_2026_12_20`: Operator: 'Wigton no longer has a quick actions in the v9 dashboard. Build one. I want to make it the default dashboard.' Built house-driven Quick actions page (e3f547d5a, Tier-1 review SHIP, 3 LOWs; merged bfbe44f07; an earlier empty mi...

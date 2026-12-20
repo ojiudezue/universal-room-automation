@@ -33597,6 +33597,7 @@ cards:
   swept_2026_12_20: "NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item."
 
 - id: WIGTON-URA-REENABLE-1
+  master_suite_check_2026_12_20: "PASS 17:18: no URA turn-on/turn-off and no manual re-on in Formal Dining / Master Bedroom / Study / Study Hallway since 15:09. Only Master Bedroom has a light configured (light.shellydimmerg4us_acebe6e99ab0, on since 14:03, before automation went on; the 16:24 row is the restart rewrite). Formal Dining, Study and Study Hallway have NO lights configured, so automation there is a no-op until the switch walk maps their circuits."
   stage3_master_suite_2026_12_20: "ON 15:09: switch.formal_dining_automation, master_bedroom_automation, study_automation, study_hallway_automation (registry-resolved by config entry + original_name 'Automation'). Master Bathroom stays OFF by plan."
   stage2_entertainment_check_2026_12_20: "PASS 15:09: since 13:14 (19:14Z) Kitchen/Living Room/Receiving Room logged 4 entries, 4 exits, 1 Kitchen light_turn_off paired with its exit, 0 turn-ons, no manual re-on (Kitchen dimmer stayed off). Thin evidence (light already off, daylight)."
   quick_actions_default_2026_12_20: "Operator: 'Wigton no longer has a quick actions in the v9 dashboard. Build one. I want to make it the default dashboard.' Built house-driven Quick actions page (e3f547d5a, Tier-1 review SHIP, 3 LOWs; merged bfbe44f07; an earlier empty mis-merge fff991a83 changed no files). Saved live to /ura-wigton-v9 (36 views, 763 entities, commit 744d9bf29). Default dashboard set house-wide via frontend/set_system_data core.default_panel: ura-wigton -> ura-wigton-v9 (other core keys kept; no per-user overrides exist). Zone 'off' buttons switch every Shelly relay in the zone incl. fans (behind a confirmation; review LOW-1). 20 unnamed circuits have no HA area so are not shown. NOT done: visual check at 1280x720/1280x800 (Chrome extension not connected). Undo: set default_panel back to ura-wigton."
@@ -33643,11 +33644,11 @@ cards:
   title: Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on)
   thread: wigton
   status: "in_progress"
-  due: "2026-12-20 17:15"
-  due_note: "G9/G10 one-shot for Master Suite (on 15:09): same-second exit pairing on any turn_off, no unexpected turn-on, no manual re-on. Then tonight: first dark Laundry entry + house reaches sleep."
+  due: "2026-12-20 23:30"
+  due_note: "Tonight: first dark Laundry entry (light on?) + house reaches sleep; then add HVAC once Omonele marks the thermostat section done."
   tier: 1
   created: "2026-10-10 16:00"
-  updated: "2026-12-20 15:09"
+  updated: "2026-12-20 17:18"
   origin: "Operator 2026-10-10: 'Let's write the conditions checks to bring URA back online.'"
   why: "URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls)."
   superseded_next_2026_12_19: "Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone -> Stage 3 after Omonele enrolled."
