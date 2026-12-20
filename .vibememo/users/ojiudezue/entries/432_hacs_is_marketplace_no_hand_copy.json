@@ -1,0 +1,26 @@
+{
+  "format_version": "2.1",
+  "author": "ojiudezue",
+  "session_id": "claude_20261220_wigton_rehydrate",
+  "entry_id": "432",
+  "timestamp": "2026-12-20T17:26:00Z",
+  "type": "counseling",
+  "weight": "notable",
+  "title": "HACS is the built-in Marketplace: never hand-copy a custom component",
+  "summary": "I told the operator Wigton had no HACS and installed Places by copying the folder from Madrone. HACS is built into HA as the 'marketplace' integration at both houses; the copy loaded but was untracked. Reinstalled via the marketplace API.",
+  "why": "I checked for a HACS folder instead of the loaded integration list. A hand-copied component works but has no update entity, so it never updates (Madrone's tracked Places already offered 3.1.1). The marketplace exposes HACS's API under marketplace/: repositories/list for the repo id, repository/install {repository, version}, then a restart.",
+  "implications": "Every new-house install goes through the Marketplace (catalog says so before its tables). Scripted installs are possible without the UI, so house bring-up can be automated end to end.",
+  "confidence": "high",
+  "revisit_trigger": "HA renames or reshapes the marketplace websocket API.",
+  "refs": {
+    "cards": [
+      "WIGTON-PEOPLE-PLACES-1"
+    ],
+    "docs": [
+      "docs/planning/CATALOG_ura_integrations.md"
+    ],
+    "memory": [
+      "reference_hacs_is_builtin_marketplace.md"
+    ]
+  }
+}
