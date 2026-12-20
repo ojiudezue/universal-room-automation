@@ -372,3 +372,14 @@ Builder `ura-super-builder`. No DB triggers (Store).
 | Garage-only findings (K-H1-H4, H6, B-C3, B-H5-H7, G-3, G-5-G-8) | In the garage plan's table |
 
 No finding rejected.
+
+## Operator amendment 2026-12-20 (binding; supersedes conflicting text above)
+
+Operator, verbatim: "we solve this through detecting false opens and closing quickly. False negatives we deal with by having a fail safe ie a button that says, I'm arriving. We could even send a text equivalent of 'I think you're arriving. True?'" Then: "I want to get building."
+
+1. **False opens are contained, not prevented by statistics alone.** The no-entry close (D4) is the primary false-open control: a URA open with no garage-to-house entry or car-in-garage within the window closes the door and pages. Every such close is a labelled false open. Graduation bar stays 0.80 (pick A) because the cost of a false open is bounded by this fast close.
+2. **False negatives get a fail-safe.** An "I'm arriving" action (phone app actionable notification / dashboard button, per person) that opens through the same `_fire_open()` gates minus the confidence threshold (person on the allowlist, in-car or near-home evidence present, door state known). Its use is a labelled MISS (the model should have opened).
+3. **"I think you're arriving. True?" prompt.** When the score crosses a lower ASK threshold but not the OPEN threshold, send an actionable notification to that person: Yes (open now) / No. Yes = labelled HIT + open; No = labelled false alarm; no answer = unlabelled. This is a label source the calibrator consumes (seam-v2 label kinds: add `prompt_yes`, `prompt_no`, `fail_safe_open`), and it ends label starvation once auto-open is live. Knob: `GARAGE_ASK_MIN_CONFIDENCE` (entity knob, rung 3; default learned as a fraction of the open threshold; 0 disables prompts). Prompt latency over precision: send at once, never wait.
+4. **Picks taken (operator "get building", recommended defaults):** garage Q1 A (in-car evidence + score; house Bluetooth not required), Q2 A (empty-garage close on at ship), Q3 A, Q4 skip iCloud3, Q5 keep sweep behind new checks; training Q2 A (0.80), Q3 A (auto-enable for allowlisted people with page + one-tap Undo). Q6 (Garage A room cameras) is an operator action, still open.
+5. **Sequencing unchanged:** D0+T0 probes → D1+D2 (Tier 2-DB) → D3 + T1/T2 → D4 with fast close, ask prompt and fail-safe (Tier 3). The ask prompt and fail-safe ship with D4, not before.
+6. **Notification channel at Wigton:** Oji's own phone (companion app) for now; WhatsApp on a consumer-side second number later (see WIGTON card). Channel choice lives in NM config, not in this arc.
