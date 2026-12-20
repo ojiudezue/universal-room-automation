@@ -831,3 +831,114 @@ def test_training_buttons_and_sensor_entities():
     assert b.entity_id == "button.ura_training_garage_open_accept"
     a = btn.GarageImArrivingButton(None, SimpleNamespace(data={}, options={}), P)
     assert a.entity_id == "button.ura_garage_im_arriving_oji"
+
+
+# ------------------------------------------------- per-conjunct anchors
+
+
+@pytest.mark.asyncio
+async def test_recent_open_blocks_a_new_episode_within_900s():
+    r = await make()
+    tv = await ready(r)
+    await consider(r)
+    r.w.set_state(DOOR, "open")
+    r.w.set_state(DOOR, "closing")
+    r.w.set_state(DOOR, "closed")
+    await r.w.advance(899)
+    r.prod.set(P, DOOR, 0.9, hint="ep2", tv=tv)
+    await consider(r)
+    assert "recent_open" in r.ctrl.last_decision["blockers"]
+    assert opens(r.w) == [DOOR]
+
+
+@pytest.mark.asyncio
+async def test_score_rechecked_live_after_the_write_ahead_await():
+    holder = {}
+    st = _Store(on_save=lambda: holder["r"].prod.set(
+        P, DOOR, 0.1, tv=holder["r"].cal.result("garage_open").table_version))
+    r = await make(store=st)
+    holder["r"] = r
+    await ready(r)
+    await consider(r)
+    assert opens(r.w) == []
+    assert "score_below_threshold" in r.ctrl.last_decision["blockers"]
+
+
+class _StubCal:
+    def __init__(self, state, threshold):
+        self.state, self.threshold = state, threshold
+
+    def result(self, did):
+        return DC.CalibrationResult(state=self.state, threshold=self.threshold,
+                                    table_version=1, lr_table={})
+
+    def register(self, spec, now):
+        pass
+
+    def evaluate(self, *a, **k):
+        pass
+
+    def note_ura_command(self, *a, **k):
+        pass
+
+    def note_outcome(self, *a, **k):
+        pass
+
+
+@pytest.mark.asyncio
+async def test_non_acting_state_blocks_even_with_a_threshold():
+    """Belt on the seam contract: state wins over a stray threshold."""
+    r = await make()
+    await r.w.advance(BLACKOUT)
+    r.w.hass.data[const.DOMAIN]["decision_calibrator"] = _StubCal("declined", 0.5)
+    r.prod.set(P, DOOR, 0.9, tv=1)
+    assert "calibrator_declined" in r.ao.open_blockers(P, DOOR, "auto", r.prod.latest(P, DOOR),
+                                                       key=None)
+
+
+@pytest.mark.asyncio
+async def test_acting_state_without_threshold_blocks():
+    r = await make()
+    await r.w.advance(BLACKOUT)
+    r.w.hass.data[const.DOMAIN]["decision_calibrator"] = _StubCal("graduated", None)
+    r.prod.set(P, DOOR, 0.9, tv=1)
+    blockers = r.ao.open_blockers(P, DOOR, "auto", r.prod.latest(P, DOOR), key=None)
+    assert blockers == ["no_threshold"]
+
+
+@pytest.mark.asyncio
+async def test_no_prompt_above_the_open_threshold_when_the_open_is_blocked():
+    r = await make()
+    tv = graduate(r)
+    r.prod.set(P, DOOR, 0.95, tv=tv)  # inside boot blackout: open blocked
+    assert await consider(r) is None
+    assert not [p for p in r.nm.pages if p["hazard_type"] == "garage_arrival_prompt"]
+
+
+@pytest.mark.asyncio
+async def test_controller_tick_runs_the_auto_open_tick():
+    r = await make()
+    r.w.now = T0 + timedelta(days=7, seconds=1)
+    await r.ctrl.async_tick()
+    await settle()
+    assert any(p["title"] == "Garage auto-open not ready" for p in r.nm.pages)
+
+
+@pytest.mark.asyncio
+async def test_d3_tripwire_counts_real_door_and_person_events():
+    """Wire-in: manual opens + allowlisted home edges come from the
+    controller's own state listeners."""
+    r = await make()
+    for _ in range(3):
+        r.w.set_state(P, "not_home")
+        await r.w.advance(3600)
+        r.w.set_state(DOOR, "opening")
+        r.w.set_state(DOOR, "open")
+        await r.w.advance(5)
+        r.w.set_state(P, "home")
+        await r.w.advance(5)
+        r.w.set_state(DOOR, "closing")
+        r.w.set_state(DOOR, "closed")
+    r.ao.tick(r.w.now)
+    await settle()
+    assert any(p["title"] == "Arrival confidence is silent" for p in r.nm.pages)

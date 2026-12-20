@@ -1631,7 +1631,10 @@ class AutoOpenController:
             return self._c._decide(door, "open_cover", reason, "store_save_failed")
 
         def _recheck() -> list[str]:
-            return self.open_blockers(person, door, mode, rec, key=wkey,
+            # INV-G2: re-read the LIVE confidence record, not the one captured
+            # before the write-ahead await (an auto open needs it current).
+            live = self._rec(person, door) if mode == "auto" else rec
+            return self.open_blockers(person, door, mode, live, key=wkey,
                                       ignore_pending=True)
 
         outcome = await self._c._issue_garage_command(
