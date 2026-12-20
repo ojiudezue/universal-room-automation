@@ -1,0 +1,3054 @@
+[
+ {
+  "calls": [
+   [
+    "number",
+    "set_value",
+    {
+     "entity_id": "number.golden_enpower_reserve_battery_level",
+     "value": 40
+    }
+   ],
+   [
+    "switch",
+    "turn_on",
+    {
+     "entity_id": "switch.golden_garage_a"
+    }
+   ]
+  ],
+  "constraint": [
+   {
+    "fan_assist": false,
+    "max_runtime": null,
+    "mode": "normal",
+    "offset": 0.0,
+    "reason": "normal conditions"
+   }
+  ],
+  "determine_actions": [
+   [
+    {
+     "data": {},
+     "service": "switch.turn_on",
+     "target": "switch.golden_garage_a"
+    }
+   ]
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "00:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "01:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "02:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "03:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "04:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "05:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "06:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "07:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "08:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "09:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "10:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "11:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "11:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "11:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "11:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "11:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "11:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "11:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "11:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "11:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "11:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [
+   [
+    "Envoy Offline",
+    "high"
+   ]
+  ],
+  "period": "off_peak",
+  "t": "11:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "11:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "12:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "13:55"
+ },
+ {
+  "calls": [
+   [
+    "number",
+    "set_value",
+    {
+     "entity_id": "number.golden_enpower_reserve_battery_level",
+     "value": 61
+    }
+   ],
+   [
+    "switch",
+    "turn_off",
+    {
+     "entity_id": "switch.golden_garage_a"
+    }
+   ]
+  ],
+  "constraint": [],
+  "determine_actions": [
+   [
+    {
+     "data": {},
+     "service": "switch.turn_off",
+     "target": "switch.golden_garage_a"
+    }
+   ]
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:50"
+ },
+ {
+  "calls": [
+   [
+    "number",
+    "set_value",
+    {
+     "entity_id": "number.golden_enpower_reserve_battery_level",
+     "value": 59
+    }
+   ]
+  ],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "14:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:50"
+ },
+ {
+  "calls": [
+   [
+    "number",
+    "set_value",
+    {
+     "entity_id": "number.golden_enpower_reserve_battery_level",
+     "value": 57
+    }
+   ]
+  ],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "15:55"
+ },
+ {
+  "calls": [
+   [
+    "number",
+    "set_value",
+    {
+     "entity_id": "number.golden_enpower_reserve_battery_level",
+     "value": 20
+    }
+   ]
+  ],
+  "constraint": [
+   {
+    "fan_assist": true,
+    "max_runtime": 240,
+    "mode": "coast",
+    "offset": 3.0,
+    "reason": "peak TOU period"
+   }
+  ],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "16:55"
+ },
+ {
+  "calls": [],
+  "constraint": [
+   {
+    "fan_assist": true,
+    "max_runtime": 180,
+    "mode": "coast",
+    "offset": 3.0,
+    "reason": "peak TOU period"
+   }
+  ],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "17:55"
+ },
+ {
+  "calls": [],
+  "constraint": [
+   {
+    "fan_assist": true,
+    "max_runtime": 120,
+    "mode": "coast",
+    "offset": 3.0,
+    "reason": "peak TOU period"
+   }
+  ],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "18:55"
+ },
+ {
+  "calls": [],
+  "constraint": [
+   {
+    "fan_assist": true,
+    "max_runtime": 60,
+    "mode": "coast",
+    "offset": 3.0,
+    "reason": "peak TOU period"
+   }
+  ],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "peak",
+  "t": "19:55"
+ },
+ {
+  "calls": [],
+  "constraint": [
+   {
+    "fan_assist": false,
+    "max_runtime": null,
+    "mode": "normal",
+    "offset": 0.0,
+    "reason": "normal conditions"
+   }
+  ],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "mid_peak",
+  "t": "20:55"
+ },
+ {
+  "calls": [
+   [
+    "number",
+    "set_value",
+    {
+     "entity_id": "number.golden_enpower_reserve_battery_level",
+     "value": 40
+    }
+   ],
+   [
+    "switch",
+    "turn_on",
+    {
+     "entity_id": "switch.golden_garage_a"
+    }
+   ]
+  ],
+  "constraint": [],
+  "determine_actions": [
+   [
+    {
+     "data": {},
+     "service": "switch.turn_on",
+     "target": "switch.golden_garage_a"
+    }
+   ]
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:00"
+ },
+ {
+  "calls": [
+   [
+    "number",
+    "set_value",
+    {
+     "entity_id": "number.golden_enpower_reserve_battery_level",
+     "value": 47
+    }
+   ]
+  ],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "21:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:00"
+ },
+ {
+  "calls": [
+   [
+    "switch",
+    "turn_off",
+    {
+     "entity_id": "switch.golden_garage_a"
+    }
+   ]
+  ],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:05"
+ },
+ {
+  "calls": [
+   [
+    "number",
+    "set_value",
+    {
+     "entity_id": "number.golden_enpower_reserve_battery_level",
+     "value": 40
+    }
+   ]
+  ],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "22:55"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:00"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:05"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:10"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:15"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:20"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:25"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:30"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:35"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:40"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:45"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:50"
+ },
+ {
+  "calls": [],
+  "constraint": [],
+  "determine_actions": [
+   []
+  ],
+  "nm": [],
+  "period": "off_peak",
+  "t": "23:55"
+ }
+]
