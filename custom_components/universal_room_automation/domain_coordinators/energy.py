@@ -209,6 +209,82 @@ def _parse_stream_max_age_s(raw: Any) -> int | None:
     return val if val > 0 else None
 
 
+def _charger_only_backstop_drop(coord: Any, service: str, target: Any) -> str | None:
+    """WIGTON-EVSE-EVIQO-1 backstop (plan §3 Table B) for
+    `EnergyCoordinator._execute_service_action`.
+
+    Returns the drop reason, or None to dispatch. Filters COMMAND services by
+    TARGET entity only: service reads (weather.get_forecasts,
+    calendar.get_events) are not routed through `_execute_service_action`
+    and carry no configured EVSE / battery target, so they are never
+    dropped. Reads the coordinator flags through getattr with the
+    pre-cycle defaults, so a coordinator built without
+    `_apply_charger_only_profile` dispatches exactly as before.
+    """
+    if not target or not isinstance(target, str):
+        return None
+    if getattr(coord, "_rate_plan_none", False) is True:
+        if target in _evse_command_targets(coord):
+            return "rate_plan_none"
+    if getattr(coord, "_battery_configured", True) is False:
+        if target in _battery_command_targets(coord):
+            return "battery_not_configured"
+    return None
+
+
+def _dp_actuation_permitted(coord: Any) -> bool:
+    """WIGTON-EVSE-EVIQO-1 Table B: drain precedence's raw EVSE service calls
+    (they bypass `_execute_service_action`) need a battery AND a rate plan.
+    getattr defaults = pre-cycle behaviour for coordinators / test shells
+    built without `_apply_charger_only_profile`."""
+    return (
+        getattr(coord, "_battery_configured", True) is not False
+        and getattr(coord, "_rate_plan_none", False) is not True
+    )
+
+
+def _evse_command_targets(coord: Any) -> set[str]:
+    """Every configured EVSE switch / current-limit entity and smart plug.
+
+    The pool speed entity is NOT here: its rate-driven owner
+    (PoolOptimizer.determine_actions) is gated at the owner; the backstop is
+    the EVSE guarantee of INV-2(a) only.
+    """
+    out: set[str] = set()
+    try:
+        for _cfg in (getattr(getattr(coord, "_ev", None), "_evse", {}) or {}).values():
+            for _role in ("switch", "current_limit"):
+                _eid = _cfg.get(_role)
+                if _eid:
+                    out.add(_eid)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        out.update(getattr(getattr(coord, "_smart_plugs", None), "_plugs", []) or [])
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _battery_command_targets(coord: Any) -> set[str]:
+    """The battery write entities (storage mode, reserve, grid enabled,
+    grid-charge) from the strategy's entity map."""
+    out: set[str] = set()
+    try:
+        _ents = getattr(getattr(coord, "_battery", None), "_entities", {}) or {}
+        for _k in ("storage_mode", "reserve_soc_number", "grid_enabled",
+                   "charge_from_grid",
+                   # cloud write-failover targets (`_cloud_write_target`)
+                   "cloud_reserve_oracle", "cloud_charge_from_grid_oracle",
+                   "cloud_storage_mode_oracle"):
+            _eid = _ents.get(_k)
+            if _eid:
+                out.add(_eid)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 class EnergyCoordinator(BaseCoordinator):
     """Energy domain coordinator — TOU awareness, battery optimization, solar forecasting.
 
@@ -777,6 +853,11 @@ class EnergyCoordinator(BaseCoordinator):
                 self._solar_follow._up_min_ticks = SOLAR_FOLLOW_UP_MIN_TICKS
         except (TypeError, ValueError, ImportError):
             pass
+        # WIGTON-EVSE-EVIQO-1 (PLANNING_ec_charger_only_profile.md) — the two
+        # config-derived predicates, computed ONCE here (a reload is the only
+        # way either changes; no live-health input, so no flap) and pushed to
+        # every owner that reads them.
+        self._apply_charger_only_profile(ec)
         from .energy_const import (
             CONF_ENERGY_BILLING_SOURCE,
             DEFAULT_ENERGY_BILLING_SOURCE,
@@ -3809,6 +3890,10 @@ class EnergyCoordinator(BaseCoordinator):
         """Track Envoy availability and alert on extended outages."""
         from homeassistant.util import dt as dt_util
 
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 D1: no Envoy / battery configured → there
+            # is nothing to be offline; skip tracking (no "Envoy Offline").
+            return
         envoy_ok = decision.get("envoy_available", True)
         if envoy_ok:
             if self._envoy_unavailable_count > 0:
@@ -4937,6 +5022,75 @@ class EnergyCoordinator(BaseCoordinator):
         return False
 
     # ------------------------------------------------------------------
+    # WIGTON-EVSE-EVIQO-1 — charger-only profile predicates
+    # (see PLANNING_ec_charger_only_profile.md §2/§3)
+    # ------------------------------------------------------------------
+    def _apply_charger_only_profile(self, ec: dict) -> None:
+        """Compute `battery_configured` + the rate-plan gate and push them.
+
+        Owners that read the flags: BatteryStrategy (`_battery_configured`,
+        battery pages), EVChargerController / SmartPlugController
+        (`_actuation_permitted`, `_battery_configured`), PoolOptimizer and
+        SolarFollowController (`_actuation_permitted`). Defaults on those
+        classes are the permissive values, so an owner built without this
+        call behaves exactly as before.
+        """
+        from .energy_const import (
+            RATE_PLAN_SOURCE_NONE,
+            RATE_PLAN_SOURCE_RATE_FILE,
+            battery_configured_from,
+            resolve_rate_plan_source,
+        )
+        self._battery_configured = battery_configured_from(ec)
+        self._rate_plan_source = resolve_rate_plan_source(ec)
+        _file_ok = getattr(self._tou, "file_status", None) == "ok"
+        # `rate_file` fails CLOSED on a missing / rejected file (never PEC).
+        self._rate_plan_none = (
+            self._rate_plan_source == RATE_PLAN_SOURCE_NONE
+            or (self._rate_plan_source == RATE_PLAN_SOURCE_RATE_FILE
+                and not _file_ok)
+        )
+        _permitted = not self._rate_plan_none
+        for _owner, _attrs in (
+            (getattr(self, "_battery", None), ("_battery_configured",)),
+            (getattr(self, "_ev", None),
+             ("_actuation_permitted", "_battery_configured")),
+            (getattr(self, "_smart_plugs", None),
+             ("_actuation_permitted", "_battery_configured")),
+            (getattr(self, "_pool", None), ("_actuation_permitted",)),
+            (getattr(self, "_solar_follow", None), ("_actuation_permitted",)),
+        ):
+            if _owner is None:
+                continue
+            for _a in _attrs:
+                setattr(_owner, _a, (
+                    self._battery_configured if _a == "_battery_configured"
+                    else _permitted
+                ))
+        if not self._battery_configured or self._rate_plan_none:
+            _LOGGER.info(
+                "Energy: charger-only profile — battery_configured=%s "
+                "rate_plan_source=%s evse_control_permitted=%s",
+                self._battery_configured, self._rate_plan_source, _permitted,
+            )
+
+    @property
+    def battery_configured(self) -> bool:
+        """True iff a battery-presence key is configured (plan §2)."""
+        return getattr(self, "_battery_configured", True) is not False
+
+    @property
+    def rate_plan_source(self) -> str:
+        """The configured rate-plan source (absent key = legacy)."""
+        return getattr(self, "_rate_plan_source", "legacy")
+
+    def evse_control_permitted(self) -> bool:
+        """False when the house has no usable rate plan (`none`, or
+        `rate_file` with a missing / rejected file): no rate-driven
+        actuation of any EVSE / plug / pool, neutral HVAC constraint."""
+        return getattr(self, "_rate_plan_none", False) is not True
+
+    # ------------------------------------------------------------------
     # Blind-window EVSE guard — public accessors (D1)
     # (see PLANNING_ec_blind_window_evse_guard.md)
     # ------------------------------------------------------------------
@@ -4963,7 +5117,13 @@ class EnergyCoordinator(BaseCoordinator):
         case under this exception path is one tick of over-conservative
         protection, not a silent ensure-on. WARNING is logged so a
         recurring exception is observable in ops.
+
+        WIGTON-EVSE-EVIQO-1 D1: a house with no battery configured is never
+        blind-held (the guard has no battery to protect; with no Envoy both
+        legs would read True forever).
         """
+        if getattr(self, "_battery_configured", True) is False:
+            return False
         try:
             env_ok = bool(self._battery.envoy_available)
         except Exception:  # noqa: BLE001
@@ -5009,6 +5169,9 @@ class EnergyCoordinator(BaseCoordinator):
         within a decision cycle — no torn reads.
         """
         import time as _time
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 D1 (same rule as the property).
+            return False
         snap = getattr(self, "_blind_hold_snapshot", None)
         if snap is not None:
             value, at = snap
@@ -6548,6 +6711,11 @@ class EnergyCoordinator(BaseCoordinator):
             - `drain_target_soc` (int %) — value stamped into `_dp_decision_soc`
             - `evse_ids_to_pause` (Iterable[str]) — pause targets
         """
+        from .energy import _dp_actuation_permitted as _dp_ok
+        if not _dp_ok(self):
+            # WIGTON-EVSE-EVIQO-1 Table B: no battery or no rate plan → DP
+            # never pauses an EVSE (and books no `_paused_by_dp` it never made).
+            return
         try:
             if not getattr(decision, "transition", False):
                 return
@@ -6727,6 +6895,11 @@ class EnergyCoordinator(BaseCoordinator):
                 _od = getattr(self._ev, "_onset_deferred", None)  # noqa: SLF001
                 if _od is not None:
                     _od.discard(evse_id)
+                from .energy import _dp_actuation_permitted as _dp_ok
+                if not _dp_ok(self):
+                    # WIGTON-EVSE-EVIQO-1 Table B: bookkeeping drains, no
+                    # command (raw call bypasses the backstop).
+                    continue
                 self.hass.async_create_task(
                     self.hass.services.async_call(
                         "switch", "turn_on",
@@ -6873,7 +7046,10 @@ class EnergyCoordinator(BaseCoordinator):
                     "grant_liveness_ride_authority raised (swallowed)",
                     exc_info=True,
                 )
-            if not state.get("is_on"):
+            from .energy import _dp_actuation_permitted as _dp_ok
+            if not state.get("is_on") and _dp_ok(self):
+                # WIGTON-EVSE-EVIQO-1 Table B: the call is gated; the DP
+                # claim above still drains (raw call bypasses the backstop).
                 self.hass.async_create_task(
                     self.hass.services.async_call(
                         "switch", "turn_on",
@@ -6897,6 +7073,10 @@ class EnergyCoordinator(BaseCoordinator):
 
     def _report_must_start_by_held(self, held: list[tuple[str, str]]) -> None:
         """D2c held-past-deadline report: NM page + anomaly row. Never raises."""
+        if getattr(self, "_rate_plan_none", False) is True:
+            # WIGTON-EVSE-EVIQO-1 Table A: with no rate plan no hold can
+            # exist; never page "Car charging start held".
+            return
         desc = ", ".join(f"{e} ({h})" for e, h in held)
         try:
             self.hass.async_create_task(
@@ -7029,6 +7209,11 @@ class EnergyCoordinator(BaseCoordinator):
                 except Exception:  # noqa: BLE001
                     continue
                 if not state.get("is_on"):
+                    continue
+                from .energy import _dp_actuation_permitted as _dp_ok
+                if not _dp_ok(self):
+                    # WIGTON-EVSE-EVIQO-1 Table B: no command (raw call
+                    # bypasses the backstop).
                     continue
                 _LOGGER.info(
                     "restore-reconcile: %s DP-paused (HOLD_ONLY) but "
@@ -7337,7 +7522,9 @@ class EnergyCoordinator(BaseCoordinator):
             # Build 2: schedule (never await) the monthly RTE measurement.
             try:
                 _rm = getattr(self, "_rte_measurer", None)
-                if _rm is not None:
+                # WIGTON-EVSE-EVIQO-1 Table A: no battery → no monthly RTE
+                # measurement (and so no RTE page).
+                if _rm is not None and getattr(self, "_battery_configured", True) is not False:
                     from homeassistant.util import dt as _dt_rm
                     _rm.maybe_schedule(_dt_rm.now())
             except Exception:  # noqa: BLE001
@@ -8853,6 +9040,18 @@ class EnergyCoordinator(BaseCoordinator):
         if not service:
             return None
 
+        # WIGTON-EVSE-EVIQO-1 BACKSTOP (plan §3 Table B): the guarantee behind
+        # the per-owner gates — whatever owner produced it, no command to a
+        # configured EVSE / plug under rate plan `none`, no battery write
+        # with no battery configured. None = nothing dispatched.
+        from .energy import _charger_only_backstop_drop as _backstop
+        _drop = _backstop(self, service, target)
+        if _drop is not None:
+            _LOGGER.debug(
+                "Energy: dropped %s on %s (%s)", service, target, _drop,
+            )
+            return None
+
         try:
             if "." not in service:
                 _LOGGER.warning("Energy: malformed service string: %s", service)
@@ -8901,10 +9100,9 @@ class EnergyCoordinator(BaseCoordinator):
                         charger_id = eid
                         pw_ent = cfg.get("power")
                         if pw_ent:
-                            st = self.hass.states.get(pw_ent)
-                            if st and st.state not in ("unknown", "unavailable", None):
-                                try: power = float(st.state)
-                                except (TypeError, ValueError): pass
+                            # WIGTON-EVSE-EVIQO-1: kW-aware (shared helper).
+                            from .energy_pool import power_state_watts as _psw
+                            power = _psw(self.hass.states.get(pw_ent))
                         break
             except Exception:
                 pass
@@ -8917,10 +9115,9 @@ class EnergyCoordinator(BaseCoordinator):
                         cfg = getattr(self._smart_plugs, "_plug_config", {}).get(target, {})
                         pw_ent = cfg.get("power")
                         if pw_ent:
-                            st = self.hass.states.get(pw_ent)
-                            if st and st.state not in ("unknown", "unavailable", None):
-                                try: power = float(st.state)
-                                except (TypeError, ValueError): pass
+                            # WIGTON-EVSE-EVIQO-1: kW-aware (shared helper).
+                            from .energy_pool import power_state_watts as _psw
+                            power = _psw(self.hass.states.get(pw_ent))
                 except Exception:
                     pass
             if kind is None:
@@ -9966,7 +10163,16 @@ class EnergyCoordinator(BaseCoordinator):
         # reaching for (anticipatory off-peak GRID pre-cool for hot-forecast
         # + low-morning-SOC days, which Path A's surplus-only trigger does
         # NOT cover) is preserved on card EC-GRID-ANTICIPATORY-PRECOOL-GAP-1.
-        if (
+        if getattr(self, "_rate_plan_none", False) is True:
+            # WIGTON-EVSE-EVIQO-1 Table C (INV-2b): no rate plan → publish the
+            # NEUTRAL constraint — the same values as the `normal` arm below
+            # (mode normal, offset 0.0, max_runtime None) — so nothing
+            # downstream coasts / sheds / pre-heats on a PEC period the house
+            # does not have. Constant, so the change-gate publishes it once.
+            self._hvac_constraint_mode = "normal"
+            self._hvac_constraint_offset = 0.0
+            reason = "no rate plan configured"
+        elif (
             tou_period == "peak"
             and soc < 20
             and self._load_shedding_enabled
@@ -10846,6 +11052,10 @@ class EnergyCoordinator(BaseCoordinator):
         first readable value after setup only seeds (``on`` → one WARNING,
         no NM, no row). unavailable/unknown/missing update nothing. Never a
         decision input. Never raises."""
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 Table A: battery-only page; no battery
+            # configured → nothing to report.
+            return
         try:
             eid = self._storm_guard_entity()
             if not eid:
@@ -10960,6 +11170,10 @@ class EnergyCoordinator(BaseCoordinator):
         via `_send_nm_alert` (same channel as the storm-guard / grid-buy
         notices). Deduped by window start, so one notice per night. Never
         raises."""
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 Table A: battery-only page; no battery
+            # configured → nothing to report.
+            return
         self._buffer_need_shortfall_notice_tick()
         try:
             battery = getattr(self, "_battery", None)
@@ -10997,6 +11211,10 @@ class EnergyCoordinator(BaseCoordinator):
         battery's ``_r2_shortfall_pending`` into ONE low NM per window (same
         channel as the zero-fire notice). Called first by
         `_buffer_need_tripwire_tick`. Never raises."""
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 Table A: battery-only page; no battery
+            # configured → nothing to report.
+            return
         try:
             battery = getattr(self, "_battery", None)
             pending = list(getattr(battery, "_r2_shortfall_pending", ()) or ())
@@ -11034,6 +11252,10 @@ class EnergyCoordinator(BaseCoordinator):
         for floor-only holds. Boot rule (mirrors D-B7): the first decision
         tick after setup only seeds, so a restart mid-episode does not
         re-fire. Never raises."""
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 Table A: battery-only page; no battery
+            # configured → nothing to report.
+            return
         try:
             battery = getattr(self, "_battery", None)
             buy = getattr(battery, "_tick_grid_buy", None) if battery else None
@@ -12968,6 +13190,10 @@ class EnergyCoordinator(BaseCoordinator):
         battery = getattr(self, "_battery", None)
         if dtg is None or battery is None:
             return
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 Table A/B: no battery → no DTG schedule
+            # write and no DTG page.
+            return
         now = dt_util.now()
         capture = getattr(self, "_dtg_tick_capture", None) or (False, None, "none")
         # Fix-up D-HIGH-2 / B-MED-1: a stopping / torn-down EC never arms.
@@ -13074,6 +13300,10 @@ class EnergyCoordinator(BaseCoordinator):
             _LOGGER.debug("export zero-fire trip-wire failed", exc_info=True)
 
     async def _close_export_zero_fire_day(self, st, day, armed) -> None:
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 Table A: battery-only page; no battery
+            # configured → nothing to report.
+            return
         from .energy_const import EXPORT_ZERO_FIRE_DAYS, EXPORT_ZERO_FIRE_STALE_DAYS
         # Review L1: a streak (and its sent-NM latch) does not survive a gap
         # longer than a season break; next summer starts clean.
@@ -13206,6 +13436,10 @@ class EnergyCoordinator(BaseCoordinator):
         (then raise the export floor, rung-1 PEAK_EXPORT_FLOOR_PCT). RAM-only:
         a restart restarts the week's count. Inert while export never runs
         (Summer Peak Export OFF / outside summer). Never raises."""
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 Table A: battery-only page; no battery
+            # configured → nothing to report.
+            return
         try:
             st = self.__dict__.setdefault("_export_shed", {
                 "export_days": set(), "events": [], "prev_active": False,
@@ -13632,6 +13866,10 @@ class EnergyCoordinator(BaseCoordinator):
         even if `set_fill_priority_soc` ran mid-tick. Falls back to the
         live attr when omitted (test paths only).
         """
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 Table A: battery-only page; no battery
+            # configured → nothing to report.
+            return
         # v4.7.6 fix-up B-H4: include L1 plug fill-priority set in the
         # currently_paused union so the NM trip fires on L1-only pauses
         # (D4 L1 plug parity). Previously only EVPool's set was checked.

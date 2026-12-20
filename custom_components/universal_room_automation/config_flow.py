@@ -3700,6 +3700,31 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             )] = selector.EntitySelector(selector.EntitySelectorConfig(domain=dom))
         return out
 
+    async def _async_rate_plan_form_default(self) -> str:
+        """WIGTON-EVSE-EVIQO-1 D2 — the Energy form default for the
+        rate-plan source (plan item 3). The rate-file presence check is a
+        filesystem stat, so it runs in the executor."""
+        import os
+        from .domain_coordinators.energy_const import (
+            CONF_ENERGY_RATE_PLAN_SOURCE as CONF_ENERGY_RATE_PLAN_SOURCE_KEY,
+            rate_plan_form_default,
+            resolve_tou_rate_file,
+        )
+        cfg = {**self._config_entry.data, **self._config_entry.options}
+        if CONF_ENERGY_RATE_PLAN_SOURCE_KEY in cfg:
+            # A stored value wins; no filesystem check needed.
+            return rate_plan_form_default(cfg, False)
+        try:
+            path = self.hass.config.path(resolve_tou_rate_file(cfg))
+            present = bool(await self.hass.async_add_executor_job(
+                os.path.isfile, path,
+            ))
+        except Exception:  # noqa: BLE001 — an unresolvable / failed stat
+            # means "no rate file" (the conservative default for a house
+            # with no battery: `none`).
+            present = False
+        return rate_plan_form_default(cfg, present)
+
     def _get_current(self, key, default=None):
         """Get current value from options with data fallback."""
         return self._config_entry.options.get(
@@ -5685,6 +5710,8 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             # /config/universal_room_automation/tou_rates.json ingestion.
             CONF_ENERGY_TOU_RATE_FILE_ENABLED,
             DEFAULT_ENERGY_TOU_RATE_FILE_ENABLED,
+            CONF_ENERGY_RATE_PLAN_SOURCE,
+            RATE_PLAN_SOURCES,
             CONF_ENERGY_LOAD_SHEDDING_SUSTAINED_MINUTES,
             CONF_ENERGY_LOAD_SHEDDING_MODE,
             CONF_ENERGY_CONSTRAINT_COAST_OFFSET,
@@ -6179,6 +6206,16 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             # `clear_sensor_fields` pattern (:12391).
             _clear_grid = user_input.pop("clear_grid_fields", []) or []
             saved_options = {**self._config_entry.options, **user_input}
+            # WIGTON-EVSE-EVIQO-1 D2: an untouched `legacy` on an entry with no
+            # stored key is not written (absent == legacy), so saving the
+            # Energy form on an existing install is not an option change and
+            # does not trigger the parent reload.
+            if (
+                saved_options.get(CONF_ENERGY_RATE_PLAN_SOURCE) == "legacy"
+                and CONF_ENERGY_RATE_PLAN_SOURCE not in self._config_entry.options
+                and CONF_ENERGY_RATE_PLAN_SOURCE not in self._config_entry.data
+            ):
+                saved_options.pop(CONF_ENERGY_RATE_PLAN_SOURCE, None)
             if not user_input.get(CONF_ENERGY_SOLAR_ENTITY):
                 saved_options.pop(CONF_ENERGY_SOLAR_ENTITY, None)
             # Fix-up A/B-LOW (blank max age): same drop-key-on-blank pattern
@@ -6284,6 +6321,11 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     data=saved_options,
                 )
 
+        # WIGTON-EVSE-EVIQO-1 D2: rate-plan source default. A stored value
+        # wins; absent key → legacy if a battery is configured OR the rate
+        # file toggle is on with a rate file present, else none.
+        _rate_plan_default = await self._async_rate_plan_form_default()
+
         # Weather entity default: inherit from house/integration entry if set
         weather_default = self._get_current(CONF_ENERGY_WEATHER_ENTITY)
         if not weather_default:
@@ -6363,6 +6405,19 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     min=1, max=30, step=1,
                     unit_of_measurement="min",
                     mode=selector.NumberSelectorMode.BOX,
+                )
+            ),
+            # WIGTON-EVSE-EVIQO-1 D2: which rate plan drives rate-based
+            # actuation (EVSE / plug / pool / HVAC energy constraint).
+            # `none` is the kill switch for all of it.
+            vol.Optional(
+                CONF_ENERGY_RATE_PLAN_SOURCE,
+                default=_rate_plan_default,
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(RATE_PLAN_SOURCES),
+                    translation_key="energy_rate_plan_source",
+                    mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             ),
             # --- TOU rate file (2 settings, keep together) ---

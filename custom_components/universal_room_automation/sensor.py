@@ -10076,6 +10076,15 @@ class EnergyTOUPeriodSensor(AggregationEntity, SensorEntity):
             "tou_file_status": info.get("tou_file_status"),
             # URA-V9-DASHBOARD-1 D1.2: today's full period table.
             "schedule_today": energy.tou_engine.get_today_schedule(),
+            # WIGTON-EVSE-EVIQO-1 D1/D2: the charger-only profile flags
+            # (configured source; whether rate-driven actuation is allowed;
+            # whether a battery is configured).
+            "rate_plan_source": getattr(energy, "rate_plan_source", "legacy"),
+            "evse_control_permitted": (
+                energy.evse_control_permitted()
+                if hasattr(energy, "evse_control_permitted") else True
+            ),
+            "battery_configured": getattr(energy, "battery_configured", True),
         }
 
 

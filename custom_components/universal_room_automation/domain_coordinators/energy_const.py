@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any, Final
 
@@ -1439,8 +1440,124 @@ CONF_ENERGY_TOU_RATE_FILE: Final = "energy_tou_rate_file"
 CONF_ENERGY_TOU_RATE_FILE_ENABLED: Final = "energy_tou_rate_file_enabled"
 DEFAULT_ENERGY_TOU_RATE_FILE_ENABLED: Final = True
 
+# WIGTON-EVSE-EVIQO-1 (PLANNING_ec_charger_only_profile.md D2) — rate-plan
+# source, rung 2 (options flow; per-house structure, set rarely).
+#   legacy      — today's behaviour: the rate file when the file toggle is on
+#                 and the file is present + valid, else built-in PEC. A
+#                 MISSING key means legacy (no migration write; INV-3).
+#   rate_file   — the rate file is required: missing / rejected file means no
+#                 rate-driven actuation (fail closed), never PEC.
+#   builtin_pec — built-in PEC regardless of any file.
+#   none        — the house has no known rate plan: the engine is still built
+#                 (PEC, so arithmetic is unchanged; non-goal N3) but every
+#                 rate-driven actuation is off. KILL SWITCH for EVSE / plug /
+#                 pool actuation, and the HVAC energy constraint is neutral.
+CONF_ENERGY_RATE_PLAN_SOURCE: Final = "energy_rate_plan_source"
+RATE_PLAN_SOURCE_LEGACY: Final = "legacy"
+RATE_PLAN_SOURCE_RATE_FILE: Final = "rate_file"
+RATE_PLAN_SOURCE_BUILTIN_PEC: Final = "builtin_pec"
+RATE_PLAN_SOURCE_NONE: Final = "none"
+RATE_PLAN_SOURCES: Final = (
+    RATE_PLAN_SOURCE_LEGACY,
+    RATE_PLAN_SOURCE_RATE_FILE,
+    RATE_PLAN_SOURCE_BUILTIN_PEC,
+    RATE_PLAN_SOURCE_NONE,
+)
+DEFAULT_ENERGY_RATE_PLAN_SOURCE: Final = RATE_PLAN_SOURCE_LEGACY
+
+
+def resolve_rate_plan_source(cfg: dict | None) -> str:
+    """The configured rate-plan source. Absent / blank / unknown = legacy."""
+    raw = (cfg or {}).get(CONF_ENERGY_RATE_PLAN_SOURCE)
+    if raw in RATE_PLAN_SOURCES:
+        return raw
+    return DEFAULT_ENERGY_RATE_PLAN_SOURCE
+
+
+def resolve_tou_rate_file(cm_config: dict | None) -> str:
+    """Resolve the TOU rate-file path (relative to the HA config dir) from
+    the CM config with a safe fallback (TOU-RATE-FILE-KEY-UNWIRED-1).
+
+    Never absolute and never escaping via `..` — otherwise a config key
+    becomes an arbitrary-file-read primitive. Unset / empty / unsafe →
+    DEFAULT_TOU_RATE_FILE. Shared by the engine build (`__init__.py`
+    `_resolve_tou_rate_file`) and the options-flow rate-plan default.
+    """
+    raw = cm_config.get(CONF_ENERGY_TOU_RATE_FILE) if cm_config else None
+    if not raw or not isinstance(raw, str):
+        return DEFAULT_TOU_RATE_FILE
+    candidate = raw.strip()
+    if not candidate:
+        return DEFAULT_TOU_RATE_FILE
+
+    # Path-safety: reject absolute paths and any traversal segment.
+    import os
+    if os.path.isabs(candidate) or ".." in candidate.replace("\\", "/").split("/"):
+        logging.getLogger(__name__).warning(
+            "Rejecting unsafe TOU rate file %r (absolute or traversal); "
+            "using default %s",
+            candidate, DEFAULT_TOU_RATE_FILE,
+        )
+        return DEFAULT_TOU_RATE_FILE
+    return candidate
+
+
+def tou_file_enabled_for_source(cfg: dict | None, toggle: bool) -> bool:
+    """Whether the TOU engine reads the rate file, per the rate-plan source.
+
+    legacy (key absent) → the file toggle, unchanged (INV-3); rate_file →
+    always read (a missing / rejected file then fails closed in the EC);
+    builtin_pec / none → never read (built-in PEC engine, no file I/O).
+    Called by the engine build in `__init__.py`.
+    """
+    src = resolve_rate_plan_source(cfg)
+    if src == RATE_PLAN_SOURCE_LEGACY:
+        return bool(toggle)
+    return src == RATE_PLAN_SOURCE_RATE_FILE
+
+
+def rate_plan_form_default(cfg: dict | None, rate_file_present: bool) -> str:
+    """Options-form default for the rate-plan field when the key is absent.
+
+    `legacy` when a battery is configured OR the rate-file toggle is on with
+    a rate file present; else `none`. Keying on the Envoy alone would strip
+    EVSE control from a SOC-only, no-Envoy install (plan item 3). A stored
+    value always wins.
+    """
+    cfg = cfg or {}
+    if CONF_ENERGY_RATE_PLAN_SOURCE in cfg:
+        return resolve_rate_plan_source(cfg)
+    if battery_configured_from(cfg):
+        return RATE_PLAN_SOURCE_LEGACY
+    if bool(cfg.get(
+        CONF_ENERGY_TOU_RATE_FILE_ENABLED, DEFAULT_ENERGY_TOU_RATE_FILE_ENABLED,
+    )) and rate_file_present:
+        return RATE_PLAN_SOURCE_LEGACY
+    return RATE_PLAN_SOURCE_NONE
+
 # v4.0.12: Envoy auto-derive — one entity picker derives all Envoy entities
 CONF_ENERGY_ENVOY_ENTITY: Final = "energy_envoy_entity"
+
+# WIGTON-EVSE-EVIQO-1 D1 — the option keys whose presence means the house has
+# a battery URA manages. Config-derived ONLY (never live entity health: that
+# would flap on an outage and silence a real "Envoy Offline" page, plan §6).
+# `energy_battery_soc_entity` is also filled from the Envoy serial by
+# `derive_envoy_config` when an Envoy is set, which this list agrees with.
+BATTERY_PRESENCE_KEYS: Final = (
+    CONF_ENERGY_ENVOY_ENTITY,
+    CONF_ENERGY_BATTERY_SOC_ENTITY,
+    CONF_ENERGY_STREAM_BATTERY_SOC_ENTITY,
+    CONF_ENERGY_CLOUD_BATTERY_SOC_FALLBACK_ENTITY,
+    CONF_ENERGY_RESERVE_SOC_ENTITY,
+)
+
+
+def battery_configured_from(cfg: dict | None) -> bool:
+    """True iff any battery-presence key holds a non-empty value."""
+    cfg = cfg or {}
+    return any(bool(cfg.get(k)) for k in BATTERY_PRESENCE_KEYS)
+
+
 CONF_ENERGY_BATTERY_CAPACITY_ENTITY: Final = "energy_battery_capacity_entity"
 CONF_ENERGY_LIFETIME_CONSUMPTION_ENTITY: Final = "energy_lifetime_consumption_entity"
 CONF_ENERGY_LIFETIME_PRODUCTION_ENTITY: Final = "energy_lifetime_production_entity"
@@ -3084,6 +3201,9 @@ EC_CONSTRUCTION_ENTITY_KEYS: Final[frozenset[str]] = EC_ROLE_KEY_SET | frozenset
     CONF_ENERGY_CIRCUIT_EXCLUDE_ENTITIES,
     CONF_ENERGY_WEATHER_FALLBACK_1,
     CONF_ENERGY_WEATHER_FALLBACK_2,
+    # WIGTON-EVSE-EVIQO-1 D2: read once at EC construction (engine choice +
+    # actuation gate), so a change needs the parent reload like the above.
+    CONF_ENERGY_RATE_PLAN_SOURCE,
 })
 
 

@@ -25,8 +25,11 @@ production change of this cycle; the branch replays and asserts EXACT
 equality (`test_ec_charger_only_profile.py::test_madrone_golden_day_byte_identical`).
 
 Hooks for the mutation proofs: `force_battery_configured` /
-`force_evse_permitted` (None = production value) are applied after
-construction by setting the coordinator attributes the branch reads.
+`force_evse_permitted` (None = production value) replace the two
+`energy_const` predicate functions for the run (restored after), so the
+production `EnergyCoordinator._apply_charger_only_profile` pushes the forced
+value to every owner. The hooks did not exist on the pre-cycle commit; the
+fixture was recorded with both None.
 """
 from __future__ import annotations
 
@@ -215,6 +218,24 @@ async def run_golden_day(*, force_battery_configured: bool | None = None,
     hass.async_create_task = lambda coro, *a, **k: pending.append(coro)
     hass.async_create_background_task = lambda coro, *a, **k: pending.append(coro)
     hass.config_entries = SimpleNamespace(async_entries=lambda *a, **k: [])
+    # Mutation-proof hooks: force the two predicates at their SOURCE (the
+    # energy_const functions `_apply_charger_only_profile` calls), so the
+    # production push reaches every owner exactly as a real config would.
+    from custom_components.universal_room_automation.domain_coordinators import (
+        energy_const as ecst,
+    )
+    if force_battery_configured is not None:
+        patches.append((ecst, "battery_configured_from",
+                        ecst.battery_configured_from))
+        ecst.battery_configured_from = (
+            lambda cfg, _v=force_battery_configured: _v
+        )
+    if force_evse_permitted is not None:
+        patches.append((ecst, "resolve_rate_plan_source",
+                        ecst.resolve_rate_plan_source))
+        ecst.resolve_rate_plan_source = (
+            lambda cfg, _v=force_evse_permitted: "legacy" if _v else "none"
+        )
     try:
         coord = EnergyCoordinator(
             hass, reserve_soc=20, decision_interval=5,
@@ -223,20 +244,6 @@ async def run_golden_day(*, force_battery_configured: bool | None = None,
             evse_config=madrone_evse_config(),
             tou_engine=_load_engine(),
         )
-        if force_battery_configured is not None:
-            coord._battery_configured = force_battery_configured
-            try:
-                coord._battery._battery_configured = force_battery_configured
-                coord._ev._battery_configured = force_battery_configured
-            except Exception:  # noqa: BLE001
-                pass
-        if force_evse_permitted is not None:
-            coord._rate_plan_none = not force_evse_permitted
-            for ctl in (coord._ev, coord._smart_plugs, coord._pool):
-                try:
-                    ctl._actuation_permitted = force_evse_permitted
-                except Exception:  # noqa: BLE001
-                    pass
         nm: list[tuple] = []
 
         async def _nm(**kw):
@@ -296,10 +303,7 @@ async def run_golden_day(*, force_battery_configured: bool | None = None,
                     batch = list(pending)
                     pending.clear()
                     for co in batch:
-                        try:
-                            await co
-                        except Exception:  # noqa: BLE001
-                            pass
+                        await co  # a raising task fails the test (no swallow)
                 record.append({
                     "t": clock.t.strftime("%H:%M"),
                     "period": coord._tou.get_current_period(),

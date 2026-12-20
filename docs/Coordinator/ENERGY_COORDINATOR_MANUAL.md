@@ -906,3 +906,55 @@ The two existing options-flow fields point the billing path at per-install meter
 Counter detection: `_is_counter_mode()` in `energy_billing.py` checks the import slot's uom (`kWh` / `Wh`) when source is Auto; Meter totals force counter mode unconditionally. The counter path pro-rates deltas across TOU boundaries by calling the shared `TOURateEngine.get_next_period_change_dt(t)` and `get_effective_import_rate(t)` / `get_export_rate(t)` **by reference at each slice time** — no rate tables cached across ticks or slices.
 
 Flat-rate installs are supported: a single-period rate file labelled `off_peak` covering `[0,24]` passes `_validate_parsed_data` (loader at `energy_tou.py:320` requires an `off_peak` period but imposes no minimum period count). The accrual loop handles `get_next_period_change_dt` returning None by pricing the whole delta at the current rate — no infinite loop, no dropped delta.
+
+## Charger-only house (WIGTON-EVSE-EVIQO-1)
+
+A house can run the Energy Coordinator with only an EV charger: no Envoy, no
+battery, no solar, no time-of-use plan. Two config-derived predicates decide what
+the EC does there. Both are computed once at EC construction
+(`EnergyCoordinator._apply_charger_only_profile`, energy.py) and pushed to every
+owner; a change takes the parent reload (`energy_rate_plan_source` is in
+`EC_CONSTRUCTION_ENTITY_KEYS`). Neither reads live entity health, so an Envoy
+outage at a battery house never silences its pages.
+
+**`battery_configured`** (`energy_const.battery_configured_from`): True when any of
+`energy_envoy_entity`, `energy_battery_soc_entity`,
+`energy_stream_battery_soc_entity`, `energy_cloud_battery_soc_fallback_entity`,
+`energy_reserve_soc_entity` is set. False turns off: the "Envoy Offline", "Battery
+level unknown before rate change", grid-charge-switch, Storm Guard, overnight fill
+(not sized / fell short), storm grid-charge, summer export zero-fire, export
+load-shed and EVSE-paused-for-fill pages; the DTG reconcile and the monthly RTE
+measurement; the blind-window guard (`blind_hold_active` and its snapshot read
+False); the battery owners of the EVSE / plug controllers (drain, fill priority,
+arbitrage); drain precedence; `force_redispatch`; and any battery write reaching
+`_execute_service_action`.
+
+**Rate plan source** (`energy_rate_plan_source`, Energy options step, "Rate plan"):
+
+| Value | Engine | Rate-driven actuation |
+|---|---|---|
+| `legacy` (or key absent) | rate file if the toggle is on and the file loads, else built-in PEC | on (unchanged) |
+| `rate_file` | rate file is required | on only when the file loaded (`tou_file_status: ok`); a missing or rejected file fails closed |
+| `builtin_pec` | built-in PEC, file never read | on |
+| `none` | built-in PEC (cost arithmetic unchanged) | **off** |
+
+"Off" means: no EVSE / smart plug / pool command from the TOU, excess-solar,
+grid-cap, drain, fill-priority or arbitrage owners (each returns no actions and
+books no pause); no solar-follow current-limit write (`_write_amps`); no drain
+precedence command; and a backstop in `_execute_service_action` drops any command
+whose target is a configured EVSE switch, EVSE current limit or smart plug. The
+HVAC energy constraint is published neutral (mode `normal`, offset 0, reason "no
+rate plan configured"), so HVAC never coasts or sheds on a peak the house does not
+have. The EC still reports charger power, state and energy.
+
+Form default when the key is absent: `legacy` if a battery is configured or the
+rate-file toggle is on with the file present, else `none`. Saving the form with an
+untouched `legacy` on an install with no stored key writes nothing.
+
+Watch: `sensor.ura_tou_period` attributes `rate_plan_source`,
+`evse_control_permitted`, `battery_configured`.
+
+Known residuals: cost sensors under `none` still price on PEC
+(EC-COST-DISPLAY-NO-RATE-PLAN); HVAC winter pre-heat runs on a hard-coded 05:00-06:00
+window (`hvac_predict.py` `OFF_PEAK_END_HOUR`) and does not consult the EC, so it is
+not switched off by `none`.

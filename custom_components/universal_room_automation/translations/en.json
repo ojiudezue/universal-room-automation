@@ -1049,6 +1049,7 @@
           "energy_solar_threshold_good": "Good Threshold (kWh)",
           "energy_solar_threshold_moderate": "Moderate Threshold (kWh)",
           "energy_solar_threshold_poor": "Poor Threshold (kWh)",
+          "energy_rate_plan_source": "Rate plan",
           "energy_tou_rate_file_enabled": "TOU Rate File Enabled",
           "energy_load_shedding_enabled": "Load Shedding Enabled",
           "energy_load_shedding_mode": "Load Shedding Mode",
@@ -1141,6 +1142,7 @@
           "energy_solar_threshold_good": "Custom mode: forecast above this = good day. Only used when Solar Day Classification is set to Custom.",
           "energy_solar_threshold_moderate": "Custom mode: forecast above this = moderate day. Only used when Solar Day Classification is set to Custom.",
           "energy_solar_threshold_poor": "Custom mode: forecast above this = poor day. Below this = very poor. Only used when Solar Day Classification is set to Custom.",
+          "energy_rate_plan_source": "Which electricity rate plan drives charger, pool and HVAC timing. Choose None if the house has no time-of-use plan: URA then never pauses or starts the charger for rates and sends HVAC no peak-hour constraint.",
           "energy_tou_rate_file_enabled": "Read /config/universal_room_automation/tou_rates.json when present. Default ON. Turn OFF to explicitly use built-in PEC rates and skip filesystem access entirely (kill switch — no reload required for effect on next boot).",
           "energy_load_shedding_enabled": "Enable automatic load shedding during peak import events. Progressively sheds non-essential loads when grid import exceeds threshold.",
           "energy_load_shedding_mode": "Fixed uses a static kW threshold. Auto learns your baseline and triggers on anomalies.",
@@ -2781,6 +2783,14 @@
     }
   },
   "selector": {
+    "energy_rate_plan_source": {
+      "options": {
+        "legacy": "Automatic (rate file if present, else built-in PEC)",
+        "rate_file": "Rate file only",
+        "builtin_pec": "Built-in PEC rates",
+        "none": "None (no time-of-use plan)"
+      }
+    },
     "perimeter_vlm_gate": {
       "options": {
         "off": "Off",
