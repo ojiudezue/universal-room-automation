@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T12:34:46-06:00_ - _Data commit: `24f4c6e1e5dd`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T12:35:41-06:00_ - _Data commit: `f00648b3ca50`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -890,12 +890,15 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-20 12:35_
+_created 2026-10-10 16:00 · updated 2026-12-20 12:42_
 - **⏰ Due:** 2026-12-20 14:35 — G9/G10 one-shot for Upstairs zone (on 12:35): every URA light action has a matching occupancy edge, no off->on pairs <10 s. Pass -> Entertainment zone (Kitchen, Living Room, Receiving Room).
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
-- **Next:** Me: Back hallway check (agent running) -> Upstairs -> Entertainment -> Master Suite zones 2 h apart; dashboard Places-by-registry (agent running); auto-on dark-only for closets/hallways/laundry on switch-walk-confirmed relays; climate ra...
+- **Next:** Me: Upstairs check 14:35 -> Entertainment -> Master Suite; tonight confirm house state reaches sleep; after Omonele writes 'done' on the thermostat section, add HVAC (plan steps 5-8). Auto-on dark-only for switch-walk-confirmed closets/h...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (34):**
+- **Forensic keys (37):**
+  - `climate_2026_12_20`: Plan docs/planning/PLANNING_wigton_climate_stage.md (HVAC state-of-play read in full). No code: ranges live on each ecobee's Home/Sleep/Away comfort settings, URA selects which. Picks taken at the plan's defaults: cool = heat + 5 (ecobee...
+  - `stray_tracker_2026_12_20`: device_tracker.madroneair (a Mac on Wigton's app, gps) was on BOTH person.omonele and person.oji. Removed from Omonele (it could place her wherever the laptop is and feed her Places address); left on Oji.
+  - `dashboard_places_2026_12_20`: Saved live to /ura-wigton-v9 (33 views, 681 entities) with Omonele's Places tiles, visible on her login only; Places found via the registry (merge 2bfd49e1b + 28b9c1172, Tier-1 reviewed: owner tools stay with the owner, places account mu...
   - `stage2_upstairs_2026_12_20`: 12:35 CST: switch.{chinenye_room,game_room,kelechi_room,media_room,up_guest_bedroom}_automation ON (registry: config entry zone == 'Upstairs Zone' + original_name 'Automation'). Grandma Room stays OFF (excluded from auto-off per househol...
   - `back_hallway_check_2026_12_20`: PASS 12:34 (read-only prober, recorder + URA DB + core logs 10:33-12:34): G9 4 light_turn_off, each with a same-second occupancy_exit, 0 turn-ons; G10 0 off->on pairs; no URA errors until the 12:33 camera-save reload (expected listener-r...
   - `cameras_2026_12_20`: Done ~12:45 CST via the Home entry options flow (camera_census step), backup .storage/core.config_entries.bak-20261220-cams on Wigton. Registry-resolved (unifiprotect camera entities, device model): egress = Front Doorbell (G4 Doorbell P...
