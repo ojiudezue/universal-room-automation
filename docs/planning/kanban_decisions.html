@@ -264,8 +264,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-20T06:21:32-06:00</b></span>
-<span>data <b>0c772c68208c</b></span>
+<span>generated <b>2026-12-20T06:55:18-06:00</b></span>
+<span>data <b>9d83bec2fc82</b></span>
 <span>reconciled <b>2026-12-19</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
@@ -773,7 +773,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <span class="due-chip" data-due="2026-12-21T18:00" data-label="2026-12-21 18:00">due 2026-12-21 18:00</span>
 </div>
 <div class="dtitle">Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on)</div>
-<p class="ask"><b>ANSWER</b>: NM objective (proposed: one phone gets URA&#x27;s safety/health pages - stuck or dead sensors, water/smoke when added, URA errors - and nothing routine) -&gt; I enable NM. DO (household, ~10 min): press each wall switch once per room while I log which Shelly 2PM input fires -&gt; I map the 9 unnamed 2PMs to rooms and fill the A/B/C groups. Household answers HVAC temperature ranges in the questions doc. Then Stage 1. Grandma re-check 12-21 (&gt;4/day -&gt; retune). Master Bath re-check 12-21.</p>
+<p class="ask"><b>PICK</b> alerts: A (recommended) Omonele gets URA alerts with quiet 23:00-05:00 and you keep the daily digest, or B Omonele only. ANSWER: which &#x27;downstairs&#x27; rooms turn lights on at entry (all, or only Down Guest hallway/Laundry/Gym)? Exclude Grandma&#x27;s room from auto-off for now (default yes)? Who are the regular visitors and when? What should happen with the garage door, and what opener is it? APPROVE: lift the hold for Stage 2 at Wigton daytime (enable Presence + Safety, room lights off-only per answers, auto-on group dark-only, fans off on vacancy, blinds schedule, NM recipient + quiet hours; climate after I map ranges) -&gt; I apply room by room with backups and read-back.</p>
+<div class="picks">
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) Omonele gets URA alerts with quiet 23:00-05:00 and yo...</button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>Omonele only. ANSWER: which &#x27;downstairs&#x27; rooms turn lights on at en...</button>
+</div>
 <form class="answer"><label for="ans-WIGTON-URA-REENABLE-1">Your answer for WIGTON-URA-REENABLE-1</label><textarea id="ans-WIGTON-URA-REENABLE-1" rows="2" placeholder="Your answer for WIGTON-URA-REENABLE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
