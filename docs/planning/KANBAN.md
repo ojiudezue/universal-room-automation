@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T11:32:13-06:00_ - _Data commit: `7065ed5ef246`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T11:39:28-06:00_ - _Data commit: `b4dc92ef7795`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -232,7 +232,7 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#15 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **pre_planning** - approval: **unreviewed**
-_created 2026-12-20 10:40 · updated 2026-12-20 11:39 · refined ×2_
+_created 2026-12-20 10:40 · updated 2026-12-20 11:40 · refined ×2_
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
 - **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
