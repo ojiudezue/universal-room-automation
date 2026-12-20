@@ -568,7 +568,10 @@ def build(R):
     NAV = [(p, *NAV_ITEMS[p]) for p in P]
     vs = [home(R)]
     if "actions" in P:
-        vs.append(pages.actions(R))
+        if H.actions_style == "security":
+            vs.append(pages.actions(R))
+        else:
+            vs += pages.actions_house(R)
     vs += rooms.rooms_views(R)
     if "climate" in P:
         vs.append(pages.climate(R) if H.climate_style == "hvac" else pages.climate_stats(R))

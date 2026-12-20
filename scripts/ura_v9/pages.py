@@ -1100,3 +1100,162 @@ def actions(R):
         btn("Guest left", act("button.press", "End guest mode now?", {"entity_id": U("button.ura_presence_coordinator_guest_left")}), "exit")], None)
     hdr = header("hdr", "Quick actions", "Garage, patio, doors, lights and blinds · one tap each")
     return view("actions", "Quick actions", ["hdr hdr hdr hdr", "g1 g2 g3 g4"], "1fr 1fr 1fr 1fr", "72px 1fr", [hdr, garage, patio, doors, lights], owner)
+
+
+# ----------------------------------------------------------------------- QUICK ACTIONS (house-driven, no Security)
+QA_HOUSE_HDR = r"""
+let sub=E.s,c='';
+if(E.k==='blinds'){const o=E.ids.filter(e=>['open','opening'].includes(V(e))).length;sub=`${E.ids.length} blinds | ${o?o+' open':'All closed'}`;c=o?'o':'';}
+else if(E.k==='lights'){const n=E.ids.filter(e=>V(e)==='on').length;sub=`${E.ids.length} circuits | ${n} on`;c=n?'w':'';}
+else if(E.k==='climate'){const n=E.ids.filter(e=>!['off','unavailable','unknown'].includes(V(e))).length;sub=`${E.ids.length} thermostats | ${n} running`;}
+return CSS+`${hd(E.i,E.t,sub,c)}`;"""
+
+AREA_HDR = r"""return CSS+`<div class="cap" style="padding:2px 2px 0">${E.t}</div>`;"""
+
+SHELLY_PREFIX = re.compile(r"(?i)^shelly\s*(1\s*pm|2\s*pm|dimmer)?\s*(mini)?\s*(g4|gen\s*4)\s*")
+
+
+def _qa_label(R, eid):
+    """Display label (never used to classify): the friendly name without a leading Shelly model string."""
+    n = ((R.state(eid) or {}).get("attributes") or {}).get("friendly_name") or eid.split(".", 1)[1]
+    n = SHELLY_PREFIX.sub("", n).strip() or n
+    return n[0].upper() + n[1:]
+
+
+def _qa_caption(text):
+    c = tile("x", AREA_HDR, E={"t": text}, css=[{"background": "none"}, {"border": "none"}, {"padding": "10px 4px 0"}, {"height": "auto"}, {"min-height": "0"}])
+    c.pop("view_layout", None)
+    return c
+
+
+def _qa_grid(cards, cols=4):
+    return {"type": "custom:layout-card", "layout_type": "custom:grid-layout",
+            "layout": {"grid-template-columns": f"repeat({cols}, minmax(0, 1fr))", "grid-gap": "9px", "margin": "0", "align-items": "start",
+                       "mediaquery": {"(max-width: 700px)": {"grid-template-columns": "minmax(0, 1fr)"},
+                                      "(min-width: 701px) and (max-width: 1200px)": {"grid-template-columns": "repeat(2, minmax(0, 1fr))"}}},
+            "v9_keep_cols": True, "cards": cards}
+
+
+def _qa_sub(R, path, title, sub, cards, owner):
+    head = tile("x", HDR, E={"title": title, "sub": sub, "note": ""},
+                css=[{"background": "none"}, {"border": "none"}, {"padding": "2px 4px"}, {"height": "auto"}, {"min-height": "64px"}])
+    head.pop("view_layout", None)
+    return {"title": title, "path": path, "subview": True, "back_path": "/ura-v9/actions", "type": "panel",
+            "background": view("x", "x", ["a"], "1fr", "1fr", [], owner)["background"],
+            "cards": [{"type": "vertical-stack", "cards": [back_bar("Quick actions", "/ura-v9/actions", head)] + cards,
+                       "card_mod": {"style": "#root { gap: 8px; padding: 16px; }"}}]}
+
+
+def actions_house(R):
+    """Quick actions for a house without the Security coordinator (house.quick_actions): whole-house scripts, blinds by
+    room, lights by zone and room, thermostats. Every entity comes from the registry; a missing one is dropped. Anything
+    that moves blinds or switches off many lights asks first. Returns [page, blinds subview?, lights subview?]."""
+    H = R.house
+    owner = R.owner_id()
+    qa = H.quick_actions()
+    S = {k: R.ext(v) for k, v in qa["scripts"].items()}
+    act = lambda svc, conf=None, target=None: dict({"action": "perform-action", "perform_action": svc}, **({"confirmation": {"text": conf}} if conf else {}), **({"target": target} if target else {}))
+    script = lambda role, conf: act(S[role], conf) if role in S else None
+    nav = lambda p: {"action": "navigate", "navigation_path": f"/ura-v9/{p}"}
+    btn = act_btn
+    pair = lambda a, b: stack([a, b], 8, cols=2)
+
+    def grp(area, icon, title, kind, ids, rows, bottom):
+        extra = {"r": (stack(rows, 8), at("74px"))}
+        if bottom:
+            extra["z"] = (bottom, at(None, bottom="18px"))
+        return tile(area, QA_HOUSE_HDR, E={"i": icon, "t": title, "s": "", "k": kind, "ids": ids}, extra=extra, css=[{"cursor": "default"}])
+
+    blinds = [(a, [R.ext(c) for c in cs]) for a, cs in qa["blinds"]]
+    lights = [(a, [R.ext(e) for e in es]) for a, es in qa["lights"]]
+    all_covers = [c for _, cs in blinds for c in cs]
+    all_lights = [e for _, es in lights for e in es]
+    cards, cols = [], []
+
+    # g1 whole house
+    rows = [pict(None, "", "pendant", bg=False)]
+    for role, label, glyph, conf in (("common_lights_off", "Common lights off", "sofa", "Turn off the common-area lights?"),
+                                     ("all_lights_off", "All lights off", "power", "Turn off every light in the house?"),
+                                     ("media_off", "Media off", "music", "Turn off the media players?")):
+        if role in S:
+            rows.append(btn(label, script(role, conf), glyph))
+    rows += [sw_row(R.ext(m), _qa_label(R, m), icon="music") for m in qa["media"]]
+    if len(rows) > 1:
+        cols.append("g1")
+        cards.append(grp("g1", "home", "Whole house", "", [], rows, None))
+
+    # g2 blinds
+    if all_covers or "blinds_open" in S or "blinds_close" in S:
+        ob = btn("Open all", script("blinds_open", "Open every blind in the house?") or act("cover.open_cover", "Open every blind in the house?", {"entity_id": all_covers}), "blinds")
+        cb = btn("Close all", script("blinds_close", "Close every blind in the house?") or act("cover.close_cover", "Close every blind in the house?", {"entity_id": all_covers}), "blinds")
+        rows = [btn(f"Blinds by room · {len(blinds)}", nav("actions-blinds"), "window")] if blinds else []
+        cols.append("g2")
+        cards.append(grp("g2", "blinds", "Blinds", "blinds", all_covers, rows, pair(ob, cb)))
+
+    # g3 lights by zone
+    zone_of = {a: H.area_zone(a) for a, _ in lights}
+    zones = [z for z in H.zone_order if z and any(zone_of[a] == z for a, _ in lights)]
+    if lights:
+        rows = []
+        for z in zones:
+            ids = [e for a, es in lights if zone_of[a] == z for e in es]
+            rows.append(btn(f"{z} off", act("homeassistant.turn_off", f"Turn off all {len(ids)} lights and switches in {z}?", {"entity_id": ids}), "power"))
+        rows.append(btn(f"Lights by room · {len(lights)}", nav("actions-lights"), "bulb"))
+        cols.append("g3")
+        cards.append(grp("g3", "bulb", "Lights", "lights", all_lights, rows, None))
+
+    # g4 thermostats: the house's own presets, behind a confirmation (URA climate control is not on here yet)
+    from views import _stat_name
+    stats = [t for t in H.thermostats if R.ext(t["entity"], required=False)]
+    presets = [(r, l, c) for r, l, c in (("cool_72", "Cool 72", "Set every thermostat to cool at 72°?"), ("eco_78", "Eco 78", "Set every thermostat to eco at 78°?"),
+                                         ("thermostats_off", "All off", "Turn every thermostat off?")) if r in S]
+    if stats or presets:
+        rows = [sw_row(t["entity"], _stat_name(R, t), tap={"action": "more-info"}, icon="thermo",
+                       txt={"heat": ["Heat", "#f0a35a"], "cool": ["Cool", "#5fc4cf"], "heat_cool": ["Auto", "#eac578"], "auto": ["Auto", "#eac578"],
+                            "off": ["Off", "#8a9299"], "unavailable": ["Offline", "#8a9299"]}) for t in stats]
+        if presets:
+            rows.append(note("Thermostat presets: these run the house’s own scripts until URA climate control is switched on here."))
+        bottom = stack([btn(l, script(r, c), center=True) for r, l, c in presets], 8, cols=len(presets)) if presets else None
+        cols.append("g4")
+        cards.append(grp("g4", "thermo", "Thermostats", "climate", [t["entity"] for t in stats], rows, bottom))
+
+    n = max(len(cols), 1)
+    hdr = header("hdr", "Quick actions", "Whole house, blinds, lights and thermostats · anything that moves blinds or switches off many lights asks first")
+    page = view("actions", "Quick actions", [" ".join(["hdr"] * n), " ".join(cols) if cols else "hdr"], " ".join(["1fr"] * n), "72px 1fr", [hdr] + cards, owner)
+    out = [page]
+
+    if blinds:
+        tiles = []
+        for a, cs in blinds:
+            name = R.area_name(a)
+            body = [dict(stack([pict(c, _qa_label(R, c), "cover", conf=f"Move {_qa_label(R, c)}?", bg=False) for c in cs], 4, cols=min(len(cs), 4)), v9_keep_cols=True),
+                    pair(btn("Open", act("cover.open_cover", f"Open the {name} blinds?", {"entity_id": cs}), center=True),
+                         btn("Close", act("cover.close_cover", f"Close the {name} blinds?", {"entity_id": cs}), center=True))]
+            t = tile("x", AREA_HDR, E={"t": f"{name} · {len(cs)}"}, extra={"r": (stack(body, 8), at("46px")), }, css=[{"cursor": "default"}, {"min-height": "236px"}])
+            t.pop("view_layout", None)
+            tiles.append(t)
+        out.append(_qa_sub(R, "actions-blinds", "Blinds by room", f"{len(all_covers)} blinds in {len(blinds)} rooms · tap a blind to move it", [_qa_grid(tiles)], owner))
+
+    if lights:
+        secs = []
+        for z in zones + [None]:
+            group = [(a, es) for a, es in lights if zone_of[a] == z]
+            if not group:
+                continue
+            secs.append(_qa_caption(f"{z or 'Other rooms'} · {sum(len(es) for _, es in group)}"))
+            tiles = []
+            for a, es in group:
+                rows = [_qa_caption_inline(R.area_name(a))] + [sw_row(e, _qa_label(R, e)) for e in es]
+                tiles.append(stack(rows, 6))
+            secs.append(_qa_grid(tiles))
+        sub = f"{len(all_lights)} light and switch circuits by zone and room · tap to switch"
+        if qa["unplaced"]:
+            sub += f" · {len(qa['unplaced'])} with no room in HA are not listed"
+        out.append(_qa_sub(R, "actions-lights", "Lights by room", sub, secs, owner))
+    return out
+
+
+def _qa_caption_inline(text):
+    c = tile("x", AREA_HDR, E={"t": text}, css=[{"background": "none"}, {"border": "none"}, {"padding": "4px 2px 0"}, {"height": "auto"}, {"min-height": "0"}])
+    c.pop("view_layout", None)
+    return c

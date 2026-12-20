@@ -17,7 +17,7 @@ import generate  # noqa: E402
 import pages  # noqa: E402
 from resolve import Resolver  # noqa: E402
 
-KEYS = ("entities", "entries", "states", "users", "opts", "devices")
+KEYS = ("entities", "entries", "states", "users", "opts", "devices", "areas")
 
 
 def _ins(name):
@@ -91,7 +91,7 @@ def test_wigton_full_build_resolves_places():
 
 
 def test_tracker_listed_by_person_ties_to_that_person_only():
-    ents, entries, states, users, opts, devices = _ins("wigton")
+    ents, entries, states, users, opts, devices, areas = _ins("wigton")
     # a second Places entry following a phone tracker that Chienye's person lists; a disabled sensor is ignored
     for s in states:
         if s["entity_id"] == "person.chienye":
@@ -102,28 +102,28 @@ def test_tracker_listed_by_person_ties_to_that_person_only():
     # an entry following a tracker no person lists (and no profile mapping): ties to nobody
     entries.append({"domain": "places", "entry_id": "pl-x", "devicetracker_id": "device_tracker.stray"})
     ents.append(_places_ent("sensor.where_x_name", "place_name", "pl-x"))
-    R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
+    R = Resolver(ents, entries, states, users, opts, devices, areas, house="wigton")
     assert R.house.places["person.chienye"] == {"place_name": "sensor.where_c_name", "city": "sensor.where_c_town"}
     assert set(R.house.places) == {"person.omonele", "person.chienye"}
     assert "sensor.where_x_name" not in json.dumps(pages.people(R))
 
 
 def test_places_account_without_linked_user_fails_loudly():
-    ents, entries, states, users, opts, devices = _ins("wigton")
+    ents, entries, states, users, opts, devices, areas = _ins("wigton")
     for s in states:
         if s["entity_id"] == "person.omonele":
             s["attributes"].pop("user_id")
-    R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
+    R = Resolver(ents, entries, states, users, opts, devices, areas, house="wigton")
     with pytest.raises(ValueError, match="places_account"):
         pages.people(R)
 
 
 def test_places_account_with_dangling_user_fails_loudly():
-    ents, entries, states, users, opts, devices = _ins("wigton")
+    ents, entries, states, users, opts, devices, areas = _ins("wigton")
     for s in states:
         if s["entity_id"] == "person.omonele":
             s["attributes"]["user_id"] = "no-such-user"
-    R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
+    R = Resolver(ents, entries, states, users, opts, devices, areas, house="wigton")
     with pytest.raises(ValueError, match="missing, inactive or system-generated"):
         pages.people(R)
 
@@ -151,22 +151,22 @@ def test_owner_tools_stay_with_the_real_owner_on_wigton_people(presence):
 
 
 def test_two_places_entries_for_one_person_fail_loudly():
-    ents, entries, states, users, opts, devices = _ins("wigton")
+    ents, entries, states, users, opts, devices, areas = _ins("wigton")
     ents.append(_places_ent("sensor.dup_name", "place_name", "dup-entry"))
     entries.append({"entry_id": "dup-entry", "domain": "places", "devicetracker_id": "person.omonele"})
-    R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
+    R = Resolver(ents, entries, states, users, opts, devices, areas, house="wigton")
     with pytest.raises(ValueError, match="more than one Places entry"):
         R.house.places
 
 
 def test_tracker_on_two_persons_only_fails_when_places_follows_it():
-    ents, entries, states, users, opts, devices = _ins("wigton")
+    ents, entries, states, users, opts, devices, areas = _ins("wigton")
     persons = [s for s in states if s["entity_id"].startswith("person.")][:2]
     for s in persons:
         s["attributes"].setdefault("device_trackers", []).append("device_tracker.shared_stray")
-    R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
+    R = Resolver(ents, entries, states, users, opts, devices, areas, house="wigton")
     assert "person.omonele" in R.house.places          # unrelated shared tracker: no error
     entries.append({"entry_id": "stray-entry", "domain": "places", "devicetracker_id": "device_tracker.shared_stray"})
-    R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
+    R = Resolver(ents, entries, states, users, opts, devices, areas, house="wigton")
     with pytest.raises(ValueError, match="listed on two persons"):
         R.house.places
