@@ -66,8 +66,39 @@ def _ec(store=None, enabled=True):
     return c, nm, db
 
 
+def _dt_bindings():
+    """Every distinct dt object the tick can read the clock from.
+
+    ``_dtg_reconcile_tick`` does a function-local
+    ``from homeassistant.util import dt``, resolved at CALL time. In suite
+    order, other files' stub harnesses replace ``homeassistant.util.dt`` at
+    collection, so this file's module-level ``dt_util`` can be a different
+    object from the one the tick reads (TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1).
+    Patch both, plus any module-level binding in the energy modules, deduped
+    by id().
+    """
+    import sys
+    from homeassistant.util import dt as _live
+
+    cands = [dt_util, _live]
+    for name in (
+        "custom_components.universal_room_automation.domain_coordinators.energy",
+        "custom_components.universal_room_automation.domain_coordinators.energy_tou",
+    ):
+        mod = sys.modules.get(name)
+        if mod is not None and hasattr(mod, "dt_util"):
+            cands.append(mod.dt_util)
+    seen, out = set(), []
+    for o in cands:
+        if id(o) not in seen:
+            seen.add(id(o))
+            out.append(o)
+    return out
+
+
 async def _tick(c, monkeypatch, when, reason="not_planned"):
-    monkeypatch.setattr(dt_util, "now", lambda: when)
+    for _d in _dt_bindings():
+        monkeypatch.setattr(_d, "now", lambda: when)
     c._dtg_tick_capture = (False, None, reason)
     await c._dtg_reconcile_tick()
 
