@@ -33595,6 +33595,9 @@ cards:
   swept_2026_12_20: "NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item."
 
 - id: WIGTON-URA-REENABLE-1
+  perimeter_alert_2026_12_20: "First Wigton perimeter alert after the camera hookup: HIGH 'Perimeter Alert - Person Detected' via companion at 12:40 (to Oji's phone per the notification plan). Not yet judged real or false."
+  stage2_entertainment_2026_12_20: "switch.kitchen_automation, switch.living_room_automation, switch.receiving_room_automation on at 13:14 (registry-resolved: config entry title + original_name Automation; all were off)."
+  upstairs_check_2026_12_20: "PASS 13:14 (run early, operator asked): since 12:35, 7 light_turn_off each with a same-second occupancy_exit (Gym, Laundry x2, Chinenye x2, Kelechi, Game room), 0 turn-ons, no manual re-on within 10 s (HA history). Caveat as before: lights were already off (daytime), so the offs were no-ops. Laundry entry at 12:54 correctly did not turn on (daylight)."
   entry_lights_2026_12_20: "Laundry: entry_light_action none -> turn_on_if_dark at 12:48 via options flow (options_lighting_behaviour; only that key changed, backup core.config_entries.bak-20261220-laundry; 22/22 entries loaded). Light light.shellydimmerg4us_acebe6ea7850 (switch-walk confirmed 12-19 18:22). Darkness from sensor.mmwave_lux_temp_humidity_zigbee_laundry_illuminance (24h: 0 at night, max 2919; threshold 20 lx). NOT done: Down Guest bedroom hallway + Study Hallway carry their relays as manual_switches and their only occupancy input is the ecobee remote motion sensor (slow, long hold) - entry-on there needs a fast sensor first; closets (fancy, guest downstairs, KC) have no URA room. Check: first dark Laundry entry tonight shows a light_turn_on with a same-second occupancy_entry in ura_activity_log."
   climate_2026_12_20: "Plan docs/planning/PLANNING_wigton_climate_stage.md (HVAC state-of-play read in full). No code: ranges live on each ecobee's Home/Sleep/Away comfort settings, URA selects which. Picks taken at the plan's defaults: cool = heat + 5 (ecobee gap), empty zone 4F, Master Suite 71/73 -> 71/76, actuate home/sleep/away now with extras off for the week, Grandma no change. Comfort values + Hold Action + schedule-off added to Omonele's doc ('Thermostats: 10 minutes in the ecobee app'). Then: confirm house reaches sleep tonight, add HVAC coordinator with arrester/reset/predictive/vacancy sweep off, nudge + pre-arrival off, live checks L1-L9."
   stray_tracker_2026_12_20: "device_tracker.madroneair (a Mac on Wigton's app, gps) was on BOTH person.omonele and person.oji. Removed from Omonele (it could place her wherever the laptop is and feed her Places address); left on Oji."
@@ -33635,11 +33638,11 @@ cards:
   title: Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on)
   thread: wigton
   status: "in_progress"
-  due: "2026-12-20 14:35"
-  due_note: "G9/G10 one-shot for Upstairs zone (on 12:35): every URA light action has a matching occupancy edge, no off->on pairs <10 s. Pass -> Entertainment zone (Kitchen, Living Room, Receiving Room)."
+  due: "2026-12-20 15:15"
+  due_note: "G9/G10 one-shot for Entertainment zone (on 13:14). Pass -> Master Suite (Formal Dining, Master Bedroom, Study, Study Hallway; Master Bathroom excluded)."
   tier: 1
   created: "2026-10-10 16:00"
-  updated: "2026-12-20 12:48"
+  updated: "2026-12-20 13:14"
   origin: "Operator 2026-10-10: 'Let's write the conditions checks to bring URA back online.'"
   why: "URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls)."
   superseded_next_2026_12_19: "Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone -> Stage 3 after Omonele enrolled."

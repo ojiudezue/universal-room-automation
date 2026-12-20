@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T13:11:51-06:00_ - _Data commit: `f9911850180c`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T13:13:44-06:00_ - _Data commit: `e4f1372f4bde`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -904,12 +904,15 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-20 12:48_
-- **⏰ Due:** 2026-12-20 14:35 — G9/G10 one-shot for Upstairs zone (on 12:35): every URA light action has a matching occupancy edge, no off->on pairs <10 s. Pass -> Entertainment zone (Kitchen, Living Room, Receiving Room).
+_created 2026-10-10 16:00 · updated 2026-12-20 13:14_
+- **⏰ Due:** 2026-12-20 15:15 — G9/G10 one-shot for Entertainment zone (on 13:14). Pass -> Master Suite (Formal Dining, Master Bedroom, Study, Study Hallway; Master Bathroom excluded).
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** Me: Upstairs check 14:35 -> Entertainment -> Master Suite; tonight confirm house state reaches sleep; after Omonele writes 'done' on the thermostat section, add HVAC (plan steps 5-8). Auto-on dark-only for switch-walk-confirmed closets/h...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (38):**
+- **Forensic keys (41):**
+  - `perimeter_alert_2026_12_20`: First Wigton perimeter alert after the camera hookup: HIGH 'Perimeter Alert - Person Detected' via companion at 12:40 (to Oji's phone per the notification plan). Not yet judged real or false.
+  - `stage2_entertainment_2026_12_20`: switch.kitchen_automation, switch.living_room_automation, switch.receiving_room_automation on at 13:14 (registry-resolved: config entry title + original_name Automation; all were off).
+  - `upstairs_check_2026_12_20`: PASS 13:14 (run early, operator asked): since 12:35, 7 light_turn_off each with a same-second occupancy_exit (Gym, Laundry x2, Chinenye x2, Kelechi, Game room), 0 turn-ons, no manual re-on within 10 s (HA history). Caveat as before: ligh...
   - `entry_lights_2026_12_20`: Laundry: entry_light_action none -> turn_on_if_dark at 12:48 via options flow (options_lighting_behaviour; only that key changed, backup core.config_entries.bak-20261220-laundry; 22/22 entries loaded). Light light.shellydimmerg4us_acebe6...
   - `climate_2026_12_20`: Plan docs/planning/PLANNING_wigton_climate_stage.md (HVAC state-of-play read in full). No code: ranges live on each ecobee's Home/Sleep/Away comfort settings, URA selects which. Picks taken at the plan's defaults: cool = heat + 5 (ecobee...
   - `stray_tracker_2026_12_20`: device_tracker.madroneair (a Mac on Wigton's app, gps) was on BOTH person.omonele and person.oji. Removed from Omonele (it could place her wherever the laptop is and feed her Places address); left on Oji.
