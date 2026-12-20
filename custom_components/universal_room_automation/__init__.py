@@ -2235,7 +2235,7 @@ async def _async_start_person_coordinator(
     await person_coordinator.async_load_fleet_memory()
     await person_coordinator.async_config_entry_first_refresh()
     # GARAGE-ARRIVE-DEPART-AUTO-1 D3: the arrival-confidence producer.
-    await person_coordinator.async_start_arrival_approach()
+    await person_coordinator.async_setup_arrival_approach()
     return person_coordinator
 
 

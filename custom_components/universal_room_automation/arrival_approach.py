@@ -39,6 +39,10 @@ from datetime import datetime, timedelta
 from typing import Any, Callable
 
 from homeassistant.core import callback
+from homeassistant.helpers.event import (
+    async_track_state_change_event as _ha_track_state,
+    async_track_time_interval as _ha_track_interval,
+)
 
 from .const import (
     AUTO_OPEN_APPROACH_RADIUS_M,
@@ -206,16 +210,8 @@ class ArrivalApproachProducer:
 
         self._hass = hass
         self._now = now or dt_util.utcnow
-        if track_state is None:
-            from homeassistant.helpers.event import (  # noqa: PLC0415
-                async_track_state_change_event as track_state,
-            )
-        if track_interval is None:
-            from homeassistant.helpers.event import (  # noqa: PLC0415
-                async_track_time_interval as track_interval,
-            )
-        self._track_state = track_state
-        self._track_interval = track_interval
+        self._track_state = track_state or _ha_track_state
+        self._track_interval = track_interval or _ha_track_interval
         self._er_fn = entity_registry or self._default_er
         self._vehicle_legs_fn = vehicle_legs or self._default_vehicle_legs
         self._home_fn = home_location or self._default_home

@@ -31,6 +31,11 @@ from datetime import datetime, timedelta
 from typing import Any, Callable
 
 from homeassistant.core import callback
+from homeassistant.helpers.event import (
+    async_call_later as _ha_call_later,
+    async_track_state_change_event as _ha_track_state,
+    async_track_time_interval as _ha_track_interval,
+)
 from homeassistant.util import dt as dt_util
 
 from ..const import (
@@ -75,6 +80,10 @@ from ..const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Full service ids for the decision log (a closed set of HA cover services; a
+# service name, not an entity id).
+_COVER_SERVICE_IDS = {"open_cover": "cover.open_cover", "close_cover": "cover.close_cover"}
 
 _UNKNOWN = frozenset({"unknown", "unavailable"})
 _TRAVEL = frozenset({"opening", "closing"})
@@ -126,16 +135,9 @@ class GarageAutoController:
         self._hass = hass
         self._sc = sc
         self._now = now or dt_util.utcnow
-        if call_later is None:
-            from homeassistant.helpers.event import async_call_later as call_later
-        if track_state is None:
-            from homeassistant.helpers.event import (
-                async_track_state_change_event as track_state,
-            )
-        if track_interval is None:
-            from homeassistant.helpers.event import (
-                async_track_time_interval as track_interval,
-            )
+        call_later = call_later or _ha_call_later
+        track_state = track_state or _ha_track_state
+        track_interval = track_interval or _ha_track_interval
         self._call_later = call_later
         self._track_state = track_state
         self._track_interval = track_interval
@@ -327,6 +329,15 @@ class GarageAutoController:
         for task in list(self._tasks):
             task.cancel()
         self._tasks.clear()
+
+    def now(self) -> datetime:
+        """Public clock for the auto-open controller (person-layer R1: no
+        cross-object private access)."""
+        return self._now()
+
+    def spawn(self, coro: Any) -> None:
+        """Public tracked-task spawn for the auto-open controller."""
+        self._spawn(coro)
 
     def _spawn(self, coro: Any) -> None:
         try:
@@ -757,7 +768,8 @@ class GarageAutoController:
                 urgency=50,
                 confidence=1.0,
                 context={"reason": rec["reason"], "door": rec["door"]},
-                action={"service": f"cover.{rec['service']}", "entity_id": rec["door"]},
+                action={"service": _COVER_SERVICE_IDS.get(rec["service"], rec["service"]),
+                        "entity_id": rec["door"]},
                 devices_commanded=[rec["door"]],
             ))
             if asyncio.iscoroutine(res):
@@ -867,6 +879,14 @@ class GarageAutoController:
             )
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Garage auto: NM notify failed", exc_info=True)
+
+    @staticmethod
+    def person_name(person: str) -> str:
+        """Display name for a person through the one person-id rule
+        (person_ids.display_of), not a raw person-state read (layer R3)."""
+        from ..person_ids import display_of  # noqa: PLC0415
+
+        return display_of(person) or str(person)
 
     def _friendly(self, eid: str) -> str:
         st = self._hass.states.get(eid)
@@ -1195,7 +1215,7 @@ class AutoOpenController:
         return self._store
 
     async def async_setup(self) -> None:
-        self._setup_at = self._c._now()
+        self._setup_at = self._c.now()
         try:
             raw = await self._get_store().async_load() or {}
             if not isinstance(raw, dict):
@@ -1391,7 +1411,7 @@ class AutoOpenController:
             seed_prior="DECISION_PRIOR_GARAGE_OPEN_V1",
         )
         try:
-            cal.register(spec, self._c._now())
+            cal.register(spec, self._c.now())
             self._registered = True
         except Exception:  # noqa: BLE001
             _LOGGER.warning("Garage auto-open: calibrator register failed", exc_info=True)
@@ -1452,7 +1472,7 @@ class AutoOpenController:
         )
         from .decision_calibration import ACTING_STATES  # noqa: PLC0415
 
-        now = self._c._now()
+        now = self._c.now()
         out: list[str] = []
         sc = self._c._sc
         if not self._c._sc_live():
@@ -1545,7 +1565,7 @@ class AutoOpenController:
         if prod is None:
             return None
         try:
-            sig = prod.signals(person, door, self._c._now())
+            sig = prod.signals(person, door, self._c.now())
         except Exception:  # noqa: BLE001
             return None
         return {"score": None, "episode_hint": None, "signals": sig,
@@ -1553,7 +1573,7 @@ class AutoOpenController:
 
     @callback
     def _on_confidence(self, person: str, door: str) -> None:
-        self._c._spawn(self.async_consider(person, door))
+        self._c.spawn(self.async_consider(person, door))
 
     async def async_consider(self, person: str, door: str) -> str | None:
         """D3 -> D4: auto-open, else the ask prompt."""
@@ -1563,7 +1583,7 @@ class AutoOpenController:
         if rec is None or person not in self.persons():
             return None
         if (rec.get("signals") or {}).get("in_car") == "on":
-            self._last_in_car[person] = self._c._now()
+            self._last_in_car[person] = self._c.now()
         cal = self._calibrator()
         res = cal.result(_DECISION_ID) if cal is not None else None
         thr = self.open_threshold(res) if res is not None else None
@@ -1603,8 +1623,8 @@ class AutoOpenController:
             return
         from .base import Severity  # noqa: PLC0415
 
-        who = self._c._friendly(person)
-        self._c._spawn(self._c._notify(
+        who = self._c.person_name(person)
+        self._c.spawn(self._c._notify(
             nm, Severity.MEDIUM, "Arriving?",
             f"I think {who} is arriving. True? Yes opens {self._c._friendly(door)}.",
             "garage_arrival_prompt", f"garage_auto:prompt:{person}:{door}",
@@ -1637,7 +1657,7 @@ class AutoOpenController:
             return "no_prompt"
         hint = self._prompt_hint.pop((person, door))
         cal = self._calibrator()
-        now = self._c._now()
+        now = self._c.now()
         kind = "prompt_no" if verb == "no" else "prompt_yes"
         if cal is not None:
             cal.note_outcome(_DECISION_ID, person, door, kind, now, episode_hint=hint)
@@ -1662,7 +1682,7 @@ class AutoOpenController:
 
         target = doors[0]
         cal = self._calibrator()
-        now = self._c._now()
+        now = self._c.now()
         rec = self._fresh_rec(person, target)
         sig = (rec or {}).get("signals") or {}
         tap = f"{person}|{target}|{(rec or {}).get('episode_hint')}"
@@ -1677,7 +1697,7 @@ class AutoOpenController:
     # ----------------------------------------------------------------- open
 
     def _persist_payload(self) -> dict[str, Any]:
-        now = self._c._now()
+        now = self._c.now()
         keep = {}
         for k, v in self._opened.items():
             at = v.get("at")
@@ -1701,7 +1721,7 @@ class AutoOpenController:
             ):
                 return self._c._decide(door, "open_cover", reason, OBSERVATION)
             return self._c._decide(door, "open_cover", reason, "blocked", blockers=blockers)
-        now = self._c._now()
+        now = self._c.now()
         wkey = key or f"{mode}|{person}|{door}|{now.isoformat()}"
         self._opened[wkey] = {"state": _PENDING, "at": now.isoformat(), "door": door,
                               "person": person, "mode": mode}
@@ -1775,11 +1795,11 @@ class AutoOpenController:
                 new = (event.data or {}).get("new_state")
                 if getattr(new, "state", None) != "on":
                     return
-                if (c._now() - now).total_seconds() > AUTO_OPEN_CONFIRM_S:
+                if (c.now() - now).total_seconds() > AUTO_OPEN_CONFIRM_S:
                     return
                 self._cancel_watch(door)
                 if cal is not None:
-                    cal.note_outcome(_DECISION_ID, person, door, "confirm", c._now())
+                    cal.note_outcome(_DECISION_ID, person, door, "confirm", c.now())
 
             self._confirm_unsubs[door] = c._track_state(self._hass, confirm, _on_confirm)
         self._watch_entry(person, door, now, confirm)
@@ -1790,7 +1810,7 @@ class AutoOpenController:
         if no_entry > 0 and confirm:
             @callback
             def _due(_now: Any = None) -> None:
-                c._spawn(self.async_no_entry(person, door))
+                c.spawn(self.async_no_entry(person, door))
 
             self._timers.setdefault(door, []).append(c._call_later(self._hass, no_entry, _due))
 
@@ -1819,11 +1839,11 @@ class AutoOpenController:
             new = getattr((event.data or {}).get("new_state"), "state", None)
             if new not in _ENTRY_STATES:
                 return
-            if (c._now() - opened).total_seconds() > GARAGE_OPEN_REVERSAL_WINDOW_S:
+            if (c.now() - opened).total_seconds() > GARAGE_OPEN_REVERSAL_WINDOW_S:
                 return
             cal = self._calibrator()
             if cal is not None:
-                cal.note_outcome(_DECISION_ID, person, door, "entry", c._now())
+                cal.note_outcome(_DECISION_ID, person, door, "entry", c.now())
 
         self._entry_unsubs[door] = c._track_state(self._hass, sorted(ents), _on_entry)
 
@@ -1856,18 +1876,18 @@ class AutoOpenController:
 
         if outcome in (SENT, OBSERVATION):
             if outcome == SENT and cal is not None:
-                cal.note_outcome(_DECISION_ID, person, door, "reversal", c._now())
+                cal.note_outcome(_DECISION_ID, person, door, "reversal", c.now())
             if nm is not None:
-                c._spawn(c._notify(
+                c.spawn(c._notify(
                     nm, Severity.HIGH, f"Closed {c._friendly(door)}: nobody came in",
-                    f"URA opened {c._friendly(door)} for {c._friendly(person)} and "
+                    f"URA opened {c._friendly(door)} for {c.person_name(person)} and "
                     "saw no entry, so it closed it again.",
                     "garage_false_open", f"garage_auto:no_entry:{door}",
                 ))
         elif nm is not None:
-            c._spawn(c._notify(
+            c.spawn(c._notify(
                 nm, Severity.HIGH, f"{c._friendly(door)} open: no entry seen",
-                f"URA opened {c._friendly(door)} for {c._friendly(person)}, saw no "
+                f"URA opened {c._friendly(door)} for {c.person_name(person)}, saw no "
                 f"entry, and cannot close it safely ({c.last_decision.get('blockers') or outcome}).",
                 "garage_false_open", f"garage_auto:no_entry:{door}",
             ))
@@ -1917,7 +1937,7 @@ class AutoOpenController:
                 if (now - since).total_seconds() > GARAGE_READINESS_NAG_D * 86400:
                     self._c._page_once(
                         f"readiness:{p}", "Garage auto-open not ready",
-                        f"{self._c._friendly(p)} has shown no in-car evidence in "
+                        f"{self._c.person_name(p)} has shown no in-car evidence in "
                         f"{GARAGE_READINESS_NAG_D} days, so URA can never auto-open "
                         "for them. Set up the phone's car Bluetooth / CarPlay / "
                         "Shortcut entity.",

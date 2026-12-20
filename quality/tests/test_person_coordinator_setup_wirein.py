@@ -188,7 +188,7 @@ def test_person_coordinator_helper_starts_the_arrival_producer(monkeypatch):
         async def async_config_entry_first_refresh(self):
             order.append("refresh")
 
-        async def async_start_arrival_approach(self):
+        async def async_setup_arrival_approach(self):
             order.append("arrival")
 
     monkeypatch.setattr(init_mod, "PersonTrackingCoordinator", _PC)

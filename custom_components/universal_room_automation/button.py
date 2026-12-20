@@ -1764,7 +1764,9 @@ class GarageImArrivingButton(ButtonEntity):
 
         self.hass = hass
         self._person = person
-        slug = person.split(".", 1)[1]
+        from .person_ids import slug_of
+
+        slug = slug_of(person)
         self._attr_unique_id = f"{DOMAIN}_garage_im_arriving_{slug}"
         self._attr_name = f"Garage: I'm arriving ({slug})"
         self.entity_id = f"button.ura_garage_im_arriving_{slug}"

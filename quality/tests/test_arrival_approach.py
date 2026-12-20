@@ -318,7 +318,7 @@ async def test_person_coordinator_publishes_and_reads_the_producer(monkeypatch):
     pc = PC.PersonTrackingCoordinator.__new__(PC.PersonTrackingCoordinator)
     pc.hass = r.w.hass
     pc.arrival_approach = None
-    await pc.async_start_arrival_approach()
+    await pc.async_setup_arrival_approach()
     assert r.w.hass.data[const.DOMAIN]["arrival_approach"] is pc.arrival_approach
     assert pc.get_arrival_confidence(P, DOOR) == (0.9, "ep", ["in_car"], 3)
 

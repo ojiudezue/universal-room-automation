@@ -301,7 +301,7 @@ class PersonTrackingCoordinator(DataUpdateCoordinator):
         self._proxy_unsub: Any = None
         # GARAGE-ARRIVE-DEPART-AUTO-1 D3: the arrival-confidence producer
         # (arrival_approach.ArrivalApproachProducer, F5 fact, acts on
-        # nothing). Started by async_start_arrival_approach after the first
+        # nothing). Started by async_setup_arrival_approach after the first
         # refresh; published at hass.data[DOMAIN]["arrival_approach"].
         self.arrival_approach: Any = None
         self._fleet_healthy_since: datetime | None = None
@@ -885,7 +885,7 @@ class PersonTrackingCoordinator(DataUpdateCoordinator):
             return raw_state
         return raw_state
 
-    async def async_start_arrival_approach(self) -> None:
+    async def async_setup_arrival_approach(self) -> None:
         """D3 wiring: build and start the producer. A failure never blocks
         the person coordinator (D4 then never acts: no confidence)."""
         try:
