@@ -61,10 +61,13 @@ Not in the identity domain (no F1-F5 fact produced or consumed).
 - **INV-1 (battery-absent):** with `battery_configured == False`, in ANY reachable path the EC never sends an NM
   page whose subject is the battery/Envoy/SOC/grid-fill/export/storm-guard, never engages the blind-window
   guard or drain-precedence on an EVSE, and never issues a service call to a battery/Enpower/Envoy entity.
-- **INV-2 (no rate plan):** with `rate_plan_source == "none"`, in ANY reachable path the EC never issues a
-  service call (switch on/off, number set_value) whose target is a configured EVSE switch or current-limit
-  entity (slot A/B, small-EVSE peers), whichever owner (TOU, ensure-on, onset, excess-solar, solar-follow,
-  blind-window, DP, load-shed, fill-priority, force-charge, restore/reconcile) produced it.
+- **INV-2 (no rate plan, widened after plan review):** with `rate_plan_source == "none"`, in ANY reachable path
+  the EC performs **no rate-driven actuation of any kind**: (a) no service call (switch on/off, number set_value)
+  whose target is a configured EVSE switch or current-limit entity (slot A/B, small-EVSE peers), whichever owner
+  (TOU, ensure-on, onset, excess-solar, solar-follow, blind-window, DP, load-shed, fill-priority, force-charge,
+  restore/reconcile) produced it; (b) the `SIGNAL_ENERGY_CONSTRAINT` payload to HVAC is the neutral constraint
+  (no coast / shed / pre-cool derived from a TOU period); (c) no other TOU-period consumer (pre-cool, DPM,
+  `hvac_covers.py:407 update(energy_constraint)`) acts on a PEC period the house does not have.
 - **INV-3 (Madrone byte-identical):** with Madrone's config (key absent, Envoy + SOC configured, rate file
   enabled and present) the action list, NM sends and sensor states are identical to pre-cycle for every tick.
 
@@ -86,10 +89,11 @@ file if enabled+valid else PEC). Values: `legacy`, `rate_file`, `builtin_pec`, `
 paths are unchanged — see non-goal N3) + the EVSE gate `evse_control_permitted()` + an attribute on
 the TOU period sensor. Forward trace: `none` must reach every EVSE emission owner (§3 table B).
 
-**Charger values at Wigton.** Producer: Eviqo MQTT. `sensor.evipower_dfk9_power` is **kW** — the slot-A
-power key is a `device_class: power` sensor; builder must verify the EVSE power reader normalises units
-via the entity's `unit_of_measurement` (not assumes W). If it assumes W, that is a portability bug in
-scope (a 7 kW charge read as 7 W = "idle"). Consumer: EV power/state sensors, `_get_evse_state`
+**Charger values at Wigton.** Producer: Eviqo MQTT. `sensor.evipower_dfk9_power` is **kW**. Already
+handled on the decision paths: `energy_pool.py:1135-1139` and `:5036-5046` normalise by `unit_of_measurement`.
+One raw read remains: `energy.py:8898-8905` reads the charger power state raw into the actuation-log
+description (LOW, display only). Fix: route it through the same normalisation helper (builder extracts the
+`energy_pool.py:1135` logic into one shared helper if none exists). Consumer: EV power/state sensors, `_get_evse_state`
 `is_on` (read from the switch).
 
 ---
@@ -137,6 +141,29 @@ The backstop at `_execute_service_action` is the guarantee; the per-owner gates 
 (an owner that thinks it paused a charger it never paused would later "resume" it). Both are required.
 `evse_control_permitted()` = `rate_plan_source != "none"`.
 
+**Table C — rate-driven actuation outside the EVSE (INV-2b/c; added after plan review, verified).**
+
+| Site | What it does | Gate |
+|---|---|---|
+| `energy.py:9933` `_update_hvac_constraint(tou_period)` → `energy.py:10028-10033` `async_dispatcher_send(SIGNAL_ENERGY_CONSTRAINT, self._build_energy_constraint())` (builder `energy.py:10044`) | publishes coast/shed/pre-cool to HVAC every cycle from the PEC period | under `none`, publish the **neutral** constraint (the same object the EC publishes in an off-peak/normal mode; builder names it by file:line) and skip the mode-change actuation log |
+| `hvac_covers.py:407` `update(energy_constraint)` | covers react to the constraint | covered by the neutral constraint; verify no other TOU read |
+| pre-cool producers (`coordinator.py:7008-7012`, `hvac.py:285,569,5695 _energy_precool_zones`) | pre-cool ahead of a peak | builder traces whether any reads the TOU period directly rather than via the constraint; gate each direct reader |
+| DPM / other TOU-period readers | — | builder runs `grep -rn "tou_period\|SIGNAL_ENERGY_CONSTRAINT\|get_current_period" custom_components/universal_room_automation/ --include='*.py'` (hits today: `sensor.py`, `coordinator.py`, `database.py`, `hvac.py`, `signals.py`, `inclement.py`, `energy*.py`) and classifies each hit as display / log / actuation; every actuation hit gets a gate or a written justification |
+
+Because this cycle now touches the HVAC constraint path, the builder and every reviewer read
+`docs/Coordinator/HVAC_ARCHITECTURE_STATE_OF_PLAY.md` completely first (CLAUDE.md 5b).
+
+**Table A additions (plan review item 5).**
+
+| Site | Page | Disposition |
+|---|---|---|
+| `energy_write_verify.py:1614` `WriteVerifier.record_dispatch_failed` (reached from `energy.py:11506` and `energy_battery.py:9153`) | dispatch-failed pages for reserve/battery surfaces | builder verifies it cannot be reached when `battery_configured=False` (callers are battery writes gated in Table B); if any EVSE surface reaches it, it stays (charger dispatch failure is a valid page) |
+| `energy_write_verify.py:273` + anomaly detector → NM (reserve cloud-oracle stale anomaly, ~700-711) | reserve oracle stale | verify inert with no reserve entity; GATE on `battery_configured` if not |
+
+**Reads, not commands (plan review item 6).** `energy.py:9083` and `:9285` (`weather.get_forecasts`) and
+`energy_outage_ledger.py:389` (`calendar.get_events`) are service *reads*. The `_execute_service_action` backstop
+filters by **target entity of command services** only; it never drops these.
+
 ---
 
 ## 4. Deliverables
@@ -157,12 +184,13 @@ Also suppress `blind_hold_active` → False when not configured (the guard has n
   (each of the five keys alone ⇒ True; none ⇒ False).
 - **Live (Wigton):** 24h after enable, NM history at Wigton has zero EC pages; `sensor.ura_energy_coordinator_*` diagnostic
   attribute `battery_configured: false`.
-- **Live (Madrone):** attribute `battery_configured: true`; NM page counts by title over 24h within normal range vs the pre-deploy snapshot.
+- **Live (Madrone):** attribute `battery_configured: true`; battery/Envoy NM titles over 24h equal the pre-deploy snapshot set.
 
 ### D2: Rate-plan source + EVSE actuation gate
 New options-flow field `CONF_ENERGY_RATE_PLAN_SOURCE` (select: `legacy` / `rate_file` / `builtin_pec` / `none`) in the
 Energy step. Absent key ⇒ `legacy` (Madrone unchanged, no migration write). Form default when the key is absent: `legacy`
-if an Envoy entity is configured, else `none` (a fresh charger-only house lands on "no commands" by default).
+if `battery_configured` is True **or** `CONF_ENERGY_TOU_RATE_FILE_ENABLED` is True with a rate file present, else
+`none` (keying on the Envoy alone would silently strip EVSE control from a SOC-only, no-Envoy install).
 `rate_file` = file required (missing/rejected ⇒ treated as `none` for actuation + existing rejected-file page);
 `builtin_pec` = PEC regardless of file. With `none`: the engine is still built (N3), EVSE gate closed (§3 Table B),
 TOU period sensor gains attribute `rate_plan_source: none`. EC still reports charger power/state/energy.
@@ -174,12 +202,30 @@ TOU period sensor gains attribute `rate_plan_source: none`. EC still reports cha
   stubbed) still emits nothing to EVSE entities; backstop logs the drop.
 - **Verify:** `legacy` with Madrone's options ⇒ identical action list to a recorded pre-cycle tick sequence (golden test).
 - **Verify:** `rate_file` with file missing ⇒ no EVSE commands (fail closed), not PEC.
-- **Test:** `test_rate_plan_none_no_evse_commands_all_owners`, `test_rate_plan_none_backstop_drops`,
+- **Verify:** `none` + mid-peak tick ⇒ the `SIGNAL_ENERGY_CONSTRAINT` payload equals the neutral constraint (pre-fix:
+  a coast/shed mode); `legacy` + same tick ⇒ non-neutral (discriminates a dead signal from a correct gate).
+- **Test:** `test_rate_plan_none_hvac_constraint_neutral_midpeak`, `test_rate_plan_none_no_evse_commands_all_owners`, `test_rate_plan_none_backstop_drops`,
   `test_rate_plan_absent_key_is_legacy_golden`, `test_rate_plan_rate_file_missing_fails_closed`,
-  `test_options_flow_rate_plan_default_by_envoy`, `test_evse_power_kw_unit_normalised` (§2 kW check).
-- **Live (Wigton):** charger plugged and charging through an evening mid-peak (17-21): `switch.evipower_dfk9_charging`
-  history shows no off transition with URA context; EV power sensor tracks `sensor.evipower_dfk9_power`.
-- **Live (Madrone):** `switch.garage_a` pause/resume transitions at TOU boundaries on deploy day match the prior week's pattern; `rate_plan_source` attribute = `legacy`.
+  `test_options_flow_rate_plan_default_soc_only_no_envoy_is_legacy`, `test_options_flow_rate_plan_default_bare_is_none`,
+  `test_actuation_log_evse_power_kw_normalised`.
+- **Live (Wigton):** at 17:00 the published HVAC energy constraint is neutral (EC constraint sensor/attribute);
+  charger charging through 17-21: `switch.evipower_dfk9_charging` history shows no off transition with URA context;
+  a charge session appears on a **URA** EV sensor (slot-A power/energy), not only on the utility_meter helpers.
+- **Live (Madrone):** at least one TOU-boundary transition on `switch.garage_a` carries URA context (gate not
+  over-closed); `rate_plan_source` resolves `legacy`; the set of battery/Envoy NM titles over 24h diffs exactly
+  against the pre-deploy snapshot (no title missing, none new).
+
+### D2b: INV-3 golden test (plan review item 2)
+Fixture generated **on the pre-cycle commit** (tag `pre-review-<version>`) with Madrone's option shape: Envoy set,
+stream + cloud SOC + reserve entity set, rate file enabled and present (PEC file copied into the fixture), rate-plan key
+**absent**, EVSE slot A with switch + limit. Drive one PEC day at 5-min ticks including at least one TOU boundary
+(mid-peak entry and exit) and one Envoy-unavailable flap (≥3 ticks unavailable, then back). Per tick record:
+`EVSEController.determine_actions` output, every `_execute_service_action` call (service, target, data), every
+`_send_nm_alert` call (title, severity), and the `SIGNAL_ENERGY_CONSTRAINT` payload. Commit the recording as JSON.
+On the branch, replay and assert **exact equality**.
+- **Mutation proof:** force `battery_configured=False` ⇒ RED (Envoy Offline page missing); force
+  `evse_control_permitted()=False` ⇒ RED (boundary pause missing, constraint neutral).
+- **Test:** `test_madrone_golden_day_byte_identical`.
 
 ### D3: Wigton enablement (operator steps + one validation pass; no code)
 1. Create two `utility_meter` helpers over `sensor.evipower_dfk9_session_power` (cycle daily, monthly). Optional:
