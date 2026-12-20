@@ -38,7 +38,18 @@ META = {
 RULES = {"min_pos": 30, "min_days": 7, "max_days": 21, "min_recall": 0.5}
 
 # Candidates panel. Filled from docs/planning/AUDIT_training_candidates.md once the audit lands.
-CANDIDATES: list[dict] = []
+CANDIDATES: list[dict] = [  # AUDIT_training_candidates.md (2026-12-20, Madrone, last 7 days)
+    {"name": "Perimeter person alert: demote single-camera alerts", "coord": "Security", "per_week": 655,
+     "outcome": "a 'Real / False alarm' reply (new)", "fit": "fits a week once the reply exists"},
+    {"name": "Lights on at entry: how dark is dark", "coord": "Rooms", "per_week": 1317,
+     "outcome": "turned off by hand within 2 min", "fit": "fits a week (one house-wide setting)"},
+    {"name": "Name on a door crossing", "coord": "Census", "per_week": 29,
+     "outcome": "matches a resident arriving or leaving", "fit": "about 10 days"},
+    {"name": "House goes Away", "coord": "Presence", "per_week": 30,
+     "outcome": "Away that ends within 10 min", "fit": "needs a score first, about 2 weeks"},
+    {"name": "Lights off when the room empties", "coord": "Rooms", "per_week": 1353,
+     "outcome": "turned back on within 2 min", "fit": "fits a week, already 99% right"},
+]
 
 CSS = """const CSS=`<style>.r{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .k{color:#8a9299;font-size:13px}.v{font-size:15px;font-weight:600}.chip{border-radius:10px;padding:2px 10px;font-size:12px;font-weight:600}

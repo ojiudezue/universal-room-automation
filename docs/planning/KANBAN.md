@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T17:25:15-06:00_ - _Data commit: `87e8e999fe79`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T17:27:09-06:00_ - _Data commit: `994d608ca44f`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2026-12-20T17:25:15-06:00_ - _Data commit: `87e8e999fe79`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 2 |
-| 🔬 Investigating | 1 |
+| 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 17 |
 | 📝 Planned | 29 |
 | 🔨 In progress | 8 |
@@ -19,7 +19,7 @@ _Generated: 2026-12-20T17:25:15-06:00_ - _Data commit: `87e8e999fe79`_ - _last_r
 | ⏳ Waiting on me (Claude) | 4 |
 | 🚀 Shipped (organic open) | 7 |
 | 🅿️ Parked | 161 |
-| ✅ Done | 548 |
+| ✅ Done | 549 |
 
 ## 📥 Inbox (2)
 _raw capture_
@@ -48,19 +48,10 @@ _created 2026-12-20 12:09 · initial_
 - **Parsimony:** [BUILD when a consumer learns from lock events; until then low value] Lock writes are unattributed to URA.
 - **Refs:** docs/planning/PLANNING_decision_training_mode.md
 
-## 🔬 Investigating (1)
+## 🔬 Investigating (0)
 _measuring; truth not yet known_
 
-### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **coordinator_manager** - status: **investigating** - approval: **explicit**
-_created 2026-12-20 17:24 · initial_
-- **Problem / Solution:**
-  - Problem: training mode can learn any yes/no decision's threshold per house, but only 'open the garage' uses it. Solution: go through every coordinator and list decisions that fit (a yes/no from a confidence score, an outcome we can check...
-- **Origin:** 2026-12-20 - Operator: 'Find candidate decisions for every coordinator. I generally want training to run for no more than a week so we can transition to value quickly... training should likely have a small URA dashboard that shows those ...
-- **Why:** Operator design parameters: training at most ~1 week, then value. A decision that can't reach enough labelled outcomes in a week is not a training candidate (ship-on with a kill switch instead, per no-shadow-mode).
-- **Next:** Me: read-only audit across all coordinators -> docs/planning/AUDIT_training_candidates.md (decision, coordinator, file:line, score source, outcome label, measured weekly count at Madrone, fits/doesn't).
-- **Tags:** institutional-context, measure-before-build
-- **Parsimony:** [BUILD (audit first)] Only one decision uses training.
+_(none)_
 
 ## 🧭 Pre-planning (17)
 _idea being decomposed_
@@ -2216,7 +2207,7 @@ _created 2026-12-13 18:30 · updated 2026-12-20 02:04_
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#5 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-20 17:26 · refined ×3_
+_created 2026-12-20 11:49 · updated 2026-12-20 17:34 · refined ×4_
 - **Problem / Solution:**
   - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
 - **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
@@ -2231,7 +2222,7 @@ _created 2026-12-20 11:49 · updated 2026-12-20 17:26 · refined ×3_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#6 · WSJF 0.9 · v5 tc3 u4 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **unreviewed**
-_created 2026-12-20 10:40 · updated 2026-12-20 17:24 · refined ×6_
+_created 2026-12-20 10:40 · updated 2026-12-20 17:34 · refined ×7_
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
 - **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
@@ -4609,8 +4600,21 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (548)
+## ✅ Done (549)
 _closed, evidence in refs_
+
+### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **coordinator_manager** - status: **done** - approval: **explicit**
+_created 2026-12-20 17:24 · updated 2026-12-20 17:34 · initial_
+- **Problem / Solution:**
+  - Problem: training mode can learn any yes/no decision's threshold per house, but only 'open the garage' uses it. Solution: go through every coordinator and list decisions that fit (a yes/no from a confidence score, an outcome we can check...
+- **Origin:** 2026-12-20 - Operator: 'Find candidate decisions for every coordinator. I generally want training to run for no more than a week so we can transition to value quickly... training should likely have a small URA dashboard that shows those ...
+- **Why:** Operator design parameters: training at most ~1 week, then value. A decision that can't reach enough labelled outcomes in a week is not a training candidate (ship-on with a kill switch instead, per no-shadow-mode).
+- **Next:** Done. Follow-on: register perimeter demote + light-on darkness after the training one-week change.
+- **Tags:** institutional-context, measure-before-build
+- **Parsimony:** [BUILD (audit first)] Only one decision uses training.
+- **Forensic keys (1):**
+  - `verdict_2026_12_20`: Audit done: docs/planning/AUDIT_training_candidates.md. 30 candidates: 3 fit a week (perimeter single-camera demote once a Real/False reply exists; light-on darkness, house-wide; light-off at vacancy, low value), 5 slow (egress name ~10 ...
 
 ### `V9-WIGTON-HOME-FULL-1` - Wigton v9 Home is the bare compact layout; port Madrone's full Home with each tile adapting to what the house has — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **done**
