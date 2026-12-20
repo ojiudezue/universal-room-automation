@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T03:19:52-06:00_ - _Data commit: `0d01898345d6`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T03:26:02-06:00_ - _Data commit: `738439851154`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -13,8 +13,8 @@ _Generated: 2026-12-20T03:19:52-06:00_ - _Data commit: `0d01898345d6`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 7 |
-| 🔍 Review | 1 |
+| 🔨 In progress | 6 |
+| 🔍 Review | 2 |
 | ⏸️ Waiting on operator | 46 |
 | ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 5 |
@@ -714,7 +714,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (7)
+## 🔨 In progress (6)
 _being built_
 
 ### `TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1` - 17 tests fail only inside the full suite (EC export zero-fire + egress display), so every release gate carries 17 known failures — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
@@ -839,18 +839,7 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
   - `status_2026_12_09`: Live on HA (generator scripts/ura_v9, 64 views). Start page ura-v9/home on Master, Study A and Study B (select.*_panel_dashboard_view); Media, Kitchen, Entry and Up Hallway still on v8. 12-09 evening: lock-tile template error fixed (V9-L...
   - `d4_tripwire_test_2026_12_09`: Forced test (knob 70 -> 10, then back to 70): traces show entry_way 04:00Z, study_a 04:04Z and media_room 04:05Z stopped at the screen-on condition (screens off, correct); kitchen 04:05:14Z (screen on) ran the Pushover action to finish. ...
 
-### `V9-WIGTON-HOME-FULL-1` - Wigton v9 Home is the bare compact layout; port Madrone's full Home with each tile adapting to what the house has — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboard** - status: **in_progress**
-_created 2026-12-20 03:40_
-- **Problem / Solution:**
-  - Problem: views.home falls back to home_compact when the house lacks energy+security+HVAC (house.full_home); compact drops the mode pill, quick actions, Next, Security, Music, inside temperature and forecast. Solution: one house-adaptive ...
-- **Origin:** 2026-12-20 - Operator: 'The home is kinda bare. Weather is meh, etc. You can mke it look a lot more like Madrone's version.'
-- **Next:** Me: build in a worktree (general-purpose agent), one adversarial review, then save to /ura-wigton-v9 (still non-default) and send screenshots-by-description to the operator.
-- **Forensic keys (2):**
-  - `tier`: 1
-  - `swept_2026_12_20`: NEW. Swept board (V9-*, WIGTON-*): WIGTON-DASHBOARD-V8-REFRESH-1 done (old v8 dashboard), V9-GENERATOR-REVIEW-RESIDUALS-1 adjacent (optional misses silent; this build must not add silent misses). PLANNING_wigton_lightup.md sec 5 is the p...
-
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#6 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -900,7 +889,7 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (1)
+## 🔍 Review (2)
 _under review_
 
 ### `NM-DIGEST-TIME-HHMMSS-1` - NM digest never scheduled when the time was saved from the options form (HH:MM:SS) — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -919,6 +908,18 @@ _created 2026-12-19 · updated 2026-12-20 02:15_
   - `gate_2026_12_20_overnight`: FOUR-STEP GATE PASS. (1) Validity STILL-REAL: notification_manager.py:6257 and :6278 still do map(int, t.split(':')) (develop 75eb9f2b9). (1b) Config-first: a re-save via API with 'HH:MM' works around it per install (done at Wigton) but ...
   - `tier`: 1
   - `lane`: build
+
+### `V9-WIGTON-HOME-FULL-1` - Wigton v9 Home is the bare compact layout; port Madrone's full Home with each tile adapting to what the house has — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **review**
+_created 2026-12-20 03:40 · updated 2026-12-20 06:20_
+- **Problem / Solution:**
+  - Problem: views.home falls back to home_compact when the house lacks energy+security+HVAC (house.full_home); compact drops the mode pill, quick actions, Next, Security, Music, inside temperature and forecast. Solution: one house-adaptive ...
+- **Origin:** 2026-12-20 - Operator: 'The home is kinda bare. Weather is meh, etc. You can mke it look a lot more like Madrone's version.'
+- **Next:** Me: build in a worktree (general-purpose agent), one adversarial review, then save to /ura-wigton-v9 (still non-default) and send screenshots-by-description to the operator.
+- **Forensic keys (3):**
+  - `tier`: 1
+  - `recovered_2026_12_20`: Build agent died at the Mac restart with uncommitted work in worktree agent-a9d938469a23fba43 (branch v9-wigton-home-full-1). WIP-committed as 1fc44299e (views.py +193, js.py, tests +134, fixture regen). One red test was overbroad (banne...
+  - `swept_2026_12_20`: NEW. Swept board (V9-*, WIGTON-*): WIGTON-DASHBOARD-V8-REFRESH-1 done (old v8 dashboard), V9-GENERATOR-REVIEW-RESIDUALS-1 adjacent (optional misses silent; this build must not add silent misses). PLANNING_wigton_lightup.md sec 5 is the p...
 
 ## ⏸️ Waiting on operator (46)
 _needs a human call — groomed first_

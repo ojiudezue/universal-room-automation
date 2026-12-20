@@ -33547,10 +33547,11 @@ cards:
 - id: V9-WIGTON-HOME-FULL-1
   title: "Wigton v9 Home is the bare compact layout; port Madrone's full Home with each tile adapting to what the house has"
   thread: "dashboard"
-  status: in_progress
+  status: review
   tier: 1
   created: "2026-12-20 03:40"
-  updated: "2026-12-20 03:40"
+  updated: "2026-12-20 06:20"
+  recovered_2026_12_20: "Build agent died at the Mac restart with uncommitted work in worktree agent-a9d938469a23fba43 (branch v9-wigton-home-full-1). WIP-committed as 1fc44299e (views.py +193, js.py, tests +134, fixture regen). One red test was overbroad (banned 'garage' anywhere; Wigton car entity ids contain it) -> scoped to quick actions, 682fb759f; 80/80 v9 tests pass. Completeness unproven; adversarial review dispatched 06:20. Operator hold: review only, no merge, no save to Wigton."
   origin: {"date": "2026-12-20", "gist": "Operator: 'The home is kinda bare. Weather is meh, etc. You can mke it look a lot more like Madrone's version.'"}
   problem_solution: ["Problem: views.home falls back to home_compact when the house lacks energy+security+HVAC (house.full_home); compact drops the mode pill, quick actions, Next, Security, Music, inside temperature and forecast. Solution: one house-adaptive full Home: same layout and look as Madrone, each tile fed from URA settings + registry (unique_id), tiles with no data source replaced by the nearest useful one; Madrone byte-identical."]
   swept_2026_12_20: "NEW. Swept board (V9-*, WIGTON-*): WIGTON-DASHBOARD-V8-REFRESH-1 done (old v8 dashboard), V9-GENERATOR-REVIEW-RESIDUALS-1 adjacent (optional misses silent; this build must not add silent misses). PLANNING_wigton_lightup.md sec 5 is the parent plan."
