@@ -27,7 +27,7 @@ sys.path.insert(0, str(V9))
 import generate  # noqa: E402
 import house as housemod  # noqa: E402
 
-ENT_KEYS = ("entity_id", "platform", "unique_id", "device_id", "disabled_by", "device_class", "original_device_class", "translation_key")
+ENT_KEYS = ("entity_id", "platform", "unique_id", "device_id", "disabled_by", "device_class", "original_device_class", "translation_key", "config_entry_id")
 SCAN_PLATFORMS = {"universal_room_automation", "span_panel"} | set(housemod.CAR_PLATFORMS) | set(housemod.CAMERA_PLATFORMS)
 DROP_ATTRS = {"latitude", "longitude", "gps_accuracy", "entity_picture", "access_token", "altitude", "course", "speed", "vertical_accuracy",
               "user_id", "device_trackers", "source", "ip", "ip_address", "mac", "mac_address", "host", "serial_number"}
@@ -86,7 +86,9 @@ def scrub_state(s, ref):
     if eid not in ref:  # kept only so registry scans (cars, cameras, SPAN, URA uids) see it: name + unit are enough
         a = {k: v for k, v in a.items() if k in SLIM_ATTRS}
     if eid.startswith(PRIVATE_DOMAINS):
-        a = {k: v for k, v in a.items() if k == "friendly_name"}
+        # person: the HA login id (opaque) and tracker ids tie Places sensors and the places account to a person
+        keep = ("friendly_name", "user_id", "device_trackers") if eid.startswith("person.") else ("friendly_name",)
+        a = {k: v for k, v in a.items() if k in keep}
     else:
         a = {k: v for k, v in a.items() if k not in DROP_ATTRS and not _bad_value(v)}
     return scrub_where({"entity_id": eid, "state": s.get("state"), "attributes": a})
@@ -131,12 +133,14 @@ def main():
     devs_needed = {e["device_id"] for e in ents if e.get("device_id") and e["platform"] in (set(housemod.CAR_PLATFORMS) | set(housemod.CAMERA_PLATFORMS))}
     devices = [{"id": x["id"], "name": x.get("name"), "name_by_user": x.get("name_by_user")} for x in d["devices"] if x["id"] in devs_needed]
     users = []
+    places_user = R.house.places_user()
     for u in d["users"]:
         x = {"id": u["id"], "is_owner": bool(u.get("is_owner")), "system_generated": bool(u.get("system_generated"))}
-        if u.get("is_owner") and u.get("name"):
+        if (u.get("is_owner") or u["id"] == places_user) and u.get("name"):
             x["name"] = u["name"].split(" ")[0]
         users.append(x)
     entries = [{"domain": e["domain"], "entry_id": e["entry_id"], "title": e["title"]} for e in d["entries"] if e["domain"] == "universal_room_automation"]
+    entries += [{"domain": "places", "entry_id": e["entry_id"], "devicetracker_id": e.get("devicetracker_id")} for e in d["entries"] if e["domain"] == "places"]
     fx = dict(entities=ents, entries=entries, states=states, users=users, opts=scrub_opts(d["opts"]), devices=devices)
     # the same substitutions applied to the full input give the reference the scrubbed fixture must reproduce
     ref_hash = build_hash(tuple(replace_all(x, reps) for x in ins), house)[0] if reps else full_hash

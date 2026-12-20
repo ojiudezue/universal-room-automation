@@ -9,7 +9,8 @@ the HA registries:
   Home entry           tracked_persons, weather_entity, outside_temp_sensor, outside_humidity_sensor (const.py:182, 1722-1724)
   Coordinator Manager  <id>_coordinator_enabled / notification_manager_enabled (const.py COORDINATOR_ENABLED_KEYS,
                        defaults COORDINATOR_ENABLED_DEFAULTS; the same rule as coordinator_gate.coordinator_enabled_setting)
-  Entity registry      cars (vehicle integration platform + translation_key), cameras (unifiprotect camera entities)
+  Entity registry      cars (vehicle integration platform + translation_key), cameras (unifiprotect camera entities),
+                       places (platform `places` + translation_key; person from the Places entry's devicetracker_id)
 
 A page appears only when its source exists (energy off -> no Energy/Draws; no vehicle integration -> no Car page).
 """
@@ -24,13 +25,18 @@ PROFILES = {
         # this order, so it is kept (byte-identical output). Houses without an order use the settings' own order.
         "zone_order": ["Back Hallway", "Master Suite", "Entertainment", "Upstairs", "Outside"],
         "person_order": ["person.oji_udezue", "person.ezinne", "person.jaya", "person.ziri"],
-        # Not in URA settings: the `places` integration sensors per person (Madrone only) and dashboard-only room
-        # extras (operator 2026-12-19: Master Bedroom fan LEDs are not URA room config).
-        "person_place_prefix": {"person.oji_udezue": "oji", "person.ezinne": "ezinne", "person.jaya": "jaya", "person.ziri": "ziri"},
+        # Places entries here follow iCloud3 trackers that no person lists, so the registry cannot tie them to a person:
+        # this says whose tracker each one is (see _places). Dashboard-only room extras (operator 2026-12-19: Master
+        # Bedroom fan LEDs are not URA room config).
+        "places_tracker_person": {"device_tracker.phalanx_iphone": "person.oji_udezue", "device_tracker.zinny_iphone": "person.ezinne",
+                                  "device_tracker.jaya_iphone": "person.jaya", "device_tracker.ziri_iphone": "person.ziri"},
         "room_extras": {"Master Bedroom": [("light.polyfan_508s_rgb_light", "LEDs")]},
     },
     "wigton": {
         "url_path": "ura-wigton-v9", "title": "URA Wigton", "ssh": "wigton", "ws": "env", "native": False, "out": "wigton",
+        # The one account that sees where people are (People page places, person more-info): this person's HA login.
+        # Houses without it use the owner account.
+        "places_account": "person.omonele",
     },
 }
 DEFAULT_HOUSE = "madrone"
@@ -117,6 +123,7 @@ class House:
                              for cid, k in COORDINATOR_ENABLED_KEYS.items()}
         self.cars = _cars(R)
         self.cameras = _cameras(R)
+        self.places = _places(R, self.profile.get("places_tracker_person") or {})
 
     # ------------------------------------------------------------------ helpers
     def enabled(self, cid: str) -> bool:
@@ -125,8 +132,20 @@ class House:
     def person_key(self, person_eid: str) -> str:
         return person_eid.split(".", 1)[1]
 
-    def place_prefix(self, person_eid: str):
-        return (self.profile.get("person_place_prefix") or {}).get(person_eid)
+    def place(self, person_eid: str, role: str):
+        """The person's Places sensor for a translation_key role (place_name, city, distance_from_home), or None."""
+        return (self.places.get(person_eid) or {}).get(role)
+
+    def places_user(self):
+        """HA user id of the one account that sees where people are: the profile's places_account person's login
+        (person state attribute user_id), else the owner."""
+        p = self.profile.get("places_account")
+        if p:
+            uid = ((self._R.state(p) or {}).get("attributes") or {}).get("user_id")
+            if not uid:
+                raise ValueError(f"places_account {p}: no HA user linked to that person")
+            return uid
+        return self._R.owner_id()
 
     def room_extras(self):
         return self.profile.get("room_extras") or {}
@@ -218,4 +237,28 @@ def _cameras(R):
         seen.add(dev)
         fn = ((R.state(e["entity_id"]) or {}).get("attributes", {}) or {}).get("friendly_name")
         out.append((e["entity_id"], " ".join(_dev_name(R, e.get("device_id"), fn).split())))
+    return out
+
+
+def _places(R, tracker_person):
+    """person entity id -> {translation_key: entity id} for the `places` integration. Each Places config entry follows
+    one tracker (entry data devicetracker_id, carried on the entries list by generate.load_inputs). The person is that
+    tracker when it is a person entity, else the person whose device_trackers attribute lists it, else the profile's
+    places_tracker_person. Entities tie to their entry by config_entry_id; never by entity id."""
+    follows = {e["entry_id"]: e.get("devicetracker_id") for e in R.entries if e.get("domain") == "places"}
+    owner_of = {}
+    for eid, s in R.states.items():
+        if eid.split(".", 1)[0] == "person":
+            for t in (s.get("attributes") or {}).get("device_trackers") or []:
+                owner_of.setdefault(t, eid)
+    out = {}
+    for e in sorted(R.ent.values(), key=lambda e: e["entity_id"]):
+        if e.get("platform") != "places" or e.get("disabled_by") or not e.get("translation_key"):
+            continue
+        t = follows.get(e.get("config_entry_id"))
+        if not t:
+            continue
+        person = t if t.split(".", 1)[0] == "person" else owner_of.get(t) or tracker_person.get(t)
+        if person:
+            out.setdefault(person, {}).setdefault(e["translation_key"], e["entity_id"])
     return out

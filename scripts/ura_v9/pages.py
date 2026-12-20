@@ -833,11 +833,11 @@ return CSS+`<div class="row pw" style="justify-content:flex-start;gap:28px">${c(
 def people(R):
     """People page: persons = Home entry tracked_persons (house.py). The census, mode and 'how URA knows' tiles need the
     presence coordinator; without it the page shows who is home from the person entities alone."""
-    owner = R.owner_id()
     H = R.house
+    owner = H.places_user()   # the one account that sees where people are (the owner unless the house names one)
     U = R.ura_entity
     pres = H.enabled("presence")
-    persons = [(p, H.person_key(p), H.place_prefix(p)) for p in H.persons]
+    persons = [(p, H.person_key(p)) for p in H.persons]
     if pres:
         hs = U("sensor.ura_presence_coordinator_presence_house_state")
         census = tile("census", PE_CENSUS, E=dict(census=U("sensor.universal_room_automation_total_persons_on_property"), hs=hs, guests=U("sensor.ura_census_guests_around"),
@@ -850,13 +850,15 @@ def people(R):
         census = tile("census", PE_HOMECOUNT, E=dict(persons=[R.ext(p[0]) for p in persons]), css=[{"background": "linear-gradient(135deg,#2e2a20,#1e1f1f 70%)"}])
     others = [u["id"] for u in R.users if u["id"] != owner and not u.get("system_generated")]
     cards = []
-    for i, (p, k, pl) in enumerate(persons):
+    for i, (p, k) in enumerate(persons):
+        pl = {r: H.place(p, r) for r in ("place_name", "city", "distance_from_home")}
         # URA person sensors exist only with presence on (registry by unique_id via R.ura_person; optional without presence)
         e = dict(p=R.ext(p), loc=R.ura_person(k, "location", required=pres), prev=R.ura_person(k, "previous_location", required=pres),
                  nxt=R.ura_person(k, "likely_next_room", required=pres),
                  left=R.ura_person(k, "phone_left_behind", required=False) if pres else None,
-                 pname=R.ext(f"sensor.{pl}_place_place_name", required=False) if pl else None, pcity=R.ext(f"sensor.{pl}_place_city", required=False) if pl else None,
-                 pdist=R.ext(f"sensor.{pl}_place_distance_from_home", required=False) if pl else None)
+                 pname=R.ext(pl["place_name"], required=False) if pl["place_name"] else None,
+                 pcity=R.ext(pl["city"], required=False) if pl["city"] else None,
+                 pdist=R.ext(pl["distance_from_home"], required=False) if pl["distance_from_home"] else None)
         # Privacy (plan 5.2): the person more-info dialog shows zone, map and history, so only the owner's copy of the
         # tile opens it; every other account (wall kiosks included) gets the same tile with no tap or hold action.
         cards.append(tile(f"p{i}", PE_PERSON, E=e, OWNER=owner, tap={"action": "more-info", "entity": e["p"]},
@@ -864,7 +866,7 @@ def people(R):
         cards.append(tile(f"p{i}", PE_PERSON, E=e, OWNER=owner, vis=[{"condition": "user", "users": others}]))
     n = len(persons)
     pa = " ".join(f"p{i}" for i in range(n))
-    first = R.owner_first_name()
+    first = R.user_first_name(owner)
     if not pres:
         hdr = header("hdr", "People", "", f"Where people are: {first}’s account only. Other accounts and wall panels see “Away”.")
         return view("people", "People", [" ".join(["hdr"] * n), " ".join(["census"] * n), pa], " ".join(["1fr"] * n), "44px 128px 1fr",
