@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T06:56:46-06:00_ - _Data commit: `ac6d37021a39`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T06:57:09-06:00_ - _Data commit: `3735f2a73ff3`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -1826,14 +1826,15 @@ _created 2026-12-18 09:30 · updated 2026-12-20 06:30_
 
 ### `WIGTON-PEOPLE-PLACES-1` - Wigton dashboard presence is sparse: only Omonele's Android has GPS, no addresses; add Places (and iCloud3 only if family iPhones exist) and show addresses to Omonele's account — _#43 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator** - approval: **unreviewed**
-_created 2026-12-20 07:05 · initial_
+_created 2026-12-20 07:05 · updated 2026-12-20 07:30 · refined ×1_
 - **Problem / Solution:**
   - Problem: at Wigton the People part of the dashboard has little to show. Only Omonele's Android phone reports a location; the children and Grandma are tracked by Bluetooth only (home or not, no place), the operator's iPhone just re-logged...
 - **Origin:** 2026-12-20 - Operator: 'The dashboard is sparse presence. And it doesn't feel as well crafted. We may need the places integration and the iCloud3 integration to be able to place with address as needed especially for Omonele view'
-- **Next:** ANSWER: do Chinenye, Kelechi or Grandma carry iPhones on an Apple family account (iCloud3 adds them), or Android phones (companion app instead)? APPROVE: install Places at Wigton (needs an HA restart there, daytime) -> I make the generat...
-- **Forensic keys (3):**
+- **Next:** DO (household): install the Home Assistant companion app on each Android phone that should show a place (Chinenye, Kelechi, Grandma as wanted), sign in as that person's own HA user (create users if needed), allow background location. APP...
+- **Forensic keys (4):**
   - `tier`: 2
   - `findings_2026_12_20`: Live read 07:00: Wigton has no places or icloud3 config entry (domains listed). GPS trackers: omonele_android (home), phalanxiphone15promax (unknown, app re-logged as Oji), 4 Mac/iPad apps (unknown). person.chienye / kelechi / grandmaj h...
+  - `operator_2026_12_20_android`: Most of Wigton has Android
   - `swept_2026_12_20`: NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item.
 
 ### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#44 · WSJF 1.6 · v4 tc2 u2 /e5_

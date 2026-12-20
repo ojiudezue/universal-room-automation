@@ -33567,15 +33567,17 @@ cards:
   status: waiting_operator
   tier: 2
   created: "2026-12-20 07:05"
-  updated: "2026-12-20 07:05"
-  refinement_status: initial
+  updated: "2026-12-20 07:30"
+  refinement_status: refined
   approval: unreviewed
   origin: {"date": "2026-12-20", "gist": "Operator: 'The dashboard is sparse presence. And it doesn't feel as well crafted. We may need the places integration and the iCloud3 integration to be able to place with address as needed especially for Omonele view'"}
   problem_solution: ["Problem: at Wigton the People part of the dashboard has little to show. Only Omonele's Android phone reports a location; the children and Grandma are tracked by Bluetooth only (home or not, no place), the operator's iPhone just re-logged as Oji, and nothing turns a location into an address. The Madrone dashboard gets addresses from the Places integration, wired by entity-name prefix and hard-coded to Madrone. Solution: install Places at Wigton with one entry per person who has a GPS tracker; add iCloud3 only if the household has iPhones on an Apple family account (it does nothing for Omonele's Android); make the generator find Places sensors through the registry for any house and show addresses to the account the house names (Omonele at Wigton)."]
   findings_2026_12_20: "Live read 07:00: Wigton has no places or icloud3 config entry (domains listed). GPS trackers: omonele_android (home), phalanxiphone15promax (unknown, app re-logged as Oji), 4 Mac/iPad apps (unknown). person.chienye / kelechi / grandmaj have only Bermuda IRK trackers. v9: house.py:27-29 person_place_prefix is Madrone-only and NAME-based (place sensor prefix per person) -> must become a registry lookup (places sensors carry their device tracker) before Wigton uses it; pages.py:876 People header already gates places and distances to one account. Also part of 'sparse': the saved /ura-wigton-v9 is the compact Home; the reviewed full Home port (V9-WIGTON-HOME-FULL-1) is unsaved under the hold, and Presence is still off at Wigton (WIGTON-URA-REENABLE-1), so the census tile cannot show."
   constraints: ["Wigton hold: no reload, no dashboard save, no default change until the operator says go.", "Installing a custom integration needs an HA restart at Wigton: daytime, operator go.", "Addresses are personal: show only to the account the house names; never in fixtures or pushed files."]
-  parked_alts: ["iCloud3 for Omonele: no effect, she is on Android; the companion app already gives GPS."]
-  next: "ANSWER: do Chinenye, Kelechi or Grandma carry iPhones on an Apple family account (iCloud3 adds them), or Android phones (companion app instead)? APPROVE: install Places at Wigton (needs an HA restart there, daytime) -> I make the generator's Places lookup registry-based for both houses, set Omonele's account as the Wigton address viewer, and build; saved only when the hold lifts."
+  parked_alts: ["iCloud3: dropped 12-20, most of Wigton is Android (operator); the companion app is the GPS source."]
+  operator_2026_12_20_android: "Most of Wigton has Android"
+  refinement: ["Places + iCloud3 proposed -> operator: most of Wigton is Android, so iCloud3 is dropped; the location source for the others is the HA companion app on each phone."]
+  next: "DO (household): install the Home Assistant companion app on each Android phone that should show a place (Chinenye, Kelechi, Grandma as wanted), sign in as that person's own HA user (create users if needed), allow background location. APPROVE: install Places at Wigton (HA restart there, daytime) -> I attach each new phone tracker to its person, add a Places entry per GPS person, make the generator's Places lookup registry-based, and show addresses to Omonele's account; dashboard saved when the hold lifts."
   links: {parent: WIGTON-URA-REENABLE-1, related: [V9-WIGTON-HOME-FULL-1, HA-ICLOUD3-PEOPLE-TAB-SWAP-1], context: "V9-WIGTON-HOME-FULL-1 is the Home port this extends (People tile); HA-ICLOUD3-PEOPLE-TAB-SWAP-1 is the Madrone precedent (iCloud3 replaced flaky built-in iCloud for Places)."}
   swept_2026_12_20: "NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item."
 

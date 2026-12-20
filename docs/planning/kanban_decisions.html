@@ -264,8 +264,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-20T06:56:46-06:00</b></span>
-<span>data <b>ac6d37021a39</b></span>
+<span>generated <b>2026-12-20T06:57:09-06:00</b></span>
+<span>data <b>3735f2a73ff3</b></span>
 <span>reconciled <b>2026-12-19</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
@@ -798,10 +798,10 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <article class="decision" data-id="WIGTON-PEOPLE-PLACES-1">
 <div class="dhd">
 <span class="id">WIGTON-PEOPLE-PLACES-1</span>
-<span class="since">waiting since 2026-12-20 07:05</span>
+<span class="since">waiting since 2026-12-20 07:30</span>
 </div>
 <div class="dtitle">Wigton dashboard presence is sparse: only Omonele&#x27;s Android has GPS, no addresses; add Places (and iCloud3 only if family iPhones exist) and show addresses to Omonele&#x27;s account</div>
-<p class="ask"><b>ANSWER</b>: do Chinenye, Kelechi or Grandma carry iPhones on an Apple family account (iCloud3 adds them), or Android phones (companion app instead)? APPROVE: install Places at Wigton (needs an HA restart there, daytime) -&gt; I make the generator&#x27;s Places lookup registry-based for both houses, set Omonele&#x27;s account as the Wigton address viewer, and build; saved only when the hold lifts.</p>
+<p class="ask"><b>DO</b> (household): install the Home Assistant companion app on each Android phone that should show a place (Chinenye, Kelechi, Grandma as wanted), sign in as that person&#x27;s own HA user (create users if needed), allow background location. APPROVE: install Places at Wigton (HA restart there, daytime) -&gt; I attach each new phone tracker to its person, add a Places entry per GPS person, make the generator&#x27;s Places lookup registry-based, and show addresses to Omonele&#x27;s account; dashboard saved when the hold lifts.</p>
 <form class="answer"><label for="ans-WIGTON-PEOPLE-PLACES-1">Your answer for WIGTON-PEOPLE-PLACES-1</label><textarea id="ans-WIGTON-PEOPLE-PLACES-1" rows="2" placeholder="Your answer for WIGTON-PEOPLE-PLACES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
