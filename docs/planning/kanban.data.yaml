@@ -33566,12 +33566,14 @@ cards:
   links: {parent: WIGTON-URA-REENABLE-1, related: [V9-GENERATOR-REVIEW-RESIDUALS-1]}
 
 - id: WIGTON-PEOPLE-PLACES-1
+  done_2026_12_20: "10:50 CST: Places 3.1.0 copied from Madrone (Wigton has no HACS) to /config/custom_components/places, config check valid, HA restarted (Wigton 2026.12.3), all URA entries loaded after. Places entry 'Omonele Place' on person.omonele (zone_name, place; home zone.home); sensors exist, waiting for her next GPS update. Users: Chinenye ('Chienye') and Kelechi already had HA logins linked to their persons; Grandma had none -> created non-admin user 'grandma', linked to person.grandmaj; temp password in ~/Documents/wigton_grandma_login.txt (operator Mac only, 0600). Questionnaire round 2 extended with phone-setup steps for Omonele; Google Doc 1wmqx8crGE69bX30UGTn_Ej71daom-DD77y9ZUC2H6R0 (owner operator, writer Omonele)."
+  operator_2026_12_20_places_approved: "Operator 12-20: 'Approved.' (install Places at Wigton, daytime restart) + household phone onboarding instructions into the round-2 questionnaire, as a Google Doc owned by the operator and shared with Omonele."
   title: "Wigton dashboard presence is sparse: only Omonele's Android has GPS, no addresses; add Places (and iCloud3 only if family iPhones exist) and show addresses to Omonele's account"
   thread: "dashboard"
-  status: waiting_operator
+  status: "waiting_operator"
   tier: 2
   created: "2026-12-20 07:05"
-  updated: "2026-12-20 07:30"
+  updated: "2026-12-20 10:58"
   refinement_status: refined
   approval: unreviewed
   origin: {"date": "2026-12-20", "gist": "Operator: 'The dashboard is sparse presence. And it doesn't feel as well crafted. We may need the places integration and the iCloud3 integration to be able to place with address as needed especially for Omonele view'"}
@@ -33581,7 +33583,7 @@ cards:
   parked_alts: ["iCloud3: dropped 12-20, most of Wigton is Android (operator); the companion app is the GPS source."]
   operator_2026_12_20_android: "Most of Wigton has Android"
   refinement: ["Places + iCloud3 proposed -> operator: most of Wigton is Android, so iCloud3 is dropped; the location source for the others is the HA companion app on each phone."]
-  next: "DO (household): install the Home Assistant companion app on each Android phone that should show a place (Chinenye, Kelechi, Grandma as wanted), sign in as that person's own HA user (create users if needed), allow background location. APPROVE: install Places at Wigton (HA restart there, daytime) -> I attach each new phone tracker to its person, add a Places entry per GPS person, make the generator's Places lookup registry-based, and show addresses to Omonele's account; dashboard saved when the hold lifts."
+  next: "DO: send Chinenye/Kelechi/Grandma their logins privately (Grandma's in ~/Documents/wigton_grandma_login.txt; Chinenye's and Kelechi's passwords are not known to me) and have Omonele run the phone steps in the doc -> as each phone appears I add its tracker to the person and create its Places entry; then make the dashboard find Places sensors through the registry (house.py person_place_prefix is Madrone-only and name-based) and show addresses only to Omonele's login."
   links: {parent: WIGTON-URA-REENABLE-1, related: [V9-WIGTON-HOME-FULL-1, HA-ICLOUD3-PEOPLE-TAB-SWAP-1], context: "V9-WIGTON-HOME-FULL-1 is the Home port this extends (People tile); HA-ICLOUD3-PEOPLE-TAB-SWAP-1 is the Madrone precedent (iCloud3 replaced flaky built-in iCloud for Places)."}
   swept_2026_12_20: "NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item."
 
