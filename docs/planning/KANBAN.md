@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T06:16:28-06:00_ - _Data commit: `ee9f5fa1eae6`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T06:21:17-06:00_ - _Data commit: `8ebbda9af63c`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -916,8 +916,9 @@ _created 2026-12-20 03:40 · updated 2026-12-20 06:20_
   - Problem: views.home falls back to home_compact when the house lacks energy+security+HVAC (house.full_home); compact drops the mode pill, quick actions, Next, Security, Music, inside temperature and forecast. Solution: one house-adaptive ...
 - **Origin:** 2026-12-20 - Operator: 'The home is kinda bare. Weather is meh, etc. You can mke it look a lot more like Madrone's version.'
 - **Next:** Me: build in a worktree (general-purpose agent), one adversarial review, then save to /ura-wigton-v9 (still non-default) and send screenshots-by-description to the operator.
-- **Forensic keys (3):**
+- **Forensic keys (4):**
   - `tier`: 1
+  - `review_2026_12_20`: One adversarial review: SHIP, no CRITICAL/HIGH/MEDIUM. Madrone byte-identical (sha f42e5131 test exercises the real build), registry/unique_id only, required sources fail loudly, every Madrone tile has a Wigton source or a replacement (e...
   - `recovered_2026_12_20`: Build agent died at the Mac restart with uncommitted work in worktree agent-a9d938469a23fba43 (branch v9-wigton-home-full-1). WIP-committed as 1fc44299e (views.py +193, js.py, tests +134, fixture regen). One red test was overbroad (banne...
   - `swept_2026_12_20`: NEW. Swept board (V9-*, WIGTON-*): WIGTON-DASHBOARD-V8-REFRESH-1 done (old v8 dashboard), V9-GENERATOR-REVIEW-RESIDUALS-1 adjacent (optional misses silent; this build must not add silent misses). PLANNING_wigton_lightup.md sec 5 is the p...
 
