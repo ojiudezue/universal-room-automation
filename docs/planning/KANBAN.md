@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T06:57:09-06:00_ - _Data commit: `3735f2a73ff3`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T06:57:30-06:00_ - _Data commit: `684a11dc95f4`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -1753,7 +1753,8 @@ _created 2026-10-10 16:00 · updated 2026-12-19 08:40_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** PICK alerts: A (recommended) Omonele gets URA alerts with quiet 23:00-05:00 and you keep the daily digest, or B Omonele only. ANSWER: which 'downstairs' rooms turn lights on at entry (all, or only Down Guest hallway/Laundry/Gym)? Exclude...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (26):**
+- **Forensic keys (27):**
+  - `operator_2026_12_20_master_suite_range`: Operator: 'We can do 71-73 or 70-72' (Master Suite day, was 71/72). Recommended 71-73: keeps the winter heat point the household asked for. All 3 Wigton thermostats are ecobees over local HomeKit (homekit_controller), currently in heat m...
   - `switch_walk_match_2026_12_20`: Recorder match (docs/planning/AUDIT_wigton_switch_walk_match_2026_12_20.md): probable walk 12-19 17:07-18:28 CST, 53 presses on 26 inputs (gaps 1-17 min, not the sheet 30 s, so unconfirmed); second short burst 20:12-20:17 in the Master s...
   - `household_answers_2026_12_20`: Household questionnaire returned 12-20 (PDF via operator). Q1 alerts: Just Omonele. Q2 quiet hours 23:00-05:00. Q5 lights off when empty: All rooms; Grandma's room maybe not. Q6 5 min. Q7 lights ON at entry: closets, hallways, laundry, '...
   - `household_map_2026_12_20`: Config-first map (all existing settings, no code): NM recipient/quiet hours (CONF_NM_QUIET_MANUAL_START/END const.py:4795-4796); occupancy_timeout 5 min; lights_on_entry_dark_only for the auto-on group; fan off on vacancy (fan_vacancy_ho...
