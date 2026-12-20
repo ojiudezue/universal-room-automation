@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "436",
+  "author": "ojiudezue",
+  "session_id": "claude_20261220_221535_ship_v5_109_0",
+  "timestamp": "2026-12-20T22:15:35Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.0 shipped: Garage auto-close, arrival auto-open with decision training mode",
+  "summary": "Garage auto-close, arrival auto-open with decision training mode",
+  "why": "Operator wants the garage to open for an arriving resident with nothing pressed and to close when empty or on departure. Phone-only evidence must be allowed or it never ships, so opening fuses weak independent signals and the threshold is learned per house in a training mode instead of guessed; false opens are caught by a fast no-entry close and false negatives by an I'm-arriving button and an ask prompt. Tier-3 review corrected two label definitions in the plan (closing behind yourself is not a false open; no-entry close needs a confirm sensor).",
+  "implications": "Shipped GARAGE-ARRIVE-DEPART-AUTO-1, DECISION-TRAINING-MODE-1 at v5.109.0; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.0.md (Live criteria).",
+  "revisit_trigger": "A house never graduates because most episodes end unconfirmed, or a false open slips past the no-entry close",
+  "refs": {
+    "cards": [
+      "GARAGE-ARRIVE-DEPART-AUTO-1",
+      "DECISION-TRAINING-MODE-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.0.md"
+    ],
+    "release_notes": "Garage auto-close (empty garage, departure) through one gated command path; arrival confidence producer; auto-open for allowlisted people after training graduates, with the 'arriving? True?' prompt and an I'm-arriving fail-safe button; generic decision training mode in the Coordinator Manager; opener motion exempt from chatter. See docs/readmes/README_v5.109.0.md."
+  }
+}
