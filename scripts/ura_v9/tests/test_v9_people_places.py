@@ -157,3 +157,16 @@ def test_two_places_entries_for_one_person_fail_loudly():
     R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
     with pytest.raises(ValueError, match="more than one Places entry"):
         R.house.places
+
+
+def test_tracker_on_two_persons_only_fails_when_places_follows_it():
+    ents, entries, states, users, opts, devices = _ins("wigton")
+    persons = [s for s in states if s["entity_id"].startswith("person.")][:2]
+    for s in persons:
+        s["attributes"].setdefault("device_trackers", []).append("device_tracker.shared_stray")
+    R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
+    assert "person.omonele" in R.house.places          # unrelated shared tracker: no error
+    entries.append({"entry_id": "stray-entry", "domain": "places", "devicetracker_id": "device_tracker.shared_stray"})
+    R = Resolver(ents, entries, states, users, opts, devices, house="wigton")
+    with pytest.raises(ValueError, match="listed on two persons"):
+        R.house.places

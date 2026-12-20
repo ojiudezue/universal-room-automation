@@ -249,13 +249,14 @@ def _places(R, tracker_person):
     tracker when it is a person entity, else the person whose device_trackers attribute lists it, else the profile's
     places_tracker_person. Entities tie to their entry by config_entry_id; never by entity id."""
     follows = {e["entry_id"]: e.get("devicetracker_id") for e in R.entries if e.get("domain") == "places"}
+    followed = set(follows.values())   # only trackers a Places entry follows matter here
     owner_of = {}
     for eid, s in R.states.items():
         if eid.split(".", 1)[0] == "person":
             for t in (s.get("attributes") or {}).get("device_trackers") or []:
-                if t in owner_of and owner_of[t] != eid:
+                if t in owner_of and owner_of[t] != eid and t in followed:
                     raise ValueError(f"tracker {t} is listed on two persons ({owner_of[t]}, {eid}); places cannot be assigned")
-                owner_of[t] = eid
+                owner_of.setdefault(t, eid)
     out, entry_of = {}, {}
     for e in sorted(R.ent.values(), key=lambda e: e["entity_id"]):
         if e.get("platform") != "places" or e.get("disabled_by") or not e.get("translation_key"):
