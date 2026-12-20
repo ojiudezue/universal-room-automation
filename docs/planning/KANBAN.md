@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T17:38:03-06:00_ - _Data commit: `7893116d127f`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T17:41:36-06:00_ - _Data commit: `bb1548695751`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2026-12-20T17:38:03-06:00_ - _Data commit: `7893116d127f`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 2 |
-| 🔬 Investigating | 0 |
+| 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 18 |
 | 📝 Planned | 29 |
 | 🔨 In progress | 8 |
@@ -48,10 +48,19 @@ _created 2026-12-20 12:09 · initial_
 - **Parsimony:** [BUILD when a consumer learns from lock events; until then low value] Lock writes are unattributed to URA.
 - **Refs:** docs/planning/PLANNING_decision_training_mode.md
 
-## 🔬 Investigating (0)
+## 🔬 Investigating (1)
 _measuring; truth not yet known_
 
-_(none)_
+### `VACATION-MODE-FRAGILE-1` - Vacation mode silently ends the first time URA's own house state changes, and has never been used at Madrone — _#1 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+thread: **presence** - status: **investigating** - approval: **unreviewed**
+_created 2026-12-20 17:43 · initial_
+- **Problem / Solution:**
+  - Problem: vacation is a manual override on the house state, and the state machine clears any override on the next inferred transition (house_state.py:250-256), so a cleaner, a pet, or one false detection ends vacation without telling anyo...
+- **Origin:** 2026-12-20 - Operator: 'I'm away from Bee Caves till the new year. What will go wrong if I switch the house to vacation mode. I haven't done that almost ever.'
+- **Why:** Read 12-20: HouseState.VACATION exits only to ARRIVING/AWAY (house_state.py:122-125), 2 h hysteresis; set via select house_state_override -> manager.house_state_machine.set_override; transition() clears _override on any inferred change. ...
+- **Next:** Me: answer the operator now (Ezinne shows home; Away already covers an empty house); plan the hold-until-resident-arrives fix after the charger build.
+- **Tags:** tier-2db, house-state, presence-state-of-play-required
+- **Parsimony:** [INVESTIGATE then BUILD] Vacation is fragile and untested.
 
 ## 🧭 Pre-planning (18)
 _idea being decomposed_
