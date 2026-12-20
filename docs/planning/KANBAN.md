@@ -890,12 +890,13 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-20 12:42_
+_created 2026-10-10 16:00 · updated 2026-12-20 12:48_
 - **⏰ Due:** 2026-12-20 14:35 — G9/G10 one-shot for Upstairs zone (on 12:35): every URA light action has a matching occupancy edge, no off->on pairs <10 s. Pass -> Entertainment zone (Kitchen, Living Room, Receiving Room).
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** Me: Upstairs check 14:35 -> Entertainment -> Master Suite; tonight confirm house state reaches sleep; after Omonele writes 'done' on the thermostat section, add HVAC (plan steps 5-8). Auto-on dark-only for switch-walk-confirmed closets/h...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (37):**
+- **Forensic keys (38):**
+  - `entry_lights_2026_12_20`: Laundry: entry_light_action none -> turn_on_if_dark at 12:48 via options flow (options_lighting_behaviour; only that key changed, backup core.config_entries.bak-20261220-laundry; 22/22 entries loaded). Light light.shellydimmerg4us_acebe6...
   - `climate_2026_12_20`: Plan docs/planning/PLANNING_wigton_climate_stage.md (HVAC state-of-play read in full). No code: ranges live on each ecobee's Home/Sleep/Away comfort settings, URA selects which. Picks taken at the plan's defaults: cool = heat + 5 (ecobee...
   - `stray_tracker_2026_12_20`: device_tracker.madroneair (a Mac on Wigton's app, gps) was on BOTH person.omonele and person.oji. Removed from Omonele (it could place her wherever the laptop is and feed her Places address); left on Oji.
   - `dashboard_places_2026_12_20`: Saved live to /ura-wigton-v9 (33 views, 681 entities) with Omonele's Places tiles, visible on her login only; Places found via the registry (merge 2bfd49e1b + 28b9c1172, Tier-1 reviewed: owner tools stay with the owner, places account mu...
