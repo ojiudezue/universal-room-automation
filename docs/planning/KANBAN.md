@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T17:47:07-06:00_ - _Data commit: `01392a5b9523`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T17:52:51-06:00_ - _Data commit: `beb26f32a416`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -13,8 +13,8 @@ _Generated: 2026-12-20T17:47:07-06:00_ - _Data commit: `01392a5b9523`_ - _last_r
 | 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 18 |
 | 📝 Planned | 30 |
-| 🔨 In progress | 8 |
-| 🔍 Review | 3 |
+| 🔨 In progress | 7 |
+| 🔍 Review | 4 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 4 |
 | 🚀 Shipped (organic open) | 6 |
@@ -814,7 +814,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (8)
+## 🔨 In progress (7)
 _being built_
 
 ### `TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1` - 17 tests fail only inside the full suite (EC export zero-fire + egress display), so every release gate carries 17 known failures — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
@@ -993,25 +993,7 @@ _created 2026-10-10 16:00 · updated 2026-12-20 17:18_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **wigton** - status: **in_progress** - approval: **explicit**
-_created 2026-12-20 16:14 · updated 2026-12-20 17:23 · refined_
-- **Problem / Solution:**
-  - Problem: URA's energy coordinator assumes Madrone's setup (Pedernales time-of-day rates and a home battery). Turned on at Wigton, which has only a car charger, it would switch the charger off in the evening on a rate plan Wigton does not...
-- **Origin:** 2026-12-20 - Operator: install tsightler/eviqo at Wigton and connect the charger; 'the first real energy device'.
-- **Why:** Operator wants Wigton's EVIPOWER charger in URA. The charger itself is live in HA via the Eviqo add-on (MQTT discovery). The EC is not portable to a charger-only house: it assumes the PEC rate plan and a battery. Portability is imperativ...
-- **Next:** Me: build running (ura-builder, worktree); then validator name-diff, 3 framing-disjoint reviews + G, deploy, enable at Wigton.
-- **Tags:** config-first, institutional-context, no-fabrication-verify
-- **Parsimony:** [BUILD as config (verify fit first)] URA at Wigton cannot see or manage the only energy device.
-- **Refs:** https://github.com/tsightler/eviqo; docs/planning/PLANNING_ec_charger_only_profile.md
-- **Forensic keys (5):**
-  - `fit_check_2026_12_20`: Discovery: MQTT auto-discovery by the Eviqo add-on (cloud login to the Eviqo account, publishes HA discovery to Mosquitto via auto_* broker creds); working as designed. URA side: EC options have EVSE slots A/B = power sensor (device_clas...
-  - `operator_decision_2026_12_20`: PICK A: turn on the energy coordinator at Wigton for the charger only ('Yes'). Rate plan: ask in the questionnaire (added as Garage Q7).
-  - `scope_probe_2026_12_20`: Read-only probe (ura-prober 17:14, key sites re-read by me): enabling EC as-is at Wigton would fight manual control. (1) No rate file -> the built-in PEC table applies (energy_tou.py:66 'rate_table or PEC_TOU_RATES'); December mid_peak 0...
-  - `plan_2026_12_20`: Plan written (Tier 2-DB): D1 battery_configured flag gates 16 battery/Envoy page sites + blind-window guard + battery writes; D2 CONF_ENERGY_RATE_PLAN_SOURCE legacy/rate_file/builtin_pec/none (missing key = legacy, so Madrone unchanged; ...
-  - `residual_cost_display`: With rate plan none the EC still prices on PEC internally, so Wigton cost sensors are meaningless until a rate file exists. Non-goal here; folded as a residual (not a new card): fix when Wigton's rate plan arrives.
-
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#8 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -1061,7 +1043,7 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-## 🔍 Review (3)
+## 🔍 Review (4)
 _under review_
 
 ### `NM-DIGEST-TIME-HHMMSS-1` - NM digest never scheduled when the time was saved from the options form (HH:MM:SS) — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -1109,6 +1091,26 @@ _created 2026-12-20 17:24 · updated 2026-12-20 17:26 · initial_
 - **Refs:** scripts/ura_v9/
 - **Forensic keys (1):**
   - `mock_2026_12_20`: Live at Madrone /ura-training (scripts/ura_training/generate.py --save). Renders every decision in sensor.ura_decision_training client-side: 3 fit checks (score/threshold, checkable outcome + clear-answer share, events per week vs 30), f...
+
+### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **wigton** - status: **review** - approval: **explicit**
+_created 2026-12-20 16:14 · updated 2026-12-20 17:53 · refined_
+- **Problem / Solution:**
+  - Problem: URA's energy coordinator assumes Madrone's setup (Pedernales time-of-day rates and a home battery). Turned on at Wigton, which has only a car charger, it would switch the charger off in the evening on a rate plan Wigton does not...
+- **Origin:** 2026-12-20 - Operator: install tsightler/eviqo at Wigton and connect the charger; 'the first real energy device'.
+- **Why:** Operator wants Wigton's EVIPOWER charger in URA. The charger itself is live in HA via the Eviqo add-on (MQTT discovery). The EC is not portable to a charger-only house: it assumes the PEC rate plan and a battery. Portability is imperativ...
+- **Next:** Me: validator full-suite name-diff + reviews A, B/D, C running; fix CRIT/HIGH, README, deploy, enable at Wigton (Add Coordinator, slot A, rate plan none).
+- **Tags:** config-first, institutional-context, no-fabrication-verify
+- **Parsimony:** [BUILD as config (verify fit first)] URA at Wigton cannot see or manage the only energy device.
+- **Refs:** https://github.com/tsightler/eviqo; docs/planning/PLANNING_ec_charger_only_profile.md
+- **Forensic keys (7):**
+  - `fit_check_2026_12_20`: Discovery: MQTT auto-discovery by the Eviqo add-on (cloud login to the Eviqo account, publishes HA discovery to Mosquitto via auto_* broker creds); working as designed. URA side: EC options have EVSE slots A/B = power sensor (device_clas...
+  - `operator_decision_2026_12_20`: PICK A: turn on the energy coordinator at Wigton for the charger only ('Yes'). Rate plan: ask in the questionnaire (added as Garage Q7).
+  - `scope_probe_2026_12_20`: Read-only probe (ura-prober 17:14, key sites re-read by me): enabling EC as-is at Wigton would fight manual control. (1) No rate file -> the built-in PEC table applies (energy_tou.py:66 'rate_table or PEC_TOU_RATES'); December mid_peak 0...
+  - `plan_2026_12_20`: Plan written (Tier 2-DB): D1 battery_configured flag gates 16 battery/Envoy page sites + blind-window guard + battery writes; D2 CONF_ENERGY_RATE_PLAN_SOURCE legacy/rate_file/builtin_pec/none (missing key = legacy, so Madrone unchanged; ...
+  - `residual_cost_display`: With rate plan none the EC still prices on PEC internally, so Wigton cost sensors are meaningless until a rate file exists. Non-goal here; folded as a residual (not a new card): fix when Wigton's rate plan arrives.
+  - `build_2026_12_20`: Built on ec-charger-only-profile 2d6e1f116 (golden fixture d25fca193 recorded on untouched 958796cd7); tagged pre-review-ec-charger-only. Builder: 2359 related tests pass; 65 per-site mutations RED; golden Madrone day exact-equal; both f...
+  - `residual_preheat`: Winter pre-heat (hvac_predict.py ~823-845) runs 05:00-06:00 on a hard-coded window and is not switched off by rate plan none. Moot at Wigton today (HVAC coordinator not running there); reviewer B judging whether it is rate-driven. Folded...
 
 ## ⏸️ Waiting on operator (47)
 _needs a human call — groomed first_
