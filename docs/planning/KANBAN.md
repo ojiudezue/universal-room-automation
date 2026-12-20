@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T13:14:47-06:00_ - _Data commit: `a60c3d58afd8`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T13:51:03-06:00_ - _Data commit: `588f984ec7cb`_ - _last_reconciled: 2026-12-19_
 
 
 ## Columns
@@ -890,12 +890,13 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-20 13:14_
+_created 2026-10-10 16:00 · updated 2026-12-20 14:02_
 - **⏰ Due:** 2026-12-20 15:15 — G9/G10 one-shot for Entertainment zone (on 13:14). Pass -> Master Suite (Formal Dining, Master Bedroom, Study, Study Hallway; Master Bathroom excluded).
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** Me: Upstairs check 14:35 -> Entertainment -> Master Suite; tonight confirm house state reaches sleep; after Omonele writes 'done' on the thermostat section, add HVAC (plan steps 5-8). Auto-on dark-only for switch-walk-confirmed closets/h...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (41):**
+- **Forensic keys (42):**
+  - `quick_actions_default_2026_12_20`: Operator: 'Wigton no longer has a quick actions in the v9 dashboard. Build one. I want to make it the default dashboard.' Built house-driven Quick actions page (e3f547d5a, Tier-1 review SHIP, 3 LOWs; merged bfbe44f07; an earlier empty mi...
   - `perimeter_alert_2026_12_20`: First Wigton perimeter alert after the camera hookup: HIGH 'Perimeter Alert - Person Detected' via companion at 12:40 (to Oji's phone per the notification plan). Not yet judged real or false.
   - `stage2_entertainment_2026_12_20`: switch.kitchen_automation, switch.living_room_automation, switch.receiving_room_automation on at 13:14 (registry-resolved: config entry title + original_name Automation; all were off).
   - `upstairs_check_2026_12_20`: PASS 13:14 (run early, operator asked): since 12:35, 7 light_turn_off each with a same-second occupancy_exit (Gym, Laundry x2, Chinenye x2, Kelechi, Game room), 0 turn-ons, no manual re-on within 10 s (HA history). Caveat as before: ligh...
