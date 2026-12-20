@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T17:41:36-06:00_ - _Data commit: `bb1548695751`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T17:43:50-06:00_ - _Data commit: `55598fed3bb7`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -278,7 +278,7 @@ _created 2026-12-20 17:24 · initial_
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#16 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **pre_planning** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-20 17:37 · refined ×5_
+_created 2026-12-20 11:49 · updated 2026-12-20 17:44 · refined ×6_
 - **Problem / Solution:**
   - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
 - **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
