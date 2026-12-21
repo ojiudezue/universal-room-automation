@@ -875,7 +875,17 @@ class TestChargeOnsetFunnel:
 # ---------------------------------------------------------------------------
 
 
-import custom_components.universal_room_automation.domain_coordinators.energy_pool as _epool_mod  # noqa: E402
+# Bind the module the controllers ACTUALLY live in (their method globals),
+# not `import pkg.energy_pool as m`: that form resolves via the parent
+# package attribute, which an earlier test's purge-and-reimport (e.g.
+# _forms_harness / ec_charger_only_golden bootstraps) can leave pointing at
+# a different energy_pool module object. Patching that other object left the
+# real `_dt_util_now_or_none` live, so the onset window was evaluated at the
+# wall clock (SUITE-ORDER-POLLUTION-1, order garage_completion_form ->
+# ec_charger_only_profile -> this file).
+_epool_mod = sys.modules[EVChargerController.__module__]
+assert vars(_epool_mod) is EVChargerController.__init__.__globals__
+assert vars(_epool_mod) is SmartPlugController.__init__.__globals__
 
 
 class _StubCoord:

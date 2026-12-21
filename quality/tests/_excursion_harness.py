@@ -39,6 +39,7 @@ _URA_ROOT = os.path.join(
 def _mock_module(name: str, **attrs) -> types.ModuleType:
     mod = types.ModuleType(name)
     mod.__path__ = []
+    mod._ura_excursion_harness_mock = True
     for k, v in attrs.items():
         setattr(mod, k, v)
     return mod
@@ -231,8 +232,15 @@ def bootstrap():
     # homeassistant.helpers.storage import Store` gate does not
     # falsely detect a real HA install from our mock. Same for util.dt.
     # URA modules are already loaded and cache their own dt handle.
-    sys.modules.pop("homeassistant.helpers.storage", None)
-    sys.modules.pop("homeassistant.util.dt", None)
+    # Only pop OUR mocks. Popping a REAL module forced a later
+    # `import homeassistant.util.dt` to re-execute it, leaving two live dt
+    # modules (one per import site): tests that patch dt_util.now /
+    # set_default_time_zone then patched the wrong one
+    # (SUITE-ORDER-POLLUTION-1: test_ec_export_zero_fire,
+    # test_egress_display_reread_and_tz).
+    for _name in ("homeassistant.helpers.storage", "homeassistant.util.dt"):
+        if getattr(sys.modules.get(_name), "_ura_excursion_harness_mock", False):
+            sys.modules.pop(_name, None)
 
     return {
         "hvac": sys.modules[
