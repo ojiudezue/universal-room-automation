@@ -439,3 +439,32 @@ opt-in, once per ledger).
    with Undo (recommended: fastest per-house point, bounded by 0.70) vs page an Accept tap and wait.
 3. **Option override wins.** `CONF_GARAGE_OPEN_MIN_CONFIDENCE` stays authoritative while set, with the house's own number
    shown beside it (recommended) vs the calibrator's number winning once setup completes.
+
+## 13. Build corrections (ura-super-builder, 2026-12-21, branch `training-setup-calibration`)
+1. **Hash-reset page only with a point (INV-S5 vs §5.2).** D2b bumps the ledger hash, so §5.2's "...Auto-open was not on
+   and stays off" page would fire on deploy day at both houses, breaking INV-S5. The reset page is sent only when
+   `point_t` is set ("still acts at t=..." or, for `off`, "stays off"); a decision with no point resets silently.
+2. **Raise marker is a timestamp, not `last_move_group_count`.** A count breaks when the 1000-episode ring drops old
+   episodes. `refit_marker` (ISO) = labelled-at of the newest false group consumed by a raise (or the set / Undo time);
+   "new" = labelled after it. Lowers count labelled groups after `point_set_at` (updated on every move).
+3. **Re-run of the guided fit over `guided`.** §5.5 says the fit never applies over `guided`, but also that a new subject
+   "re-runs once for the new set". The re-run is allowed over basis `guided` (still never over `operator` / `refit`).
+4. **Deadline behaviour.** At `SETUP_MAX_DAYS` with steps open the fit applies itself on the done steps (operator pick 7)
+   and the page carries the "Set from what we have" tap (`set_from_steps`, also usable before the deadline). Missing
+   subjects stay open and the fit re-runs once when they finish.
+5. **Additive field `opted_in_at`** (first explicit set) for `days_since_opt_in`, the deadline and the silence clock;
+   `deadline_paged`, `at_max_paged`, `guided_subjects` also added (all additive, v1).
+6. **Basis after an automatic move** is `refit` (raise/lower) or `guided`; Undo restores the move's `from` and its
+   `from_basis`. Operator / history-fit sets are recorded in `refit_moves` with `dir: "set"`.
+7. **Drift page.** With automatic re-fit on, the raise / at-cap pages replace the old daily drift page; with
+   `REFIT_STEP = 0` the plain drift page returns.
+8. **Health additions:** `not_opted_in` (no point) and `off`; `silent` uses the opt-in-anchored clock.
+9. **Allowlist opt-in keeps the turn-on checkbox** for re-enabling after Turn off (a new allowlist entry is not the first
+   any more, so it would not re-opt-in). The allowlist trigger shares the checkbox's error (`garage_turn_on_failed`) when no
+   calibrator is loaded (A6: never a silent drop).
+10. **`accept_offer` from any state holding an offer** (basis `operator`); `keep_training` refuses any decision with a point.
+11. **Undo button** resolves the last move id at press time (`last_move_id`); the NM page carries its own id.
+12. **Floor > default inversion:** with `REFIT_FLOOR_ACCESS` above `GARAGE_OPEN_DEFAULT_THRESHOLD` the opt-in is refused
+    (form error) — nothing acts below the floor unless the operator sets it explicitly. Pinned by a test.
+13. **Defensive duplicates** (drill-GREEN alone, RED together): the cap check behind `_snap_up` returning None; the
+    day-0 `off` check behind `set_operating_point`'s refusal of automatic writes while off.

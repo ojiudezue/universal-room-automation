@@ -538,6 +538,56 @@ async def test_lower_needs_min_labels_not_30_positives():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("bar", ["GRAD_CONFIDENCE_ACCESS", "TRAINING_LOCAL_MIN_P",
+                                 "TRAINING_MIN_RECALL"])
+async def test_lower_test_each_bar_blocks_on_its_own(monkeypatch, bar):
+    """The lower test is three conjuncts; each, made unreachable (1.01) with
+    the other two at their defaults, blocks the lower on its own."""
+    monkeypatch.setattr(DC, bar, 1.01)
+    rig = await _lower_rig(10)
+    await rig.until(9 * 86400)
+    assert rig.r().threshold == 0.80
+
+
+@pytest.mark.asyncio
+async def test_keep_training_never_touches_an_operating_point():
+    rig = await opted()
+    assert rig.cal.keep_training(DID, rig.now) is False
+    assert rig.cal.handle_action(f"URA_TRAINING|{DID}|keep", rig.now) is False
+    assert (rig.r().state, rig.r().threshold) == ("operator_accepted", 0.80)
+
+
+@pytest.mark.asyncio
+async def test_legacy_declined_record_drains_by_accept():
+    """v5.109.0 drain: a stored `declined` record with an offer is accepted
+    from the page (basis operator); no new declines are ever made."""
+    rig0 = Rig()
+    await rig0.start()
+    stored = {"decisions": {DID: {
+        "ledger_hash": rig0.spec().ledger_hash(), "registered_at": T0.isoformat(),
+        "state": "declined", "threshold": None, "offer": {"t": 0.72},
+        "declined_at": T0.isoformat(), "decline_paged": True,
+        "table_version": 1, "lr_table": {"base_odds": 1.0, "signals": {}},
+    }}}
+    rig = Rig(store=_Store(stored))
+    await rig.start()
+    assert rig.r().state == "declined"
+    assert rig.cal.handle_action(f"URA_TRAINING|{DID}|accept", rig.now)
+    r = rig.r()
+    assert (r.state, r.threshold, r.basis, r.declined_offer) == (
+        "operator_accepted", 0.72, "operator", None)
+
+
+@pytest.mark.asyncio
+async def test_no_decline_at_21_days_without_optin():
+    rig = Rig()
+    await rig.start()
+    _hits(rig, 3)
+    await rig.until(43 * 86400)
+    assert rig.r().state == "training" and rig.pages == []
+
+
+@pytest.mark.asyncio
 async def test_lower_one_step_per_tick():
     rig = await _lower_rig(25)
     await rig.until(10 * 86400)
@@ -1101,13 +1151,14 @@ async def test_day0_fit_timeout_leaves_state(monkeypatch):
     monkeypatch.setattr(DC, "DAY0_FIT_TIMEOUT_S", 0.01)
 
     async def fit():
-        await asyncio.sleep(5)
+        await asyncio.sleep(0.1)
         return {"t": 0.75}
 
     rig, day0 = _day0_rig(fit)
     await rig.start(day0_fit=day0)
     rig.cal.accept_default(DID, 0.80, rig.now)
-    await asyncio.sleep(0.1)
+    await asyncio.sleep(0.3)  # the fit would have returned by now
+    assert rig.calls == 1
     assert (d_of(rig).point_t, d_of(rig).basis) == (0.80, "default")
 
 
