@@ -613,6 +613,8 @@ async def test_result_never_hands_a_threshold_when_target_is_zero():
     d = rig.cal._decisions["garage_open"]
     d.state, d.threshold = "operator_accepted", 0.6
     assert rig.r().threshold is None
+    # INV-S1 exit 4: no acting state is reported without a threshold.
+    assert rig.r().state == "training"
 
 
 # ------------------------------------------------- Tier-3 review fix-up
