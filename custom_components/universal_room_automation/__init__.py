@@ -562,28 +562,11 @@ def _resolve_tou_rate_file(cm_config: dict) -> str:
     absolute or to escape via `..` — otherwise a config key becomes an
     arbitrary-file-read primitive. Unset / empty / unsafe value → default.
     """
-    from .domain_coordinators.energy_const import (
-        CONF_ENERGY_TOU_RATE_FILE,
-        DEFAULT_TOU_RATE_FILE,
-    )
+    from .domain_coordinators.energy_const import resolve_tou_rate_file
 
-    raw = cm_config.get(CONF_ENERGY_TOU_RATE_FILE) if cm_config else None
-    if not raw or not isinstance(raw, str):
-        return DEFAULT_TOU_RATE_FILE
-    candidate = raw.strip()
-    if not candidate:
-        return DEFAULT_TOU_RATE_FILE
-
-    # Path-safety: reject absolute paths and any traversal segment.
-    import os
-    if os.path.isabs(candidate) or ".." in candidate.replace("\\", "/").split("/"):
-        _LOGGER.warning(
-            "Rejecting unsafe TOU rate file %r (absolute or traversal); "
-            "using default %s",
-            candidate, DEFAULT_TOU_RATE_FILE,
-        )
-        return DEFAULT_TOU_RATE_FILE
-    return candidate
+    # WIGTON-EVSE-EVIQO-1: implementation moved to energy_const so the
+    # options flow (rate-plan form default) resolves the same path.
+    return resolve_tou_rate_file(cm_config)
 
 
 async def _camera_autoenable_dry_run_scan(
@@ -4168,6 +4151,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         CONF_ENERGY_TOU_RATE_FILE_ENABLED,
                         DEFAULT_ENERGY_TOU_RATE_FILE_ENABLED,
                     ))
+                    # WIGTON-EVSE-EVIQO-1 D2: the rate-plan source decides
+                    # whether the file is read. legacy (key absent) keeps the
+                    # toggle exactly as before; rate_file always reads it;
+                    # builtin_pec / none never do (PEC engine, no I/O).
+                    from .domain_coordinators.energy_const import (
+                        tou_file_enabled_for_source as _tou_src_enabled,
+                    )
+                    _tou_file_enabled = _tou_src_enabled(
+                        cm_config, _tou_file_enabled,
+                    )
                     tou_engine = await TOURateEngine.async_from_json_file(
                         hass, hass.config.path(""), tou_rate_file,
                         enabled=_tou_file_enabled,

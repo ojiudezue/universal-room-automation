@@ -906,3 +906,107 @@ The two existing options-flow fields point the billing path at per-install meter
 Counter detection: `_is_counter_mode()` in `energy_billing.py` checks the import slot's uom (`kWh` / `Wh`) when source is Auto; Meter totals force counter mode unconditionally. The counter path pro-rates deltas across TOU boundaries by calling the shared `TOURateEngine.get_next_period_change_dt(t)` and `get_effective_import_rate(t)` / `get_export_rate(t)` **by reference at each slice time** — no rate tables cached across ticks or slices.
 
 Flat-rate installs are supported: a single-period rate file labelled `off_peak` covering `[0,24]` passes `_validate_parsed_data` (loader at `energy_tou.py:320` requires an `off_peak` period but imposes no minimum period count). The accrual loop handles `get_next_period_change_dt` returning None by pricing the whole delta at the current rate — no infinite loop, no dropped delta.
+
+## Charger-only house (WIGTON-EVSE-EVIQO-1)
+
+A house can run the Energy Coordinator with only an EV charger: no Envoy, no
+battery, no solar, no time-of-use plan. Two config-derived predicates decide what
+the EC does there. Both are computed once at EC construction
+(`EnergyCoordinator._apply_charger_only_profile`, energy.py) and pushed to every
+owner; a change takes the parent reload (`energy_rate_plan_source` is in
+`EC_CONSTRUCTION_ENTITY_KEYS`). Neither reads live entity health, so an Envoy
+outage at a battery house never silences its pages.
+
+**`battery_configured`** (`energy_const.battery_configured_from`): True when any
+battery read or write key is set (`BATTERY_PRESENCE_KEYS`): `energy_envoy_entity`,
+`energy_battery_soc_entity`, `energy_stream_battery_soc_entity`,
+`energy_cloud_battery_soc_fallback_entity`, `energy_reserve_soc_entity`,
+`energy_storage_mode_entity`, `energy_charge_from_grid_entity`,
+`energy_grid_enabled_entity`, `energy_battery_power_entity`,
+`energy_battery_capacity_entity`, `energy_cloud_reserve_oracle_entity`,
+`energy_cloud_charge_from_grid_oracle_entity`,
+`energy_cloud_storage_mode_oracle_entity`. False turns off: the "Envoy Offline", the
+cloud settings-lag page, "Battery
+level unknown before rate change", grid-charge-switch, Storm Guard, overnight fill
+(not sized / fell short), storm grid-charge, summer export zero-fire, export
+load-shed and EVSE-paused-for-fill pages; the DTG reconcile and the monthly RTE
+measurement; the blind-window guard (`blind_hold_active` and its snapshot read
+False); the battery owners of the EVSE / plug controllers (drain, fill priority,
+arbitrage); drain precedence; `force_redispatch`; and any battery write reaching
+`_execute_service_action`.
+
+**Rate plan source** (`energy_rate_plan_source`, Energy options step, "Rate plan"):
+
+| Value | Engine | Rate-driven actuation |
+|---|---|---|
+| `legacy` | rate file if the toggle is on and the file loads, else built-in PEC | on (unchanged) |
+| `rate_file` | rate file is required | on only when the file loaded (`tou_file_status: ok`); a missing or rejected file fails closed |
+| `builtin_pec` | built-in PEC, file never read | on |
+| `none` | built-in PEC (cost arithmetic unchanged) | **off** |
+
+`none` is not valid when a battery is configured: the options form rejects it ("A
+home battery needs a rate plan. Choose your rate file or the built-in plan."), and
+a stored `none` that meets a battery resolves to `legacy` at runtime with one
+WARNING per EC construction (`rate_plan_none_overridden_by_battery`).
+
+"Off" means: no EVSE / smart plug / pool command from the TOU, excess-solar,
+grid-cap, drain, fill-priority or arbitrage owners (each returns no actions and
+books no pause); no solar-follow current-limit write (`_write_amps`); no drain
+precedence command; no import-driven load shedding at a battery-absent house
+(`_update_load_shedding` releases any active tier through the normal restore path,
+then returns; a critical safety-hazard shed is still applied and held for
+`HAZARD_SHED_HOLD_NO_RATE_PLAN_S` = 30 min, then released the same way, or at the
+first tick after a restart); and a backstop in
+`_execute_service_action` drops any command whose target is a configured EVSE
+switch, EVSE current limit or smart plug. In plain words: under "No rate plan" URA
+never starts, stops or throttles the charger on its own, including the grid import
+cap and solar charging, and never sheds loads for grid import (safety-hazard sheds
+still apply).
+
+Discharge on entry: a hold URA itself placed before the switch to `none` (an EVSE
+or plug it paused, restored from the DB, or a solar-follow current limit it lowered)
+is handed back once, at a battery-absent house only. A battery house whose
+`rate_file` failed closed (`_rate_plan_none` True while the battery strategy runs)
+releases nothing: a restored arbitrage / drain / fill / blind-window hold released
+raw mid grid-charge is the breaker case, and that house also keeps the pre-cycle
+load-shed path (its EVSE / plug commands are still dropped by the backstop).
+`_release_own_holds_for_no_rate_plan` (first step of the
+decision tick, skipped in observation mode) sends one `switch.turn_on` per held
+EVSE / plug that is off, clears that hold only after the call succeeded (a failed
+call is retried next tick), and asks
+`SolarFollowController.release_own_limits_no_rate_plan` to write the saved
+pre-throttle amps (or 48 A for a touched bay left below the sanity floor). These go
+through `_dispatch_own_release`, the one narrow bypass of the backstop: release
+services only (`switch.turn_on`, `number.set_value`), never a battery entity. A hold
+the load shed also owns is left to the load-shed release. The SOC-trust refusal does
+not apply to these releases (there is no SOC at a charger-only house). Never fires
+at a rate-plan house: both helpers return at once when actuation is permitted.
+HVAC energy constraint is published neutral (mode `normal`, offset 0, reason "no
+rate plan configured"), so HVAC never coasts or sheds on a peak the house does not
+have. The EC still reports charger power, state and energy.
+
+Key absent: one rule, `energy_const.rate_plan_source_for_absent_key`, used by both
+the runtime and the form default: `legacy` if a battery is configured or the legacy
+rate-file toggle (`energy_tou_rate_file_enabled`, default on) is on, else `none`. An
+unknown stored value is treated as absent. The form default is always what the
+runtime resolves, so the form never shows a value the runtime is not running. On an
+install with no stored key, saving the form with that default untouched writes
+nothing and changes nothing. A charger-only house with the toggle on (the default)
+resolves `legacy`; picking `none` there differs from the default and is written.
+
+Watch: `sensor.ura_tou_period` attributes `rate_plan_source`,
+`evse_control_permitted`, `battery_configured`.
+
+What protects Madrone (rate file, key absent = `legacy`): the golden-day replay
+`test_ec_charger_only_profile.py::test_madrone_golden_day_byte_identical` covers
+one recorded day of the TOU / ensure-on / onset / reserve / HVAC-constraint path. It
+does NOT exercise excess solar, the grid import cap, load shedding, solar-follow,
+L1 smart plugs, EVSE slot B or the pool. Those hold by inspection: every new gate
+requires `_battery_configured is False` or `_rate_plan_none is True`, and both are
+fixed at Madrone (battery configured, source `legacy`).
+
+Known residuals: cost sensors under `none` still price on PEC
+(EC-COST-DISPLAY-NO-RATE-PLAN). HVAC winter pre-heat (`hvac_predict.py`
+`_check_pre_conditioning`, ~823-845) runs on a fixed 05:00-06:00 window
+(`OFF_PEAK_END_HOUR - PREHEAT_LEAD_HOURS`) and ignores the rate plan; it only matters
+where an HVAC coordinator runs, and is left unchanged.
