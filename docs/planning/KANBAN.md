@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T02:41:37-06:00_ - _Data commit: `ff0f80e87053`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T02:45:33-06:00_ - _Data commit: `1b579954b7c8`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -13,9 +13,9 @@ _Generated: 2026-12-21T02:41:37-06:00_ - _Data commit: `ff0f80e87053`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 16 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 6 |
+| 🔨 In progress | 7 |
 | 🔍 Review | 4 |
-| ⏸️ Waiting on operator | 48 |
+| ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 6 |
 | 🅿️ Parked | 163 |
@@ -741,7 +741,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (6)
+## 🔨 In progress (7)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -953,6 +953,26 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#7 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+thread: **coordinator_manager** - status: **in_progress** - approval: **explicit**
+_created 2026-12-20 11:49 · updated 2026-12-21 02:45 · refined ×6_
+- **Problem / Solution:**
+  - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
+- **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
+- **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
+- **Next:** Build running (Opus, worktree). Then validator, 4 reviews + G, orchestrator mutation, operator checkpoint.
+- **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
+- **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
+- **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
+- **Forensic keys (7):**
+  - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
+  - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
+  - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
+  - `residual_dashboard`: The URA Training dashboard (scripts/ura_training/generate.py, /ura-training at Madrone): when the training build is finishing, build TWO visual prototypes in the v9 design style (A setup checklist: progress ring + per-person steps; B ins...
+  - `plan_rev3_2026_12_20`: PLANNING_decision_training_mode.md rewritten as setup calibration (6e6e44659): a decision with a working default acts from day 0 via set_operating_point; hourly re-fit is a guard rail (up one step + page/Undo on a false-open burst, never...
+  - `plan_reviews_2026_12_20`: 3 Tier-3 plan reviews FIX-PLAN on rev 3 (CRITICAL: Store major bump -> HA migrate NotImplementedError -> every decision unavailable at Madrone; HIGH: point lost on ledger reset, hourly upward ratchet to 0.99, graduation rewrite each tick...
+  - `operator_2026_12_20_dashboard`: Operator on the /ura-training page: 'this looks really terrible. I mean atrocious' -> layout bug fixed (styles were only attached when no decision existed; ceed154f1). Then: 'just build a couple of visual prototypes. Try and use the ura ...
+
 ## 🔍 Review (4)
 _under review_
 
@@ -1023,7 +1043,7 @@ _created 2026-08-18 03:00 · updated 2026-12-21 02:23 · refined_
   - `problem`: test_presence_coordinator + test_presence_guest_latch_and_veto_gap (D3 edge/zone-log tests) PASS in isolation but FAIL when run inside a large multi-file batch — order-dependent pollution from some other test file leaking module state. P...
   - `subsumed_note`: Subsumed under TEST-STRATEGY-REARCH-1 (pollution = section B of that investigation). Keep as the concrete pollution instance; the broader re-arch owns the fix.
 
-## ⏸️ Waiting on operator (48)
+## ⏸️ Waiting on operator (47)
 _needs a human call — groomed first_
 
 ### `MB-SONOS-DELETED-ENTITY-REFS-1` - Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos — _#1 · WSJF 18.0 · v7 tc7 u4 /e1_
@@ -1978,27 +1998,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#46 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
-thread: **coordinator_manager** - status: **waiting_operator** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-20 19:31 · refined ×6_
-- **Problem / Solution:**
-  - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
-- **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
-- **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
-- **Next:** APPROVE: training plan rev 4 (Tier 3) with the texted picks (5 original + 3 new: allowlisting is the opt-in; guided fit applies itself with Undo; typed garage confidence wins) -> I build it on Fable (needs your OK per task) or Opus, righ...
-- **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
-- **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
-- **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (7):**
-  - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
-  - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
-  - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
-  - `residual_dashboard`: The URA Training dashboard (scripts/ura_training/generate.py, /ura-training at Madrone): when the training build is finishing, build TWO visual prototypes in the v9 design style (A setup checklist: progress ring + per-person steps; B ins...
-  - `plan_rev3_2026_12_20`: PLANNING_decision_training_mode.md rewritten as setup calibration (6e6e44659): a decision with a working default acts from day 0 via set_operating_point; hourly re-fit is a guard rail (up one step + page/Undo on a false-open burst, never...
-  - `plan_reviews_2026_12_20`: 3 Tier-3 plan reviews FIX-PLAN on rev 3 (CRITICAL: Store major bump -> HA migrate NotImplementedError -> every decision unavailable at Madrone; HIGH: point lost on ledger reset, hourly upward ratchet to 0.99, graduation rewrite each tick...
-  - `operator_2026_12_20_dashboard`: Operator on the /ura-training page: 'this looks really terrible. I mean atrocious' -> layout bug fixed (styles were only attached when no decision existed; ceed154f1). Then: 'just build a couple of visual prototypes. Try and use the ura ...
-
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#47 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#46 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -2013,7 +2013,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#48 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#47 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
