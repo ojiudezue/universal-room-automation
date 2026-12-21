@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T03:10:23-06:00_ - _Data commit: `1ae4f1b1f0d1`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T03:13:07-06:00_ - _Data commit: `571309d1d03d`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -2264,17 +2264,17 @@ _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#6 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 10:40 · updated 2026-12-21 03:12 · refined ×7_
+_created 2026-12-20 10:40 · updated 2026-12-21 03:14 · refined ×7_
 - **⏰ Due:** 2026-12-21 08:00 — Restart Madrone + Wigton (not while Wigton is in sleep), then live-validate per README_v5.109.2 Live section and write the validation table back.
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
 - **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
 - **Why:** Prior art covers half: approach-open is already designed (PLANNING_sc_garage_remote_lockout.md Phase 2, Tier 3, never built, blocked on its D0 probe + the sweep hold-off); the proximity distance/direction sensors are live at Madrone but ...
-- **Next:** 08:00: restart both houses, live-validate v5.109.2, apply B, set Oji's guinea-pig settings (allowlist, door, phone tracker, in-car audio sensor, approach cameras). Then merge A with v5.109.3.
+- **Next:** 03:20 now. 08:00: restart both houses, live-validate v5.109.2; config batch: B (doorbell_lite onto perimeter list, garage_b_2 OFF it), Oji guinea-pig settings, Garage A approach cameras doorbell_lite + g5_bullet. Then in-garage car-count...
 - **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (29):**
+- **Forensic keys (31):**
   - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
@@ -2304,6 +2304,8 @@ _created 2026-12-20 10:40 · updated 2026-12-21 03:12 · refined ×7_
   - `simplicity_finding_2026_12_21`: Per-person setup is ~8 fields across Security + People + the phone. Candidate simplification: when a person has one phone device, auto-find their in-car sensors (audio_output / Android BT / activity) from that device in the registry, and...
   - `operator_2026_12_21_camera_pick`: 'A and B. It is an outside camera as well as ingress/egress. Sits outside the garage. The g5 camera sits high on the roof suffit and watches that back driveway and is also a candidate. Make sure B does not change how we want the house to...
   - `camera_plan_2026_12_21`: A (code, building on branch garage-approach-designation): a camera the operator designates for a door counts unless it is a room camera; perimeter-list and garage-area rules dropped. Plus census fix: a camera on both egress and perimeter...
+  - `operator_2026_12_21_in_garage_car`: 'We can also move garage b cam from the outside list as well. Not sure it's value there anyway. It inside the garage. In the garage code it's use is like the ratgdo. It's a free confirmation sensor that the car did arrive. Or that it lef...
+  - `in_garage_car_design_2026_12_21`: TODAY (v5.109.2): garage_vehicle = the garage ROOM's camera vehicle legs + the opener's in-bay laser; used for arrival confirm (_watch_entry) and close safety (edge-only, INV-C6). Gaps: (1) Madrone's Garage A/B rooms have no room_cameras...
 
 ## 🅿️ Parked (163)
 _revisit-trigger set_
