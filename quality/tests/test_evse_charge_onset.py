@@ -875,7 +875,16 @@ class TestChargeOnsetFunnel:
 # ---------------------------------------------------------------------------
 
 
-import custom_components.universal_room_automation.domain_coordinators.energy_pool as _epool_mod  # noqa: E402
+# SUITE-ORDER-POLLUTION-1 (INSTANCE_2026_12_20_onset_wirein): bind the module
+# the controller classes actually read, not ``import pkg.energy_pool as m``.
+# That form resolves through the PARENT PACKAGE ATTRIBUTE, which an earlier
+# file's import-time sys.modules surgery can leave pointing at an orphaned
+# copy of energy_pool; monkeypatching the orphan then has no effect on
+# EVChargerController / SmartPlugController (4 wire-in tests failed in the
+# order garage_completion_form -> ec_charger_only_profile -> this file).
+_epool_mod = sys.modules[EVChargerController.__module__]  # noqa: E402
+assert _epool_mod.__dict__ is EVChargerController.determine_actions.__globals__
+assert _epool_mod.__dict__ is SmartPlugController.determine_actions.__globals__
 
 
 class _StubCoord:
