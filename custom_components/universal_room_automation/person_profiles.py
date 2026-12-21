@@ -43,6 +43,10 @@ from .const import (
     PROFILE_ROOMS_BATHROOM,
     PROFILE_ROOMS_BEDROOM,
     PROFILE_WELCOME_SCENE,
+    PROFILE_CAR_BLUETOOTH,
+    PROFILE_GARAGE_DOORS,
+    PROFILE_IN_CAR_ENTITIES,
+    PROFILE_PHONE_TRACKERS,
 )
 from .person_ids import slug_of, tracked_person_entity_id
 
@@ -60,7 +64,17 @@ PROFILE_KEYS: frozenset[str] = frozenset({
     PROFILE_MUSIC_VARY_ROOM,
     PROFILE_MUSIC_BY_ROOM,
     PROFILE_WELCOME_SCENE,
+    PROFILE_GARAGE_DOORS,
+    PROFILE_IN_CAR_ENTITIES,
+    PROFILE_CAR_BLUETOOTH,
+    PROFILE_PHONE_TRACKERS,
 })
+# Garage completion B2a/B2b/B2d: list-of-string keys (explicit branch in
+# merge_profile_save; never the bool() fallthrough, plan §11 #13).
+GARAGE_LIST_KEYS: tuple[str, ...] = (
+    PROFILE_GARAGE_DOORS, PROFILE_IN_CAR_ENTITIES, PROFILE_CAR_BLUETOOTH,
+    PROFILE_PHONE_TRACKERS,
+)
 MEDIA_PICK_KEYS: tuple[str, ...] = (
     PROFILE_MUSIC_DEFAULT, PROFILE_MUSIC_DAY, PROFILE_MUSIC_EVENING,
 )
@@ -321,22 +335,58 @@ def merge_profile_save(
                 out[key] = value
             else:
                 out.pop(key, None)
+        elif key in GARAGE_LIST_KEYS:
+            # Garage completion: lists of strings; an empty list clears the
+            # key (unset = the default: every door / device-assigned / none).
+            items = [s.strip() for s in _str_list(value) if str(s).strip()]
+            if items:
+                out[key] = list(dict.fromkeys(items))
+            else:
+                out.pop(key, None)
         else:
             out[key] = bool(value)
     return out
 
 
-def validate_profile(profile: Mapping[str, Any]) -> str | None:
+def garage_doors(profile: Mapping[str, Any] | None) -> list[str]:
+    """The person's bound garage covers (profile order); [] = unset."""
+    return _str_list((profile or {}).get(PROFILE_GARAGE_DOORS))
+
+
+def in_car_entities(profile: Mapping[str, Any] | None) -> list[str]:
+    return _str_list((profile or {}).get(PROFILE_IN_CAR_ENTITIES))
+
+
+def car_bluetooth(profile: Mapping[str, Any] | None) -> list[str]:
+    return _str_list((profile or {}).get(PROFILE_CAR_BLUETOOTH))
+
+
+def phone_trackers(profile: Mapping[str, Any] | None) -> list[str]:
+    """Extra phone device_trackers linked inside URA (never HA's person)."""
+    return [t for t in _str_list((profile or {}).get(PROFILE_PHONE_TRACKERS))
+            if t.startswith("device_tracker.")]
+
+
+def validate_profile(
+    profile: Mapping[str, Any], *, garage_covers: Iterable[str] | None = None,
+) -> str | None:
     """Form error key for a profile that cannot act, else None.
 
     "Play my music" on with no usable default pick would end every arrival
     in ``skipped_no_media`` (review 3.1 L2): refuse it at save. The welcome
-    scene on with no scene picked is refused the same way.
+    scene on with no scene picked is refused the same way. A bound garage
+    door that is not a configured garage cover (``garage_covers``, the CM
+    Security list) is refused (garage completion B2b); ``None`` skips the
+    door check (a caller with no CM in reach).
     """
     if profile.get(PROFILE_AUTO_MUSIC) and not media_valid(profile.get(PROFILE_MUSIC_DEFAULT)):
         return "people_music_needs_pick"
     if profile.get(PROFILE_AUTO_SCENE) and not profile.get(PROFILE_WELCOME_SCENE):
         return "people_scene_needs_pick"
+    if garage_covers is not None:
+        allowed = set(_str_list(list(garage_covers)))
+        if any(d not in allowed for d in garage_doors(profile)):
+            return "people_garage_door_unknown"
     return None
 
 

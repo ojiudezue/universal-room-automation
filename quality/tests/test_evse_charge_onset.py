@@ -456,21 +456,11 @@ class TestParseHHMM:
 
     def test_time_parser_accepts_seconds(self):
         # Also verify time.py mirror handles seconds identically.
-        # Install a minimal stub for `homeassistant.components.time` so
-        # the module loads without a live HA install.
-        import sys as _sys
-        import types as _types
-        if "homeassistant.components" not in _sys.modules:
-            _sys.modules["homeassistant.components"] = _types.ModuleType(
-                "homeassistant.components"
-            )
-            _sys.modules["homeassistant.components"].__path__ = []
-        if "homeassistant.components.time" not in _sys.modules:
-            m = _types.ModuleType("homeassistant.components.time")
-            class _TimeEntity:  # minimal shim
-                pass
-            m.TimeEntity = _TimeEntity
-            _sys.modules["homeassistant.components.time"] = m
+        # Use the real `homeassistant.components.time` (installed in .venv-ha).
+        # A stub TimeEntity installed here used to stay in sys.modules, so any
+        # later test importing time.py got a TimeEntity without HA's entity
+        # base (order-dependent failures in the garage shut-by time tests).
+        import homeassistant.components.time  # noqa: F401
         from custom_components.universal_room_automation.time import (
             _parse_hhmm_to_time,
         )

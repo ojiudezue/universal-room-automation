@@ -579,18 +579,61 @@ async def test_restart_keeps_holdoff_of_recent_open():
 
 
 @pytest.mark.asyncio
-async def test_vehicle_detection_blocks_until_clear():
+async def test_vehicle_edge_blocks_20s_then_parked_car_never_blocks():
+    """INV-C6 (garage completion B1d): a vehicle EDGE (the state changed
+    within 20 s) blocks; a steady `on` (parked car on the laser / camera)
+    never blocks a close."""
+    # The door-open edge anchors the 300 s still-sensor dwell; after it the
+    # vehicle leg is the ONLY thing between the open door and a close.
     r = await make(opts=_opts(**NO_HOLD), cams=(CAM,), vehicle=(VEH,))
     open_door(r)
-    r.w.set_state(VEH, "on")
-    await at(r, 900)
+    await at(r, 290)
+    r.w.set_state(VEH, "on")  # edge at T0+290
+    await at(r, 300)  # dwell met; edge 10 s ago
     assert closes(r.w) == []
-    await at(r, 930)
-    r.w.set_state(VEH, "off")  # off at T0+930
-    await at(r, 949)
+    assert r.ctrl.close_blockers(DOOR_A) == [f"vehicle_edge:{VEH}"]
+    await at(r, 309)  # edge 19 s ago
     assert closes(r.w) == []
-    await at(r, 950)
+    await at(r, 310)  # edge 20 s ago, VEH still steady `on` = parked
     assert closes(r.w) == [DOOR_A]
+    assert r.w.hass.states.get(VEH).state == "on"
+
+
+@pytest.mark.asyncio
+async def test_parked_car_for_hours_never_blocks_the_empty_close():
+    """INV-C6 at the extreme: `on` since long before the door opened."""
+    r = await make(opts=_opts(**NO_HOLD), cams=(CAM,), vehicle=(VEH,))
+    r.w.seed(VEH, "on", {}, LONG_AGO)
+    open_door(r)
+    await at(r, 299)
+    assert closes(r.w) == [] and r.ctrl.close_blockers(DOOR_A) == []
+    await at(r, 300)
+    assert closes(r.w) == [DOOR_A]
+
+
+@pytest.mark.asyncio
+async def test_in_bay_vehicle_sensor_on_the_cover_device_is_garage_vehicle():
+    """B1a: a binary_sensor named `Vehicle detected` on the cover's own
+    registry device is garage vehicle (close safety + entry), never exterior."""
+    bay = "binary_sensor.ratgdov25i_dbfe2a_vehicle_detected"
+    r = await make(opts=_opts(**NO_HOLD))
+    r.w.seed(bay, "on", {}, LONG_AGO)
+    r.ctrl._device_entities_fn = lambda did: (
+        [SimpleNamespace(entity_id=bay, domain="binary_sensor",
+                         original_name="Vehicle detected"),
+         SimpleNamespace(entity_id="binary_sensor.ratgdov25i_dbfe2a_obstruction",
+                         domain="binary_sensor", original_name="Obstruction")]
+        if did == "dev_b" else []
+    )
+    r.ctrl._inputs_cache.clear()
+    inputs = r.ctrl.door_inputs(DOOR_B)
+    assert inputs.garage_vehicle == [bay]
+    assert inputs.exterior_vehicle == []
+    assert bay not in inputs.inputs  # never occupancy
+    # Parked (steady on for hours): no blocker; an edge: blocker.
+    open_door(r, DOOR_B)
+    await at(r, 900)
+    assert closes(r.w, DOOR_B) == [DOOR_B]
 
 
 @pytest.mark.asyncio
@@ -645,18 +688,21 @@ async def test_departure_close_s_zero_is_off():
 
 
 @pytest.mark.asyncio
-async def test_departure_waits_for_vehicle_clear():
+async def test_departure_waits_for_vehicle_edge_to_age():
+    """D2 + INV-C6: the departing car's edge in the door path holds the
+    close 20 s; the leg staying `on` afterwards (the other parked car) does
+    not."""
     r = await make(cams=(CAM,), vehicle=(VEH,))
     open_door(r)
     await at(r, 30)
     depart(r)
-    r.w.set_state(VEH, "on")  # the departing car in the door path
-    await at(r, 90)  # edge+60: still detected
+    await at(r, 85)
+    r.w.set_state(VEH, "on")  # the departing car crosses the leg at T0+85
+    await at(r, 90)  # edge+60 departure delay; vehicle edge 5 s ago
     assert closes(r.w) == []
-    r.w.set_state(VEH, "off")  # clears at T0+90
-    await at(r, 109)
+    await at(r, 104)  # 19 s
     assert closes(r.w) == []
-    await at(r, 110)  # vehicle clear 20 s, next tick
+    await at(r, 105)  # 20 s: steady `on` no longer blocks
     assert closes(r.w) == [DOOR_A]
     assert r.ctrl.last_decision["reason"] == "departure"
 
@@ -900,8 +946,15 @@ async def test_no_ask_when_another_blocker_is_present():
     r.w.set_state(MOT, "unavailable")
     r.w.set_state(PRES, "unavailable")
     open_door(r)
-    r.w.set_state(VEH, "on")
-    await at(r, 1800)
+    await at(r, 1190)
+    r.w.set_state(VEH, "on")  # edge 10 s before the 1200 s dwell tick
+    await at(r, 1200)
     await settle()
     assert _asks(r) == []
+    assert closes(r.w) == []
+    # INV-C6: once the edge has aged the parked car is no blocker, so the
+    # no-input ask goes out (and still nothing closes).
+    await at(r, 1230)
+    await settle()
+    assert len(_asks(r)) == 1
     assert closes(r.w) == []

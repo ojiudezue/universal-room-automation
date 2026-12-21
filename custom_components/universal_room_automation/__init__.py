@@ -7534,6 +7534,8 @@ _NO_LIVE_ATTR_KEYS: frozenset[str] = frozenset({
     "garage_ask_min_confidence",
     "auto_open_approach_radius_m",
     "auto_open_no_entry_s",
+    # Garage completion B3: the shut-by time entity (read live each tick).
+    "garage_shut_by_time",
     # VISION-CROSSING-SHADOW-1: the crossing-vision daily cap Number
     # publishes its value to hass.data; the producer reads it live.
     "crossing_vision_daily_calls",
@@ -7910,6 +7912,10 @@ OPTIONS_RELOAD_SUPPRESS_KEYS: frozenset[str] = frozenset({
     "garage_ask_min_confidence",
     "auto_open_approach_radius_m",
     "auto_open_no_entry_s",
+    # Garage completion B3: GarageAutoController re-arms the shut-by timer
+    # from the option on every tick (no CM reload). `garage_approach_cameras`
+    # is deliberately NOT here: a camera change re-resolves through setup.
+    "garage_shut_by_time",
     # VISION-CROSSING-SHADOW-1: read live from hass.data (no CM reload).
     "crossing_vision_daily_calls",
     # VISION-INTERIOR-SIGHTINGS-1 D3: read live from hass.data (no CM reload).
