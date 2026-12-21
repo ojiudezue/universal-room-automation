@@ -21597,7 +21597,7 @@ cards:
     parent:
     - TEST-STRATEGY-REARCH-1
   title: Presence tests fail order-dependently in large batches (suite hygiene)
-  status: done
+  status: "inbox"
   dedupe_2026_09_13: 'MERGED into TEST-SUITE-ORDER-INDEP-PRODSTUBS-1 (survivor). Verified 2026-09-13: its still-open instance (test_override_arrester_ttl_suppression.py installs homeassistant.helpers.storage and never pops it) is literally one of the 10 reverse-order collection errors PRODSTUBS-1 owns; reboot_pickup_d2 instance already CLOSED (71a769cfb). CARVE-OUT: the INSTANCE_2026_08_26_WALLCLOCK subset (EVSE drain-precedence tests RED near 02:00 local) is a DAY-BOUNDARY/wall-clock-coupled family, NOT sys.modules order — folded into TEST-STRATEGY-REARCH-1, not PRODSTUBS-1. Closed as duplicate; forensic history preserved here + referenced from PRODSTUBS-1.'
   updated: "2026-12-20 20:47"
   disposition_2026_09_12_sweep3: 'VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL: reboot_pickup_d2 instance CLOSED (71a769cfb) but family open — test_override_arrester_ttl_suppression.py installs homeassistant.helpers.storage and never pops it + wall-clock EVSE tests. Durable fix rolls into TEST-STRATEGY-REARCH-1 (87+ order-dep fails measured 2026-09-11).'
@@ -21610,8 +21610,7 @@ cards:
     suite baseline count noisy (contributes to the ~25 flaky failures) and can mask real regressions.
   origin: 2026-08-18 v5.81.0 pre-deploy gate — 6 batch failures traced to pre-existing order pollution,
     not the cycle
-  next: Bisect the batch to find the polluting file; add autouse snapshot/restore or fix the leak. Folds
-    under UNLOAD-SYMMETRY-TASK-HYGIENE-1 suite-hygiene thread.
+  next: "Reopened 2026-12-20 for the new onset wire-in order instance (see INSTANCE_2026_12_20_onset_wirein): find which module state test_garage_completion_form + test_ec_charger_only_profile leave behind that the onset wire-in tests read."
   refs: UNLOAD-SYMMETRY-TASK-HYGIENE-1
   subsumed_note: Subsumed under TEST-STRATEGY-REARCH-1 (pollution = section B of that investigation).
     Keep as the concrete pollution instance; the broader re-arch owns the fix.
