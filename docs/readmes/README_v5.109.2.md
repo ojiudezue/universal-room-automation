@@ -154,6 +154,11 @@ Per-site mutation drills: build 65 sites + fix-up 32 sites, every one RED on neu
 - The `_schedule_try` `already_*` outcome row is defensive only.
 
 ## Live (post-deploy)
+> **Correction (2026-12-21, GARAGE-ONE-STEP-TURN-ON-1, code wins):** the "snapshot" attributes named below
+> (`garage_auto_rejected_approach_cameras`, `arrival_exterior_vehicle_sources`, `garage_shut_by_*`,
+> `garage_auto_open_threshold_source`, the producer's `phone_gps` group) were NOT live in this release: no entity read
+> `GarageAutoController.snapshot()` (`security_garage_auto.py`; the only security publisher was `regime.snapshot()` on
+> `SecurityArmedStateSensor`). v5.109.4 adds the first publisher, and only for `garage_auto_open_setup`.
 - Security form shows the Garage cameras sub-step with one field per door; saving an approach camera that is a room
   camera (or its `_2` twin) lands in `garage_auto_rejected_approach_cameras` with a WARNING; any other designated
   camera counts (INV-C1 relaxed 2026-12-21).

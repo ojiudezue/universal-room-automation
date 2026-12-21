@@ -4611,10 +4611,48 @@ AUTO_OPEN_BLOCKED_HOUSE_STATES: Final = frozenset({"vacation", "sleep"})
 # In-car entity states read as "in the car" (lower-cased compare).
 GARAGE_IN_CAR_ON_STATES: Final = frozenset({
     "on", "true", "in_vehicle", "automotive", "driving", "carplay",
-    # Garage completion B0 #3 (AUDIT_garage_completion_b0.md): the iPhone
-    # audio_output sensor reads these while connected to a car head unit.
-    "bluetooth a2dp", "bluetooth hfp",
+    # GARAGE-ONE-STEP-TURN-ON-1 §4.3: "bluetooth a2dp" / "bluetooth hfp"
+    # removed (measured: ungated A2DP was a car in 5 of 50 readings, earbuds
+    # on a walk home otherwise). CarPlay stays. Parked: speed-gated A2DP.
 })
+
+# GARAGE-ONE-STEP-TURN-ON-1 (PLANNING_garage_one_step_turn_on.md §8). All
+# rung 1: each moves an access input or a paging cadence; the operator's
+# override is the explicit People profile (rung 2).
+# mobile_app config entry `os_name` values that are phones (INV-O5). iPadOS
+# and macOS are not phones.
+GARAGE_PHONE_OS_NAMES: Final = frozenset({"iOS", "Android"})
+# phone_gps = the freshest real reading among the person's phones (the
+# person_coordinator rule). False = the old home-first ranking.
+GARAGE_PHONE_GPS_FRESHEST_ENABLED: Final = True
+# iCloud3 `device_type` values offered as an "<name>'s iPhone" pick.
+GARAGE_ICLOUD3_PHONE_TYPES: Final = frozenset({"iphone"})
+# Companion-app sensor keys (HA mobile_app unique_id suffix) read as in-car.
+# Empty = no derived in-car.
+GARAGE_IN_CAR_APP_SENSOR_KEYS: Final = frozenset({
+    "iphone-audio-output", "activity", "android_auto", "bluetooth_connection",
+    "detected_activity",
+})
+# Companion-app location-permission sensor key and its good states (health).
+GARAGE_LOCATION_PERMISSION_KEY: Final = "location-permission"
+GARAGE_LOCATION_PERMISSION_OK: Final = frozenset({"authorized always"})
+# A derived phone stays in the set this long after its last location fix.
+GARAGE_PHONE_STALE_D: Final = 3
+# Pairing windows of a manual open and a resident home edge (named from the
+# literals the trip-wire hooks used; values unchanged).
+GARAGE_PAIR_EDGE_BEFORE_OPEN_S: Final = 120
+GARAGE_PAIR_OPEN_BEFORE_EDGE_S: Final = 30
+# Door learning: >= MIN votes and >= SHARE of the last KEEP. MIN 0 = off.
+GARAGE_DOOR_LEARN_MIN: Final = 2
+GARAGE_DOOR_LEARN_SHARE: Final = 0.8
+GARAGE_DOOR_LEARN_KEEP: Final = 10
+# Android car Bluetooth learning (§4.2). LEARN_MIN 0 = off.
+GARAGE_CAR_BT_LEARN_MIN: Final = 2
+GARAGE_CAR_BT_CONTRAST_MIN: Final = 3
+GARAGE_CAR_BT_CONTRAST_SAMPLE_S: Final = 3600
+GARAGE_CAR_BT_ARRIVAL_WINDOW_S: Final = 300
+# One setup page per person per reason in this window (persisted).
+GARAGE_SETUP_PAGE_D: Final = 7
 # Garage completion B2d (T7): an Android Bluetooth-connection sensor whose
 # attributes carry this key (a list of "MAC (name)" strings, B0 #3) reads
 # in-car when one of the person's profile `car_bluetooth` names appears in

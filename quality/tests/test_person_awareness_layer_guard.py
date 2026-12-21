@@ -70,7 +70,7 @@ def test_allowlist_is_final_post_census_p2():
     # -2 net at the garage completion (v5.109.2): the F5 producer's update() reads moved into resolve()
     # (rows update:states.get x1 and update:polling_ledger x2 retired) and persons() now enumerates
     # every resident for INV-C4 (R3 persons:async_all x1, same enumeration as the lock regime).
-    assert A.LAYER_ALLOWLIST_TOTAL == 258 and len(A.ROWS) == 230
+    assert A.LAYER_ALLOWLIST_TOTAL == 257 and len(A.ROWS) == 229  # GARAGE-ONE-STEP: -2 +1
     assert A.LAYER_ALLOWLIST_TOTAL == sum(r["max"] for r in A.ROWS.values())
 
 

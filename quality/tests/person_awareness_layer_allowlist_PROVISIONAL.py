@@ -33,7 +33,7 @@ LAYER_ALLOWLIST_TOTAL_PROVISIONAL = 260
 # LAYER-LEAK-CLEANUP-1 L4: -5, the five identity-veto inline person.<slug>
 # f-strings (#31) now resolve through person_ids.person_entity_for_slug.
 # GARAGE-ARRIVE-DEPART-AUTO-1: +6 (group GAD, five rows).
-LAYER_ALLOWLIST_TOTAL = 258
+LAYER_ALLOWLIST_TOTAL = 257
 RULED = 'plan rev 3.3 §17 (4d337e44) + coordinator lifecycle ruling; final run post-census-p2'
 
 # group -> (card, reason). '#N' = plan §9 row N; 'UNEXPLAINED' = STOP.
@@ -298,8 +298,10 @@ ROWS = {
     ('R9', 'domain_coordinators/security_lock_regime.py', 'LockRegimeController.async_setup:async_track_state_added_domain'): {'max': 1, 'group': '#2', 'reserved': False, 'explained': True},
     ('R9', 'perimeter_alert.py', 'PerimeterAlertManager.async_setup:async_track_state_change_event'): {'max': 1, 'group': '#3', 'reserved': False, 'explained': True},
     # GARAGE-ARRIVE-DEPART-AUTO-1 (2026-12-20): +6 / +5 rows, group GAD.
-    ('R3', 'arrival_approach.py', 'ArrivalApproachProducer.resolve:states.get'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
-    ('R9', 'arrival_approach.py', 'ArrivalApproachProducer.resolve:polling_ledger'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
+    # GARAGE-ONE-STEP-TURN-ON-1 (2026-12-21): the producer's person read moved
+    # into garage_derive (the one derivation); -2 rows. The Security form's
+    # setup summary enumerates residents (same rule as the producer): +1.
+    ('R3', 'config_flow.py', '_garage_one_step_context:async_all'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
     ('R3', 'domain_coordinators/security_garage_auto.py', 'GarageAutoController.async_setup:async_all'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
 }
 

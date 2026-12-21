@@ -961,7 +961,7 @@
       },
       "coordinator_security": {
         "title": "🔒 Security",
-        "description": "Configure the Security Coordinator. Manages armed states, entry monitoring, lock control, and security camera triggers. All devices are manually configured — no auto-discovery.",
+        "description": "Configure the Security Coordinator. Manages armed states, entry monitoring, lock control, and security camera triggers. All devices are manually configured — no auto-discovery.\n\nGarage auto-open: tick people in Auto-open people and save. URA finds each person's door, phone and in-car sensor:\n{garage_people_summary}",
         "data": {
           "security_lock_entities": "Door locks",
           "security_lock_sweep_exclude": "Never auto-lock these",
@@ -1017,6 +1017,24 @@
           "garage_auto_open_turn_on": "Tick to let URA open the garage from today at the standard confidence. It keeps learning from every arrival; the allowed-people list above still decides who it opens for.",
           "garage_shut_by_time": "Every day at this time URA closes any garage door that is still open (retries for an hour, tells you if it cannot). Blank = no daily close. Works even with auto-close off.",
           "garage_shut_by_clear": "Tick to remove the daily close time."
+        },
+        "sections": {
+          "garage_advanced": {
+            "name": "Garage: advanced",
+            "description": "URA finds these. Set one only to override it.",
+            "data": {
+              "person_in_car_entities": "Garage auto-open: in-car sensors",
+              "garage_confirm_entities": "Garage auto-open: entry confirm sensors",
+              "garage_open_required_signals": "Garage auto-open: required evidence",
+              "garage_auto_open_turn_on": "Garage auto-open: turn on now"
+            },
+            "data_description": {
+              "person_in_car_entities": "Phone sensors that show the person is in a car (CarPlay / Android Auto / car Bluetooth / activity). Matched to each person through the phone's device.",
+              "garage_confirm_entities": "Sensors that prove someone came in after URA opened a garage (e.g. garage hallway occupancy).",
+              "garage_open_required_signals": "Evidence that must be present before URA opens. Default: in car. Empty = confidence only. Outside vehicle = a car seen by an approach camera (set per door under Garage cameras).",
+              "garage_auto_open_turn_on": "Tick to let URA open the garage from today at the standard confidence. It keeps learning from every arrival; the allowed-people list above still decides who it opens for."
+            }
+          }
         },
         "error": {
           "lockout_overlaps_locks": "A lockout lock is also listed under Door locks. Remove it from one list.",

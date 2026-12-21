@@ -81,6 +81,74 @@ def _section_keys(schema) -> list[str]:
     ]
 
 
+# GARAGE-ONE-STEP-TURN-ON-1 D2: the Security step's garage section key and the
+# value of the "<name>'s iPhone" pick that means "none".
+GARAGE_ADVANCED_SECTION = "garage_advanced"
+GARAGE_PHONE_PICK_NONE = "none"
+
+
+async def _garage_one_step_context(flow) -> dict:
+    """D2.1: per-resident summary lines and the iCloud3 iPhone picks.
+
+    Lines come from the ONE derivation (``garage_derive``). A pick is offered
+    only to a resident with no derivable phone and no explicit phone, and
+    only for iCloud3 iPhones joined to their tracker through the device
+    identifier. Never raises: a missing registry / producer shows nothing.
+    """
+    out: dict = {"lines": [], "picks": {}}
+    try:
+        from homeassistant.helpers import device_registry as dr
+        from homeassistant.helpers import entity_registry as er
+        from homeassistant.util import dt as _dt_util
+
+        from .const import CONF_GARAGE_OPEN_REQUIRED_SIGNALS, GARAGE_OPEN_REQUIRED_SIGNALS
+        from .domain_coordinators.security_lock_regime import is_resident
+        from .garage_derive import (
+            async_icloud3_index, derive_person_inputs, icloud3_pick_options,
+            icloud3_used_phone_trackers, setup_status, summary_line,
+        )
+        from .person_ids import display_of
+        from .person_profiles import get_person_profile, phone_trackers, profiles_from_options
+
+        hass = flow.hass
+        opts = dict(flow._config_entry.options or {})
+        now = _dt_util.utcnow()
+        reg = er.async_get(hass)
+        dom = (getattr(hass, "data", None) or {}).get(DOMAIN) or {}
+        prod = dom.get("arrival_approach")
+        residents = sorted(
+            st.entity_id for st in hass.states.async_all("person")
+            if is_resident(getattr(st, "entity_id", None), opts)
+        )
+        required = opts.get(CONF_GARAGE_OPEN_REQUIRED_SIGNALS, GARAGE_OPEN_REQUIRED_SIGNALS)
+        need_pick = []
+        for p in residents:
+            prof = get_person_profile(opts, p) or {}
+            d = prod.derived(p) if prod is not None else None
+            if d is None:
+                d = derive_person_inputs(hass, p, prof, opts, {}, reg=reg, now=now)
+            status, reason = setup_status(d, required=required or ())
+            out["lines"].append(summary_line(hass, d, status, reason))
+            if not d.phones and not phone_trackers(prof):
+                need_pick.append(p)
+        if need_pick:
+            index = await async_icloud3_index(hass, now)
+            options = icloud3_pick_options(
+                reg, dr.async_get(hass), index,
+                icloud3_used_phone_trackers(profiles_from_options(opts)),
+            )
+            if options:
+                for p in need_pick:
+                    out["picks"][f"{display_of(p)}'s iPhone"] = {
+                        "person": p,
+                        "options": [*options, {"value": GARAGE_PHONE_PICK_NONE,
+                                               "label": "none"}],
+                    }
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Garage one-step: setup context unavailable", exc_info=True)
+    return out
+
+
 def _flatten_sections(user_input, schema) -> tuple[dict, frozenset]:
     """Pop every section dict out of ``user_input`` and merge its keys up.
 
@@ -8870,8 +8938,39 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
         )
 
         errors: dict[str, str] = {}
+        garage_ctx = await _garage_one_step_context(self)
+        picked_profiles = None
         if user_input is not None:
+            # GARAGE-ONE-STEP-TURN-ON-1 D2.1: the collapsed "Garage: advanced"
+            # section flattens back to the same top-level options.
+            user_input, _present = _flatten_sections(user_input, [GARAGE_ADVANCED_SECTION])
             user_input = dict(user_input)
+            # D2.2: an "<name>'s iPhone" pick writes that person's profile
+            # `phone_trackers` through merge_profile_save + the People
+            # step's validation; no pick writes nothing.
+            picks = {lbl: user_input.pop(lbl, None) for lbl in garage_ctx["picks"]}
+            picks = {lbl: v for lbl, v in picks.items()
+                     if isinstance(v, str) and v and v != GARAGE_PHONE_PICK_NONE}
+            if picks:
+                from .const import CONF_PERSON_PROFILES, PROFILE_PHONE_TRACKERS
+                from .person_profiles import (
+                    merge_profile_save, profiles_from_options, validate_profile,
+                )
+                profiles = profiles_from_options(self._config_entry.options)
+                covers = user_input.get(
+                    CONF_SECURITY_GARAGE_ENTITIES,
+                    self._get_current(CONF_SECURITY_GARAGE_ENTITIES, []),
+                ) or []
+                for lbl, tracker in picks.items():
+                    person = garage_ctx["picks"][lbl]["person"]
+                    flat = self._people_validate_trackers({PROFILE_PHONE_TRACKERS: [tracker]})
+                    merged = merge_profile_save(profiles.get(person) or {}, flat)
+                    err = validate_profile(merged, garage_covers=covers)
+                    if err:
+                        errors["base"] = err
+                        continue
+                    profiles[person] = merged
+                picked_profiles = {CONF_PERSON_PROFILES: profiles}
             # Garage completion B3: the TimeSelector cannot submit blank, so
             # an absent time keeps the stored one and the clear toggle
             # blanks it (no schedule).
@@ -8977,9 +9076,48 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             if not errors:
                 return self.async_create_entry(
                     title="",
-                    data={**self._config_entry.options, **user_input},
+                    data={**self._config_entry.options, **user_input,
+                          **(picked_profiles or {})},
                 )
 
+        garage_advanced = {
+            vol.Optional(
+                CONF_PERSON_IN_CAR_ENTITIES,
+                default=self._get_current(CONF_PERSON_IN_CAR_ENTITIES, []),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(
+                    domain=["binary_sensor", "sensor"], multiple=True
+                )
+            ),
+            vol.Optional(
+                CONF_GARAGE_CONFIRM_ENTITIES,
+                default=self._get_current(CONF_GARAGE_CONFIRM_ENTITIES, []),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="binary_sensor", multiple=True)
+            ),
+            vol.Optional(
+                CONF_GARAGE_OPEN_REQUIRED_SIGNALS,
+                # B1e: a stored legacy name is not a valid option; the
+                # rendered default drops it so Submit is not blocked. D-L4:
+                # same for a hand-set `exterior_vehicle` (kept on save).
+                default=[
+                    s for s in self._get_current(
+                        CONF_GARAGE_OPEN_REQUIRED_SIGNALS, list(GARAGE_OPEN_REQUIRED_SIGNALS)
+                    ) if s not in GARAGE_LEGACY_REQUIRED_SIGNALS
+                    and s not in GARAGE_HAND_SET_REQUIRED_SIGNALS
+                ],
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=["in_car", "house_ble", "phone_gps"],
+                    multiple=True,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            ),
+            # B2h / I0 (T12): go live at the default threshold. Shown
+            # unticked every time; the stored instant records the opt-in.
+            vol.Optional(FORM_GARAGE_AUTO_OPEN_TURN_ON, default=False):
+                selector.BooleanSelector(),
+        }
         # Field order = render order: the lock fields sit together (operator
         # 2026-11-07), then the garage lockout fields.
         data_schema = vol.Schema({
@@ -9068,42 +9206,10 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="person", multiple=True)
             ),
-            vol.Optional(
-                CONF_PERSON_IN_CAR_ENTITIES,
-                default=self._get_current(CONF_PERSON_IN_CAR_ENTITIES, []),
-            ): selector.EntitySelector(
-                selector.EntitySelectorConfig(
-                    domain=["binary_sensor", "sensor"], multiple=True
-                )
-            ),
-            vol.Optional(
-                CONF_GARAGE_CONFIRM_ENTITIES,
-                default=self._get_current(CONF_GARAGE_CONFIRM_ENTITIES, []),
-            ): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="binary_sensor", multiple=True)
-            ),
-            vol.Optional(
-                CONF_GARAGE_OPEN_REQUIRED_SIGNALS,
-                # B1e: a stored legacy name is not a valid option; the
-                # rendered default drops it so Submit is not blocked. D-L4:
-                # same for a hand-set `exterior_vehicle` (kept on save).
-                default=[
-                    s for s in self._get_current(
-                        CONF_GARAGE_OPEN_REQUIRED_SIGNALS, list(GARAGE_OPEN_REQUIRED_SIGNALS)
-                    ) if s not in GARAGE_LEGACY_REQUIRED_SIGNALS
-                    and s not in GARAGE_HAND_SET_REQUIRED_SIGNALS
-                ],
-            ): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=["in_car", "house_ble", "phone_gps"],
-                    multiple=True,
-                    mode=selector.SelectSelectorMode.LIST,
-                )
-            ),
-            # B2h / I0 (T12): go live at the default threshold. Shown
-            # unticked every time; the stored instant records the opt-in.
-            vol.Optional(FORM_GARAGE_AUTO_OPEN_TURN_ON, default=False):
-                selector.BooleanSelector(),
+            # GARAGE-ONE-STEP-TURN-ON-1 D2.1: the hand-set garage inputs sit
+            # in a collapsed section (URA derives them; these override).
+            vol.Optional(GARAGE_ADVANCED_SECTION): _ha_section(
+                vol.Schema(garage_advanced), {"collapsed": True}),
             # B3 (rung 3 knob, also on time.ura_garage_shut_by_time):
             # suggested_value only, so an untouched field keeps the stored
             # time and the clear toggle blanks it.
@@ -9209,10 +9315,30 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             ),
         })
 
+        # D2.1: the "<name>'s iPhone" picks render ABOVE the allowlist (one
+        # save ticks a person and picks their phone). No default and no
+        # suggested value: an untouched pick binds nothing.
+        if garage_ctx["picks"]:
+            items = list(data_schema.schema.items())
+            pick_items = [
+                (vol.Optional(lbl), selector.SelectSelector(selector.SelectSelectorConfig(
+                    options=info["options"], mode=selector.SelectSelectorMode.DROPDOWN)))
+                for lbl, info in garage_ctx["picks"].items()
+            ]
+            at = next((i for i, (k, _v) in enumerate(items)
+                       if str(getattr(k, "schema", k)) == CONF_SECURITY_AUTO_OPEN_PERSONS),
+                      len(items))
+            data_schema = vol.Schema(dict(items[:at] + pick_items + items[at:]))
         return self.async_show_form(
             step_id="coordinator_security",
             data_schema=data_schema,
             errors=errors,
+            description_placeholders={
+                "garage_people_summary": (
+                    "\n".join(garage_ctx["lines"]) if garage_ctx["lines"]
+                    else "No resident with a phone found yet."
+                ),
+            },
         )
 
     async def async_step_coordinator_security_garage(self, user_input=None):

@@ -891,20 +891,20 @@ class OverrideArrester:
         """
         if not user_id:
             return None, None
+        from ..person_ids import person_state_for_user_id  # noqa: PLC0415
+
         try:
-            all_states = self.hass.states.async_all("person")
+            st = person_state_for_user_id(self.hass, user_id)
         except Exception as e:  # noqa: BLE001 — defensive; never crash detection
             _LOGGER.debug("Arrester immunity: person lookup failed: %s", e)
             return None, None
-        for st in all_states:
-            try:
-                attrs = st.attributes or {}
-                if attrs.get("user_id") == user_id:
-                    friendly = attrs.get("friendly_name") or st.entity_id
-                    return st.entity_id, friendly
-            except Exception:  # noqa: BLE001
-                continue
-        return None, None
+        if st is None:
+            return None, None
+        try:
+            friendly = (st.attributes or {}).get("friendly_name") or st.entity_id
+        except Exception:  # noqa: BLE001
+            return None, None
+        return st.entity_id, friendly
 
     def _is_hold_immune(self, zone_id: str) -> bool:
         """True iff this zone has an active immune-hold record."""

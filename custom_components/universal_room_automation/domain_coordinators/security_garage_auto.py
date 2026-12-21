@@ -89,6 +89,8 @@ from ..const import (
     GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY,
     GARAGE_INPUT_DEAD_GRACE_S,
     GARAGE_INPUT_RESOLVE_TTL_S,
+    GARAGE_PAIR_EDGE_BEFORE_OPEN_S,
+    GARAGE_PAIR_OPEN_BEFORE_EDGE_S,
     GARAGE_MANUAL_OPEN_HOLDOFF_MIN,
     GARAGE_TRAVEL_MAX_S,
     GARAGE_URA_ATTRIBUTION_S,
@@ -1816,6 +1818,20 @@ class AutoOpenController:
         self._home_edges: dict[str, datetime] = {}
         self._arrivals: deque = deque(maxlen=200)
         self._last_in_car: dict[str, datetime] = {}
+        # GARAGE-ONE-STEP-TURN-ON-1 (additive Store fields, no version bump):
+        # sticky phones, door votes, car-BT counters, persisted setup pages.
+        self._phones_seen: dict[str, dict[str, str]] = {}
+        self._door_votes: dict[str, list[list[str]]] = {}
+        self._car_bt: dict[str, dict[str, dict[str, int]]] = {}
+        self._setup_paged: dict[str, dict[str, str]] = {}
+        # In memory: resident home edges (person, at, stale) for pairing, the
+        # vote cast per manual open (retracted if a 2nd resident pairs), the
+        # per-person paired arrivals (trip-wires), last BT home sample.
+        self._pair_edges: deque = deque(maxlen=200)
+        self._open_votes: dict[tuple[str, str], str | None] = {}
+        self._person_arrivals: dict[str, deque] = {}
+        self._door_vote_at: dict[str, datetime] = {}
+        self._bt_sampled_at: dict[str, datetime] = {}
         self.last_open: dict[str, Any] = {}
         self.diag: deque = deque(maxlen=GARAGE_DIAG_RING_MAX)
 
@@ -1841,6 +1857,7 @@ class AutoOpenController:
                 [tuple(x) for x in (raw.get("leads") or []) if isinstance(x, (list, tuple))],
                 maxlen=200,
             )
+            self._load_learned(raw)
             self._store_ok = True
         except Exception:  # noqa: BLE001
             # Load failure fails CLOSED: no URA open (plan D4 test).
@@ -1912,8 +1929,11 @@ class AutoOpenController:
         return self.persons()
 
     def effective_doors(self, person: str) -> list[str]:
-        """B2b (T6): the person's profile ``garage_doors`` that are configured
-        covers; unset = every configured door."""
+        """B2b (T6) + GARAGE-ONE-STEP-TURN-ON-1 D1.5: the person's profile
+        ``garage_doors`` that are configured covers (explicit wins); else the
+        door learned from resident-only paired arrivals; else every
+        configured door (``garage_derive.derive_doors``)."""
+        from ..garage_derive import derive_doors  # noqa: PLC0415
         from ..person_profiles import garage_doors, get_person_profile  # noqa: PLC0415
 
         doors = list(self._c._doors)
@@ -1921,9 +1941,7 @@ class AutoOpenController:
             bound = garage_doors(get_person_profile(self._cfg(), person))
         except Exception:  # noqa: BLE001
             bound = []
-        if not bound:
-            return doors
-        return [d for d in doors if d in bound]
+        return derive_doors(bound, doors, self._door_votes.get(person) or [])[0]
 
     def ring_key(self, person: str, rec: dict[str, Any] | None) -> str:
         """INV-C2: the once-per-ARRIVAL key spans every door."""
@@ -2520,7 +2538,13 @@ class AutoOpenController:
         self._opened = keep
         return {"opened": keep, "last_open_at": dict(self._last_open_at),
                 "last_open_person": dict(self._last_open_person),
-                "leads": [list(x) for x in self._leads]}
+                "leads": [list(x) for x in self._leads],
+                # GARAGE-ONE-STEP-TURN-ON-1: additive fields.
+                "phones_seen": {p: dict(v) for p, v in self._phones_seen.items()},
+                "door_votes": {p: [list(x) for x in v] for p, v in self._door_votes.items()},
+                "car_bt": {p: {n: dict(c) for n, c in v.items()}
+                           for p, v in self._car_bt.items()},
+                "setup_paged": {p: dict(v) for p, v in self._setup_paged.items()}}
 
     async def _fire_open(self, person: str, door: str, mode: str,
                          rec: dict[str, Any] | None, key: str | None) -> str:
@@ -2852,14 +2876,16 @@ class AutoOpenController:
 
     def note_manual_open(self, door: str, now: datetime) -> None:
         self._manual_opens.append((door, now))
+        self.note_door_pairing(door=door, now=now)
         scored = self._scored_persons()
         for p, at in self._home_edges.items():
-            if p in scored and 0 <= (now - at).total_seconds() <= 120:
+            if p in scored and 0 <= (now - at).total_seconds() <= GARAGE_PAIR_EDGE_BEFORE_OPEN_S:
                 self._arrivals.append(now)
                 return
 
     def note_home_edge(self, person: str, now: datetime) -> None:
         self._home_edges[person] = now
+        self.note_door_pairing(person=person, now=now)
         # B2f: the person's home edge is arrival evidence for a URA-opened door.
         for door, rec in list(self._lead_watch.items()):
             if rec.get("person") == person:
@@ -2867,9 +2893,291 @@ class AutoOpenController:
         if person not in self._scored_persons():
             return
         for _door, at in reversed(self._manual_opens):
-            if 0 <= (now - at).total_seconds() <= 30:
+            if 0 <= (now - at).total_seconds() <= GARAGE_PAIR_OPEN_BEFORE_EDGE_S:
                 self._arrivals.append(now)
                 return
+
+    # ------------------------------------- GARAGE-ONE-STEP-TURN-ON-1 learning
+
+    def _load_learned(self, raw: dict[str, Any]) -> None:
+        """Additive Store fields; a malformed field loads empty."""
+        def _dd(v: Any) -> dict:
+            return v if isinstance(v, dict) else {}
+
+        self._phones_seen = {p: {t: s for t, s in _dd(v).items() if isinstance(s, str)}
+                             for p, v in _dd(raw.get("phones_seen")).items()}
+        self._door_votes = {
+            p: [list(x) for x in v if isinstance(x, (list, tuple)) and len(x) == 2]
+            for p, v in _dd(raw.get("door_votes")).items() if isinstance(v, list)
+        }
+        self._car_bt = {p: {n: {k: int(c) for k, c in _dd(cnt).items()
+                                if isinstance(c, int)}
+                            for n, cnt in _dd(v).items()}
+                        for p, v in _dd(raw.get("car_bt")).items()}
+        self._setup_paged = {p: {r: s for r, s in _dd(v).items() if isinstance(s, str)}
+                             for p, v in _dd(raw.get("setup_paged")).items()}
+
+    def _save_soon(self) -> None:
+        try:
+            self._get_store().async_delay_save(self._persist_payload, 1)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Garage auto-open: learned save failed", exc_info=True)
+
+    def learned_for(self, person: str) -> dict[str, Any]:
+        """What the derivation reads for one person (``garage_derive``)."""
+        return {"phones_seen": dict(self._phones_seen.get(person) or {}),
+                "door_votes": list(self._door_votes.get(person) or []),
+                "car_bt": dict(self._car_bt.get(person) or {})}
+
+    def note_phones_seen(self, person: str, fixed: dict[str, str]) -> None:
+        """Sticky phones (D1.1): remember each phone's last fix. Saved only
+        when a stamp is new or older than GARAGE_INPUT_RESOLVE_TTL_S."""
+        mine = self._phones_seen.setdefault(person, {})
+        dirty = False
+        for tid, iso in (fixed or {}).items():
+            prev = self._stored_dt(mine.get(tid), "phones_seen")
+            cur = self._stored_dt(iso, "phones_seen")
+            if cur is None:
+                continue
+            if prev is None or (cur - prev).total_seconds() >= GARAGE_INPUT_RESOLVE_TTL_S:
+                mine[tid] = iso
+                dirty = True
+        if dirty:
+            self._save_soon()
+
+    def _edge_is_stale(self, person: str) -> bool:
+        from ..arrival_edges import stale_source_arrival  # noqa: PLC0415
+        from ..const import LOCK_ARRIVAL_STALE_SOURCE_S  # noqa: PLC0415
+
+        try:
+            return bool(stale_source_arrival(
+                self._hass.states.get, person, LOCK_ARRIVAL_STALE_SOURCE_S))
+        except Exception:  # noqa: BLE001
+            return True  # fail closed: an unreadable edge casts no vote
+
+    def note_door_pairing(self, *, now: datetime, door: str | None = None,
+                          person: str | None = None) -> None:
+        """D1.5 / §4.1: a door vote needs EXACTLY one resident (``is_resident``)
+        non-stale home edge paired with EXACTLY one door's manual open
+        (edge <= GARAGE_PAIR_EDGE_BEFORE_OPEN_S before the open, or the open
+        <= GARAGE_PAIR_OPEN_BEFORE_EDGE_S before the edge). A second
+        resident pairing with the same open retracts the vote."""
+        from .security_lock_regime import is_resident  # noqa: PLC0415
+
+        cfg = self._cfg()
+
+        def _paired(edge_at: datetime, open_at: datetime) -> bool:
+            dt_s = (open_at - edge_at).total_seconds()
+            return (0 <= dt_s <= GARAGE_PAIR_EDGE_BEFORE_OPEN_S
+                    or 0 <= -dt_s <= GARAGE_PAIR_OPEN_BEFORE_EDGE_S)
+
+        if person is not None:
+            if not is_resident(person, cfg):
+                return
+            stale = self._edge_is_stale(person)
+            self._pair_edges.append((person, now, stale))
+            if stale:
+                return
+            opens = [(d, t) for d, t in self._manual_opens if _paired(now, t)]
+        else:
+            opens = [(door, now)]
+        for o_door, o_at in opens:
+            key = (o_door, o_at.isoformat())
+            edges = {p for p, at, st in self._pair_edges if not st and _paired(at, o_at)}
+            for p in edges:
+                arr = self._person_arrivals.setdefault(p, deque(maxlen=50))
+                if not arr or arr[-1] != o_at:
+                    arr.append(o_at)
+            other_doors = {d for d, t in self._manual_opens if d != o_door
+                           and abs((t - o_at).total_seconds()) <= GARAGE_PAIR_EDGE_BEFORE_OPEN_S}
+            if other_doors:
+                # A second door's open in the window makes earlier votes on
+                # the other doors ambiguous too: retract them.
+                for (v_door, v_iso), voted in list(self._open_votes.items()):
+                    v_at = self._stored_dt(v_iso, "open_votes")
+                    if (voted is not None and v_door in other_doors and v_at is not None
+                            and abs((v_at - o_at).total_seconds()) <= GARAGE_PAIR_EDGE_BEFORE_OPEN_S):
+                        self._retract_vote(voted, v_door, v_at)
+                        self._open_votes[(v_door, v_iso)] = None
+            if key in self._open_votes:
+                voted = self._open_votes[key]
+                if voted is not None and edges != {voted}:
+                    self._retract_vote(voted, o_door, o_at)
+                    self._open_votes[key] = None
+                continue
+            if not edges:
+                continue  # undecided: a later edge may still pair with it
+            if len(edges) != 1 or other_doors or len(opens) != 1:
+                self._open_votes[key] = None  # ambiguous for good
+                continue
+            (p,) = tuple(edges)
+            self._cast_vote(p, o_door, o_at, now)
+            self._open_votes[key] = p
+        if len(self._open_votes) > 200:
+            for k in list(self._open_votes)[:-200]:
+                self._open_votes.pop(k, None)
+
+    def _cast_vote(self, person: str, door: str, open_at: datetime, now: datetime) -> None:
+        from ..const import GARAGE_DOOR_LEARN_KEEP  # noqa: PLC0415
+
+        votes = self._door_votes.setdefault(person, [])
+        votes.append([door, open_at.isoformat()])
+        del votes[:-GARAGE_DOOR_LEARN_KEEP]
+        self._door_vote_at[person] = now
+        self._learn_car_bt_arrival(person)
+        self._save_soon()
+
+    def _retract_vote(self, person: str, door: str, open_at: datetime) -> None:
+        votes = self._door_votes.get(person) or []
+        rec = [door, open_at.isoformat()]
+        if rec in votes:
+            votes.remove(rec)
+            self._save_soon()
+
+    def _bt_sensors(self, person: str) -> list[str]:
+        prod = self._producer()
+        d = None
+        if prod is not None:
+            try:
+                d = prod.derived(person)
+            except Exception:  # noqa: BLE001
+                d = None
+        return list(getattr(d, "bt_sensors", None) or [])
+
+    def _bt_names(self, person: str) -> set[str]:
+        from ..arrival_approach import bt_connected_names  # noqa: PLC0415
+
+        names: set[str] = set()
+        for eid in self._bt_sensors(person):
+            st = self._hass.states.get(eid)
+            names.update(bt_connected_names(getattr(st, "attributes", None)) or [])
+        return names
+
+    def _learn_car_bt_arrival(self, person: str) -> None:
+        """§4.2: each name connected at a voted arrival counts once."""
+        from ..const import GARAGE_CAR_BT_LEARN_MIN  # noqa: PLC0415
+
+        if GARAGE_CAR_BT_LEARN_MIN <= 0:
+            return
+        mine = self._car_bt.setdefault(person, {})
+        for name in self._bt_names(person):
+            c = mine.setdefault(name, {"arr": 0, "home_seen": 0, "home_absent": 0})
+            c["arr"] = c.get("arr", 0) + 1
+
+    def _sample_car_bt_home(self, now: datetime) -> None:
+        """§4.2 contrast: at most one sample per GARAGE_CAR_BT_CONTRAST_SAMPLE_S
+        per resident who reads home and is not arriving (last home edge older
+        than GARAGE_CAR_BT_ARRIVAL_WINDOW_S)."""
+        from ..const import (  # noqa: PLC0415
+            GARAGE_CAR_BT_ARRIVAL_WINDOW_S,
+            GARAGE_CAR_BT_CONTRAST_SAMPLE_S,
+        )
+
+        dirty = False
+        for person, cands in self._car_bt.items():
+            if not cands:
+                continue
+            st = self._hass.states.get(person)
+            if getattr(st, "state", None) != "home":
+                continue
+            edge = self._home_edges.get(person)
+            if edge is not None and (now - edge).total_seconds() < GARAGE_CAR_BT_ARRIVAL_WINDOW_S:
+                continue
+            last = self._bt_sampled_at.get(person)
+            if last is not None and (now - last).total_seconds() < GARAGE_CAR_BT_CONTRAST_SAMPLE_S:
+                continue
+            if not self._bt_sensors(person):
+                continue
+            self._bt_sampled_at[person] = now
+            names = self._bt_names(person)
+            for name, c in cands.items():
+                key = "home_seen" if name in names else "home_absent"
+                c[key] = c.get(key, 0) + 1
+            dirty = True
+        if dirty:
+            self._save_soon()
+
+    def setup_rows(self) -> dict[str, dict[str, Any]]:
+        """Per allowlisted person: status, reason, line and the derived
+        values (D2.4 snapshot attribute, the form summary, the setup page)."""
+        from .. import garage_derive as GD  # noqa: PLC0415
+
+        prod = self._producer()
+        out: dict[str, dict[str, Any]] = {}
+        for p in self.persons():
+            d = None
+            if prod is not None:
+                try:
+                    d = prod.derived(p)
+                except Exception:  # noqa: BLE001
+                    d = None
+            if d is None:
+                d = GD.DerivedInputs(person=p, health=[GD.H_NO_PHONE])
+            d.doors = self.effective_doors(p)
+            status, reason = GD.setup_status(d, required=self.required_signals())
+            out[p] = {
+                "line": GD.summary_line(self._hass, d, status, reason, self._c._friendly),
+                "status": status, "reason": reason,
+                "doors": list(d.doors)[:5], "doors_source": d.doors_source,
+                "phones": list(d.phones)[:5], "in_car": list(d.in_car)[:5],
+                "in_car_source": d.in_car_source, "car_bt": list(d.car_bt)[:5],
+                "car_bt_candidates": list(d.car_bt_candidates)[:5],
+                "health": list(d.health)[:5],
+                "_derived": d,
+            }
+        return out
+
+    def _setup_page(self, person: str, reason: str, text: str, now: datetime) -> bool:
+        """D2.5: one page per person per reason per GARAGE_SETUP_PAGE_D,
+        persisted in the Store (survives restarts; NOT ``_page_once``)."""
+        from ..const import GARAGE_SETUP_PAGE_D  # noqa: PLC0415
+
+        mine = self._setup_paged.setdefault(person, {})
+        last = self._stored_dt(mine.get(reason), "setup_paged")
+        if last is not None and (now - last).total_seconds() < GARAGE_SETUP_PAGE_D * 86400:
+            return False
+        mine[reason] = now.isoformat()
+        self._save_soon()
+        nm = (self._hass.data.get(DOMAIN) or {}).get("notification_manager")
+        if nm is not None:
+            from .base import Severity  # noqa: PLC0415
+
+            self._c.spawn(self._c._notify(
+                nm, Severity.MEDIUM, "Garage auto-open setup",
+                f"{self._c.person_name(person)}: {text}",
+                "garage_auto_readiness", f"garage_auto:setup:{reason}:{person}",
+            ))
+        return True
+
+    def _setup_tick(self, now: datetime) -> None:
+        """INV-O4: page each allowlisted person's phone-side setup gaps and
+        the §5 zero-fire trip-wires (no page while no door is configured)."""
+        from .. import garage_derive as GD  # noqa: PLC0415
+        from ..const import (  # noqa: PLC0415
+            GARAGE_TRIPWIRE_MIN_ARRIVALS,
+            GARAGE_TRIPWIRE_WINDOW_D,
+        )
+
+        if not self._c._doors:
+            return
+        cutoff = now - timedelta(days=GARAGE_TRIPWIRE_WINDOW_D)
+        for p, row in self.setup_rows().items():
+            d = row["_derived"]
+            for reason in GD.page_reasons(d, row["status"], row["reason"]):
+                self._setup_page(p, reason, GD.reason_text(reason), now)
+            arrivals = sum(1 for t in self._person_arrivals.get(p, ()) if t >= cutoff)
+            if arrivals < GARAGE_TRIPWIRE_MIN_ARRIVALS:
+                continue
+            vote_at = self._door_vote_at.get(p)
+            if (len(self._c._doors) > 1 and d.doors_source != GD.SRC_EXPLICIT
+                    and (vote_at is None or vote_at < cutoff)):
+                self._setup_page(p, "tripwire_door",
+                                 f"{arrivals} arrivals and no door learned", now)
+            last_car = self._last_in_car.get(p)
+            if d.in_car and d.in_car_source != GD.SRC_EXPLICIT and (
+                    last_car is None or last_car < cutoff):
+                self._setup_page(p, "tripwire_in_car",
+                                 f"{arrivals} arrivals and the phone never read in-car", now)
 
     def tick(self, now: datetime) -> None:
         from .. import arrival_approach as AA  # noqa: PLC0415
@@ -2883,6 +3191,9 @@ class AutoOpenController:
         if not self._registered:
             self.register_decision()
         self._expire_lead_watches(now)
+        # GARAGE-ONE-STEP-TURN-ON-1: car-BT contrast samples + setup pages.
+        self._sample_car_bt_home(now)
+        self._setup_tick(now)
         cutoff = now - timedelta(days=GARAGE_TRIPWIRE_WINDOW_D)
         arrivals = sum(1 for at in self._arrivals if at >= cutoff)
         prod = self._producer()
@@ -2947,4 +3258,15 @@ class AutoOpenController:
             },
             "garage_auto_open_threshold_source": self._threshold_source_now(),
             "garage_auto_open_leads": [list(x) for x in list(self._leads)[-10:]],
+            "garage_auto_open_setup": self.setup_snapshot(),
         }
+
+    def setup_snapshot(self) -> dict[str, Any]:
+        """D2.4: the per-person setup rows (display only, max 8 persons)."""
+        try:
+            rows = self.setup_rows()
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Garage auto-open: setup rows failed", exc_info=True)
+            return {}
+        return {p: {k: v for k, v in r.items() if k != "_derived"}
+                for p, r in list(rows.items())[:8]}

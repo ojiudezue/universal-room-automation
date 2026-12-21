@@ -1604,25 +1604,38 @@ async def test_security_form_turn_on_waits_for_validation_and_needs_the_calibrat
     assert res2["errors"] == {"garage_auto_open_turn_on": "garage_turn_on_failed"}
 
 
+def _flat_schema(schema):
+    """GARAGE-ONE-STEP-TURN-ON-1: the Security step nests the hand-set garage
+    fields in the collapsed ``garage_advanced`` section; flatten it."""
+    out = {}
+    for k, v in schema.schema.items():
+        inner = getattr(v, "schema", None)
+        if str(k) == "garage_advanced" and inner is not None:
+            out.update(inner.schema)
+        else:
+            out[k] = v
+    return out
+
 @pytest.mark.asyncio
 async def test_security_form_shut_by_time_keeps_clears_and_offers_no_legacy_signal():
     cls = _step()
     stored = {"garage_shut_by_time": "22:00:00",
               "garage_open_required_signals": ["in_car", "camera_vehicle"]}
     form = await cls.async_step_coordinator_security(_fake(stored), None)
-    keys = [str(k) for k in form["schema"].schema]
+    flat = _flat_schema(form["schema"])
+    keys = [str(k) for k in flat]
     assert {"garage_shut_by_time", "garage_shut_by_clear", "garage_auto_open_turn_on"} <= set(keys)
-    sel = next(v for k, v in form["schema"].schema.items() if str(k) == "garage_open_required_signals")
+    sel = next(v for k, v in flat.items() if str(k) == "garage_open_required_signals")
     opts = sel.serialize()["selector"]["select"]["options"]
     assert "camera_vehicle" not in opts and "exterior_vehicle" not in opts  # D-L4
     assert opts == ["in_car", "house_ble", "phone_gps"]
-    default = next(k for k in form["schema"].schema if str(k) == "garage_open_required_signals").default()
+    default = next(k for k in flat if str(k) == "garage_open_required_signals").default()
     assert default == ["in_car"]
     # A hand-set `exterior_vehicle` (plan §9, per house on request) is not
     # offered, does not block Submit, and survives a form save.
     hand = {"garage_open_required_signals": ["in_car", "exterior_vehicle"]}
     form2 = await cls.async_step_coordinator_security(_fake(hand), None)
-    assert next(k for k in form2["schema"].schema
+    assert next(k for k in _flat_schema(form2["schema"])
                 if str(k) == "garage_open_required_signals").default() == ["in_car"]
     res = await cls.async_step_coordinator_security(
         _fake(hand), {"garage_open_required_signals": ["phone_gps"]})
