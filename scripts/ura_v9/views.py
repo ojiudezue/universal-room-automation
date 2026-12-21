@@ -33,6 +33,8 @@ TEMPLATES: dict = {}
 PHONE = "(max-width: 700px)"
 TABLET = "(min-width: 701px) and (max-width: 1200px)"
 COMPACT = "(max-width: 1200px)"
+# Bottom screen-edge inset (phone navigation bar / home indicator); 0 on screens without one.
+SAFE_BOTTOM = "var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))"
 WALL = "(min-width: 1201px)"
 # Compact: content defines tile height and absolutely placed blocks (buttons, switch rows, nested cards)
 # flow below the tile body instead of overlapping it. Wall panels (1280 px) never match.
@@ -172,8 +174,11 @@ def rail(active, owner):
         bb = b.get("card", b)
         bb.pop("extra_styles", None)
         bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "border-radius" not in x and "height" not in x and not ("background" in x and x["background"] == "transparent")] + [{"border-radius": "0"}, {"height": "58px"}] + ([] if any(x.get("background") == TEAL for x in bb["styles"]["card"]) else [{"background": "rgba(18,20,21,.97)"}])
+        # The bar's background runs to the screen edge, but the buttons sit above the phone's own navigation bar
+        # (Android back/recents were drawn over them, 12-21): pad by the bottom inset. HA's page is viewport-fit=cover.
         bb["extra_styles"] = (f":host{{position:fixed !important;bottom:0 !important;left:calc({i} * 100vw / {n}) !important;width:calc(100vw / {n}) !important;"
-                              f"height:58px !important;max-width:none !important;z-index:6 !important;background:rgba(18,20,21,.97);display:block !important;"
+                              f"height:calc(58px + {SAFE_BOTTOM}) !important;padding-bottom:{SAFE_BOTTOM} !important;box-sizing:border-box !important;"
+                              f"max-width:none !important;z-index:6 !important;background:rgba(18,20,21,.97);display:block !important;"
                               f"border-top:1px solid rgba(255,255,255,.06)}}")
     # Wall rail stays put while long views (Energy, All rooms, Cameras, room pages) scroll: each button is pinned to
     # the viewport at its own slot; the grid's 64 px rail column keeps the space.
@@ -246,14 +251,14 @@ def view(path, title, areas, cols, rows, cards, owner, scroll=False, height="100
                 "grid-template-rows": "auto",
                 "grid-auto-rows": "auto",
                 "grid-template-areas": "\n".join(f'"{a}"' for a in ["rail"] + order),
-                "padding": "10px 10px 76px",
+                "padding": f"10px 10px calc(76px + {SAFE_BOTTOM})",
                 "height": "auto",
             }, TABLET: {
                 "grid-template-columns": "minmax(0, 1fr) minmax(0, 1fr)",
                 "grid-template-rows": "auto",
                 "grid-auto-rows": "auto",
                 "grid-template-areas": "\n".join(['"rail rail"'] + _tablet_areas(areas, order, set(tablet_full))),
-                "padding": "12px 14px 80px",
+                "padding": f"12px 14px calc(80px + {SAFE_BOTTOM})",
                 "height": "auto",
             }},
         },
