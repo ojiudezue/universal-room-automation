@@ -147,6 +147,8 @@ New persisted fields on `_Decision` (additive, `raw.get` defaults, `STORE_VERSIO
 `REFIT_MOVES_KEPT`: `{id, from, to, dir, reason, at, group}`), `last_move_group_count`, `undo_hold` (bool),
 `day0_attempted_hash`, `setup_steps` (per step, per subject: done, primary episode id, peak score), `guided_applied`.
 
+**Legacy records (v5.109.0).** `_Decision.load` sets `point_t = raw.get("point_t", raw.get("threshold") if raw.get("state") in ACTING_STATES else None)` and, when it took the legacy threshold, `basis = "legacy"`. Without this a stored `graduated`/`operator_accepted` record would load with `point_t` None and `result()` (`:1297-1302`) would report it as `training`, breaking INV-S1. (None exist live today; the rule is still required.)
+
 **"Has an operating point" = `point_t is not None`.** Acting state on the wire stays `operator_accepted` (plus `graduated`
 kept for v5.109.0 records), so every consumer check `state in {graduated, operator_accepted}` is unchanged. `result()`
 returns `threshold = point_t` for acting states.
@@ -161,10 +163,14 @@ Auto-open was not on and stays off", from the carried state. A same-hash registe
 The only writer of `point_t` besides the re-fit step (§5.4) and the guided fit (§5.5).
 - Refuses (False) when unregistered, Store load failed, `target_false_per_month <= 0`, `t > 0.99`, or `t` below
   `REFIT_FLOOR[safety_class]` unless `basis == "operator"`. Snaps `t` up to the next grid value.
-- `basis == "default"` is a **no-op returning True when `point_t` is already set** (a default never overwrites a fitted,
-  guided, re-fitted or operator value).
-- `off` blocks only automatic writers. An `explicit=True` call (operator/options action) clears `off`. Automatic callers
-  (`guided`, `refit`, `graduated`, `history_fit`) pass `explicit=False` and are refused while `off`.
+- **Order of checks:** (1) refusals above; (2) if `explicit=True` and the state is `off`, clear `off` (state back to
+  `operator_accepted`) FIRST; (3) only then, `basis == "default"` is a **no-op returning True when `point_t` is already
+  set** (a default never overwrites a fitted, guided, re-fitted or operator value). So turn off -> `accept_default` makes
+  the decision act again at its kept point.
+- `off` blocks only automatic writers. Automatic callers (`guided`, `refit`, `graduated`, `history_fit`) pass
+  `explicit=False` and are refused while `off`.
+- `turn_off` sets state `off` and **keeps `point_t`** (and `basis`, `refit_moves`); `result()` returns `threshold=None`
+  while `off`.
 - Never called on boot or from `register()`. `day0_fit` runs only after an explicit opt-in (§5.6).
 - Sets state `operator_accepted`, clears `d.offer`, `decline_paged`, `reminder_sent`, `declined_at`, records
   `point_set_at`, appends a `refit_moves` entry for non-default bases, and saves with `async_save` (not the delayed save),
@@ -185,7 +191,8 @@ The only writer of `point_t` besides the re-fit step (§5.4) and the guided fit 
   7-day requirements do not apply to an acting decision (they were graduation gates). No page; dashboard shows it.
 - **Undo:** verb `undo|<move_id>`. No-op unless `<move_id>` is the last move. Restores `from`, sets `undo_hold` (blocks
   raises and lowers until a new false group lands), saves with `async_save`. Routed through `handle_action`
-  (`:1189-1200`), the existing NM branch (`notification_manager.py:4313-4318`) and the CM buttons.
+  (`:1189-1200`), whose parser today accepts exactly two `|` parts (`:1196-1197`); it is extended to accept
+  `<decision_id>|undo|<move_id>` (three parts, verb `undo` only), all other verbs unchanged, the existing NM branch (`notification_manager.py:4313-4318`) and the CM buttons.
 - The old per-tick graduation rewrite (`:1079-1082`) is removed for acting decisions (§5.6).
 
 ### 5.5 Guided setup: the per-house measurement
@@ -197,6 +204,8 @@ get recall credit as today but no step credit) gets a `done_by` label; its peak 
 
 **Guided fit (one shot).** When every listed subject's `drive_in` is done and `guided_applied` is False:
 `g = highest grid value ≤ min(observed peaks) − GUIDED_MARGIN`, bounded below by `REFIT_FLOOR[safety_class]`.
+- Applies only when the current basis is `default`, `history_fit` or `legacy` (never over `operator`, `refit` or
+  `guided`; an operator-chosen number is not overridden by one drive-in).
 - If `g < point_t`: set `point_t = g`, `basis = guided`, page once with the numbers and Undo ("Ezinne's arrival scored 0.71;
   the door now opens at 0.69 for this house"). If `g` would be below the floor, set the floor and page that the person's
   evidence is weak (name the missing signal from the LR table).
@@ -258,10 +267,15 @@ no episodes) and the sensor is checked against `RUNBOOK_recorder_excludes.md`; i
 ## 6. Producer and consumer checks
 
 **Producer: `point_t`.** Precedence: operator Turn off > consumer option override (consumer-side, §5.7) > explicit
-`set_operating_point` (operator / default / accept) > guided fit (one-shot) > day-0 fit (replaces default only) >
-re-fit step. Default health: `GARAGE_OPEN_DEFAULT_THRESHOLD` from garage B0 #1; seed prior is a 7.35-day Madrone fit with
+`set_operating_point` with basis `operator` (accept, Undo) > guided fit (one-shot; replaces only `default`,
+`history_fit`, `legacy`) > day-0 fit (replaces only `default`) > `default` (never overwrites anything) ; the re-fit step
+moves whatever basis is current, one step, and is the only automatic writer after setup. Default health: `GARAGE_OPEN_DEFAULT_THRESHOLD` from garage B0 #1; seed prior is a 7.35-day Madrone fit with
 `false_by_t = {}`, so early lowering is impossible until local labels exist. Wigton starts on Madrone's default and
 reaches its own number at the guided fit (§5.5).
+
+**Silence trip-wires gated on opt-in.** The zero-evaluation and zero-label pages (`_tripwires`, `:1228-1239`) fire only
+for decisions with `point_t` set; an un-allowlisted `garage_open` (no point) never pages daily. The dashboard still
+shows its silence.
 
 **Fire check:** `garage_open` registered, `training`, all counts 0 at Madrone (README_v5.109.0); allowlist empty, so zero
 acted episodes is expected. New producers and their trip-wires: guided fit (setup deadline page), raise/lower (an acting
@@ -309,7 +323,9 @@ spread. Confirm live `purge_keep_days`. Report `docs/planning/AUDIT_setup_calibr
   `test_automatic_set_refused_while_off`, `test_set_clears_stale_offer`, `test_operator_set_uses_async_save`,
   `test_never_set_on_register_or_boot`, `test_register_without_default_or_day0_raises`,
   `test_garage_open_deploy_day_no_page_no_state_change` (INV-S5), `test_accept_default_wrapper_behaviour` (drives the
-  method, asserts state, basis and re-fit afterwards; no source inspection), `test_record_parse_failure_resets_and_pages`,
+  method, asserts state, basis and re-fit afterwards; no source inspection), `test_record_parse_failure_resets_and_pages`, `test_store_v1_record_migrates_keeps_threshold` (a v5.109.0
+  `graduated` and an `operator_accepted` record load with `point_t` = stored threshold, basis `legacy`, still acting),
+  `test_unregistered_decision_absent_from_snapshot` (INV-S5),
   `test_no_service_calls_full_run` (real NM notify stub, INV-S4).
 - **Live:** `.storage/universal_room_automation.decision_calibration` still `version: 1`; no `NotImplementedError` /
   migrate error in the log; `sensor.ura_decision_training` attributes include `decisions.garage_open.basis`; calibrator
@@ -318,15 +334,18 @@ spread. Confirm live `purge_keep_days`. Report `docs/planning/AUDIT_setup_calibr
 
 ### D2: Re-fit, undo, point metrics, health, override reporting
 §5.4, §5.7, §5.9.
-- **Verify:** 3 false groups in 14 days at target 1/month → one raise per new group; the stale window on following ticks
-  raises nothing.
+- **Verify:** 3 false groups in 14 days at target 1/month → **2 raises** (expected = 1 × 14/30.44 = 0.46; drift needs
+  > 3 × 0.46 = 1.38, so the first group alone raises nothing; the 2nd and 3rd each raise once); the stale window on
+  following ticks raises nothing.
 - **Tests:** `test_raise_once_per_new_false_group`, `test_no_raise_while_window_stale` (24 ticks after one burst → one
   move), `test_burst_across_midnight_one_raise`, `test_raise_at_cap_pages_at_max_no_move`,
   `test_page_keyed_on_move_id`, `test_lower_needs_min_labels_not_30_positives`, `test_lower_one_step_per_tick`,
   `test_lower_never_below_floor`, `test_undo_restores_and_holds_until_new_false`, `test_undo_stale_move_id_noop`,
   `test_undo_routed_nm_and_button`, `test_graduated_refit_not_overwritten_next_tick`,
   `test_point_metrics_present_at_default_point`, `test_health_states`,
-  `test_override_reported_and_refit_continues`. Config extremes: `REFIT_MIN_LABELS` unreachable, floor 0.99, target 1000,
+  `test_override_reported_and_refit_continues`, `test_refit_never_turns_off`, `test_three_false_groups_two_raises`,
+  `test_undo_parser_three_parts`, `test_turn_off_keeps_point_then_accept_default_acts_again`,
+  `test_guided_fit_never_overrides_operator_basis`, `test_silence_pages_only_after_optin`. Config extremes: `REFIT_MIN_LABELS` unreachable, floor 0.99, target 1000,
   `GUIDED_MARGIN` 0.
 - **Live:** none beyond D1 until someone is allowlisted (the decision is not acting today).
 
@@ -344,7 +363,7 @@ bump (safe under §5.2). **Tests:** `test_prior_absent_maps_to_nonpresent`, `tes
   `test_failsafe_open_does_not_complete_step`, `test_primary_subject_only_gets_step_credit`,
   `test_new_subject_reopens_and_refits_once`, `test_setup_deadline_partial_fit_offer`,
   `test_day0_fit_runs_once_per_hash_after_optin`, `test_day0_fit_cancelled_on_stop`,
-  `test_day0_fit_check_and_set_after_await`, `test_day0_fit_replaces_default_not_guided`.
+  `test_day0_fit_check_and_set_after_await`, `test_day0_fit_timeout_leaves_state`, `test_day0_fit_replaces_default_not_guided`.
 - **Live:** after the first allowlisted person's drive-in at Madrone, `setup_steps.drive_in.<person>.done` true with a peak
   score; if the peak is below the point, a `guided` move appears with a page.
 
