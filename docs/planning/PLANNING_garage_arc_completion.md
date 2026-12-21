@@ -532,3 +532,27 @@ A/B/C(mutation)/D + G; orchestrator re-mutation of the ring-key sites, `door_not
 - **T13 (NEW) sweep and D1 at Wigton:** enabling Security there arms the 30-min sweep and the empty-garage close, which
   close the garage all day, beyond the household's "shut by a set time" ask. Options: sweep + D1 on (Madrone behaviour);
   D1 off + sweep interval long, shut-by only (closest to the ask); or ask the household.
+
+---
+
+## 13. Build corrections (2026-12-20, branch `garage-completion`; code wins)
+
+Citations re-verified during the build. Where the plan and the code disagreed, the code is recorded here and the plan
+text above is NOT retro-edited (so the review trail stays legible).
+
+| Plan says | Code (verified) | Effect on the build |
+|---|---|---|
+| `security_lock_regime.py:597` `_is_resident` | `def _is_resident` is at :598; the rule is now the module function `is_resident(person, cfg)` (+ `excluded_persons(cfg)`) with the method delegating | §1.4 reuse done as "extract, no second copy" |
+| `camera_census._get_integration_camera_list` at :2431, used :2830 | `def` at :2827; :2431 is a caller | B1 does not call it: the exterior set is read directly from the INTEGRATION entry's `CONF_PERIMETER_CAMERAS` in `GarageAutoController._perimeter_cameras()` (same option, no cross-module private call) |
+| `security.py:561`, `__init__.py:3854` sweep "30 min" | default 30 and the unit is MINUTES (`security.py:963` `timedelta(minutes=...)`); Madrone's live CM value is 60 | T13 wording unchanged; the sweep is a period, not the shut-by |
+| `notification_manager.py`, `security_garage_auto.py`, `decision_calibration.py` cited without a directory | all three live under `domain_coordinators/` | none |
+| `accept_offer` :1157 "requires DECLINED" | confirmed; hence the new `accept_default(decision_id, threshold, now)` (I0), callable from ANY state, called only from the Security form's turn-on action | §6 I0 |
+| INV-C1 rejection rules: room camera, not perimeter, cover device | B0 §4 found `camera.garage_b_2` perimeter-listed AND in a garage area, so a third rule was added: a camera whose own area is a configured door's garage area is interior (`garage_area`). Rejections are logged once per door at WARNING and exposed as `garage_auto_rejected_approach_cameras` | INV-C1 holds with the extra rule; the plan's two-list wording was insufficient for the live config |
+| B2a "iCloud3 tracker on each `person.*`" | NOT done on the HA person (coordinator 2026-12-20). Linked inside URA: People → My garage → `phone_trackers` (registry platform must be `icloud3` or `mobile_app`; validated in the form AND again in the producer). Mirror dedupe: an iCloud3 tracker whose `mobile_app` attribute names a tracker already in the person's GPS set is dropped as the same evidence source (B0 finding 2) | B2a gate GO stands; no `.storage/person` edit |
+| B2b binding: "stale binding = unbound" | a `garage_doors` entry no longer configured yields NO effective doors (not "every door"); the person is scored, never acted for, until the profile is fixed | fail-closed on config drift |
+| §7 B2 "auto-open only with exactly one bound door" | implemented as blocker `multi_door_person`; AND when an auto attempt is blocked only by that, the evaluation falls through to the ask prompt even above the open threshold, so a two-door unbound person is asked, not silently ignored | T6 |
+| §6 (1) `accept_default` from setup/boot | never; only the explicit turn-on toggle on the Security form, which also stores `garage_auto_open_accepted_at` in CM options | coordinator note (1) |
+| §6 (2) `arrival_nb_v2` hash reset drops OPERATOR_ACCEPTED | `register()` now carries OPERATOR_ACCEPTED + `accepted_t` + threshold onto the fresh record after a hash reset (cheap, done) | coordinator note (2) |
+| §6 (4) override vs calibrator | `CONF_GARAGE_OPEN_MIN_CONFIDENCE` still wins; the source in effect is exposed as `garage_auto_open_threshold_source` (`operator_min_confidence` / `calibrator` / `default`) | coordinator note (4) |
+| B3 catch-up "no catch-up on a day whose run already happened" | enforced in `async_run_schedule` (persisted `last_run_local_date`), the catch-up only checks the window; one site, not two | INV-C3 unchanged |
+| `_schedule_try` outcome table `already_*` | unreachable by construction (both callers filter on the door's state synchronously before calling); kept as a defensive row, not mutation-anchored | review note |

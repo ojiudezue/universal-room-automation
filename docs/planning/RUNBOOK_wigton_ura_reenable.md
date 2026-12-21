@@ -44,3 +44,31 @@ Disable all URA entries (`config_entries/disable`, rooms first, 🏠 Home last).
 ## Instrumentation to remove at the end
 - Profiler asyncio debug (`profiler.set_asyncio_debug enabled:false`) once G1 is closed.
 - `/tmp/hawatch.sh` in the SSH add-on (dies on add-on restart).
+
+## Stage 3b — Garage (B4 of `PLANNING_garage_arc_completion.md`; config only, needs v5.109.1+)
+
+Prerequisites: T8 (Security coordinator on at Wigton) and the household's answer on T13 (close all day vs shut-by only).
+Nothing here is code; every step is a form or a device setting.
+
+1. Fit the ratgdo32 disco; adopt in ESPHome. The cover must be `platform` `esphome` with `device_class` `garage`
+   (INV-G6 discrete-door rule) before URA will command it.
+2. Put the opener device in a `Garage` area; create the URA Garage room on it; ratgdo motion goes in `motion_sensors`.
+   The laser ("vehicle detected" on the cover's device) is picked up automatically as a GARAGE-vehicle input: it is
+   edge-only for close safety (INV-C6, a parked car never blocks) and never reaches the open score (INV-C1). Do not add
+   it as an occupancy input.
+3. CM → Security: add the cover to the garage entities. **T13 default until the household answers: leave
+   `switch.ura_security_garage_auto_close` OFF** (D1 empty-close off). The shut-by close is independent of that switch.
+   Sweep interval (`security_lock_check_interval`, minutes) per the household's answer.
+4. Opener device: Closing Delay 5-10 s; calibrate "Vehicle distance target" with the car parked.
+5. CM → People → Omonele → My garage: `garage_doors` = the cover; `in_car_entities` =
+   `binary_sensor.omonele_android_android_auto` and/or her phone's Bluetooth-connection sensor with `car_bluetooth` =
+   the car's Bluetooth name as B0 read it; `phone_trackers` only if her phone location is on a tracker that is NOT already
+   on `person.omonele` (platform must be `icloud3` or `mobile_app`; others are dropped). Phone: Nearby devices + Physical
+   activity permissions; High Accuracy Mode ring ~1500 m AND car Bluetooth.
+6. Shut-by time: `time.ura_garage_shut_by` (or the Security form). Blank = off. Fires once per local day, retries for
+   60 min on the 30 s tick, alerts once after 15 min with a Close button, never re-closes a door opened after the run.
+7. Auto-open: Security form → "Turn on garage auto-open now" (T12; records the opt-in, acts at 0.80). Ask prompt:
+   T9 says ask confidence 0 at Wigton = `garage_ask_min_confidence` 0 in the same form (config, no code).
+8. Live checks when fitted: cover resolves as discrete; first close (empty or schedule) in the decision log through the
+   helper; `garage_auto_vehicle_sources` lists the laser and `arrival_exterior_vehicle_sources` does not; a parked car
+   does not block the shut-by close; Omonele's in-car flips on one drive.
