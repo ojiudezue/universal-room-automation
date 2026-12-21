@@ -17,11 +17,18 @@ line. Both read `GarageAutoController._inputs_cache`, which only filled when a d
 - The "approach camera dropped" warning in `_exterior_vehicle_legs` logs once per (door, camera, reason) instead of on
   every resolve, so the periodic warm-up does not repeat it.
 
+## Review
+MED-1 found and fixed. The first tick warm-up could run during boot, before the garage room entries had loaded. That
+cached a result with empty `room_coords` for 600 s, and a close in that window would have skipped the fused
+room-occupied gate. Fix: the tick warm-up runs only when `hass.is_running`. Also, during boot `door_inputs` no longer
+caches a result when a matched garage room has no coordinator yet, so the next call re-resolves. After start, a missing
+coordinator (failed or disabled room) is cached as before.
+
 ## Tests
 `quality/tests/test_garage_inputs_warmup.py`: tick with doors closed fills the cache and the snapshot shows the derived
 camera; warm-up runs in observation mode with auto-close off; a warm-up failure does not break the tick; the options
 page resolves when the cache is empty. Drills: removing the tick call turns two tests red; removing the options-page
-fallback turns one red. `test_garage_*.py` + `test_setup_calibration*.py`: 473 passed.
+fallback turns one red. Review tests: no warm-up before HA is running; an uncached boot result that caches once the room loads; a missing coordinator after start still caches; the dropped-camera warning logs once per key. Each guard was drilled red. All 30 harness-using test files + `test_setup_calibration*.py`: 1246 passed.
 
 ## Live
 - Within a minute of restart at Madrone, `sensor.ura_security_coordinator_security_armed_state` attribute

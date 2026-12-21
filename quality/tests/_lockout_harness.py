@@ -139,6 +139,7 @@ class World:
         hass.services = _Services()
         hass.config_entries = _ConfigEntries()
         hass.data = {}
+        hass.is_running = True  # post-start HA; boot-path tests set False
         hass.async_create_task = lambda coro, *a, **k: asyncio.get_event_loop().create_task(coro)
         hass.verify_event_loop_thread = lambda *a, **k: None
         self.dispatched: list = []

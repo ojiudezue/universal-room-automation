@@ -615,6 +615,7 @@ class GarageAutoController:
             return cached
         res = _DoorInputs()
         res.resolved_at = now
+        incomplete = False
         area = self._door_area(door)
         try:
             entries = list(self._hass.config_entries.async_entries(DOMAIN))
@@ -633,6 +634,8 @@ class GarageAutoController:
                 )
                 if coord is not None:
                     res.room_coords.append(coord)
+                else:
+                    incomplete = True  # room not set up yet: do not cache
                 for key in (CONF_MOTION_SENSORS, CONF_MMWAVE_SENSORS, CONF_OCCUPANCY_SENSORS):
                     raw = cfg.get(key) or []
                     if isinstance(raw, str):
@@ -668,6 +671,13 @@ class GarageAutoController:
         res.exterior_vehicle, res.rejected_cameras = self._exterior_vehicle_legs(
             door, entries, car_devices=res.car.devices,
         )
+        if incomplete and not getattr(self._hass, "is_running", False):
+            # Review MED-1: during boot a matched garage room may not have its
+            # coordinator yet; an uncached result re-resolves on the next call.
+            # Once HA is running a missing coordinator is a failed/disabled
+            # room, cached as before (otherwise it would re-resolve per call).
+            self._inputs_cache.pop(door, None)
+            return res
         self._inputs_cache[door] = res
         return res
 
@@ -1957,7 +1967,9 @@ class GarageAutoController:
         # GARAGE_INPUT_RESOLVE_TTL_S) so snapshot() and the options page show
         # the derived cameras before any door event. Runs whatever the
         # auto-close switch or observation mode say.
-        for door in self._doors:
+        # Review MED-1: only once HA is running (all room entries set up), so
+        # a boot-time resolution never caches an empty room_coords list.
+        for door in (self._doors if getattr(self._hass, "is_running", False) else ()):
             try:
                 self.door_inputs(door)
             except Exception:  # noqa: BLE001 — display warm-up never breaks the tick
