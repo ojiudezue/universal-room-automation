@@ -65,7 +65,8 @@ Nothing here is code; every step is a form or a device setting.
    the car's Bluetooth name as B0 read it; `phone_trackers` only if her phone location is on a tracker that is NOT already
    on `person.omonele` (platform must be `icloud3` or `mobile_app`; others are dropped). Phone: Nearby devices + Physical
    activity permissions; High Accuracy Mode ring ~1500 m AND car Bluetooth.
-6. Shut-by time: `time.ura_garage_shut_by` (or the Security form). Blank = off. Fires once per local day, retries for
+6. Shut-by time: the "Garage Shut-By Time" time entity on the Security Coordinator device (unique id
+   `universal_room_automation_garage_shut_by_time`), or the Security form. Blank = off. Fires once per local day, retries for
    60 min on the 30 s tick, alerts once after 15 min with a Close button, never re-closes a door opened after the run.
 7. Auto-open: Security form → "Turn on garage auto-open now" (T12; records the opt-in, acts at 0.80). Ask prompt:
    T9 says ask confidence 0 at Wigton = `garage_ask_min_confidence` 0 in the same form (config, no code).
