@@ -232,6 +232,10 @@ class GarageAutoController:
         self._close_failures: dict[str, int] = {}
         self._nm_sent: dict[str, str] = {}  # key -> ISO date of last page
         self._inputs_cache: dict[str, _DoorInputs] = {}
+        # Review M1 (2026-12-21): designated approach cameras that sit in a
+        # garage door's registry area (accepted; diag + one WARNING each).
+        self._approach_in_garage_area: dict[str, list[str]] = {}
+        self._garage_area_warned: set[str] = set()
         # D2: person -> {"edge_at": datetime, "unsub": callable}
         self._depart_hold: dict[str, dict[str, Any]] = {}
         # D2: door -> {"deadline": datetime, "due": datetime, "person": str}
@@ -609,6 +613,16 @@ class GarageAutoController:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Garage auto: camera device resolution failed", exc_info=True)
             return [], {c: "resolver_error" for c in cams}
+        # Review L1: the INV-C1 clause "no entity on a configured garage
+        # cover's registry device" - the door's own device never counts.
+        cover_dev = None
+        try:
+            ent = self._er_fn().async_get(door)
+            cover_dev = getattr(ent, "device_id", None) if ent is not None else None
+        except Exception:  # noqa: BLE001
+            cover_dev = None
+        garage_areas = {a for a in (self._door_area(d) for d in self._doors) if a}
+        in_garage_area: list[str] = []
         # Operator 2026-12-21 (INV-C1 relaxed): the operator's designation
         # is the authority on what a camera sees. Registry area and the
         # perimeter list no longer gate; only a room camera is refused.
@@ -624,6 +638,8 @@ class GarageAutoController:
                 reason = "unresolved"
             elif devs & interior_devs:
                 reason = "room_camera"  # incl. a `_2` twin of a room's camera
+            elif cover_dev and cover_dev in devs:
+                reason = "cover_device"
             if reason is not None:
                 rejected[cam] = reason
                 _LOGGER.warning(
@@ -632,6 +648,24 @@ class GarageAutoController:
                 )
                 continue
             accepted.append(cam)
+            try:
+                from ..camera_resolver import resolve_area_id_for_entity  # noqa: PLC0415
+
+                cam_area = resolve_area_id_for_entity(self._er_fn(), self._dr_fn(), cam)
+            except Exception:  # noqa: BLE001
+                cam_area = None
+            if cam_area and cam_area in garage_areas:
+                in_garage_area.append(cam)
+                if cam not in self._garage_area_warned:
+                    self._garage_area_warned.add(cam)
+                    _LOGGER.warning(
+                        "Garage auto: camera %s is in a garage area; if it is inside the "
+                        "garage, a parked car will boost every arrival", cam,
+                    )
+        if in_garage_area:
+            self._approach_in_garage_area[door] = in_garage_area
+        else:
+            self._approach_in_garage_area.pop(door, None)
         if not accepted:
             return [], rejected
         try:
@@ -1717,6 +1751,9 @@ class GarageAutoController:
             "garage_auto_rejected_approach_cameras": {
                 d: dict(self._inputs_cache[d].rejected_cameras)
                 for d in self._inputs_cache if self._inputs_cache[d].rejected_cameras
+            },
+            "garage_auto_approach_cameras_in_garage_area": {
+                d: list(c) for d, c in self._approach_in_garage_area.items()
             },
             "garage_shut_by_time": (
                 self._schedule_armed.isoformat() if self._schedule_armed else None

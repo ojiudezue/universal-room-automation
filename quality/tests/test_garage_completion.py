@@ -292,6 +292,41 @@ async def test_designated_camera_in_garage_area_off_perimeter_counts():
 
 
 @pytest.mark.asyncio
+async def test_designated_camera_on_the_cover_device_is_rejected():
+    """Review L1 (INV-C1 clause): a camera on the garage door's own registry
+    device never feeds that door's score."""
+    r = await make(approach={DOOR_A: [CAM_OUT, "camera.door_a_cam"]})
+    r.ents["camera.door_a_cam"] = SimpleNamespace(platform="ratgdo", area_id=None,
+                                                  device_id="dev_a")
+    CAM_DEV["camera.door_a_cam"] = "dev_a"
+    LEGS["camera.door_a_cam"] = ["binary_sensor.door_a_cam_vehicle"]
+    try:
+        r.ctrl._inputs_cache.clear()
+        inputs = r.ctrl.door_inputs(DOOR_A)
+        assert inputs.exterior_vehicle == [VEH_OUT]
+        assert inputs.rejected_cameras == {"camera.door_a_cam": "cover_device"}
+    finally:
+        CAM_DEV.pop("camera.door_a_cam", None)
+        LEGS.pop("camera.door_a_cam", None)
+
+
+@pytest.mark.asyncio
+async def test_designated_camera_in_garage_area_warns_once_and_is_listed(caplog):
+    """Review M1: accepted, but one WARNING per camera and a diag entry."""
+    import logging
+    r = await make(approach={DOOR_A: [CAM_LITE, CAM_OUT]})
+    with caplog.at_level(logging.WARNING):
+        assert r.ctrl.door_inputs(DOOR_A).exterior_vehicle == [VEH_LITE, VEH_OUT]
+        r.ctrl._inputs_cache.clear()
+        r.ctrl.door_inputs(DOOR_A)
+    msgs = [m for m in caplog.messages if "is in a garage area" in m]
+    assert msgs == [f"Garage auto: camera {CAM_LITE} is in a garage area; if it is "
+                    "inside the garage, a parked car will boost every arrival"]
+    snap = r.ctrl.snapshot()
+    assert snap["garage_auto_approach_cameras_in_garage_area"] == {DOOR_A: [CAM_LITE]}
+
+
+@pytest.mark.asyncio
 async def test_undesignated_camera_never_counts():
     """Only designated cameras count: a perimeter camera in no door's
     approach list feeds no door, and a camera designated for door A does

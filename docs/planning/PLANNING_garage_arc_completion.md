@@ -591,7 +591,10 @@ is in HA area `garage_a` (it is the Garage A door camera) and it was off the per
 raise that door's `exterior_vehicle`, and no leg of a camera that is, after registry sibling matching, a member of ANY
 room's `CONF_ROOM_CAMERAS` ever does. Registry area and `CONF_PERIMETER_CAMERAS` no longer gate: the designation is the
 authority on what a camera sees; the area is a coarse proxy, and moving the camera's area would change area-keyed camera
-lookups (`camera_census._cameras_by_area`). Rejection reasons left: `unresolved`, `room_camera`, `resolver_error`.
+lookups (`camera_census._cameras_by_area`). Rejection reasons left: `unresolved`, `room_camera`, `cover_device`
+(review L1: a camera on the door's own registry device, restoring that INV-C1 clause), `resolver_error`. Review M1: a
+designated camera in a garage door's area is still accepted, but logs one WARNING per camera ("if it is inside the
+garage, a parked car will boost every arrival") and is listed in `garage_auto_approach_cameras_in_garage_area`.
 Unchanged: camera evidence alone never opens or prompts (`_evidence_present` / `_prompt_evidence` / the ring rule need
 in-car, phone GPS or house BLE). Falsify: a designated non-room camera that does not feed its door, a room camera (or
 its `_2` twin) that does, or an undesignated camera that feeds any door.
