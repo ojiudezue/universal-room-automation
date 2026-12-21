@@ -1554,7 +1554,7 @@ class DecisionCalibrator:
                 if primary.get("score") is None:
                     continue
                 rec[subj] = {"done": True, "episode": primary["id"],
-                             "peak": round(float(primary["score"]), 4),
+                             "top_score": round(float(primary["score"]), 4),
                              "at": primary.get("labelled_at")}
             for subj in subjects:
                 # A-L1: each person's week starts when they are first listed.
@@ -1571,9 +1571,9 @@ class DecisionCalibrator:
             peaks = []
             for step in steps:
                 r = (d.setup_steps.get(step.id) or {}).get(subj) or {}
-                if not r.get("done") or r.get("peak") is None:
+                if not r.get("done") or r.get("top_score") is None:
                     break
-                peaks.append(float(r["peak"]))
+                peaks.append(float(r["top_score"]))
             else:
                 if peaks:
                     out[subj] = min(peaks)
@@ -2126,7 +2126,7 @@ class DecisionCalibrator:
             rec = d.setup_steps.get(step.id) or {}
             steps[step.id] = {
                 s: {"done": bool((rec.get(s) or {}).get("done")),
-                    "peak": (rec.get(s) or {}).get("peak")}
+                    "top_score": (rec.get(s) or {}).get("top_score")}
                 for s in subjects
             }
             total += len(subjects)

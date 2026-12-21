@@ -931,7 +931,7 @@ async def test_wigton_guided_fit_lowers_to_peak_minus_margin():
     mv = d_of(rig).refit_moves[-1]
     assert page[0]["actions"] == [{"action": f"URA_TRAINING|{DID}|undo|{mv['id']}",
                                    "title": "Undo"}]
-    assert r.setup_steps["drive_in"][Q] == {"done": True, "peak": 0.76}
+    assert r.setup_steps["drive_in"][Q] == {"done": True, "top_score": 0.76}
     assert r.setup_complete is True
 
 

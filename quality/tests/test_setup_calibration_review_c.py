@@ -24,7 +24,7 @@ from test_setup_calibration import (
 _MOVE = {"id": "m0000000001", "from": 0.80, "to": 0.81, "dir": "up",
          "reason": "false_burst", "at": "2026-12-20T09:00:00+00:00",
          "group": "g1", "from_basis": "default"}
-_STEPS = {"drive_in": {P: {"done": True, "episode": "e1", "peak": 0.79,
+_STEPS = {"drive_in": {P: {"done": True, "episode": "e1", "top_score": 0.79,
                            "at": "2026-12-20T09:00:00+00:00"}}}
 
 
@@ -244,7 +244,7 @@ async def test_second_drive_in_never_overwrites_a_done_peak():
     await guided_start(rig)
     drive_in(rig, 60, 0.85)
     drive_in(rig, 2 * 3600, 0.78)
-    assert d_of(rig).setup_steps["drive_in"][P]["peak"] == 0.85
+    assert d_of(rig).setup_steps["drive_in"][P]["top_score"] == 0.85
 
 
 # --------------------------------------------------- marker fallback (:1401)
