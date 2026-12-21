@@ -63,12 +63,13 @@ meta:
   - {"fid": "DP-NUMBER-DOUBLE-UNSUB-1@2026-12-14T02:36:15", "card_id": "DP-NUMBER-DOUBLE-UNSUB-1", "at": "2026-12-14T02:36:15", "outcome": "built", "headline": "Built to review (not deployed): four number settings no longer stop listening twice, which ends the 'Unable to remove unknown dispatcher' warnings on every restart. One review: SHIP. Full test suite: no new failures.", "acknowledged": false}
 cards:
 - id: GARAGE-ONE-STEP-TURN-ON-1
+  plan_review_2026_12_21: "Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors from every owned phone; iCloud3 identifier ('icloud3', name) verified on all 9 Madrone devices. READY TO BUILD 2026-12-21."
   title: 'Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found'
   thread: garage
-  status: in_progress
+  status: "in_progress"
   created: 2026-12-21 03:17
-  updated: 2026-12-21 03:17
-  refinement_status: initial
+  updated: "2026-12-21 03:37"
+  refinement_status: "refined"
   problem_solution:
   - 'Problem: to turn on garage auto-open for one person, the operator fills in eight or nine settings across two screens (people list, turn-on tick, door, phone trackers, in-car sensors, required evidence, approach cameras) and checks two phone settings. Nobody will do that; the operator called it horrendously complicated. Solution: the operator adds the person to the auto-open list and that is the whole setup. URA works out the door, the phones, the in-car sensors and the car''s Bluetooth from what Home Assistant already knows and from the person''s recent arrivals, shows what it found, and lets the operator override any of it.'
   approval: explicit
@@ -95,7 +96,7 @@ cards:
     - DECISION-TRAINING-MODE-1
     context: 'Parent: this is the garage arc''s turn-on path. Related: training already makes allowlisting the opt-in; this removes the other fields.'
   batch: garage-arc
-  next: 'ura-planner writing the plan (prior-art scan, per-field derivation, measure: which fields can be derived at Madrone and Wigton today). Then build after v5.109.3.'
+  next: "Build running (ura-builder, worktree garage-one-step from release-v5.109.3 7187504be). Then 3 framing-disjoint reviews + goal fidelity, orchestrator mutation, ship as v5.109.4."
   refs:
   - docs/planning/PLANNING_garage_arc_completion.md
   - docs/planning/AUDIT_garage_completion_b0.md

@@ -1,379 +1,426 @@
 # PLANNING: Garage auto-open turn-on in one step (GARAGE-ONE-STEP-TURN-ON-1)
 
+**STATUS: READY TO BUILD** (plan review FIX-REQUIRED, re-review FIX R1-R4 folded in, 2026-12-21).
+
 **Card:** GARAGE-ONE-STEP-TURN-ON-1 (parent GARAGE-ARRIVE-DEPART-AUTO-1, related DECISION-TRAINING-MODE-1).
 **Operator, 2026-12-21 (verbatim):** "It's horrendously complicated. No Bueno. We need smarter defaults that make it
 simpler especially for the operator to turn on."
-**Tier:** 2 (card). This plan recommends operator elevation to Tier 2-DB review (3 framings), see §9.
-**Sits on top of:** branch `training-setup-calibration` (v5.109.3: the first allowlist save is the opt-in) and branch
-`garage-approach-designation` (INV-C1 relaxed: any designated approach camera counts unless it is a room camera). Both
-read as diffs against develop 50237ea82. No build in this task.
+**Tier:** 2 (card). Recommended elevation: 3 review framings plus goal fidelity G (§9).
+**Sits on top of:** `release-v5.109.3` (7187504be, includes `training-setup-calibration`: the first allowlist save is the
+opt-in) and branch `garage-approach-designation` (any designated approach camera counts unless it is a room camera).
+All `file:line` below are on 7187504be unless marked. No build in this task.
+**Plan review:** `docs/reviews/code-review/PLAN_garage_one_step_turn_on_review.md` (FIX-REQUIRED, all HIGH/MEDIUM/LOW
+applied in this text).
 
-## 0. Shape
+## 0. Shape and honest step count
 
-The operator's one action: add a person to **Security → Auto-open people**. URA works out each person's phones, in-car
-sensor, car Bluetooth name and door from the registries and from that person's arrivals, shows one line per person
-saying what it found, and keeps every explicit setting as the winner. Two deliverables:
+The operator's one action: tick people in **Security → Auto-open people** and save. On that same screen URA shows, per
+resident, what it found (door, phone, in-car sensor) and, only for a resident whose phone it cannot find through the
+registry, one "which iPhone is theirs?" pick in the same save. Every explicit setting still wins.
 
-- **D1: one derivation resolver.** Every garage input for a person comes from one function, used by the producer, the
-  consumer and the form. It also fixes a live defect: iPads and Macs on `person.*` count as phones today.
-- **D2: what the operator sees and does.** A summary line per person, fewer fields on the form, a "fix this on the
-  phone" status with one page, and a one-tap owner pick for iCloud3-only phones.
+Two deliverables:
+- **D1: one derivation resolver** (producer side). Phones, in-car sensors, car Bluetooth candidates and the door come
+  from one function used by the producer, the controller and the form. It also fixes two live defects: an iPad that
+  reads `home` holds Oji's phone GPS at `home` today, and iPhone earbuds (A2DP) count as "in car".
+- **D2: what the operator sees** (form, summary, published snapshot, one persisted health page per person, and a
+  "install the HA app" path for iCloud3-only iPhones: the app's own Audio Output sensor reads CarPlay).
 
-The probe (§3) is already done and is this plan's go/no-go input; no separate B0.
+**Steps after this ships (operator steps / phone-side steps):**
+
+| House | Person | Operator | On the phone (person, once) | Result |
+|---|---|---|---|---|
+| Madrone | Oji | 1 (tick, save) | none | auto after the door is learned (2 paired arrivals); asks before that |
+| Madrone | Ezinne | 1 | turn on Audio Output in the HA app (paged) | asks until then, then auto |
+| Madrone | Jaya | 1 (tick + pick her iPhone, same save) | install the HA app and log in (paged); location may stay off | asks until her Audio Output first reads CarPlay, then auto |
+| Madrone | Ziri | 1 (same as Jaya) | same as Jaya | same |
+| Wigton | Omonele | 1, once a door is configured | none | asks until car BT is confirmed (§4.2), Android Auto counts if it ever reads on |
+| Wigton | Oji | 1 | turn on location in the HA app | `cannot` until then (paged) |
+| Wigton | Chienye, Kelechi, GrandmaJ | 1 | none possible (no phone in HA) | `cannot: no phone` (shown, paged once) |
+
+Today (develop) Madrone needs four operator steps per person (allowlist, turn-on tick, People → My garage door/phone/
+in-car, and in-car-by-device), and Jaya/Ziri stay ask-first forever. After this the operator does one; the residual is
+phone-side and URA says exactly what it is.
 
 ## 1. Institutional context verified
 
 ### 1.1 Reads (complete)
-`docs/readmes/README_v5.109.0.md`, `README_v5.109.2.md`, `README_v5.109.3.md` (training branch);
-`docs/planning/PLANNING_garage_arc_completion.md` (headers + §1-§13 skim, §13 build corrections read);
-`docs/planning/AUDIT_garage_completion_b0.md` (full); `docs/Coordinator/IDENTITY_FUSION_CAMERAS_MANUAL.md` §5.5 (full);
-`docs/planning/PLANNING_decision_training_mode.md` via the v5.109.3 README and the branch diff (guided fit, `SetupStep`,
-`subjects_fn`); `docs/planning/PLANNING_onboarding_simplify.md` (header: auto-detect-and-confirm precedent).
-Not read: PRESENCE state-of-play and SENSOR_FLEET_CLASSES. This plan reads `person.*`, BLE trackers and phone GPS as
-inputs owned by the garage producer and changes no presence or occupancy logic. A reviewer who judges that to be
-presence work should send it back.
+- Presence (this is presence work: it reads `person.*`, phone GPS and BLE edges): `docs/Coordinator/
+  PRESENCE_ARCHITECTURE_STATE_OF_PLAY.md` (full; relevant: §3 GPS assistive / BLE leads, ledger #23 and #33 iPad blips,
+  `arrival_edges.stale_source_arrival`, §11 ship checklist), `docs/architecture/SENSOR_FLEET_CLASSES.md` (full; no
+  tracker content, nothing re-litigated), `docs/planning/PLANNING_person_gps_freshest_wins.md` (full).
+- Garage: `README_v5.109.0.md`, `README_v5.109.2.md`, `README_v5.109.3.md`, `PLANNING_garage_arc_completion.md`
+  (§1-§13), `AUDIT_garage_completion_b0.md` (full), `PLANNING_decision_training_mode.md` (via the branch diff and
+  v5.109.3 README), `IDENTITY_FUSION_CAMERAS_MANUAL.md` §5.5, `PLANNING_onboarding_simplify.md` (auto-detect-and-confirm
+  precedent), the plan review above.
+- **Doc correction to record at build:** README v5.109.2 says the garage snapshot attributes are live. They are not:
+  no entity reads `GarageAutoController.snapshot()` (`security_garage_auto.py:2938`). Grep `snapshot()` in
+  `sensor.py`/`binary_sensor.py`/`switch.py`/`security.py`: the only security publisher is `regime.snapshot()` on
+  `SecurityArmedStateSensor` (`sensor.py:7991-7995`). D2.4 publishes it; the build fixes the README line.
 
-### 1.2 Code surveyed (file:line on develop 50237ea82)
-- `arrival_approach.py:356-460` `persons()` / `resolve()`: the person's evidence. `:390-460` reads `person.*`
-  `device_trackers` plus profile `phone_trackers`. Any `mobile_app`/`icloud3` tracker with `source_type: gps` joins
-  `gps`; an iCloud3 tracker whose `mobile_app` attribute names a tracker already in the set is dropped (`:432-440`).
-  In-car comes from profile first, then `CONF_PERSON_IN_CAR_ENTITIES` matched by device (`:441-456`).
-- `arrival_approach.py:166-174` `best_gps_state`: `home` outranks every other state.
-- `arrival_approach.py:191-215` `in_car_state_of`; `const.py:4612-4618` `GARAGE_IN_CAR_ON_STATES` (includes
-  `bluetooth a2dp`/`bluetooth hfp` since v5.109.2).
-- `domain_coordinators/security_garage_auto.py:1886-1917` `persons()` (allowlist) and `effective_doors()` (profile
-  `garage_doors`, unset = every door). `:2115-2138` evidence rules: a prompt needs phone GPS or house BLE, never a
-  camera. `:2140-2212` `open_blockers` (`not_allowlisted`, `door_not_bound`, `multi_door_person`, `minimum_signal` ...).
-  `:2801-2820` `note_manual_open` / `note_home_edge` already pair a person's home edge with a manual door open.
-  `:2872-2884` readiness page (`GARAGE_READINESS_NAG_D`). `:2886-2898` `snapshot()`.
-- `config_flow.py:8840-9075` Security step (allowlist, `CONF_PERSON_IN_CAR_ENTITIES`, required signals, turn-on tick,
-  shut-by). `:9185-9216` Garage cameras sub-step. `:10600-10716` People profile, "My garage" section (collapsed).
-  `:10717-10745` `_people_validate_trackers` (registry platform check).
-- `person_profiles.py:351-368` profile accessors. `person_ids.py` (one person-id rule; nothing garage-specific).
-- HA `mobile_app/webhook.py:512`: a sensor's registry `unique_id` is `f"{webhook_id}_{sensor_unique_id}"`, where
-  `sensor_unique_id` is declared by the companion app (verified in `.venv-ha` source).
+### 1.2 Code surveyed (7187504be)
+- `arrival_approach.py`: `phone_gps_state` 148, `best_gps_state` 166 (`home` outranks all), `in_car_state` 218,
+  `GARAGE_IN_CAR_ON_STATES` read at 199 (`in_car_state_of`, the single production reader; `in_car_state` is test-only),
+  `persons()` 356, `resolve()` 390 (trackers, iCloud3 mirror drop, in-car by device), `signals()` 563,
+  `arrival_in_car_entities` 696.
+- `domain_coordinators/security_garage_auto.py`: `_page_once` 1083 (one page per key per local day, `_nm_sent` in
+  memory, resets on restart), `_last_in_car` 1818 / 2323, `persons()` 1895, `_scored_persons()` 1903,
+  `effective_doors()` 1914, `note_manual_open` 2853 (stores only a timestamp, returns on the first scored person found),
+  `note_home_edge` 2861 (records no door), `tick` 2874 (readiness page 2924-2926), `snapshot` 2938.
+- `config_flow.py`: Security step (allowlist, in-car by device, required evidence, turn-on tick), People profile "My
+  garage" and `_people_validate_trackers` 10754, profile save path 10800-10847 (`merge_profile_save` + the stale-door
+  check `people_garage_door_unknown`).
+- `person_profiles.py`: `merge_profile_save` 299, garage accessors 351-368, `validate_profile` door check 388.
+- `person_coordinator.py:96` `_gps_newer_or_equal` and `:367-433` freshest-GPS-wins (`PERSON_GPS_FRESHEST_WINS_ENABLED`
+  `:91`).
+- `arrival_edges.py:73` `stale_source_arrival` (presence ledger #33 guard). `security_lock_regime.py:193` `is_resident`.
+- `hvac_override.py:880-907` `_resolve_context_user_to_person` and `notification_manager.py:4355-4378` (person ↔ HA
+  user by the `person.*` `user_id` attribute).
+- HA companion app iOS Shortcuts actions (companion.home-assistant.io/docs/integrations/siri-shortcuts, fetched
+  2026-12-21): "Control switch" and "Perform action". Used only by the parked in-car switch (§4.4).
+- `const.py:4528` `GARAGE_INPUT_RESOLVE_TTL_S` (600 s), `:4612` `GARAGE_IN_CAR_ON_STATES`.
+- HA: `mobile_app/webhook.py:512` registry `unique_id = f"{webhook_id}_{sensor_unique_id}"` and `:515`
+  `_extract_sensor_unique_id` (the suffix rule we reuse).
 
 ### 1.3 Prior-art scan: REUSE or BUILD (per piece)
 | Piece | Verdict | Where |
 |---|---|---|
-| Phone set per person | REUSE + EXTEND `ArrivalApproachProducer.resolve()` | `arrival_approach.py:390` |
-| Registry platform check for trackers | REUSE `GARAGE_PROFILE_TRACKER_PLATFORMS` | `const.py` (near 5888) |
-| iCloud3 mirror drop | REUSE `GARAGE_ICLOUD3_MIRROR_ATTR` | `arrival_approach.py:432-440` |
-| Phone vs tablet vs Mac | BUILD: read `os_name` from the mobile_app config entry | no equivalent; grep `os_name` in package: 0 hits |
-| person → phone via HA user | BUILD: `person.user_id` == mobile_app entry `user_id` | no equivalent (grep `user_id` + `mobile_app`: none in garage/presence) |
-| In-car sensor by app key | BUILD: suffix of `unique_id` after `webhook_id_` | replaces the device-match of `CONF_PERSON_IN_CAR_ENTITIES` (`:441-456`), which stays as explicit |
-| Door per person | REUSE pairing in `note_manual_open`/`note_home_edge` (`security_garage_auto.py:2801-2820`) + prompt door answers (`_send_door_choice` `:2413`); BUILD a per-person vote counter in the existing controller Store (`_persist_payload` `:2457`) | |
-| Car Bluetooth name (Android) | REUSE `bt_connected_names` (`arrival_approach.py:177`); BUILD learn-at-arrival counter in the same Store | |
-| Phone health page | REUSE + EXTEND readiness page (`security_garage_auto.py:2872`, `_page_once`) | |
-| Summary per person | BUILD one dict on `snapshot()` (`:2886`) + the Security step description placeholder (precedent `description_placeholders`, `config_flow.py:2015`) | |
-| Opt-in | REUSE training branch: first allowlist save calls `accept_default` | branch `training-setup-calibration`, `config_flow.py` +8898-8976 |
-| Guided drive-in | REUSE training `SetupStep("drive_in")`, `subjects_fn=persons` | same branch, `security_garage_auto.py` +2082-2090 |
-| Prompt when auto cannot act | REUSE G-HIGH-1 prompt path (`_PROMPTABLE_BLOCKERS`, `:2138`) | |
-| Approach cameras | REUSE as-is (optional, never needed to turn on) | branch `garage-approach-designation` |
-
-Greps run: `const.py`, `config_flow.py`, `sensor.py`/`binary_sensor.py`/`switch.py`/`button.py`/`number.py`,
-`domain_coordinators/*` for `os_name`, `user_id`, `location_permission`/`location-permission`, `unique_id` suffix
-reads, `car_bluetooth`, `garage_doors`, `suggest`. No existing location-permission reader (0 hits) and no
-`os_name` reader. One existing suggestion helper, `person_profiles.suggest_rooms` (rooms, not garage).
-**Snapshot publisher not found.** `GarageAutoController.snapshot()` (`security_garage_auto.py:1728-1756`) is not read
-by sensor/switch/binary_sensor/security.py (grep `garage_auto` + `snapshot`). The v5.109.2 README cites "snapshot"
-attributes as live. The D2 builder must find the publisher. If none exists, that is a finding, and D2 publishes it on
-`SecurityArmedStateSensor.extra_state_attributes` (`sensor.py:7980-7995`, beside `regime.snapshot()`).
+| Phone set per person | REUSE + EXTEND `resolve()` | `arrival_approach.py:390` |
+| `phone_gps` across several phones | REUSE freshest-real-reading rule (`_gps_newer_or_equal`) | `person_coordinator.py:96`, replaces `best_gps_state` 166 |
+| person ↔ HA user | REUSE the `user_id`-attribute walk | `hvac_override.py:880-907`, `notification_manager.py:4355-4378`; extracted to one helper, both callers keep behaviour |
+| Phone vs tablet vs Mac | BUILD: mobile_app config entry `data["os_name"]` | grep `os_name` in package: 0 |
+| App sensor key | REUSE HA's suffix rule | `mobile_app/webhook.py:515` |
+| iCloud3 device ↔ tracker | BUILD (executor read of iCloud3's stored config, joined through the entity registry) | §7 D1.1 |
+| iCloud3 mirror drop | REUSE `GARAGE_ICLOUD3_MIRROR_ATTR` | `arrival_approach.py` `resolve()` |
+| Suspicious home edge (iPad blip) | REUSE `stale_source_arrival` | `arrival_edges.py:73` |
+| Resident test | REUSE `is_resident` | `security_lock_regime.py:193` |
+| Door learning | **BUILD**: today's hooks store no door and pick the first scored person | `security_garage_auto.py:2853/2861` |
+| Car BT candidates (Android) | REUSE `bt_connected_names`; BUILD contrast counter | `arrival_approach.py` |
+| Persisted per-person page throttle | BUILD a field in the controller Store (`_persist_payload`), not `_page_once` | `security_garage_auto.py:1083` is per day, in memory |
+| Summary per person | BUILD on `snapshot()` 2938 + description placeholder | precedent `description_placeholders` in config_flow |
+| Snapshot publisher | BUILD: `SecurityArmedStateSensor.extra_state_attributes` beside `regime.snapshot()` | `sensor.py:7991-7995` |
+| In-car for iCloud3-only iPhones | REUSE the app's Audio Output sensor once the app is installed (D1.3 reads every phone device, fix or not); in-car switch PARKED | §4.4 |
+| Opt-in / guided drive-in | REUSE training (`accept_default`, `SetupStep("drive_in")`) | 7187504be |
+| Prompt when auto cannot act | REUSE `_PROMPTABLE_BLOCKERS` prompt path | `security_garage_auto.py` |
+| Approach cameras | REUSE as-is (optional) | branch `garage-approach-designation` |
 
 ### 1.4 Identity model and consumer class
-D1 produces the inputs to **F5 (P is arriving)** and reads **F1 (P home)**. The consumer is the **access class**
-(garage open, IDENTITY manual §5.5(a): never actuate from identity alone). Nothing here reads face or camera identity.
-Camera evidence still never opens or prompts.
+D1 produces inputs to **F5 (P is arriving)** and reads **F1 (P home)**. The consumer is **access class** (manual
+§5.5(a)). No face or camera identity is read. Camera evidence still never opens or prompts.
 
 ### 1.5 Config-first
-No setting delivers this. Every field already exists and is the complaint. Two operator actions would remove some
-fields without code (attach Ezinne's app tracker to `person.ezinne`; set `in_car_entities` by hand). The card's
-point is that the operator should not have to do them. The constraint forbids attaching iCloud3 trackers to `person.*`.
+No setting delivers one-step turn-on: every field exists and is the complaint. Removing Oji's iPad from `person.*`
+(done twice before, 2026-10-18 and v5.108.29, and it is back) is an operator action that does not stick; D1 makes the
+garage immune to it. Attaching iCloud3 trackers to `person.*` is forbidden.
 
 ## 2. Falsifiable invariants
 
-- **INV-O1 (explicit wins).** For every field (doors, phones, in-car, car Bluetooth, required signals), a non-empty
-  stored value is used verbatim and no derivation runs for that field. Break it with: a person with
-  `garage_doors=[A]` whose history votes B, where the open goes to B.
-- **INV-O2 (registry-bound acting inputs).** A derived input that can enable an AUTO open (phone tracker, in-car
-  entity, door binding, car Bluetooth name) comes only from: the person's `person.*` trackers; a mobile_app entry whose
-  `user_id` equals the person's `user_id`; an app sensor on such a phone's registry device; or that person's own paired
-  arrival/door events. It never comes from an entity-id or name string, and never from co-movement statistics. Break it
-  with: a derived phone, in-car entity or door that no such path produces (e.g. an iCloud3 tracker bound because its
-  `fname` matches the person's name).
-- **INV-O3 (never widens).** Derivation can only narrow doors (from "every configured door" to one) and never adds a
-  person to the allowlist. A derived door is a configured door. Break it with: a derived door outside
-  `CONF_SECURITY_GARAGE_ENTITIES`, or an open for a non-allowlisted person.
-- **INV-O4 (no silent no-op).** For every allowlisted person, the summary says one of `ready`, `asks first (reason)`,
-  or `cannot (reason)`. Every `cannot` raises at most one page per `GARAGE_READINESS_NAG_D` window. Break it with: an
-  allowlisted person who is never scored, never prompted and never paged.
-- **INV-O5 (phones only).** Only a tracker on a phone feeds `phone_gps`: mobile_app `os_name` in
-  `GARAGE_PHONE_OS_NAMES`, or an iCloud3 device whose iCloud3 config `device_type` is in `GARAGE_ICLOUD3_PHONE_TYPES`.
-  Break it with: an iPad or Mac that reads `home` while the person drives in.
+- **INV-O1 (explicit wins).** A non-empty stored value for any field (doors, phones, in-car, car BT, required signals)
+  is used verbatim and no derivation runs for it. Break: profile `garage_doors=[A]`, learned votes for B, open goes to B.
+- **INV-O2 (registry-bound acting inputs).** A derived input that can enable an AUTO open comes only from: the
+  person's `person.*` trackers; a mobile_app entry whose `user_id` equals the person's HA user; an app sensor on such a
+  phone's registry device (by app key); the person's own resident-only paired arrivals; or an explicit operator pick.
+  Never from an entity-id or name string, never from co-movement statistics. Break: an iCloud3 tracker bound because
+  its `fname` matches the person; a car BT name bound without contrast (§4.2).
+- **INV-O3 (never widens).** Derivation only narrows doors to one configured door and never adds a person to the
+  allowlist. Break: a derived door outside `CONF_SECURITY_GARAGE_ENTITIES`, or an open for a non-allowlisted person.
+- **INV-O4 (no silent no-op).** Every allowlisted person shows `ready`, `asks first (reason)` or `cannot (reason)`;
+  every non-`ready` reason with a phone-side fix pages at most once per `GARAGE_SETUP_PAGE_D`, persisted across
+  restarts. Break: an allowlisted person never scored, prompted or paged; or a page repeated after a restart.
+- **INV-O5 (phones only, freshest wins).** Only phones feed `phone_gps` (mobile_app `os_name` in
+  `GARAGE_PHONE_OS_NAMES`, or an iCloud3 device of a phone type), and among them the freshest real reading wins. Break:
+  an iPad reading `home` while the person drives in; or a phone left at home (`home`, older) beating the travelling
+  phone (`not_home`, newer).
 
-## 3. Measurement (done 2026-12-21 03:20-03:45 CST, read-only)
+## 3. Measurement (2026-12-21, read-only)
 
-Method: `ssh ha` / `ssh wigton`, `sudo python3 -` reading `.storage/{person, core.entity_registry,
-core.device_registry, core.config_entries, icloud3/configuration}`; live states through the supervisor API (token
-read in-process, never printed); recorder opened `mode=ro`. Scripts are in the scratchpad
-`/private/tmp/claude-501/s/453826036758/scratchpad/onestep/` (`probe_onestep.py`, `corr.py`, `bt.py`, `a2dp.py`).
-Recorder depth: Madrone 7.75 d (purge 7), Wigton since ~12-10. The card asked for 30 days, but neither house holds
-that much.
+`ssh ha` / `ssh wigton`, `sudo python3 -` reading `.storage/{person, core.entity_registry, core.device_registry,
+core.config_entries, icloud3/configuration}`; live states through the supervisor API (token read in-process, never
+printed); recorder `mode=ro`. Scripts: `/private/tmp/claude-501/s/453826036758/scratchpad/onestep/`
+(`probe_onestep.py`, `corr.py`, `bt.py`, `a2dp.py`, `a2dp2.py`). Recorder depth: Madrone 7.75 d, Wigton ~11 d; the
+card's 30 days are not available.
 
-### 3.1 What each field would derive to today
+### 3.1 What each field derives to today
 
-**Madrone** (doors `cover.ratgdov25i_dbfe2a_door`, `cover.konnected_f0f5bd523b00_garage_door`; manual opens in window
-6 and 50; allowlist empty; every person's profile garage fields empty)
+**Madrone** (doors: ratgdo `cover.ratgdov25i_dbfe2a_door`, 6 opens; konnected `cover.konnected_f0f5bd523b00_garage_door`,
+50 opens; allowlist empty; profiles empty)
 
-| Person | Phone (registry) | iCloud3 | In-car found | Door vote (arrival edge paired to a single-door open) | Gap |
+| Person | Phone (registry path) | iCloud3 | In-car | Door (resident-only paired arrivals) | Gap |
 |---|---|---|---|---|---|
-| Oji | `phalanxiphone15promaxcflare` (on `person.*`, iOS, location "Authorized Always", travels). Excluded by INV-O5: iPad `okosisipadmini6_2`, Mac `m4promacmini_2` (both on `person.*`, **in the GPS group today**). Excluded because they have no location: `samsung_a73` (on `person.*`), `vulpo_e8418d` (user link). | `phalanx_iphone` mirrors the app tracker, dropped | `..._audio_output` enabled (CarPlay rows exist); `..._activity` unavailable | konnected 6/6 (9 arrivals had no open: walk-ins) | none |
-| Ezinne | none on `person.*` (BLE only). **user_id link** → `zinny_s_iphone_15` (iOS, Always, travels: 108 not_home rows) | `zinny_iphone` mirrors, dropped | `..._audio_output` **disabled by integration**; `..._activity` unavailable | konnected 10/10 | phone health: enable Audio Output |
-| Ziri | none; no mobile_app | `ziri_iphone` (device_type iphone, `mobile_app_device` None): **no registry link to the person** | none | konnected 13/14 | owner pick (one tap); no in-car → asks first |
-| Jaya | none; no mobile_app | `jaya_iphone`, same as Ziri | none | konnected 7/9 | same as Ziri |
-| wall_kiosk | lockout-excluded, not a resident | | | | |
+| Oji | `phalanxiphone15promaxcflare` on `person.*` (iOS, Always). Dropped by INV-O5: iPad `okosisipadmini6_2` (iPadOS, reads `home`) and Mac `m4promacmini_2`, **both in the GPS group today**. No fix: `samsung_a73`, `vulpo_e8418d` and 4 wall tablets (user link) | `phalanx_iphone` mirrors, dropped | `iphone-audio-output` enabled; `activity` unavailable | konnected 6/6 | none |
+| Ezinne | none on `person.*`; user link → `zinny_s_iphone_15` (iOS, travels). **Note:** found via her own HA login | `zinny_iphone` mirrors, dropped | `iphone-audio-output` disabled by integration | konnected 10/10 | phone: enable Audio Output |
+| Ziri | none (no mobile_app) | `ziri_iphone`, `mobile_app_device` None, no person link | none observable | konnected 13/14 | pick in the save; install HA app |
+| Jaya | none | `jaya_iphone`, same | none observable | konnected 7/9 | same |
 
-**Wigton** (no `security_garage_entities`; opener not installed; no iCloud3)
+**Wigton** (no garage door configured, no iCloud3)
 
-| Person | Phone | In-car found | Door vote | Gap |
-|---|---|---|---|---|
-| Omonele | `omonele_android` (on `person.*`, Android, travels: 5 not_home rows) | `binary_sensor..._android_auto` enabled (never on, 5 rows); `sensor..._bluetooth_connection` enabled, 12 paired names; `..._detected_activity` disabled by integration | n/a (no door) | car never in `connected_paired_devices` in 25 rows: car BT cannot be learned yet |
-| Oji (Wigton) | `phalanxiphone15promax` on `person.*`, iOS, but location `unknown` on 925/1267 rows; every app sensor including location permission is disabled | none enabled | n/a | phone health: location and sensors off |
-| Chienye, Kelechi, GrandmaJ | BLE only, no phone anywhere in the registry | none | n/a | cannot: no phone location |
+| Person | Phone | In-car | Gap |
+|---|---|---|---|
+| Omonele | `omonele_android` (Android, on `person.*`) | `android_auto` enabled, never on; `bluetooth_connection` enabled, 12 paired names; `detected_activity` disabled | car never in `connected_paired_devices` (25 rows): no BT candidate yet |
+| Oji | `phalanxiphone15promax` (iOS), location `unknown` on 925/1267 rows, every app sensor disabled | none | phone: location on |
+| Chienye, Kelechi, GrandmaJ | none | none | `cannot: no phone` |
 
 ### 3.2 Findings that shape the design
-1. **iPad in the phone group (live defect).** `resolve()` admits every GPS `mobile_app` tracker on `person.*`. Oji's
-   iPad Mini reads `home`. `best_gps_state` ranks `home` first, so Oji's `phone_gps` reads `home` while he is away. The
-   prompt evidence rule (`security_garage_auto.py:2130`) is then satisfied by an iPad on a desk, and the score's
-   phone-GPS input is wrong. `os_name` (mobile_app config entry) separates them: iOS / iPadOS / macOS / Android.
-2. **`person.user_id` ↔ mobile_app `user_id` is a real registry link.** It finds Ezinne's iPhone, which is on no
-   `person.*`. Oji's user also owns 4 Android wall tablets, the Samsung and the Vulpo app. All of these have state
-   `unknown` (no location) in every row, so a "tracker has a location" check removes them with no recorder read.
-3. **iCloud3-only phones have no registry path to a person.** iCloud3's own config holds `fname`, `device_type`,
-   `tracking_mode`, `mobile_app_device` and no HA person. Behaviour can rank owners: the iCloud3 tracker's home edges
-   within 10 min of the person's BLE edges put the right phone first 4/4 at Madrone. The margins are thin (Jaya 6/11
-   vs a runner-up of 5/17), and family members travel together (Ezinne's BLE matched Oji's phone 14/17). Ranking is
-   not good enough to bind an access input, so it falls under INV-O2.
-4. **In-car sensors are identified by the app-declared key.** `translation_key` is empty for mobile_app entities and
-   `original_name` carries the device name. The `unique_id` suffix after `<webhook_id>_` is the app's own key:
-   `iphone-audio-output`, `activity`, `location-permission`, `android_auto`, `bluetooth_connection`,
-   `detected_activity`.
-5. **`bluetooth a2dp` is not a car on iPhone.** Oji's audio output read `Bluetooth A2DP` on 50 rows, 39 of them with
-   his BLE tracker `home`; `Bluetooth HFP` 5/5 home; `CarPlay` 9/11 not home. v5.109.2 added A2DP/HFP to
-   `GARAGE_IN_CAR_ON_STATES` (B0 finding 3) from counts that were not split by location. Once in-car is derived, earbuds
-   on a walk home would satisfy the `in_car` rule. This plan removes them (D1).
-6. **Door vote is unanimous where it can be measured.** At Madrone 36 of 36 paired arrivals used the konnected door,
-   with no arrival matching both doors. Wigton has no door.
-7. **Android car Bluetooth has no positive example yet.** In 11 days Omonele's car never appeared as connected, and
-   Android Auto never read `on`. Learning will start empty there. Its pick list must come from names seen connected
-   at arrivals, not from all 12 paired names: picking "the car" out of a name list would be name guessing.
+1. **iPad holds Oji at `home` (live).** `resolve()` admits every GPS mobile_app tracker on `person.*` and
+   `best_gps_state` ranks `home` first. The OS filter alone is not enough: a phone left at home would still win under
+   home-first. D1 adopts freshest-real-reading (the person_coordinator rule, already live and validated) and keeps the
+   OS filter as a second guard.
+2. **`person.user_id` ↔ mobile_app entry `user_id` is a registry link,** but a shared HA login maps every phone on that
+   login to the login's person (Oji's login owns 4 wall tablets, a Samsung and Vulpo; all have no fix). A user-link
+   phone is shown as "via <person>'s HA login" (D2) so a child's phone on a parent's login is visible.
+3. **iCloud3 has no person field.** `.storage/icloud3/configuration` `data.tracking.devices[]` holds `ic3_devicename`,
+   `fname`, `device_type`, `tracking_mode`, `mobile_app_device`. The HA side: entity registry `platform: icloud3`,
+   `unique_id = icloud3_<ic3_devicename>`, device identifiers `[["icloud3", <ic3_devicename>]]` (verified for all 9
+   devices). The join is the device identifier, never the entity id. Behavioural owner ranking was 4/4 top-1 with weak
+   margins (Ezinne's BLE matched Oji's phone 14/17); it may not bind. **Identifier verified (2026-12-21, read-only,
+   Madrone `core.device_registry` + `core.entity_registry`):** all 9 iCloud3 trackers (4 iPhones, 5 iPads) have
+   `platform: icloud3`, `unique_id` `icloud3_<name>`, and a device whose identifiers are exactly `[["icloud3", "<name>"]]`,
+   `<name>` = the iCloud3 config `ic3_devicename`.
+4. **In-car sensors by app key.** `translation_key` is empty on mobile_app entities; `original_name` carries the device
+   name. The `unique_id` suffix (HA `_extract_sensor_unique_id`) is the app's key: `iphone-audio-output`, `activity`,
+   `location-permission`, `android_auto`, `bluetooth_connection`, `detected_activity`.
+5. **A2DP split (H5).** Oji, 7.75 d: A2DP 50 rows, 39 with BLE `home`. The 11 not-home rows by max speed from GPS fixes
+   within ±10 min: 189 m from home at 14 km/h (walking); 0 km/h twice (stationary away); 16.6 km/h twice (stop-and-go,
+   ambiguous); 33.8, 72.5, 80.3 x2, 126.9 km/h (driving, 5); 101 km/h 2465 km away (travel). HFP 5/5 at home. CarPlay 9
+   of 11 not home, all at driving speeds. So ungated A2DP is 5 driving of 50 (10%). A speed gate would need a speed
+   derived from fix deltas, which shows iCloud artefacts (1887 km/h). Decision in §4.3.
+6. **Doors.** 36 of 36 Madrone single-door pairings used konnected.
+7. **Android car BT.** Omonele's car never appeared connected in 11 days. A name that is merely paired, or connected at
+   home, proves nothing; §4.2 needs contrast.
+8. **Jaya and Ziri have no observable car signal.** No HA app, so no audio output, activity or Bluetooth sensor; the
+   iCloud3 attributes (`trigger`, `location_source`, `zone`) carry nothing car-related. A cheap route is needed
+   (M6): §4.4.
 
-## 4. Marginal-benefit decisions (settled here)
+## 4. Marginal-benefit decisions (settled)
 
-- **Door with 2+ doors: learn from paired arrivals, no recorder seed, no question.** The simplest version reuses the
-  existing pairing (`note_manual_open`/`note_home_edge`) and counts prompt door answers. Until a door is learned, the
-  existing multi-door prompt runs; one tap from the arriving person is also a vote. A one-shot recorder seed would be
-  right on day 1 at Madrone (36/36) but adds a runtime recorder read from the flow or the controller (new ingredient,
-  21 GB DB). Its margin is the first 1-2 arrivals being prompts. During setup those count toward the training drive-in
-  step anyway. **Parked: recorder seed.** Revival trigger: the operator reports the first-week door prompts as friction,
-  or a house has 3+ doors. The training guided drive-in does not pick a door. It labels a person, not a door, so it is
-  not reused for this.
-- **Android car Bluetooth: learn plus a one-tap pick.** Learn the name that is connected within
-  `GARAGE_CAR_BT_ARRIVAL_WINDOW_S` of the person's paired arrivals in ≥ `GARAGE_CAR_BT_LEARN_MIN` arrivals. The summary
-  offers the names seen connected at arrivals as a one-tap pick. The "activity in_vehicle" variant is dropped because
-  `detected_activity` is disabled by integration on every Android phone probed.
-- **iCloud3-only owner: one explicit pick, no behavioural pre-binding.** Show the unlinked iCloud3 iPhones (iCloud3
-  config `device_type` in the phone types, `tracking_mode: track`, no `mobile_app_device`) as choices for persons with
-  no derived phone. **Parked: behavioural ranking to pre-select** (measured top-1 4/4, weak margins). Revival
-  trigger: a house with 3+ unlinked iCloud3 phones.
-- **Phone health: status plus one page, not fields.** The page goes to the operator through the existing readiness
-  page. URA never edits the entity registry: enabling a disabled sensor stays an operator or person action.
+1. **Door with 2+ doors: learn online from resident-only pairings; prompt until learned; no recorder seed.** A vote is
+   recorded only when, within the pairing windows (`GARAGE_PAIR_EDGE_BEFORE_OPEN_S` / `GARAGE_PAIR_OPEN_BEFORE_EDGE_S`) of exactly one door's manual open, exactly one RESIDENT
+   (`is_resident`) home edge occurs, and that edge is not a suspicious stale-source arrival
+   (`stale_source_arrival`, presence ledger #33: iPad blips flip `person.*` not_home → home). Home edges come from
+   `person.*` state, not the filtered phone set. A prompt door answer is also a vote. The candidate set is the
+   allowlist's residents plus the other residents (so a second resident in the window kills the vote). The recorder
+   seed (would be right on day 1, 36/36) is **parked**: revival trigger = the operator reports first-week door prompts
+   as friction, or a house has 3+ doors.
+2. **Android car BT: candidate list, contrast-gated binding.** At each arrival vote, record the phone's
+   `connected_paired_devices` within `GARAGE_CAR_BT_ARRIVAL_WINDOW_S`. A name becomes a candidate after
+   `GARAGE_CAR_BT_LEARN_MIN` arrivals. It auto-binds only with contrast: it was also seen absent in at least
+   `GARAGE_CAR_BT_CONTRAST_MIN` samples taken while the person was home and not arriving (the sample is taken at each
+   resident home-dwell tick, at most one per `GARAGE_CAR_BT_CONTRAST_SAMPLE_S`). A name connected at home (earbuds,
+   watch, the fenix 7S) never binds. Otherwise the summary offers the candidates as a one-tap pick (explicit, INV-O2).
+   The `detected_activity` variant is dropped: disabled on every Android probed.
+3. **A2DP / HFP: drop from the on-set; keep CarPlay.** Ungated A2DP is 90% not-a-car (§3.2 #5); it would let earbuds on
+   a walk home satisfy the `in_car` rule. A speed-gated A2DP needs a new speed derivation from noisy fixes; its margin
+   is iPhone users whose car has Bluetooth but no CarPlay, and the parked in-car switch (§4.4) is their route. **Parked:
+   speed-gated A2DP**, revival trigger = an iPhone user whose car has no CarPlay (same trigger as the parked switch). Test to
+   change: `test_arrival_approach.py:419-421` `test_in_car_on_states_include_bluetooth_profiles` becomes
+   `test_in_car_on_states_exclude_bluetooth_profiles`. Production reader: `in_car_state_of` (`arrival_approach.py:199`).
+   **Training rows:** calibrator `garage_open` rows record the observed feature; rows with `in_car=on` from A2DP could
+   exist only for scored persons since v5.109.2, and the allowlist is empty at both houses, so expected 0. The build
+   counts them (AC) and, if any exist, drops those rows (they carry a feature value the new code can no longer produce).
+4. **iCloud3-only iPhones (Jaya, Ziri): owner pick in the same save, then "install the HA app and log in".** No
+   registry path names an owner, so the pick is unavoidable; it is placed on the Security step for residents, above the
+   allowlist, so ticking a person and picking their phone is one save. Once the app is installed and logged in as
+   their HA user, its `iphone-audio-output` sensor (enabled by default) reads `CarPlay` in the car, and D1.3 derives it
+   from the person's phone device whether or not the app has location on. Their phone location still comes from the
+   picked iCloud3 tracker. **Parked: a URA-owned per-person in-car switch** set by an iOS Shortcut running the app's
+   "Control switch" action. Revival trigger: an allowlisted person whose car has no CarPlay (Audio Output never reads
+   `CarPlay` on arrivals while the §5 trip-wire fires). Re-review R2 (who may flip the switch) and R3 (switch TTL on
+   long drives) are moot while it is parked and must be designed in if it is revived.
+5. **Phone health: status plus one persisted page per person.** URA never edits the entity registry.
 
 ## 5. Producer and consumer checks
 
-| Value | Producer (after D1) | Dependencies, health today | Consumers (file:line, class) |
+| Value | Producer (after D1) | Dependency health today | Consumers (file:line, class) |
 |---|---|---|---|
-| `gps` trackers | `resolve()` via `derive_person_inputs` | person.* (healthy), mobile_app entries (`os_name`/`user_id` present on all 20 Madrone + 6 Wigton entries), iCloud3 config (Madrone only) | `signals()` `arrival_approach.py:563` (score, access); `persons()` `:356` (who is scored); prompt evidence `security_garage_auto.py:2124` (access) |
-| `in_car` entities | same | app sensors: Oji enabled, Ezinne disabled, Omonele enabled; never `on` in the window for anyone except Oji's CarPlay | `signals()` (score, gate `in_car`); readiness `:2872`; `_last_in_car` |
-| `car_bt` names | profile, else learned | Omonele only; no positive yet | `in_car_state_of` `arrival_approach.py:191` |
-| door binding | `effective_doors()` = profile, else learned, else every door | pairing hook fires (Madrone 36 paired in 7.75 d) | `open_blockers` `:2165-2169` (access), `async_consider` `:2298`, `async_im_arriving` `:2387`, snapshot bindings `:2893` |
-| setup summary | `derive_person_inputs` + controller state | | Security step description (display), snapshot attribute (display), readiness page (notify) |
+| phone set | `derive_person_inputs` via `resolve()` | `os_name`/`user_id` present on all 20 Madrone + 6 Wigton entries; iCloud3 config Madrone only | `persons()` 356 (who is scored), `signals()` 563 (score), prompt evidence in `security_garage_auto.py` (access), `_resubscribe` (listener set) |
+| `phone_gps` | freshest real reading among the phone set | iPad defect today | `signals()` (score, prompt evidence) |
+| in-car entities | same (app sensors from every phone device, fix or not) | Oji enabled, Ezinne disabled, Omonele enabled; Jaya/Ziri none | `in_car_state_of` 199 (gate), `arrival_in_car_entities` 696, `_last_in_car` 1818/2323, readiness 2924-2926 |
+| car BT | profile, else contrast-bound learned | no positive yet | `in_car_state_of` |
+| door | profile, else learned, else every door | pairings fire (36 in 7.75 d) | `effective_doors` 1914 → `open_blockers`, `async_consider`, `async_im_arriving`, `snapshot`; `person_profiles.py:388` and `config_flow.py:10839-10847` (stale-door validation, explicit only) |
+| setup summary | `derive_person_inputs` + controller state | | form description (display), snapshot attribute (display), setup page (notify) |
 
-**Fire check.** The pairing hook fires today: 36 Madrone arrivals paired to a door in 7.75 d (measured from the same
-inputs). The readiness page has fired 0 times because the allowlist is empty. The learned-door and learned-BT counters
-are new producers. Each gets a zero-fire trip-wire: an allowlisted person with ≥ `GARAGE_TRIPWIRE_MIN_ARRIVALS`
-paired arrivals in `GARAGE_TRIPWIRE_WINDOW_D` and no recorded door vote raises one page
-(`garage_auto:tripwire_door_learn`).
+**Fire check.** Pairings fire today (36). Readiness page fired 0 (allowlist empty). New producers (door vote, BT
+candidate) each get a zero-fire trip-wire: an allowlisted person with ≥ `GARAGE_TRIPWIRE_MIN_ARRIVALS` arrivals
+in `GARAGE_TRIPWIRE_WINDOW_D` and (no door vote while doors > 1) or (no in-car `on` while in-car is derived)
+raises one page (`garage_auto:tripwire_<kind>:<person>`). This covers "learned BT stays empty while the person keeps
+arriving with no in-car on".
+**Forward trace.** Phones → `phone_gps` → score/prompt → open. In-car → minimum-signal rule → auto vs ask. Door →
+`effective_doors` → clears `multi_door_person`. Summary and health → display and notify only.
+**Policy stays in the consumer.** No gate, threshold or calibrator change.
 
-**Forward trace.** Derived phones feed `phone_gps`, then the score and prompt, then the open. Derived in-car feeds
-`in_car`, then the minimum-signal rule, then auto versus ask. The learned door feeds `effective_doors`, which clears
-`multi_door_person` and lets auto run. Summary and health feed only display and notify.
-
-**Policy stays in the consumer.** D1 changes no gate. The allowlist, minimum-signal rule, calibrator point and
-house-state blocks stay in `open_blockers`.
-
-## 6. Emission and decision sites (every reader of the derived values)
-
-`resolve()` result: `arrival_approach.py:371` (persons), `:564` (signals), and `_resubscribe` (tracked entities;
-derived trackers and in-car entities must be subscribed, or a derived input never triggers `update`). Builder:
-re-grep `self._resolved` and `resolve(`.
-`effective_doors()`: `security_garage_auto.py:2165`, `:2298`, `:2387`, `:2893`, plus the training `subjects_fn`
-(persons, unaffected). Builder: re-grep `effective_doors(`.
-`CONF_PERSON_IN_CAR_ENTITIES`: `arrival_approach.py:443`, `config_flow.py:8852/9035`. Builder: re-grep.
-`GARAGE_IN_CAR_ON_STATES`: `arrival_approach.py:215`, `:229`. Builder: re-grep.
-Readiness/health pages: `security_garage_auto.py:2872`.
+## 6. Emission and decision sites (builder re-greps each)
+- `resolve()` result: `persons()` 356, `signals()` 563, `_resubscribe` (derived trackers, in-car entities must be
+  listened to). Re-grep `self._resolved`, `resolve(`.
+- `best_gps_state` 166 / `phone_gps_state` 148: every caller. Re-grep.
+- `effective_doors()` 1914: `open_blockers`, `async_consider`, `async_im_arriving`, `snapshot` 2938. Re-grep.
+- In-car readers: `in_car_state_of` 199, `arrival_in_car_entities` 696, `_last_in_car` 1818 / 2323, readiness
+  2924-2926, `CONF_PERSON_IN_CAR_ENTITIES` readers in `resolve()` and the Security step.
+- Profile garage readers: `person_profiles.py:351-368`, `:388`, `config_flow.py:10839-10847`.
+- Pages: `tick` 2874-2926, the new setup page.
 
 ## 7. Deliverables
 
-### D1: One derivation resolver (producer side)
-Add a pure module `garage_derive.py` with `derive_person_inputs(hass, person, profile, cfg) -> DerivedInputs`.
-`DerivedInputs` holds, per field: the value, its source (`explicit` / `person_tracker` / `user_link` / `app_sensor` /
-`learned` / `none`), and the health items. `ArrivalApproachProducer.resolve()` calls it. `effective_doors()` reads
-the learned door from the controller Store when the profile has none. The form and snapshot call the same function
-(one path).
-1. **Phones.** Explicit profile `phone_trackers` are added as today. Then: `person.*` trackers, plus trackers of
-   mobile_app entries whose `user_id` equals the person's `user_id`. Keep a tracker only if its entry's `os_name` is in
-   `GARAGE_PHONE_OS_NAMES` **and** its state carries `latitude`/`longitude` now. The iCloud3 mirror drop stays as is.
-   iCloud3 trackers join only through explicit `phone_trackers` (the D2 pick). For an explicit iCloud3 pick, its
-   iCloud3 config `device_type` must be in `GARAGE_ICLOUD3_PHONE_TYPES`. Explicit `phone_trackers` entries are not
-   filtered by INV-O5 (operator wins), but the summary marks a non-phone.
-2. **In-car.** Explicit profile → explicit global `CONF_PERSON_IN_CAR_ENTITIES` (unchanged semantics) → derived: on
-   each kept phone's registry device, entities whose `unique_id` minus the entry's `f"{webhook_id}_"` prefix is in
-   `GARAGE_IN_CAR_APP_SENSOR_KEYS` and whose `disabled_by` is None. A disabled one becomes a health item.
-3. **`GARAGE_IN_CAR_ON_STATES`**: remove `bluetooth a2dp` and `bluetooth hfp` (§3.2 #5). A car without CarPlay uses
-   the existing Shortcut `input_boolean` runbook.
-4. **Door learning.** In `note_manual_open`/`note_home_edge`, when exactly one allowlisted person's home edge pairs
-   with exactly one door's manual open, record `(person, door, t)`. A prompt door answer also records one. The learned
-   door is the door with ≥ `GARAGE_DOOR_LEARN_MIN` votes and ≥ `GARAGE_DOOR_LEARN_SHARE` of the person's last
-   `GARAGE_DOOR_LEARN_KEEP` votes. Stored additively in the controller Store (`_persist_payload`, a `raw.get` default,
-   no version bump). The existing A7 stale-door rule also applies to a learned door: one that is no longer configured
-   is dropped.
-5. **Car Bluetooth learning (Android).** At each recorded arrival vote, record the person's phone
-   `connected_paired_devices` names (via `bt_connected_names`) read within `GARAGE_CAR_BT_ARRIVAL_WINDOW_S`. A name
-   present in ≥ `GARAGE_CAR_BT_LEARN_MIN` arrivals becomes the derived `car_bt`. Explicit profile `car_bluetooth` wins.
+### D1: One derivation resolver
+New pure module `garage_derive.py`: `derive_person_inputs(hass, person, profile, cfg, learned, ic3_index) ->
+DerivedInputs` (per field: value, source `explicit`/`person_tracker`/`user_link`/`app_sensor`/`icloud3_pick`/
+`learned`/`none`, health items). Called by `resolve()`, `effective_doors()`, the form and `snapshot()`.
+1. **Phones.** Explicit profile `phone_trackers` first (not filtered; the summary marks a non-phone). Then `person.*`
+   trackers and trackers of mobile_app entries whose `user_id` equals the person's HA user (one helper extracted from
+   `hvac_override.py:880-907`, used by both old callers). Keep a mobile_app tracker only if its entry `os_name` is in
+   `GARAGE_PHONE_OS_NAMES`. **Sticky:** a kept phone seen with a location fix is remembered in the controller Store
+   (`phones_seen: {person: {entity: last_fix_iso}}`) and stays in the set until it has had no fix for
+   `GARAGE_PHONE_STALE_D`, so the 600 s re-resolve (`GARAGE_INPUT_RESOLVE_TTL_S`) does not drop a phone whose fix
+   blinks. A phone never seen with a fix is not admitted. **iCloud3:** `ic3_index` is built off the event loop
+   (`hass.async_add_executor_job` reading `.storage/icloud3/configuration`, refreshed at most every
+   `GARAGE_INPUT_RESOLVE_TTL_S`; missing/unparseable file = empty index, logged once). Join: entity registry entry with
+   `platform == "icloud3"` → its device → identifier `("icloud3", X)` → config device with `ic3_devicename == X`. An
+   iCloud3 tracker joins only through an explicit pick, and the pick is offered only for devices with `device_type` in
+   `GARAGE_ICLOUD3_PHONE_TYPES`, `tracking_mode == "track"`, `mobile_app_device` empty. The existing mirror drop stays.
+2. **`phone_gps` = freshest real reading** (replaces `best_gps_state` 166): newest `last_updated` among phones with a
+   real state; unknown never beats real; ties keep list order. Reuses `_gps_newer_or_equal`
+   (`person_coordinator.py:96`). Kill switch `GARAGE_PHONE_GPS_FRESHEST_ENABLED` (False = today's home-first).
+3. **In-car.** Explicit profile → explicit `CONF_PERSON_IN_CAR_ENTITIES` → app sensors on each kept phone's registry
+   device whose app key (HA suffix rule) is in `GARAGE_IN_CAR_APP_SENSOR_KEYS` and `disabled_by is None` (a disabled
+   one is a health item). **The device set here is every phone-OS mobile_app device of the person (person tracker or
+   user link), with or without a location fix** (re-review R1): location gates `phone_gps`, not in-car. A `bluetooth_connection`
+   sensor with no bound `car_bt` is not counted as in-car; the summary says "car BT not set".
+4. **`GARAGE_IN_CAR_ON_STATES`:** remove `bluetooth a2dp` and `bluetooth hfp` (§4.3).
+5. **Door learning (BUILD).** New `note_door_pairing` called from `note_manual_open` / `note_home_edge`, recording
+   `(person, door, t)` per §4.1. Learned door = ≥ `GARAGE_DOOR_LEARN_MIN` votes and ≥ `GARAGE_DOOR_LEARN_SHARE` of the
+   last `GARAGE_DOOR_LEARN_KEEP`. Additive Store fields (no version bump). A learned door no longer configured is
+   dropped.
+6. **Car BT candidates and binding** per §4.2, same Store.
 
 **Acceptance criteria**
-- **Verify:** with Oji's `person.*` holding an iPhone, an iPad reading `home` and a Mac, and the iPhone 3 km out, the
-  producer's `phone_gps` is `far` (fix) and not `home` (today's behaviour). Discriminates INV-O5 from a broken ranking.
-- **Verify:** a person with no `person.*` phone but a matching `user_id` mobile_app iOS entry with a location gets that
-  tracker. With `os_name: iPadOS`, or with no `latitude`, they get none.
-- **Verify:** an iCloud3 tracker whose iCloud3 `fname` equals the person's name is NOT derived (INV-O2 falsifier); it
-  joins only through `phone_trackers`.
-- **Verify:** an app sensor with key `iphone-audio-output` on the phone's device is derived. The same sensor with
-  `disabled_by: integration` is not derived and yields a health item. An entity whose entity_id contains
-  `audio_output` but whose app key differs is not derived.
-- **Verify:** `Bluetooth A2DP` reads `off`; `CarPlay` reads `on`.
-- **Verify:** profile `garage_doors=[A]` with 5 learned votes for B → effective `[A]` (INV-O1). Unset with 2 votes B
-  and 0 A → `[B]`, and `multi_door_person` is gone. 1 vote B, 1 vote A → every door (prompt). A learned door no longer
-  configured → every door, never a stale door (INV-O3).
-- **Verify:** a paired arrival with two persons' home edges in the window, or two doors' opens, records no vote.
-- **Verify:** Android BT: `"MAC (Palisade)"` connected at 2 arrivals → derived `car_bt=["palisade"]`; explicit
-  `car_bluetooth` wins.
+- **Verify:** iPhone `not_home` updated at t, iPad `home` updated at t-10 min, Mac `home` → `phone_gps` from the iPhone
+  (fix). Today's code: `home`. Second case: two phones, the one left at home `home` at t-30 min, the travelling one
+  `not_home` at t → not home (discriminates freshest from OS filter alone).
+- **Verify:** user-link iOS phone with a fix is derived; `iPadOS` or never-fixed is not; a fixed phone whose fix lapses
+  for 20 min stays; after `GARAGE_PHONE_STALE_D` it drops.
+- **Verify:** an iCloud3 tracker whose `fname` equals the person's name is NOT derived; an iCloud3 device whose entity
+  id was renamed still resolves through the device identifier; missing iCloud3 file → empty index, no exception.
+- **Verify:** app key `iphone-audio-output` derived; same key `disabled_by: integration` → health item; an entity whose
+  entity_id contains `audio_output` with a different key → not derived.
+- **Verify:** `Bluetooth A2DP` → `off`, `CarPlay` → `on`.
+- **Verify:** door: explicit `[A]` + 5 learned B → `[A]`; unset + 2 B → `[B]`; 1/1 → every door; learned door removed
+  from config → every door; two residents' edges in the window → no vote; a non-allowlisted resident's edge in the
+  window → no vote; an edge flagged by `stale_source_arrival` → no vote.
+- **Verify:** BT name connected at 3 arrivals and also connected in home samples → candidate, not bound; connected at
+  2 arrivals and absent in ≥ `GARAGE_CAR_BT_CONTRAST_MIN` home samples → bound; explicit `car_bluetooth` wins.
+- **Verify:** `garage_open` calibrator rows with A2DP-sourced `in_car=on` counted (expected 0) and dropped if present.
 - **Test:** `quality/tests/test_garage_one_step_derive.py`: `test_ipad_and_mac_never_phone_gps`,
-  `test_user_link_phone_needs_location_and_phone_os`, `test_icloud3_never_by_name`, `test_in_car_by_app_key_only`,
-  `test_disabled_app_sensor_is_health_item`, `test_a2dp_not_in_car`, `test_explicit_wins_every_field`,
-  `test_door_learn_thresholds_and_stale`, `test_ambiguous_pairing_no_vote`, `test_car_bt_learn`,
-  `test_door_learn_zero_fire_tripwire`, `test_store_additive_load` (an old payload loads). Per-site mutation drills on
-  every §6 site.
-- **Live (Madrone):** after the allowlist save, Oji's `gps` holds only `phalanxiphone15promaxcflare` (iPad and Mac
-  gone); Ezinne's `gps` = `zinny_s_iphone_15`; Oji's `in_car` = his audio_output sensor; after 2 paired arrivals each
-  resident's learned door is the konnected cover.
-- **Live (Wigton):** Omonele's `gps` = `omonele_android`; derived in-car = `android_auto` + `bluetooth_connection`;
-  learned `car_bt` empty. Wigton Oji has no phone (location unknown).
+  `test_phone_gps_freshest_beats_left_at_home`, `test_freshest_kill_switch`, `test_user_link_needs_phone_os_and_fix`,
+  `test_phone_sticky_until_stale`, `test_icloud3_join_by_device_identifier`, `test_icloud3_never_by_name`,
+  `test_icloud3_index_missing_file`, `test_in_car_by_app_key_only`, `test_disabled_app_sensor_is_health_item`,
+  `test_bt_sensor_without_car_bt_not_in_car`, `test_explicit_wins_every_field`, `test_door_learn_thresholds_and_stale`,
+  `test_door_vote_resident_only_and_unambiguous`, `test_door_vote_skips_stale_source_edge`,
+  `test_car_bt_contrast_gate`, `test_store_additive_load`; `test_arrival_approach.py`
+  `test_in_car_on_states_exclude_bluetooth_profiles`. Per-site mutation drills on every §6 site.
+- **Live (Madrone):** after the allowlist save, Oji's resolved `gps` = `phalanxiphone15promaxcflare` only (iPad, Mac
+  gone) and his `phone_gps` reads `far`/`approaching` on a drive while the iPad reads `home`; Ezinne's `gps` =
+  `zinny_s_iphone_15`; Oji's in-car = his audio_output sensor; after 2 paired arrivals each resident's learned door is
+  the konnected cover.
+- **Live (Wigton):** Omonele's `gps` = `omonele_android`; derived in-car = `android_auto` (the `bluetooth_connection`
+  sensor shows "car BT not set"); BT candidates empty.
 
 ### D2: What the operator sees and does
-1. **Security step.** The allowlist stays first. Below it, the description renders one line per allowlisted person
-   (and per resident when the allowlist is empty, so the operator sees it before deciding), e.g.
-   `Ezinne: door konnected (learned 10/10) · phone Zinny's iPhone 15 · in-car: off on the phone (turn on Audio Output) · asks first`.
-   Move into a collapsed **"Garage: advanced"** section: required evidence, `CONF_PERSON_IN_CAR_ENTITIES`,
-   confirm entities, and the "turn on now" tick. The tick renders only when `garage_open` health is `off` (training
-   branch); the first allowlist save is the opt-in. Approach cameras stay on their own optional sub-step.
-2. **iCloud3 owner pick.** For each allowlisted person with no derived phone, when unlinked iCloud3 iPhones exist, show
-   one `SelectSelector` (options: those trackers, labelled with the iCloud3 `fname` for the human; plus "none"). It
-   has no default and no suggested value, so a save that ignores it changes nothing. A pick writes the person's profile
-   `phone_trackers` in the same save (an explicit value, so INV-O2 holds).
-3. **People → My garage**: fields unchanged and still collapsed, retitled "Overrides (URA finds these)". Each field's
-   description shows the derived value and its source. Add a one-tap pick of learned car-BT candidates (names seen
-   connected at arrivals) when any exist.
-4. **Snapshot attribute** `garage_auto_open_setup` = `{person: {line, status, doors, doors_source, phones,
-   in_car, in_car_source, car_bt, health: [...]}}` on the publisher anchored in §1.3. Within the recorder attribute
-   budget: max 8 persons, lists truncated at 5.
-5. **Health page.** Extend the readiness page (`:2872`) to cover allowlisted persons. It pages when: no phone; iOS
-   `location-permission` app sensor not `Authorized Always` (or disabled); a derived in-car app sensor is disabled by
-   integration; no phone location fix for `GARAGE_PHONE_STALE_D`. Same `_page_once` key per person, at most once per
-   `GARAGE_READINESS_NAG_D`. Text names the phone action ("On Ezinne's iPhone: HA app → Settings → Companion app →
-   Sensors → Audio Output on").
-6. **Failure is the prompt path, never silence.** `status` is `ready` (auto can act), `asks first: <reason>` (a
-   promptable blocker: no in-car, several doors), or `cannot: <reason>` (no phone location, so never scored). A
-   `cannot` gets the health page at allowlist save time, not after 7 days.
+1. **Security step.** Order: (a) per resident with no derivable phone and an unlinked iCloud3 iPhone available, a
+   "<name>'s iPhone" `SelectSelector` (options: those devices, labelled `fname (model)`, plus "none"; no default, no
+   suggested value); (b) the allowlist; (c) the description with one summary line per resident, e.g.
+   `Ezinne: door konnected (learned 10/10) · phone Zinny's iPhone 15 (via her HA login) · in-car: Audio Output off on the
+   phone · asks first`. A user-link phone always shows "(via <login person>'s HA login)". Collapsed "Garage: advanced":
+   required evidence, `CONF_PERSON_IN_CAR_ENTITIES`, confirm entities, the turn-on tick (renders only when `garage_open`
+   is `off`; the first allowlist save is the opt-in). New placeholder `garage_people_summary` in `strings.json` and
+   `translations/en.json` for the Security step description, plus labels for the pick fields.
+2. **Writes go through the profile path.** A pick writes the person's `phone_trackers` via `merge_profile_save`
+   (`person_profiles.py:299`) and the same validation the People step runs (`_people_validate_trackers`, the stale-door
+   check at `config_flow.py:10839-10847`). No direct dict write.
+3. **People → My garage**: fields unchanged, collapsed, retitled "Overrides (URA finds these)"; each description shows
+   the derived value and source; a one-tap pick of car-BT candidates when any exist.
+4. **Snapshot publisher.** `SecurityArmedStateSensor.extra_state_attributes` (`sensor.py:7991-7995`) adds
+   `garage_auto_open_setup` = `{person: {line, status, doors, doors_source, phones, in_car, in_car_source, car_bt,
+   health}}` from `GarageAutoController.snapshot()`, wrapped like `regime.snapshot()`. Added to
+   `_unrecorded_attributes` (it changes with learning; display only). Budget: 8 persons, lists ≤ 5.
+5. **Setup page, persisted.** Per person, a Store field `setup_paged: {person: {reason: iso}}`. A reason pages when the
+   person is allowlisted and the reason is new or older than `GARAGE_SETUP_PAGE_D`; survives restarts. Reasons: no
+   phone; location permission not "Authorized Always" (or disabled); a derived in-car sensor disabled; no fix for
+   `GARAGE_PHONE_STALE_D`; no in-car signal (install the HA app and log in as the person); a trip-wire (§5). Text names the phone action.
+6. **Never silent.** Status `ready` / `asks first: <reason>` / `cannot: <reason>`; `cannot` pages on the allowlist save.
 
 **Acceptance criteria**
-- **Verify:** a Security save that changes only the allowlist writes no other key except the training opt-in stamp
-  (differential no-op: the effective options dict is identical to develop's for an untouched form).
-- **Verify:** the owner pick with no selection writes nothing; a pick writes `phone_trackers=[the tracker]` for that
-  person only.
-- **Verify:** the summary line for a person with explicit `garage_doors` says `door X (set)`, not `(learned)`.
-- **Verify:** an allowlisted person with no phone gets status `cannot: no phone location` and exactly one page on save.
-  A second save in the window sends no page.
-- **Verify:** the turn-on tick is absent when `garage_open` is acting or not opted in, and present when `off`.
-- **Test:** `quality/tests/test_garage_one_step_form.py`: `test_security_summary_lines`, `test_advanced_section_roundtrip`,
-  `test_owner_pick_no_default_no_write`, `test_owner_pick_writes_profile`, `test_tick_only_when_off`,
-  `test_health_page_once_per_window`, `test_cannot_pages_on_save`, `test_snapshot_setup_budget`.
-- **Live (Madrone):** Security step shows 4 lines: Oji `ready` (after the door is learned; `asks first: several doors`
-  before), Ezinne `asks first: no in-car (Audio Output off on phone)`, Jaya/Ziri `asks first: pick phone`. After the
-  operator picks their iCloud3 iPhones, `asks first: no in-car`. One health page for Ezinne. `garage_auto_open_setup`
-  is present on the publishing entity.
-- **Live (Wigton):** the Security step says no garage door is configured. The summary for Omonele shows phone and in-car
-  found and `car BT: not learned yet`. No page is sent while no door exists.
+- **Verify (differential no-op, M7):** a Security save that changes only the allowlist leaves the options dict AND every
+  `person_profiles` dict byte-identical to develop's, apart from the training opt-in stamp; a save with no pick writes
+  nothing to any profile.
+- **Verify:** a pick writes `phone_trackers=[tracker]` for that person only, through `merge_profile_save`; a pick for a
+  person whose profile holds a stale door returns the existing `people_garage_door_unknown` error, not a silent write.
+- **Verify:** a phone on Oji's login that is the only phone found for Jaya shows "(via Oji's HA login)".
+- **Verify:** explicit door → `door X (set)`; learned → `(learned n/m)`.
+- **Verify:** `cannot` → one page at save; a second save in the window → none; after a restart inside the window →
+  none (persisted); after `GARAGE_SETUP_PAGE_D` → one.
+- **Verify:** a person whose only mobile_app phone has no location fix but an enabled `iphone-audio-output` reading
+  `CarPlay` → in-car `on`; that phone does not join `phone_gps`.
+- **Verify:** tick absent unless `garage_open` is `off`.
+- **Test:** `quality/tests/test_garage_one_step_form.py`: `test_security_summary_lines`, `test_user_link_label`,
+  `test_advanced_section_roundtrip`, `test_pick_no_default_no_write`, `test_pick_writes_via_merge_profile_save`,
+  `test_pick_respects_stale_door_validation`, `test_profiles_byte_identical_on_allowlist_only_save`,
+  `test_tick_only_when_off`, `test_setup_page_persisted_across_restart`, `test_cannot_pages_on_save`,
+  `test_snapshot_published_and_unrecorded`, `test_in_car_from_unfixed_phone`, `test_translations_have_placeholder`.
+- **Live (Madrone):** Security step shows picks for Jaya and Ziri above the allowlist and 4 summary lines: Oji `asks
+  first: several doors` then `ready` after 2 arrivals; Ezinne `asks first: Audio Output off on phone` (one page); Jaya
+  and Ziri after the pick `asks first: no in-car (install the HA app)` (one page each); after install, their Audio Output sensor is in the derived in-car list. `sensor` security armed-state
+  entity carries `garage_auto_open_setup`. A restart sends no repeat pages.
+- **Live (Wigton):** Security step says no garage door is configured; Omonele's line shows phone and in-car found and
+  `car BT not set`; Oji `cannot: phone location off`; no page while no door exists.
 
 ## 8. Knobs
-
 | Knob | Default | Rung | Why / kill switch |
 |---|---|---|---|
-| `GARAGE_PHONE_OS_NAMES` | `{"iOS", "Android"}` | 1 | which mobile_app OS counts as a phone; review-only because it gates an access input |
-| `GARAGE_ICLOUD3_PHONE_TYPES` | `{"iphone"}` | 1 | iCloud3 `device_type` values that are phones |
-| `GARAGE_IN_CAR_APP_SENSOR_KEYS` | `{"iphone-audio-output", "activity", "android_auto", "bluetooth_connection", "detected_activity"}` | 1 | app-declared keys; empty set = no derived in-car (explicit still works) |
-| `GARAGE_IN_CAR_ON_STATES` | drop `bluetooth a2dp`, `bluetooth hfp` | 1 | §3.2 #5 measured |
+| `GARAGE_PHONE_OS_NAMES` | `{"iOS", "Android"}` | 1 | gates an access input |
+| `GARAGE_PHONE_GPS_FRESHEST_ENABLED` | True | 1 | False = today's home-first |
+| `GARAGE_ICLOUD3_PHONE_TYPES` | `{"iphone"}` | 1 | iCloud3 `device_type` that is a phone |
+| `GARAGE_IN_CAR_APP_SENSOR_KEYS` | `{"iphone-audio-output", "activity", "android_auto", "bluetooth_connection", "detected_activity"}` | 1 | empty = no derived in-car |
+| `GARAGE_IN_CAR_ON_STATES` | minus `bluetooth a2dp`, `bluetooth hfp` | 1 | measured §3.2 #5 |
 | `GARAGE_LOCATION_PERMISSION_KEY` / `_OK` | `"location-permission"` / `{"authorized always"}` | 1 | health only |
-| `GARAGE_DOOR_LEARN_MIN` | 2 | 1 | votes before binding; **0 = learning off** (unset = every door, today's behaviour) |
-| `GARAGE_DOOR_LEARN_SHARE` | 0.8 | 1 | share of the kept votes |
-| `GARAGE_DOOR_LEARN_KEEP` | 10 | 1 | votes kept per person (recency) |
-| `GARAGE_CAR_BT_LEARN_MIN` | 2 | 1 | arrivals with the same connected name; **0 = off** |
-| `GARAGE_CAR_BT_ARRIVAL_WINDOW_S` | 300 | 1 | read window around a paired arrival |
-| `GARAGE_PHONE_STALE_D` | 3 | 1 | no location fix this long = health item |
-| reused | `GARAGE_READINESS_NAG_D` 7, `GARAGE_TRIPWIRE_MIN_ARRIVALS` 3, `GARAGE_TRIPWIRE_WINDOW_D` 7 | 1 | |
+| `GARAGE_PHONE_STALE_D` | 3 | 1 | sticky window and health item |
+| `GARAGE_PAIR_EDGE_BEFORE_OPEN_S` | 120 | 1 | names today's literal in `note_manual_open` (`security_garage_auto.py:2857`); byte-identical; door votes use it |
+| `GARAGE_PAIR_OPEN_BEFORE_EDGE_S` | 30 | 1 | names today's literal in `note_home_edge` (`:2870`); byte-identical; door votes use it |
+| `GARAGE_DOOR_LEARN_MIN` / `_SHARE` / `_KEEP` | 2 / 0.8 / 10 | 1 | MIN 0 = learning off |
+| `GARAGE_CAR_BT_LEARN_MIN` | 2 | 1 | 0 = off |
+| `GARAGE_CAR_BT_CONTRAST_MIN` | 3 | 1 | home samples where the name was absent |
+| `GARAGE_CAR_BT_CONTRAST_SAMPLE_S` | 3600 | 1 | at most one home sample per hour |
+| `GARAGE_CAR_BT_ARRIVAL_WINDOW_S` | 300 | 1 | read window at an arrival |
+| `GARAGE_SETUP_PAGE_D` | 7 | 1 | per person per reason, persisted |
+| reused | `GARAGE_INPUT_RESOLVE_TTL_S` 600, `GARAGE_TRIPWIRE_MIN_ARRIVALS` 3, `GARAGE_TRIPWIRE_WINDOW_D` 7 | 1 | |
 
-These are all rung 1 because each one moves an access input or a paging cadence. The operator turns nothing; the
-explicit profile fields are the operator's override (rung 2, existing).
+All rung 1: each moves an access input or a paging cadence. The operator's override is the explicit profile (rung 2).
 
 ## 9. Tier
-
-**Tier 2 (card).** Trigger: new derivation feeding an access-class decision across two files plus the form; no DB
-schema (Store additive only). **Recommend operator elevation to Tier 2-DB reviews (3 framings + G)** under the
-standing regression-prone policy. D1 changes the live phone set of an access decision (the iPad removal) and the
-in-car on-set, and derived in-car can move a person from "asks" to "auto-opens". Framings: A correctness/edge cases on
-the resolver and form; B lifecycle (Store load, resubscribe of derived entities, reload, learned-state restart);
-D adversarial completeness against INV-O1..O5 with legal-config repros; G goal fidelity (is turn-on one action?).
-Plan review: one adversarial plan review before build (Tier 2 rule).
+**Tier 2 (card); recommend elevation to 3 framings + G** (standing regression-prone policy): D1 changes the live phone
+set and `phone_gps` rule of an access decision, the in-car on-set, and widens in-car derivation to unfixed phones. Framings:
+A correctness/edge (resolver, form writes); B lifecycle (Store load, sticky phones, resubscribe,
+executor read, restart paging); D adversarial against INV-O1..O5 with legal repros; G goal
+fidelity (is it one operator step, §0 table). Presence state-of-play: the build updates its §3 per-person tracker axes
+note (garage `phone_gps` now freshest-wins over phones only) in the same commit.
 
 ## 10. Non-goals
-- Attaching any tracker to `person.*`, or editing the entity registry (enable a sensor) from URA.
-- Behavioural owner ranking for iCloud3 (parked, §4), and the recorder door seed (parked, §4).
-- Changing gates, thresholds, calibrator, training, prompt wording or the camera rule.
-- Approach-camera auto-selection (stays optional and operator-designated).
-- Dashboards beyond the snapshot attribute. The training D5 dashboard can render `garage_auto_open_setup` later.
-- Wigton opener installation or Wigton enablement.
-- Persons with no phone (Chienye, Kelechi, GrandmaJ): reported as `cannot`, nothing built for them.
+- Attaching trackers to `person.*`, or editing the entity registry from URA.
+- Behavioural iCloud3 owner ranking, the recorder door seed, speed-gated A2DP, the URA in-car switch (parked, §4 with triggers).
+- Gate, threshold, calibrator, prompt-wording or camera-rule changes.
+- Dashboards beyond the published attribute (training D5 can render it later).
+- Wigton opener installation; anything for people with no phone (shown as `cannot`).
 
 ## 11. What the builder will get wrong
-- Reading the app key from `original_name` or the entity_id. It is the `unique_id` suffix after the entry's
-  `webhook_id + "_"`. Get `webhook_id` from the device's mobile_app config entry `data`.
-- Using `suggested_value` or a default for the owner pick. Either would bind a phone on any unrelated save.
-- Forgetting `_resubscribe`: derived trackers and in-car entities must be in the state listener set.
-- Counting a vote when two persons or two doors are in the pairing window.
-- Letting a learned door survive a door removal (INV-O3).
-- Bumping the Store version. Fields must be additive.
+- Reading the app key from `original_name` or entity_id instead of the `unique_id` suffix (HA `_extract_sensor_unique_id`).
+- Joining iCloud3 by entity id or `fname` instead of the device identifier; reading the iCloud3 file on the event loop.
+- A default or `suggested_value` on the pick (binds a phone on any unrelated save).
+- Writing `phone_trackers` straight into options instead of `merge_profile_save`.
+- Using `_page_once` for the setup page (per day, in memory).
+- Counting a door vote from `_scored_persons()` (the first scored person) instead of resident-only unambiguous pairing.
+- Forgetting `_resubscribe` for derived trackers, in-car entities and sticky phones.
+- Binding a BT name with no home contrast.
+- Reading in-car only from phones with a location fix (R1): in-car reads every phone-OS device.
+- Bumping the Store version; fields must be additive.
 - Treating `iPadOS` as iOS.
 
 ## 12. Plan completion accounting (at build close)
-List each §7 item built, deferred or dropped, with the reason and where it is tracked.
+List each §7 item built, deferred or dropped, with reason and tracking location; record the README v5.109.2 snapshot
+correction and the presence state-of-play update.
