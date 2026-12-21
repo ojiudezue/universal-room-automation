@@ -68,7 +68,7 @@ off) / `_SHARE` 0.8 / `_KEEP` 10 · `GARAGE_CAR_BT_LEARN_MIN` 2 (0 = no candidat
 override is the People profile (rung 2).
 
 ## Tests
-New: `quality/tests/test_garage_one_step_derive.py` (42), `quality/tests/test_garage_one_step_form.py` (30, incl.
+New: `quality/tests/test_garage_one_step_derive.py` (40), `quality/tests/test_garage_one_step_form.py` (30, incl.
 `test_tick_only_when_off` x6 states + `test_tick_shown_when_off`). Added: 4 overrides / car-BT pick tests in
 `test_garage_completion_form.py`, 2 migration tests in `test_decision_calibration.py`. Changed:
 `test_arrival_approach.py` (rig gains mobile_app entries; `test_in_car_on_states_exclude_bluetooth_profiles`; explicit
