@@ -1363,8 +1363,7 @@ class GarageAutoController:
         local = self._as_local(now)
         if not (knob <= local < knob + timedelta(minutes=GARAGE_SHUT_BY_RETRY_WINDOW_MIN)):
             return
-        if self._schedule_state.get("last_run_local_date") == self._local_date(now):
-            return
+        # (async_run_schedule itself refuses a second run on the same local day.)
         if not any(
             getattr(self._hass.states.get(d), "state", None) == "open" for d in self._doors
         ):

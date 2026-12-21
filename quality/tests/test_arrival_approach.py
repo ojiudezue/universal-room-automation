@@ -194,9 +194,11 @@ async def test_profile_phone_tracker_links_icloud3_inside_ura():
     """B2a: the profile `phone_trackers` field adds a registry-validated
     icloud3 / mobile_app tracker without touching the HA person. A tracker
     of another platform in the field is ignored (no name guessing)."""
-    bogus = "device_tracker.oji_router"
+    bogus = "device_tracker.oji_tesla"  # a GPS tracker of another platform
     r = await rig(_opts(**_profile(phone_trackers=[IC3, bogus, GPS])))
-    r.w.seed(bogus, "home", {"source_type": "router"}, T0)
+    r.prod._er_fn().e[bogus] = SimpleNamespace(platform="tesla", device_id="dev_car")
+    r.w.seed(bogus, "not_home", {"source_type": "gps", "latitude": lat_at(50),
+                                 "longitude": HOME[1]}, T0)
     assert r.prod.resolve(P)["gps"] == [GPS, IC3]
     # The HA person's tracker list is untouched.
     assert r.w.hass.states.get(P).attributes["device_trackers"] == [GPS, BLE]

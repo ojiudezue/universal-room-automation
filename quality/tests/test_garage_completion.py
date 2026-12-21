@@ -391,6 +391,23 @@ async def test_prompt_yes_uses_the_per_person_ring_key():
     r.prod.set(P, DOOR_B, 0.5, tv=tv)  # same hint ep1
     assert await consider(r, door=DOOR_B) is None  # key already in _opened
     assert opens(r.w) == [DOOR_A]
+    rec_b = r.prod.latest(P, DOOR_B)
+    assert "episode_already_opened" in r.ao.open_blockers(
+        P, DOOR_B, "prompt_yes", rec_b, key=r.ao.ring_key(P, rec_b))
+
+
+@pytest.mark.asyncio
+async def test_fail_safe_inside_a_ring_consumes_the_ring_key():
+    """INV-C2 on the fail-safe path: an "I'm arriving" open during ring ep1
+    writes the (person, ring) key, so door B in the same ring is
+    `episode_already_opened` (not only inside the per-person window)."""
+    r = await make(opts=_opts(**_profile(garage_doors=[DOOR_A])))
+    r.prod.set(P, DOOR_A, 0.1, hint="ep1")
+    assert await r.ao.async_im_arriving(P) == "sent"
+    rec_b = {"score": 0.1, "episode_hint": "ep1", "signals": dict(IN)}
+    assert "episode_already_opened" in r.ao.open_blockers(
+        P, DOOR_B, "prompt_yes", rec_b, key=r.ao.ring_key(P, rec_b))
+    assert f"{P}|ep1" in r.ao._opened
 
 
 @pytest.mark.asyncio
@@ -484,6 +501,21 @@ async def test_lead_is_measured_from_door_open_to_first_entry_evidence():
     assert r.store.data["leads"][-1][2] == 32.0
     assert r.ao.last_open["lead_s"] == 32.0
     assert r.ctrl.snapshot()["garage_auto_open_leads"][-1][2] == 32.0
+
+
+@pytest.mark.asyncio
+async def test_lead_from_a_garage_vehicle_edge_without_a_confirm_entity():
+    """B2f + C6d: with no confirm entity the interior (garage) vehicle leg
+    is the entry evidence that ends the lead measurement."""
+    r = await make(opts=_opts(garage_confirm_entities=[], **_profile(garage_doors=[DOOR_A])))
+    await ready(r)
+    assert await consider(r) == "sent"
+    t0 = r.w.now
+    r.w.now = t0 + timedelta(seconds=10)
+    r.w.set_state(DOOR_A, "open")
+    r.w.now = t0 + timedelta(seconds=25)
+    r.w.set_state(VEH_ROOM, "on")
+    assert list(r.ao._leads)[-1][:3] == (P, DOOR_A, 15.0)
 
 
 @pytest.mark.asyncio
@@ -715,6 +747,26 @@ async def test_schedule_blocked_retries_and_alerts_once_after_15_min():
     assert closes(r.w) == [DOOR_A]
     assert r.ctrl.last_decision["reason"] == "schedule"
     assert r.ctrl.snapshot()["garage_shut_by_pending"] == []
+
+
+@pytest.mark.asyncio
+async def test_schedule_pending_ends_when_the_door_is_closed_by_hand():
+    """A blocked scheduled close stops retrying once the door is seen
+    closed; a re-open inside the window is NOT re-closed (T3)."""
+    r = await make(opts=_opts(garage_shut_by_time="17:30", garage_auto_close_enabled=False),
+                   door_a="open")
+    r.w.set_state(PRES_A, "on")
+    await _fire(r)
+    assert r.ctrl.snapshot()["garage_shut_by_pending"] == [DOOR_A]
+    r.w.set_state(DOOR_A, "closed")  # the resident closes it by hand
+    await r.w.advance(60)
+    await tick(r)
+    assert r.ctrl.snapshot()["garage_shut_by_pending"] == []
+    r.w.set_state(DOOR_A, "open")
+    r.w.set_state(PRES_A, "off")
+    await r.w.advance(600)
+    await tick(r)
+    assert closes(r.w) == []
 
 
 @pytest.mark.asyncio
