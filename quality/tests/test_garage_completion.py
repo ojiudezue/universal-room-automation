@@ -1503,6 +1503,45 @@ async def test_allowlist_save_is_optin_no_second_tap():
         datetime.fromisoformat(res4["data"]["garage_auto_open_accepted_at"])
 
 
+class _RaisingCal:
+    def __init__(self):
+        self.calls = 0
+
+    def accept_default(self, did, t, now):
+        self.calls += 1
+        raise RuntimeError("calibrator blew up")
+
+
+@pytest.mark.asyncio
+async def test_implicit_optin_never_blocks_the_save_when_the_calibrator_raises():
+    """Review C: the first-person save goes through and records the intent
+    even when accept_default raises."""
+    cls = _step()
+    cal = _RaisingCal()
+    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+        "security_auto_open_persons": [P],
+    })
+    assert cal.calls == 1
+    assert res["type"] == "create_entry"
+    assert res["data"]["security_auto_open_persons"] == [P]
+    datetime.fromisoformat(res["data"]["garage_auto_open_accepted_at"])
+
+
+@pytest.mark.asyncio
+async def test_implicit_optin_waits_for_a_valid_form():
+    """Review C: first person + another field error = no accept, no
+    accepted_at, the form comes back."""
+    cls = _step()
+    cal = _Cal()
+    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+        "security_auto_open_persons": [P],
+        "security_lock_entities": ["lock.front"], "security_lockout_entities": ["lock.front"],
+    })
+    assert res["type"] == "form"
+    assert res["errors"] == {"security_lockout_entities": "lockout_overlaps_locks"}
+    assert cal.calls == []
+
+
 @pytest.mark.asyncio
 async def test_turn_on_checkbox_needs_an_allowlisted_person():
     """Fix-up D-M2: the checkbox with nobody allowlisted (stored or in this

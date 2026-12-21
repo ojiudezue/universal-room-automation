@@ -97,6 +97,30 @@ negatives by the existing fail-safe ("I'm arriving").
   `off` check behind the set refusal); each pair neutered together goes RED. Table in the build report.
 - Full suite: validator (name-diff).
 
+## Review C fix-up (test authority)
+Review C (`docs/reviews/code-review/v5.109.3_review_C.md`) mutated 227 sites one at a time; 95 left the cycle tests
+green. Tests only, no production change: both "decide" rows were already correct in the code and just had no test.
+- **`set_from_steps` while `off`:** refused (INV-S3: nothing writes the point while off, the tap included). The code
+  already returned False; now tested, along with the load-failed refusal.
+- **`result()` at target 0:** reports `training` with threshold None, never an acting state without a threshold
+  (INV-S1 exit 4). The code was already right; the existing test now also asserts the state.
+- New file `quality/tests/test_setup_calibration_review_c.py` (23 tests incl. parametrised) plus 2 config-flow tests in
+  `test_garage_completion.py` and one assert in `test_decision_calibration.py`. They cover: every hash-reset carry line,
+  the to_dict/load round trip of every new field, Undo + restart still holding the lower (INV-S3), the one-shot guided fit
+  (no hourly re-page), the Undo guards (load failed, undo of an undo, out-of-range `from`, save-now, marker, raise
+  `from_basis`), step credit (unlisted person, no re-complete), the marker fallback, the implicit opt-in that never
+  blocks the save and waits for a valid form, and Undo-button creation through `async_setup_entry` pressing the newest move.
+- Re-drilled with the review harness: every HIGH/MEDIUM row is now RED, as are the two rows that hit collection errors
+  (`lead_s` -> `test_confirm_label_completes_step`; garage `note_override` call ->
+  `test_option_override_is_reported_to_the_calibrator`; the harness's `pass` had lost its indent) and both pair drills
+  (cap behind the snap, `off` behind the set refusal).
+- Accepted gaps (equivalent or not worth a test): `undo: from None` (float(None) is caught, same exit),
+  `sfs: no peaks` (`_guided_fit` returns on empty peaks), `btn: move_id guard` (with no move the undo finds no match and
+  is a no-op), `health: off` (the next branch returns the state), `refit: lower counts FALSE bucket` (a mixed lower
+  needs a false group without drift; not built), `setup_view: eta`, `score`, `silence: max start`, D2b
+  `seen only unlabelled` / `saw fallback`, day-0 cancel/stop paths, `derive: refit skipped when guided moved`,
+  `derive: decline reminder` (legacy drain).
+
 ## Live (prospective)
 - `.storage/universal_room_automation.decision_calibration` still `"version": 1`; no migrate / `NotImplementedError` in the log.
 - `sensor.ura_decision_training` not unavailable; `decisions.garage_open.state` `training`, `basis` null,
