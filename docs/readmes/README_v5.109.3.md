@@ -92,7 +92,7 @@ negatives by the existing fail-safe ("I'm arriving").
   gate/decline tests removed with the gate; hash-reset page and zero-eval tests converted to the opt-in rules; rig gets
   `default_t`), `test_garage_completion.py` (+3: allowlist opt-in, registration, override report), `test_garage_auto_open_d4.py`
   (round-trip form now asserts the opt-in call).
-- Targeted run: 21 files (calibrator, garage, every file importing `button` or the Security step): 968 passed.
+- Targeted run: 21 files (calibrator, garage, every file importing `button` or the Security step): 980 passed after the review fix-up (968 at build).
 - Mutation drills: 79 sites, every one RED on neuter except two defensive duplicates (cap check behind the snap's None,
   `off` check behind the set refusal); each pair neutered together goes RED. Table in the build report.
 - Full suite: validator (name-diff).
