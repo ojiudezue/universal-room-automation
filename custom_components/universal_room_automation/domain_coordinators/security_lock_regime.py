@@ -180,6 +180,26 @@ def lock_exclude_not_subset(lock_entities: Any, exclude: Any) -> list[str]:
     return sorted(_as_set(exclude) - _as_set(lock_entities))
 
 
+def excluded_persons(cfg: dict[str, Any] | None) -> set[str]:
+    """``CONF_SECURITY_LOCKOUT_EXCLUDED_PERSONS`` as a set (a string = one)."""
+    from ..const import CONF_SECURITY_LOCKOUT_EXCLUDED_PERSONS  # noqa: PLC0415
+
+    raw = (cfg or {}).get(CONF_SECURITY_LOCKOUT_EXCLUDED_PERSONS) or []
+    if isinstance(raw, str):
+        raw = [raw]
+    return {str(p) for p in raw}
+
+
+def is_resident(person: Any, cfg: dict[str, Any] | None) -> bool:
+    """THE resident rule (garage completion §1.4, one definition): a
+    ``person.*`` entity not in the lockout excluded-persons list. Shared by
+    the lock regime (release) and the arrival producer (who is scored)."""
+    return (
+        isinstance(person, str) and person.startswith("person.")
+        and person not in excluded_persons(cfg)
+    )
+
+
 class LockRegimeController:
     """Garage remote-lockout policy, owned by SecurityCoordinator."""
 
@@ -422,12 +442,7 @@ class LockRegimeController:
         return [str(e) for e in raw if isinstance(e, str) and e]
 
     def _excluded(self, cfg: dict[str, Any]) -> set[str]:
-        from ..const import CONF_SECURITY_LOCKOUT_EXCLUDED_PERSONS  # noqa: PLC0415
-
-        raw = cfg.get(CONF_SECURITY_LOCKOUT_EXCLUDED_PERSONS) or []
-        if isinstance(raw, str):
-            raw = [raw]
-        return {str(p) for p in raw}
+        return excluded_persons(cfg)
 
     def _distance_sensors(self, cfg: dict[str, Any]) -> list[str]:
         from ..const import CONF_SECURITY_LOCKOUT_DISTANCE_SENSORS  # noqa: PLC0415
@@ -596,7 +611,7 @@ class LockRegimeController:
         )
 
     def _is_resident(self, person: str, cfg: dict[str, Any]) -> bool:
-        return person.startswith("person.") and person not in self._excluded(cfg)
+        return is_resident(person, cfg)
 
     # ------------------------------------------------------------------
     # Setup / teardown

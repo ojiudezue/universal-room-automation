@@ -313,6 +313,8 @@ EXPECTED_SUPPRESS_KEYS: set[str] = {
     "security_auto_open_enabled",
     "auto_open_approach_radius_m",
     "auto_open_no_entry_s",
+    # Garage completion B3: the shut-by time entity, re-armed each tick.
+    "garage_shut_by_time",
 }
 
 
@@ -488,7 +490,8 @@ def test_options_reload_suppress_keys_count_matches_part2_scope():
     # -1 REV 4 B very_poor drain retired -> 150
     # +2 REV 4 B export floor + export safety margin -> 152
     # +10 GARAGE-ARRIVE-DEPART-AUTO-1 garage arc live-read knobs -> 162
-    assert len(ns["OPTIONS_RELOAD_SUPPRESS_KEYS"]) == 162
+    # +1 garage completion B3 garage_shut_by_time -> 163
+    assert len(ns["OPTIONS_RELOAD_SUPPRESS_KEYS"]) == 163
 
 
 # ---------------------------------------------------------------------------

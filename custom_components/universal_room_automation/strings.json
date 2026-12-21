@@ -543,7 +543,8 @@
           "show_all_settings": "More settings…",
           "add_coordinator": "➕ Add a coordinator",
           "remove_coordinator": "➖ Remove a coordinator",
-          "people": "People"
+          "people": "People",
+          "coordinator_security_garage": "🚗 Garage cameras"
         }
       },
       "manage_zones": {
@@ -984,7 +985,10 @@
           "garage_confirm_entities": "Garage auto-open: entry confirm sensors",
           "garage_open_required_signals": "Garage auto-open: required evidence",
           "garage_open_target_false_opens_per_month": "Garage auto-open: allowed false opens per month",
-          "security_anomaly_sensitivity": "Unusual-activity sensitivity"
+          "security_anomaly_sensitivity": "Unusual-activity sensitivity",
+          "garage_auto_open_turn_on": "Garage auto-open: turn on now",
+          "garage_shut_by_time": "Garage shut-by time",
+          "garage_shut_by_clear": "Clear the garage shut-by time"
         },
         "data_description": {
           "security_lock_entities": "Every lock URA should know about. All of them show in Doors and on the dashboard.",
@@ -1007,14 +1011,18 @@
           "security_auto_open_persons": "People URA may open a garage for as they drive home. Empty = no auto-open.",
           "person_in_car_entities": "Phone sensors that show the person is in a car (CarPlay / Android Auto / car Bluetooth / activity). Matched to each person through the phone's device.",
           "garage_confirm_entities": "Sensors that prove someone came in after URA opened a garage (e.g. garage hallway occupancy).",
-          "garage_open_required_signals": "Evidence that must be present before URA opens. Default: in car. Empty = confidence only.",
+          "garage_open_required_signals": "Evidence that must be present before URA opens. Default: in car. Empty = confidence only. Outside vehicle = a car seen by an approach camera (set per door under Garage cameras).",
           "garage_open_target_false_opens_per_month": "Training graduates only when false opens are below this rate. 0 = never graduate.",
-          "security_anomaly_sensitivity": "Same choice for security events."
+          "security_anomaly_sensitivity": "Same choice for security events.",
+          "garage_auto_open_turn_on": "Tick to let URA open the garage from today at the standard confidence. It keeps learning from every arrival; the allowed-people list above still decides who it opens for.",
+          "garage_shut_by_time": "Every day at this time URA closes any garage door that is still open (retries for an hour, tells you if it cannot). Blank = no daily close. Works even with auto-close off.",
+          "garage_shut_by_clear": "Tick to remove the daily close time."
         },
         "error": {
           "lockout_overlaps_locks": "A lockout lock is also listed under Door locks. Remove it from one list.",
           "exclude_not_in_locks": "Every lock in Never auto-lock must also be in Door locks.",
-          "away_lock_not_excluded": "Every away lock must also be in Never auto-lock, or the lock check would lock it all the time."
+          "away_lock_not_excluded": "Every away lock must also be in Never auto-lock, or the lock check would lock it all the time.",
+          "garage_turn_on_failed": "Could not turn on garage auto-open (the training record is not available). Try again after a restart."
         }
       },
       "coordinator_energy": {
@@ -2458,6 +2466,21 @@
               "auto_scene": "Replaces the room's own entry scene in your bedroom when you arrive.",
               "welcome_scene": "Used when Set my welcome scene is on."
             }
+          },
+          "my_garage": {
+            "name": "My garage",
+            "data": {
+              "garage_doors": "My garage door(s)",
+              "in_car_entities": "My in-car sensors",
+              "car_bluetooth": "My car's Bluetooth name(s)",
+              "phone_trackers": "My other phone trackers"
+            },
+            "data_description": {
+              "garage_doors": "The door URA opens for me as I drive home. One door = it can open on its own; several = URA asks which. Blank = any configured door (ask only).",
+              "in_car_entities": "Phone sensors that show I am in a car (CarPlay / Android Auto / car Bluetooth / activity).",
+              "car_bluetooth": "Part of the car's Bluetooth name as the phone shows it (for example \"BMW iX\"). Used with a phone Bluetooth sensor above.",
+              "phone_trackers": "Extra location trackers for my phone (iCloud3 or the HA app). URA reads them for arrival only; your HA person is not changed."
+            }
           }
         }
       },
@@ -2542,6 +2565,10 @@
         "data_description": {
           "confirm_delete": "Tick to delete it. This cannot be undone."
         }
+      },
+      "coordinator_security_garage": {
+        "title": "Garage cameras",
+        "description": "For each garage door, the outside cameras that see a car coming up the drive. Only outside (perimeter) cameras count: a camera inside the garage, or one a room already uses, is ignored. {no_doors}"
       }
     },
     "error": {
@@ -2572,7 +2599,8 @@
       "rule_model_unavailable": "The rule writing model ({model}) is not answering right now. Your wording is kept; try again later or pick another model in Coordinator settings.",
       "rule_not_understood": "Could not understand this rule. Try simpler wording or name the device as it appears in this room.",
       "rule_unsupported": "This rule asks for something rules cannot do yet. See the note above.",
-      "rule_automation_missing": "Pick an automation."
+      "rule_automation_missing": "Pick an automation.",
+      "people_garage_door_unknown": "One of the garage doors is no longer configured. Pick again."
     },
     "abort": {
       "no_zones_configured": "No zones have been configured yet. Add a zone from the integration setup first.",

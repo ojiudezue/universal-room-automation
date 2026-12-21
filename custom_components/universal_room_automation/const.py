@@ -4611,11 +4611,23 @@ AUTO_OPEN_BLOCKED_HOUSE_STATES: Final = frozenset({"vacation", "sleep"})
 # In-car entity states read as "in the car" (lower-cased compare).
 GARAGE_IN_CAR_ON_STATES: Final = frozenset({
     "on", "true", "in_vehicle", "automotive", "driving", "carplay",
+    # Garage completion B0 #3 (AUDIT_garage_completion_b0.md): the iPhone
+    # audio_output sensor reads these while connected to a car head unit.
+    "bluetooth a2dp", "bluetooth hfp",
 })
+# Garage completion B2d (T7): an Android Bluetooth-connection sensor whose
+# attributes carry this key (a list of "MAC (name)" strings, B0 #3) reads
+# in-car when one of the person's profile `car_bluetooth` names appears in
+# it. Its numeric state (a count) is never read as a boolean.
+GARAGE_BT_CONNECTED_ATTR: Final = "connected_paired_devices"
 # Registry platforms of house-BLE person trackers (house BLE group).
 GARAGE_BLE_TRACKER_PLATFORMS: Final = frozenset({"bermuda", "private_ble_device"})
-# GPS trackers on these platforms are not read (pick Q4: skip iCloud3).
-GARAGE_GPS_SKIPPED_PLATFORMS: Final = frozenset({"icloud3"})
+# GPS trackers on these platforms are not read. Garage completion T1 (B0 gate
+# B2a GO: iCloud3 lifts the early-decision share 19% -> 67%, all of it for
+# the residents whose only phone location is iCloud3): EMPTY, every GPS
+# tracker counts; the group value is the best state across a person's
+# trackers (INV-G5 holds). `frozenset({"icloud3"})` restores the old skip.
+GARAGE_GPS_SKIPPED_PLATFORMS: Final = frozenset()
 # Seam windows (part of the ledger hash).
 GARAGE_OPEN_EPISODE_GAP_S: Final = 180
 GARAGE_OPEN_LABEL_WINDOW_S: Final = 600
@@ -4629,6 +4641,66 @@ GARAGE_TRIPWIRE_SWEEP_CLOSES: Final = 2
 GARAGE_READINESS_NAG_D: Final = 7
 # Companion action ids (suffix fields joined by "|").
 GARAGE_ARRIVE_ACTION_PREFIX: Final = "URA_GARAGE_ARRIVE|"
+
+# ---------------------------------------------------------------------------
+# Garage arc completion (PLANNING_garage_arc_completion.md rev 2 §8).
+# ---------------------------------------------------------------------------
+# B1b, rung 2 (CM Security options): {cover entity id: [camera.* ids]} per
+# garage door. Only legs of a camera that is in the integration entry's
+# CONF_PERIMETER_CAMERAS, is not any room's CONF_ROOM_CAMERAS camera (after
+# registry sibling matching: a Frigate `_2` twin of a room's Protect camera
+# is the same camera), and is not in a garage door's registry area feed the
+# `exterior_vehicle` signal. Empty = no camera evidence for the open score.
+# NOT on the reload-suppress list: a save reloads the CM and rebuilds the
+# door-input cache.
+CONF_GARAGE_APPROACH_CAMERAS: Final = "garage_approach_cameras"
+# B1a, rung 1: integration-declared `original_name` (lower-cased) of an
+# in-bay vehicle binary_sensor on the garage cover's registry DEVICE (ratgdo
+# laser "Vehicle detected"). A garage-vehicle source for close safety
+# (edge-only, INV-C6) and the entry label; never occupancy, never the score.
+GARAGE_IN_BAY_VEHICLE_ENTITY_NAMES: Final = frozenset({"vehicle detected"})
+# B1e, rung 1: signal names a stored required-signals value may still carry
+# from v5.109.0. The gate fails closed on them (an unknown name never
+# passes) and the consumer pages once a day until the form is re-saved.
+GARAGE_LEGACY_REQUIRED_SIGNALS: Final = frozenset({"camera_vehicle"})
+# B2h / I0 (T12), rung 1 (access threshold, review-only): the auto-open
+# threshold from the operator's "Turn on garage auto-open" action until
+# training moves it. B0 produced no threshold grid (the replay stopped at
+# the gates), so the value is derived from the seed prior
+# DECISION_PRIOR_GARAGE_OPEN_V1 and the T2 pick (open at <= 500 m):
+# base odds 21/49 = 0.43; phone_gps `near` LR = (8/21)/(1/49) = 18.7 ->
+# p = 0.89 (passes); house_ble `home` LR = (20/21)/(24/49) = 1.94 -> p = 0.45
+# (does not pass alone); `approach` / in_car are unseeded (LR 1). So 0.80
+# (= GRAD_CONFIDENCE_ACCESS) opens on a near fix behind the in-car gate and
+# never on BLE or an approach fix alone. 0 = the action does not go live.
+GARAGE_OPEN_DEFAULT_THRESHOLD: Final = 0.80
+# B2f (T11), rung 1: trip-wire 3. Over the last GARAGE_LEAD_WINDOW_D days,
+# with >= GARAGE_TRIPWIRE_MIN_ARRIVALS acted opens, the share whose door was
+# open before the arrival (lead_s >= 0) must reach this; else one page per
+# window. 0 = trip-wire off.
+GARAGE_LEAD_TARGET_SHARE: Final = 0.6
+GARAGE_LEAD_WINDOW_D: Final = 7
+# B3 (T3/T4/T5), rung 3 (time.ura_garage_shut_by + options TimeSelector),
+# CM options-backed, read live by the garage helper each tick (a change
+# re-arms the daily timer; never fires retroactively). Local "HH:MM[:SS]".
+# Blank = no timer, byte-identical to v5.109.0. Independent of
+# CONF_GARAGE_AUTO_CLOSE_ENABLED (T4). Blank at both houses (T5).
+CONF_GARAGE_SHUT_BY_TIME: Final = "garage_shut_by_time"
+DEFAULT_GARAGE_SHUT_BY_TIME: Final = ""
+# B3, rung 1: a blocked scheduled close retries on each tick for this long
+# after the shut-by time, then stops for the day.
+GARAGE_SHUT_BY_RETRY_WINDOW_MIN: Final = 60
+# B3, rung 1: still blocked this long after the shut-by time -> ONE alert per
+# door per local day (persisted), retries continue to the window end.
+GARAGE_SHUT_BY_ALERT_AFTER_MIN: Final = 15
+# B2h / I0 (T12): the operator's explicit turn-on, persisted (ISO instant)
+# so the opt-in is on record in the garage options; the calibrator's
+# accept_default runs ONLY from that form action, never from boot.
+CONF_GARAGE_AUTO_OPEN_ACCEPTED_AT: Final = "garage_auto_open_accepted_at"
+# Form-only keys (popped before save): the turn-on checkbox and the
+# shut-by clear toggle (HA's TimeSelector rejects a blank value).
+FORM_GARAGE_AUTO_OPEN_TURN_ON: Final = "garage_auto_open_turn_on"
+FORM_GARAGE_SHUT_BY_CLEAR: Final = "garage_shut_by_clear"
 
 # ---------------------------------------------------------------------------
 # DECISION-TRAINING-MODE-1 (PLANNING_decision_training_mode.md rev 2 §6).
@@ -5788,6 +5860,32 @@ PROFILE_MUSIC_EVENING: Final = "music_evening"
 PROFILE_MUSIC_VARY_ROOM: Final = "music_vary_room"
 PROFILE_MUSIC_BY_ROOM: Final = "music_by_room"
 PROFILE_WELCOME_SCENE: Final = "welcome_scene"
+# Garage arc completion B2b / B2d (rung 2, People step "My garage" section).
+# garage_doors: cover entity ids the person's car uses; unset = every
+# configured garage door (auto-open needs exactly one effective door, T6).
+# in_car_entities: this person's in-car evidence entities (binary_sensor /
+# sensor / input_boolean); unset = CONF_PERSON_IN_CAR_ENTITIES by device.
+# car_bluetooth: the car's Bluetooth name(s) / address(es) matched inside an
+# Android connection sensor's GARAGE_BT_CONNECTED_ATTR list; empty = such a
+# sensor never reads in-car. Lists of strings, never bool-coerced.
+PROFILE_GARAGE_DOORS: Final = "garage_doors"
+PROFILE_IN_CAR_ENTITIES: Final = "in_car_entities"
+PROFILE_CAR_BLUETOOTH: Final = "car_bluetooth"
+# phone_trackers (B2a, orchestrator constraint 2026-12-20): extra phone
+# device_trackers URA reads for this person IN ADDITION to the HA
+# `person.*` device_trackers, so an iCloud3 tracker is linked inside URA and
+# never added to the HA person (that would change HA's own home/away
+# resolution for every coordinator). Registry-validated at save: platform
+# in GARAGE_PROFILE_TRACKER_PLATFORMS. The v9 dashboard hand map
+# (scripts/ura_v9/house.py places_tracker_person) can later be derived from
+# this field.
+PROFILE_PHONE_TRACKERS: Final = "phone_trackers"
+GARAGE_PROFILE_TRACKER_PLATFORMS: Final = frozenset({"icloud3", "mobile_app"})
+# An iCloud3 tracker carries this attribute naming the HA-app tracker it
+# mirrors (B0 §0 finding 2: `location_source: MobApp`). When that app
+# tracker is already in the person's set, the iCloud3 tracker is the SAME
+# evidence source and is dropped from the GPS list (one series, no mirror).
+GARAGE_ICLOUD3_MIRROR_ATTR: Final = "mobile_app"
 
 # Per-person music volume (rung 2, People step NumberSelector). 0.30 default;
 # the form bounds it to 0.05-1.0. The play-time value is this x the room's

@@ -1135,7 +1135,9 @@ _COORDINATOR_ADD_STEP = {
 _COORDINATOR_MENU_STEPS = {
     "presence": ["coordinator_presence"],
     "safety": ["coordinator_safety"],
-    "security": ["coordinator_security"],
+    # Garage completion B1b: approach cameras per garage door (own page: one
+    # field per configured door, keyed by the door's name).
+    "security": ["coordinator_security", "coordinator_security_garage"],
     "energy": ["coordinator_energy"],
     "hvac": ["coordinator_hvac"],
     "music_following": ["coordinator_music_following"],
@@ -8788,6 +8790,13 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             CONF_GARAGE_CONFIRM_ENTITIES,
             CONF_GARAGE_OPEN_REQUIRED_SIGNALS,
             CONF_GARAGE_OPEN_TARGET_FALSE_OPENS_PER_MONTH,
+            CONF_GARAGE_AUTO_OPEN_ACCEPTED_AT,
+            CONF_GARAGE_SHUT_BY_TIME,
+            DEFAULT_GARAGE_SHUT_BY_TIME,
+            FORM_GARAGE_AUTO_OPEN_TURN_ON,
+            FORM_GARAGE_SHUT_BY_CLEAR,
+            GARAGE_LEGACY_REQUIRED_SIGNALS,
+            GARAGE_OPEN_DEFAULT_THRESHOLD,
             GARAGE_OPEN_REQUIRED_SIGNALS,
             GARAGE_OPEN_TARGET_FALSE_OPENS_PER_MONTH,
         )
@@ -8798,6 +8807,38 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
 
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = dict(user_input)
+            # Garage completion B3: the TimeSelector cannot submit blank, so
+            # an absent time keeps the stored one and the clear toggle
+            # blanks it (no schedule).
+            if user_input.pop(FORM_GARAGE_SHUT_BY_CLEAR, False):
+                user_input[CONF_GARAGE_SHUT_BY_TIME] = DEFAULT_GARAGE_SHUT_BY_TIME
+            # B1e: a stored legacy requirement (`camera_vehicle`) is dropped
+            # on save; the form no longer offers it.
+            if CONF_GARAGE_OPEN_REQUIRED_SIGNALS in user_input:
+                user_input[CONF_GARAGE_OPEN_REQUIRED_SIGNALS] = [
+                    s for s in (user_input.get(CONF_GARAGE_OPEN_REQUIRED_SIGNALS) or [])
+                    if s not in GARAGE_LEGACY_REQUIRED_SIGNALS
+                ]
+            # B2h / I0 (T12): the operator's turn-on action. Persisted in
+            # the options and applied to the calibrator HERE only (never
+            # from boot): auto-open acts at GARAGE_OPEN_DEFAULT_THRESHOLD.
+            turn_on = bool(user_input.pop(FORM_GARAGE_AUTO_OPEN_TURN_ON, False))
+            if turn_on:
+                from homeassistant.util import dt as _dt_util
+                now = _dt_util.utcnow()
+                user_input[CONF_GARAGE_AUTO_OPEN_ACCEPTED_AT] = now.isoformat()
+                cal = (getattr(getattr(self, "hass", None), "data", None) or {}).get(
+                    DOMAIN, {}
+                ).get("decision_calibrator")
+                if cal is not None:
+                    try:
+                        if not cal.accept_default(
+                            "garage_open", GARAGE_OPEN_DEFAULT_THRESHOLD, now
+                        ):
+                            errors[FORM_GARAGE_AUTO_OPEN_TURN_ON] = "garage_turn_on_failed"
+                    except Exception:  # noqa: BLE001
+                        errors[FORM_GARAGE_AUTO_OPEN_TURN_ON] = "garage_turn_on_failed"
             # SC-LOCK-SWEEP-EXCLUDE-1 (review L3): run every check, report
             # every error together, save only when there are none.
             locks = user_input.get(CONF_SECURITY_LOCK_ENTITIES, [])
@@ -8927,16 +8968,36 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             ),
             vol.Optional(
                 CONF_GARAGE_OPEN_REQUIRED_SIGNALS,
-                default=list(self._get_current(
-                    CONF_GARAGE_OPEN_REQUIRED_SIGNALS, list(GARAGE_OPEN_REQUIRED_SIGNALS)
-                )),
+                # B1e: a stored legacy name is not a valid option; the
+                # rendered default drops it so Submit is not blocked.
+                default=[
+                    s for s in self._get_current(
+                        CONF_GARAGE_OPEN_REQUIRED_SIGNALS, list(GARAGE_OPEN_REQUIRED_SIGNALS)
+                    ) if s not in GARAGE_LEGACY_REQUIRED_SIGNALS
+                ],
             ): selector.SelectSelector(
                 selector.SelectSelectorConfig(
-                    options=["in_car", "house_ble", "phone_gps", "camera_vehicle"],
+                    options=["in_car", "house_ble", "phone_gps", "exterior_vehicle"],
                     multiple=True,
                     mode=selector.SelectSelectorMode.LIST,
                 )
             ),
+            # B2h / I0 (T12): go live at the default threshold. Shown
+            # unticked every time; the stored instant records the opt-in.
+            vol.Optional(FORM_GARAGE_AUTO_OPEN_TURN_ON, default=False):
+                selector.BooleanSelector(),
+            # B3 (rung 3 knob, also on time.ura_garage_shut_by_time):
+            # suggested_value only, so an untouched field keeps the stored
+            # time and the clear toggle blanks it.
+            vol.Optional(
+                CONF_GARAGE_SHUT_BY_TIME,
+                description=(
+                    {"suggested_value": self._get_current(CONF_GARAGE_SHUT_BY_TIME)}
+                    if self._get_current(CONF_GARAGE_SHUT_BY_TIME) else None
+                ),
+            ): selector.TimeSelector(),
+            vol.Optional(FORM_GARAGE_SHUT_BY_CLEAR, default=False):
+                selector.BooleanSelector(),
             vol.Optional(
                 CONF_GARAGE_OPEN_TARGET_FALSE_OPENS_PER_MONTH,
                 default=self._get_current(
@@ -9034,6 +9095,59 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             step_id="coordinator_security",
             data_schema=data_schema,
             errors=errors,
+        )
+
+    async def async_step_coordinator_security_garage(self, user_input=None):
+        """Garage completion B1b (rung 2): approach cameras per garage door.
+
+        One camera multi-select per configured garage door, keyed by the
+        door's own name (HA cannot translate a dynamic key; the
+        people_rooms_music precedent). Saved as
+        ``CONF_GARAGE_APPROACH_CAMERAS = {door_entity_id: [camera.*]}``.
+        Only EXTERIOR perimeter cameras count at runtime (INV-C1): a room's
+        camera, its sibling or a camera in a garage door's area is dropped
+        with a warning by the GarageAutoController, never here.
+        """
+        from .const import CONF_GARAGE_APPROACH_CAMERAS, CONF_SECURITY_GARAGE_ENTITIES
+
+        doors = list(self._get_current(CONF_SECURITY_GARAGE_ENTITIES, []) or [])
+        by_label: dict[str, str] = {}
+        for door in doors:
+            st = self.hass.states.get(door) if getattr(self, "hass", None) else None
+            name = str(((getattr(st, "attributes", None) or {}).get("friendly_name")) or door)
+            label, n = name, 2
+            while label in by_label:
+                label, n = f"{name} ({n})", n + 1
+            by_label[label] = door
+        if user_input is not None:
+            picks = {}
+            for label, door in by_label.items():
+                cams = user_input.get(label) or []
+                if isinstance(cams, str):
+                    cams = [cams]
+                cams = [c for c in cams if isinstance(c, str) and c]
+                if cams:
+                    picks[door] = cams
+            return self.async_create_entry(
+                title="",
+                data={**self._config_entry.options, CONF_GARAGE_APPROACH_CAMERAS: picks},
+            )
+        cur = self._get_current(CONF_GARAGE_APPROACH_CAMERAS, {}) or {}
+        if not isinstance(cur, dict):
+            cur = {}
+        fields = {}
+        for label, door in by_label.items():
+            fields[vol.Optional(label, default=list(cur.get(door) or []))] = (
+                selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="camera", multiple=True)
+                )
+            )
+        return self.async_show_form(
+            step_id="coordinator_security_garage",
+            data_schema=vol.Schema(fields),
+            description_placeholders={
+                "no_doors": "" if doors else "No garage doors are configured yet (Security).",
+            },
         )
 
     async def async_step_coordinator_music_following(self, user_input=None):
@@ -10308,6 +10422,19 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
 
     _PEOPLE_ROOMS_SECTION = "my_rooms"
     _PEOPLE_AUTOMATE_SECTION = "automate"
+    # Garage completion B2a/B2b/B2c: the person's garage doors, in-car
+    # entities, car Bluetooth names and extra phone trackers.
+    _PEOPLE_GARAGE_SECTION = "my_garage"
+
+    def _people_garage_covers(self) -> list[dict]:
+        """Configured garage doors (CM option) as select options."""
+        from .const import CONF_SECURITY_GARAGE_ENTITIES
+        out = []
+        for door in self._get_current(CONF_SECURITY_GARAGE_ENTITIES, []) or []:
+            st = self.hass.states.get(door) if getattr(self, "hass", None) else None
+            name = ((getattr(st, "attributes", None) or {}).get("friendly_name")) or door
+            out.append({"value": door, "label": str(name)})
+        return out
 
     def _people_tracked(self) -> list[tuple[str, str]]:
         """[(person.* id, display label)] for every tracked person."""
@@ -10410,6 +10537,8 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             PROFILE_MUSIC_VARY_ROOM, PROFILE_MUSIC_VARY_TIME, PROFILE_MUSIC_VOLUME,
             PROFILE_MUSIC_VOLUME_MAX, PROFILE_MUSIC_VOLUME_MIN, PROFILE_ROOMS_BATHROOM,
             PROFILE_ROOMS_BEDROOM, PROFILE_WELCOME_SCENE,
+            PROFILE_CAR_BLUETOOTH, PROFILE_GARAGE_DOORS, PROFILE_IN_CAR_ENTITIES,
+            PROFILE_PHONE_TRACKERS,
         )
         from .person_profiles import music_volume
         rooms = self._people_rooms()
@@ -10477,12 +10606,61 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 if stored.get(PROFILE_WELCOME_SCENE) else None
             )): selector.EntitySelector(selector.EntitySelectorConfig(domain="scene")),
         }
+        covers = self._people_garage_covers()
+        garage = {
+            vol.Optional(PROFILE_GARAGE_DOORS,
+                         default=_current(PROFILE_GARAGE_DOORS, covers)): _multi(covers),
+            vol.Optional(PROFILE_IN_CAR_ENTITIES,
+                         default=list(stored.get(PROFILE_IN_CAR_ENTITIES) or [])):
+                selector.EntitySelector(selector.EntitySelectorConfig(
+                    domain=["binary_sensor", "sensor", "input_boolean"], multiple=True,
+                )),
+            vol.Optional(PROFILE_CAR_BLUETOOTH,
+                         default=list(stored.get(PROFILE_CAR_BLUETOOTH) or [])):
+                selector.TextSelector(selector.TextSelectorConfig(multiple=True)),
+            vol.Optional(PROFILE_PHONE_TRACKERS,
+                         default=list(stored.get(PROFILE_PHONE_TRACKERS) or [])):
+                selector.EntitySelector(selector.EntitySelectorConfig(
+                    domain="device_tracker", multiple=True,
+                )),
+        }
         return vol.Schema({
             vol.Optional(self._PEOPLE_ROOMS_SECTION): _ha_section(
                 vol.Schema(rooms_fields), {"collapsed": False}),
             vol.Optional(self._PEOPLE_AUTOMATE_SECTION): _ha_section(
                 vol.Schema(auto), {"collapsed": False}),
+            vol.Optional(self._PEOPLE_GARAGE_SECTION): _ha_section(
+                vol.Schema(garage), {"collapsed": True}),
         })
+
+    def _people_validate_trackers(self, flat: dict) -> dict:
+        """B2a: keep only ``phone_trackers`` whose registry platform is in
+        GARAGE_PROFILE_TRACKER_PLATFORMS (icloud3 / mobile_app). Never a
+        name test; a tracker the registry does not know is dropped."""
+        from .const import GARAGE_PROFILE_TRACKER_PLATFORMS, PROFILE_PHONE_TRACKERS
+        out = dict(flat)
+        if PROFILE_PHONE_TRACKERS not in out:
+            return out
+        raw = out.get(PROFILE_PHONE_TRACKERS) or []
+        if isinstance(raw, str):
+            raw = [raw]
+        try:
+            from homeassistant.helpers import entity_registry as er
+            reg = er.async_get(self.hass)
+        except Exception:  # noqa: BLE001
+            reg = None
+        kept = []
+        for tid in raw:
+            ent = reg.async_get(tid) if reg is not None and isinstance(tid, str) else None
+            if getattr(ent, "platform", None) in GARAGE_PROFILE_TRACKER_PLATFORMS:
+                kept.append(tid)
+            elif tid:
+                _LOGGER.warning(
+                    "People: phone tracker %s dropped (registry platform %r is not "
+                    "icloud3 / mobile_app)", tid, getattr(ent, "platform", None),
+                )
+        out[PROFILE_PHONE_TRACKERS] = kept
+        return out
 
     def _people_apply_uri_fallback(self, flat: dict) -> dict:
         from .const import PEOPLE_MUSIC_URI_CONTENT_TYPE, PEOPLE_MUSIC_URI_FALLBACK_ENABLED
@@ -10507,8 +10685,12 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
         errors: dict = {}
         if user_input is not None:
             flat, _present = _flatten_sections(
-                user_input, (self._PEOPLE_ROOMS_SECTION, self._PEOPLE_AUTOMATE_SECTION),
+                user_input, (self._PEOPLE_ROOMS_SECTION, self._PEOPLE_AUTOMATE_SECTION,
+                             self._PEOPLE_GARAGE_SECTION),
             )
+            # B2a: a profile phone tracker must be a registry icloud3 /
+            # mobile_app tracker (registry, not names); others are dropped.
+            flat = self._people_validate_trackers(flat)
             submitted = self._people_apply_uri_fallback(flat)
             # Review A3: an on-screen pick that comes back absent was cleared.
             # A pasted-URI pick is not on screen while the URI field is off.
@@ -10527,7 +10709,9 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 [r["entry_id"] for r in rooms_now],
                 [r["entry_id"] for r in rooms_now if r["type"] == ROOM_TYPE_BATHROOM],
             )
-            err = validate_profile(merged)
+            err = validate_profile(
+                merged, garage_covers=[c["value"] for c in self._people_garage_covers()],
+            )
             if err:
                 errors["base"] = err
                 stored = merged

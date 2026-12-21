@@ -15,8 +15,17 @@ place a URA garage command is issued (``_issue_garage_command``):
   (local ring + the calibrator when one is loaded).
 
 Callers: the SC periodic sweep and lockdown (``security.py`` drain in
-``evaluate``), D1 (empty-garage close, :meth:`_on_tick`) and D2 (departure
-fast-close). No other URA code path closes or opens a garage.
+``evaluate``), D1 (empty-garage close, :meth:`_on_tick`), D2 (departure
+fast-close) and B3 (the daily shut-by close, :meth:`async_run_schedule` /
+:meth:`_run_schedule_retries`, ``reason="schedule"``, ``alert=False`` so
+INV-G3 holds; independent of the auto-close switch, T4). No other URA code
+path closes or opens a garage.
+
+Vehicle evidence is split (garage completion B1): ``garage_vehicle`` =
+room-camera legs + in-bay sensors on the cover's device (close safety,
+EDGE-only per INV-C6: a parked car never blocks a close; the entry label);
+``exterior_vehicle`` = approach-camera legs (perimeter cameras that are not
+any room's camera, INV-C1) and the ONLY vehicle evidence the open score sees.
 
 Every input is resolved through the registries and room config; no entity
 name is parsed. Zero configured garages = no listeners, inert.
@@ -27,13 +36,14 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import deque
-from datetime import datetime, timedelta
+from datetime import datetime, time as dt_time, timedelta
 from typing import Any, Callable
 
 from homeassistant.core import callback
 from homeassistant.helpers.event import (
     async_call_later as _ha_call_later,
     async_track_state_change_event as _ha_track_state,
+    async_track_time_change as _ha_track_time_change,
     async_track_time_interval as _ha_track_interval,
 )
 from homeassistant.util import dt as dt_util
@@ -41,22 +51,30 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_AREA_ID,
     CONF_ENTRY_TYPE,
+    CONF_GARAGE_APPROACH_CAMERAS,
     CONF_GARAGE_AUTO_CLOSE_ENABLED,
     CONF_GARAGE_DEPART_CLOSE_S,
     CONF_GARAGE_EMPTY_CLOSE_MIN,
     CONF_GARAGE_EMPTY_CLOSE_MIN_MOTION_ONLY,
     CONF_GARAGE_MANUAL_OPEN_HOLDOFF_MIN,
+    CONF_GARAGE_SHUT_BY_TIME,
     CONF_MMWAVE_SENSORS,
     CONF_MOTION_SENSORS,
     CONF_OCCUPANCY_SENSORS,
+    CONF_PERIMETER_CAMERAS,
     CONF_ROOM_CAMERAS,
     DEFAULT_GARAGE_AUTO_CLOSE_ENABLED,
+    DEFAULT_GARAGE_SHUT_BY_TIME,
     DOMAIN,
+    ENTRY_TYPE_INTEGRATION,
     ENTRY_TYPE_ROOM,
     GARAGE_AUTO_TICK_S,
     GARAGE_CLOSE_ACTION_PREFIX,
     GARAGE_CLOSING_DELAY_ENTITY_NAMES,
     GARAGE_CLOSING_DELAY_MAX_S,
+    GARAGE_IN_BAY_VEHICLE_ENTITY_NAMES,
+    GARAGE_SHUT_BY_ALERT_AFTER_MIN,
+    GARAGE_SHUT_BY_RETRY_WINDOW_MIN,
     GARAGE_TRIPWIRE_SWEEP_CLOSES,
     GARAGE_TRIPWIRE_WINDOW_D,
     GARAGE_CLOSE_CLEAR_S,
@@ -93,16 +111,46 @@ SENT = "sent"
 OBSERVATION = "observation"
 
 
-class _DoorInputs:
-    """Resolved occupancy / vehicle inputs of one door's garage room(s)."""
+SCHEDULE_STORE_KEY = f"{DOMAIN}.garage_auto_schedule"
 
-    __slots__ = ("inputs", "still", "room_coords", "vehicle", "resolved_at")
+
+def parse_shut_by(value: Any) -> dt_time | None:
+    """``"HH:MM"`` / ``"HH:MM:SS"`` (HA's TimeSelector and TimeEntity both
+    emit the 3-part form) -> ``time``; blank / unparsable = None (no timer)."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    parts = value.strip().split(":")
+    if len(parts) not in (2, 3):
+        return None
+    try:
+        hh, mm = int(parts[0]), int(parts[1])
+        ss = int(parts[2]) if len(parts) == 3 else 0
+    except (TypeError, ValueError):
+        return None
+    if not (0 <= hh <= 23 and 0 <= mm <= 59 and 0 <= ss <= 59):
+        return None
+    return dt_time(hour=hh, minute=mm, second=ss)
+
+
+class _DoorInputs:
+    """Resolved occupancy / vehicle inputs of one door's garage room(s).
+
+    ``garage_vehicle``: interior sources (room-camera vehicle legs + in-bay
+    sensors on the cover's device) -> close safety (edge-only) + entry
+    label. ``exterior_vehicle``: approach-camera legs -> the open score only
+    (INV-C1). ``rejected_cameras``: approach cameras dropped as interior /
+    non-perimeter (diag)."""
+
+    __slots__ = ("inputs", "still", "room_coords", "garage_vehicle",
+                 "exterior_vehicle", "rejected_cameras", "resolved_at")
 
     def __init__(self) -> None:
         self.inputs: list[str] = []
         self.still: set[str] = set()
         self.room_coords: list[Any] = []
-        self.vehicle: list[str] = []
+        self.garage_vehicle: list[str] = []
+        self.exterior_vehicle: list[str] = []
+        self.rejected_cameras: dict[str, str] = {}
         self.resolved_at: datetime | None = None
 
     @property
@@ -131,6 +179,10 @@ class GarageAutoController:
         camera_legs: Callable[[list[str]], tuple[list[str], list[str]]] | None = None,
         device_entities: Callable[[str], list[Any]] | None = None,
         auto_open_store: Any = None,
+        camera_devices: Callable[[list[str]], set[str]] | None = None,
+        track_time_change: Callable[..., Any] | None = None,
+        schedule_store: Any = None,
+        as_local: Callable[[datetime], datetime] | None = None,
     ) -> None:
         self._hass = hass
         self._sc = sc
@@ -141,11 +193,25 @@ class GarageAutoController:
         self._call_later = call_later
         self._track_state = track_state
         self._track_interval = track_interval
+        self._track_time_change = track_time_change or _ha_track_time_change
+        self._as_local = as_local or dt_util.as_local
         self._er_fn = entity_registry or self._default_er
         self._dr_fn = device_registry or self._default_dr
         self._camera_legs_fn = camera_legs or self._default_camera_legs
+        self._camera_devices_fn = camera_devices or self._default_camera_devices
         self._device_entities_fn = device_entities or self._default_device_entities
         self._auto_open_store = auto_open_store
+        # B3 shut-by schedule: Store + armed time + per-door retry state.
+        self._schedule_store = schedule_store
+        self._schedule_state: dict[str, Any] = {
+            "last_run_local_date": None, "alerted_local_date": {},
+            "silent_paged_local_date": None,
+        }
+        self._schedule_store_ok = False
+        self._schedule_unsub: Any = None
+        self._schedule_armed: dt_time | None = None
+        # door -> {"deadline": datetime, "since": datetime}
+        self._schedule_pending: dict[str, dict[str, Any]] = {}
         # D1 trip-wire: (reason, at) of every SENT close.
         self._sent_closes: deque = deque(maxlen=500)
         # D4: stamped by every lockdown close request (INV-G2 block window).
@@ -256,6 +322,24 @@ class GarageAutoController:
                 _LOGGER.debug("Garage auto: vehicle legs failed for %s", cam, exc_info=True)
         return sorted(set(person)), sorted(set(vehicle))
 
+    def _default_camera_devices(self, cams: list[str]) -> set[str]:
+        """Registry DEVICE ids every listed camera resolves to, including its
+        sibling sources (a Frigate `_2` twin and its Protect camera are ONE
+        physical camera): the sibling-matching basis of INV-C1."""
+        from ..camera_resolver import CameraResolver  # noqa: PLC0415
+
+        resolver = CameraResolver(
+            self._er_fn(), self._dr_fn(), state_getter=self._hass.states.get
+        )
+        out: set[str] = set()
+        for fusion in resolver.resolve_operator_declaration(list(cams)):
+            out.update(s.device_id for s in fusion.sources if s.device_id)
+        for cam in cams:
+            did = resolver.resolve_entity_to_device_id(cam)
+            if did:
+                out.add(did)
+        return out
+
     async def async_setup(self) -> None:
         self._setup_at = self._now()
         if not self._doors:
@@ -296,6 +380,7 @@ class GarageAutoController:
         except Exception:  # noqa: BLE001
             _LOGGER.warning("Garage auto-open setup failed; no URA opens", exc_info=True)
             self.auto_open = None
+        await self._async_setup_schedule(now)
 
     async def async_teardown(self) -> None:
         self._torn_down = True
@@ -304,6 +389,14 @@ class GarageAutoController:
                 await self.auto_open.async_teardown()
             except Exception:  # noqa: BLE001
                 pass
+        if self._schedule_unsub is not None:
+            try:
+                self._schedule_unsub()
+            except Exception:  # noqa: BLE001
+                pass
+            self._schedule_unsub = None
+        self._schedule_armed = None
+        self._schedule_pending.clear()
         for unsub in self._unsubs:
             try:
                 unsub()
@@ -412,11 +505,11 @@ class GarageAutoController:
         res = _DoorInputs()
         res.resolved_at = now
         area = self._door_area(door)
+        try:
+            entries = list(self._hass.config_entries.async_entries(DOMAIN))
+        except Exception:  # noqa: BLE001
+            entries = []
         if area:
-            try:
-                entries = list(self._hass.config_entries.async_entries(DOMAIN))
-            except Exception:  # noqa: BLE001
-                entries = []
             cams: list[str] = []
             for entry in entries:
                 cfg = {**(entry.data or {}), **(entry.options or {})}
@@ -450,9 +543,128 @@ class GarageAutoController:
                     if eid not in res.inputs:
                         res.inputs.append(eid)
                     res.still.add(eid)  # a camera holds a still person
-                res.vehicle = list(vehicle)
+                res.garage_vehicle = list(vehicle)
+        # B1a: in-bay vehicle sensors on the cover's own registry device
+        # (ratgdo laser), by integration-declared original_name. Garage
+        # vehicle only: never occupancy, never the score.
+        for eid in self._in_bay_vehicle_entities(door):
+            if eid not in res.garage_vehicle:
+                res.garage_vehicle.append(eid)
+        # B1b (INV-C1): exterior = the door's approach cameras that are
+        # perimeter cameras and not interior (any room's camera after
+        # sibling matching, or a camera in a garage door's area).
+        res.exterior_vehicle, res.rejected_cameras = self._exterior_vehicle_legs(
+            door, entries
+        )
         self._inputs_cache[door] = res
         return res
+
+    def _in_bay_vehicle_entities(self, door: str) -> list[str]:
+        try:
+            ent = self._er_fn().async_get(door)
+            did = getattr(ent, "device_id", None) if ent is not None else None
+            if not did:
+                return []
+            out: list[str] = []
+            for sib in self._device_entities_fn(did):
+                eid = getattr(sib, "entity_id", "") or ""
+                if getattr(sib, "domain", eid.split(".", 1)[0]) != "binary_sensor":
+                    continue
+                name = str(getattr(sib, "original_name", None) or "").strip().lower()
+                if name in GARAGE_IN_BAY_VEHICLE_ENTITY_NAMES and eid:
+                    out.append(eid)
+            return out
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Garage auto: in-bay lookup failed for %s", door, exc_info=True)
+            return []
+
+    def approach_cameras(self, door: str) -> list[str]:
+        """``CONF_GARAGE_APPROACH_CAMERAS[door]`` (rung 2), as a list."""
+        raw = self._cfg().get(CONF_GARAGE_APPROACH_CAMERAS) or {}
+        if not isinstance(raw, dict):
+            return []
+        cams = raw.get(door) or []
+        if isinstance(cams, str):
+            cams = [cams]
+        return [c for c in cams if isinstance(c, str) and c]
+
+    def _perimeter_cameras(self) -> list[str]:
+        """The INTEGRATION entry's perimeter camera list (not CM options;
+        plan §11 #3)."""
+        try:
+            for entry in self._hass.config_entries.async_entries(DOMAIN):
+                data = entry.data or {}
+                if data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_INTEGRATION:
+                    merged = {**data, **(entry.options or {})}
+                    raw = merged.get(CONF_PERIMETER_CAMERAS) or []
+                    if isinstance(raw, str):
+                        raw = [raw]
+                    return [c for c in raw if isinstance(c, str) and c]
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Garage auto: perimeter camera read failed", exc_info=True)
+        return []
+
+    def _exterior_vehicle_legs(
+        self, door: str, entries: list[Any],
+    ) -> tuple[list[str], dict[str, str]]:
+        cams = self.approach_cameras(door)
+        if not cams:
+            return [], {}
+        room_cams: list[str] = []
+        for entry in entries:
+            cfg = {**(entry.data or {}), **(entry.options or {})}
+            if cfg.get(CONF_ENTRY_TYPE) != ENTRY_TYPE_ROOM:
+                continue
+            raw = cfg.get(CONF_ROOM_CAMERAS) or []
+            if isinstance(raw, str):
+                raw = [raw]
+            room_cams.extend(c for c in raw if isinstance(c, str) and c)
+        try:
+            interior_devs = self._camera_devices_fn(sorted(set(room_cams))) if room_cams else set()
+            perimeter_devs = self._camera_devices_fn(self._perimeter_cameras())
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Garage auto: camera device resolution failed", exc_info=True)
+            return [], {c: "resolver_error" for c in cams}
+        garage_areas = {a for a in (self._door_area(d) for d in self._doors) if a}
+        accepted: list[str] = []
+        rejected: dict[str, str] = {}
+        for cam in cams:
+            try:
+                devs = self._camera_devices_fn([cam])
+            except Exception:  # noqa: BLE001
+                devs = set()
+            reason = None
+            if not devs:
+                reason = "unresolved"
+            elif devs & interior_devs:
+                reason = "room_camera"  # incl. a `_2` twin of a room's camera
+            elif not (devs & perimeter_devs):
+                reason = "not_perimeter"
+            else:
+                try:
+                    from ..camera_resolver import resolve_area_id_for_entity  # noqa: PLC0415
+
+                    cam_area = resolve_area_id_for_entity(self._er_fn(), self._dr_fn(), cam)
+                except Exception:  # noqa: BLE001
+                    cam_area = None
+                if cam_area and cam_area in garage_areas:
+                    reason = "garage_area"  # B0: camera.garage_b_2 is in the perimeter list
+            if reason is not None:
+                rejected[cam] = reason
+                _LOGGER.warning(
+                    "Garage auto: approach camera %s for %s dropped (%s); only exterior "
+                    "perimeter cameras feed the open score", cam, door, reason,
+                )
+                continue
+            accepted.append(cam)
+        if not accepted:
+            return [], rejected
+        try:
+            _person, vehicle = self._camera_legs_fn(sorted(set(accepted)))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Garage auto: exterior legs failed", exc_info=True)
+            vehicle = []
+        return list(vehicle), rejected
 
     def _is_still_holder(self, room_cfg: dict[str, Any], eid: str) -> bool:
         try:
@@ -542,16 +754,17 @@ class GarageAutoController:
             need = self._empty_dwell_s(False)
             if anchor is None or (now - anchor).total_seconds() < need:
                 out.append("motion_only_dwell")
-        for eid in inputs.vehicle:  # (d)
+        for eid in inputs.garage_vehicle:  # (d) INV-C6: EDGE-only
             st = self._hass.states.get(eid)
             if st is None or st.state in _UNKNOWN:
                 continue  # a dead camera leg is not a car; occupancy rules hold
-            if st.state == "on":
-                out.append(f"vehicle:{eid}")
-                continue
+            # A car MOVING in the door path shows as a state change (on or
+            # off) within GARAGE_VEHICLE_CLEAR_S. A steady `on` is a PARKED
+            # car (ratgdo laser, a camera seeing the parked car) and never
+            # blocks; the opener photo-eye is the last line.
             lc = getattr(st, "last_changed", None)
             if isinstance(lc, datetime) and (now - lc).total_seconds() < GARAGE_VEHICLE_CLEAR_S:
-                out.append(f"vehicle_recent:{eid}")
+                out.append(f"vehicle_edge:{eid}")
         until = self._holdoff_until.get(door)  # (e)
         kind = self._holdoff_kind.get(door)
         if until is not None and now < until and not (
@@ -815,6 +1028,7 @@ class GarageAutoController:
         "sweep": "the periodic lock check found it open",
         "lockdown": "of a security alert",
         "no_entry": "nobody came in after URA opened it",
+        "schedule": "it is the daily close time",
     }
 
     def _announce_close(self, door: str, reason: str) -> None:
@@ -1045,11 +1259,232 @@ class GarageAutoController:
         self._tripwire_d1(now)
         if self.auto_open is not None:
             self.auto_open.tick(now)
+        # B3 (T4): the shut-by schedule is independent of the auto-close
+        # switch, so its re-arm, silent trip-wire and retries run BEFORE the
+        # auto_close_enabled return.
+        self._arm_schedule()
+        self._schedule_silent_check(now)
+        await self._run_schedule_retries(now)
         if not self.auto_close_enabled():
             return
         await self.async_run_departures()
         for door in self._doors:
             await self._maybe_empty_close(door, now)
+
+    # ------------------------------------------------------------------ B3
+
+    def shut_by_time(self) -> dt_time | None:
+        """The knob (rung 3), read live: None = no schedule."""
+        return parse_shut_by(self._cfg().get(CONF_GARAGE_SHUT_BY_TIME, DEFAULT_GARAGE_SHUT_BY_TIME))
+
+    def _local_date(self, now: datetime) -> str:
+        return self._as_local(now).date().isoformat()
+
+    def _get_schedule_store(self) -> Any:
+        if self._schedule_store is None:
+            from homeassistant.helpers.storage import Store  # noqa: PLC0415
+
+            self._schedule_store = Store(self._hass, 1, SCHEDULE_STORE_KEY)
+        return self._schedule_store
+
+    def _save_schedule(self) -> None:
+        if not self._schedule_store_ok:
+            return
+        try:
+            self._get_schedule_store().async_delay_save(lambda: dict(self._schedule_state), 1)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Garage auto: schedule save failed", exc_info=True)
+
+    async def _async_setup_schedule(self, now: datetime) -> None:
+        """Load the persisted dates, arm the timer, run the restart catch-up."""
+        try:
+            raw = await self._get_schedule_store().async_load() or {}
+            if not isinstance(raw, dict):
+                raise ValueError("bad schedule store payload")
+            alerted = raw.get("alerted_local_date") or {}
+            self._schedule_state = {
+                "last_run_local_date": raw.get("last_run_local_date"),
+                "alerted_local_date": dict(alerted) if isinstance(alerted, dict) else {},
+                "silent_paged_local_date": raw.get("silent_paged_local_date"),
+            }
+            self._schedule_store_ok = True
+        except Exception:  # noqa: BLE001
+            # Fail SAFE for the dates: with no store a restart could re-run
+            # or re-alert, so the schedule stays off until the store works.
+            _LOGGER.warning("Garage auto: schedule store load failed; shut-by off",
+                            exc_info=True)
+            self._schedule_store_ok = False
+            return
+        self._arm_schedule()
+        await self._schedule_catch_up(now)
+
+    def _arm_schedule(self) -> None:
+        """(Re-)register the daily local-time timer when the knob changed.
+        Never fires on the change itself; blank = no timer."""
+        if self._torn_down or not self._schedule_store_ok:
+            return
+        want = self.shut_by_time()
+        if want == self._schedule_armed and (want is None or self._schedule_unsub is not None):
+            return
+        if self._schedule_unsub is not None:
+            try:
+                self._schedule_unsub()
+            except Exception:  # noqa: BLE001
+                pass
+            self._schedule_unsub = None
+        self._schedule_armed = want
+        if want is None:
+            return
+        # All three fields set: second=None would fire every second of the
+        # minute (plan §11 #6). Local time (HA's configured zone).
+        self._schedule_unsub = self._track_time_change(
+            self._hass, self._on_schedule_cb,
+            hour=want.hour, minute=want.minute, second=want.second,
+        )
+
+    @callback
+    def _on_schedule_cb(self, now: Any = None) -> None:
+        self._spawn(self.async_run_schedule(self._now()))
+
+    def _knob_today(self, now: datetime) -> datetime | None:
+        """Today's shut-by instant (aware, local day of ``now``), or None."""
+        t = self.shut_by_time()
+        if t is None:
+            return None
+        local = self._as_local(now)
+        return local.replace(hour=t.hour, minute=t.minute, second=t.second, microsecond=0)
+
+    async def _schedule_catch_up(self, now: datetime) -> None:
+        """Restart inside the retry window with no run today -> run once.
+        A run that already happened today is never repeated (no curfew, T3)."""
+        knob = self._knob_today(now)
+        if knob is None:
+            return
+        local = self._as_local(now)
+        if not (knob <= local < knob + timedelta(minutes=GARAGE_SHUT_BY_RETRY_WINDOW_MIN)):
+            return
+        if self._schedule_state.get("last_run_local_date") == self._local_date(now):
+            return
+        if not any(
+            getattr(self._hass.states.get(d), "state", None) == "open" for d in self._doors
+        ):
+            return
+        await self.async_run_schedule(now, started=knob.astimezone(now.tzinfo) if now.tzinfo else knob)
+
+    async def async_run_schedule(self, now: datetime, *, started: datetime | None = None) -> None:
+        """The daily run: once per local day (persisted), every open door
+        gets ``request_close(D, "schedule")`` behind INV-G3/G4/G6."""
+        if not self._sc_live() or not self._schedule_store_ok:
+            return
+        today = self._local_date(now)
+        if self._schedule_state.get("last_run_local_date") == today:
+            return
+        self._schedule_state["last_run_local_date"] = today
+        self._save_schedule()
+        started = started or now
+        deadline = started + timedelta(minutes=GARAGE_SHUT_BY_RETRY_WINDOW_MIN)
+        for door in self._doors:
+            st = self._hass.states.get(door)
+            if st is None or st.state != "open":
+                continue  # already closed / not open = done for today
+            self._schedule_pending[door] = {"deadline": deadline, "since": started}
+            await self._schedule_try(door, now)
+
+    async def _schedule_try(self, door: str, now: datetime) -> None:
+        """One attempt + the outcome table (plan §7 B3)."""
+        pend = self._schedule_pending.get(door)
+        if pend is None:
+            return
+        if (
+            SECURITY_LOCK_RETRY_CAP > 0
+            and self._close_failures.get(door, 0) >= SECURITY_LOCK_RETRY_CAP
+        ):
+            # Retry cap reached (shared with every closer): hard refusal.
+            self._schedule_pending.pop(door, None)
+            self._schedule_alert(door, now, "it did not close after repeated tries")
+            return
+        outcome = await self.request_close(door, "schedule")
+        if outcome in (SENT, OBSERVATION) or outcome.startswith("already_"):
+            # Sent (read-back pages close_failed = today's alert if it fails),
+            # observation (one decision-log row) or already closed: done.
+            self._schedule_pending.pop(door, None)
+            return
+        if outcome == "blocked":
+            # INV-G3 holds (occupied / recent / vehicle edge / hold-off /
+            # input): keep retrying on the tick; alert once after the grace.
+            if (now - pend["since"]).total_seconds() >= GARAGE_SHUT_BY_ALERT_AFTER_MIN * 60:
+                why = ", ".join(self.last_decision.get("blockers") or []) or "blocked"
+                self._schedule_alert(door, now, why)
+            return
+        if outcome in ("in_flight", "readback_window"):
+            return  # another command is moving it; try again next tick
+        # Hard refusal: unverified platform, stuck / unknown door, SC not
+        # running, call failed.
+        self._schedule_pending.pop(door, None)
+        self._schedule_alert(door, now, outcome)
+
+    async def _run_schedule_retries(self, now: datetime) -> None:
+        if not self._schedule_pending or not self._sc_live():
+            return
+        for door, pend in list(self._schedule_pending.items()):
+            if now >= pend["deadline"]:
+                self._schedule_pending.pop(door, None)  # window over: stop for today
+                continue
+            st = self._hass.states.get(door)
+            if st is not None and st.state in ("closed", "closing"):
+                self._schedule_pending.pop(door, None)
+                continue
+            await self._schedule_try(door, now)
+
+    def _schedule_alert(self, door: str, now: datetime, why: str) -> None:
+        """One alert per door per local day, persisted; carries the Close
+        action (tap = request_close(D, "operator_button", alert=True))."""
+        today = self._local_date(now)
+        alerted = self._schedule_state.setdefault("alerted_local_date", {})
+        if alerted.get(door) == today:
+            return
+        alerted[door] = today
+        self._save_schedule()
+        nm = (self._hass.data.get(DOMAIN) or {}).get("notification_manager")
+        if nm is None:
+            return
+        from .base import Severity  # noqa: PLC0415
+
+        t = self.shut_by_time()
+        when = f"{t.hour:02d}:{t.minute:02d}" if t is not None else "the daily"
+        self._spawn(self._notify(
+            nm, Severity.MEDIUM,
+            f"{self._friendly(door)} still open after the {when} close",
+            f"{self._friendly(door)} is still open after the {when} close ({why}). "
+            "Tap Close to close it.",
+            "garage_shut_by_open", f"garage_auto:schedule:{door}",
+            actions=[{"action": f"{GARAGE_CLOSE_ACTION_PREFIX}{door}", "title": "Close"}],
+        ))
+
+    def _schedule_silent_check(self, now: datetime) -> None:
+        """Trip-wire 1: time set, knob + one tick passed today, no run today
+        -> one page per local day (persisted)."""
+        if not self._schedule_store_ok:
+            return
+        knob = self._knob_today(now)
+        if knob is None:
+            return
+        local = self._as_local(now)
+        if local < knob + timedelta(seconds=GARAGE_AUTO_TICK_S):
+            return
+        today = self._local_date(now)
+        if self._schedule_state.get("last_run_local_date") == today:
+            return
+        if self._schedule_state.get("silent_paged_local_date") == today:
+            return
+        self._schedule_state["silent_paged_local_date"] = today
+        self._save_schedule()
+        self._page_once(
+            "schedule_silent", "Garage shut-by did not run",
+            f"The {knob.strftime('%H:%M')} garage close did not run today. "
+            "Check the shut-by time entity and the Security coordinator.",
+            hazard="garage_auto_tripwire", location="garage_auto:schedule_silent",
+        )
 
     async def _maybe_empty_close(self, door: str, now: datetime) -> None:
         st = self._hass.states.get(door)
@@ -1157,6 +1592,21 @@ class GarageAutoController:
             "garage_auto_departure_pending": sorted(self._depart_pending),
             "garage_auto_last_decision": dict(self.last_decision),
             "garage_auto_ledger": list(self.ledger)[-10:],
+            "garage_auto_vehicle_sources": {
+                d: list(self._inputs_cache[d].garage_vehicle) for d in self._inputs_cache
+            },
+            "arrival_exterior_vehicle_sources": {
+                d: list(self._inputs_cache[d].exterior_vehicle) for d in self._inputs_cache
+            },
+            "garage_auto_rejected_approach_cameras": {
+                d: dict(self._inputs_cache[d].rejected_cameras)
+                for d in self._inputs_cache if self._inputs_cache[d].rejected_cameras
+            },
+            "garage_shut_by_time": (
+                self._schedule_armed.isoformat() if self._schedule_armed else None
+            ),
+            "garage_shut_by_last_run": self._schedule_state.get("last_run_local_date"),
+            "garage_shut_by_pending": sorted(self._schedule_pending),
             **(self.auto_open.snapshot() if self.auto_open is not None else {}),
         }
 
@@ -1187,7 +1637,17 @@ class AutoOpenController:
         self._store = store
         self._store_ok = False
         self._opened: dict[str, dict[str, Any]] = {}
-        self._last_open_at: dict[str, str] = {}
+        self._last_open_at: dict[str, str] = {}  # per door (existing hold-off)
+        # B2b / INV-C2: per PERSON, persisted: no second open for P on ANY
+        # door within AUTO_OPEN_EPISODE_MAX_S of P's last open (the uuid ring
+        # key does not survive a restart; this does).
+        self._last_open_person: dict[str, str] = {}
+        # B2f: (person, door, lead_s, at iso) of acted opens, persisted
+        # (bounded) for the lead-share trip-wire window.
+        self._leads: deque = deque(maxlen=200)
+        # door -> {"person", "door_open_at", "arrival_at", "unsub"} while a
+        # URA-opened door waits for its lead measurement.
+        self._lead_watch: dict[str, dict[str, Any]] = {}
         self._prompted: set[str] = set()
         self._timers: dict[str, list[Any]] = {}
         self._confirm_unsubs: dict[str, Any] = {}
@@ -1222,6 +1682,11 @@ class AutoOpenController:
                 raise ValueError("bad store payload")
             self._opened = dict(raw.get("opened") or {})
             self._last_open_at = dict(raw.get("last_open_at") or {})
+            self._last_open_person = dict(raw.get("last_open_person") or {})
+            self._leads = deque(
+                [tuple(x) for x in (raw.get("leads") or []) if isinstance(x, (list, tuple))],
+                maxlen=200,
+            )
             self._store_ok = True
         except Exception:  # noqa: BLE001
             # Load failure fails CLOSED: no URA open (plan D4 test).
@@ -1246,13 +1711,17 @@ class AutoOpenController:
                 except Exception:  # noqa: BLE001
                     pass
         self._timers.clear()
-        for u in [*self._confirm_unsubs.values(), *self._entry_unsubs.values()]:
+        for u in [*self._confirm_unsubs.values(), *self._entry_unsubs.values(),
+                  *(w.get("unsub") for w in self._lead_watch.values())]:
+            if u is None:
+                continue
             try:
                 u()
             except Exception:  # noqa: BLE001
                 pass
         self._confirm_unsubs.clear()
         self._entry_unsubs.clear()
+        self._lead_watch.clear()
 
     # ---------------------------------------------------------------- config
 
@@ -1276,6 +1745,35 @@ class AutoOpenController:
         if isinstance(raw, str):
             raw = [raw]
         return [p for p in raw if isinstance(p, str) and p]
+
+    def _scored_persons(self) -> list[str]:
+        """Who the producer scores (every resident, B2e) for the trip-wires;
+        the allowlist (:meth:`persons`) stays the ACTING gate."""
+        prod = self._producer()
+        if prod is not None:
+            try:
+                return list(prod.persons())
+            except Exception:  # noqa: BLE001
+                pass
+        return self.persons()
+
+    def effective_doors(self, person: str) -> list[str]:
+        """B2b (T6): the person's profile ``garage_doors`` that are configured
+        covers; unset = every configured door."""
+        from ..person_profiles import garage_doors, get_person_profile  # noqa: PLC0415
+
+        doors = list(self._c._doors)
+        try:
+            bound = garage_doors(get_person_profile(self._cfg(), person))
+        except Exception:  # noqa: BLE001
+            bound = []
+        if not bound:
+            return doors
+        return [d for d in doors if d in bound]
+
+    def ring_key(self, person: str, rec: dict[str, Any] | None) -> str:
+        """INV-C2: the once-per-ARRIVAL key spans every door."""
+        return f"{person}|{(rec or {}).get('episode_hint')}"
 
     def required_signals(self) -> tuple[str, ...]:
         from ..const import (  # noqa: PLC0415
@@ -1326,6 +1824,15 @@ class AutoOpenController:
         t = getattr(res, "threshold", None)
         return float(t) if t is not None else None
 
+    def threshold_source(self, res: Any) -> str | None:
+        """Which value is in effect: the operator's
+        ``garage_open_min_confidence`` override wins over the calibrator."""
+        if self.open_override() is not None:
+            return "operator_min_confidence"
+        if getattr(res, "threshold", None) is not None:
+            return f"calibrator:{getattr(res, 'state', None)}"
+        return None
+
     def ask_threshold(self, res: Any) -> float | None:
         """None = no prompts. Option absent = learned fraction x the open
         threshold; 0 = off."""
@@ -1366,6 +1873,14 @@ class AutoOpenController:
 
     def _calibrator(self) -> Any:
         return (self._hass.data.get(DOMAIN) or {}).get("decision_calibrator")
+
+    def _threshold_source_now(self) -> str | None:
+        cal = self._calibrator()
+        try:
+            res = cal.result(_DECISION_ID) if cal is not None else None
+        except Exception:  # noqa: BLE001
+            res = None
+        return self.threshold_source(res)
 
     def _producer(self) -> Any:
         return (self._hass.data.get(DOMAIN) or {}).get("arrival_approach")
@@ -1483,14 +1998,26 @@ class AutoOpenController:
             out.append("auto_open_disabled")
         if person not in self.persons():
             out.append("not_allowlisted")
-        if door not in self._c._doors:
+        # B2b (INV-C4): the door must be in the person's effective binding
+        # (a subset of the configured doors).
+        bound = self.effective_doors(person)
+        if door not in bound:
             out.append("door_not_bound")
+        if mode == "auto" and len(bound) > 1:
+            out.append("multi_door_person")  # T6: auto needs exactly one door
         if not self._store_ok:
             out.append("store_unavailable")
         if key is not None:
             rec_k = self._opened.get(key)
             if rec_k is not None and not (ignore_pending and rec_k.get("state") == _PENDING):
                 out.append("episode_already_opened")
+        # INV-C2 across a restart: per-PERSON last open on any door.
+        lastp = self._last_open_person.get(person)
+        lastp_dt = datetime.fromisoformat(lastp) if isinstance(lastp, str) else None
+        if lastp_dt is not None and not ignore_pending and (
+            now - lastp_dt
+        ).total_seconds() < AUTO_OPEN_EPISODE_MAX_S:
+            out.append("recent_open_person")
         if mode == "auto":
             if self._setup_at is not None and (
                 now - self._setup_at
@@ -1588,18 +2115,21 @@ class AutoOpenController:
         res = cal.result(_DECISION_ID) if cal is not None else None
         thr = self.open_threshold(res) if res is not None else None
         score = float(rec.get("score") or 0.0)
-        key = f"{person}|{door}|{rec.get('episode_hint')}"
+        key = self.ring_key(person, rec)  # INV-C2: one key per arrival, every door
+        multi_door = False
         if (
             thr is not None and score >= thr
             and getattr(res, "threshold", None) is not None
         ):
             outcome = await self._fire_open(person, door, "auto", rec, key)
-            if outcome != "blocked" or "episode_already_opened" in (
-                self._c.last_decision.get("blockers") or []
-            ):
+            blockers = self._c.last_decision.get("blockers") or []
+            if outcome != "blocked" or "episode_already_opened" in blockers:
                 return outcome
+            # T6: several effective doors = auto cannot pick one; a high
+            # score is still promptable (the operator picks by answering).
+            multi_door = "multi_door_person" in blockers
         ask = self.ask_threshold(res)
-        if ask is None or score < ask or (thr is not None and score >= thr):
+        if ask is None or score < ask or (thr is not None and score >= thr and not multi_door):
             return None
         if key in self._prompted or key in self._opened:
             return None
@@ -1664,35 +2194,58 @@ class AutoOpenController:
         if verb == "no":
             return "labelled_no"
         rec = self._rec(person, door)
-        key = f"{person}|{door}|{hint}"
+        key = f"{person}|{hint}"  # INV-C2: the prompted ring, every door
         return await self._fire_open(person, door, "prompt_yes", rec, key)
 
     async def async_im_arriving(self, person: str, door: str | None = None) -> str:
         """Operator amendment fail-safe: opens through the same gates minus
-        the confidence threshold; its use is a labelled MISS."""
-        doors = [door] if door else list(self._c._doors)
-        if not doors:
+        the confidence threshold; its use is a labelled MISS. With no door
+        named and several bound doors (T6): ONE message, one button per
+        door (``arriving|<person>|<door>``); the first tap consumes the
+        ring key, later taps are refused ``episode_already_opened``."""
+        bound = self.effective_doors(person) if door is None else [door]
+        if not bound:
             return "no_door"
-        if door is None and len(doors) > 1:
-            def _score(d: str) -> float:
-                r = self._rec(person, d)
-                return float((r or {}).get("score") or 0.0)
-            doors.sort(key=_score, reverse=True)
+        if door is None and len(bound) > 1:
+            self._send_door_choice(person, bound)
+            return "choose_door"
         from ..const import AUTO_OPEN_EPISODE_MAX_S  # noqa: PLC0415
 
-        target = doors[0]
+        target = bound[0]
         cal = self._calibrator()
         now = self._c.now()
         rec = self._fresh_rec(person, target)
         sig = (rec or {}).get("signals") or {}
-        tap = f"{person}|{target}|{(rec or {}).get('episode_hint')}"
+        tap = self.ring_key(person, rec)
         prev = self._failsafe_noted.get(tap)
         dup = prev is not None and (now - prev).total_seconds() < AUTO_OPEN_EPISODE_MAX_S
         # A-L2: one MISS per episode; D-L2: already home by BLE = no miss.
         if cal is not None and not dup and sig.get("house_ble") != "home":
             self._failsafe_noted[tap] = now
             cal.note_outcome(_DECISION_ID, person, target, "fail_safe_open", now)
-        return await self._fire_open(person, target, "fail_safe", rec, None)
+        # B2b: the fail-safe writes the per-(person, ring) key too, so a
+        # second door in the same arrival is refused. Outside a ring the
+        # hint is None and the key is per tap (the per-person window holds).
+        key = tap if (rec or {}).get("episode_hint") else None
+        return await self._fire_open(person, target, "fail_safe", rec, key)
+
+    def _send_door_choice(self, person: str, doors: list[str]) -> None:
+        nm = (self._hass.data.get(DOMAIN) or {}).get("notification_manager")
+        if nm is None:
+            return
+        from ..const import GARAGE_ARRIVE_ACTION_PREFIX  # noqa: PLC0415
+        from .base import Severity  # noqa: PLC0415
+
+        self._c.spawn(self._c._notify(
+            nm, Severity.MEDIUM, "Which garage?",
+            f"Which door should URA open for {self._c.person_name(person)}?",
+            "garage_arrival_prompt", f"garage_auto:choose_door:{person}",
+            actions=[
+                {"action": f"{GARAGE_ARRIVE_ACTION_PREFIX}arriving|{person}|{d}",
+                 "title": self._c._friendly(d)}
+                for d in doors
+            ],
+        ))
 
     # ----------------------------------------------------------------- open
 
@@ -1708,7 +2261,9 @@ class AutoOpenController:
             if age < 86400:
                 keep[k] = v
         self._opened = keep
-        return {"opened": keep, "last_open_at": dict(self._last_open_at)}
+        return {"opened": keep, "last_open_at": dict(self._last_open_at),
+                "last_open_person": dict(self._last_open_person),
+                "leads": [list(x) for x in self._leads]}
 
     async def _fire_open(self, person: str, door: str, mode: str,
                          rec: dict[str, Any] | None, key: str | None) -> str:
@@ -1726,7 +2281,9 @@ class AutoOpenController:
         self._opened[wkey] = {"state": _PENDING, "at": now.isoformat(), "door": door,
                               "person": person, "mode": mode}
         prev_last = self._last_open_at.get(door)
+        prev_person = self._last_open_person.get(person)
         self._last_open_at[door] = now.isoformat()
+        self._last_open_person[person] = now.isoformat()  # INV-C2, persisted
         try:
             await self._get_store().async_save(self._persist_payload())  # write-ahead
         except Exception:  # noqa: BLE001
@@ -1737,6 +2294,10 @@ class AutoOpenController:
                 self._last_open_at.pop(door, None)
             else:
                 self._last_open_at[door] = prev_last
+            if prev_person is None:
+                self._last_open_person.pop(person, None)
+            else:
+                self._last_open_person[person] = prev_person
             return self._c._decide(door, "open_cover", reason, "store_save_failed")
 
         def _recheck() -> list[str]:
@@ -1751,7 +2312,12 @@ class AutoOpenController:
         )
         if outcome != SENT:
             # Not sent: the pending entry stays (a pending on boot = opened);
-            # the episode never retries an open (once per episode).
+            # the episode never retries an open (once per episode). The
+            # per-person window is for SENT opens only.
+            if prev_person is None:
+                self._last_open_person.pop(person, None)
+            else:
+                self._last_open_person[person] = prev_person
             return outcome
         self._opened[wkey]["state"] = _DONE
         try:
@@ -1788,6 +2354,7 @@ class AutoOpenController:
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("Garage auto-open: acted evaluate failed", exc_info=True)
         self._cancel_watch(door)
+        self._start_lead_watch(person, door, now)
         confirm = self.confirm_entities()
         if confirm:
             @callback
@@ -1797,6 +2364,7 @@ class AutoOpenController:
                     return
                 if (c.now() - now).total_seconds() > AUTO_OPEN_CONFIRM_S:
                     return
+                self._note_arrival(door, c.now())  # B2f: a confirm is arrival evidence
                 self._cancel_watch(door)
                 if cal is not None:
                     cal.note_outcome(_DECISION_ID, person, door, "confirm", c.now())
@@ -1824,7 +2392,8 @@ class AutoOpenController:
 
         c = self._c
         inputs = c.door_inputs(door)
-        ents = {*inputs.inputs, *inputs.vehicle, *confirm}
+        # garage_vehicle (interior, incl. the in-bay laser) = the car came in.
+        ents = {*inputs.inputs, *inputs.garage_vehicle, *confirm}
         prod = self._producer()
         if prod is not None:
             try:
@@ -1841,11 +2410,117 @@ class AutoOpenController:
                 return
             if (c.now() - opened).total_seconds() > GARAGE_OPEN_REVERSAL_WINDOW_S:
                 return
+            self._note_arrival(door, c.now())  # B2f: first entry evidence
             cal = self._calibrator()
             if cal is not None:
                 cal.note_outcome(_DECISION_ID, person, door, "entry", c.now())
 
         self._entry_unsubs[door] = c._track_state(self._hass, sorted(ents), _on_entry)
+
+    # ------------------------------------------------------------- B2f lead
+
+    def _start_lead_watch(self, person: str, door: str, now: datetime) -> None:
+        """After a URA open: stamp ``door_open_at`` when the cover reaches
+        ``open``; ``arrival_at`` = the first of a garage-vehicle edge, the
+        person's home edge or entry evidence; ``lead_s = arrival_at -
+        door_open_at`` (>= 0: the door was open before the car)."""
+        from ..const import GARAGE_OPEN_REVERSAL_WINDOW_S  # noqa: PLC0415
+
+        c = self._c
+        old = self._lead_watch.pop(door, None)
+        if old is not None and old.get("unsub") is not None:
+            try:
+                old["unsub"]()
+            except Exception:  # noqa: BLE001
+                pass
+        rec: dict[str, Any] = {"person": person, "door_open_at": None,
+                               "arrival_at": None, "opened": now, "unsub": None}
+        st = self._hass.states.get(door)
+        if st is not None and st.state == "open":
+            rec["door_open_at"] = now
+
+        @callback
+        def _on_door(event: Any) -> None:
+            new = getattr((event.data or {}).get("new_state"), "state", None)
+            if new != "open" or rec["door_open_at"] is not None:
+                return
+            if (c.now() - now).total_seconds() > GARAGE_OPEN_REVERSAL_WINDOW_S:
+                return
+            rec["door_open_at"] = c.now()
+            self._finish_lead(door)
+
+        rec["unsub"] = c._track_state(self._hass, [door], _on_door)
+        self._lead_watch[door] = rec
+
+    def _note_arrival(self, door: str, at: datetime) -> None:
+        rec = self._lead_watch.get(door)
+        if rec is None or rec.get("arrival_at") is not None:
+            return
+        rec["arrival_at"] = at
+        self._finish_lead(door)
+
+    def _finish_lead(self, door: str) -> None:
+        rec = self._lead_watch.get(door)
+        if rec is None or rec.get("door_open_at") is None or rec.get("arrival_at") is None:
+            return
+        self._lead_watch.pop(door, None)
+        if rec.get("unsub") is not None:
+            try:
+                rec["unsub"]()
+            except Exception:  # noqa: BLE001
+                pass
+        lead_s = round((rec["arrival_at"] - rec["door_open_at"]).total_seconds(), 1)
+        entry = (rec["person"], door, lead_s, rec["arrival_at"].isoformat())
+        self._leads.append(entry)
+        if self.last_open.get("door") == door:
+            self.last_open["lead_s"] = lead_s
+        if self.diag and self.diag[-1].get("door") == door:
+            self.diag[-1]["lead_s"] = lead_s
+        try:
+            self._get_store().async_delay_save(self._persist_payload, 1)
+        except Exception:  # noqa: BLE001
+            pass
+        decision_logger = getattr(self._c._sc, "decision_logger", None)
+        if decision_logger is not None:
+            try:
+                from .coordinator_diagnostics import DecisionLog  # noqa: PLC0415
+
+                res = decision_logger.log_decision(DecisionLog(
+                    timestamp=self._c.now(), coordinator_id="security",
+                    decision_type="garage_open_lead", scope="house",
+                    situation_classified="arrival", urgency=10, confidence=1.0,
+                    context={"door": door, "person": rec["person"], "lead_s": lead_s},
+                    action={"service": "none", "entity_id": door},
+                    devices_commanded=[],
+                ))
+                if asyncio.iscoroutine(res):
+                    self._c.spawn(res)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Garage auto-open: lead decision log failed", exc_info=True)
+
+    def lead_share(self, now: datetime) -> tuple[int, float | None, dict[str, float]]:
+        """(acted opens in the window, share with lead_s >= 0, per-person share)."""
+        from ..const import GARAGE_LEAD_WINDOW_D  # noqa: PLC0415
+
+        cutoff = now - timedelta(days=GARAGE_LEAD_WINDOW_D)
+        rows = []
+        for item in self._leads:
+            try:
+                person, _door, lead_s, at = item
+                at_dt = datetime.fromisoformat(at)
+            except (TypeError, ValueError):
+                continue
+            if at_dt >= cutoff:
+                rows.append((person, float(lead_s)))
+        if not rows:
+            return 0, None, {}
+        per: dict[str, list[float]] = {}
+        for person, lead_s in rows:
+            per.setdefault(person, []).append(lead_s)
+        share = sum(1 for _p, l in rows if l >= 0) / len(rows)
+        return len(rows), share, {
+            p: sum(1 for l in ls if l >= 0) / len(ls) for p, ls in per.items()
+        }
 
     def _cancel_watch(self, door: str) -> None:
         for u in self._timers.pop(door, []):
@@ -1897,14 +2572,19 @@ class AutoOpenController:
 
     def note_manual_open(self, door: str, now: datetime) -> None:
         self._manual_opens.append((door, now))
+        scored = self._scored_persons()
         for p, at in self._home_edges.items():
-            if p in self.persons() and 0 <= (now - at).total_seconds() <= 120:
+            if p in scored and 0 <= (now - at).total_seconds() <= 120:
                 self._arrivals.append(now)
                 return
 
     def note_home_edge(self, person: str, now: datetime) -> None:
         self._home_edges[person] = now
-        if person not in self.persons():
+        # B2f: the person's home edge is arrival evidence for a URA-opened door.
+        for door, rec in list(self._lead_watch.items()):
+            if rec.get("person") == person:
+                self._note_arrival(door, now)
+        if person not in self._scored_persons():
             return
         for _door, at in reversed(self._manual_opens):
             if 0 <= (now - at).total_seconds() <= 30:
@@ -1912,7 +2592,10 @@ class AutoOpenController:
                 return
 
     def tick(self, now: datetime) -> None:
+        from .. import arrival_approach as AA  # noqa: PLC0415
         from ..const import (  # noqa: PLC0415
+            GARAGE_LEAD_TARGET_SHARE,
+            GARAGE_LEGACY_REQUIRED_SIGNALS,
             GARAGE_READINESS_NAG_D,
             GARAGE_TRIPWIRE_MIN_ARRIVALS,
         )
@@ -1926,11 +2609,37 @@ class AutoOpenController:
         if arrivals >= GARAGE_TRIPWIRE_MIN_ARRIVALS and (last_eval is None or last_eval < cutoff):
             self._c._page_once(
                 "tripwire_d3", "Arrival confidence is silent",
-                f"{arrivals} garage arrivals by allowlisted people in "
+                f"{arrivals} garage arrivals by residents in "
                 f"{GARAGE_TRIPWIRE_WINDOW_D} days and the arrival producer scored "
-                "none of them. Check the phone trackers and the allowlist.",
+                "none of them. Check the phone trackers.",
                 hazard="garage_auto_tripwire", location="garage_auto:tripwire_d3",
             )
+        # B1e: a stored legacy requirement fails closed (unknown name) and
+        # pages once a day until the Security form is re-saved.
+        legacy = [s for s in self.required_signals()
+                  if s in GARAGE_LEGACY_REQUIRED_SIGNALS or s not in AA.SIGNAL_SCHEMA]
+        if legacy:
+            self._c._page_once(
+                "legacy_required_signal", "Re-save the garage open settings",
+                f"The garage auto-open required evidence still lists {', '.join(legacy)}, "
+                "which no longer exists, so URA cannot auto-open. Open the Security "
+                "settings and save them again.",
+                hazard="garage_auto_config", location="garage_auto:legacy_required",
+            )
+        # B2f trip-wire 3 (T11): lead share below target over the window.
+        if GARAGE_LEAD_TARGET_SHARE > 0:
+            n, share, per = self.lead_share(now)
+            if n >= GARAGE_TRIPWIRE_MIN_ARRIVALS and share is not None and share < GARAGE_LEAD_TARGET_SHARE:
+                detail = ", ".join(
+                    f"{self._c.person_name(p)} {s:.0%}" for p, s in sorted(per.items())
+                )
+                self._c._page_once(
+                    "tripwire_lead", "Garage opens too late",
+                    f"Only {share:.0%} of {n} URA garage opens had the door open before "
+                    f"the car arrived (target {GARAGE_LEAD_TARGET_SHARE:.0%}): {detail}. "
+                    "Check phone location cadence (High Accuracy ring, iCloud3, zones).",
+                    hazard="garage_auto_tripwire", location="garage_auto:tripwire_lead",
+                )
         if "in_car" in self.required_signals() and self._setup_at is not None:
             for p in self.persons():
                 since = self._last_in_car.get(p, self._setup_at)
@@ -1952,4 +2661,9 @@ class AutoOpenController:
             "garage_auto_open_store_ok": self._store_ok,
             "garage_auto_open_last": dict(self.last_open),
             "garage_auto_open_prompted": len(self._prompted),
+            "garage_auto_open_bindings": {
+                p: self.effective_doors(p) for p in self.persons()
+            },
+            "garage_auto_open_threshold_source": self._threshold_source_now(),
+            "garage_auto_open_leads": [list(x) for x in list(self._leads)[-10:]],
         }

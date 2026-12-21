@@ -1,31 +1,52 @@
 """GARAGE-ARRIVE-DEPART-AUTO-1 D3: per-person arrival-confidence producer.
 
-Plan: ``docs/planning/PLANNING_garage_arrive_depart.md`` rev 2 §5 D3, §4.2.
+Plan: ``docs/planning/PLANNING_garage_arrive_depart.md`` rev 2 §5 D3, §4.2;
+garage arc completion ``PLANNING_garage_arc_completion.md`` rev 2 B1c, B2a,
+B2d, B2e (INV-C1, INV-C4, INV-C5).
 
 Identity model: this module PRODUCES an F5-class graded fact ("P's car is
 arriving at door D", a probability) and CONSUMES F1 (``person.*`` state,
 the person's own device_trackers). It acts on nothing: it does not emit
 ``SIGNAL_PERSON_ARRIVING`` (whose consumers are the lockout P2 and HVAC), it
 calls no service. Its one access consumer is Security's AutoOpenController
-(D4), where the policy (threshold, minimum signal, gates) lives. The
-calibrator records every evaluation (seam C3).
+(D4), where the policy (allowlist, binding, threshold, minimum signal,
+gates) lives. The calibrator records every evaluation (seam C3).
+
+Who is scored (B2e, INV-C4): EVERY resident (``security_lock_regime
+.is_resident``: a ``person.*`` not in the lockout excluded-persons list)
+with at least one GPS tracker, against every configured door. The allowlist
+and the per-person door binding are the CONSUMER's gates, never the
+producer's (enforcing them here would starve training of episodes).
 
 Evidence groups (INV-G5: at most ONE contribution per group per episode):
 
-* ``phone_gps`` - the person's GPS device_trackers (registry ``platform`` not
-  in ``GARAGE_GPS_SKIPPED_PLATFORMS``; pick Q4 skips iCloud3). The strongest
-  state across the person's GPS devices is the ONE value, so a second tracker
-  becoming ``person.source`` can never add a second contribution. Distance is
-  computed from the fix to the HA home location; the approach state comes
-  from the CLOSING speed between successive fixes (no ``speed`` attribute
-  unit is assumed). Places / proximity re-read the same fix and add nothing.
-* ``in_car`` - ``CONF_PERSON_IN_CAR_ENTITIES`` assigned to the person by
-  registry device (the entity's device is one of the person's tracker
-  devices) or an explicit ``{person: [entities]}`` mapping.
+* ``phone_gps`` - the person's GPS device_trackers: the HA ``person.*``
+  trackers PLUS the profile ``phone_trackers`` (linked inside URA, registry
+  platform ``icloud3`` / ``mobile_app``; an iCloud3 tracker is never added to
+  the HA person, which would move HA's own home/away for every coordinator).
+  ``GARAGE_GPS_SKIPPED_PLATFORMS`` is empty since the completion cycle
+  (iCloud3 counts, T1); an iCloud3 tracker that mirrors an app tracker in the
+  set (``mobile_app`` attribute) is dropped as the same evidence source. The
+  strongest state across the person's GPS trackers
+  is the ONE value, so a second tracker can never add a second
+  contribution. Distance is computed from each fix to the HA home location;
+  the approach state comes from the CLOSING speed between successive fixes
+  of the SAME tracker (one speed series per tracker, B2a: mixing an app fix
+  and an iCloud3 fix would read as a 180 km/h approach).
+* ``in_car`` - the person's profile ``in_car_entities`` if set, else
+  ``CONF_PERSON_IN_CAR_ENTITIES`` assigned by registry device (the entity's
+  device is one of the person's tracker devices) or an explicit
+  ``{person: [entities]}`` mapping. An Android Bluetooth-connection sensor
+  (state = a count, ``GARAGE_BT_CONNECTED_ATTR`` = the connected names) reads
+  ``on`` only when one of the profile's ``car_bluetooth`` names is connected.
 * ``house_ble`` - the person's device_trackers on a BLE platform
-  (``GARAGE_BLE_TRACKER_PLATFORMS``), resolved by registry ``platform``.
-* ``camera_vehicle`` - the door's garage camera vehicle legs (registry,
-  via the camera resolver in GarageAutoController). No identity: corroborates.
+  (``GARAGE_BLE_TRACKER_PLATFORMS``), resolved by registry ``platform``. Never
+  required by any default gate or blocker (INV-C5).
+* ``exterior_vehicle`` - the door's APPROACH-camera vehicle legs
+  (``GarageAutoController.door_inputs(door).exterior_vehicle``: perimeter
+  cameras only, never a room's camera or a garage-area camera, INV-C1). No
+  identity: corroborates. Interior garage-vehicle sources never reach the
+  score; they serve close safety (edge-only) and the entry label.
 
 Pure helpers at the top; ``ArrivalApproachProducer`` is the stateful wiring.
 """
@@ -56,35 +77,39 @@ from .const import (
     CONF_AUTO_OPEN_APPROACH_RADIUS_M,
     CONF_ENTRY_TYPE,
     CONF_PERSON_IN_CAR_ENTITIES,
-    CONF_SECURITY_AUTO_OPEN_PERSONS,
     CONF_SECURITY_GARAGE_ENTITIES,
     DOMAIN,
     ENTRY_TYPE_COORDINATOR_MANAGER,
     GARAGE_BLE_TRACKER_PLATFORMS,
+    GARAGE_BT_CONNECTED_ATTR,
     GARAGE_GPS_SKIPPED_PLATFORMS,
+    GARAGE_ICLOUD3_MIRROR_ATTR,
     GARAGE_IN_CAR_ON_STATES,
     GARAGE_INPUT_RESOLVE_TTL_S,
+    GARAGE_PROFILE_TRACKER_PLATFORMS,
 )
 from .domain_coordinators.decision_calibration import naive_bayes_score
 
 _LOGGER = logging.getLogger(__name__)
 
 DECISION_ID = "garage_open"
-SCORE_FN_VERSION = "arrival_nb_v1"
+# B1c: `camera_vehicle` -> `exterior_vehicle` changes the signal schema, so
+# the ledger hash changes and the calibrator resets the (empty) ledger once.
+SCORE_FN_VERSION = "arrival_nb_v2"
 
 SIGNAL_SCHEMA: dict[str, dict[str, Any]] = {
     "phone_gps": {"states": ("unknown", "far", "ring", "approach", "near", "home"),
                   "group": "phone_gps"},
     "in_car": {"states": ("unknown", "off", "on"), "group": "in_car"},
     "house_ble": {"states": ("unknown", "away", "home"), "group": "house_ble"},
-    "camera_vehicle": {"states": ("unknown", "off", "on"), "group": "camera_vehicle"},
+    "exterior_vehicle": {"states": ("unknown", "off", "on"), "group": "exterior_vehicle"},
 }
 # The "present" states of each signal (the minimum-signal rule reads these).
 PRESENT_STATES: dict[str, frozenset[str]] = {
     "phone_gps": frozenset({"approach", "near", "home"}),
     "in_car": frozenset({"on"}),
     "house_ble": frozenset({"home"}),
-    "camera_vehicle": frozenset({"on"}),
+    "exterior_vehicle": frozenset({"on"}),
 }
 _GPS_RANK = {"unknown": 0, "far": 1, "ring": 2, "approach": 3, "near": 4, "home": 5}
 _GROUPS = {k: v["group"] for k, v in SIGNAL_SCHEMA.items()}
@@ -100,7 +125,8 @@ def score(signals: dict[str, Any], lr_table: dict[str, Any] | None) -> float:
 
 def gate(signals: dict[str, Any], required: tuple[str, ...] | list[str]) -> bool:
     """``gate_fn``: every required signal shows a present state. Empty =
-    score only. An unknown signal name never passes (fail closed)."""
+    score only. An unknown signal name never passes (fail closed; a stored
+    legacy ``camera_vehicle`` requirement keeps failing until re-saved)."""
     for name in required or ():
         if (signals or {}).get(name) not in PRESENT_STATES.get(name, frozenset()):
             return False
@@ -137,7 +163,61 @@ def phone_gps_state(
     return "ring"
 
 
+def best_gps_state(states: list[str]) -> str:
+    """INV-G5: the ONE phone_gps value = the strongest state across the
+    person's trackers (``home`` > ``near`` > ``approach`` > ``ring`` >
+    ``far`` > ``unknown``)."""
+    best = "unknown"
+    for s in states:
+        if _GPS_RANK.get(s, 0) > _GPS_RANK[best]:
+            best = s
+    return best
+
+
+def bt_connected_names(attributes: dict[str, Any] | None) -> list[str] | None:
+    """The connected-device names of an Android Bluetooth-connection sensor
+    (``GARAGE_BT_CONNECTED_ATTR``: a list of ``"MAC (name)"`` strings, B0 #3),
+    lower-cased; None when the entity carries no such attribute."""
+    raw = (attributes or {}).get(GARAGE_BT_CONNECTED_ATTR)
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, (list, tuple, set)):
+        return None
+    return [str(x).strip().lower() for x in raw if str(x).strip()]
+
+
+def in_car_state_of(state_obj: Any, car_bluetooth: list[str] | None = None) -> str | None:
+    """One in-car entity's reading: ``"on"`` / ``"off"`` / None (no reading).
+
+    A Bluetooth-connection sensor (B2d, T7) is read through its connected
+    names: ``on`` when one of the person's ``car_bluetooth`` names /
+    addresses is a substring of a connected entry, else ``off`` (earbuds are
+    not a car; an empty car list never reads in-car; the count state is
+    never read as a boolean). Any other entity reads through its state and
+    ``GARAGE_IN_CAR_ON_STATES``.
+    """
+    if state_obj is None:
+        return None
+    names = bt_connected_names(getattr(state_obj, "attributes", None))
+    if names is not None:
+        wanted = [str(n).strip().lower() for n in (car_bluetooth or []) if str(n).strip()]
+        if not wanted:
+            return "off"
+        return "on" if any(w in n for n in names for w in wanted) else "off"
+    raw = getattr(state_obj, "state", None)
+    if raw is None:
+        return None
+    val = str(raw).strip().lower()
+    if val in ("unknown", "unavailable", ""):
+        return None
+    return "on" if val in GARAGE_IN_CAR_ON_STATES else "off"
+
+
 def in_car_state(raw_states: list[Any]) -> str:
+    """Group value over plain state strings (``on`` wins; all unreadable =
+    ``unknown``). Entity objects go through :func:`in_car_state_of`."""
     seen = False
     for raw in raw_states:
         if raw is None:
@@ -219,8 +299,9 @@ class ArrivalApproachProducer:
         self._unsub_interval: Any = None
         self._tracked: set[str] = set()
         self._rings: dict[str, _Ring] = {}
-        self._last_dist: dict[str, tuple[float, datetime]] = {}
-        self._closing: dict[str, float | None] = {}
+        # B2a: one closing-speed series PER TRACKER, keyed (person, tracker).
+        self._last_dist: dict[tuple[str, str], tuple[float, datetime]] = {}
+        self._closing: dict[tuple[str, str], float | None] = {}
         self._latest: dict[tuple[str, str], dict[str, Any]] = {}
         self._resolved: dict[str, dict[str, list[str]]] = {}
         self.evaluations_total = 0
@@ -242,13 +323,14 @@ class ArrivalApproachProducer:
         return None
 
     def _default_vehicle_legs(self, door: str) -> list[str]:
+        """INV-C1: ONLY the door's exterior (approach-camera) vehicle legs."""
         manager = (self._hass.data.get(DOMAIN) or {}).get("coordinator_manager")
         sc = getattr(manager, "coordinators", {}).get("security") if manager else None
         ctrl = getattr(sc, "garage_auto", None) if sc is not None else None
         if ctrl is None:
             return []
         try:
-            return list(ctrl.door_inputs(door).vehicle)
+            return list(ctrl.door_inputs(door).exterior_vehicle)
         except Exception:  # noqa: BLE001
             return []
 
@@ -263,11 +345,33 @@ class ArrivalApproachProducer:
             pass
         return {}
 
+    def _profile(self, person: str) -> dict[str, Any]:
+        from .person_profiles import get_person_profile  # noqa: PLC0415
+
+        try:
+            return dict(get_person_profile(self._cfg(), person) or {})
+        except Exception:  # noqa: BLE001
+            return {}
+
     def persons(self) -> list[str]:
-        raw = self._cfg().get(CONF_SECURITY_AUTO_OPEN_PERSONS) or []
-        if isinstance(raw, str):
-            raw = [raw]
-        return [p for p in raw if isinstance(p, str) and p.startswith("person.")]
+        """B2e (INV-C4): every RESIDENT with >= 1 GPS tracker, in entity-id
+        order. Not the allowlist: that is the consumer's gate."""
+        from .domain_coordinators.security_lock_regime import is_resident  # noqa: PLC0415
+
+        cfg = self._cfg()
+        out: list[str] = []
+        try:
+            states = list(self._hass.states.async_all("person"))
+        except Exception:  # noqa: BLE001
+            states = []
+        for st in states:
+            pid = getattr(st, "entity_id", None)
+            if not is_resident(pid, cfg):
+                continue
+            r = self._resolved.get(pid) or self.resolve(pid)
+            if r["gps"]:
+                out.append(pid)
+        return sorted(out)
 
     def doors(self) -> list[str]:
         raw = self._cfg().get(CONF_SECURITY_GARAGE_ENTITIES) or []
@@ -285,9 +389,26 @@ class ArrivalApproachProducer:
 
     def resolve(self, person: str) -> dict[str, list[str]]:
         """Registry resolution of the person's evidence entities."""
+        from .person_profiles import (  # noqa: PLC0415
+            car_bluetooth, in_car_entities, phone_trackers,
+        )
+
         st = self._hass.states.get(person)
         trackers = list(((getattr(st, "attributes", None) or {}).get("device_trackers")) or [])
+        profile = self._profile(person)
         reg = self._er_fn()
+        # B2a (orchestrator constraint): profile phone trackers are linked
+        # INSIDE URA, never added to the HA person; only a registry platform
+        # in GARAGE_PROFILE_TRACKER_PLATFORMS counts (no name guessing).
+        for tid in phone_trackers(profile):
+            if tid in trackers:
+                continue
+            try:
+                ent = reg.async_get(tid)
+            except Exception:  # noqa: BLE001
+                ent = None
+            if getattr(ent, "platform", None) in GARAGE_PROFILE_TRACKER_PLATFORMS:
+                trackers.append(tid)
         gps: list[str] = []
         ble: list[str] = []
         devices: set[str] = set()
@@ -308,22 +429,33 @@ class ArrivalApproachProducer:
                 gps.append(tid)
                 if did:
                     devices.add(did)
-        in_car: list[str] = []
-        raw = self._cfg().get(CONF_PERSON_IN_CAR_ENTITIES) or []
-        if isinstance(raw, dict):
-            mapped = raw.get(person) or []
-            in_car = [e for e in mapped if isinstance(e, str)]
-        else:
-            for eid in (raw if isinstance(raw, list) else [raw]):
-                if not isinstance(eid, str):
-                    continue
-                try:
-                    ent = reg.async_get(eid)
-                except Exception:  # noqa: BLE001
-                    ent = None
-                if getattr(ent, "device_id", None) in devices:
-                    in_car.append(eid)
-        out = {"gps": gps, "ble": ble, "in_car": in_car}
+        # Dedupe (B0 §0 finding 2): an iCloud3 tracker whose mirror attribute
+        # names an app tracker already in the set is the SAME evidence source.
+        mirrored: list[str] = []
+        for tid in gps:
+            tst = self._hass.states.get(tid)
+            mirror = (getattr(tst, "attributes", None) or {}).get(GARAGE_ICLOUD3_MIRROR_ATTR)
+            if isinstance(mirror, str) and mirror in gps and mirror != tid:
+                mirrored.append(tid)
+        gps = [t for t in gps if t not in mirrored]
+        in_car: list[str] = list(in_car_entities(profile))  # B2d: profile first
+        if not in_car:
+            raw = self._cfg().get(CONF_PERSON_IN_CAR_ENTITIES) or []
+            if isinstance(raw, dict):
+                mapped = raw.get(person) or []
+                in_car = [e for e in mapped if isinstance(e, str)]
+            else:
+                for eid in (raw if isinstance(raw, list) else [raw]):
+                    if not isinstance(eid, str):
+                        continue
+                    try:
+                        ent = reg.async_get(eid)
+                    except Exception:  # noqa: BLE001
+                        ent = None
+                    if getattr(ent, "device_id", None) in devices:
+                        in_car.append(eid)
+        out = {"gps": gps, "ble": ble, "in_car": in_car,
+               "car_bt": list(car_bluetooth(profile))}
         self._resolved[person] = out
         return out
 
@@ -348,10 +480,11 @@ class ArrivalApproachProducer:
 
     def _resubscribe(self) -> None:
         ents: set[str] = set()
+        self._resolved.clear()  # re-resolve every resident this interval
         persons = self.persons()
         for p in persons:
             ents.add(p)
-            r = self.resolve(p)
+            r = self._resolved.get(p) or self.resolve(p)
             for k in ("gps", "ble", "in_car"):
                 ents.update(r[k])
         for door in self.doors():
@@ -392,46 +525,53 @@ class ArrivalApproachProducer:
 
     # ------------------------------------------------------------ signals
 
-    def _distance(self, person: str, gps: list[str]) -> tuple[float | None, bool]:
+    def _tracker_fix(self, tid: str) -> tuple[float | None, bool, datetime | None]:
+        """(distance to home, tracker reads home, fix stamp) for ONE tracker."""
+        st = self._hass.states.get(tid)
+        if st is None:
+            return None, False, None
         home = self._home_fn()
-        best: float | None = None
-        tracker_home = False
-        for tid in gps:
-            st = self._hass.states.get(tid)
-            if st is None:
-                continue
-            if st.state == "home":
-                tracker_home = True
-            attrs = getattr(st, "attributes", None) or {}
-            lat, lon = attrs.get("latitude"), attrs.get("longitude")
-            if home is None or not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
-                continue
-            d = haversine_m(float(lat), float(lon), home[0], home[1])
-            best = d if best is None else min(best, d)
-        return best, tracker_home
+        attrs = getattr(st, "attributes", None) or {}
+        lat, lon = attrs.get("latitude"), attrs.get("longitude")
+        dist = None
+        if home is not None and isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
+            dist = haversine_m(float(lat), float(lon), home[0], home[1])
+        stamp = getattr(st, "last_updated", None)
+        return dist, st.state == "home", stamp if isinstance(stamp, datetime) else None
+
+    def _tracker_gps_state(self, person: str, tid: str, now: datetime) -> str:
+        """B2a: the tracker's own closing-speed series (its own fixes and
+        stamps), so two trackers of one person never mix into a spurious
+        approach speed."""
+        dist, is_home, stamp = self._tracker_fix(tid)
+        key = (person, tid)
+        if dist is not None:
+            at = stamp or now
+            prev = self._last_dist.get(key)
+            if prev is not None and prev[0] != dist:
+                dt_s = (at - prev[1]).total_seconds()
+                if dt_s > 0:
+                    self._closing[key] = (prev[0] - dist) / dt_s * 3.6
+            if prev is None or prev[0] != dist:
+                self._last_dist[key] = (dist, at)
+        closing = self._closing.get(key)
+        last = self._last_dist.get(key)
+        if last is None or (now - last[1]).total_seconds() > AUTO_OPEN_CLOSING_SPEED_MAX_AGE_S:
+            closing = None  # A-M2: a stale speed never holds `approach`
+        return phone_gps_state(dist, closing, is_home, radius_m=self._radius())
 
     def signals(self, person: str, door: str, now: datetime) -> dict[str, str]:
         r = self._resolved.get(person) or self.resolve(person)
-        dist, tracker_home = self._distance(person, r["gps"])
-        if dist is not None:
-            prev = self._last_dist.get(person)
-            if prev is not None and prev[0] != dist:
-                dt_s = (now - prev[1]).total_seconds()
-                if dt_s > 0:
-                    self._closing[person] = (prev[0] - dist) / dt_s * 3.6
-            if prev is None or prev[0] != dist:
-                self._last_dist[person] = (dist, now)
-        closing = self._closing.get(person)
-        last = self._last_dist.get(person)
-        if last is None or (now - last[1]).total_seconds() > AUTO_OPEN_CLOSING_SPEED_MAX_AGE_S:
-            closing = None  # A-M2: a stale speed never holds `approach`
-        gps_state = phone_gps_state(
-            dist, closing, tracker_home, radius_m=self._radius()
+        gps_state = best_gps_state(
+            [self._tracker_gps_state(person, tid, now) for tid in r["gps"]]
         )
-        car = in_car_state([getattr(self._hass.states.get(e), "state", None)
-                            for e in r["in_car"]])
-        if not r["in_car"]:
-            car = "unknown"
+        car = "unknown"
+        if r["in_car"]:
+            readings = [in_car_state_of(self._hass.states.get(e), r.get("car_bt"))
+                        for e in r["in_car"]]
+            seen = [x for x in readings if x is not None]
+            if seen:
+                car = "on" if "on" in seen else "off"
         ble = ble_state([getattr(self._hass.states.get(e), "state", None)
                          for e in r["ble"]])
         legs = []
@@ -440,7 +580,7 @@ class ArrivalApproachProducer:
             legs.append((getattr(st, "state", None), getattr(st, "last_changed", None)))
         return {
             "phone_gps": gps_state, "in_car": car, "house_ble": ble,
-            "camera_vehicle": vehicle_state(legs, now),
+            "exterior_vehicle": vehicle_state(legs, now),
         }
 
     # ---------------------------------------------------------------- ring
@@ -552,5 +692,9 @@ class ArrivalApproachProducer:
                 f"{p}|{d}": round(v["score"], 3) for (p, d), v in self._latest.items()
             },
             "arrival_evaluations_total": self.evaluations_total,
+            "arrival_scored_persons": self.persons(),
             "arrival_in_car_entities": {p: r["in_car"] for p, r in self._resolved.items()},
+            "arrival_exterior_vehicle_sources": {
+                d: list(self._vehicle_legs_fn(d)) for d in self.doors()
+            },
         }
