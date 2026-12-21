@@ -1,0 +1,25 @@
+{
+  "format_version": "2.0",
+  "entry_id": 444,
+  "author": "ojiudezue",
+  "session_id": "2026-12-20",
+  "timestamp": "2026-12-20T19:06:18",
+  "type": "counseling",
+  "weight": "notable",
+  "title": "Link iCloud3 phones to people inside URA's profile, never by adding them to person.*",
+  "summary": "The garage plan said to attach each iCloud3 tracker to its person. Doing that through HA's person.* device_trackers would change HA's own home/away resolution, and with it house presence for every coordinator. The builder now links them through a per-person phone-tracker field on URA's person profile, read by the arrival producer only, deduping an iCloud3 tracker that mirrors an app tracker as one source. Training rewrite dispatched in parallel since it is planning only.",
+  "why": "Operator: 'Don't fuck up ura with this.' person.* is the root of house state (away/home/guest); a garage feature must not move it. Found while checking whether the v8/v9 dashboards use iCloud3 (they do: v8 People tab lists the four phone trackers and Places sensors; v9 hand-maps tracker->person at house.py:31).",
+  "implications": "Once the profile field exists, the v9 hand map can be derived from it (registry, not names). person.* stays as it is unless a separate presence cycle decides otherwise.",
+  "alternatives_considered": [
+    "Add iCloud3 to person.* (rejected: cross-coordinator ripple, house-state risk)",
+    "Per-house template sensors (rejected: not portable)"
+  ],
+  "confidence": "high",
+  "revisit_trigger": "A presence cycle decides person.* should carry iCloud3 for its own reasons.",
+  "refs": [
+    "GARAGE-ARRIVE-DEPART-AUTO-1",
+    "scripts/ura_v9/house.py",
+    "docs/planning/ARC_SEQUENCE_2026_12_20.md",
+    "443"
+  ]
+}
