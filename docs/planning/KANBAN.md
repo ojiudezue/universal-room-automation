@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T02:45:33-06:00_ - _Data commit: `1b579954b7c8`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T02:45:51-06:00_ - _Data commit: `2307459c35a3`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -2248,7 +2248,7 @@ _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#6 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 10:40 · updated 2026-12-21 02:45 · refined ×7_
+_created 2026-12-20 10:40 · updated 2026-12-21 03:05 · refined ×7_
 - **⏰ Due:** 2026-12-21 08:00 — Restart Madrone + Wigton (not while Wigton is in sleep), then live-validate per README_v5.109.2 Live section and write the validation table back.
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
@@ -2258,7 +2258,7 @@ _created 2026-12-20 10:40 · updated 2026-12-21 02:45 · refined ×7_
 - **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (23):**
+- **Forensic keys (27):**
   - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
@@ -2282,6 +2282,10 @@ _created 2026-12-20 10:40 · updated 2026-12-21 02:45 · refined ×7_
   - `build_2026_12_20`: Fable build done on branch garage-completion (751578afa..4c2459746): exterior-only vehicle evidence, per-person door binding + cross-door ring key, persisted last-open, shut-by daily close, iCloud3 trackers linked in the URA profile (per...
   - `operator_2026_12_21_checkpoint`: Deploy: 'Deploy, restart in the local am'. Auto-open default: 'Keep in car, but where is the setting? And is it simple'. iPhone passive-zone test: 'After deploy is fine'.
   - `deployed_2026_12_21`: v5.109.2 deployed 02:45 and installed at both houses via Marketplace; restarts held until morning per operator.
+  - `operator_2026_12_21_guinea_pig`: 'Ok setup madrone for me. Add our egress cameras near garage A and tell me what other setting I need to make it work for me so I can be the guinea pig' / 'List all my settings when done and where they are. Curious about simplicity'
+  - `madrone_setup_plan_2026_12_21`: Apply after the 08:00 restart (new form fields only exist once v5.109.2 is loaded): Security: auto-open people = person.oji_udezue; required evidence stays in_car; tick 'turn on'. People > Oji > My garage: doors = cover.konnected_f0f5bd5...
+  - `camera_snag_2026_12_21`: The only outside camera at Garage A is camera.doorbell_lite (Frigate, vehicle detection on, watches the back driveway from the Garage A lintel). It cannot count today: its device sits in area garage_a and it is not on the perimeter list,...
+  - `simplicity_finding_2026_12_21`: Per-person setup is ~8 fields across Security + People + the phone. Candidate simplification: when a person has one phone device, auto-find their in-car sensors (audio_output / Android BT / activity) from that device in the registry, and...
 
 ## 🅿️ Parked (163)
 _revisit-trigger set_
