@@ -34,8 +34,10 @@ CONFIRM = "binary_sensor.garage_hallway_occupancy"
 CAM_OUT = "camera.driveway"            # perimeter, exterior: accepted
 CAM_ROOM = "camera.garage_a_inside"    # a room's camera: rejected
 CAM_TWIN = "camera.garage_a_inside_2"  # Frigate twin of the room camera: rejected
-CAM_NOPERIM = "camera.kitchen"         # not a perimeter camera: rejected
-CAM_GAREA = "camera.garage_b_2"        # perimeter but in a garage door's area: rejected
+CAM_NOPERIM = "camera.kitchen"         # not a perimeter camera: accepted when designated
+CAM_GAREA = "camera.garage_b_2"        # perimeter, in a garage door's area: accepted when designated
+CAM_LITE = "camera.doorbell_lite"      # Garage A lintel cam: garage_a area, off perimeter
+VEH_LITE = "binary_sensor.doorbell_lite_vehicle"
 VEH_OUT = "binary_sensor.driveway_vehicle"
 VEH_ROOM = "binary_sensor.garage_a_inside_vehicle"
 P, P2 = "person.oji", "person.ezinne"
@@ -44,9 +46,10 @@ LONG_AGO = T0 - timedelta(hours=2)
 BLACKOUT = 900
 IN = {"phone_gps": "near", "in_car": "on", "house_ble": "away", "exterior_vehicle": "off"}
 CAM_DEV = {CAM_OUT: "dev_drive", CAM_ROOM: "dev_ga_cam", CAM_TWIN: "dev_ga_cam",
-           CAM_NOPERIM: "dev_kitchen", CAM_GAREA: "dev_gb_cam"}
+           CAM_NOPERIM: "dev_kitchen", CAM_GAREA: "dev_gb_cam", CAM_LITE: "dev_lite"}
 LEGS = {CAM_OUT: [VEH_OUT], CAM_ROOM: [VEH_ROOM], CAM_TWIN: [VEH_ROOM],
-        CAM_NOPERIM: [], CAM_GAREA: ["binary_sensor.garage_b_2_vehicle"]}
+        CAM_NOPERIM: [], CAM_GAREA: ["binary_sensor.garage_b_2_vehicle"],
+        CAM_LITE: [VEH_LITE]}
 
 
 class _Reg:
@@ -166,10 +169,12 @@ async def make(opts=None, store=None, sched_store=None, approach=None, door_a_ar
         CAM_TWIN: SimpleNamespace(platform="frigate", area_id=None, device_id="dev_ga_cam"),
         CAM_NOPERIM: SimpleNamespace(platform="unifiprotect", area_id="kitchen", device_id="dev_kitchen"),
         CAM_GAREA: SimpleNamespace(platform="frigate", area_id="garage_b", device_id="dev_gb_cam"),
+        CAM_LITE: SimpleNamespace(platform="frigate", area_id=None, device_id="dev_lite"),
     }
     devs = {"dev_a": SimpleNamespace(area_id=door_a_area), "dev_b": SimpleNamespace(area_id="garage_b"),
             "dev_drive": SimpleNamespace(area_id="front"), "dev_ga_cam": SimpleNamespace(area_id="garage_a"),
-            "dev_kitchen": SimpleNamespace(area_id="kitchen"), "dev_gb_cam": SimpleNamespace(area_id="garage_b")}
+            "dev_kitchen": SimpleNamespace(area_id="kitchen"), "dev_gb_cam": SimpleNamespace(area_id="garage_b"),
+            "dev_lite": SimpleNamespace(area_id="garage_a")}
     for eid, st in ((DOOR_A, door_a), (DOOR_B, door_b)):
         w.seed(eid, st, {"device_class": "garage", "friendly_name": eid.split(".")[1]}, LONG_AGO)
     for eid in (MOT_A, PRES_A, MOT_B, PRES_B, CONFIRM, VEH_OUT, VEH_ROOM):
@@ -258,22 +263,78 @@ async def tick(r):
 
 
 @pytest.mark.asyncio
-async def test_exterior_vehicle_accepts_only_perimeter_cameras_outside_rooms_and_garages():
-    """INV-C1: the open score sees ONLY exterior legs. A room's camera, its
-    Frigate twin (same registry device), a non-perimeter camera and a
-    perimeter camera inside a garage door's area are all dropped."""
+async def test_exterior_vehicle_rejects_only_room_cameras_and_their_twins():
+    """INV-C1 (relaxed 2026-12-21): the open score sees ONLY the door's
+    designated approach cameras, minus any room's camera. A room's camera
+    and its Frigate twin (same registry device) are dropped; a designated
+    camera off the perimeter list or in a garage area now counts."""
     r = await make(approach={DOOR_A: [CAM_OUT, CAM_ROOM, CAM_TWIN, CAM_NOPERIM, CAM_GAREA]})
     inputs = r.ctrl.door_inputs(DOOR_A)
-    assert inputs.exterior_vehicle == [VEH_OUT]
-    assert inputs.rejected_cameras == {
-        CAM_ROOM: "room_camera", CAM_TWIN: "room_camera",
-        CAM_NOPERIM: "not_perimeter", CAM_GAREA: "garage_area",
-    }
+    assert inputs.exterior_vehicle == [VEH_OUT, "binary_sensor.garage_b_2_vehicle"]
+    assert inputs.rejected_cameras == {CAM_ROOM: "room_camera", CAM_TWIN: "room_camera"}
     # The room camera's leg stays GARAGE vehicle (close safety + entry).
     assert inputs.garage_vehicle == [VEH_ROOM]
     snap = r.ctrl.snapshot()
-    assert snap["arrival_exterior_vehicle_sources"][DOOR_A] == [VEH_OUT]
+    assert snap["arrival_exterior_vehicle_sources"][DOOR_A] == [
+        VEH_OUT, "binary_sensor.garage_b_2_vehicle"]
     assert snap["garage_auto_rejected_approach_cameras"][DOOR_A][CAM_TWIN] == "room_camera"
+
+
+@pytest.mark.asyncio
+async def test_designated_camera_in_garage_area_off_perimeter_counts():
+    """Operator 2026-12-21 (A): camera.doorbell_lite sits outside the
+    Garage A lintel; its device is in area garage_a (the door's own area)
+    and it is NOT on the perimeter list. Designated, it counts."""
+    r = await make(approach={DOOR_A: [CAM_LITE]})
+    inputs = r.ctrl.door_inputs(DOOR_A)
+    assert inputs.exterior_vehicle == [VEH_LITE]
+    assert inputs.rejected_cameras == {}
+
+
+@pytest.mark.asyncio
+async def test_designated_camera_on_the_cover_device_is_rejected():
+    """Review L1 (INV-C1 clause): a camera on the garage door's own registry
+    device never feeds that door's score."""
+    r = await make(approach={DOOR_A: [CAM_OUT, "camera.door_a_cam"]})
+    r.ents["camera.door_a_cam"] = SimpleNamespace(platform="ratgdo", area_id=None,
+                                                  device_id="dev_a")
+    CAM_DEV["camera.door_a_cam"] = "dev_a"
+    LEGS["camera.door_a_cam"] = ["binary_sensor.door_a_cam_vehicle"]
+    try:
+        r.ctrl._inputs_cache.clear()
+        inputs = r.ctrl.door_inputs(DOOR_A)
+        assert inputs.exterior_vehicle == [VEH_OUT]
+        assert inputs.rejected_cameras == {"camera.door_a_cam": "cover_device"}
+    finally:
+        CAM_DEV.pop("camera.door_a_cam", None)
+        LEGS.pop("camera.door_a_cam", None)
+
+
+@pytest.mark.asyncio
+async def test_designated_camera_in_garage_area_warns_once_and_is_listed(caplog):
+    """Review M1: accepted, but one WARNING per camera and a diag entry."""
+    import logging
+    r = await make(approach={DOOR_A: [CAM_LITE, CAM_OUT]})
+    with caplog.at_level(logging.WARNING):
+        assert r.ctrl.door_inputs(DOOR_A).exterior_vehicle == [VEH_LITE, VEH_OUT]
+        r.ctrl._inputs_cache.clear()
+        r.ctrl.door_inputs(DOOR_A)
+    msgs = [m for m in caplog.messages if "is in a garage area" in m]
+    assert msgs == [f"Garage auto: camera {CAM_LITE} is in a garage area; if it is "
+                    "inside the garage, a parked car will boost every arrival"]
+    snap = r.ctrl.snapshot()
+    assert snap["garage_auto_approach_cameras_in_garage_area"] == {DOOR_A: [CAM_LITE]}
+
+
+@pytest.mark.asyncio
+async def test_undesignated_camera_never_counts():
+    """Only designated cameras count: a perimeter camera in no door's
+    approach list feeds no door, and a camera designated for door A does
+    not feed door B."""
+    r = await make(approach={DOOR_A: [CAM_LITE]}, perimeter=(CAM_OUT, CAM_GAREA, CAM_LITE))
+    assert r.ctrl.door_inputs(DOOR_A).exterior_vehicle == [VEH_LITE]
+    b = r.ctrl.door_inputs(DOOR_B)
+    assert b.exterior_vehicle == [] and b.rejected_cameras == {}
 
 
 @pytest.mark.asyncio
@@ -825,6 +886,54 @@ async def test_auto_open_acts_at_the_default_threshold_after_turn_on():
     r.prod.set(P, DOOR_A, 0.80, tv=tv, hint="ep2")
     assert await consider(r) == "sent"
     assert opens(r.w) == [DOOR_A]
+
+
+@pytest.mark.asyncio
+async def test_garage_registers_default_steps_and_allowlist_subjects():
+    """Training plan D4: garage_open registers with the default point, one
+    drive-in step and the allowlist as its subjects (no day-0 fit)."""
+    r = await make(opts=_opts(security_auto_open_persons=[P]))
+    spec = r.cal._decisions["garage_open"].spec
+    assert spec.default_t == 0.80 and spec.day0_fit is None
+    assert [s.id for s in spec.setup_steps] == ["drive_in"]
+    assert spec.subjects_fn() == [P]
+    # Registering never opts in (INV-S5): the allowlist save does.
+    assert r.cal.result("garage_open").state == "training"
+
+
+@pytest.mark.asyncio
+async def test_option_override_is_reported_to_the_calibrator():
+    """Training plan §5.7: the option still wins; the calibrator is told."""
+    r = await make(opts=_opts(garage_open_min_confidence=0.85))
+    r.cal.accept_default("garage_open", 0.8, r.w.now)
+    res = r.cal.result("garage_open")
+    assert r.ao.open_threshold(res) == 0.85
+    res = r.cal.result("garage_open")
+    assert res.overridden_by_consumer is True and res.override_t == 0.85
+    assert res.threshold == 0.8 and res.health == "overridden"
+    r2 = await make()
+    r2.cal.accept_default("garage_open", 0.8, r2.w.now)
+    r2.ao.open_threshold(r2.cal.result("garage_open"))
+    assert r2.cal.result("garage_open").overridden_by_consumer is False
+
+
+@pytest.mark.asyncio
+async def test_recorded_optin_applies_at_registration():
+    """Fix-up A-M2 / B-B1: an allowlist save that could not opt in records
+    the intent; garage_open registering with a non-empty allowlist and no
+    point applies it. A turned-off decision is never re-enabled, and no
+    recorded intent = no opt-in (INV-S5)."""
+    r = await make(opts=_opts(garage_auto_open_accepted_at="2026-12-21T08:00:00+00:00"))
+    res = r.cal.result("garage_open")
+    assert (res.state, res.threshold, res.basis) == ("operator_accepted", 0.80, "default")
+    r.cal.turn_off("garage_open", r.w.now)
+    r.ao.register_decision()
+    assert r.cal.result("garage_open").state == "off"
+    r2 = await make()
+    assert r2.cal.result("garage_open").state == "training"
+    r3 = await make(opts=_opts(garage_auto_open_accepted_at="2026-12-21T08:00:00+00:00",
+                               security_auto_open_persons=[]))
+    assert r3.cal.result("garage_open").state == "training"
 
 
 def test_default_threshold_is_the_access_graduation_confidence():
@@ -1398,7 +1507,7 @@ def _fake(options=None, cal=None):
 async def test_security_form_turn_on_accepts_default_and_records_the_opt_in():
     cls = _step()
     cal = _Cal()
-    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+    res = await cls.async_step_coordinator_security(_fake(options={"security_auto_open_persons": [P]}, cal=cal), {
         "security_garage_entities": [DOOR_A], "garage_auto_open_turn_on": True,
     })
     assert res["type"] == "create_entry"
@@ -1412,11 +1521,104 @@ async def test_security_form_turn_on_accepts_default_and_records_the_opt_in():
     })
     assert cal2.calls == [] and "garage_auto_open_accepted_at" not in res2["data"]
     # Accept refused: error, no save.
-    res3 = await cls.async_step_coordinator_security(_fake(cal=_Cal(ok=False)), {
+    res3 = await cls.async_step_coordinator_security(_fake(options={"security_auto_open_persons": [P]}, cal=_Cal(ok=False)), {
         "garage_auto_open_turn_on": True,
     })
     assert res3["type"] == "form"
     assert res3["errors"] == {"garage_auto_open_turn_on": "garage_turn_on_failed"}
+
+
+@pytest.mark.asyncio
+async def test_allowlist_save_is_optin_no_second_tap():
+    """Training plan §5.6 (operator pick 6): the save that adds the FIRST
+    allowlisted person turns auto-open on at the default; later saves and
+    further people never re-accept; no calibrator = a form error."""
+    cls = _step()
+    cal = _Cal()
+    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+        "security_garage_entities": [DOOR_A], "security_auto_open_persons": [P],
+    })
+    assert res["type"] == "create_entry"
+    assert cal.calls == [("garage_open", 0.80)]
+    datetime.fromisoformat(res["data"]["garage_auto_open_accepted_at"])
+    cal2 = _Cal()
+    res2 = await cls.async_step_coordinator_security(
+        _fake(options={"security_auto_open_persons": [P]}, cal=cal2),
+        {"security_auto_open_persons": [P, "person.ada"]},
+    )
+    assert res2["type"] == "create_entry" and cal2.calls == []
+    cal3 = _Cal()
+    res3 = await cls.async_step_coordinator_security(_fake(cal=cal3), {
+        "security_auto_open_persons": [],
+    })
+    assert res3["type"] == "create_entry" and cal3.calls == []
+    # Fix-up A-M2 / B-B1 / D-L5: no calibrator, or the decision refuses
+    # (not registered / target 0): the save still goes through and the
+    # intent is recorded for register_decision to apply.
+    for fake in (_fake(), _fake(cal=_Cal(ok=False))):
+        res4 = await cls.async_step_coordinator_security(fake, {
+            "security_auto_open_persons": [P],
+        })
+        assert res4["type"] == "create_entry"
+        assert res4["data"]["security_auto_open_persons"] == [P]
+        datetime.fromisoformat(res4["data"]["garage_auto_open_accepted_at"])
+
+
+class _RaisingCal:
+    def __init__(self):
+        self.calls = 0
+
+    def accept_default(self, did, t, now):
+        self.calls += 1
+        raise RuntimeError("calibrator blew up")
+
+
+@pytest.mark.asyncio
+async def test_implicit_optin_never_blocks_the_save_when_the_calibrator_raises():
+    """Review C: the first-person save goes through and records the intent
+    even when accept_default raises."""
+    cls = _step()
+    cal = _RaisingCal()
+    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+        "security_auto_open_persons": [P],
+    })
+    assert cal.calls == 1
+    assert res["type"] == "create_entry"
+    assert res["data"]["security_auto_open_persons"] == [P]
+    datetime.fromisoformat(res["data"]["garage_auto_open_accepted_at"])
+
+
+@pytest.mark.asyncio
+async def test_implicit_optin_waits_for_a_valid_form():
+    """Review C: first person + another field error = no accept, no
+    accepted_at, the form comes back."""
+    cls = _step()
+    cal = _Cal()
+    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+        "security_auto_open_persons": [P],
+        "security_lock_entities": ["lock.front"], "security_lockout_entities": ["lock.front"],
+    })
+    assert res["type"] == "form"
+    assert res["errors"] == {"security_lockout_entities": "lockout_overlaps_locks"}
+    assert cal.calls == []
+
+
+@pytest.mark.asyncio
+async def test_turn_on_checkbox_needs_an_allowlisted_person():
+    """Fix-up D-M2: the checkbox with nobody allowlisted (stored or in this
+    submit) is refused, so no 7-day clock starts and nothing is accepted."""
+    cls = _step()
+    cal = _Cal()
+    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+        "garage_auto_open_turn_on": True,
+    })
+    assert res["type"] == "form"
+    assert res["errors"] == {"garage_auto_open_turn_on": "garage_turn_on_needs_person"}
+    assert cal.calls == []
+    res2 = await cls.async_step_coordinator_security(_fake(cal=cal), {
+        "garage_auto_open_turn_on": True, "security_auto_open_persons": [P],
+    })
+    assert res2["type"] == "create_entry" and cal.calls == [("garage_open", 0.80)]
 
 
 @pytest.mark.asyncio
@@ -1426,7 +1628,7 @@ async def test_security_form_turn_on_waits_for_validation_and_needs_the_calibrat
     accepted_at); A6: no calibrator loaded = a form error, not a silent drop."""
     cls = _step()
     cal = _Cal()
-    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+    res = await cls.async_step_coordinator_security(_fake(options={"security_auto_open_persons": [P]}, cal=cal), {
         "security_lock_entities": ["lock.front"], "security_lockout_entities": ["lock.front"],
         "garage_auto_open_turn_on": True,
     })
@@ -1434,12 +1636,24 @@ async def test_security_form_turn_on_waits_for_validation_and_needs_the_calibrat
     assert res["errors"] == {"security_lockout_entities": "lockout_overlaps_locks"}
     assert cal.calls == []
     # No calibrator in hass.data: error, nothing saved.
-    res2 = await cls.async_step_coordinator_security(_fake(), {
+    res2 = await cls.async_step_coordinator_security(_fake(options={"security_auto_open_persons": [P]}), {
         "security_garage_entities": [DOOR_A], "garage_auto_open_turn_on": True,
     })
     assert res2["type"] == "form"
     assert res2["errors"] == {"garage_auto_open_turn_on": "garage_turn_on_failed"}
 
+
+def _flat_schema(schema):
+    """GARAGE-ONE-STEP-TURN-ON-1: the Security step nests the hand-set garage
+    fields in the collapsed ``garage_advanced`` section; flatten it."""
+    out = {}
+    for k, v in schema.schema.items():
+        inner = getattr(v, "schema", None)
+        if str(k) == "garage_advanced" and inner is not None:
+            out.update(inner.schema)
+        else:
+            out[k] = v
+    return out
 
 @pytest.mark.asyncio
 async def test_security_form_shut_by_time_keeps_clears_and_offers_no_legacy_signal():
@@ -1447,19 +1661,23 @@ async def test_security_form_shut_by_time_keeps_clears_and_offers_no_legacy_sign
     stored = {"garage_shut_by_time": "22:00:00",
               "garage_open_required_signals": ["in_car", "camera_vehicle"]}
     form = await cls.async_step_coordinator_security(_fake(stored), None)
-    keys = [str(k) for k in form["schema"].schema]
-    assert {"garage_shut_by_time", "garage_shut_by_clear", "garage_auto_open_turn_on"} <= set(keys)
-    sel = next(v for k, v in form["schema"].schema.items() if str(k) == "garage_open_required_signals")
+    flat = _flat_schema(form["schema"])
+    keys = [str(k) for k in flat]
+    assert {"garage_shut_by_time", "garage_shut_by_clear"} <= set(keys)
+    # One-step: the turn-on tick renders only when garage_open is "off"
+    # (no calibrator here) -- test_garage_one_step_form.test_tick_only_when_off.
+    assert "garage_auto_open_turn_on" not in keys
+    sel = next(v for k, v in flat.items() if str(k) == "garage_open_required_signals")
     opts = sel.serialize()["selector"]["select"]["options"]
     assert "camera_vehicle" not in opts and "exterior_vehicle" not in opts  # D-L4
     assert opts == ["in_car", "house_ble", "phone_gps"]
-    default = next(k for k in form["schema"].schema if str(k) == "garage_open_required_signals").default()
+    default = next(k for k in flat if str(k) == "garage_open_required_signals").default()
     assert default == ["in_car"]
     # A hand-set `exterior_vehicle` (plan §9, per house on request) is not
     # offered, does not block Submit, and survives a form save.
     hand = {"garage_open_required_signals": ["in_car", "exterior_vehicle"]}
     form2 = await cls.async_step_coordinator_security(_fake(hand), None)
-    assert next(k for k in form2["schema"].schema
+    assert next(k for k in _flat_schema(form2["schema"])
                 if str(k) == "garage_open_required_signals").default() == ["in_car"]
     res = await cls.async_step_coordinator_security(
         _fake(hand), {"garage_open_required_signals": ["phone_gps"]})
@@ -1486,8 +1704,69 @@ async def test_garage_cameras_step_is_one_field_per_door_keyed_by_name():
     fake.hass.states = SimpleNamespace(get=states.get)
     form = await cls.async_step_coordinator_security_garage(fake, None)
     keys = [str(k) for k in form["schema"].schema]
-    assert keys == ["Garage A", "Garage A (2)"]
+    assert keys == ["Garage A", CAR_A, "Garage A (2)", CAR_A2]
     res = await cls.async_step_coordinator_security_garage(
         fake, {"Garage A": [], "Garage A (2)": [CAM_OUT, CAM_GAREA]})
     assert res["data"]["garage_approach_cameras"] == {DOOR_B: [CAM_OUT, CAM_GAREA]}
     assert "coordinator_security_garage" in load("config_flow")._COORDINATOR_MENU_STEPS["security"]
+
+
+# ------------------------------- car-count failsafe: inside-garage car cameras
+CAR_A = "Garage A: Inside-garage car cameras (optional \u2014 URA finds these)"
+CAR_A2 = "Garage A (2): Inside-garage car cameras (optional \u2014 URA finds these)"
+CAM_IN = "camera.garage_a_inside"
+
+
+def _car_fake(options, cache=None):
+    fake = _fake(options)
+    fake.hass.states = SimpleNamespace(
+        get={DOOR_A: SimpleNamespace(attributes={"friendly_name": "Garage A"})}.get)
+    if cache is not None:
+        ga = SimpleNamespace(_inputs_cache=cache)
+        mgr = SimpleNamespace(coordinators={"security": SimpleNamespace(garage_auto=ga)})
+        fake.hass.data = {const.DOMAIN: {"coordinator_manager": mgr}}
+    fake.async_show_form = lambda step_id, data_schema, errors=None, description_placeholders=None: {
+        "type": "form", "schema": data_schema, "ph": description_placeholders}
+    return fake
+
+
+@pytest.mark.asyncio
+async def test_car_camera_field_shown_with_stored_default_and_derived_line():
+    cls = _step()
+    car = SimpleNamespace(cameras=["camera.bay_a"], source="derived")
+    fake = _car_fake({"security_garage_entities": [DOOR_A],
+                      "garage_car_cameras": {DOOR_A: [CAM_IN]}},
+                     cache={DOOR_A: SimpleNamespace(car=car)})
+    form = await cls.async_step_coordinator_security_garage(fake, None)
+    key = next(k for k in form["schema"].schema if str(k) == CAR_A)
+    assert key.default() == [CAM_IN]
+    assert form["ph"]["car_derived"] == "Car cameras in use now - Garage A: camera.bay_a (derived)."
+
+
+@pytest.mark.asyncio
+async def test_car_camera_empty_save_writes_no_key_and_derivation_stays():
+    cls = _step()
+    # A stale stored override is cleared by an empty save, and no junk key.
+    fake = _car_fake({"security_garage_entities": [DOOR_A],
+                      "garage_car_cameras": {DOOR_A: [CAM_IN]}, "other_key": 7})
+    res = await cls.async_step_coordinator_security_garage(fake, {"Garage A": [], CAR_A: []})
+    assert "garage_car_cameras" not in res["data"]
+    assert res["data"]["other_key"] == 7
+    ctl = SimpleNamespace(_cfg=lambda: res["data"])
+    assert load("domain_coordinators.security_garage_auto").GarageAutoController.car_override(
+        ctl, DOOR_A) == []
+
+
+@pytest.mark.asyncio
+async def test_car_camera_filled_save_wins_and_keeps_other_keys():
+    cls = _step()
+    fake = _car_fake({"security_garage_entities": [DOOR_A], "other_key": 7,
+                      "garage_approach_cameras": {DOOR_A: [CAM_OUT]}})
+    res = await cls.async_step_coordinator_security_garage(
+        fake, {"Garage A": [CAM_OUT], CAR_A: [CAM_IN]})
+    assert res["data"]["garage_car_cameras"] == {DOOR_A: [CAM_IN]}
+    assert res["data"]["garage_approach_cameras"] == {DOOR_A: [CAM_OUT]}
+    assert res["data"]["other_key"] == 7
+    ctl = SimpleNamespace(_cfg=lambda: res["data"])
+    assert load("domain_coordinators.security_garage_auto").GarageAutoController.car_override(
+        ctl, DOOR_A) == [CAM_IN]

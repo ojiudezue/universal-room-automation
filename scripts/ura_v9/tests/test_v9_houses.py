@@ -31,7 +31,7 @@ KEYS = ("entities", "entries", "states", "users", "opts", "devices", "areas")
 # sha256 of out/ura_v9.json (json.dumps(cfg, indent=1)) and out/entity_map.json built from madrone_inputs.json by the
 # generator BEFORE the house-facts refactor (develop 7b1a84e99). The refactor must reproduce them exactly; the same was
 # checked on the full live 12-19 snapshot (v9, entity map and every native artefact identical).
-MADRONE_V9_SHA = "f42e51318c65be3798acca442b76d9603875666dc7dcbb2bcbd60ba7fbaff2ed"
+MADRONE_V9_SHA = "c4d19eeb84c51d856ef5c9eee0c56c526b69f327cdccfdffc2d6eb8de1acdea0"
 # entity map: review M1 moved the 16 URA person sensors from entity-id lookup to unique_id (R.ura_person). The same 1726
 # entities resolve; only the 16 provenance strings changed ("ura entity (registry platform check)" -> "ura person <k> <suffix>").
 MADRONE_MAP_SHA = "afc3acce19dd1f45945147840c9e74f0ed0af31877e803324eae56c6036bd981"
@@ -349,3 +349,44 @@ def test_home_template_edit_fails_loudly_on_drift():
     with pytest.raises(ValueError):
         views._edit("abc", ("xyz", ""))
 
+
+
+# ------------------------------------------------------------------ phone tab bar clears the system navigation bar
+def test_phone_tab_bar_clears_system_nav(wigton):
+    """Android drew back/recents over the bar's icons (12-21): every bottom-bar button pads by the bottom inset,
+    and the compact page padding grows by the same amount so the last tile is not hidden."""
+    cfg, _ = wigton
+    hosts = [o["extra_styles"] for v in cfg["views"] for o in _walk(v)
+             if isinstance(o.get("extra_styles"), str) and "bottom:0" in o["extra_styles"]]
+    assert hosts
+    for css in hosts:
+        assert "padding-bottom:var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))" in css
+        assert "height:calc(58px + var(--safe-area-inset-bottom" in css
+    pads = [o["padding"] for v in cfg["views"] for o in _walk(v)
+            if isinstance(o.get("padding"), str) and o["padding"].startswith(("10px 10px ", "12px 14px "))]
+    assert pads and all("safe-area-inset-bottom" in p for p in pads)
+
+
+# ------------------------------------------------------------------ charger-only Energy (no battery) gets no Energy page
+def _with_cm(name, **cm):
+    ins = list(_ins(name))
+    opts = json.loads(json.dumps(ins[KEYS.index("opts")]))
+    for v in opts.values():
+        if isinstance(v, dict) and v.get("entry_type") == "coordinator_manager":
+            v.update(cm)
+    ins[KEYS.index("opts")] = opts
+    return tuple(ins)
+
+
+def test_wigton_charger_only_energy_builds_without_energy_page():
+    """12-21: Energy on at Wigton for the car charger alone made the generator add Madrone's battery/solar Energy
+    page, whose sensors Wigton lacks, so every save was refused (UNRESOLVED). No battery -> no Energy page."""
+    cfg, R = generate.build_v9(_with_cm("wigton", energy_coordinator_enabled=True), "wigton")
+    assert not R.missing()
+    assert "energy" not in R.house.pages()
+    assert not any(v.get("path") == "energy" for v in cfg["views"])
+
+
+def test_battery_configured_keeps_energy_page():
+    _, R = generate.build_v9(_with_cm("wigton", energy_coordinator_enabled=True, energy_battery_soc_entity="sensor.x"), "wigton")
+    assert "energy" in R.house.pages()

@@ -1,6 +1,6 @@
 """Sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.2
+# Universal Room Automation vv5.109.5
 # Build: 2026-01-04
 # File: sensor.py
 # v3.3.1.3: Fixed PersonLikelyNextRoomSensor/PersonCurrentPathSensor __init__ signature
@@ -7943,6 +7943,9 @@ class SecurityArmedStateSensor(AggregationEntity, SensorEntity):
 
     _attr_has_entity_name = True
     _attr_icon = "mdi:shield-lock"
+    # GARAGE-ONE-STEP-TURN-ON-1 D2.4: the per-person garage setup rows change
+    # with learning; display only, never recorded.
+    _unrecorded_attributes = frozenset({"garage_auto_open_setup"})
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize."""
@@ -7990,6 +7993,15 @@ class SecurityArmedStateSensor(AggregationEntity, SensorEntity):
         if regime is not None:
             try:
                 attrs.update(regime.snapshot())
+            except Exception:  # noqa: BLE001
+                pass
+        # GARAGE-ONE-STEP-TURN-ON-1 D2.4: the garage auto-open setup rows
+        # (the first publisher of GarageAutoController state).
+        ctrl = getattr(security, "garage_auto", None)
+        ao = getattr(ctrl, "auto_open", None) if ctrl is not None else None
+        if ao is not None:
+            try:
+                attrs["garage_auto_open_setup"] = ao.setup_snapshot()
             except Exception:  # noqa: BLE001
                 pass
         return attrs

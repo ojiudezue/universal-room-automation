@@ -204,8 +204,9 @@ get recall credit as today but no step credit) gets a `done_by` label; its peak 
 
 **Guided fit (one shot).** When every listed subject's `drive_in` is done and `guided_applied` is False:
 `g = highest grid value ≤ min(observed peaks) − GUIDED_MARGIN`, bounded below by `REFIT_FLOOR[safety_class]`.
-- Applies only when the current basis is `default`, `history_fit` or `legacy` (never over `operator`, `refit` or
-  `guided`; an operator-chosen number is not overridden by one drive-in).
+- Applies only when the current basis is `default`, `history_fit`, `legacy` or `guided` (never over `operator` or
+  `refit`; an operator-chosen number is not overridden by one drive-in). `guided` is allowed so the one re-run for a
+  new person set can apply (fix-up D-L6). Nothing automatic runs while an Undo hold is set (fix-up D-H1).
 - If `g < point_t`: set `point_t = g`, `basis = guided`, page once with the numbers and Undo ("Ezinne's arrival scored 0.71;
   the door now opens at 0.69 for this house"). If `g` would be below the floor, set the floor and page that the person's
   evidence is weak (name the missing signal from the LR table).
@@ -439,3 +440,47 @@ opt-in, once per ledger).
    with Undo (recommended: fastest per-house point, bounded by 0.70) vs page an Accept tap and wait.
 3. **Option override wins.** `CONF_GARAGE_OPEN_MIN_CONFIDENCE` stays authoritative while set, with the house's own number
    shown beside it (recommended) vs the calibrator's number winning once setup completes.
+
+## 13. Build corrections (ura-super-builder, 2026-12-21, branch `training-setup-calibration`)
+1. **Hash-reset page only with a point (INV-S5 vs §5.2).** D2b bumps the ledger hash, so §5.2's "...Auto-open was not on
+   and stays off" page would fire on deploy day at both houses, breaking INV-S5. The reset page is sent only when
+   `point_t` is set ("still acts at t=..." or, for `off`, "stays off"); a decision with no point resets silently.
+2. **Raise marker is a timestamp, not `last_move_group_count`.** A count breaks when the 1000-episode ring drops old
+   episodes. `refit_marker` (ISO) = labelled-at of the newest false group consumed by a raise (or the set / Undo time);
+   "new" = labelled after it. Lowers count labelled groups after `point_set_at` (updated on every move).
+3. **Re-run of the guided fit over `guided`.** §5.5 says the fit never applies over `guided`, but also that a new subject
+   "re-runs once for the new set". The re-run is allowed over basis `guided` (still never over `operator` / `refit`).
+4. **Deadline behaviour.** At `SETUP_MAX_DAYS` with steps open the fit applies itself on the done steps (operator pick 7)
+   and the page carries the "Set from what we have" tap (`set_from_steps`, also usable before the deadline). Missing
+   subjects stay open and the fit re-runs once when they finish.
+5. **Additive field `opted_in_at`** (first explicit set) for `days_since_opt_in`, the deadline and the silence clock;
+   `deadline_paged`, `at_max_paged`, `guided_subjects` also added (all additive, v1).
+6. **Basis after an automatic move** is `refit` (raise/lower) or `guided`; Undo restores the move's `from` and its
+   `from_basis`. Operator / history-fit sets are recorded in `refit_moves` with `dir: "set"`.
+7. **Drift page.** With automatic re-fit on, the raise / at-cap pages replace the old daily drift page; with
+   `REFIT_STEP = 0` the plain drift page returns.
+8. **Health additions:** `not_opted_in` (no point) and `off`; `silent` uses the opt-in-anchored clock.
+9. **Allowlist opt-in keeps the turn-on checkbox** for re-enabling after Turn off (a new allowlist entry is not the first
+   any more, so it would not re-opt-in). The allowlist trigger shares the checkbox's error (`garage_turn_on_failed`) when no
+   calibrator is loaded (A6: never a silent drop).
+10. **`accept_offer` from any state holding an offer** (basis `operator`); `keep_training` refuses any decision with a point.
+11. **Undo button** resolves the last move id at press time (`last_move_id`); the NM page carries its own id.
+12. **Floor > default inversion:** with `REFIT_FLOOR_ACCESS` above `GARAGE_OPEN_DEFAULT_THRESHOLD` the opt-in is refused
+    (form error) — nothing acts below the floor unless the operator sets it explicitly. Pinned by a test.
+13. **Defensive duplicates** (drill-GREEN alone, RED together): the cap check behind `_snap_up` returning None; the
+    day-0 `off` check behind `set_operating_point`'s refusal of automatic writes while off.
+
+### Fix-up (reviews A/B/D/G, 2026-12-21)
+14. **Undo holds the guided fit too** (D-H1/A-M1): `_update_setup` returns while `undo_hold`; only the operator's
+    "set from what we have" tap passes.
+15. **Implicit allowlist opt-in never blocks the Security save** (A-M2/B-B1/D-L5): on failure the save goes through,
+    `garage_auto_open_accepted_at` records the intent and `register_decision` applies it when `garage_open` registers
+    with a non-empty allowlist and no point (a turned-off decision keeps its point, so it is never re-enabled there).
+16. **"Turn on now" needs a listed person** (D-M2): refused with `garage_turn_on_needs_person`. Chosen over
+    record-the-intent because the allowlist is on the same form: the fix is one field away, and a recorded intent with
+    nobody listed would be a second, invisible opt-in path.
+17. **Per-person setup week** (A-L1): a person listed after the first pass gets `since` and their own SETUP_MAX_DAYS.
+18. LOWs: Undo restores the previous basis (set moves record `from_basis`; legacy fallback `default`), Undo is a no-op
+    while off and on a corrupt `from`; a raise never ends below the floor; a non-dict stored record resets with a page;
+    raise pages name a typed confidence in force; a day-0 fit cancelled by a stop retries at the next register (hash
+    marked on completion) and stamps its write after the await; an offer on a point-less record survives a hash reset.

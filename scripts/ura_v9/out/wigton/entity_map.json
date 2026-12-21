@@ -558,6 +558,7 @@
  "sensor.ura_coordinator_manager_devices_offline": "ura entity (registry platform check)",
  "sensor.ura_coordinator_manager_last_activity": "ura entity (registry platform check)",
  "sensor.ura_coordinator_manager_memory_usage": "ura entity (registry platform check)",
+ "sensor.ura_energy_coordinator_inclement_state": "ura unique_id universal_room_automation_inclement_state",
  "sensor.ura_hvac_coordinator_50_zone_1_status": "ura unique_id universal_room_automation_hvac_coordinator_zone_1_status",
  "sensor.ura_hvac_coordinator_50_zone_2_status": "ura unique_id universal_room_automation_hvac_coordinator_zone_2_status",
  "sensor.ura_notification_manager_nm_alert_state": "ura entity (registry platform check)",

@@ -55,6 +55,15 @@ PROFILES = {
 DEFAULT_HOUSE = "madrone"
 DEFAULT_URL_PATH = PROFILES[DEFAULT_HOUSE]["url_path"]
 
+# Mirror of energy_const.py BATTERY_PRESENCE_KEYS (the generator runs without HA installed).
+BATTERY_PRESENCE_KEYS = (
+    "energy_envoy_entity", "energy_battery_soc_entity", "energy_stream_battery_soc_entity",
+    "energy_cloud_battery_soc_fallback_entity", "energy_reserve_soc_entity", "energy_storage_mode_entity",
+    "energy_charge_from_grid_entity", "energy_grid_enabled_entity", "energy_battery_power_entity",
+    "energy_battery_capacity_entity", "energy_cloud_reserve_oracle_entity",
+    "energy_cloud_charge_from_grid_oracle_entity", "energy_cloud_storage_mode_oracle_entity",
+)
+
 # Mirror of const.py COORDINATOR_ENABLED_KEYS / COORDINATOR_ENABLED_DEFAULTS (the generator runs without HA installed;
 # test_house_facts.py::test_coordinator_tables_match_const keeps the two in step).
 COORDINATOR_ENABLED_KEYS = {
@@ -233,7 +242,7 @@ class House:
         p.append("rooms")
         if self.climate_style:
             p.append("climate")
-        if self.enabled("energy"):
+        if self.enabled("energy") and self.has_battery:  # the Energy page is the battery/solar house view
             p.append("energy")
         if sec:
             p.append("security")
@@ -247,9 +256,15 @@ class House:
         return p
 
     @property
+    def has_battery(self) -> bool:
+        """A home battery is configured (energy_const.battery_configured_from). Wigton runs Energy for its car charger
+        alone (charger-only profile, v5.109.1): it has no battery, so it gets no Energy page or energy Home tiles."""
+        return any(bool(self.cm_cfg.get(k)) for k in BATTERY_PRESENCE_KEYS)
+
+    @property
     def full_home(self) -> bool:
         """The designed Madrone Home (energy, security, HVAC tiles) needs all three sources; otherwise the compact Home."""
-        return self.enabled("energy") and self.enabled("security") and self.climate_style == "hvac"
+        return self.enabled("energy") and self.has_battery and self.enabled("security") and self.climate_style == "hvac"
 
 
 def _by_type(opts, t):

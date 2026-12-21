@@ -1,0 +1,26 @@
+{
+ "id": "451",
+ "timestamp": "2026-12-21T02:46:22-06:00",
+ "author": "ojiudezue",
+ "type": "decision",
+ "weight": "significant",
+ "category": "process",
+ "title": "v5.109.2 garage shipped with in-car default kept; training build started on 'finish the work arc'",
+ "summary": "Operator checkpoint: deploy v5.109.2 now, restart in the morning; keep the in-car rule as the auto-open default (phone-only arrivals get the ask prompt); iPhone passive-zone test after deploy. 'Stay on mission... Finish the work arc' taken as the go for training plan rev 4, built on Opus (Fable needs a per-task OK). Order-dependent test failures carded and handed to a test-only cleanup builder.",
+ "why": "Tier 3 requires an operator checkpoint before deploy; the operator chose fewer false opens over phone-only magic for now and asked where the setting lives (Security options: 'Garage auto-open: required evidence'). The training card was waiting only on approval and model choice; the operator's mission instruction resolves the approval, and Opus avoids an unapproved Fable dispatch.",
+ "alternatives_considered": [
+  "Restart both houses immediately (rejected: operator asked for morning restart; houses asleep)",
+  "Wait for an explicit training APPROVE (rejected: operator said finish the arc and stop pausing)",
+  "Build training on Fable (rejected: needs per-task operator OK)"
+ ],
+ "implications": "Garage live validation happens after the 08:00 restart. Training edits decision_calibration.py, which the live garage now depends on, so its reviews must check garage byte-identity. Suite order pollution is now actively being fixed instead of carried as baseline noise.",
+ "confidence": "high",
+ "revisit_trigger": "First week of arrivals: early-decision share vs 60% target and prompt yes/no ratio",
+ "refs": [
+  "docs/readmes/README_v5.109.2.md",
+  "docs/planning/PLANNING_decision_training_mode.md",
+  "GARAGE-ARRIVE-DEPART-AUTO-1",
+  "DECISION-TRAINING-MODE-1",
+  "SUITE-ORDER-POLLUTION-1"
+ ]
+}

@@ -1,6 +1,6 @@
 """Button platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.2
+# Universal Room Automation vv5.109.5
 # Build: 2026-01-04
 # File: button.py
 #
@@ -90,7 +90,7 @@ async def async_setup_entry(
             TRAINING_BUTTON_DECISIONS,
         )
         for _did in TRAINING_BUTTON_DECISIONS:
-            for _verb in ("accept", "keep", "off"):
+            for _verb in ("accept", "keep", "off", "undo"):
                 cm_entities.append(DecisionTrainingButton(hass, entry, _did, _verb))
         # GARAGE-ARRIVE-DEPART-AUTO-1 D4 fail-safe: one "I'm arriving" button
         # per allowlisted person (Security device). An options change
@@ -1711,7 +1711,8 @@ class DecisionTrainingButton(ButtonEntity):
     _attr_has_entity_name = True
     _VERBS = {"accept": ("Accept measured", "mdi:check-decagram"),
               "keep": ("Keep training", "mdi:school-outline"),
-              "off": ("Turn off", "mdi:power")}
+              "off": ("Turn off", "mdi:power"),
+              "undo": ("Undo last move", "mdi:undo")}
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, decision_id: str,
                  verb: str) -> None:
@@ -1741,6 +1742,17 @@ class DecisionTrainingButton(ButtonEntity):
         cal = self.hass.data.get(DOMAIN, {}).get("decision_calibrator")
         if cal is None:
             _LOGGER.warning("Training button: calibrator not running")
+            return
+        if self._verb == "undo":
+            # Training plan §5.4: the button undoes the LAST move (the NM page
+            # carries its own move id; a stale id is a no-op).
+            move_id = cal.last_move_id(self._decision_id)
+            if not move_id:
+                return
+            cal.handle_action(
+                f"{TRAINING_ACTION_PREFIX}{self._decision_id}|undo|{move_id}",
+                dt_util.utcnow(),
+            )
             return
         cal.handle_action(
             f"{TRAINING_ACTION_PREFIX}{self._decision_id}|{self._verb}", dt_util.utcnow()

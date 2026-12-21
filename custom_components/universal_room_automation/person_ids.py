@@ -114,6 +114,30 @@ def person_entity_for_slug(hass: Any, slug: Any) -> str:
     return found or exact
 
 
+def person_state_for_user_id(hass: Any, user_id: Any, *, allowed: Any = None) -> Any:
+    """The ``person.*`` state whose ``user_id`` attribute is ``user_id``.
+
+    Extracted (GARAGE-ONE-STEP-TURN-ON-1 D1.1) from the arrester's
+    ``_resolve_context_user_to_person`` and NM's companion-event lookup: walk
+    the HA ``person`` states and match the ``user_id`` attribute HA's person
+    integration publishes (a registry link, never a name). ``allowed``
+    (optional) restricts the match to those entity ids. None when unset or
+    unresolved. Raises only what ``hass.states.async_all`` raises.
+    """
+    if not user_id:
+        return None
+    for st in hass.states.async_all("person"):
+        try:
+            attrs = st.attributes or {}
+            if attrs.get("user_id") == user_id and (
+                allowed is None or st.entity_id in allowed
+            ):
+                return st
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
 def entity_key_slug(name: str) -> str:
     """Frozen key rule for URA-OWNED unique ids and storage keys
     (PERSON-AWARENESS-READ-API-1 RA9).

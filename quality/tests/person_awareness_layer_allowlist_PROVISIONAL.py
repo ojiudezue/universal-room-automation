@@ -298,8 +298,13 @@ ROWS = {
     ('R9', 'domain_coordinators/security_lock_regime.py', 'LockRegimeController.async_setup:async_track_state_added_domain'): {'max': 1, 'group': '#2', 'reserved': False, 'explained': True},
     ('R9', 'perimeter_alert.py', 'PerimeterAlertManager.async_setup:async_track_state_change_event'): {'max': 1, 'group': '#3', 'reserved': False, 'explained': True},
     # GARAGE-ARRIVE-DEPART-AUTO-1 (2026-12-20): +6 / +5 rows, group GAD.
-    ('R3', 'arrival_approach.py', 'ArrivalApproachProducer.resolve:states.get'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
-    ('R9', 'arrival_approach.py', 'ArrivalApproachProducer.resolve:polling_ledger'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
+    # GARAGE-ONE-STEP-TURN-ON-1 (2026-12-21): the producer's person read moved
+    # into garage_derive (the one derivation); -2 rows. The Security form's
+    # setup summary enumerates residents (same rule as the producer): +1.
+    ('R3', 'config_flow.py', '_garage_one_step_context:async_all'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
+    # Review fix-up D-LOW-1 / D-HIGH-1: trackers already owned by some
+    # person.* (never offered as another person's pick): +1.
+    ('R3', 'garage_derive.py', 'trackers_on_any_person:async_all'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
     ('R3', 'domain_coordinators/security_garage_auto.py', 'GarageAutoController.async_setup:async_all'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
 }
 

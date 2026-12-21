@@ -184,7 +184,8 @@ def _drill(swap_from, swap_to, anchor):
         anchor_test_file=_THIS_TEST,
         anchor_test_name=anchor,
         expect="KILLED",
-        timeout=120.0,
+        # Helper default (180 s). The old 120 s override timed out under
+        # xdist -n 6 load (SUITE-ORDER-POLLUTION-1).
     )
 
 

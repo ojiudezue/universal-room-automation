@@ -1,6 +1,6 @@
 """Camera integration and person census for Universal Room Automation v3.5.0."""
 #
-# Universal Room Automation vv5.109.2
+# Universal Room Automation vv5.109.5
 # Build: 2026-02-23
 # File: camera_census.py
 # Cycle 3: Camera Integration & Census Core
@@ -2429,7 +2429,10 @@ class PersonCensus:
 
         egress_entities = self._get_integration_camera_list(CONF_EGRESS_CAMERAS)
         perimeter_entities = self._get_integration_camera_list(CONF_PERIMETER_CAMERAS)
-        all_exterior = egress_entities + perimeter_entities
+        # A camera on both lists (e.g. a door camera that also watches a
+        # driveway) is one camera: dedupe, order kept, so the
+        # cross-validation path cannot count it twice.
+        all_exterior = list(dict.fromkeys(egress_entities + perimeter_entities))
 
         if cross_validation_enabled:
             exterior_count = 0

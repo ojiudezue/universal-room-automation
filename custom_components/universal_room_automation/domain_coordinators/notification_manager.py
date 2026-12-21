@@ -4368,10 +4368,11 @@ class NotificationManager:
                 p.get(CONF_NM_PERSON_ENTITY)
                 for p in self._config.get(CONF_NM_PERSONS, [])
             }
-            for st in self.hass.states.async_all("person"):
-                attrs = st.attributes or {}
-                if attrs.get("user_id") == user_id and st.entity_id in configured:
-                    return st.entity_id
+            from ..person_ids import person_state_for_user_id  # noqa: PLC0415
+
+            st = person_state_for_user_id(self.hass, user_id, allowed=configured)
+            if st is not None:
+                return st.entity_id
         except Exception:  # noqa: BLE001 — never break the action handler
             _LOGGER.debug("NM: companion person lookup failed", exc_info=True)
         return None
