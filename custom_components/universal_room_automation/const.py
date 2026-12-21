@@ -8079,7 +8079,8 @@ GARAGE_CAR_GONE_HOLD_S: Final = 30
 # stuck Frigate track cannot block forever; the one INV-C6 exception).
 GARAGE_CAR_ACTIVE_BLOCK_MAX_S: Final = 120
 # Rung 1: a scored resident's home edge within this many seconds of the
-# episode start (or before the gone) is arrival evidence: no car binding.
+# episode start (kept separate from one-step's GARAGE_PAIR_EDGE_BEFORE_OPEN_S,
+# a different concept that happens to share the value; review D #63) (or before the gone) is arrival evidence: no car binding.
 # Separate from the 120 literal in AutoOpen.note_manual_open (owned by the
 # one-step build, review R-MEDIUM-2); same value today, may diverge.
 GARAGE_CAR_ARRIVAL_EDGE_S: Final = 120
@@ -8112,5 +8113,10 @@ GARAGE_CAR_XCHECK_DISAGREE_PAGE_N: Final = 3
 # The Protect switch that turns its vehicle detection on/off, matched on the
 # twin's registry device by the integration's unique_id key suffix or its
 # original_name (registry fields, never the entity_id).
-GARAGE_TWIN_VEHICLE_SWITCH_KEYS: Final = ("_smart_vehicle",)
-GARAGE_TWIN_VEHICLE_SWITCH_NAMES: Final = ("detections: vehicle", "vehicle detection")
+GARAGE_TWIN_PLATFORM: Final = "unifiprotect"
+GARAGE_TWIN_VEHICLE_SWITCH_KEY: Final = "detections_vehicle"   # translation_key (A-3)
+GARAGE_TWIN_VEHICLE_BINARY_KEY: Final = "vehicle_detected"     # translation_key (A-3)
+# Rung 1 (review fix-up B-1/D-M1): a TOTAL car count must sit away from its
+# baseline this long before it is a "seen" (a 0->1->0 IR / shadow blip shorter
+# than this is never an episode). The moving-only count never starts one.
+GARAGE_CAR_SEEN_HOLD_S: Final = 5

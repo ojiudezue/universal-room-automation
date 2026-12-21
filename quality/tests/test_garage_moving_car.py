@@ -66,10 +66,10 @@ T0 = datetime(2026, 12, 21, 10, 0, 0, tzinfo=TZ)
 LONG_AGO = T0 - timedelta(hours=2)
 
 
-def _ent(eid, platform, uid, dev, area=None):
+def _ent(eid, platform, uid, dev, area=None, tkey=None):
     return SimpleNamespace(entity_id=eid, platform=platform, unique_id=uid,
                            device_id=dev, area_id=area, disabled_by=None,
-                           domain=eid.split(".", 1)[0])
+                           domain=eid.split(".", 1)[0], translation_key=tkey)
 
 
 class _Reg:
@@ -105,11 +105,12 @@ def _registry(outside=False, inside=True):
             CAR_A: _ent(CAR_A, "frigate", "f2:sensor_active_object_count:bay_car", "dev_in"),
             PER_T: _ent(PER_T, "frigate", "f2:sensor_object_count:bay_person", "dev_in"),
         })
-    ents[PROT_VEH] = _ent(PROT_VEH, "unifiprotect", "mac_vehicle", "dev_prot_in")
-    ents[FRIG_VEH] = _ent(FRIG_VEH, "frigate", "f2:occupancy:bay_car", "dev_in")
-    sw = _ent(PROT_SW, "unifiprotect", "mac_smart_vehicle", "dev_prot_in")
-    sw.original_name = "Detections: vehicle"
-    ents[PROT_SW] = sw
+    ents[PROT_VEH] = _ent(PROT_VEH, "unifiprotect", "mac_vehicle", "dev_prot_in",
+                          tkey="vehicle_detected")
+    ents[FRIG_VEH] = _ent(FRIG_VEH, "frigate", "f2:occupancy:bay_car", "dev_prot_in",
+                          tkey="vehicle_detected")  # wrong platform: never a twin leg
+    ents[PROT_SW] = _ent(PROT_SW, "unifiprotect", "mac_smart_vehicle", "dev_prot_in",
+                         tkey="detections_vehicle")
     ents[ZONE_CAR_T] = _ent(ZONE_CAR_T, "frigate", "f2:sensor_object_count:bay_car",
                             "dev_zone")
     if outside:
@@ -117,6 +118,9 @@ def _registry(outside=False, inside=True):
             CAM_OUT: _ent(CAM_OUT, "frigate", "f2:camera:drive", "dev_out"),
             OUT_CAR_T: _ent(OUT_CAR_T, "frigate", "f2:sensor_object_count:drive_car",
                             "dev_out"),
+            "sensor.drive_f2_person_count": _ent(
+                "sensor.drive_f2_person_count", "frigate",
+                "f2:sensor_object_count:drive_person", "dev_out"),
             PROTECT_OUT: _ent(PROTECT_OUT, "unifiprotect", "abc_cam", "dev_protect"),
         })
     devs = {d: SimpleNamespace(area_id="garage_a")
@@ -173,9 +177,6 @@ async def make(*, opts=None, outside=False, inside=True, car_total="1", person="
         entity_registry=lambda: er, device_registry=lambda: dr,
         camera_legs=lambda cams_: ([], []),
         device_entities=lambda did: [e for e in ents.values() if e.device_id == did],
-        vehicle_legs=lambda cam: (
-            [(PROT_VEH, "protect"), (FRIG_VEH, "frigate2")]
-            if cam == CAM_IN else []),
         camera_devices=camera_devices or (
             lambda cams: set().union(*(_SIBLINGS.get(c, set()) for c in cams))
             if cams else set()),
@@ -397,14 +398,9 @@ async def test_drop_timer_runs_the_departure():
 @pytest.mark.asyncio
 async def test_home_edge_near_the_episode_is_arrival_evidence():
     r = await make(opts=_opts(security_auto_open_persons=[P]), person="not_home")
-    r.w.set_state(CAR_T, "1")
-    open_door(r)
     r.w.set_state(SRC, "home")
     r.w.set_state(P, "home")  # home edge at T0
-    await at(r, 20)
-    r.w.set_state(CAR_A, "1")
-    await at(r, 40)
-    r.w.set_state(CAR_A, "0")
+    await drive_out(r)
     await at(r, 300)
     assert r.ctrl._depart_pending == {}
     assert closes(r.w) == []
@@ -416,11 +412,13 @@ async def test_dropout_mid_episode_clears_seen():
     r.w.set_state(CAR_T, "2")
     open_door(r)
     await at(r, 20)
-    r.w.set_state(CAR_A, "1")
-    await at(r, 25)
-    r.w.set_state(CAR_A, "unavailable")  # Frigate restart
-    r.w.set_state(CAR_A, "0")            # re-seeds, never an edge
-    r.w.set_state(CAR_T, "1")
+    r.w.set_state(CAR_T, "1")          # a car leaves (fall) ...
+    await at(r, 30)                    # ... seen at +25
+    r.w.set_state(CAR_T, "unavailable")  # Frigate restart before gone
+    r.w.set_state(CAR_T, "1")            # re-seeds, never an edge
+    await at(r, 40)
+    r.w.set_state(CAR_A, "1")            # later moving-count churn
+    r.w.set_state(CAR_A, "0")
     await at(r, 600)
     assert r.ctrl._depart_pending == {}
     assert closes(r.w) == []
@@ -529,7 +527,10 @@ async def test_seen_after_ura_open_labels_the_arrival():
     r.ctrl._last_cmd[DOOR] = ("open_cover", T0)  # URA opened it just now
     open_door(r)
     await at(r, 20)
-    r.w.set_state(CAR_A, "1")
+    r.w.set_state(CAR_T, "2")  # a car comes in
+    await at(r, 24)
+    assert seen == []
+    await at(r, 25)
     assert seen == [(DOOR, T0 + timedelta(seconds=20))]
     assert opens(r.w) == []
 
@@ -629,6 +630,7 @@ async def test_two_nvr_frigate_only_car_blocks_the_close():
     open_door(r)
     await at(r, 20)
     r.w.set_state(CAR_A, "1")
+    await at(r, 38)
     r.w.set_state(FRIG_VEH, "on")
     await at(r, 40)
     r.w.set_state(CAR_T, "1")
@@ -720,7 +722,7 @@ async def test_twin_down_mid_episode_uses_path_at_gone():
     open_door(r)
     await at(r, 20)
     r.w.set_state(CAR_A, "1")
-    tw.lost["dev_prot_in"] = T0 + timedelta(seconds=30)
+    tw.lost["dev_prot_in"] = T0 + timedelta(seconds=50)  # after the seen (+40)
     await at(r, 40)
     r.w.set_state(CAR_T, "1")
     r.w.set_state(CAR_A, "0")
@@ -807,3 +809,193 @@ def test_twin_health_device_lost_public_read():
     assert th.device_lost("d2", T0) is False
     assert th.device_lost("d3", T0) is False
     assert th.device_lost(None, T0) is False
+
+
+
+# --------------------------------------------------------- review fix-up
+
+
+@pytest.mark.asyncio
+async def test_total_blip_under_the_seen_hold_is_no_episode():
+    """B-1/D-M1 repro: manual open, a parked car's total drops 1->0->1 for
+    4 s (IR flip / shadow) -> no seen, no binding."""
+    r = await make(car_total="1", opts=_opts(garage_empty_close_min=60))
+    open_door(r)
+    await at(r, 120)
+    r.w.set_state(CAR_T, "0")
+    await at(r, 124)
+    r.w.set_state(CAR_T, "1")
+    await at(r, 1000)
+    assert r.ctrl._depart_pending == {}
+    assert closes(r.w) == []
+
+
+@pytest.mark.asyncio
+async def test_rise_and_return_is_not_a_departure():
+    """Only a sustained FALL binds a car close."""
+    r = await make(car_total="1", opts=_opts(garage_empty_close_min=60))
+    open_door(r)
+    await at(r, 20)
+    r.w.set_state(CAR_T, "2")
+    await at(r, 30)
+    r.w.set_state(CAR_T, "1")
+    await at(r, 300)
+    assert r.ctrl._depart_pending == {}
+    assert closes(r.w) == []
+
+
+@pytest.mark.asyncio
+async def test_moving_count_alone_never_starts_an_episode():
+    r = await make(opts=_opts(garage_empty_close_min=60))
+    open_door(r)
+    await at(r, 20)
+    r.w.set_state(CAR_A, "1")
+    await at(r, 60)
+    r.w.set_state(CAR_A, "0")
+    await at(r, 1000)
+    assert DOOR not in r.ctrl.snapshot()["garage_auto_car_last_gone"]
+    assert r.ctrl._depart_pending == {}
+
+
+@pytest.mark.asyncio
+async def test_no_twin_and_no_healthy_input_means_no_waiver():
+    r = await make(opts=_opts(garage_empty_close_min=60))
+    r.w.set_state(MOT, "unavailable")
+    r.w.set_state(PRES, "unavailable")
+    await drive_out(r)
+    await at(r, 75)
+    assert r.ctrl._depart_pending[DOOR]["car_waive"] is False
+
+
+@pytest.mark.asyncio
+async def test_no_twin_one_clear_input_keeps_the_waiver():
+    r = await make(opts=_opts(garage_empty_close_min=60))
+    r.w.set_state(PRES, "unavailable")
+    await drive_out(r)
+    await at(r, 75)
+    assert r.ctrl._depart_pending[DOOR]["car_waive"] is True
+
+
+@pytest.mark.asyncio
+async def test_merged_phone_and_car_checks_the_car_camera():
+    """A-1/D-M2: person on the car camera at the car's (earlier) due."""
+    r = await make()
+    await drive_out(r)
+    await at(r, 70)
+    r.w.set_state(SRC, "not_home")
+    r.w.set_state(P, "not_home")  # phone edge +70: phone due +130
+    await r.w.advance(10)
+    await settle()
+    assert r.ctrl._depart_pending[DOOR]["sources"] == {"phone", "car"}
+    r.w.set_state(PER_T, "1")  # someone walks in before the car due (+100)
+    await at(r, 200)
+    assert closes(r.w) == []
+    r.w.set_state(PER_T, "0")
+    await at(r, 230)
+    assert closes(r.w) == [DOOR]
+
+
+@pytest.mark.asyncio
+async def test_camera_without_person_count_gives_no_car_path():
+    r = await make()
+    ents = r.ctrl._er_fn().entities
+    ents.pop(PER_T)
+    r.ctrl._inputs_cache.clear()
+    src = r.ctrl.door_inputs(DOOR).car
+    assert src.cameras == [] and src.source == "none"
+    assert any("person count" in h for h in src.health)
+
+
+@pytest.mark.asyncio
+async def test_unreadable_moving_count_blocks_the_close():
+    r = await make(opts=_opts(garage_manual_open_holdoff_min=0))
+    open_door(r)
+    r.w.set_state(CAR_A, "unavailable")
+    await at(r, 1000)
+    assert closes(r.w) == []
+    assert f"car_moving_unknown:{CAR_A}" in r.ctrl.close_blockers(DOOR)
+
+
+@pytest.mark.asyncio
+async def test_open_log_survives_restart_for_the_silent_wire():
+    r = await make(opts=_opts(garage_empty_close_min=60))
+    r.ctrl._schedule_store_ok = True
+    saved = {}
+    r.ctrl._get_schedule_store = lambda: SimpleNamespace(
+        async_delay_save=lambda fn, d: saved.update(fn()))
+    t = 0
+    for _ in range(3):
+        open_door(r)
+        t += 60
+        await at(r, t)
+        r.w.set_state(DOOR, "closed")
+    assert len(saved["car_open_log"]) == 3
+
+    async def _load():
+        return dict(saved)
+
+    r2 = await make(opts=_opts(garage_empty_close_min=60))
+    r2.ctrl._get_schedule_store = lambda: SimpleNamespace(
+        async_load=_load, async_delay_save=lambda fn, d: None)
+    await r2.ctrl._async_setup_schedule(r2.w.now)
+    t2 = t
+    for _ in range(2):
+        open_door(r2)
+        t2 += 60
+        await at(r2, t2)
+        r2.w.set_state(DOOR, "closed")
+    await at(r2, t2 + 30)
+    assert len([p for p in r2.nm.pages
+                if p["hazard_type"] == "garage_car_signal_silent"]) == 1
+
+
+def test_device_lost_is_false_with_the_twin_rule_off(monkeypatch):
+    CTH = load("domain_coordinators.camera_twin_health")
+    th = CTH.CameraTwinHealth.__new__(CTH.CameraTwinHealth)
+    th._notlive_since = {"d1": T0 - timedelta(seconds=500)}
+    th._seen_real = {"d1"}
+    th._setup_at = T0 - timedelta(hours=1)
+    monkeypatch.setattr(CTH, "_twin_rule", lambda: False)
+    assert th.device_lost("d1", T0) is False
+
+
+@pytest.mark.asyncio
+async def test_car_start_failure_still_stamps_the_manual_holdoff():
+    r = await make()
+
+    def _boom(*a, **k):
+        raise RuntimeError("x")
+
+    r.ctrl._car_start = _boom
+    open_door(r)
+    assert r.ctrl._holdoff_kind.get(DOOR) == "manual"
+    assert r.ctrl._holdoff_until[DOOR] == T0 + timedelta(seconds=600)
+
+
+@pytest.mark.asyncio
+async def test_car_arriving_after_gone_cancels_the_car_close():
+    r = await make(opts=_opts(garage_empty_close_min=60))
+    await drive_out(r)  # gone confirmed at +70, due +100
+    await at(r, 75)
+    assert DOOR in r.ctrl._depart_pending
+    r.w.set_state(CAR_T, "2")  # another car pulls in
+    await at(r, 81)
+    assert r.ctrl._depart_pending == {}
+    await at(r, 400)
+    assert closes(r.w) == []
+
+
+@pytest.mark.asyncio
+async def test_fall_after_a_ura_open_is_not_an_entry_label():
+    """D LOW decision: only a sustained RISE labels an arrival, so a car
+    leaving (or a lost parked car) cannot suppress the no-entry close."""
+    r = await make()
+    seen = []
+    r.ao.note_car_entry = lambda door, at_: seen.append(door)
+    r.ctrl._last_cmd[DOOR] = ("open_cover", T0)
+    r.w.set_state(CAR_T, "2")
+    open_door(r)
+    await at(r, 20)
+    r.w.set_state(CAR_T, "1")
+    await at(r, 60)
+    assert seen == []

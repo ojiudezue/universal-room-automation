@@ -465,3 +465,26 @@ The path is chosen at "gone" (rule 4) and recorded in `garage_auto_car_last_gone
    `garage_car_xcheck_disagree` per door; an agreement resets. Streak + paged persist in the garage schedule store
    (`car_xcheck`), so a restart does not re-page. Diagnostics: `garage_auto_car_xcheck.disagree_total`.
 No twin map / rule off / no twin → `settle` (single-NVR houses).
+
+### Build correction 5: review fix-up (reviews A, B, D of v5.109.5)
+
+- **A-1/D-M2:** any binding with a car source checks the car camera's person count at close time (also when a phone
+  source joined). Chosen over "use the phone's due" because it keeps the earlier close but guards it with the same
+  check; phone-only bindings are byte-identical.
+- **A-2:** a car camera with no Frigate person count gives no car path (fail closed) and a health item.
+- **B-1/D-M1:** "seen" = a TOTAL car count away from its open-time baseline for `GARAGE_CAR_SEEN_HOLD_S` (5 s,
+  rung 1). A fall is a departure, a rise is an arrival; only a fall can bind a car close. The moving-only count never
+  starts an episode; it stays as the 120 s blocker and still cancels a pending gone. With no twin agreement, the
+  waiver also needs one healthy garage occupancy input reading `off` at gone; none = no waiver (the binding waits out
+  the manual hold-off and expires).
+- **A-3:** the twin's Protect entities are matched by registry `translation_key` (`vehicle_detected` binary,
+  `detections_vehicle` switch) on unifiprotect entities of the twin device. No name fallback; the resolver leg seam is
+  gone.
+- **A-4:** an unreadable moving count blocks non-alert closes (`car_moving_unknown`).
+- **A-5:** removed the dead confirm-time cross mark.
+- **B-2:** the trip-wire's open log is persisted in the schedule store (`car_open_log`, 7 days).
+- **B-3:** `device_lost` returns False with the twin rule off.
+- **B-4:** the manual hold-off is stamped before the episode start, which is wrapped in try/except.
+- **D LOW:** the episode keeps watching after gone until the door closes; a car coming back in (sustained rise)
+  cancels the car source of the binding. Only a rise labels an arrival, so a fall after a URA open cannot suppress
+  the no-entry close. `GARAGE_CAR_ARRIVAL_EDGE_S` stays separate from one-step's 120 (commented).

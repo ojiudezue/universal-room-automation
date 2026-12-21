@@ -656,8 +656,8 @@ class CameraTwinHealth:
     def device_lost(self, device_id: str | None, now: datetime | None = None) -> bool:
         """Public read of one device's liveness (garage car cross-check):
         True iff the device is LOST under the owner's grace rule."""
-        if not device_id:
-            return False
+        if not device_id or not _twin_rule():
+            return False  # B-3: rule off = no stale LOST mark is read
         return self._lost(device_id, now or self._clock())
 
     def physical_camera_dead(self, entity_or_device: str) -> bool | None:

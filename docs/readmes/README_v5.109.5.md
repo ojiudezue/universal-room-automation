@@ -53,15 +53,29 @@ INV-CC: a count change never reaches an open, and never closes while a person or
 | `GARAGE_CAR_DEPART_ENABLED` | True | 1 | Kill switch for the car source of D2 |
 | `GARAGE_CAR_SILENT_MIN_OPENS` / `_WINDOW_D` | 5 / 7 | 1 | Zero-fire trip-wire `garage_car_signal_silent` |
 | `GARAGE_CAR_CROSS_SLACK_S` | 15 | 1 | Twin vehicle hit window slack |
+| `GARAGE_CAR_SEEN_HOLD_S` | 5 | 1 | Total-count change must hold this long to be a seen |
 | `GARAGE_CAR_XCHECK_DISAGREE_PAGE_N` | 3 | 1 | Chronic-disagreement page |
-| `GARAGE_TWIN_VEHICLE_SWITCH_KEYS` / `_NAMES` | `_smart_vehicle` / `detections: vehicle`, `vehicle detection` | 1 | Protect vehicle-detection switch match (registry fields; verify live) |
+| `GARAGE_TWIN_VEHICLE_SWITCH_KEY` / `_BINARY_KEY` | `detections_vehicle` / `vehicle_detected` | 1 | Protect translation_keys on the twin device |
 | `garage_depart_close_s` (existing) | 60 | 3 | 0 turns D2 off, car source included |
 
 ## Tests
 
-`quality/tests/test_garage_moving_car.py` (42), plus `CameraTwinHealth.device_lost` public read. Targeted run of every garage/security/lock file importing the
-changed modules: 1217 passed, 0 failed. 40 per-site source-mutation drills, each RED
+`quality/tests/test_garage_moving_car.py` (56), plus `CameraTwinHealth.device_lost` public read. Targeted run of every garage/security/lock file importing the
+changed modules: 1578 passed, 0 failed. 53 per-site source-mutation drills (51 red; 2 layered guards), each RED
 on a named test (build report).
+
+## Review fix-up
+
+Reviews A, B, D (`docs/reviews/code-review/v5.109.5_review_*.md`): two MEDIUM leaks of "no close while a person is
+present" and one phantom-episode MEDIUM, plus LOWs, all fixed (plan Build correction 5):
+- A merged phone + car binding checks the car camera for a person before closing.
+- A car camera with no Frigate person count gets no car path.
+- Seen needs the TOTAL car count away from baseline for 5 s (`GARAGE_CAR_SEEN_HOLD_S`, rung 1); only a fall binds a
+  close; the moving count never starts an episode. Without twin agreement, the waiver also needs a healthy garage
+  occupancy input reading clear.
+- Protect twin entities matched by registry translation_key; an unreadable moving count blocks closes; open log
+  persisted for the silent trip-wire; `device_lost` honours the twin rule; hold-off stamped first; a car arriving
+  after gone cancels the car close; a fall never labels an arrival.
 
 ## Live criteria
 
@@ -87,5 +101,6 @@ on a named test (build report).
 - P0 probe (needs real drives).
 - Protect-only departure when Frigate is down: parked by design (no count baseline); revive if Frigate outages
   measurably leave doors open.
-- The Protect vehicle EVENT entity is not read (the binary leg is); the switch key/name match is unverified on the
-  host.
+- The Protect vehicle EVENT entity is not read (the binary leg is). The `vehicle_detected` binary translation_key is
+  taken from the review brief; confirm on the host.
+- An unreadable moving count now blocks every non-alert close on that door while Frigate is down (fail closed).

@@ -154,12 +154,20 @@ def derive_car_cameras(
         res.source = SOURCE_EXPLICIT
         for cam in override:
             counts = camera_counts(cam, entity=entity, device_entities=device_entities)
+            if not counts.car_total:
+                res.health.append(f"no Frigate car count on {cam}")
+                continue
+            if not counts.person_total:
+                # Review A-2: fail closed. With no person count the camera
+                # cannot say "no person", so it gives no car path.
+                res.health.append(f"no Frigate person count on {cam}: car path off")
+                continue
             res.cameras.append(cam)
             res.counts[cam] = counts
             if counts.device_id:
                 res.devices.add(counts.device_id)
-            if not counts.car_total:
-                res.health.append(f"no Frigate car count on {cam}")
+        if not res.cameras:
+            res.source = SOURCE_NONE
         return res
     if not door_area:
         res.health.append("door has no area")
@@ -187,6 +195,11 @@ def derive_car_cameras(
         res.health.append(
             f"several cameras in {door_area}: mark the outside one as an approach camera"
         )
+        return res
+    blind = [c for c in found if not c.person_total]
+    if blind:
+        # Review A-2: fail closed, never treat "no sensor" as "no person".
+        res.health.extend(f"no Frigate person count on {c.camera}: car path off" for c in blind)
         return res
     res.source = SOURCE_DERIVED
     for counts in found:
