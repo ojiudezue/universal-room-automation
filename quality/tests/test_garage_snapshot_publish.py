@@ -3,6 +3,8 @@ full GarageAutoController snapshot (incl. AutoOpen), unrecorded."""
 from __future__ import annotations
 
 import json
+
+from homeassistant.helpers.json import json_bytes
 from types import SimpleNamespace
 
 import pytest
@@ -35,7 +37,7 @@ async def test_full_garage_snapshot_published():
     assert attrs["garage_auto_open_bindings"] == {D4.P: [D4.DOOR]}
     assert attrs["garage_auto_open_setup"][D4.P]["reason"] == "no_phone"
     assert attrs["status"] == "ok"
-    size = len(json.dumps(attrs, default=str))
+    size = len(json_bytes(attrs))
     print(f"published attrs json bytes={size}")
     assert size < 16384
 
@@ -96,6 +98,6 @@ async def test_loaded_snapshot_stays_bounded():
     _, attrs = _attrs(r)
     assert len(attrs["garage_auto_ledger"]) == 10
     assert len(attrs["garage_auto_open_leads"]) == 10
-    size = len(json.dumps(attrs, default=str))
+    size = len(json_bytes(attrs))
     print(f"loaded attrs json bytes={size}")
     assert size < 8000

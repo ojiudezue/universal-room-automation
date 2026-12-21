@@ -8014,14 +8014,11 @@ class SecurityArmedStateSensor(AggregationEntity, SensorEntity):
         if not published and ao is not None:
             try:
                 attrs.update(ao.snapshot())
-                published = True
             except Exception:  # noqa: BLE001
-                pass
-        if not published and ao is not None:
-            try:
-                attrs["garage_auto_open_setup"] = ao.setup_snapshot()
-            except Exception:  # noqa: BLE001
-                pass
+                try:
+                    attrs["garage_auto_open_setup"] = ao.setup_snapshot()
+                except Exception:  # noqa: BLE001
+                    pass
         return attrs
 
     @property
