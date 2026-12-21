@@ -134,3 +134,5 @@ The garage build moved to Fable once the operator confirmed it had tokens for ha
 - 2026-12-20: v5.109.1 charger-only energy shipped; Wigton EC on for the Eviqo with No rate plan. Garage goal review caught phone-only arrivals losing the ask prompt; fix makes the prompt fire when the in-car rule is the only blocker. → [448](users/ojiudezue/entries/448_charger_only_ship_and_phone_only_prompt.json)
 
 - 2026-12-21: overnight: 21 order-dependent test failures were tests patching a module copy production does not read (a stubbed dt, and an orphaned energy_pool reached via the package attribute); fixed by binding the module the code under test reads, full suite 0 failures on the branch. A bed-sensor soak check that read zero before the fix too was replaced. → [449](users/ojiudezue/entries/449_overnight_order_leak_and_nondiscriminating_check.json)
+
+- 2026-12-21: v5.109.2 garage shipped (in-car default kept; phone-only gets the ask prompt; restart held to morning). Training build started on Opus after 'finish the work arc'. → [451](users/ojiudezue/entries/451_garage_ship_checkpoint_and_training_go.json)
