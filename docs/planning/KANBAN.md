@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T20:47:51-06:00_ - _Data commit: `3ccc8a3dfdbb`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T02:23:55-06:00_ - _Data commit: `1959bdd93cf4`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -17,9 +17,9 @@ _Generated: 2026-12-20T20:47:51-06:00_ - _Data commit: `3ccc8a3dfdbb`_ - _last_r
 | 🔍 Review | 4 |
 | ⏸️ Waiting on operator | 48 |
 | ⏳ Waiting on me (Claude) | 5 |
-| 🚀 Shipped (organic open) | 6 |
+| 🚀 Shipped (organic open) | 5 |
 | 🅿️ Parked | 163 |
-| ✅ Done | 551 |
+| ✅ Done | 552 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -2127,26 +2127,7 @@ _created 2026-12-10 18:30 · updated 2026-12-17 02:06 · refined ×1_
   - `measured_2026_12_17_overnight_watchdog_log`: Passive read (pve1 pct exec 107, /var/log/ks-watchdog.log render lines, 02:0x CST): no cold starts since 12-12 10:59; tally unchanged at 4 scored starts (Master 1/1, Study B 1/1, Study A 0/2). Five nights with no new data.
   - `lane_move_2026_12_17`: investigating -> waiting_me. The passive arm has added nothing for 5 nights, and the remaining step (stuck-vs-loaded compare with a Homelab hold) is an attended daytime job I owe, so it belongs in Waiting on me, not Investigating. The ov...
 
-### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboard** - status: **waiting_me**
-_created 2026-12-16 · updated 2026-12-20 06:32_
-- **⏰ Due:** 2026-12-20 11:00 — Re-dated 12-20 06:32: the push is DONE (pushed_2026_12_19); only the panel dashboardPreview remains, after the Master quiet window. Earlier: re-dated by the 12-18 overnight pass: the native ura-wall push to the Master panel is attended w...
-- **Next:** Me: re-run the energy dashboardPreview once sensor.ura_energy_coordinator_ev_charging_status next changes state (the panel holds stale state for entities unchanged since the 12-19 06:43 HA restart); confirm the Why paused line renders on...
-- **Forensic keys (12):**
-  - `done_2026_12_17`: Operator 12-17: 'The EV pause reason is a bit scant on Ura v9 ... add something brief to all the skus'. v9 EV tile: Why paused line from sensor.ura_energy_coordinator_ev_charging_status pause_reason_human, grouped by reason (Garage A + B...
-  - `done_2026_12_17b`: Operator: 'the state is hard to see. Maybe some highlight on paused or a color state'. v9: status is a coloured pill (Paused orange, Charging teal, else grey); Why paused line is an orange-tinted callout. Native car chip now Paused in or...
-  - `done_2026_12_17c`: Operator asked what 'plan hold only' means (the drain-precedence resting state; read as charging blocked before). v9 header now drops the plan while resting and shows plain words only when active (checking/deciding/cars paused so the bat...
-  - `done_2026_12_17d`: Operator: 'Remeasure the delta btw the garage circuit base load over a day and the load when the l1 charger engages'. 7 days minute history (recorder keeps 7): garage plugs base median 180 W with L1 off (p25 128, p75 199; on-but-idle 176...
-  - `done_2026_12_16d`: Operator asked why the draft-2 solar->house curve (docs/dashboard-prototypes/ura-v9/gen_b2.py:229) was missing: dropped without record in the first build fe76b448d (boxes moved y50->40 to reclaim its space). Restored, and every flow arro...
-  - `done_2026_12_16c`: Operator: 'Make the updates to the URA v9 dashboard to the KS native version as well'. Native energy view has no controls tile (header fix N/A). New plugin card energy-today (ura-cards 0.4.2) under Power now: grid in/out/net, solar, batt...
-  - `tier`: 1
-  - `done_2026_12_16`: pages.py: controls tile now flows header-then-controls (button-card centred #container with height:auto, controls were absolute at 74px). Top Energy tile gains a 'Sent to grid' column: today (ura energy_export_today), this cycle (energy_...
-  - `done_2026_12_16b`: Operator asked for an import/export lockup like the SPAN flow: 'Sent to grid' column replaced by a compact Energy today strip under the cost table: grid in, grid out, net, solar, battery out (recorder change of Envoy lifetime discharged ...
-  - `residual`: No all-time export shown: Envoy lifetime_net_energy_production says 3.5 MWh, Enphase cloud site_grid_export says 8,153 kWh; unreconciled, so neither is displayed.
-  - `pushed_2026_12_19`: Native ura-wall + ura-cards 0.4.4 pushed to Master 06:5x (EV_WHY in cards.py:366-374 is in the pushed plugin). Preview at 07:00 shows the EV tile as Not charging while HA reads paused: the panel kept stale state for entities unchanged si...
-  - `probe_2026_12_20`: sensor.ura_energy_coordinator_ev_charging_status changed ~13 times since the 12-19 06:43 restart (paused/charging/idle with pause_reason_human per charger); paused since 12-20 05:00:46 with TOU peak/mid-peak pause on both garages. The pr...
-
-### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **waiting_me** - approval: **unreviewed**
 _created 2026-12-20 17:47 · updated 2026-12-21 02:24 · refined ×2_
 - **⏰ Due:** 2026-12-21 11:00 — Confirm no master_hallway person events since 18:10 12-20 (ghost first appeared 09:24 in daylight) and Madrone stayed Away; then re-date due to the family's return for mask removal.
@@ -2170,26 +2151,30 @@ _created 2026-12-20 17:47 · updated 2026-12-21 02:24 · refined ×2_
   - `revival_trigger_d1`: A second interior camera shows an all-away hold >=30 min with no area corroboration, or Master Hallway recurs on >=3 days with residents away, or a false arriving edge is shown to cost something (vacation clear / away actuator release).
   - `overnight_check_2026_12_21`: Partial, overnight only (HA recorder 02:15): binary_sensor.master_hallway_person_occupancy stayed off from 17:47:57 12-20 (one unavailable blip at the 19:55 restart), person_count 0, census people_around 0, house state away since 17:48:4...
 
-## 🚀 Shipped (organic open) (6)
+### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **waiting_me**
+_created 2026-12-16 · updated 2026-12-21 02:34_
+- **⏰ Due:** 2026-12-21 11:00 — Re-dated by the 12-21 overnight pass: the precondition is met (the EV status sensor changed state many times since 12-20 06:32, latest charging at 00:00 12-21), so only the attended dashboardPreview on the Master panel remains, after the...
+- **Next:** Me: re-run the energy dashboardPreview once sensor.ura_energy_coordinator_ev_charging_status next changes state (the panel holds stale state for entities unchanged since the 12-19 06:43 HA restart); confirm the Why paused line renders on...
+- **Forensic keys (13):**
+  - `precondition_2026_12_21_overnight`: HA recorder: sensor.ura_energy_coordinator_ev_charging_status changed 12-20 09:00 charging, 09:04 idle, 14:53-16:22 several, 17:00 paused, 21:10 idle, 12-21 00:00 charging. Not done overnight: a panel push/preview at night is attended wo...
+  - `done_2026_12_17`: Operator 12-17: 'The EV pause reason is a bit scant on Ura v9 ... add something brief to all the skus'. v9 EV tile: Why paused line from sensor.ura_energy_coordinator_ev_charging_status pause_reason_human, grouped by reason (Garage A + B...
+  - `done_2026_12_17b`: Operator: 'the state is hard to see. Maybe some highlight on paused or a color state'. v9: status is a coloured pill (Paused orange, Charging teal, else grey); Why paused line is an orange-tinted callout. Native car chip now Paused in or...
+  - `done_2026_12_17c`: Operator asked what 'plan hold only' means (the drain-precedence resting state; read as charging blocked before). v9 header now drops the plan while resting and shows plain words only when active (checking/deciding/cars paused so the bat...
+  - `done_2026_12_17d`: Operator: 'Remeasure the delta btw the garage circuit base load over a day and the load when the l1 charger engages'. 7 days minute history (recorder keeps 7): garage plugs base median 180 W with L1 off (p25 128, p75 199; on-but-idle 176...
+  - `done_2026_12_16d`: Operator asked why the draft-2 solar->house curve (docs/dashboard-prototypes/ura-v9/gen_b2.py:229) was missing: dropped without record in the first build fe76b448d (boxes moved y50->40 to reclaim its space). Restored, and every flow arro...
+  - `done_2026_12_16c`: Operator: 'Make the updates to the URA v9 dashboard to the KS native version as well'. Native energy view has no controls tile (header fix N/A). New plugin card energy-today (ura-cards 0.4.2) under Power now: grid in/out/net, solar, batt...
+  - `tier`: 1
+  - `done_2026_12_16`: pages.py: controls tile now flows header-then-controls (button-card centred #container with height:auto, controls were absolute at 74px). Top Energy tile gains a 'Sent to grid' column: today (ura energy_export_today), this cycle (energy_...
+  - `done_2026_12_16b`: Operator asked for an import/export lockup like the SPAN flow: 'Sent to grid' column replaced by a compact Energy today strip under the cost table: grid in, grid out, net, solar, battery out (recorder change of Envoy lifetime discharged ...
+  - `residual`: No all-time export shown: Envoy lifetime_net_energy_production says 3.5 MWh, Enphase cloud site_grid_export says 8,153 kWh; unreconciled, so neither is displayed.
+  - `pushed_2026_12_19`: Native ura-wall + ura-cards 0.4.4 pushed to Master 06:5x (EV_WHY in cards.py:366-374 is in the pushed plugin). Preview at 07:00 shows the EV tile as Not charging while HA reads paused: the panel kept stale state for entities unchanged si...
+  - `probe_2026_12_20`: sensor.ura_energy_coordinator_ev_charging_status changed ~13 times since the 12-19 06:43 restart (paused/charging/idle with pause_reason_human per charger); paused since 12-20 05:00:46 with TOU peak/mid-peak pause on both garages. The pr...
+
+## 🚀 Shipped (organic open) (5)
 _live, awaiting proof_
 
-### `NIGHT-LIGHT-QUIET-HOURS-1` - Per-room night-light quiet hours: Kitchen Hallway Garage night light must stay OFF from 01:00 until the house wakes — _#1 · WSJF 4.0 · v4 tc2 u2 /e2_
-thread: **lighting** - status: **shipped_organic**
-_created 2026-12-18 09:30 · updated 2026-12-19 06:50_
-- **Why:** Kitchen Hallway Garage (night_lights = light.dimmer_tapo_wifi_matter_garagekitchenhallway, sleep_protection off) turns its night light on at 15% 2000K whenever the house is in sleep (last 12-18 03:20). No native per-room time window exis...
-- **Next:** Live check 12-20 morning: no automatic ON of light.dimmer_tapo_wifi_matter_garagekitchenhallway 01:00-wake; night_light_quiet=active in window. Then write PASS/FAIL into README_v5.108.62 and close.
-- **Forensic keys (9):**
-  - `tier`: 2
-  - `operator_2026_12_18_ask`: The Kitchen hallway garage - can we configure the night light to not turn on from 1am to waking. ... Maybe use the AI automation or chaining if we can't do it natively? Or suggest changes to URA to do it natively
-  - `proposal`: NEW options-flow knob per room (rung 2): night_light_quiet_start (HH:MM, empty = off); quiet ends when the house leaves sleep. Inside the window URA does not turn on that room's night lights on any path (entry, sleep gate, sleep-bypass);...
-  - `adjacency`: Swept board (night light, sleep gate, room rules): ADJACENT to SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 (same sleep-gate night-light path in automation.py); NEW capability.
-  - `operator_2026_12_19_approve`: Kitchen Hallway Garage: OK to build ... Yes
-  - `operator_2026_12_19_decisions`: Manual on during quiet: 'Yes allow manual control'. Already on at 01:00: 'Leave it until room empties'.
-  - `build_2026_12_19`: Built on feat/night-light-quiet-hours: 81f9c698e plus LOW fix-up 27bc94cfa (base 9c89f72b8). Reviews A and B both SHIP; review record docs/reviews/code-review/night_light_quiet_hours.md. 45 NLQ tests and 1020 sibling tests pass; 21 mutat...
-  - `validated_suite_2026_12_19`: Full-suite name-diff 12-19: candidate/rel-1219-morning 6ff683bc3 vs develop 7c181ba64 = 17->19 failed; the 2 NEW are b2b_ii order flakes (isolated PASS on both trees), none GONE. candidate/rel-1219-followup bf9884953 = exactly develop's ...
-  - `deployed_2026_12_19`: v5.108.62 installed + restarted 06:41 CST, clean boot. Kitchen Hallway Garage options set via options flow: night_light_quiet_enabled True, start 01:00:00 (options diff = exactly those 2 keys; backup .claude/scratch/core.config_entries.b...
-
-### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#2 · WSJF 3.0 · v2 tc2 u2 /e2_
+### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#1 · WSJF 3.0 · v2 tc2 u2 /e2_
 thread: **platform** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-15 02:03 · updated 2026-12-20 02:04 · initial_
 - **⏰ Due:** 2026-12-26 02:00 — Soak exit: Loki dispatcher-warning count + URA reload count since v5.108.61 restart.
@@ -2208,27 +2193,7 @@ _created 2026-12-15 02:03 · updated 2026-12-20 02:04 · initial_
   - `validated_2026_12_18`: VALIDATED 2026-12-18 (attended): candidate/overnight-1218 f56b9c3b2 full-suite name-diff vs develop 29741d48d = 0 new failures (17 vs 19 failed; the 2 gone are EVSE b2c2 order flakes outside the delta); URA_D7_HYGIENE=1 test_d7_donor_hyg...
   - `organic_check_2026_12_20_overnight`: PENDING, not testable yet (Loki {job=haos,container=homeassistant}, read 02:0x CST). Shipped v5.108.61, restart 12-19 06:39 CST. Since then: 0 'Unable to remove unknown dispatcher' lines, but also 0 URA reload lines, so the removal path ...
 
-### `BED-SENSOR-P22-STILL-HOLDER-1` - The 4-hour stuck-sensor rule drops the Master Bedroom bed sensor from occupancy while someone sleeps on it — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **presence** - status: **shipped_organic**
-_created 2026-12-19 00:35 · updated 2026-12-19 06:50_
-- **Origin:** 2026-12-18 - Overnight finding on STUCK-SENSOR-S3B-S1-1, then root-caused in AUDIT_bed_sensor_long_on_drop.md.
-- **Why:** P22 (_p22_stuck_sensor_set coordinator.py:2850-2875, STUCK_P22_HOURS 4.0) is class-blind. The bed (ElevatedSensors BedPresenceMk1, the only bed device) resolves to capability kind occupancy and family unknown, so is_still_holder is False...
-- **Next:** Live check 12-20 morning: no continuous anomaly_log row on a bed entity 21:00-06:00, p22_bed_exempt populated once a run passes 4 h, zero p22_bed_cap rows. Write into README_v5.108.62 and close.
-- **Refs:** docs/planning/AUDIT_bed_sensor_long_on_drop.md
-- **Forensic keys (11):**
-  - `tier`: 2
-  - `operator_2026_12_18`: WHy? The root cause is more interesting than the fact. And we should correct this properly vs declaring no harm. Class of sensor thing? This is the only bed sensor in the house.
-  - `operator_2026_12_19_scope`: Just the bed sensor. Narrow is good. Make it can't be stuck on forever though
-  - `scope`: Bed only (operator). Radars are out of scope; the SENSOR_FLEET_CLASSES radar-hold contradiction stays flagged to the operator separately.
-  - `proposal`: Classify the bed by registry model (BedPresenceMk1 -> still holder / kind bed), never by name. Exempt it from P22 only while the house is in a sleep state (reuse CROSSING_VISION_ANCHOR_P22_HOLD_STATES const.py:3909 / _d2_house_state_allo...
-  - `operator_2026_12_19_cap`: 12 hours
-  - `operator_2026_12_19_gate_question`: So you mean it stops holding the room after 10am? Ie max 4 hours after sleep is off?
-  - `operator_2026_12_19_grace`: Q: Shall I go with "4 more hours after the house wakes, never more than 12 hours total"? A: Yes
-  - `build_2026_12_19`: Built on fix/bed-sensor-p22-still-holder c87e3ad22 + fix-up 89b4466e6. Reviews A/B/C SHIP; record docs/reviews/code-review/bed_sensor_p22_still_holder.md. Live 8-day replay: the bed's 3 nightly exclusions disappear and the radars are ide...
-  - `validated_suite_2026_12_19`: Full-suite name-diff 12-19: candidate/rel-1219-morning 6ff683bc3 vs develop 7c181ba64 = 17->19 failed; the 2 NEW are b2b_ii order flakes (isolated PASS on both trees), none GONE. candidate/rel-1219-followup bf9884953 = exactly develop's ...
-  - `deployed_2026_12_19`: v5.108.62 installed + restarted 06:41 CST, clean boot; p22_bed_exempt attr on all 47 room health sensors (Master Bedroom [] at deploy).
-
-### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 16:14 · updated 2026-12-20 20:04 · refined_
 - **Problem / Solution:**
@@ -2255,7 +2220,29 @@ _created 2026-12-20 16:14 · updated 2026-12-20 20:04 · refined_
   - `validated_2026_12_20`: v5.109.1 live at both houses. Madrone unchanged (legacy, battery, charger control on, rate file ok, no URA errors). Wigton: EC on charger-only (slot A Eviqo + daily/monthly utility meters), rate_plan_source none, HVAC constraint neutral,...
   - `residual_2026_12_20`: (1) Wigton stores No rate plan as an absent key (equals the default); turning the rate-file toggle on later resolves Legacy. Set Rate plan explicitly when Omonele's tariff arrives. (2) Battery-strategy sensor at a no-battery house reads ...
 
-### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#5 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `BED-SENSOR-P22-STILL-HOLDER-1` - The 4-hour stuck-sensor rule drops the Master Bedroom bed sensor from occupancy while someone sleeps on it — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **presence** - status: **shipped_organic**
+_created 2026-12-19 00:35 · updated 2026-12-21 02:50_
+- **⏰ Due:** 2026-12-26 09:00
+- **Origin:** 2026-12-18 - Overnight finding on STUCK-SENSOR-S3B-S1-1, then root-caused in AUDIT_bed_sensor_long_on_drop.md.
+- **Why:** P22 (_p22_stuck_sensor_set coordinator.py:2850-2875, STUCK_P22_HOURS 4.0) is class-blind. The bed (ElevatedSensors BedPresenceMk1, the only bed device) resolves to capability kind occupancy and family unknown, so is_still_holder is False...
+- **Next:** Dispose by 12-26 (one recorder read): if a Master Bedroom bed side stayed on >= 4 h on any night by then, confirm sensor.master_bedroom_automation_health never went stuck_sensor and binary_sensor.master_bedroom_occupied had no off stretc...
+- **Refs:** docs/planning/AUDIT_bed_sensor_long_on_drop.md
+- **Forensic keys (12):**
+  - `tier`: 2
+  - `operator_2026_12_18`: WHy? The root cause is more interesting than the fact. And we should correct this properly vs declaring no harm. Class of sensor thing? This is the only bed sensor in the house.
+  - `operator_2026_12_19_scope`: Just the bed sensor. Narrow is good. Make it can't be stuck on forever though
+  - `scope`: Bed only (operator). Radars are out of scope; the SENSOR_FLEET_CLASSES radar-hold contradiction stays flagged to the operator separately.
+  - `proposal`: Classify the bed by registry model (BedPresenceMk1 -> still holder / kind bed), never by name. Exempt it from P22 only while the house is in a sleep state (reuse CROSSING_VISION_ANCHOR_P22_HOLD_STATES const.py:3909 / _d2_house_state_allo...
+  - `operator_2026_12_19_cap`: 12 hours
+  - `operator_2026_12_19_gate_question`: So you mean it stops holding the room after 10am? Ie max 4 hours after sleep is off?
+  - `operator_2026_12_19_grace`: Q: Shall I go with "4 more hours after the house wakes, never more than 12 hours total"? A: Yes
+  - `build_2026_12_19`: Built on fix/bed-sensor-p22-still-holder c87e3ad22 + fix-up 89b4466e6. Reviews A/B/C SHIP; record docs/reviews/code-review/bed_sensor_p22_still_holder.md. Live 8-day replay: the bed's 3 nightly exclusions disappear and the radars are ide...
+  - `validated_suite_2026_12_19`: Full-suite name-diff 12-19: candidate/rel-1219-morning 6ff683bc3 vs develop 7c181ba64 = 17->19 failed; the 2 NEW are b2b_ii order flakes (isolated PASS on both trees), none GONE. candidate/rel-1219-followup bf9884953 = exactly develop's ...
+  - `deployed_2026_12_19`: v5.108.62 installed + restarted 06:41 CST, clean boot; p22_bed_exempt attr on all 47 room health sensors (Master Bedroom [] at deploy).
+  - `organic_check_2026_12_21`: NOT YET EVALUABLE. Night 12-19/20: health only debouncing/normal (never stuck_sensor), but the longest bed run was ~64 min (right side cycles off about hourly), so the 4 h exemption never engaged; 12-20/21 house away. CARD-WAS-WRONG on t...
+
+### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#4 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **unreviewed**
 _created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
 - **Problem / Solution:**
@@ -2267,17 +2254,18 @@ _created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
 - **Parsimony:** [BUILD after WIGTON-EVSE-EVIQO-1 ships (inventory existing switches first)] Energy functions are coupled, so a partial setup gets behaviour it has no equipment for.
 - **Refs:** docs/planning/PLANNING_ec_charger_only_profile.md
 
-### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#6 · WSJF 0.8 · v5 tc3 u2 /e13_
+### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#5 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **shipped_organic** - approval: **approved**
-_created 2026-12-18 02:06 · updated 2026-12-20 02:04 · initial_
+_created 2026-12-18 02:06 · updated 2026-12-21 02:50 · initial_
+- **⏰ Due:** 2026-12-26 09:00
 - **Problem / Solution:**
   - Problem: when an EV is charging, URA holds the home battery reserve so the battery is not drained into the car. It does this by sending the reserve value to Enphase on every 5-minute decision tick, even when the battery already holds tha...
 - **Origin:** 2026-12-18 - Overnight 12-18: anomaly_log battery_write_churn reserve_soc 13 writes/h at 01:19 CST; traced in recorder call_service events.
-- **Next:** Morning (one query, after the charge window ends): ura_activity_log reserve_write rows per hour 06:00Z-13:00Z 12-20 (<=2 per charging hour), anomaly_log battery_write_churn since 12-19 12:39Z (0), and an EV power reading > 0 during the w...
+- **Next:** Dispose by 12-26 (one query after any real overnight EV charge): reserve_write activity rows <= 2 per charging hour, zero churn anomaly rows since 12-19 12:39Z, and EV power > 1 kW in the window (SPAN sensor.span_panel_garage_a_evse_powe...
 - **Tags:** tier-3, measure-before-build, no-fabrication-verify
 - **Parsimony:** [AMBIGUOUS - operator pick (Tier 3)] During an EVSE hold URA dispatches an unchanged reserve value to Enphase every tick.
 - **Refs:** custom_components/universal_room_automation/domain_coordinators/energy.py; custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
-- **Forensic keys (11):**
+- **Forensic keys (12):**
   - `tier`: 3
   - `evidence_2026_12_18`: Recorder events (read-only, 02:0x CST): number.set_value value=48 on number.iq_battery_hacs_battery_reserve at 00:09:03 and every 5 min after (17 calls 00:09-01:29; 24 on 12-18 by 02:00, all value 48). Live entity already reads 48, pendi...
   - `gate_2026_12_18`: (1) VALIDITY: STILL-REAL, measured tonight. (1b) CONFIG-FIRST: no knob - raising the churn limit only hides it; the EVSE hold enable switch would drop the protection. (2) PRIOR-ART: REUSE the pre-write hardware read already taken for the...
@@ -2289,6 +2277,7 @@ _created 2026-12-18 02:06 · updated 2026-12-20 02:04 · initial_
   - `evidence_2026_12_19_overnight`: HA system_log (websocket read 2026-12-19 02:02 CST): 'Energy: failed to execute number.set_value on number.iq_battery_hacs_battery_reserve' x2, first 12-18 21:04 CST (energy.py:8729). Real reserve-write failures in the field, consistent ...
   - `deployed_2026_12_19`: v5.108.61 installed + restarted 06:35 CST, clean boot (0 URA ERROR in Loki).
   - `organic_check_2026_12_20_overnight`: PARTIAL, charge still running at read time (URA DB ura_activity_log + anomaly_log, 02:0x CST). Tonight's off-peak onset released at 06:03Z (00:03 CST) and both EV chargers were switched on; from then to 08:0xZ: 0 reserve_write rows (last...
+  - `organic_check_2026_12_21`: NOT YET EVALUABLE: no real EV charge since the ship (SPAN garage A EVSE max 5.5 W, minute-average sensors 0, in the 00:00-05:00 windows of 12-19/20/21; house away). Partial: reserve_write rows <= 1/hour in the charge-intent windows; zero...
 
 ## 🅿️ Parked (163)
 _revisit-trigger set_
@@ -4649,8 +4638,25 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (551)
+## ✅ Done (552)
 _closed, evidence in refs_
+
+### `NIGHT-LIGHT-QUIET-HOURS-1` - Per-room night-light quiet hours: Kitchen Hallway Garage night light must stay OFF from 01:00 until the house wakes — _WSJF 4.0 · v4 tc2 u2 /e2_
+thread: **lighting** - status: **done**
+_created 2026-12-18 09:30 · updated 2026-12-21 02:50_
+- **Why:** Kitchen Hallway Garage (night_lights = light.dimmer_tapo_wifi_matter_garagekitchenhallway, sleep_protection off) turns its night light on at 15% 2000K whenever the house is in sleep (last 12-18 03:20). No native per-room time window exis...
+- **Next:** Closed 12-21 (soak exit, discriminator met; README_v5.108.62 Validated row written).
+- **Forensic keys (10):**
+  - `tier`: 2
+  - `operator_2026_12_18_ask`: The Kitchen hallway garage - can we configure the night light to not turn on from 1am to waking. ... Maybe use the AI automation or chaining if we can't do it natively? Or suggest changes to URA to do it natively
+  - `proposal`: NEW options-flow knob per room (rung 2): night_light_quiet_start (HH:MM, empty = off); quiet ends when the house leaves sleep. Inside the window URA does not turn on that room's night lights on any path (entry, sleep gate, sleep-bypass);...
+  - `adjacency`: Swept board (night light, sleep gate, room rules): ADJACENT to SLEEP-GATE-LEAVES-MAIN-LIGHTS-ON-1 (same sleep-gate night-light path in automation.py); NEW capability.
+  - `operator_2026_12_19_approve`: Kitchen Hallway Garage: OK to build ... Yes
+  - `operator_2026_12_19_decisions`: Manual on during quiet: 'Yes allow manual control'. Already on at 01:00: 'Leave it until room empties'.
+  - `build_2026_12_19`: Built on feat/night-light-quiet-hours: 81f9c698e plus LOW fix-up 27bc94cfa (base 9c89f72b8). Reviews A and B both SHIP; review record docs/reviews/code-review/night_light_quiet_hours.md. 45 NLQ tests and 1020 sibling tests pass; 21 mutat...
+  - `validated_suite_2026_12_19`: Full-suite name-diff 12-19: candidate/rel-1219-morning 6ff683bc3 vs develop 7c181ba64 = 17->19 failed; the 2 NEW are b2b_ii order flakes (isolated PASS on both trees), none GONE. candidate/rel-1219-followup bf9884953 = exactly develop's ...
+  - `deployed_2026_12_19`: v5.108.62 installed + restarted 06:41 CST, clean boot. Kitchen Hallway Garage options set via options flow: night_light_quiet_enabled True, start 01:00:00 (options diff = exactly those 2 keys; backup .claude/scratch/core.config_entries.b...
+  - `disposition_2026_12_21`: DONE. Night 12-19/20 (house sleep 22:00:14): Kitchen Hallway Garage quiet went active 01:00:26, the room was entered at 01:04, 01:15, 01:39, 01:53, and light.dimmer_tapo_wifi_matter_garagekitchenhallway did not change state 01:00-09:00 (...
 
 ### `HUMIDITY-FAN-STUCK-DWELL-LOOP-1` - Bathroom exhaust: a raw sensor stuck ON re-fires the dwell trigger right after every max-runtime cap (Master Bathroom fan cycled hourly 12-13) — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **humidity_fan** - status: **done**
