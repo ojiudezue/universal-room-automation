@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T19:39:06-06:00_ - _Data commit: `5ac7f9d21cd2`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T19:51:08-06:00_ - _Data commit: `fd14f992a7c2`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -11,13 +11,13 @@ _Generated: 2026-12-20T19:39:06-06:00_ - _Data commit: `5ac7f9d21cd2`_ - _last_r
 |---|---:|
 | 📥 Inbox | 0 |
 | 🔬 Investigating | 0 |
-| 🧭 Pre-planning | 17 |
+| 🧭 Pre-planning | 16 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 9 |
+| 🔨 In progress | 8 |
 | 🔍 Review | 2 |
 | ⏸️ Waiting on operator | 48 |
 | ⏳ Waiting on me (Claude) | 5 |
-| 🚀 Shipped (organic open) | 5 |
+| 🚀 Shipped (organic open) | 7 |
 | 🅿️ Parked | 163 |
 | ✅ Done | 551 |
 
@@ -31,7 +31,7 @@ _measuring; truth not yet known_
 
 _(none)_
 
-## 🧭 Pre-planning (17)
+## 🧭 Pre-planning (16)
 _idea being decomposed_
 
 ### `EC-TOU-TRANSITION-DOUBLE-CONSUME-1` - Manager and timer both consume the TOU-period change; if the manager wins, the arbitrage chunk reset and transition-into-peak check are skipped for that boundary — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -233,19 +233,7 @@ _created 2026-12-20 12:48 · initial_
 - **Forensic keys (1):**
   - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
 
-### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#15 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
-thread: **energy** - status: **pre_planning** - approval: **unreviewed**
-_created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
-- **Problem / Solution:**
-  - Problem: the energy coordinator is one block: turning it on for a charger also turns on battery logic, rate-based switching, heating/cooling shaping and their alerts, which is how Wigton would have got battery alerts without a battery. S...
-- **Origin:** 2026-12-20 - Operator on the Wigton battery-alert finding: 'Maybe more decoupling and isolation for key energy functionality? Toggles?'
-- **Why:** The in-flight charger-only fix (WIGTON-EVSE-EVIQO-1) derives battery presence and rate-plan source from config. That isolates the two worst couplings; an explicit per-function enable list generalises it for every new house. Marginal-bene...
-- **Next:** Me: at the charger-only ship, list which EC functions still cannot be switched off independently; close as delivered if none matter, else narrow to that residual.
-- **Tags:** tier-2db, portability, numbers-get-knobs
-- **Parsimony:** [BUILD after WIGTON-EVSE-EVIQO-1 ships (inventory existing switches first)] Energy functions are coupled, so a partial setup gets behaviour it has no equipment for.
-- **Refs:** docs/planning/PLANNING_ec_charger_only_profile.md
-
-### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#16 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#15 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **energy** - status: **pre_planning**
 _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
 - **Next:** NOT greenfield — ready Tier 2-DB v3 spec exists (PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md supersedes v1.1/v2; BACKLOG B5: P7 strictness, D2 options-flow, D8 Rainbird kill switch). Run marginal-benefit decomposition AGAINST that plan's...
@@ -256,7 +244,7 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
   - `disposition_2026_09_12_sweep4`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL greenfield (~30-40h): no appliance/thinq/rainbird coordinator exists (0 files). Ready v3 spec at PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md. Run marginal-benefit d...
   - `problem`: No appliance_coordinator exists (thinq/rainbird->0 files). Deferring washer/dishwasher starts and skipping sprinkler runs to off-peak/solar windows is recurring-$ value but ~30-40h of work.
 
-### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#17 · WSJF 0.6 · v2 tc1 u2 /e8_
+### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#16 · WSJF 0.6 · v2 tc1 u2 /e8_
 thread: **tablets** - status: **pre_planning** - approval: **unreviewed**
 _updated 2026-10-21 22:05_
 - **Origin:** 2026-08-08 - operator: master tablet upgrades tested and working (sensors, lights, all over MQTT); thinking house-device tablet control, wake on URA room occupancy, conditional room quick-actions. NO ACTION YET - thoughts requested.
@@ -753,7 +741,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (9)
+## 🔨 In progress (8)
 _being built_
 
 ### `TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1` - 17 tests fail only inside the full suite (EC export zero-fire + egress display), so every release gate carries 17 known failures — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
@@ -932,32 +920,7 @@ _created 2026-10-10 16:00 · updated 2026-12-20 17:18_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **wigton** - status: **in_progress** - approval: **explicit**
-_created 2026-12-20 16:14 · updated 2026-12-20 18:20 · refined_
-- **Problem / Solution:**
-  - Problem: URA's energy coordinator assumes Madrone's setup (Pedernales time-of-day rates and a home battery). Turned on at Wigton, which has only a car charger, it would switch the charger off in the evening on a rate plan Wigton does not...
-- **Origin:** 2026-12-20 - Operator: install tsightler/eviqo at Wigton and connect the charger; 'the first real energy device'.
-- **Why:** Operator wants Wigton's EVIPOWER charger in URA. The charger itself is live in HA via the Eviqo add-on (MQTT discovery). The EC is not portable to a charger-only house: it assumes the PEC rate plan and a battery. Portability is imperativ...
-- **Next:** Me: builder fixing; then full-suite name-diff on the new tip, my own golden + mutation check, README, deploy, Madrone check, enable at Wigton.
-- **Tags:** config-first, institutional-context, no-fabrication-verify
-- **Parsimony:** [BUILD as config (verify fit first)] URA at Wigton cannot see or manage the only energy device.
-- **Refs:** https://github.com/tsightler/eviqo; docs/planning/PLANNING_ec_charger_only_profile.md
-- **Forensic keys (12):**
-  - `fit_check_2026_12_20`: Discovery: MQTT auto-discovery by the Eviqo add-on (cloud login to the Eviqo account, publishes HA discovery to Mosquitto via auto_* broker creds); working as designed. URA side: EC options have EVSE slots A/B = power sensor (device_clas...
-  - `operator_decision_2026_12_20`: PICK A: turn on the energy coordinator at Wigton for the charger only ('Yes'). Rate plan: ask in the questionnaire (added as Garage Q7).
-  - `scope_probe_2026_12_20`: Read-only probe (ura-prober 17:14, key sites re-read by me): enabling EC as-is at Wigton would fight manual control. (1) No rate file -> the built-in PEC table applies (energy_tou.py:66 'rate_table or PEC_TOU_RATES'); December mid_peak 0...
-  - `plan_2026_12_20`: Plan written (Tier 2-DB): D1 battery_configured flag gates 16 battery/Envoy page sites + blind-window guard + battery writes; D2 CONF_ENERGY_RATE_PLAN_SOURCE legacy/rate_file/builtin_pec/none (missing key = legacy, so Madrone unchanged; ...
-  - `residual_cost_display`: With rate plan none the EC still prices on PEC internally, so Wigton cost sensors are meaningless until a rate file exists. Non-goal here; folded as a residual (not a new card): fix when Wigton's rate plan arrives.
-  - `build_2026_12_20`: Built on ec-charger-only-profile 2d6e1f116 (golden fixture d25fca193 recorded on untouched 958796cd7); tagged pre-review-ec-charger-only. Builder: 2359 related tests pass; 65 per-site mutations RED; golden Madrone day exact-equal; both f...
-  - `residual_preheat`: Winter pre-heat (hvac_predict.py ~823-845) runs 05:00-06:00 on a hard-coded window and is not switched off by rate plan none. Moot at Wigton today (HVAC coordinator not running there); reviewer B judging whether it is rate-driven. Folded...
-  - `reviews_2026_12_20`: A (correctness) SHIP, 3 MEDIUM: load shed under none cuts pool; battery-presence keys too narrow; untouched none default written on save. B+D (completeness) FIX-REQUIRED: battery house picking none keeps PEC battery strategy; entering no...
-  - `fixup_decisions_2026_12_20`: (1) none rejected in the form when a battery is configured; runtime resolves to legacy + warns. (2) one-time discharge of URA-owned pauses/throttles on entering none, narrow named helper. (3) load shed gated under none after releasing ti...
-  - `fixup_2026_12_20`: Fix-up 9380195a2 on ec-charger-only-fixup: all 10 items; 33 mutation drills RED; 685 tests pass in cycle + 20 sibling files; Madrone golden green, fixture untouched. New narrow release path _release_own_holds_for_no_rate_plan/_dispatch_o...
-  - `decision_absent_key_2026_12_20`: Orchestrator (Tier-2, reversible): an ABSENT rate-plan key resolves per house through one helper shared by runtime and form: legacy if a battery or the rate-file toggle is configured, else none. Fixes the form-vs-runtime mismatch the fix...
-  - `focused_review_2026_12_20`: 4th (focused) review of the fix-up: FIX-REQUIRED. HIGH: own-hold release could turn on a charger held by arbitrage/battery owners at a BATTERY house whose rate_file fails closed (file unreadable at EC construction) — mid grid-charge = br...
-
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#8 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -1007,7 +970,7 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#9 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#8 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **in_progress** - approval: **explicit**
 _created 2026-12-20 10:40 · updated 2026-12-20 19:38 · refined ×7_
 - **Problem / Solution:**
@@ -2183,7 +2146,7 @@ _created 2026-12-20 17:47 · updated 2026-12-20 18:10 · refined ×2_
   - `temp_mask_applied_2026_12_20`: Operator condition met (new today, object cannot be moved): Frigate2 object filter mask 'temp_doorway_away_2026_12' on master_hallway person, coordinates 0.525,0.03,0.615,0.03,0.615,0.30,0.525,0.30 (doorway only; hallway faces unaffected...
   - `revival_trigger_d1`: A second interior camera shows an all-away hold >=30 min with no area corroboration, or Master Hallway recurs on >=3 days with residents away, or a false arriving edge is shown to cost something (vacation clear / away actuator release).
 
-## 🚀 Shipped (organic open) (5)
+## 🚀 Shipped (organic open) (7)
 _live, awaiting proof_
 
 ### `NIGHT-LIGHT-QUIET-HOURS-1` - Per-room night-light quiet hours: Kitchen Hallway Garage night light must stay OFF from 01:00 until the house wakes — _#1 · WSJF 4.0 · v4 tc2 u2 /e2_
@@ -2254,7 +2217,46 @@ _created 2026-12-13 18:30 · updated 2026-12-20 02:04_
   - `discriminator_finding_2026_12_15`: CARD-WAS-WRONG on observability: the live check keys on the 'humidity_fan_max_runtime_exceeded' line, but it is _LOGGER.info (automation.py:3614, 3746) and HA logger default is warning (configuration.yaml:377-378), so the line never reac...
   - `organic_check_2026_12_17_overnight`: PENDING, no regression (HA recorder, all 6 URA humidity-fan rooms, state changes since 12-14 04:00Z): 16 fan runs in total (Ziri Bath 7, Master Bath Toilet 7, Master Bathroom 2), longest 2179 s, zero runs reached the 3600 s cap, so the s...
 
-### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#5 · WSJF 0.8 · v5 tc3 u2 /e13_
+### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **wigton** - status: **shipped_organic** - approval: **explicit**
+_created 2026-12-20 16:14 · updated 2026-12-20 20:04 · refined_
+- **Problem / Solution:**
+  - Problem: URA's energy coordinator assumes Madrone's setup (Pedernales time-of-day rates and a home battery). Turned on at Wigton, which has only a car charger, it would switch the charger off in the evening on a rate plan Wigton does not...
+- **Origin:** 2026-12-20 - Operator: install tsightler/eviqo at Wigton and connect the charger; 'the first real energy device'.
+- **Why:** Operator wants Wigton's EVIPOWER charger in URA. The charger itself is live in HA via the Eviqo add-on (MQTT discovery). The EC is not portable to a charger-only house: it assumes the PEC rate plan and a battery. Portability is imperativ...
+- **Next:** When Omonele answers the provider/tariff question: set Wigton's Rate plan (rate file or built-in) and fix the no-battery display text.
+- **Tags:** config-first, institutional-context, no-fabrication-verify
+- **Parsimony:** [BUILD as config (verify fit first)] URA at Wigton cannot see or manage the only energy device.
+- **Refs:** https://github.com/tsightler/eviqo; docs/planning/PLANNING_ec_charger_only_profile.md
+- **Forensic keys (14):**
+  - `fit_check_2026_12_20`: Discovery: MQTT auto-discovery by the Eviqo add-on (cloud login to the Eviqo account, publishes HA discovery to Mosquitto via auto_* broker creds); working as designed. URA side: EC options have EVSE slots A/B = power sensor (device_clas...
+  - `operator_decision_2026_12_20`: PICK A: turn on the energy coordinator at Wigton for the charger only ('Yes'). Rate plan: ask in the questionnaire (added as Garage Q7).
+  - `scope_probe_2026_12_20`: Read-only probe (ura-prober 17:14, key sites re-read by me): enabling EC as-is at Wigton would fight manual control. (1) No rate file -> the built-in PEC table applies (energy_tou.py:66 'rate_table or PEC_TOU_RATES'); December mid_peak 0...
+  - `plan_2026_12_20`: Plan written (Tier 2-DB): D1 battery_configured flag gates 16 battery/Envoy page sites + blind-window guard + battery writes; D2 CONF_ENERGY_RATE_PLAN_SOURCE legacy/rate_file/builtin_pec/none (missing key = legacy, so Madrone unchanged; ...
+  - `residual_cost_display`: With rate plan none the EC still prices on PEC internally, so Wigton cost sensors are meaningless until a rate file exists. Non-goal here; folded as a residual (not a new card): fix when Wigton's rate plan arrives.
+  - `build_2026_12_20`: Built on ec-charger-only-profile 2d6e1f116 (golden fixture d25fca193 recorded on untouched 958796cd7); tagged pre-review-ec-charger-only. Builder: 2359 related tests pass; 65 per-site mutations RED; golden Madrone day exact-equal; both f...
+  - `residual_preheat`: Winter pre-heat (hvac_predict.py ~823-845) runs 05:00-06:00 on a hard-coded window and is not switched off by rate plan none. Moot at Wigton today (HVAC coordinator not running there); reviewer B judging whether it is rate-driven. Folded...
+  - `reviews_2026_12_20`: A (correctness) SHIP, 3 MEDIUM: load shed under none cuts pool; battery-presence keys too narrow; untouched none default written on save. B+D (completeness) FIX-REQUIRED: battery house picking none keeps PEC battery strategy; entering no...
+  - `fixup_decisions_2026_12_20`: (1) none rejected in the form when a battery is configured; runtime resolves to legacy + warns. (2) one-time discharge of URA-owned pauses/throttles on entering none, narrow named helper. (3) load shed gated under none after releasing ti...
+  - `fixup_2026_12_20`: Fix-up 9380195a2 on ec-charger-only-fixup: all 10 items; 33 mutation drills RED; 685 tests pass in cycle + 20 sibling files; Madrone golden green, fixture untouched. New narrow release path _release_own_holds_for_no_rate_plan/_dispatch_o...
+  - `decision_absent_key_2026_12_20`: Orchestrator (Tier-2, reversible): an ABSENT rate-plan key resolves per house through one helper shared by runtime and form: legacy if a battery or the rate-file toggle is configured, else none. Fixes the form-vs-runtime mismatch the fix...
+  - `focused_review_2026_12_20`: 4th (focused) review of the fix-up: FIX-REQUIRED. HIGH: own-hold release could turn on a charger held by arbitrage/battery owners at a BATTERY house whose rate_file fails closed (file unreadable at EC construction) — mid grid-charge = br...
+  - `validated_2026_12_20`: v5.109.1 live at both houses. Madrone unchanged (legacy, battery, charger control on, rate file ok, no URA errors). Wigton: EC on charger-only (slot A Eviqo + daily/monthly utility meters), rate_plan_source none, HVAC constraint neutral,...
+  - `residual_2026_12_20`: (1) Wigton stores No rate plan as an absent key (equals the default); turning the rate-file toggle on later resolves Legacy. Set Rate plan explicitly when Omonele's tariff arrives. (2) Battery-strategy sensor at a no-battery house reads ...
+
+### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#6 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+thread: **energy** - status: **shipped_organic** - approval: **unreviewed**
+_created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
+- **Problem / Solution:**
+  - Problem: the energy coordinator is one block: turning it on for a charger also turns on battery logic, rate-based switching, heating/cooling shaping and their alerts, which is how Wigton would have got battery alerts without a battery. S...
+- **Origin:** 2026-12-20 - Operator on the Wigton battery-alert finding: 'Maybe more decoupling and isolation for key energy functionality? Toggles?'
+- **Why:** The in-flight charger-only fix (WIGTON-EVSE-EVIQO-1) derives battery presence and rate-plan source from config. That isolates the two worst couplings; an explicit per-function enable list generalises it for every new house. Marginal-bene...
+- **Next:** Me: at the charger-only ship, list which EC functions still cannot be switched off independently; close as delivered if none matter, else narrow to that residual.
+- **Tags:** tier-2db, portability, numbers-get-knobs
+- **Parsimony:** [BUILD after WIGTON-EVSE-EVIQO-1 ships (inventory existing switches first)] Energy functions are coupled, so a partial setup gets behaviour it has no equipment for.
+- **Refs:** docs/planning/PLANNING_ec_charger_only_profile.md
+
+### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#7 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **shipped_organic** - approval: **approved**
 _created 2026-12-18 02:06 · updated 2026-12-20 02:04 · initial_
 - **Problem / Solution:**
