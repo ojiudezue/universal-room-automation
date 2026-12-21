@@ -40,6 +40,7 @@ from datetime import datetime, time as dt_time, timedelta
 from typing import Any, Callable
 
 from homeassistant.core import callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later as _ha_call_later,
     async_track_state_change_event as _ha_track_state,
@@ -48,6 +49,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
+from .signals import SIGNAL_SECURITY_ENTITIES_UPDATE
 from ..const import (
     CONF_AREA_ID,
     CONF_ENTRY_TYPE,
@@ -204,8 +206,9 @@ class GarageAutoController:
         # B3 shut-by schedule: Store + armed time + per-door retry state.
         self._schedule_store = schedule_store
         self._schedule_state: dict[str, Any] = {
-            "last_run_local_date": None, "alerted_local_date": {},
-            "silent_paged_local_date": None,
+            "last_run_local_date": None, "last_run_outcome": None,
+            "alerted_local_date": {}, "silent_paged_local_date": None,
+            "armed_time": None,
         }
         self._schedule_store_ok = False
         self._schedule_unsub: Any = None
@@ -1008,7 +1011,10 @@ class GarageAutoController:
                 return
             n = self._close_failures.get(door, 0) + 1
             self._close_failures[door] = n
-            if SECURITY_LOCK_RETRY_CAP > 0 and n == SECURITY_LOCK_RETRY_CAP:
+            if (
+                SECURITY_LOCK_RETRY_CAP > 0 and n == SECURITY_LOCK_RETRY_CAP
+                and not self._schedule_alerted_today(door, self._now())
+            ):
                 self._page_once(
                     f"close_failed:{door}",
                     f"Garage did not close: {self._friendly(door)}",
@@ -1263,6 +1269,7 @@ class GarageAutoController:
         # switch, so its re-arm, silent trip-wire and retries run BEFORE the
         # auto_close_enabled return.
         self._arm_schedule()
+        await self._schedule_dst_gap_run(now)
         self._schedule_silent_check(now)
         await self._run_schedule_retries(now)
         if not self.auto_close_enabled():
@@ -1287,16 +1294,44 @@ class GarageAutoController:
             self._schedule_store = Store(self._hass, 1, SCHEDULE_STORE_KEY)
         return self._schedule_store
 
+    def _schedule_payload(self) -> dict[str, Any]:
+        """Dates + the armed time + the pending retries (review D-M3: a
+        close blocked at 23:00 must still retry / alert after a 23:05
+        restart inside the 60-min window)."""
+        out = dict(self._schedule_state)
+        out["pending"] = {
+            d: {"deadline": p["deadline"].isoformat(), "since": p["since"].isoformat()}
+            for d, p in self._schedule_pending.items()
+        }
+        return out
+
     def _save_schedule(self) -> None:
         if not self._schedule_store_ok:
             return
         try:
-            self._get_schedule_store().async_delay_save(lambda: dict(self._schedule_state), 1)
+            self._get_schedule_store().async_delay_save(self._schedule_payload, 1)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Garage auto: schedule save failed", exc_info=True)
 
+    @staticmethod
+    def _parse_iso(value: Any) -> datetime | None:
+        if not isinstance(value, str):
+            return None
+        try:
+            out = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+        return out if out.tzinfo is not None else None
+
     async def _async_setup_schedule(self, now: datetime) -> None:
-        """Load the persisted dates, arm the timer, run the restart catch-up."""
+        """Load the persisted record, arm the timer, run the restart catch-up.
+
+        Review D-M2: the catch-up runs only for a shut-by time that was
+        already ARMED before the restart / reload (persisted ``armed_time``
+        equals the knob now). A knob that changed while URA was down, or a
+        reload that changed it together with a non-suppressed key, never
+        fires retroactively: if the new time is already past today the run
+        is stamped ``set_after_time`` so the silent trip-wire stays quiet."""
         try:
             raw = await self._get_schedule_store().async_load() or {}
             if not isinstance(raw, dict):
@@ -1304,9 +1339,21 @@ class GarageAutoController:
             alerted = raw.get("alerted_local_date") or {}
             self._schedule_state = {
                 "last_run_local_date": raw.get("last_run_local_date"),
+                "last_run_outcome": raw.get("last_run_outcome"),
                 "alerted_local_date": dict(alerted) if isinstance(alerted, dict) else {},
                 "silent_paged_local_date": raw.get("silent_paged_local_date"),
+                "armed_time": raw.get("armed_time"),
             }
+            pending = raw.get("pending") or {}
+            if isinstance(pending, dict):
+                for door, rec in pending.items():
+                    if door not in self._doors or not isinstance(rec, dict):
+                        continue
+                    deadline = self._parse_iso(rec.get("deadline"))
+                    since = self._parse_iso(rec.get("since"))
+                    if deadline is None or since is None or now >= deadline:
+                        continue  # window over (or corrupt): nothing to resume
+                    self._schedule_pending[door] = {"deadline": deadline, "since": since}
             self._schedule_store_ok = True
         except Exception:  # noqa: BLE001
             # Fail SAFE for the dates: with no store a restart could re-run
@@ -1315,12 +1362,38 @@ class GarageAutoController:
                             exc_info=True)
             self._schedule_store_ok = False
             return
-        self._arm_schedule()
-        await self._schedule_catch_up(now)
+        prev_armed = self._schedule_state.get("armed_time")
+        self._arm_schedule(setup=True)
+        want = self.shut_by_time()
+        if want is None:
+            return
+        if prev_armed == want.isoformat():
+            await self._schedule_catch_up(now)
+        else:
+            # Changed while down / by a reload: never a retroactive run.
+            self._stamp_if_past(now, "set_after_time")
 
-    def _arm_schedule(self) -> None:
+    def _stamp_if_past(self, now: datetime, outcome: str) -> None:
+        """Record today's run as ``outcome`` (no close) when the knob instant
+        has already passed today and no run is stamped (reviews A1 / B-M2 /
+        D-L1: the trip-wire must not page for a run that could not happen)."""
+        knob, _exists = self._knob_today(now)
+        if knob is None:
+            return
+        today = self._local_date(now)
+        if self._schedule_state.get("last_run_local_date") == today:
+            return
+        if not self._knob_passed(now):
+            return
+        self._schedule_state["last_run_local_date"] = today
+        self._schedule_state["last_run_outcome"] = outcome
+        self._save_schedule()
+
+    def _arm_schedule(self, *, setup: bool = False) -> None:
         """(Re-)register the daily local-time timer when the knob changed.
-        Never fires on the change itself; blank = no timer."""
+        Never fires on the change itself; blank = no timer. A change to a
+        time already past today stamps today's run ``set_after_time``
+        (not at setup: the restart path decides that itself)."""
         if self._torn_down or not self._schedule_store_ok:
             return
         want = self.shut_by_time()
@@ -1332,7 +1405,19 @@ class GarageAutoController:
             except Exception:  # noqa: BLE001
                 pass
             self._schedule_unsub = None
+        changed = want != self._schedule_armed
         self._schedule_armed = want
+        self._schedule_state["armed_time"] = want.isoformat() if want is not None else None
+        if changed and not setup and want is not None:
+            self._stamp_if_past(self._now(), "set_after_time")
+        self._save_schedule()
+        if changed:
+            # Review B-M1: the time entity (reload-suppressed key) re-reads
+            # the option on the Security entities signal.
+            try:
+                async_dispatcher_send(self._hass, SIGNAL_SECURITY_ENTITIES_UPDATE)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Garage auto: shut-by refresh dispatch failed", exc_info=True)
         if want is None:
             return
         # All three fields set: second=None would fire every second of the
@@ -1344,41 +1429,87 @@ class GarageAutoController:
 
     @callback
     def _on_schedule_cb(self, now: Any = None) -> None:
-        self._spawn(self.async_run_schedule(self._now()))
+        self._spawn(self.async_run_schedule(self._now(), outcome="fired"))
 
-    def _knob_today(self, now: datetime) -> datetime | None:
-        """Today's shut-by instant (aware, local day of ``now``), or None."""
+    def _knob_today(self, now: datetime) -> tuple[datetime | None, bool]:
+        """(today's shut-by instant on the local day of ``now``, exists).
+
+        Review A4: on the spring-forward day a wall time inside the skipped
+        hour does not exist; ``exists`` is False and the instant returned is
+        the one the pre-gap offset resolves to (after the gap), used only
+        for the catch-up / trip-wire windows."""
         t = self.shut_by_time()
         if t is None:
-            return None
+            return None, True
         local = self._as_local(now)
-        return local.replace(hour=t.hour, minute=t.minute, second=t.second, microsecond=0)
+        cand = local.replace(hour=t.hour, minute=t.minute, second=t.second,
+                             microsecond=0, fold=0)
+        if cand.tzinfo is None:
+            return cand, True
+        rt = cand.astimezone(dt_util.UTC).astimezone(cand.tzinfo)
+        if rt.replace(tzinfo=None) == cand.replace(tzinfo=None):
+            return cand, True
+        return rt, False
+
+    def _knob_passed(self, now: datetime) -> bool:
+        """Has the shut-by WALL time passed today? Wall-clock compare, so a
+        time inside a DST gap counts as passed from the first valid minute
+        after it (review A4)."""
+        t = self.shut_by_time()
+        if t is None:
+            return False
+        local = self._as_local(now)
+        return (local.hour, local.minute, local.second) >= (t.hour, t.minute, t.second)
 
     async def _schedule_catch_up(self, now: datetime) -> None:
-        """Restart inside the retry window with no run today -> run once.
+        """Restart inside the retry window with no run today -> run once
+        (``catch_up_all_closed`` when nothing is open); after the window
+        the run is stamped ``catch_up_window_missed`` (no close, no page).
         A run that already happened today is never repeated (no curfew, T3)."""
-        knob = self._knob_today(now)
+        knob, _exists = self._knob_today(now)
         if knob is None:
             return
         local = self._as_local(now)
-        if not (knob <= local < knob + timedelta(minutes=GARAGE_SHUT_BY_RETRY_WINDOW_MIN)):
+        if local < knob:
+            return  # later today: the timer fires it
+        if local >= knob + timedelta(minutes=GARAGE_SHUT_BY_RETRY_WINDOW_MIN):
+            self._stamp_if_past(now, "catch_up_window_missed")
             return
-        # (async_run_schedule itself refuses a second run on the same local day.)
+        started = knob.astimezone(now.tzinfo) if now.tzinfo else knob
         if not any(
             getattr(self._hass.states.get(d), "state", None) == "open" for d in self._doors
         ):
+            await self.async_run_schedule(now, started=started, outcome="catch_up_all_closed")
             return
-        await self.async_run_schedule(now, started=knob.astimezone(now.tzinfo) if now.tzinfo else knob)
+        await self.async_run_schedule(now, started=started, outcome="catch_up")
 
-    async def async_run_schedule(self, now: datetime, *, started: datetime | None = None) -> None:
-        """The daily run: once per local day (persisted), every open door
-        gets ``request_close(D, "schedule")`` behind INV-G3/G4/G6."""
+    async def _schedule_dst_gap_run(self, now: datetime) -> None:
+        """Review A4: HA's time tracker skips a pattern inside the skipped
+        hour for the whole day, so on that day the tick runs the schedule
+        at the first valid minute after the wall time."""
+        if not self._schedule_store_ok:
+            return
+        knob, exists = self._knob_today(now)
+        if knob is None or exists:
+            return
+        if not self._knob_passed(now):
+            return
+        if self._schedule_state.get("last_run_local_date") == self._local_date(now):
+            return
+        await self.async_run_schedule(now, outcome="dst_gap_tick")
+
+    async def async_run_schedule(self, now: datetime, *, started: datetime | None = None,
+                                 outcome: str = "fired") -> None:
+        """The daily run: once per local day (persisted, with the outcome),
+        every open door gets ``request_close(D, "schedule")`` behind
+        INV-G3/G4/G6."""
         if not self._sc_live() or not self._schedule_store_ok:
             return
         today = self._local_date(now)
         if self._schedule_state.get("last_run_local_date") == today:
             return
         self._schedule_state["last_run_local_date"] = today
+        self._schedule_state["last_run_outcome"] = outcome
         self._save_schedule()
         started = started or now
         deadline = started + timedelta(minutes=GARAGE_SHUT_BY_RETRY_WINDOW_MIN)
@@ -1387,6 +1518,7 @@ class GarageAutoController:
             if st is None or st.state != "open":
                 continue  # already closed / not open = done for today
             self._schedule_pending[door] = {"deadline": deadline, "since": started}
+            self._save_schedule()
             await self._schedule_try(door, now)
 
     async def _schedule_try(self, door: str, now: datetime) -> None:
@@ -1394,55 +1526,68 @@ class GarageAutoController:
         pend = self._schedule_pending.get(door)
         if pend is None:
             return
+        run_date = self._local_date(pend["since"])
         if (
             SECURITY_LOCK_RETRY_CAP > 0
             and self._close_failures.get(door, 0) >= SECURITY_LOCK_RETRY_CAP
         ):
             # Retry cap reached (shared with every closer): hard refusal.
-            self._schedule_pending.pop(door, None)
-            self._schedule_alert(door, now, "it did not close after repeated tries")
+            self._drop_pending(door)
+            self._schedule_alert(door, run_date, "it did not close after repeated tries")
             return
         outcome = await self.request_close(door, "schedule")
         if outcome in (SENT, OBSERVATION) or outcome.startswith("already_"):
             # Sent (read-back pages close_failed = today's alert if it fails),
             # observation (one decision-log row) or already closed: done.
-            self._schedule_pending.pop(door, None)
+            self._drop_pending(door)
             return
         if outcome == "blocked":
             # INV-G3 holds (occupied / recent / vehicle edge / hold-off /
             # input): keep retrying on the tick; alert once after the grace.
             if (now - pend["since"]).total_seconds() >= GARAGE_SHUT_BY_ALERT_AFTER_MIN * 60:
                 why = ", ".join(self.last_decision.get("blockers") or []) or "blocked"
-                self._schedule_alert(door, now, why)
+                self._schedule_alert(door, run_date, why)
             return
         if outcome in ("in_flight", "readback_window"):
             return  # another command is moving it; try again next tick
         # Hard refusal: unverified platform, stuck / unknown door, SC not
         # running, call failed.
-        self._schedule_pending.pop(door, None)
-        self._schedule_alert(door, now, outcome)
+        self._drop_pending(door)
+        self._schedule_alert(door, run_date, outcome)
+
+    def _drop_pending(self, door: str) -> None:
+        if self._schedule_pending.pop(door, None) is not None:
+            self._save_schedule()
 
     async def _run_schedule_retries(self, now: datetime) -> None:
         if not self._schedule_pending or not self._sc_live():
             return
         for door, pend in list(self._schedule_pending.items()):
             if now >= pend["deadline"]:
-                self._schedule_pending.pop(door, None)  # window over: stop for today
+                self._drop_pending(door)  # window over: stop for today
                 continue
             st = self._hass.states.get(door)
             if st is not None and st.state in ("closed", "closing"):
-                self._schedule_pending.pop(door, None)
+                self._drop_pending(door)
                 continue
             await self._schedule_try(door, now)
 
-    def _schedule_alert(self, door: str, now: datetime, why: str) -> None:
-        """One alert per door per local day, persisted; carries the Close
-        action (tap = request_close(D, "operator_button", alert=True))."""
-        today = self._local_date(now)
+    def _schedule_alerted_today(self, door: str, now: datetime) -> bool:
+        """Review D-L2: did the shut-by alert for ``door`` already go out for
+        a run dated today? (The helper's close_failed page then stays quiet:
+        one notice per door per night.)"""
+        alerted = self._schedule_state.get("alerted_local_date") or {}
+        return alerted.get(door) == self._local_date(now)
+
+    def _schedule_alert(self, door: str, run_date: str, why: str) -> None:
+        """One alert per door per RUN (keyed on the run's local date, review
+        A3: an alert after midnight must not eat the next day's), persisted;
+        carries the Close action (tap = request_close(D, "operator_button",
+        alert=True))."""
         alerted = self._schedule_state.setdefault("alerted_local_date", {})
-        if alerted.get(door) == today:
+        if alerted.get(door) == run_date:
             return
-        alerted[door] = today
+        alerted[door] = run_date
         self._save_schedule()
         nm = (self._hass.data.get(DOMAIN) or {}).get("notification_manager")
         if nm is None:
@@ -1465,7 +1610,7 @@ class GarageAutoController:
         -> one page per local day (persisted)."""
         if not self._schedule_store_ok:
             return
-        knob = self._knob_today(now)
+        knob, _exists = self._knob_today(now)
         if knob is None:
             return
         local = self._as_local(now)
@@ -1605,6 +1750,7 @@ class GarageAutoController:
                 self._schedule_armed.isoformat() if self._schedule_armed else None
             ),
             "garage_shut_by_last_run": self._schedule_state.get("last_run_local_date"),
+            "garage_shut_by_last_outcome": self._schedule_state.get("last_run_outcome"),
             "garage_shut_by_pending": sorted(self._schedule_pending),
             **(self.auto_open.snapshot() if self.auto_open is not None else {}),
         }
@@ -1974,6 +2120,23 @@ class AutoOpenController:
             or signals.get("house_ble") == "home"
         )
 
+    @staticmethod
+    def _prompt_evidence(signals: dict[str, Any]) -> bool:
+        """The ask prompt's access-class rule (review G-HIGH-1, IDENTITY
+        manual §5.5): a prompt never goes out on camera evidence alone;
+        the PERSON's phone must place them (GPS approach / near / home, or
+        house BLE home). The minimum-signal rule (``in_car`` by default)
+        gates the AUTO open only: phone-only arrivals are asked, not opened."""
+        return (
+            signals.get("phone_gps") in ("approach", "near", "home")
+            or signals.get("house_ble") == "home"
+        )
+
+    # Auto blockers that still leave the arrival PROMPTABLE: several
+    # effective doors (T6, the operator picks) and the minimum-signal rule
+    # (G-HIGH-1, phone-only). Any other blocker ends the evaluation.
+    _PROMPTABLE_BLOCKERS = frozenset({"multi_door_person", "minimum_signal"})
+
     def open_blockers(self, person: str, door: str, mode: str,
                       rec: dict[str, Any] | None, *, key: str | None,
                       ignore_pending: bool = False) -> list[str]:
@@ -2011,8 +2174,7 @@ class AutoOpenController:
             if rec_k is not None and not (ignore_pending and rec_k.get("state") == _PENDING):
                 out.append("episode_already_opened")
         # INV-C2 across a restart: per-PERSON last open on any door.
-        lastp = self._last_open_person.get(person)
-        lastp_dt = datetime.fromisoformat(lastp) if isinstance(lastp, str) else None
+        lastp_dt = self._stored_dt(self._last_open_person.get(person), "last_open_person")
         if lastp_dt is not None and not ignore_pending and (
             now - lastp_dt
         ).total_seconds() < AUTO_OPEN_EPISODE_MAX_S:
@@ -2022,8 +2184,7 @@ class AutoOpenController:
                 now - self._setup_at
             ).total_seconds() < AUTO_OPEN_EPISODE_MAX_S:
                 out.append("boot_blackout")
-            last = self._last_open_at.get(door)
-            last_dt = datetime.fromisoformat(last) if isinstance(last, str) else None
+            last_dt = self._stored_dt(self._last_open_at.get(door), "last_open_at")
             if last_dt is not None and not ignore_pending and (
                 now - last_dt
             ).total_seconds() < AUTO_OPEN_EPISODE_MAX_S:
@@ -2103,8 +2264,6 @@ class AutoOpenController:
 
     async def async_consider(self, person: str, door: str) -> str | None:
         """D3 -> D4: auto-open, else the ask prompt."""
-        from .. import arrival_approach as AA  # noqa: PLC0415
-
         rec = self._rec(person, door)
         if rec is None or person not in self.persons():
             return None
@@ -2115,7 +2274,7 @@ class AutoOpenController:
         thr = self.open_threshold(res) if res is not None else None
         score = float(rec.get("score") or 0.0)
         key = self.ring_key(person, rec)  # INV-C2: one key per arrival, every door
-        multi_door = False
+        promptable = False
         if (
             thr is not None and score >= thr
             and getattr(res, "threshold", None) is not None
@@ -2124,23 +2283,42 @@ class AutoOpenController:
             blockers = self._c.last_decision.get("blockers") or []
             if outcome != "blocked" or "episode_already_opened" in blockers:
                 return outcome
-            # T6: several effective doors = auto cannot pick one; a high
-            # score is still promptable (the operator picks by answering).
-            multi_door = "multi_door_person" in blockers
+            # T6 / G-HIGH-1: an auto open blocked ONLY by "several doors"
+            # and/or the minimum-signal rule is still promptable (the
+            # operator answers; a phone-only arrival is asked, never opened).
+            promptable = bool(blockers) and set(blockers) <= self._PROMPTABLE_BLOCKERS
         ask = self.ask_threshold(res)
-        if ask is None or score < ask or (thr is not None and score >= thr and not multi_door):
+        if ask is None or score < ask or (thr is not None and score >= thr and not promptable):
             return None
         if key in self._prompted or key in self._opened:
             return None
-        if not AA.gate(rec.get("signals") or {}, self.required_signals()):
-            return None
-        st = self._hass.states.get(door)
-        if st is None or st.state != "closed":
+        signals = rec.get("signals") or {}
+        if not self._prompt_evidence(signals):
+            return None  # camera-only (or nothing): no access prompt
+        doors = [d for d in self.effective_doors(person)
+                 if getattr(self._hass.states.get(d), "state", None) == "closed"]
+        if door not in doors:
             return None
         if self.open_blockers(person, door, "prompt_yes", rec, key=None):
             return None
         self._prompted.add(key)
-        self._prompt_hint[(person, door)] = rec.get("episode_hint")
+        hint = rec.get("episode_hint")
+        if len(doors) > 1:
+            # Reviews A2 / D-L3: several candidate doors = the prompt offers
+            # the choice (one Yes per door + No); Yes names the door, the
+            # person-wide ring key then refuses the others.
+            for d in doors:
+                self._prompt_hint[(person, d)] = hint
+            self._send_door_choice(
+                person, doors, verb="yes",
+                title="Arriving?",
+                message=(f"I think {self._c.person_name(person)} is arriving. True? "
+                         "Pick the door to open."),
+                location=f"garage_auto:prompt:{person}",
+                with_no=True,
+            )
+            return "prompted"
+        self._prompt_hint[(person, door)] = hint
         self._send_prompt(person, door, score)
         return "prompted"
 
@@ -2185,6 +2363,10 @@ class AutoOpenController:
         if (person, door) not in self._prompt_hint:
             return "no_prompt"
         hint = self._prompt_hint.pop((person, door))
+        # A multi-door prompt registered every offered door under the same
+        # hint: one answer consumes them all (one label, one open).
+        for k in [k for k, h in self._prompt_hint.items() if k[0] == person and h == hint]:
+            self._prompt_hint.pop(k, None)
         cal = self._calibrator()
         now = self._c.now()
         kind = "prompt_no" if verb == "no" else "prompt_yes"
@@ -2228,23 +2410,47 @@ class AutoOpenController:
         key = tap if (rec or {}).get("episode_hint") else None
         return await self._fire_open(person, target, "fail_safe", rec, key)
 
-    def _send_door_choice(self, person: str, doors: list[str]) -> None:
+    def _send_door_choice(self, person: str, doors: list[str], *, verb: str = "arriving",
+                          title: str = "Which garage?", message: str | None = None,
+                          location: str | None = None, with_no: bool = False) -> None:
+        """ONE message, one button per door (``<verb>|<person>|<door>``).
+        The fail-safe uses ``arriving``; the multi-door ask prompt reuses it
+        with ``yes`` buttons plus a No (reviews A2 / D-L3)."""
         nm = (self._hass.data.get(DOMAIN) or {}).get("notification_manager")
         if nm is None:
             return
         from ..const import GARAGE_ARRIVE_ACTION_PREFIX  # noqa: PLC0415
         from .base import Severity  # noqa: PLC0415
 
+        actions = [
+            {"action": f"{GARAGE_ARRIVE_ACTION_PREFIX}{verb}|{person}|{d}",
+             "title": self._c._friendly(d)}
+            for d in doors
+        ]
+        if with_no:
+            actions.append({"action": f"{GARAGE_ARRIVE_ACTION_PREFIX}no|{person}|{doors[0]}",
+                            "title": "No"})
         self._c.spawn(self._c._notify(
-            nm, Severity.MEDIUM, "Which garage?",
-            f"Which door should URA open for {self._c.person_name(person)}?",
-            "garage_arrival_prompt", f"garage_auto:choose_door:{person}",
-            actions=[
-                {"action": f"{GARAGE_ARRIVE_ACTION_PREFIX}arriving|{person}|{d}",
-                 "title": self._c._friendly(d)}
-                for d in doors
-            ],
+            nm, Severity.MEDIUM, title,
+            message or f"Which door should URA open for {self._c.person_name(person)}?",
+            "garage_arrival_prompt", location or f"garage_auto:choose_door:{person}",
+            actions=actions,
         ))
+
+    _bad_stamp_logged: set[str] = set()
+
+    def _stored_dt(self, value: Any, field: str) -> datetime | None:
+        """Review A8: a persisted stamp that does not parse is treated as
+        absent (logged once per field), never raised on every evaluation."""
+        if not isinstance(value, str):
+            return None
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            if field not in self._bad_stamp_logged:
+                self._bad_stamp_logged.add(field)
+                _LOGGER.warning("Garage auto-open: corrupt stored %s %r ignored", field, value)
+            return None
 
     # ----------------------------------------------------------------- open
 
@@ -2312,11 +2518,17 @@ class AutoOpenController:
         if outcome != SENT:
             # Not sent: the pending entry stays (a pending on boot = opened);
             # the episode never retries an open (once per episode). The
-            # per-person window is for SENT opens only.
+            # per-person window is for SENT opens only, so the write-ahead
+            # stamp is rolled back in memory AND re-saved (review B-L1: a
+            # restart inside the window must not block this person).
             if prev_person is None:
                 self._last_open_person.pop(person, None)
             else:
                 self._last_open_person[person] = prev_person
+            try:
+                self._get_store().async_delay_save(self._persist_payload, 1)
+            except Exception:  # noqa: BLE001
+                pass
             return outcome
         self._opened[wkey]["state"] = _DONE
         try:
@@ -2450,6 +2662,23 @@ class AutoOpenController:
 
         rec["unsub"] = c._track_state(self._hass, [door], _on_door)
         self._lead_watch[door] = rec
+
+    def _expire_lead_watches(self, now: datetime) -> None:
+        """Review B-L2: a lead watch that saw no arrival evidence inside the
+        reversal window is dropped from the tick (its door listener is
+        cancelled), not left until the next open on that door."""
+        from ..const import GARAGE_OPEN_REVERSAL_WINDOW_S  # noqa: PLC0415
+
+        for door, rec in list(self._lead_watch.items()):
+            opened = rec.get("opened")
+            if opened is None or (now - opened).total_seconds() <= GARAGE_OPEN_REVERSAL_WINDOW_S:
+                continue
+            self._lead_watch.pop(door, None)
+            if rec.get("unsub") is not None:
+                try:
+                    rec["unsub"]()
+                except Exception:  # noqa: BLE001
+                    pass
 
     def _note_arrival(self, door: str, at: datetime) -> None:
         rec = self._lead_watch.get(door)
@@ -2601,6 +2830,7 @@ class AutoOpenController:
 
         if not self._registered:
             self.register_decision()
+        self._expire_lead_watches(now)
         cutoff = now - timedelta(days=GARAGE_TRIPWIRE_WINDOW_D)
         arrivals = sum(1 for at in self._arrivals if at >= cutoff)
         prod = self._producer()

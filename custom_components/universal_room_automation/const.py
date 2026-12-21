@@ -4663,6 +4663,10 @@ GARAGE_IN_BAY_VEHICLE_ENTITY_NAMES: Final = frozenset({"vehicle detected"})
 # from v5.109.0. The gate fails closed on them (an unknown name never
 # passes) and the consumer pages once a day until the form is re-saved.
 GARAGE_LEGACY_REQUIRED_SIGNALS: Final = frozenset({"camera_vehicle"})
+# Review D-L4 (plan §9), rung 1: signal names the gate honours but the
+# Security form does not offer. Camera evidence in the minimum-signal rule is
+# per house, on request, set by hand; a hand-set value survives a form save.
+GARAGE_HAND_SET_REQUIRED_SIGNALS: Final = frozenset({"exterior_vehicle"})
 # B2h / I0 (T12), rung 1 (access threshold, review-only): the auto-open
 # threshold from the operator's "Turn on garage auto-open" action until
 # training moves it. B0 produced no threshold grid (the replay stopped at

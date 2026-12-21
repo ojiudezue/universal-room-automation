@@ -8795,6 +8795,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             DEFAULT_GARAGE_SHUT_BY_TIME,
             FORM_GARAGE_AUTO_OPEN_TURN_ON,
             FORM_GARAGE_SHUT_BY_CLEAR,
+            GARAGE_HAND_SET_REQUIRED_SIGNALS,
             GARAGE_LEGACY_REQUIRED_SIGNALS,
             GARAGE_OPEN_DEFAULT_THRESHOLD,
             GARAGE_OPEN_REQUIRED_SIGNALS,
@@ -8814,31 +8815,33 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             if user_input.pop(FORM_GARAGE_SHUT_BY_CLEAR, False):
                 user_input[CONF_GARAGE_SHUT_BY_TIME] = DEFAULT_GARAGE_SHUT_BY_TIME
             # B1e: a stored legacy requirement (`camera_vehicle`) is dropped
-            # on save; the form no longer offers it.
+            # on save; the form no longer offers it. Review D-L4: the form
+            # no longer offers `exterior_vehicle` either (plan §9: camera
+            # evidence in the minimum-signal rule is per house, on request,
+            # set by hand); a hand-set value is KEPT across a form save.
             if CONF_GARAGE_OPEN_REQUIRED_SIGNALS in user_input:
-                user_input[CONF_GARAGE_OPEN_REQUIRED_SIGNALS] = [
+                kept = [
                     s for s in (user_input.get(CONF_GARAGE_OPEN_REQUIRED_SIGNALS) or [])
                     if s not in GARAGE_LEGACY_REQUIRED_SIGNALS
                 ]
-            # B2h / I0 (T12): the operator's turn-on action. Persisted in
-            # the options and applied to the calibrator HERE only (never
-            # from boot): auto-open acts at GARAGE_OPEN_DEFAULT_THRESHOLD.
+                stored_req = self._get_current(CONF_GARAGE_OPEN_REQUIRED_SIGNALS, []) or []
+                for s in stored_req:
+                    if s in GARAGE_HAND_SET_REQUIRED_SIGNALS and s not in kept:
+                        kept.append(s)
+                user_input[CONF_GARAGE_OPEN_REQUIRED_SIGNALS] = kept
+            # B2h / I0 (T12): the operator's turn-on action. Applied to the
+            # calibrator HERE only (never from boot), and only AFTER the
+            # form validates (reviews B-M3 / D-M1: no side effect before the
+            # lock checks; the accepted instant is persisted in the same
+            # save). A6: no calibrator = a form error, not a silent drop.
             turn_on = bool(user_input.pop(FORM_GARAGE_AUTO_OPEN_TURN_ON, False))
+            turn_on_cal = None
             if turn_on:
-                from homeassistant.util import dt as _dt_util
-                now = _dt_util.utcnow()
-                user_input[CONF_GARAGE_AUTO_OPEN_ACCEPTED_AT] = now.isoformat()
-                cal = (getattr(getattr(self, "hass", None), "data", None) or {}).get(
+                turn_on_cal = (getattr(getattr(self, "hass", None), "data", None) or {}).get(
                     DOMAIN, {}
                 ).get("decision_calibrator")
-                if cal is not None:
-                    try:
-                        if not cal.accept_default(
-                            "garage_open", GARAGE_OPEN_DEFAULT_THRESHOLD, now
-                        ):
-                            errors[FORM_GARAGE_AUTO_OPEN_TURN_ON] = "garage_turn_on_failed"
-                    except Exception:  # noqa: BLE001
-                        errors[FORM_GARAGE_AUTO_OPEN_TURN_ON] = "garage_turn_on_failed"
+                if turn_on_cal is None:
+                    errors[FORM_GARAGE_AUTO_OPEN_TURN_ON] = "garage_turn_on_failed"
             # SC-LOCK-SWEEP-EXCLUDE-1 (review L3): run every check, report
             # every error together, save only when there are none.
             locks = user_input.get(CONF_SECURITY_LOCK_ENTITIES, [])
@@ -8858,6 +8861,19 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 exclude, user_input.get(CONF_SECURITY_AWAY_LOCK_ENTITIES, []),
             ):
                 errors[CONF_SECURITY_AWAY_LOCK_ENTITIES] = "away_lock_not_excluded"
+            if not errors and turn_on and turn_on_cal is not None:
+                from homeassistant.util import dt as _dt_util
+                now = _dt_util.utcnow()
+                try:
+                    ok = bool(turn_on_cal.accept_default(
+                        "garage_open", GARAGE_OPEN_DEFAULT_THRESHOLD, now
+                    ))
+                except Exception:  # noqa: BLE001
+                    ok = False
+                if ok:
+                    user_input[CONF_GARAGE_AUTO_OPEN_ACCEPTED_AT] = now.isoformat()
+                else:
+                    errors[FORM_GARAGE_AUTO_OPEN_TURN_ON] = "garage_turn_on_failed"
             if not errors:
                 return self.async_create_entry(
                     title="",
@@ -8969,15 +8985,17 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(
                 CONF_GARAGE_OPEN_REQUIRED_SIGNALS,
                 # B1e: a stored legacy name is not a valid option; the
-                # rendered default drops it so Submit is not blocked.
+                # rendered default drops it so Submit is not blocked. D-L4:
+                # same for a hand-set `exterior_vehicle` (kept on save).
                 default=[
                     s for s in self._get_current(
                         CONF_GARAGE_OPEN_REQUIRED_SIGNALS, list(GARAGE_OPEN_REQUIRED_SIGNALS)
                     ) if s not in GARAGE_LEGACY_REQUIRED_SIGNALS
+                    and s not in GARAGE_HAND_SET_REQUIRED_SIGNALS
                 ],
             ): selector.SelectSelector(
                 selector.SelectSelectorConfig(
-                    options=["in_car", "house_ble", "phone_gps", "exterior_vehicle"],
+                    options=["in_car", "house_ble", "phone_gps"],
                     multiple=True,
                     mode=selector.SelectSelectorMode.LIST,
                 )
@@ -10675,14 +10693,16 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_people_profile(self, user_input=None):
         """One person's rooms and entry actions (sections, conditional fields)."""
-        from .const import PROFILE_AUTO_MUSIC, PROFILE_MUSIC_VARY_ROOM
+        from .const import PROFILE_AUTO_MUSIC, PROFILE_GARAGE_DOORS, PROFILE_MUSIC_VARY_ROOM
         from .const import PEOPLE_MUSIC_URI_FALLBACK_ENABLED
         from .person_profiles import (
             MEDIA_PICK_KEYS, automated_action_count, cleared_pick_keys,
-            drop_unknown_rooms, merge_profile_save, own_rooms, validate_profile,
+            drop_unknown_rooms, garage_doors, merge_profile_save, own_rooms,
+            validate_profile,
         )
         stored = self._people_stored()
         errors: dict = {}
+        stale_doors: list[str] = []
         if user_input is not None:
             flat, _present = _flatten_sections(
                 user_input, (self._PEOPLE_ROOMS_SECTION, self._PEOPLE_AUTOMATE_SECTION,
@@ -10709,9 +10729,23 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 [r["entry_id"] for r in rooms_now],
                 [r["entry_id"] for r in rooms_now if r["type"] == ROOM_TYPE_BATHROOM],
             )
-            err = validate_profile(
-                merged, garage_covers=[c["value"] for c in self._people_garage_covers()],
-            )
+            covers_now = [c["value"] for c in self._people_garage_covers()]
+            # Review A7 (access widening, #63 unset vs empty): the form's
+            # default drops a stale bound door, so an untouched re-save
+            # would store "unset" = EVERY door. When every stored binding
+            # is stale and nothing replaces it, refuse the save and name
+            # the stale doors; the stale (fail-closed) binding is kept.
+            stale_doors = [
+                d for d in garage_doors(stored) if d not in covers_now
+            ] if covers_now else []
+            if (
+                stale_doors and len(stale_doors) == len(garage_doors(stored))
+                and not garage_doors(merged)
+            ):
+                errors["base"] = "people_garage_doors_stale"
+                merged = dict(merged)
+                merged[PROFILE_GARAGE_DOORS] = list(garage_doors(stored))
+            err = errors.get("base") or validate_profile(merged, garage_covers=covers_now)
             if err:
                 errors["base"] = err
                 stored = merged
@@ -10737,6 +10771,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 "person": label,
                 "suggestions": await self._people_suggestions(),
                 "rooms_note": rooms_note,
+                "stale_doors": ", ".join(stale_doors),
             },
         )
 

@@ -1,4 +1,4 @@
-# v5.109.1 — Garage arc completion: exterior-only vehicle evidence, per-person doors, early open without a Bluetooth wait, shut-by daily close
+# v5.109.2 — Garage arc completion: exterior-only vehicle evidence, per-person doors, early open without a Bluetooth wait, shut-by daily close
 
 **Cards:** GARAGE-ARRIVE-DEPART-AUTO-1 (Tier 3, completion cycle); GARAGE-CLOSE-BY-TIME-1 folded in.
 **Plan:** `docs/planning/PLANNING_garage_arc_completion.md` rev 2 (+ §13 build corrections). Probe:

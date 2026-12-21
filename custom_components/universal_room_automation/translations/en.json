@@ -2600,7 +2600,8 @@
       "rule_not_understood": "Could not understand this rule. Try simpler wording or name the device as it appears in this room.",
       "rule_unsupported": "This rule asks for something rules cannot do yet. See the note above.",
       "rule_automation_missing": "Pick an automation.",
-      "people_garage_door_unknown": "One of the garage doors is no longer configured. Pick again."
+      "people_garage_door_unknown": "One of the garage doors is no longer configured. Pick again.",
+      "people_garage_doors_stale": "The bound garage doors ({stale_doors}) are no longer configured. Pick the doors again; an empty pick would bind every door."
     },
     "abort": {
       "no_zones_configured": "No zones have been configured yet. Add a zone from the integration setup first.",

@@ -125,9 +125,15 @@ def _local(d):
     return d.astimezone(TZ)
 
 
+def _armed(hhmm, **more):
+    """A schedule store as a RESTART leaves it: the knob was armed before
+    (review D-M2: the catch-up runs only for an already-armed time)."""
+    return _Store(data={"armed_time": f"{hhmm}:00", **more})
+
+
 async def make(opts=None, store=None, sched_store=None, approach=None, door_a_area="garage_a",
                perimeter=(CAM_OUT, CAM_GAREA), producer=None, door_a="closed",
-               door_b="closed"):
+               door_b="closed", as_local=None):
     opts = dict(opts if opts is not None else _opts())
     if approach is not None:
         opts["garage_approach_cameras"] = approach
@@ -201,7 +207,7 @@ async def make(opts=None, store=None, sched_store=None, approach=None, door_a_ar
         device_entities=lambda did: [],
         auto_open_store=st,
         camera_devices=lambda cams: {CAM_DEV[c] for c in cams if c in CAM_DEV},
-        track_time_change=_ttc, schedule_store=ss, as_local=_local,
+        track_time_change=_ttc, schedule_store=ss, as_local=as_local or _local,
     )
     sc._garage_auto = ctrl
     w.hass.data[const.DOMAIN]["coordinator_manager"] = SimpleNamespace(
@@ -432,6 +438,9 @@ async def test_not_sent_open_does_not_stamp_the_person_window():
     await ready(r)
     assert await consider(r) != "sent"
     assert P not in r.ao._last_open_person
+    # Review B-L1: the write-ahead stamp is rolled back in the STORE too, so
+    # a restart inside the window does not block this person.
+    assert P not in r.store.data["last_open_person"]
 
 
 @pytest.mark.asyncio
@@ -462,6 +471,109 @@ async def test_im_arriving_single_bound_door_opens_it():
     r.prod.set(P, DOOR_B, 0.1)
     assert await r.ao.async_im_arriving(P) == "sent"
     assert opens(r.w) == [DOOR_B]
+
+
+PHONE_ONLY = {"phone_gps": "near", "in_car": "off", "house_ble": "away", "exterior_vehicle": "off"}
+CAMERA_ONLY = {"phone_gps": "far", "in_car": "off", "house_ble": "away", "exterior_vehicle": "on"}
+
+
+@pytest.mark.asyncio
+async def test_phone_only_arrival_is_prompted_not_opened():
+    """Review G-HIGH-1 (operator: "the phone will be all we have in some
+    cases"): with the default minimum-signal rule (in_car) a phone-only
+    arrival above the open threshold is never auto-opened, but the ask
+    prompt goes out; Yes opens the door. One action per arrival (INV-C2)."""
+    r = await make(opts=_opts(**_profile(garage_doors=[DOOR_A])))
+    await ready(r, score=0.95, signals=PHONE_ONLY)
+    assert await consider(r) == "prompted"
+    assert opens(r.w) == []
+    assert r.ctrl.last_decision["blockers"] == ["minimum_signal"]
+    prompt = pages(r, "garage_auto:prompt:")
+    assert len(prompt) == 1
+    assert prompt[0]["companion_actions"][0]["action"] == f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR_A}"
+    assert await consider(r) is None  # once per arrival
+    assert await r.ao.async_handle_action(f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR_A}") == "sent"
+    assert opens(r.w) == [DOOR_A]
+    # Below the open threshold but inside the ask band: prompted too.
+    r2 = await make(opts=_opts(**_profile(garage_doors=[DOOR_A])))
+    await ready(r2, score=0.5, signals=PHONE_ONLY)  # ask = 0.8 x 0.6 = 0.48
+    assert await consider(r2) == "prompted" and opens(r2.w) == []
+
+
+@pytest.mark.asyncio
+async def test_camera_only_evidence_never_prompts():
+    """Access-class rule (IDENTITY manual §5.5): a prompt is an access
+    action; camera evidence alone (phone far, no BLE) never produces one,
+    even with the minimum-signal rule switched off."""
+    r = await make(opts=_opts(garage_open_required_signals=[], **_profile(garage_doors=[DOOR_A])))
+    await ready(r, score=0.5, signals=CAMERA_ONLY)
+    assert await consider(r) is None
+    assert pages(r, "garage_auto:prompt:") == [] and opens(r.w) == []
+    # The same score with the phone near: prompted.
+    r.prod.set(P, DOOR_A, 0.5, PHONE_ONLY, hint="ep2", tv=r.cal.result("garage_open").table_version)
+    assert await consider(r) == "prompted"
+
+
+@pytest.mark.asyncio
+async def test_multi_door_prompt_offers_every_door_and_yes_opens_the_chosen_one():
+    """Reviews A2 / D-L3: an unbound person with two doors gets ONE prompt
+    that names every closed door (Yes per door + No); the Yes opens the
+    chosen door and the person-wide key refuses the other."""
+    r = await make()
+    await ready(r, score=0.95)
+    assert await consider(r, door=DOOR_A) == "prompted"
+    prompt = pages(r, "garage_auto:prompt:")
+    assert len(prompt) == 1
+    assert [a["action"] for a in prompt[0]["companion_actions"]] == [
+        f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR_A}", f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR_B}",
+        f"URA_GARAGE_ARRIVE|no|{P}|{DOOR_A}"]
+    r.prod.set(P, DOOR_B, 0.95, tv=r.cal.result("garage_open").table_version)
+    assert await consider(r, door=DOOR_B) is None  # same arrival: no second prompt
+    assert len(pages(r, "garage_auto:prompt:")) == 1
+    assert await r.ao.async_handle_action(f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR_B}") == "sent"
+    assert opens(r.w) == [DOOR_B]
+    # The other Yes is spent with the answer (one label, one open).
+    assert await r.ao.async_handle_action(f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR_A}") == "no_prompt"
+    assert opens(r.w) == [DOOR_B]
+    # No on a multi-door prompt labels once and opens nothing.
+    r2 = await make()
+    await ready(r2, score=0.95)
+    assert await consider(r2, door=DOOR_A) == "prompted"
+    assert await r2.ao.async_handle_action(f"URA_GARAGE_ARRIVE|no|{P}|{DOOR_A}") == "labelled_no"
+    assert await r2.ao.async_handle_action(f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR_B}") == "no_prompt"
+    assert opens(r2.w) == []
+
+
+@pytest.mark.asyncio
+async def test_corrupt_last_open_stamp_is_ignored():
+    """Review A8: a persisted last-open value that does not parse is treated
+    as absent (no exception on every evaluation, no false block)."""
+    r = await make(opts=_opts(**_profile(garage_doors=[DOOR_A])),
+                   store=_Store(data={"last_open_person": {P: "not-a-date"},
+                                      "last_open_at": {DOOR_A: "garbage"}}))
+    await ready(r)
+    rec = r.prod.latest(P, DOOR_A)
+    bl = r.ao.open_blockers(P, DOOR_A, "auto", rec, key=None)
+    assert "recent_open_person" not in bl and "recent_open" not in bl
+    assert await consider(r) == "sent"
+
+
+@pytest.mark.asyncio
+async def test_lead_watch_listener_expires_with_the_reversal_window():
+    """Review B-L2: no arrival evidence after an open = the lead watch and
+    its door listener end with the 300 s reversal window, on the tick."""
+    r = await make(opts=_opts(**_profile(garage_doors=[DOOR_A]), garage_confirm_entities=[]))
+    await ready(r)
+    assert await consider(r) == "sent"
+    watch = r.ao._lead_watch[DOOR_A]
+    listener = [l for l in r.w.listeners if l["active"] and l["ids"] == {DOOR_A}][-1]
+    await r.w.advance(300)
+    await tick(r)
+    assert DOOR_A in r.ao._lead_watch and listener["active"]
+    await r.w.advance(1)
+    await tick(r)
+    assert DOOR_A not in r.ao._lead_watch
+    assert listener["active"] is False and watch.get("arrival_at") is None
 
 
 @pytest.mark.asyncio
@@ -815,15 +927,258 @@ async def test_schedule_restart_catch_up_inside_the_window_only():
     """A restart between the time and +60 min with no run today runs once;
     a run already recorded for today, or a restart past the window, does
     nothing."""
-    r = await make(opts=_opts(garage_shut_by_time="16:40"), door_a="open")  # T0 = 17:00
+    r = await make(opts=_opts(garage_shut_by_time="16:40"), door_a="open",
+                   sched_store=_armed("16:40"))  # T0 = 17:00
     assert closes(r.w) == [DOOR_A] and r.sched.data["last_run_local_date"] == "2026-12-20"
+    assert r.sched.data["last_run_outcome"] == "catch_up"
     r2 = await make(opts=_opts(garage_shut_by_time="16:40"), door_a="open",
-                    sched_store=_Store(data={"last_run_local_date": "2026-12-20"}))
+                    sched_store=_armed("16:40", last_run_local_date="2026-12-20"))
     assert closes(r2.w) == []
-    r3 = await make(opts=_opts(garage_shut_by_time="15:59"), door_a="open")  # 61 min ago
+    r3 = await make(opts=_opts(garage_shut_by_time="15:59"), door_a="open",
+                    sched_store=_armed("15:59"))  # 61 min ago
     assert closes(r3.w) == []
-    r4 = await make(opts=_opts(garage_shut_by_time="17:30"), door_a="open")  # later today
+    r4 = await make(opts=_opts(garage_shut_by_time="17:30"), door_a="open",
+                    sched_store=_armed("17:30"))  # later today
     assert closes(r4.w) == []
+    assert r4.sched.data is None or r4.sched.data.get("last_run_local_date") is None
+
+
+@pytest.mark.asyncio
+async def test_catch_up_needs_the_armed_time_persisted_before_the_restart():
+    """Review D-M2: a reload that CHANGES the shut-by time (together with a
+    non-suppressed key) must not fire the new time retroactively. Only a
+    knob equal to the persisted armed time gets the catch-up; a changed
+    (or never-armed) time is stamped set_after_time, no close, no page."""
+    r = await make(opts=_opts(garage_shut_by_time="16:40"), door_a="open",
+                   sched_store=_armed("22:00"))  # was 22:00 before the reload
+    assert closes(r.w) == []
+    assert r.sched.data["last_run_local_date"] == "2026-12-20"
+    assert r.sched.data["last_run_outcome"] == "set_after_time"
+    assert r.sched.data["armed_time"] == "16:40:00"
+    await r.w.advance(60)
+    await tick(r)
+    assert pages(r, "garage_auto:schedule_silent") == []
+    # Never armed before (fresh store): same, no retroactive run.
+    r2 = await make(opts=_opts(garage_shut_by_time="16:40"), door_a="open")
+    assert closes(r2.w) == [] and r2.sched.data["last_run_outcome"] == "set_after_time"
+
+
+@pytest.mark.asyncio
+async def test_shut_by_set_to_a_past_time_stamps_today_and_never_pages():
+    """Reviews A1 / B-M2 / D-L1 (a): at 17:00 the knob is set to 16:00. No
+    retroactive close; today's run is stamped set_after_time so the silent
+    trip-wire stays quiet; tomorrow's timer is armed."""
+    r = await make(opts=_opts(garage_auto_close_enabled=False), door_a="open")
+    await tick(r)
+    r.w.cm_entry.options["garage_shut_by_time"] = "16:00"
+    await tick(r)
+    assert closes(r.w) == []
+    assert r.ctrl.snapshot()["garage_shut_by_last_run"] == "2026-12-20"
+    assert r.ctrl.snapshot()["garage_shut_by_last_outcome"] == "set_after_time"
+    assert [(t["hour"], t["minute"]) for t in r.timers if t["active"]] == [(16, 0)]
+    for _ in range(5):
+        await r.w.advance(60)
+        await tick(r)
+    assert pages(r, "garage_auto:schedule_silent") == []
+    # Set to a time still ahead today: nothing stamped (the timer fires it).
+    r2 = await make(opts=_opts(garage_auto_close_enabled=False), door_a="open")
+    r2.w.cm_entry.options["garage_shut_by_time"] = "17:30"
+    await tick(r2)
+    assert r2.ctrl.snapshot()["garage_shut_by_last_run"] is None
+
+
+@pytest.mark.asyncio
+async def test_catch_up_with_every_door_closed_stamps_today():
+    """Reviews A1 / B-M2 / D-L1 (b): HA back inside the window with every
+    door closed = nothing to do, recorded as catch_up_all_closed; no page."""
+    r = await make(opts=_opts(garage_shut_by_time="16:40"), sched_store=_armed("16:40"))
+    assert closes(r.w) == []
+    assert r.sched.data["last_run_outcome"] == "catch_up_all_closed"
+    await r.w.advance(60)
+    await tick(r)
+    assert pages(r, "garage_auto:schedule_silent") == []
+
+
+@pytest.mark.asyncio
+async def test_restart_after_the_window_stamps_missed_and_never_pages():
+    """Reviews A1 / B-M2 / D-L1 (c): HA back after the 60-min window with a
+    door open: no close (the window is over), the run is recorded as
+    catch_up_window_missed and the trip-wire does not page."""
+    r = await make(opts=_opts(garage_shut_by_time="15:59"), door_a="open",
+                   sched_store=_armed("15:59"))
+    assert closes(r.w) == []
+    assert r.sched.data["last_run_outcome"] == "catch_up_window_missed"
+    await r.w.advance(60)
+    await tick(r)
+    assert pages(r, "garage_auto:schedule_silent") == []
+
+
+@pytest.mark.asyncio
+async def test_pending_retry_survives_a_restart_inside_the_window():
+    """Review D-M3: a close blocked at the shut-by time keeps retrying and
+    alerting after a restart inside the 60-min window (pending persisted
+    with its deadline and start)."""
+    fire_at = T0 + timedelta(minutes=30)
+    r = await make(opts=_opts(garage_shut_by_time="17:30", garage_auto_close_enabled=False),
+                   door_a="open")
+    r.w.now = fire_at
+    r.w.set_state(PRES_A, "on")
+    await _fire(r)  # 17:30: blocked (occupied)
+    assert r.ctrl.snapshot()["garage_shut_by_pending"] == [DOOR_A]
+    saved = dict(r.sched.data)
+    assert saved["pending"][DOOR_A]["deadline"] == (fire_at + timedelta(minutes=60)).isoformat()
+    assert saved["pending"][DOOR_A]["since"] == fire_at.isoformat()
+    # Restart at 17:35 with the persisted store (the World boots at 17:00,
+    # before the knob: no catch-up; the pending is restored from the store).
+    r2 = await make(opts=_opts(garage_shut_by_time="17:30", garage_auto_close_enabled=False),
+                    door_a="open", sched_store=_Store(data=dict(saved)))
+    r2.w.now = fire_at + timedelta(minutes=5)
+    r2.w.set_state(PRES_A, "on")
+    assert r2.ctrl.snapshot()["garage_shut_by_pending"] == [DOOR_A]
+    await tick(r2)
+    assert closes(r2.w) == []  # still blocked; no second run today
+    assert pages(r2, "garage_auto:schedule:") == []
+    r2.w.now = fire_at + timedelta(minutes=15)
+    await tick(r2)
+    assert len(pages(r2, "garage_auto:schedule:")) == 1  # 15 min from the RUN start, not the boot
+    r2.w.set_state(PRES_A, "off")
+    r2.w.now = fire_at + timedelta(minutes=18)
+    await tick(r2)
+    assert closes(r2.w) == [DOOR_A]
+    assert r2.ctrl.snapshot()["garage_shut_by_pending"] == []
+    assert r2.sched.data["pending"] == {}
+    # A pending whose window is already over at boot is dropped on load.
+    stale = dict(saved)
+    stale["pending"] = {DOOR_A: {"deadline": (T0 - timedelta(minutes=1)).isoformat(),
+                                 "since": (T0 - timedelta(minutes=61)).isoformat()}}
+    r3 = await make(opts=_opts(garage_shut_by_time="17:30"), door_a="open",
+                    sched_store=_Store(data=stale))
+    assert r3.ctrl.snapshot()["garage_shut_by_pending"] == []
+
+
+@pytest.mark.asyncio
+async def test_alert_is_keyed_on_the_run_date_across_midnight():
+    """Review A3: a 23:50 run whose alert goes out at 00:06 is stamped
+    against the RUN's day, so the next day's alert is not swallowed."""
+    late = datetime(2026, 12, 20, 23, 50, 0, tzinfo=TZ)
+    r = await make(opts=_opts(garage_shut_by_time="23:50", garage_auto_close_enabled=False),
+                   door_a="open")
+    r.w.now = late
+    r.w.set_state(PRES_A, "on")
+    await _fire(r)
+    assert r.sched.data["last_run_local_date"] == "2026-12-20"
+    r.w.now = late + timedelta(minutes=16)  # 00:06 on the 21st
+    await tick(r)
+    assert len(pages(r, "garage_auto:schedule:")) == 1
+    assert r.sched.data["alerted_local_date"][DOOR_A] == "2026-12-20"
+    # 21st 23:50: a new run, hard refusal (retry cap) -> its own alert.
+    r.w.now = datetime(2026, 12, 21, 23, 50, 0, tzinfo=TZ)
+    r.w.set_state(DOOR_A, "open")
+    r.ctrl._close_failures[DOOR_A] = 3
+    await _fire(r)
+    assert len(pages(r, "garage_auto:schedule:")) == 2
+    assert r.sched.data["alerted_local_date"][DOOR_A] == "2026-12-21"
+
+
+@pytest.mark.asyncio
+async def test_shut_by_inside_the_spring_forward_gap_runs_at_the_first_valid_minute():
+    """Review A4: HA's time tracker skips a 02:30 pattern on the day the
+    clocks jump 02:00 -> 03:00. The tick runs the schedule at the first
+    valid minute after the wall time (03:00) and the trip-wire stays quiet."""
+    from zoneinfo import ZoneInfo
+    chi = ZoneInfo("America/Chicago")
+    r = await make(opts=_opts(garage_shut_by_time="02:30", garage_auto_close_enabled=False),
+                   door_a="open", as_local=lambda d: d.astimezone(chi))
+    # 2027-03-14: 01:59:50 CST, then the first tick after the gap, 03:00:10 CDT.
+    r.w.now = datetime(2027, 3, 14, 1, 59, 50, tzinfo=chi)
+    await tick(r)
+    assert closes(r.w) == []
+    r.w.now = datetime(2027, 3, 14, 3, 0, 10, tzinfo=chi)
+    assert r.w.now.utcoffset() == timedelta(hours=-5)
+    await tick(r)
+    assert closes(r.w) == [DOOR_A]
+    assert r.sched.data["last_run_outcome"] == "dst_gap_tick"
+    assert r.sched.data["last_run_local_date"] == "2027-03-14"
+    r.w.set_state(DOOR_A, "closed")
+    r.w.now = datetime(2027, 3, 14, 3, 31, 0, tzinfo=chi)
+    await tick(r)
+    assert pages(r, "garage_auto:schedule_silent") == []
+    # An ordinary day: the tick never runs it (the timer does; here it did
+    # not fire, so the trip-wire pages as it should).
+    r.w.set_state(DOOR_A, "open")
+    r.w.now = datetime(2027, 3, 15, 2, 31, 0, tzinfo=chi)
+    await tick(r)
+    assert len(closes(r.w)) == 1
+    assert len(pages(r, "garage_auto:schedule_silent")) == 1
+
+
+@pytest.mark.asyncio
+async def test_close_failed_page_is_quiet_after_the_shut_by_alert():
+    """Review D-L2: one notice per door per night. The blocked alert went
+    out; when the blocker clears and the sent close then fails read-back,
+    the helper's close_failed page is suppressed for that door today."""
+    async def run(prior_alert):
+        r = await make(opts=_opts(garage_shut_by_time="17:30", garage_auto_close_enabled=False),
+                       door_a="open")
+        await r.w.advance(1800)
+        r.ctrl._close_failures[DOOR_A] = 2  # the next read-back failure hits the cap
+        if prior_alert:
+            r.w.set_state(PRES_A, "on")
+            await _fire(r)
+            await r.w.advance(15 * 60)
+            await tick(r)
+            assert len(pages(r, "garage_auto:schedule:")) == 1
+            r.w.set_state(PRES_A, "off")
+            await r.w.advance(121)
+            await tick(r)
+        else:
+            await _fire(r)
+        assert closes(r.w) == [DOOR_A]
+        r.w.set_state(DOOR_A, "open")  # read-back fails
+        await r.w.advance(31)
+        return pages(r, "garage_auto:close_failed:")
+    assert await run(prior_alert=True) == []
+    assert len(await run(prior_alert=False)) == 1
+
+
+@pytest.mark.asyncio
+async def test_rearm_dispatches_the_security_entities_signal(monkeypatch):
+    """Review B-M1: a shut-by change (form or entity) re-arms within a tick
+    and pings SIGNAL_SECURITY_ENTITIES_UPDATE so the time entity re-reads
+    the option; an unchanged knob pings nothing."""
+    sent = []
+    monkeypatch.setattr(GA, "async_dispatcher_send", lambda hass, sig, *a: sent.append(sig))
+    r = await make(opts=_opts(garage_shut_by_time="22:00"))
+    assert sent == [GA.SIGNAL_SECURITY_ENTITIES_UPDATE]
+    await tick(r)
+    assert len(sent) == 1
+    r.w.cm_entry.options["garage_shut_by_time"] = "21:30"
+    await tick(r)
+    assert len(sent) == 2
+    r.w.cm_entry.options["garage_shut_by_time"] = ""
+    await tick(r)
+    assert len(sent) == 3
+
+
+def test_shut_by_time_entity_refreshes_from_the_options_on_the_security_signal(monkeypatch):
+    tm = load("time")
+    import homeassistant.helpers.dispatcher as disp
+    connected = []
+    monkeypatch.setattr(disp, "async_dispatcher_connect",
+                        lambda hass, sig, cb: (connected.append((sig, cb)), lambda: None)[1])
+    entry = SimpleNamespace(data={"entry_type": const.ENTRY_TYPE_COORDINATOR_MANAGER},
+                            options={"garage_shut_by_time": "22:00"})
+    ent = tm.GarageShutByTimeEntity(SimpleNamespace(), entry)
+    ent.async_write_ha_state = lambda: None
+    import asyncio
+    asyncio.get_event_loop().run_until_complete(ent.async_added_to_hass())
+    assert [sig for sig, _ in connected] == ["ura_security_entities_update"]
+    entry.options["garage_shut_by_time"] = "21:15"  # the Security form saved
+    connected[0][1]()
+    assert ent.native_value == dt_time(21, 15)
+    entry.options["garage_shut_by_time"] = ""
+    connected[0][1]()
+    assert ent.native_value is None
 
 
 @pytest.mark.asyncio
@@ -838,8 +1193,8 @@ async def test_schedule_store_failure_turns_the_schedule_off():
 
 @pytest.mark.asyncio
 async def test_schedule_silent_tripwire_pages_once_when_the_timer_never_fires():
-    r = await make(opts=_opts(garage_shut_by_time="17:00"))
-    await r.w.advance(29)
+    r = await make(opts=_opts(garage_shut_by_time="17:30"))
+    await r.w.advance(30 * 60 + 29)
     await tick(r)
     assert pages(r, "garage_auto:schedule_silent") == []
     await r.w.advance(1)  # knob + GARAGE_AUTO_TICK_S (30 s)
@@ -848,7 +1203,8 @@ async def test_schedule_silent_tripwire_pages_once_when_the_timer_never_fires():
     await r.w.advance(600)
     await tick(r)
     assert len(pages(r, "garage_auto:schedule_silent")) == 1
-    r2 = await make(opts=_opts(garage_shut_by_time="17:00"))
+    r2 = await make(opts=_opts(garage_shut_by_time="17:30"))
+    await r2.w.advance(30 * 60)
     await _fire(r2)
     await r2.w.advance(60)
     await tick(r2)
@@ -974,6 +1330,28 @@ async def test_security_form_turn_on_accepts_default_and_records_the_opt_in():
 
 
 @pytest.mark.asyncio
+async def test_security_form_turn_on_waits_for_validation_and_needs_the_calibrator():
+    """Reviews B-M3 / D-M1: the calibrator is touched only when the form
+    validates (a lockout overlapping the lock list = no accept, no
+    accepted_at); A6: no calibrator loaded = a form error, not a silent drop."""
+    cls = _step()
+    cal = _Cal()
+    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+        "security_lock_entities": ["lock.front"], "security_lockout_entities": ["lock.front"],
+        "garage_auto_open_turn_on": True,
+    })
+    assert res["type"] == "form"
+    assert res["errors"] == {"security_lockout_entities": "lockout_overlaps_locks"}
+    assert cal.calls == []
+    # No calibrator in hass.data: error, nothing saved.
+    res2 = await cls.async_step_coordinator_security(_fake(), {
+        "security_garage_entities": [DOOR_A], "garage_auto_open_turn_on": True,
+    })
+    assert res2["type"] == "form"
+    assert res2["errors"] == {"garage_auto_open_turn_on": "garage_turn_on_failed"}
+
+
+@pytest.mark.asyncio
 async def test_security_form_shut_by_time_keeps_clears_and_offers_no_legacy_signal():
     cls = _step()
     stored = {"garage_shut_by_time": "22:00:00",
@@ -983,9 +1361,19 @@ async def test_security_form_shut_by_time_keeps_clears_and_offers_no_legacy_sign
     assert {"garage_shut_by_time", "garage_shut_by_clear", "garage_auto_open_turn_on"} <= set(keys)
     sel = next(v for k, v in form["schema"].schema.items() if str(k) == "garage_open_required_signals")
     opts = sel.serialize()["selector"]["select"]["options"]
-    assert "camera_vehicle" not in opts and "exterior_vehicle" in opts
+    assert "camera_vehicle" not in opts and "exterior_vehicle" not in opts  # D-L4
+    assert opts == ["in_car", "house_ble", "phone_gps"]
     default = next(k for k in form["schema"].schema if str(k) == "garage_open_required_signals").default()
     assert default == ["in_car"]
+    # A hand-set `exterior_vehicle` (plan §9, per house on request) is not
+    # offered, does not block Submit, and survives a form save.
+    hand = {"garage_open_required_signals": ["in_car", "exterior_vehicle"]}
+    form2 = await cls.async_step_coordinator_security(_fake(hand), None)
+    assert next(k for k in form2["schema"].schema
+                if str(k) == "garage_open_required_signals").default() == ["in_car"]
+    res = await cls.async_step_coordinator_security(
+        _fake(hand), {"garage_open_required_signals": ["phone_gps"]})
+    assert res["data"]["garage_open_required_signals"] == ["phone_gps", "exterior_vehicle"]
     # Untouched time keeps the stored value; the legacy name is stripped.
     res = await cls.async_step_coordinator_security(
         _fake(stored), {"garage_open_required_signals": ["in_car", "camera_vehicle"]})

@@ -99,6 +99,33 @@ def test_people_form_refuses_an_unknown_bound_door(reg):
     assert res["errors"] == {"base": "people_garage_door_unknown"}
 
 
+def test_people_form_refuses_to_widen_when_every_bound_door_is_stale(reg):
+    """Review A7 (#63 unset vs empty): the form default drops a stale bound
+    door, so an untouched re-save would store "unset" = EVERY door. Refused:
+    the error names the stale door, the stale (fail-closed) binding stays,
+    and the person is still saved once a real door is picked."""
+    flow = _flow(options={CONF_PERSON_PROFILES: {P: {
+        "garage_doors": ["cover.gone"], "car_bluetooth": ["BMW"]}}})
+    res = run(flow.async_step_people_profile({
+        "my_garage": {"garage_doors": [], "car_bluetooth": ["BMW iX"]},
+    }))
+    assert res["type"] == "form"
+    assert res["errors"] == {"base": "people_garage_doors_stale"}
+    assert res["description_placeholders"]["stale_doors"] == "cover.gone"
+    # Re-shown with the stale binding kept (not widened), the other edit kept.
+    res2 = run(flow.async_step_people_profile({
+        "my_garage": {"garage_doors": [DOOR_A], "car_bluetooth": ["BMW iX"]},
+    }))
+    assert res2["type"] == "create_entry", res2
+    prof = res2["data"][CONF_PERSON_PROFILES][P]
+    assert prof["garage_doors"] == [DOOR_A] and prof["car_bluetooth"] == ["BMW iX"]
+    # A person with NO binding clearing the field is still "unset" (every door).
+    flow2 = _flow(options={CONF_PERSON_PROFILES: {P: {"car_bluetooth": ["BMW"]}}})
+    res3 = run(flow2.async_step_people_profile({"my_garage": {"garage_doors": []}}))
+    assert res3["type"] == "create_entry"
+    assert "garage_doors" not in res3["data"][CONF_PERSON_PROFILES][P]
+
+
 def test_strings_carry_the_garage_section_and_error():
     for path in (URA / "strings.json", URA / "translations" / "en.json"):
         data = json.loads(path.read_text())
@@ -106,6 +133,7 @@ def test_strings_carry_the_garage_section_and_error():
         for key in ("garage_doors", "in_car_entities", "car_bluetooth", "phone_trackers"):
             assert sec["data"][key] and sec["data_description"][key], (path, key)
         assert data["options"]["error"]["people_garage_door_unknown"]
+        assert "{stale_doors}" in data["options"]["error"]["people_garage_doors_stale"]
         step = data["options"]["step"]["coordinator_security"]
         for key in ("garage_auto_open_turn_on", "garage_shut_by_time", "garage_shut_by_clear"):
             assert step["data"][key] and step["data_description"][key], (path, key)

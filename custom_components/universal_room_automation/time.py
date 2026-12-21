@@ -142,6 +142,34 @@ class GarageShutByTimeEntity(TimeEntity):
     def available(self) -> bool:
         return True
 
+    async def async_added_to_hass(self) -> None:
+        """Review B-M1 / A5: the key is reload-suppressed, so a Security
+        options-form edit never rebuilds this entity. Re-read the option on
+        the Security entities signal (GarageAutoController dispatches it when
+        the armed time changes), the way the EV onset entity listens to the
+        EC signal."""
+        await super().async_added_to_hass()
+        try:
+            from homeassistant.helpers.dispatcher import async_dispatcher_connect
+            from .domain_coordinators.signals import SIGNAL_SECURITY_ENTITIES_UPDATE
+
+            @callback
+            def _refresh(*_args) -> None:
+                from .const import DEFAULT_GARAGE_SHUT_BY_TIME
+                opts = self._entry.options or {}
+                self._value = _parse_hhmm_to_time(
+                    opts.get(self._key, DEFAULT_GARAGE_SHUT_BY_TIME)
+                )
+                self.async_write_ha_state()
+
+            self.async_on_remove(
+                async_dispatcher_connect(
+                    self.hass, SIGNAL_SECURITY_ENTITIES_UPDATE, _refresh,
+                )
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("GarageShutByTime signal wire-up failed (swallowed)", exc_info=True)
+
     async def async_set_value(self, value: _dt.time | None) -> None:
         self._value = value
         raw = value.strftime("%H:%M") if value else ""
