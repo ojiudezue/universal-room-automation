@@ -50,7 +50,7 @@ def _charger_only_cfg(**extra) -> dict:
 class _Rig:
     """A real EnergyCoordinator on a MockHass with a service-call spy."""
 
-    def __init__(self, entity_config: dict, tou_engine=None) -> None:
+    def __init__(self, entity_config: dict, tou_engine=None, **coord_kw) -> None:
         self.hass = MockHass()
         self.hass.data = {"universal_room_automation": {}}
         self.calls: list[tuple] = []
@@ -72,6 +72,7 @@ class _Rig:
             entity_config=dict(entity_config),
             evse_config=golden.madrone_evse_config(),
             tou_engine=tou_engine if tou_engine is not None else golden._load_engine(),
+            **coord_kw,
         )
         self.nm: list[tuple] = []
 
@@ -103,13 +104,22 @@ def _run(coro):
 # ---------------------------------------------------------------------------
 
 def test_battery_configured_derivation():
-    # Each of the five keys alone ⇒ True (literal key names from the plan §2).
+    # Each key alone ⇒ True (literal key names: the plan §2 five plus the
+    # fix-up's battery read/write + cloud-oracle keys, Review A #2 / B #6).
     for key in (
         "energy_envoy_entity",
         "energy_battery_soc_entity",
         "energy_stream_battery_soc_entity",
         "energy_cloud_battery_soc_fallback_entity",
         "energy_reserve_soc_entity",
+        "energy_storage_mode_entity",
+        "energy_charge_from_grid_entity",
+        "energy_grid_enabled_entity",
+        "energy_battery_power_entity",
+        "energy_battery_capacity_entity",
+        "energy_cloud_reserve_oracle_entity",
+        "energy_cloud_charge_from_grid_oracle_entity",
+        "energy_cloud_storage_mode_oracle_entity",
     ):
         assert ecst.battery_configured_from({key: "sensor.x"}) is True, key
         # Blank value is not configured.
@@ -132,7 +142,7 @@ def test_battery_configured_pushed_to_every_owner_at_init():
         assert c._battery._battery_configured is False
         assert c._ev._battery_configured is False
         assert c._smart_plugs._battery_configured is False
-        assert c.evse_control_permitted() is False
+        assert c.evse_control_permitted is False
         for owner in (c._ev, c._smart_plugs, c._pool, c._solar_follow):
             assert owner._actuation_permitted is False, type(owner).__name__
     finally:
@@ -142,7 +152,7 @@ def test_battery_configured_pushed_to_every_owner_at_init():
         c = rig.coord
         assert c.battery_configured is True
         assert c.rate_plan_source == "legacy"
-        assert c.evse_control_permitted() is True
+        assert c.evse_control_permitted is True
         for owner in (c._ev, c._smart_plugs, c._pool, c._solar_follow):
             assert owner._actuation_permitted is True
     finally:
@@ -778,7 +788,7 @@ def test_rate_plan_absent_key_is_legacy_golden():
     try:
         assert "energy_rate_plan_source" not in golden.madrone_entity_config()
         assert rig.coord.rate_plan_source == "legacy"
-        assert rig.coord.evse_control_permitted() is True
+        assert rig.coord.evse_control_permitted is True
     finally:
         rig.close()
 
@@ -794,7 +804,7 @@ def test_rate_plan_rate_file_missing_fails_closed():
         rig = _Rig(_charger_only_cfg(energy_rate_plan_source="rate_file"),
                    tou_engine=TOURateEngine(file_status=status))
         try:
-            assert rig.coord.evse_control_permitted() is permitted, status
+            assert rig.coord.evse_control_permitted is permitted, status
             assert rig.coord._ev._actuation_permitted is permitted
         finally:
             rig.close()
@@ -803,13 +813,13 @@ def test_rate_plan_rate_file_missing_fails_closed():
     rig = _Rig(_charger_only_cfg(energy_rate_plan_source="rate_file"),
                tou_engine=loaded)
     try:
-        assert rig.coord.evse_control_permitted() is True
+        assert rig.coord.evse_control_permitted is True
     finally:
         rig.close()
     # legacy with an absent file is NOT fail-closed (PEC fallback, INV-3).
     rig = _Rig(_charger_only_cfg(), tou_engine=TOURateEngine(file_status="absent"))
     try:
-        assert rig.coord.evse_control_permitted() is True
+        assert rig.coord.evse_control_permitted is True
     finally:
         rig.close()
 
@@ -863,9 +873,18 @@ def test_options_flow_rate_plan_default_rate_file_present_is_legacy():
 
 def test_options_flow_rate_plan_default_stored_value_wins():
     assert _flow_default(
+        {}, {"energy_envoy_entity": "sensor.e",
+             "energy_rate_plan_source": "builtin_pec"},
+        file_present=True,
+    ) == "builtin_pec"
+    assert _flow_default(
+        {}, {"energy_rate_plan_source": "none"}, file_present=True,
+    ) == "none"
+    # Fix-up (Review B #1): a stored `none` meeting a battery shows legacy.
+    assert _flow_default(
         {}, {"energy_envoy_entity": "sensor.e", "energy_rate_plan_source": "none"},
         file_present=True,
-    ) == "none"
+    ) == "legacy"
 
 
 def test_rate_plan_source_is_a_construction_key():
@@ -964,13 +983,62 @@ def test_options_save_untouched_legacy_is_not_written():
                        {"energy_rate_plan_source": "legacy"})
     assert res["type"] == "create_entry", res
     assert "energy_rate_plan_source" not in res["data"]
-    # An explicit non-legacy choice is written.
-    res = _energy_step({}, {"energy_rate_plan_source": "none"})
-    assert res["data"].get("energy_rate_plan_source") == "none"
+    # A non-default choice on a battery house is written.
+    res = _energy_step({"energy_reserve_soc_entity": "number.r"},
+                       {"energy_rate_plan_source": "builtin_pec"})
+    assert res["data"].get("energy_rate_plan_source") == "builtin_pec"
     # A stored legacy is kept as stored.
     res = _energy_step({"energy_rate_plan_source": "legacy"},
                        {"energy_rate_plan_source": "legacy"})
     assert res["data"].get("energy_rate_plan_source") == "legacy"
+
+
+def test_options_save_untouched_none_default_not_written_on_bare_house():
+    """Fix-up (Review A #3): a no-battery house with no stored key shows the
+    computed default `none`; saving it untouched writes NOTHING (absent =
+    legacy), so an existing install's charger control is not silently
+    stopped. A value different from the default IS written."""
+    assert _field_default(_energy_step({}, None), "energy_rate_plan_source") == "none"
+    res = _energy_step({}, {"energy_rate_plan_source": "none"})
+    assert res["type"] == "create_entry", res
+    assert "energy_rate_plan_source" not in res["data"]
+    res = _energy_step({}, {"energy_rate_plan_source": "builtin_pec"})
+    assert res["data"].get("energy_rate_plan_source") == "builtin_pec"
+    # Once a value is stored, an equal-to-default submit is kept as written.
+    res = _energy_step({"energy_rate_plan_source": "rate_file"},
+                       {"energy_rate_plan_source": "none"})
+    assert res["data"].get("energy_rate_plan_source") == "none"
+
+
+def test_options_save_rejects_none_with_battery():
+    """Fix-up (Review B #1): `none` with a battery configured is a form error
+    (plain-words text), not a save. Battery via a widened presence key
+    (storage mode) proves the check uses `battery_configured_from`.
+    Discriminator: the same `none` on a house with a stored non-default
+    value and no battery saves."""
+    for battery in ({"energy_reserve_soc_entity": "number.r"},
+                    {"energy_storage_mode_entity": "select.sm"}):
+        res = _energy_step(battery, {"energy_rate_plan_source": "none"})
+        assert res["type"] == "form", res
+        assert res["errors"].get("energy_rate_plan_source") == (
+            "rate_plan_none_with_battery"), res["errors"]
+    res = _energy_step({"energy_rate_plan_source": "builtin_pec"},
+                       {"energy_rate_plan_source": "none"})
+    assert res["type"] == "create_entry", res
+    assert res["data"].get("energy_rate_plan_source") == "none"
+
+
+def test_rate_plan_none_error_text_is_plain_words():
+    import json
+    import pathlib
+    root = pathlib.Path(ecst.__file__).resolve().parents[1]
+    want = ("A home battery needs a rate plan. Choose your rate file or the "
+            "built-in plan.")
+    for rel in ("strings.json", "translations/en.json"):
+        data = json.loads((root / rel).read_text())
+        # Same home as every other Energy-step error (step-level block).
+        errs = data["options"]["step"]["coordinator_energy"]["error"]
+        assert errs["rate_plan_none_with_battery"] == want, rel
 
 
 # ---------------------------------------------------------------------------
@@ -989,5 +1057,394 @@ def test_tou_period_sensor_exposes_profile_attributes():
         assert attrs["rate_plan_source"] == "none"
         assert attrs["evse_control_permitted"] is False
         assert attrs["battery_configured"] is False
+    finally:
+        rig.close()
+
+
+# ===========================================================================
+# FIX-UP PASS (reviews A/B/C, 2026-12-20)
+# ===========================================================================
+
+PLUG = "switch.fixup_plug"
+
+
+def _rig_none(**kw):
+    return _Rig(_charger_only_cfg(energy_rate_plan_source="none"), **kw)
+
+
+# --- item 1: `none` is not valid with a battery (runtime defence) ----------
+
+def test_rate_plan_none_with_battery_resolves_legacy(caplog):
+    """Stored `none` + a configured battery ⇒ the EC runs `legacy` (actuation
+    permitted, the file toggle honoured) and logs ONE warning per EC
+    construction. Discriminator: `none` without a battery stays `none`."""
+    import logging
+    cfg = dict(golden.madrone_entity_config(), energy_rate_plan_source="none")
+    with caplog.at_level(logging.WARNING):
+        rig = _Rig(cfg)
+    try:
+        assert rig.coord.rate_plan_source == "legacy"
+        assert rig.coord.evse_control_permitted is True
+        assert rig.coord._ev._actuation_permitted is True
+    finally:
+        rig.close()
+    warns = [r for r in caplog.records
+             if "rate plan 'none' is stored but a home battery" in r.getMessage()]
+    assert len(warns) == 1
+    assert ecst.tou_file_enabled_for_source(cfg, True) is True
+    assert ecst.resolve_rate_plan_source(cfg) == "legacy"
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        rig = _rig_none()
+    try:
+        assert rig.coord.rate_plan_source == "none"
+        assert rig.coord.evse_control_permitted is False
+    finally:
+        rig.close()
+    assert not [r for r in caplog.records
+                if "home battery is configured" in r.getMessage()]
+
+
+# --- item 2: one-time discharge of URA's own holds -------------------------
+
+_EV_OWN_SETS = ("_paused_by_us", "_paused_by_grid_cap", "_paused_by_battery_drain",
+                "_paused_by_fill_priority", "_paused_by_arbitrage",
+                "_paused_by_blind_window", "_paused_by_dp")
+
+
+@pytest.mark.parametrize("attr", _EV_OWN_SETS)
+def test_no_rate_plan_releases_own_evse_hold_once(attr):
+    rig = _rig_none()
+    try:
+        rig.hass.set_state(EV_SW, "off")
+        getattr(rig.coord._ev, attr).add("garage_a")
+        sent = _run(rig.coord._release_own_holds_for_no_rate_plan())
+        assert rig.calls == [("switch", "turn_on", {"entity_id": EV_SW})]
+        assert sent == [EV_SW]
+        assert not getattr(rig.coord._ev, attr)
+        # Second tick: nothing held → nothing sent (ONE compensating call).
+        rig.calls.clear()
+        _run(rig.coord._release_own_holds_for_no_rate_plan())
+        assert rig.calls == []
+    finally:
+        rig.close()
+
+
+def test_own_release_never_fires_when_actuation_permitted():
+    """Madrone shape (legacy): the helper is inert and keeps the hold."""
+    rig = _Rig(golden.madrone_entity_config())
+    try:
+        rig.hass.set_state(EV_SW, "off")
+        rig.coord._ev._paused_by_us.add("garage_a")
+        assert _run(rig.coord._release_own_holds_for_no_rate_plan()) == []
+        assert rig.calls == []
+        assert rig.coord._ev._paused_by_us == {"garage_a"}
+    finally:
+        rig.close()
+
+
+def test_own_release_skips_on_charger_and_load_shed_peer():
+    rig = _rig_none()
+    try:
+        # Already ON: bookkeeping cleared, no command.
+        rig.hass.set_state(EV_SW, "on")
+        rig.coord._ev._paused_by_us.add("garage_a")
+        _run(rig.coord._release_own_holds_for_no_rate_plan())
+        assert rig.calls == [] and not rig.coord._ev._paused_by_us
+        # Load shed also holds it: left to the load-shed release.
+        rig.hass.set_state(EV_SW, "off")
+        rig.coord._ev._paused_by_us.add("garage_a")
+        rig.coord._ev._paused_by_load_shed.add("garage_a")
+        _run(rig.coord._release_own_holds_for_no_rate_plan())
+        assert rig.calls == []
+        assert not rig.coord._ev._paused_by_us
+        assert rig.coord._ev._paused_by_load_shed == {"garage_a"}
+    finally:
+        rig.close()
+
+
+def test_own_release_skipped_in_observation_mode():
+    rig = _rig_none()
+    try:
+        rig.hass.set_state(EV_SW, "off")
+        rig.coord._ev._paused_by_us.add("garage_a")
+        rig.coord._observation_mode = True
+        _run(rig.coord._release_own_holds_for_no_rate_plan())
+        assert rig.calls == []
+        assert rig.coord._ev._paused_by_us == {"garage_a"}
+    finally:
+        rig.close()
+
+
+@pytest.mark.parametrize("attr", ("_paused_by_us", "_paused_by_battery_drain",
+                                  "_paused_by_fill_priority"))
+def test_no_rate_plan_releases_own_plug_hold_once(attr):
+    rig = _rig_none(smart_plug_entities=[PLUG])
+    try:
+        rig.hass.set_state(PLUG, "off")
+        getattr(rig.coord._smart_plugs, attr).add(PLUG)
+        sent = _run(rig.coord._release_own_holds_for_no_rate_plan())
+        assert rig.calls == [("switch", "turn_on", {"entity_id": PLUG})]
+        assert sent == [PLUG]
+        assert not getattr(rig.coord._smart_plugs, attr)
+        rig.calls.clear()
+        _run(rig.coord._release_own_holds_for_no_rate_plan())
+        assert rig.calls == []
+    finally:
+        rig.close()
+
+
+def test_no_rate_plan_restores_solar_follow_throttle_once():
+    """A saved pre-throttle value is written back once (raw — `_write_amps`
+    stays closed); a touched bay below the sanity floor goes to the restore
+    amps (48); bookkeeping is dropped."""
+    rig = _rig_none()
+    try:
+        sf = rig.coord._solar_follow
+        sf._original_amps = {"garage_a": 32.0}
+        _run(rig.coord._release_own_holds_for_no_rate_plan())
+        assert rig.calls == [("number", "set_value", {"entity_id": EV_LIM, "value": 32.0})]
+        assert sf._original_amps == {}
+        rig.calls.clear()
+        _run(rig.coord._release_own_holds_for_no_rate_plan())
+        assert rig.calls == []
+        # Touched bay left at 6 A (below the 8 A-ish sanity floor).
+        rig.hass.set_state(EV_LIM, "6")
+        sf._touched = {"garage_a"}
+        _run(sf.release_own_limits_no_rate_plan())
+        assert rig.calls == [("number", "set_value", {"entity_id": EV_LIM, "value": 48.0})]
+        assert sf._touched == set()
+        # The rate-driven write path is still closed.
+        rig.calls.clear()
+        _run(sf._write_amps(EV_LIM, 20))
+        assert rig.calls == []
+    finally:
+        rig.close()
+
+
+def test_solar_follow_tick_releases_own_throttle_under_none():
+    """Wire-in anchor for the call inside `SolarFollowController._tick_body`
+    (the restore pass must never run under `none`: it would pop the saved
+    value as "done" while the dropped write left the bay throttled)."""
+    rig = _rig_none()
+    try:
+        sf = rig.coord._solar_follow
+        sf._did_boot_reconcile = True
+        sf._original_amps = {"garage_a": 40.0}
+        _run(sf._tick())
+        assert rig.calls == [("number", "set_value", {"entity_id": EV_LIM, "value": 40.0})]
+        assert sf._original_amps == {}
+    finally:
+        rig.close()
+
+
+def test_decision_tick_releases_db_restored_pause_under_none():
+    """Wire-in anchor for the call in the decision tick: a real day under
+    `none` with a DB-restored `_paused_by_us` (charger off) sends exactly ONE
+    turn_on to slot A, on the first tick, and nothing else ever. The same
+    seed at Madrone (legacy, 00:00 off-peak) never sends this first-tick
+    turn_on from the release helper."""
+    def _seed(coord, hass):
+        hass.set_state(EV_SW, "off")
+        coord._ev._paused_by_us.add("garage_a")
+    rec = _run(golden.run_golden_day(
+        entity_config=_charger_only_cfg(energy_rate_plan_source="none"),
+        seed=_seed))
+    slot_a = [(r["t"], c) for r in rec for c in r["calls"]
+              if c[2].get("entity_id") in (EV_SW, EV_LIM)]
+    assert slot_a == [("00:00", ["switch", "turn_on", {"entity_id": EV_SW}])]
+
+
+# --- item 3: load shedding is gated under `none` ---------------------------
+
+def _shed_ready(rig):
+    c = rig.coord
+    c._load_shedding_enabled = True
+    c._load_shedding_sustained_minutes = 5
+    c._get_effective_shedding_threshold = lambda: 1.0
+    c._battery._effective_import_kw = lambda: (20.0, 20.0, 0.0)
+    rig.hass.set_state("number.pool_speed", "75")
+    c._pool._speed_entity = "number.pool_speed"
+    return c
+
+
+def test_load_shedding_never_sheds_under_none():
+    """Sustained import over threshold at peak: a rate-plan house sheds the
+    pool (discriminator); a `none` house sheds nothing and books nothing."""
+    rig = _Rig(_charger_only_cfg(energy_rate_plan_source="builtin_pec"))
+    try:
+        c = _shed_ready(rig)
+        c._update_load_shedding("peak")
+        _run(rig.drain())
+        assert c._load_shedding_active_level >= 1
+        assert any(x[:2] == ("number", "set_value")
+                   and x[2]["entity_id"] == "number.pool_speed"
+                   for x in rig.calls), rig.calls
+    finally:
+        rig.close()
+    rig = _rig_none()
+    try:
+        c = _shed_ready(rig)
+        for _ in range(3):
+            c._update_load_shedding("peak")
+        _run(rig.drain())
+        assert c._load_shedding_active_level == 0
+        assert rig.calls == []
+        assert not c._ev._paused_by_load_shed
+    finally:
+        rig.close()
+
+
+def test_load_shedding_releases_active_tiers_under_none():
+    """A shed restored from the DB (pool reduced + EV shed while on) is
+    released FIRST through the existing restore path; the EV turn_on is
+    URA's own release and gets past the backstop."""
+    rig = _rig_none()
+    try:
+        c = _shed_ready(rig)
+        from custom_components.universal_room_automation.domain_coordinators.energy_pool import (
+            POOL_REDUCED_SPEED,
+        )
+        rig.hass.set_state("number.pool_speed", str(POOL_REDUCED_SPEED))
+        c._pool._original_speed = 75
+        rig.hass.set_state(EV_SW, "off")
+        c._ev._paused_by_load_shed.add("garage_a")
+        c._ev._load_shed_was_on_at_shed["garage_a"] = True
+        c._load_shedding_active_level = 2           # pool + ev
+        c._update_load_shedding("peak")
+        _run(rig.drain())
+        assert c._load_shedding_active_level == 0
+        assert ("switch", "turn_on", {"entity_id": EV_SW}) in rig.calls
+        assert ("number", "set_value", {"entity_id": "number.pool_speed",
+                                        "value": 75}) in rig.calls
+        assert not c._ev._paused_by_load_shed
+        n = len(rig.calls)
+        c._update_load_shedding("peak")
+        _run(rig.drain())
+        assert len(rig.calls) == n
+    finally:
+        rig.close()
+
+
+# --- item 5: cloud settings-lag page gated without a battery ---------------
+
+def test_cloud_settings_lag_page_gated_without_battery():
+    from datetime import timedelta
+    from homeassistant.util import dt as _dt
+    for configured, want in ((True, 1), (False, 0)):
+        rig = _Rig(golden.madrone_entity_config())
+        try:
+            b = rig.coord._battery
+            b._battery_configured = configured
+            b._cloud_lag_alert_s = 60
+            b._read_cloud_settings_max_age_s = lambda now=None: 10_000.0
+            fired = []
+            b._fire_d2_nm = lambda **kw: fired.append(kw.get("title"))
+            t0 = _dt.utcnow()
+            b._evaluate_cloud_settings_lag(now=t0)
+            b._evaluate_cloud_settings_lag(now=t0 + timedelta(minutes=30))
+            assert len(fired) == want, (configured, fired)
+        finally:
+            rig.close()
+
+
+# --- item 7a: backstop drops a smart-plug command under `none` -------------
+
+def test_rate_plan_none_backstop_drops_plug_command():
+    rig = _Rig(golden.madrone_entity_config(), smart_plug_entities=[PLUG])
+    try:
+        c = rig.coord
+        c._rate_plan_none = True
+        for svc in ("switch.turn_off", "switch.turn_on"):
+            _run(c._execute_service_action({"service": svc, "target": PLUG}))
+        assert rig.calls == []
+        c._rate_plan_none = False
+        _run(c._execute_service_action({"service": "switch.turn_off", "target": PLUG}))
+        assert rig.calls == [("switch", "turn_off", {"entity_id": PLUG})]
+    finally:
+        rig.close()
+
+
+# --- item 7b: battery backstop over every entity-map write key -------------
+
+_BATTERY_WRITE_KEYS = {
+    "energy_storage_mode_entity": "select.fx_storage_mode",
+    "energy_reserve_soc_entity": "number.fx_reserve",
+    "energy_grid_enabled_entity": "switch.fx_grid_enabled",
+    "energy_charge_from_grid_entity": "switch.fx_charge_from_grid",
+    "energy_cloud_reserve_oracle_entity": "number.fx_cloud_reserve",
+    "energy_cloud_charge_from_grid_oracle_entity": "switch.fx_cloud_cfg",
+    "energy_cloud_storage_mode_oracle_entity": "select.fx_cloud_storage_mode",
+}
+
+
+@pytest.mark.parametrize("conf_key", sorted(_BATTERY_WRITE_KEYS))
+def test_battery_not_configured_backstop_drops_every_battery_key(conf_key):
+    eid = _BATTERY_WRITE_KEYS[conf_key]
+    rig = _Rig(dict(golden.madrone_entity_config(), **_BATTERY_WRITE_KEYS))
+    try:
+        c = rig.coord
+        spec = {"service": "switch.turn_on", "target": eid}
+        c._battery_configured = False
+        _run(c._execute_service_action(dict(spec)))
+        assert rig.calls == [], conf_key
+        c._battery_configured = True
+        _run(c._execute_service_action(dict(spec)))
+        assert rig.calls == [("switch", "turn_on", {"entity_id": eid})]
+    finally:
+        rig.close()
+
+
+def test_dispatch_own_release_is_narrow():
+    """The explicit bypass carries only release services and never a battery
+    entity: a turn_off to an EVSE under `none`, and a reserve write with no
+    battery, still hit the backstop. A turn_on to the EVSE goes out."""
+    rig = _Rig(golden.madrone_entity_config())
+    try:
+        c = rig.coord
+        c._rate_plan_none = True
+        c._battery_configured = False
+        assert _run(c._dispatch_own_release(
+            {"service": "switch.turn_off", "target": EV_SW}, reason="t")) is False
+        assert _run(c._dispatch_own_release(
+            {"service": "number.set_value", "target": RESERVE,
+             "data": {"value": 10}}, reason="t")) is False
+        assert rig.calls == []
+        assert _run(c._dispatch_own_release(
+            {"service": "switch.turn_on", "target": EV_SW}, reason="t")) is True
+        assert rig.calls == [("switch", "turn_on", {"entity_id": EV_SW})]
+    finally:
+        rig.close()
+
+
+def test_solar_follow_release_inert_when_actuation_permitted():
+    """Madrone shape: the solar-follow release never writes and keeps the
+    saved value for the normal restore pass."""
+    rig = _Rig(golden.madrone_entity_config())
+    try:
+        sf = rig.coord._solar_follow
+        sf._original_amps = {"garage_a": 32.0}
+        assert _run(sf.release_own_limits_no_rate_plan()) == []
+        assert rig.calls == []
+        assert sf._original_amps == {"garage_a": 32.0}
+    finally:
+        rig.close()
+
+
+def test_solar_follow_tick_under_none_keeps_failed_release_for_retry():
+    """The early return after the release matters: when the release write
+    fails, the saved value must stay for the next tick. Running on into the
+    normal restore pass would 'restore' through the closed write path and
+    drop the bookkeeping, stranding the bay throttled."""
+    rig = _rig_none()
+    try:
+        async def _boom(*a, **k):
+            raise RuntimeError("charger offline")
+        rig.hass.services = SimpleNamespace(async_call=_boom)
+        sf = rig.coord._solar_follow
+        sf._did_boot_reconcile = True
+        sf._original_amps = {"garage_a": 40.0}
+        _run(sf._tick())
+        assert sf._original_amps == {"garage_a": 40.0}
     finally:
         rig.close()

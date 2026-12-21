@@ -5176,6 +5176,72 @@ class SolarFollowController:
             return (None, "stale")
         return (watts, "")
 
+    # -- own-limit release under rate plan `none` (WIGTON-EVSE-EVIQO-1) --
+    async def release_own_limits_no_rate_plan(self):
+        """Fix-up (Review B #2): under rate plan `none` `_write_amps` drops
+        every write, so a bay URA throttled before (`_original_amps`,
+        restored from the DB, or a `_touched` bay left below the sanity
+        floor) would stay throttled forever. Put each back ONCE with a raw
+        call (URA undoing its own write, not a rate decision; the gate in
+        `_write_amps` stays closed), then drop the bookkeeping. A failed
+        write keeps the entry for the next tick. Returns the entities
+        written. No-op when actuation is permitted or in observation mode.
+        """
+        if getattr(self, "_actuation_permitted", True) is not False:
+            return []
+        try:
+            if self._coord._observation_mode:  # noqa: SLF001
+                return []
+        except Exception:  # noqa: BLE001
+            pass
+        written = []
+        mutated = False
+        todo = {k: float(v) for k, v in self._original_amps.items()}
+        for evse_id in list(self._touched):
+            if evse_id in todo:
+                continue
+            entity = self._limit_entity(evse_id)
+            a = self._read_amps(entity) if entity else None
+            if entity is None or (a is not None and a >= SOLAR_FOLLOW_CAPTURE_SANITY_A):
+                self._touched.discard(evse_id)
+                mutated = True
+                continue
+            if a is None:
+                continue  # unreadable — retry next tick
+            todo[evse_id] = float(SOLAR_FOLLOW_RESTORE_AMPS)
+        for evse_id, amps in todo.items():
+            entity = self._limit_entity(evse_id)
+            if entity is None:
+                self._original_amps.pop(evse_id, None)
+                self._touched.discard(evse_id)
+                mutated = True
+                continue
+            try:
+                await self.hass.services.async_call(
+                    "number", "set_value",
+                    {"entity_id": entity, "value": float(int(amps))},
+                    blocking=False,
+                )
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning(
+                    "solar-follow: own-limit release of %s raised — retry "
+                    "next tick", entity, exc_info=True,
+                )
+                continue
+            self._original_amps.pop(evse_id, None)
+            self._touched.discard(evse_id)
+            self._last_commanded[evse_id] = float(int(amps))
+            self._last_state[evse_id] = "restored"
+            mutated = True
+            written.append(entity)
+            _LOGGER.info(
+                "solar-follow: released URA's own throttle on %s → %d A "
+                "(no rate plan)", entity, int(amps),
+            )
+        if mutated:
+            await self._persist()
+        return written
+
     # -- restore pass (§5.2 step 1) ------------------------------------
     async def _restore_pass(self):
         # CF-1 fix-up (CONVERGENT ×3): write FIRST, pop ONLY on success.
@@ -5364,6 +5430,14 @@ class SolarFollowController:
             if k not in known or k not in _active_now
         ]:
             self._notdraw_ticks.pop(gone, None)
+
+        # WIGTON-EVSE-EVIQO-1 fix-up (Review B #2): under rate plan `none`
+        # every limit write is dropped, so the restore pass / boot reconcile
+        # would pop their bookkeeping as "success" while the bay stays
+        # throttled. Hand back URA's own throttle once, then do nothing.
+        if getattr(self, "_actuation_permitted", True) is False:
+            await self.release_own_limits_no_rate_plan()
+            return
 
         # CF-4(c) fix-up: run boot reconciliation BEFORE the enabled gate.
         # Previous order returned on the disabled path before the backstop

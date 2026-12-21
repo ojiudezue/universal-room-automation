@@ -187,7 +187,8 @@ def _set_states(hass: MockHass, tick: int, clock: _Clock) -> None:
 
 async def run_golden_day(*, force_battery_configured: bool | None = None,
                          force_evse_permitted: bool | None = None,
-                         entity_config: dict | None = None) -> list[dict]:
+                         entity_config: dict | None = None,
+                         seed=None) -> list[dict]:
     from custom_components.universal_room_automation.domain_coordinators.energy import (
         EnergyCoordinator,
     )
@@ -271,6 +272,11 @@ async def run_golden_day(*, force_battery_configured: bool | None = None,
             det.append([dict(x) for x in out])
             return out
         coord._ev.determine_actions = _spy_det
+
+        # Optional pre-day seed (e.g. a DB-restored pause) — fix-up tests
+        # only; the golden recording passes none.
+        if seed is not None:
+            seed(coord, hass)
 
         dispatched: list = []
         _real_send = disp.async_dispatcher_send

@@ -5039,10 +5039,21 @@ class EnergyCoordinator(BaseCoordinator):
             RATE_PLAN_SOURCE_NONE,
             RATE_PLAN_SOURCE_RATE_FILE,
             battery_configured_from,
+            rate_plan_none_overridden_by_battery,
             resolve_rate_plan_source,
         )
         self._battery_configured = battery_configured_from(ec)
         self._rate_plan_source = resolve_rate_plan_source(ec)
+        if rate_plan_none_overridden_by_battery(ec):
+            # Fix-up (Review B #1): `none` is not valid with a battery (the
+            # options flow rejects it). A stored one resolved to `legacy`;
+            # say so once per EC construction (computed once, here).
+            _LOGGER.warning(
+                "Energy: rate plan 'none' is stored but a home battery is "
+                "configured — using 'legacy' (a battery needs a rate plan; "
+                "choose the rate file or the built-in plan in the Energy "
+                "options)",
+            )
         _file_ok = getattr(self._tou, "file_status", None) == "ok"
         # `rate_file` fails CLOSED on a missing / rejected file (never PEC).
         self._rate_plan_none = (
@@ -5084,11 +5095,150 @@ class EnergyCoordinator(BaseCoordinator):
         """The configured rate-plan source (absent key = legacy)."""
         return getattr(self, "_rate_plan_source", "legacy")
 
+    @property
     def evse_control_permitted(self) -> bool:
         """False when the house has no usable rate plan (`none`, or
         `rate_file` with a missing / rejected file): no rate-driven
         actuation of any EVSE / plug / pool, neutral HVAC constraint."""
         return getattr(self, "_rate_plan_none", False) is not True
+
+    # WIGTON-EVSE-EVIQO-1 fix-up (Review B #2, suppression needs a
+    # discharge). Rate plan `none` (or `rate_file` failing closed) closes
+    # every rate-driven owner and the `_execute_service_action` backstop, so
+    # a hold URA itself placed BEFORE (DB-restored `_paused_by_us` etc., a
+    # solar-follow throttle) would never be undone: the owner that would
+    # release it no longer runs, and its turn_on would hit the backstop.
+    # The discharge: release each such hold ONCE and clear its bookkeeping.
+    # Level-triggered on non-empty bookkeeping (nothing can add to it under
+    # `none`, so each restored hold is released exactly once; a restore that
+    # lands after the first tick is still caught). Never runs when actuation
+    # is permitted (Madrone: legacy).
+    _OWN_HOLD_EV_SETS: tuple[str, ...] = (
+        "_paused_by_us", "_paused_by_grid_cap", "_paused_by_battery_drain",
+        "_paused_by_fill_priority", "_paused_by_arbitrage",
+        "_paused_by_blind_window", "_paused_by_dp",
+    )
+    _OWN_HOLD_PLUG_SETS: tuple[str, ...] = (
+        "_paused_by_us", "_paused_by_battery_drain", "_paused_by_fill_priority",
+    )
+    async def _dispatch_own_release(
+        self, action_spec: dict[str, Any], *, reason: str,
+    ) -> bool:
+        """Send ONE command that undoes URA's OWN earlier hold, bypassing the
+        rate-plan backstop explicitly (raw service call).
+
+        Not a rate decision: it hands a charger / plug / current limit back
+        to the state it had before URA acted. Only the release services
+        (`switch.turn_on`, `number.set_value`) take this path; anything else
+        goes through `_execute_service_action`, backstop included. Returns
+        True when the call was sent without raising.
+        """
+        service = action_spec.get("service", "")
+        target = action_spec.get("target", "")
+        # Release services only, never a battery entity: anything else takes
+        # the normal path (backstop included).
+        if (
+            service not in ("switch.turn_on", "number.set_value")
+            or target in _battery_command_targets(self)
+        ):
+            await self._execute_service_action(action_spec)
+            return False
+        domain, svc = service.split(".", 1)
+        svc_data = {**(action_spec.get("data") or {})}
+        if target and "entity_id" not in svc_data:
+            svc_data["entity_id"] = target
+        try:
+            await self.hass.services.async_call(domain, svc, svc_data, blocking=True)
+        except Exception as e:  # noqa: BLE001
+            _LOGGER.warning(
+                "Energy: own-hold release %s on %s failed (%s): %s",
+                service, target, reason, e,
+            )
+            return False
+        _LOGGER.info(
+            "Energy: released URA's own hold — %s on %s (%s; no rate plan)",
+            service, target, reason,
+        )
+        return True
+
+    async def _release_own_holds_for_no_rate_plan(self) -> list[str]:
+        """Under rate plan `none`, release every EVSE / plug pause URA itself
+        still holds and the solar-follow throttle, once. Returns the entity
+        ids a release command was sent to (empty when nothing was held or
+        actuation is permitted).
+
+        A device also held by load shedding is left to the load-shed release
+        (`_update_load_shedding`, same tick, which honours its own
+        was-on-at-shed rule). A device already ON gets no command.
+        """
+        if getattr(self, "_rate_plan_none", False) is not True:
+            return []
+        if getattr(self, "_observation_mode", False):
+            return []
+        sent: list[str] = []
+        ev = getattr(self, "_ev", None)
+        if ev is not None:
+            held: set[str] = set()
+            for _attr in self._OWN_HOLD_EV_SETS:
+                held |= set(getattr(ev, _attr, ()) or ())
+            for evse_id in sorted(held):
+                for _attr in self._OWN_HOLD_EV_SETS:
+                    _s = getattr(ev, _attr, None)
+                    if _s is not None:
+                        _s.discard(evse_id)
+                if evse_id in (getattr(ev, "_paused_by_load_shed", ()) or ()):
+                    continue
+                switch_entity = (ev._evse.get(evse_id, {}) or {}).get("switch")
+                if not switch_entity:
+                    continue
+                if ev._get_evse_state(evse_id).get("is_on"):
+                    continue
+                if await self._dispatch_own_release(
+                    {"service": "switch.turn_on", "target": switch_entity,
+                     "data": {}},
+                    reason="evse_hold_release",
+                ):
+                    sent.append(switch_entity)
+            # Intent-only bookkeeping (no command): nothing may act on it
+            # under `none`, so it must not survive to a later plan change.
+            for _attr in ("_proactive_offpeak_holds", "_excess_solar_active"):
+                _s = getattr(ev, _attr, None)
+                if _s:
+                    _s.clear()
+        plugs = getattr(self, "_smart_plugs", None)
+        if plugs is not None:
+            held_p: set[str] = set()
+            for _attr in self._OWN_HOLD_PLUG_SETS:
+                held_p |= set(getattr(plugs, _attr, ()) or ())
+            for entity_id in sorted(held_p):
+                for _attr in self._OWN_HOLD_PLUG_SETS:
+                    _s = getattr(plugs, _attr, None)
+                    if _s is not None:
+                        _s.discard(entity_id)
+                if entity_id in (getattr(plugs, "_paused_by_load_shed", ()) or ()):
+                    continue
+                st = self.hass.states.get(entity_id)
+                if st is not None and st.state == "on":
+                    continue
+                if await self._dispatch_own_release(
+                    {"service": "switch.turn_on", "target": entity_id,
+                     "data": {}},
+                    reason="plug_hold_release",
+                ):
+                    sent.append(entity_id)
+            _s = getattr(plugs, "_proactive_offpeak_holds", None)
+            if _s:
+                _s.clear()
+        sf = getattr(self, "_solar_follow", None)
+        if sf is not None:
+            try:
+                sent.extend(await sf.release_own_limits_no_rate_plan())
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning(
+                    "Energy: solar-follow own-limit release raised",
+                    exc_info=True,
+                )
+        return sent
 
     # ------------------------------------------------------------------
     # Blind-window EVSE guard — public accessors (D1)
@@ -7829,6 +7979,11 @@ class EnergyCoordinator(BaseCoordinator):
 
             # Execute actions (skipped in observation mode)
             if not self._observation_mode:
+                # WIGTON-EVSE-EVIQO-1 fix-up (Review B #2): under rate plan
+                # `none` hand back any charger / plug / current limit URA
+                # itself still holds (restored from the DB). No-op unless
+                # `_rate_plan_none` (never at Madrone) and something is held.
+                await self._release_own_holds_for_no_rate_plan()
                 # Fix-up B-CRIT-1 / B-CRIT-2 — BREAKER-SAFETY CHOKEPOINT.
                 # Extracted into _execute_breaker_safe_dispatch so the
                 # ordering invariant is directly unit-testable. See the
@@ -10322,6 +10477,21 @@ class EnergyCoordinator(BaseCoordinator):
         Threshold auto-learns from historical 90th percentile peak import
         after 30 days of data.
         """
+        if getattr(self, "_rate_plan_none", False) is True:
+            # WIGTON-EVSE-EVIQO-1 fix-up (Review A #1 / B #3): load shedding
+            # is rate-driven actuation (pool / EV / plug sheds), so under rate
+            # plan `none` it never sheds and books no `_paused_by_load_shed`.
+            # A tier still active (restored from the DB after the plan was
+            # switched to `none`) is released FIRST through the existing
+            # restore path; its EV / plug turn_on is URA releasing its own
+            # earlier shed, so it goes out through `_dispatch_own_release`.
+            if self._load_shedding_active_level > 0:
+                self._release_all_active_tiers(
+                    reason="no_rate_plan", own_release=True,
+                )
+            self._load_shedding_active_level = 0
+            self._sustained_import_readings.clear()
+            return
         if not self._load_shedding_enabled:
             # B-CRIT-1 fix-up: disabling load-shedding mid-shed must
             # release all active tiers (defer-checks honor manual-off /
@@ -10508,7 +10678,9 @@ class EnergyCoordinator(BaseCoordinator):
                     )
                 )
 
-    def _release_all_active_tiers(self, *, reason: str) -> None:
+    def _release_all_active_tiers(
+        self, *, reason: str, own_release: bool = False,
+    ) -> None:
         """Release every currently-active load-shed tier (top-down).
 
         load-shedding-correctness fix-up B-CRIT-1: shared helper for the
@@ -10529,7 +10701,15 @@ class EnergyCoordinator(BaseCoordinator):
             except IndexError:
                 continue
             try:
-                self._execute_shed_action(target, activate=False)
+                if own_release:
+                    # WIGTON-EVSE-EVIQO-1: rate plan `none` release (see
+                    # `_update_load_shedding`); kwarg passed only then so
+                    # the pre-cycle call shape is unchanged.
+                    self._execute_shed_action(
+                        target, activate=False, own_release=True,
+                    )
+                else:
+                    self._execute_shed_action(target, activate=False)
             except Exception as e:  # noqa: BLE001 — defensive
                 _LOGGER.warning(
                     "Energy: load-shed bulk-release of %s failed (%s) — "
@@ -10540,7 +10720,9 @@ class EnergyCoordinator(BaseCoordinator):
             "Energy: released %d load-shed tiers (reason=%s)", level, reason,
         )
 
-    def _execute_shed_action(self, target: str, activate: bool) -> None:
+    def _execute_shed_action(
+        self, target: str, activate: bool, own_release: bool = False,
+    ) -> None:
         """Execute or release a load shedding action for the given target.
 
         Uses the subsystem controllers' action pattern — generates service call
@@ -10851,7 +11033,14 @@ class EnergyCoordinator(BaseCoordinator):
             pass
 
         for action_spec in actions:
-            self.hass.async_create_task(self._execute_service_action(action_spec))
+            if own_release and not activate:
+                # WIGTON-EVSE-EVIQO-1: releasing URA's own shed under rate
+                # plan `none` (the backstop would drop an EVSE / plug turn_on).
+                self.hass.async_create_task(self._dispatch_own_release(
+                    action_spec, reason="load_shed_release",
+                ))
+            else:
+                self.hass.async_create_task(self._execute_service_action(action_spec))
         if actions:
             _LOGGER.info(
                 "Energy: Load shed %s — %s (%d actions)",

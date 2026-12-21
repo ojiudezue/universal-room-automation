@@ -1467,11 +1467,29 @@ DEFAULT_ENERGY_RATE_PLAN_SOURCE: Final = RATE_PLAN_SOURCE_LEGACY
 
 
 def resolve_rate_plan_source(cfg: dict | None) -> str:
-    """The configured rate-plan source. Absent / blank / unknown = legacy."""
+    """The effective rate-plan source. Absent / blank / unknown = legacy.
+
+    Fix-up (Review B #1): `none` is not valid at a house with a battery
+    (the battery strategy needs a rate plan). The options flow rejects it;
+    a stored `none` that still meets a configured battery resolves to
+    `legacy` here (defence in depth). The coordinator logs the WARNING
+    (`rate_plan_none_overridden_by_battery`)."""
     raw = (cfg or {}).get(CONF_ENERGY_RATE_PLAN_SOURCE)
-    if raw in RATE_PLAN_SOURCES:
-        return raw
-    return DEFAULT_ENERGY_RATE_PLAN_SOURCE
+    if raw not in RATE_PLAN_SOURCES:
+        return DEFAULT_ENERGY_RATE_PLAN_SOURCE
+    if raw == RATE_PLAN_SOURCE_NONE and battery_configured_from(cfg):
+        return RATE_PLAN_SOURCE_LEGACY
+    return raw
+
+
+def rate_plan_none_overridden_by_battery(cfg: dict | None) -> bool:
+    """True when the STORED value is `none` but a battery is configured, so
+    `resolve_rate_plan_source` returned `legacy` instead."""
+    cfg = cfg or {}
+    return (
+        cfg.get(CONF_ENERGY_RATE_PLAN_SOURCE) == RATE_PLAN_SOURCE_NONE
+        and battery_configured_from(cfg)
+    )
 
 
 def resolve_tou_rate_file(cm_config: dict | None) -> str:
@@ -1538,17 +1556,31 @@ def rate_plan_form_default(cfg: dict | None, rate_file_present: bool) -> str:
 # v4.0.12: Envoy auto-derive — one entity picker derives all Envoy entities
 CONF_ENERGY_ENVOY_ENTITY: Final = "energy_envoy_entity"
 
+CONF_ENERGY_BATTERY_CAPACITY_ENTITY: Final = "energy_battery_capacity_entity"
+
 # WIGTON-EVSE-EVIQO-1 D1 — the option keys whose presence means the house has
 # a battery URA manages. Config-derived ONLY (never live entity health: that
 # would flap on an outage and silence a real "Envoy Offline" page, plan §6).
 # `energy_battery_soc_entity` is also filled from the Envoy serial by
 # `derive_envoy_config` when an Envoy is set, which this list agrees with.
+# Fix-up (Review A #2 / B #6): every battery READ or WRITE key counts — the
+# storage mode / grid-enabled / charge-from-grid write entities, battery
+# power + capacity reads, and the three cloud write-target oracles — so a
+# house that configures any battery entity is never treated as battery-less.
 BATTERY_PRESENCE_KEYS: Final = (
     CONF_ENERGY_ENVOY_ENTITY,
     CONF_ENERGY_BATTERY_SOC_ENTITY,
     CONF_ENERGY_STREAM_BATTERY_SOC_ENTITY,
     CONF_ENERGY_CLOUD_BATTERY_SOC_FALLBACK_ENTITY,
     CONF_ENERGY_RESERVE_SOC_ENTITY,
+    CONF_ENERGY_STORAGE_MODE_ENTITY,
+    CONF_ENERGY_CHARGE_FROM_GRID_ENTITY,
+    CONF_ENERGY_GRID_ENABLED_ENTITY,
+    CONF_ENERGY_BATTERY_POWER_ENTITY,
+    CONF_ENERGY_BATTERY_CAPACITY_ENTITY,
+    CONF_ENERGY_CLOUD_RESERVE_ORACLE_ENTITY,
+    CONF_ENERGY_CLOUD_CHARGE_FROM_GRID_ORACLE_ENTITY,
+    CONF_ENERGY_CLOUD_STORAGE_MODE_ORACLE_ENTITY,
 )
 
 
@@ -1557,8 +1589,6 @@ def battery_configured_from(cfg: dict | None) -> bool:
     cfg = cfg or {}
     return any(bool(cfg.get(k)) for k in BATTERY_PRESENCE_KEYS)
 
-
-CONF_ENERGY_BATTERY_CAPACITY_ENTITY: Final = "energy_battery_capacity_entity"
 CONF_ENERGY_LIFETIME_CONSUMPTION_ENTITY: Final = "energy_lifetime_consumption_entity"
 CONF_ENERGY_LIFETIME_PRODUCTION_ENTITY: Final = "energy_lifetime_production_entity"
 # EC-SOLAR-LIFETIME-COUNTER-FLAP-1 (v5.103.82) — rung 1 (module constant):
@@ -3241,6 +3271,11 @@ RESERVE_SET_VALUE_WRITERS: tuple[tuple[str, str, str, int], ...] = (
     ("energy.py",         "_execute_shed_action",       "non_reserve", 2),  # pool speed
     ("energy_pool.py",    "determine_actions",          "non_reserve", 2),  # pool speed
     ("energy_pool.py",    "_write_amps",                "non_reserve", 1),  # EVSE amps
+    # WIGTON-EVSE-EVIQO-1 fix-up: rate plan `none` hands back URA's own
+    # earlier EVSE / plug / pool / current-limit hold (never a battery
+    # entity — `_dispatch_own_release` routes those to the backstop).
+    ("energy.py",         "_dispatch_own_release",      "non_reserve", 1),  # release svc
+    ("energy_pool.py",    "release_own_limits_no_rate_plan", "non_reserve", 1),  # EVSE amps
     ("radar_tuning.py",   "async_send_radar_settings",  "non_reserve", 1),  # radar device numbers
     # EC strategy revision build 2 (R3b): the Enphase DTG schedule LIMIT (a
     # schedule stop %, not reserve_soc), written by the one DTG reconciler.

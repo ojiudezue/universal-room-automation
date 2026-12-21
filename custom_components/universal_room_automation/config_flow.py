@@ -6206,14 +6206,20 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             # `clear_sensor_fields` pattern (:12391).
             _clear_grid = user_input.pop("clear_grid_fields", []) or []
             saved_options = {**self._config_entry.options, **user_input}
-            # WIGTON-EVSE-EVIQO-1 D2: an untouched `legacy` on an entry with no
-            # stored key is not written (absent == legacy), so saving the
-            # Energy form on an existing install is not an option change and
-            # does not trigger the parent reload.
+            # WIGTON-EVSE-EVIQO-1 D2 + fix-up (Review A #3): with no value
+            # stored before, a submitted value EQUAL TO THE FORM DEFAULT is
+            # not written, whichever value that default is (absent ==
+            # legacy). So saving the Energy form untouched on an existing
+            # install is not an option change (no parent reload) and never
+            # silently stops charger control on a no-battery house whose
+            # computed default is `none`. The default is computed from the
+            # entry as stored BEFORE this save, i.e. the form that was shown.
             if (
-                saved_options.get(CONF_ENERGY_RATE_PLAN_SOURCE) == "legacy"
-                and CONF_ENERGY_RATE_PLAN_SOURCE not in self._config_entry.options
+                CONF_ENERGY_RATE_PLAN_SOURCE not in self._config_entry.options
                 and CONF_ENERGY_RATE_PLAN_SOURCE not in self._config_entry.data
+                and CONF_ENERGY_RATE_PLAN_SOURCE in saved_options
+                and saved_options.get(CONF_ENERGY_RATE_PLAN_SOURCE)
+                == await self._async_rate_plan_form_default()
             ):
                 saved_options.pop(CONF_ENERGY_RATE_PLAN_SOURCE, None)
             if not user_input.get(CONF_ENERGY_SOLAR_ENTITY):
@@ -6288,6 +6294,20 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     continue
                 if _submitted == _stored:
                     saved_options.pop(_ck, None)
+
+            # WIGTON-EVSE-EVIQO-1 fix-up (Review B #1): `none` is not valid
+            # with a home battery (the battery strategy would keep running on
+            # the built-in plan). Checked on the merged config AFTER the
+            # clears above, so a battery removed in this same save counts as
+            # removed.
+            from .domain_coordinators.energy_const import (
+                RATE_PLAN_SOURCE_NONE as _RP_NONE,
+                battery_configured_from as _battery_cfg_from,
+            )
+            if user_input.get(CONF_ENERGY_RATE_PLAN_SOURCE) == _RP_NONE and (
+                _battery_cfg_from({**self._config_entry.data, **saved_options})
+            ):
+                errors[CONF_ENERGY_RATE_PLAN_SOURCE] = "rate_plan_none_with_battery"
 
             submitted_envoy = user_input.get(CONF_ENERGY_ENVOY_ENTITY) or ""
             if submitted_envoy:

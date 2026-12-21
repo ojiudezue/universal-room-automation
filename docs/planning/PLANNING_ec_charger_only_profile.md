@@ -67,7 +67,12 @@ Not in the identity domain (no F1-F5 fact produced or consumed).
   (TOU, ensure-on, onset, excess-solar, solar-follow, blind-window, DP, load-shed, fill-priority, force-charge,
   restore/reconcile) produced it; (b) the `SIGNAL_ENERGY_CONSTRAINT` payload to HVAC is the neutral constraint
   (no coast / shed / pre-cool derived from a TOU period); (c) no other TOU-period consumer (pre-cool, DPM,
-  `hvac_covers.py:407 update(energy_constraint)`) acts on a PEC period the house does not have.
+  `hvac_covers.py:407 update(energy_constraint)`) acts on a PEC period the house does not have; (d) no load
+  shedding, grid import cap or excess-solar charging (fix-up 2026-12-20, Review B #4: under "No rate plan" URA
+  never starts, stops or throttles the charger on its own). The only EVSE / plug / current-limit commands are the
+  one-time hand-back of a hold URA itself placed before the switch (`_release_own_holds_for_no_rate_plan`, through
+  the narrow `_dispatch_own_release`). `none` is valid only with no battery: the options form rejects it when
+  `battery_configured_from` is True, and a stored `none` meeting a battery resolves to `legacy` (one WARNING).
 - **INV-3 (Madrone byte-identical):** with Madrone's config (key absent, Envoy + SOC configured, rate file
   enabled and present) the action list, NM sends and sensor states are identical to pre-cycle for every tick.
 
@@ -86,7 +91,7 @@ Fire check: Madrone = True (all five set), Wigton = False. Trip-wire: none neede
 **`rate_plan_source` (NEW).** Producer: options flow; key absent ⇒ `"legacy"` (today's behaviour:
 file if enabled+valid else PEC). Values: `legacy`, `rate_file`, `builtin_pec`, `none`. Consumer:
 `__init__.py:4155-4175` engine construction (`none` still constructs the PEC engine so arithmetic code
-paths are unchanged — see non-goal N3) + the EVSE gate `evse_control_permitted()` + an attribute on
+paths are unchanged — see non-goal N3) + the EVSE gate `evse_control_permitted` + an attribute on
 the TOU period sensor. Forward trace: `none` must reach every EVSE emission owner (§3 table B).
 
 **Charger values at Wigton.** Producer: Eviqo MQTT. `sensor.evipower_dfk9_power` is **kW**. Already
@@ -129,17 +134,17 @@ and `grep -n "services.async_call(\|_execute_service_action(\|_write_amps(" doma
 
 | Site | Owner | Gate |
 |---|---|---|
-| `energy_pool.py:1319` `EVSEController.determine_actions` (TOU pause :1405, blind-window :1410-1530, ensure-on, onset, excess-solar) | EVSE TOU/ensure-on/onset/solar | **Single consumer-side gate** in `_execute_service_action` (below) PLUS early `return []` when `not evse_control_permitted()` so pool bookkeeping (`_paused_by_us`, holds) stays empty |
+| `energy_pool.py:1319` `EVSEController.determine_actions` (TOU pause :1405, blind-window :1410-1530, ensure-on, onset, excess-solar) | EVSE TOU/ensure-on/onset/solar | **Single consumer-side gate** in `_execute_service_action` (below) PLUS early `return []` when `not evse_control_permitted` so pool bookkeeping (`_paused_by_us`, holds) stays empty |
 | `energy_pool.py:4984` `_write_amps` (callers :5092 restore, :5493 solar-follow, :5571) | current-limit writes | gate inside `_write_amps` |
-| `energy.py:6580, 6731, 6878, 7041` DP transition / reversion / must-start release / restore reconcile | drain precedence | gate on `battery_configured and evse_control_permitted()` at the top of each |
-| `energy.py:8838` `_execute_service_action` (all 20+ callers :7703-:10648) | everything routed | **backstop**: drop + debug-log any action whose target is a configured EVSE switch/limit entity when `not evse_control_permitted()`; drop any battery-entity target when `not battery_configured` |
+| `energy.py:6580, 6731, 6878, 7041` DP transition / reversion / must-start release / restore reconcile | drain precedence | gate on `battery_configured and evse_control_permitted` at the top of each |
+| `energy.py:8838` `_execute_service_action` (all 20+ callers :7703-:10648) | everything routed | **backstop**: drop + debug-log any action whose target is a configured EVSE switch/limit entity when `not evse_control_permitted`; drop any battery-entity target when `not battery_configured` |
 | `energy_battery.py:9135` `force_redispatch` | battery writes | GATE on `battery_configured` |
 | `energy_dtg.py:157` | DTG switch | GATE (Table A row) |
 | load-shed EVSE owners (`_paused_by_load_shed`, `energy_pool.py:708`) | load shed | covered by the `_execute_service_action` backstop; load shedding is a non-goal, not re-designed |
 
 The backstop at `_execute_service_action` is the guarantee; the per-owner gates keep bookkeeping honest
 (an owner that thinks it paused a charger it never paused would later "resume" it). Both are required.
-`evse_control_permitted()` = `rate_plan_source != "none"`.
+`evse_control_permitted` = `rate_plan_source != "none"`.
 
 **Table C — rate-driven actuation outside the EVSE (INV-2b/c; added after plan review, verified).**
 
@@ -224,7 +229,7 @@ stream + cloud SOC + reserve entity set, rate file enabled and present (PEC file
 `_send_nm_alert` call (title, severity), and the `SIGNAL_ENERGY_CONSTRAINT` payload. Commit the recording as JSON.
 On the branch, replay and assert **exact equality**.
 - **Mutation proof:** force `battery_configured=False` ⇒ RED (Envoy Offline page missing); force
-  `evse_control_permitted()=False` ⇒ RED (boundary pause missing, constraint neutral).
+  `evse_control_permitted=False` ⇒ RED (boundary pause missing, constraint neutral).
 - **Test:** `test_madrone_golden_day_byte_identical`.
 
 ### D3: Wigton enablement (operator steps + one validation pass; no code)

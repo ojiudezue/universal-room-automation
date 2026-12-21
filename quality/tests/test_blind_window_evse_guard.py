@@ -860,6 +860,23 @@ EVSE_TURN_ON_SITE_CONTRACT = {
         # ride-authority latch so the next tick cannot re-capture.
         "guard_covered_via_liveness_helper",
     ),
+    # WIGTON-EVSE-EVIQO-1 fix-up (Review B #2): rate plan `none` hands back
+    # a hold URA itself placed earlier (one turn_on per held EVSE / plug,
+    # then the bookkeeping is cleared). Not guard-covered by design: under
+    # `none` every EVSE owner, the blind-window guard included, is closed,
+    # so no guard claim can exist to defer to; a battery house cannot
+    # resolve to `none` (it resolves `legacy`). Behavioural proofs:
+    # test_ec_charger_only_profile.py::test_no_rate_plan_releases_own_*.
+    "no_rate_plan_own_evse_release": (
+        "custom_components/universal_room_automation/domain_coordinators/energy.py",
+        'reason="evse_hold_release"',
+        "no_rate_plan_own_release",
+    ),
+    "no_rate_plan_own_plug_release": (
+        "custom_components/universal_room_automation/domain_coordinators/energy.py",
+        'reason="plug_hold_release"',
+        "no_rate_plan_own_release",
+    ),
     # D-MED-1 (Batch 6) — the `dp_reversion_resume` entry above is
     # discovered by the enumerator's NEW positional-idiom scanner in
     # addition to the hand-list. No new contract entry needed for the

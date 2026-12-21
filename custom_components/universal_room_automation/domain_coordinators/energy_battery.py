@@ -1849,7 +1849,13 @@ class BatteryStrategy:
 
         Kill-switch: CONF_CLOUD_LAG_ALERT_S == 0 disables NM (attribute
         still populated so the observer sees the raw age). Never raises.
+
+        WIGTON-EVSE-EVIQO-1 fix-up (Review B #6): no battery configured →
+        no "Enphase cloud settings lag" page (there is no battery whose
+        command echo could be stale). Returns before any timer bookkeeping.
         """
+        if getattr(self, "_battery_configured", True) is False:
+            return
         from datetime import timedelta
         from homeassistant.util import dt as dt_util
         from .energy_const import (

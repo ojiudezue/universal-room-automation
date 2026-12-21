@@ -10080,9 +10080,8 @@ class EnergyTOUPeriodSensor(AggregationEntity, SensorEntity):
             # (configured source; whether rate-driven actuation is allowed;
             # whether a battery is configured).
             "rate_plan_source": getattr(energy, "rate_plan_source", "legacy"),
-            "evse_control_permitted": (
-                energy.evse_control_permitted()
-                if hasattr(energy, "evse_control_permitted") else True
+            "evse_control_permitted": getattr(
+                energy, "evse_control_permitted", True,
             ),
             "battery_configured": getattr(energy, "battery_configured", True),
         }
