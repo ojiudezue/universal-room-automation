@@ -1,0 +1,25 @@
+{
+  "format_version": "2.1",
+  "entry_id": "452",
+  "author": "ojiudezue",
+  "session_id": "claude_20261221_210802_ship_v5_109_5",
+  "timestamp": "2026-12-21T21:08:02Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.5 shipped: Garage: one-step turn-on, approach cameras, in-garage car count + failsafe field; training setup calibrator",
+  "summary": "Garage: one-step turn-on, approach cameras, in-garage car count + failsafe field; training setup calibrator",
+  "why": "Shipped as one Tier-3 release because the four pieces share the garage settings page and the auto-open/close decision path. Operator rejected the 8-9 field setup as horrendously complicated, so turn-on became one step with derived defaults and the manual car-camera list is only an optional failsafe. Car count confirms only: a camera or count never opens a door; a car-left close needs both NVRs to agree when both cover the camera, falling back to the live one if one is down. Training kept only for genuinely hard thresholds. Reviews A/B/D per piece plus ~11 orchestrator mutation drills red. Full-suite name-diff: 108 order-dependent NEW names, all pass alone and not caused by the release tests (830 passed pairwise) -> pre-existing pollution; the one real regression (calibration key peak vs TOU wording guard) fixed before ship.",
+  "implications": "Shipped DECISION-TRAINING-MODE-1, GARAGE-ONE-STEP-TURN-ON-1, GARAGE-ARRIVE-DEPART-AUTO-1 at v5.109.5; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.5.md (Live criteria).",
+  "revisit_trigger": "Madrone garage snapshot sensor attr garage_auto_car_sources lists garage_a/garage_b Frigate car cameras after restart, and the first real Garage A open/close after the family returns shows a decision row with car_count evidence in the URA DB",
+  "refs": {
+    "cards": [
+      "DECISION-TRAINING-MODE-1",
+      "GARAGE-ONE-STEP-TURN-ON-1",
+      "GARAGE-ARRIVE-DEPART-AUTO-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.5.md"
+    ],
+    "release_notes": "Combined release of v5.109.3 (training setup), v5.109.4 (one-step garage turn-on, approach cameras) and v5.109.5 (in-garage car count with Protect cross-check, optional car-camera field). See docs/readmes/README_v5.109.3.md, README_v5.109.4.md, README_v5.109.5.md."
+  }
+}
