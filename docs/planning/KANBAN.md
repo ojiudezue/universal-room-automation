@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T16:48:42-06:00_ - _Data commit: `c19e36e3a55c`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T16:51:02-06:00_ - _Data commit: `dd38e27d3167`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -2209,7 +2209,7 @@ _created 2026-12-21 03:17 · updated 2026-12-21 05:10 · refined_
 
 ### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 16:14 · updated 2026-12-21 16:50 · refined_
+_created 2026-12-20 16:14 · updated 2026-12-21 17:44 · refined_
 - **Problem / Solution:**
   - Problem: URA's energy coordinator assumes Madrone's setup (Pedernales time-of-day rates and a home battery). Turned on at Wigton, which has only a car charger, it would switch the charger off in the evening on a rate plan Wigton does not...
 - **Origin:** 2026-12-20 - Operator: install tsightler/eviqo at Wigton and connect the charger; 'the first real energy device'.
@@ -2218,7 +2218,7 @@ _created 2026-12-20 16:14 · updated 2026-12-21 16:50 · refined_
 - **Tags:** config-first, institutional-context, no-fabrication-verify
 - **Parsimony:** [BUILD as config (verify fit first)] URA at Wigton cannot see or manage the only energy device.
 - **Refs:** https://github.com/tsightler/eviqo; docs/planning/PLANNING_ec_charger_only_profile.md
-- **Forensic keys (19):**
+- **Forensic keys (20):**
   - `fit_check_2026_12_20`: Discovery: MQTT auto-discovery by the Eviqo add-on (cloud login to the Eviqo account, publishes HA discovery to Mosquitto via auto_* broker creds); working as designed. URA side: EC options have EVSE slots A/B = power sensor (device_clas...
   - `operator_decision_2026_12_20`: PICK A: turn on the energy coordinator at Wigton for the charger only ('Yes'). Rate plan: ask in the questionnaire (added as Garage Q7).
   - `scope_probe_2026_12_20`: Read-only probe (ura-prober 17:14, key sites re-read by me): enabling EC as-is at Wigton would fight manual control. (1) No rate file -> the built-in PEC table applies (energy_tou.py:66 'rate_table or PEC_TOU_RATES'); December mid_peak 0...
@@ -2238,6 +2238,7 @@ _created 2026-12-20 16:14 · updated 2026-12-21 16:50 · refined_
   - `rate_from_bill_2026-12-21`: Nov 29 2026 bill (photo from operator): Energy Texas 'Come & Take It 12', contract 2026-07-16 to 2027-07-16 (rolls to variable rate if not renewed), contract rate 7.308c/kWh; CenterPoint delivery $114.89/1764.494 kWh = 6.511c/kWh + $4.81...
   - `rate_file_staged_2026-12-21`: Wrote /config/universal_room_automation/tou_rates.json at Wigton (copy: docs/planning/rates/wigton_tou_rates.json): one all-year off_peak period 0-24 @ 0.07308, export 0, delivery_per_kwh 0.065112, service 4.81. URA validator: 0 errors; ...
   - `finding_flat_rate_ensure_on`: energy_pool.py determine_actions ~1771-1790: at off_peak, if the charger switch is off, URA calls switch.turn_on (charge_on_or_defer) every decision tick. A flat all-day off_peak plan would make URA re-start the Eviqo whenever it is off ...
+  - `operator_2026-12-21_energy_tab_unplugged`: "Not plugged in state. The charger should respect that and maybe not say 'start charging', literally impossible if not plugged in" -> Energy tab rule: the charge button follows sensor.evipower_dfk9_status; unplugged = disabled 'Plug in t...
 
 ### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#5 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **unreviewed**
