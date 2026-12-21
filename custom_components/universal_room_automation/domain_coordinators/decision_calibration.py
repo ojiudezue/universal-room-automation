@@ -490,6 +490,13 @@ class DecisionCalibrator:
             fresh.spec = spec
             fresh.ledger_hash = new_hash
             fresh.registered_at = now
+            if had_history and d.state == OPERATOR_ACCEPTED and d.accepted_t is not None:
+                # Garage completion I0: an operator-accepted operating point
+                # is the operator's decision, not a training result; a
+                # schema change restarts the ledger but keeps it acting.
+                fresh.state = OPERATOR_ACCEPTED
+                fresh.accepted_t = d.accepted_t
+                fresh.threshold = d.threshold if d.threshold is not None else d.accepted_t
             self._decisions[spec.decision_id] = fresh
             d = fresh
             if had_history:
@@ -1161,6 +1168,27 @@ class DecisionCalibrator:
         d.state = OPERATOR_ACCEPTED
         d.accepted_t = float(d.offer["t"])
         d.threshold = d.accepted_t
+        self._save()
+        return True
+
+    def accept_default(self, decision_id: str, threshold: float, now: datetime) -> bool:
+        """Garage completion I0 (T12, minimal shim; DECISION-TRAINING-MODE-1's
+        rewrite may replace it): the operator's "turn on" action puts a
+        registered decision in ``operator_accepted`` at ``threshold`` NOW,
+        from any state, without a decline or an offer. The seed / derived
+        LR table stays; the clock and ledger keep accruing (``derive`` is
+        frozen in this state until a new accept). ``threshold`` outside
+        (0, 1] or an unregistered decision = False, nothing changes."""
+        d = self._decisions.get(decision_id)
+        try:
+            t = float(threshold)
+        except (TypeError, ValueError):
+            return False
+        if d is None or d.spec is None or self._load_failed or not (0.0 < t <= 1.0):
+            return False
+        d.state = OPERATOR_ACCEPTED
+        d.accepted_t = t
+        d.threshold = t
         self._save()
         return True
 

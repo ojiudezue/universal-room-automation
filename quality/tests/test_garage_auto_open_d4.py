@@ -37,7 +37,7 @@ P = "person.oji"
 T0 = datetime(2026, 12, 20, 17, 0, 0, tzinfo=TZ)
 LONG_AGO = T0 - timedelta(hours=2)
 BLACKOUT = 900
-IN = {"phone_gps": "near", "in_car": "on", "house_ble": "home", "camera_vehicle": "off"}
+IN = {"phone_gps": "near", "in_car": "on", "house_ble": "home", "exterior_vehicle": "off"}
 
 
 class _Reg:
@@ -1008,7 +1008,7 @@ async def test_prompt_yes_without_evidence_is_blocked():
     await ready(r, score=0.5)
     assert await consider(r) == "prompted"
     r.prod.set(P, DOOR, 0.5, signals={"phone_gps": "far", "in_car": "off",
-                                       "house_ble": "away", "camera_vehicle": "off"})
+                                       "house_ble": "away", "exterior_vehicle": "off"})
     out = await r.ao.async_handle_action(f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR}")
     assert out == "blocked"
     assert "no_evidence" in r.ctrl.last_decision["blockers"]

@@ -532,3 +532,50 @@ A/B/C(mutation)/D + G; orchestrator re-mutation of the ring-key sites, `door_not
 - **T13 (NEW) sweep and D1 at Wigton:** enabling Security there arms the 30-min sweep and the empty-garage close, which
   close the garage all day, beyond the household's "shut by a set time" ask. Options: sweep + D1 on (Madrone behaviour);
   D1 off + sweep interval long, shut-by only (closest to the ask); or ask the household.
+
+---
+
+## 13. Build corrections (2026-12-20, branch `garage-completion`; code wins)
+
+Citations re-verified during the build. Where the plan and the code disagreed, the code is recorded here and the plan
+text above is NOT retro-edited (so the review trail stays legible).
+
+| Plan says | Code (verified) | Effect on the build |
+|---|---|---|
+| `security_lock_regime.py:597` `_is_resident` | `def _is_resident` is at :598; the rule is now the module function `is_resident(person, cfg)` (+ `excluded_persons(cfg)`) with the method delegating | §1.4 reuse done as "extract, no second copy" |
+| `camera_census._get_integration_camera_list` at :2431, used :2830 | `def` at :2827; :2431 is a caller | B1 does not call it: the exterior set is read directly from the INTEGRATION entry's `CONF_PERIMETER_CAMERAS` in `GarageAutoController._perimeter_cameras()` (same option, no cross-module private call) |
+| `security.py:561`, `__init__.py:3854` sweep "30 min" | default 30 and the unit is MINUTES (`security.py:963` `timedelta(minutes=...)`); Madrone's live CM value is 60 | T13 wording unchanged; the sweep is a period, not the shut-by |
+| `notification_manager.py`, `security_garage_auto.py`, `decision_calibration.py` cited without a directory | all three live under `domain_coordinators/` | none |
+| `accept_offer` :1157 "requires DECLINED" | confirmed; hence the new `accept_default(decision_id, threshold, now)` (I0), callable from ANY state, called only from the Security form's turn-on action | §6 I0 |
+| INV-C1 rejection rules: room camera, not perimeter, cover device | B0 §4 found `camera.garage_b_2` perimeter-listed AND in a garage area, so a third rule was added: a camera whose own area is a configured door's garage area is interior (`garage_area`). Rejections are logged once per door at WARNING and exposed as `garage_auto_rejected_approach_cameras` | INV-C1 holds with the extra rule; the plan's two-list wording was insufficient for the live config |
+| B2a "iCloud3 tracker on each `person.*`" | NOT done on the HA person (coordinator 2026-12-20). Linked inside URA: People → My garage → `phone_trackers` (registry platform must be `icloud3` or `mobile_app`; validated in the form AND again in the producer). Mirror dedupe: an iCloud3 tracker whose `mobile_app` attribute names a tracker already in the person's GPS set is dropped as the same evidence source (B0 finding 2) | B2a gate GO stands; no `.storage/person` edit |
+| B2b binding: "stale binding = unbound" | a `garage_doors` entry no longer configured yields NO effective doors (not "every door"); the person is scored, never acted for, until the profile is fixed | fail-closed on config drift |
+| §7 B2 "auto-open only with exactly one bound door" | implemented as blocker `multi_door_person`; AND when an auto attempt is blocked only by that, the evaluation falls through to the ask prompt even above the open threshold, so a two-door unbound person is asked, not silently ignored | T6 |
+| §6 (1) `accept_default` from setup/boot | never; only the explicit turn-on toggle on the Security form, which also stores `garage_auto_open_accepted_at` in CM options | coordinator note (1) |
+| §6 (2) `arrival_nb_v2` hash reset drops OPERATOR_ACCEPTED | `register()` now carries OPERATOR_ACCEPTED + `accepted_t` + threshold onto the fresh record after a hash reset (cheap, done) | coordinator note (2) |
+| §6 (4) override vs calibrator | `CONF_GARAGE_OPEN_MIN_CONFIDENCE` still wins; the source in effect is exposed as `garage_auto_open_threshold_source` (`operator_min_confidence` / `calibrator` / `default`) | coordinator note (4) |
+| B3 catch-up "no catch-up on a day whose run already happened" | enforced in `async_run_schedule` (persisted `last_run_local_date`), the catch-up only checks the window; one site, not two | INV-C3 unchanged |
+| `_schedule_try` outcome table `already_*` | unreachable by construction (both callers filter on the door's state synchronously before calling); kept as a defensive row, not mutation-anchored | review note |
+
+### 13.1 Review fix-up (2026-12-20, reviews A / B / D / G; commit 6bc7c0cf0)
+
+| Finding | Plan said | Decided / built |
+|---|---|---|
+| G-HIGH-1 | §7 B2 test `test_phone_only_arrival_opens_at_near_without_ble`; B2h "the in-car minimum signal ... still appl[ies]" | Operator: "the phone will be all we have in some cases"; misses go to "fail-safe + ask prompt". Built: the minimum-signal rule gates the AUTO open only; when it is the only blocker (alone or with `multi_door_person`) the ask prompt goes out. The prompt's own rule is the access class: phone GPS (approach/near/home) or house BLE home must be present; camera-only never prompts. The planned test is replaced by `test_phone_only_arrival_is_prompted_not_opened` (named for what it asserts: prompt, not open) + `test_camera_only_evidence_never_prompts`. The default rule stays `("in_car",)`; the per-house choice (G) is the operator's at the checkpoint, with the README runbook for producing in-car per person |
+| A2 / D-L3 | §13 "falls through to the prompt ... the operator picks by answering" | the prompt named ONE door. Built: `_send_door_choice` generalised (`verb`, `with_no`, title/message/location); the multi-door prompt sends one Yes per closed effective door + No; `async_handle_action` spends every (person, door) hint sharing the episode hint on the first answer, so one label and one open per arrival |
+| B-M3 / D-M1 / A6 | §6 I0 "called only from the Security form" | `accept_default` now runs after `if not errors` (lock / lockout / exclude checks), `accepted_at` stored in the same save; no calibrator in `hass.data` = `garage_turn_on_failed` (was a silent drop) |
+| A1 / B-M2 / D-L1 | B3 "silent-timer trip-wire" | the run record carries `last_run_outcome`; stamped without a close when the knob is set to a time already past today (`set_after_time`), when the catch-up finds every door closed (`catch_up_all_closed`), when HA returns after the window (`catch_up_window_missed`); timer fire = `fired`, inside-window catch-up = `catch_up` |
+| D-M2 | "a knob change never fires retroactively" | the catch-up runs only when the persisted `armed_time` equals the knob at setup; otherwise `set_after_time`. Consequence: the FIRST boot after this upgrade with a time already set (no `armed_time` in the store) does not catch up on that day; both houses are blank (T5) so nothing is affected |
+| D-M3 | "never re-run" (plan did not price a restart inside the retry window) | pending `{door: {deadline, since}}` persisted in the schedule store on every change; restored on load when `now < deadline`, dropped otherwise; the 15-min alert counts from `since` (the run), not the boot. "Never re-run" still holds (one run per local day) |
+| B-M1 / A5 | time entity "re-armed on the 30 s tick" | the entity re-reads `entry.options` on `SIGNAL_SECURITY_ENTITIES_UPDATE`; the controller dispatches that signal from `_arm_schedule` when the armed value changes (so a form edit shows within one tick). Not wired into `__init__._apply_in_place` (hot file; one site in the controller instead) |
+| A7 | B2b "stale binding ... fail-closed" | the People form refused `cover.gone` on an explicit pick but an untouched re-save stored "unset" = every door. Built: when every stored bound door is stale and nothing replaces it, the save is refused with `people_garage_doors_stale` (placeholder `stale_doors`), the stale binding kept. A person with NO binding clearing the field still stores unset |
+| A3 | "alerts once per door per day" | keyed on the RUN's local date (`since`), not the alert's |
+| A4 | `async_track_time_change` daily | HA's `find_next_time_expression_time` skips a pattern inside the spring-forward gap for the whole day (verified in `homeassistant/util/dt.py`). Built: `_knob_today` reports `exists`; on a gap day the tick runs the schedule once the WALL clock passes the time (`_knob_passed`, first valid minute after the gap), outcome `dst_gap_tick`; the trip-wire uses the resolved instant |
+| A8 | - | `_stored_dt` guards `fromisoformat` on `last_open_person` / `last_open_at` (absent + one WARNING per field) |
+| B-L1 | - | the not-sent rollback of `last_open_person` is re-saved to the store |
+| B-L2 | - | `AutoOpenController.tick` expires lead watches older than `GARAGE_OPEN_REVERSAL_WINDOW_S` and cancels their door listener |
+| D-L2 | "close_failed counts as today's alert" | also the other order: the helper's `close_failed` page is suppressed for a door whose shut-by alert already went out for a run dated today (`_schedule_alerted_today`). A close_failed from another closer on the same day is suppressed too (one notice per door per night) |
+| D-L4 | §9 "camera in the minimum-signal rule ... per house on request" | `exterior_vehicle` removed from the selector options; `GARAGE_HAND_SET_REQUIRED_SIGNALS` (rung 1) names it; a hand-set value is dropped from the rendered default (Submit not blocked) and re-added on save, so it survives form saves and can only be set or removed by hand |
+| D-L5 | INV-C5 "no gate or blocker reads house_ble" | wording only: `_evidence_present`, `_prompt_evidence` and the ring rule READ `house_ble` as an OR alternative; no path REQUIRES it. Not changed |
+| G MED-1 / MED-2 / LOW-1 | §8 threshold from the B0 grid; B2g a B0 gate; levers "applied this cycle" | README now says 0.80 comes from the seed prior (grid not run), B2g is a post-deploy operator test pending the operator's OK, and carries a Madrone runbook for producing in-car per person |
+

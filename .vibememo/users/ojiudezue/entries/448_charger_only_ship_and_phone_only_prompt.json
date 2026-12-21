@@ -1,0 +1,26 @@
+{
+ "id": "448",
+ "timestamp": "2026-12-20T20:04:45-06:00",
+ "author": "ojiudezue",
+ "type": "decision",
+ "weight": "significant",
+ "category": "product",
+ "title": "v5.109.1 ships charger-only EC; garage goal review forces phone-only arrival prompt",
+ "summary": "EC charger-only profile deployed to both houses and Wigton's energy coordinator turned on for the Eviqo charger with No rate plan. Separately, the garage completion's goal-fidelity review found phone-only arrivals got neither auto-open nor the ask prompt under the default in-car rule; fix-up makes the prompt fire when the in-car rule is the only blocker.",
+ "why": "Wigton has a charger and no battery, solar or tariff; the battery-absent profile plus No rate plan means URA never actuates the charger and HVAC gets a neutral constraint until Omonele supplies the tariff. On the garage side the operator said 'the phone will be all we have in some cases... we cannot rule that out'; B0 showed three of four Madrone residents can't produce an in-car signal, so the default gate silently removed the operator's own false-negative fail-safe ('I think you're arriving. True?'). Only the goal framing (G) caught it; A/B/D all passed the invariants.",
+ "alternatives_considered": [
+  "Lower the default minimum-signal rule to allow phone-only auto-open (rejected: access action on weakest evidence)",
+  "Ship garage and fix later (rejected: Tier 3, must-fix before deploy)",
+  "Store No rate plan explicitly at Wigton (not done: form pops untouched defaults; runtime resolves none; carded as residual)"
+ ],
+ "implications": "Prompt-on-phone-only keeps auto-open strict while restoring the operator's fail-safe; the 60% early-decision trip-wire can now fire. Wigton's rate plan is an absent key: flipping the rate-file toggle later would resolve Legacy, so the tariff change must set Rate plan explicitly.",
+ "confidence": "high",
+ "revisit_trigger": "Omonele's tariff answer; first week of garage prompts showing a yes/no ratio",
+ "refs": [
+  "docs/readmes/README_v5.109.1.md",
+  "docs/reviews/code-review/v5.109.1_ec_charger_only_profile.md",
+  "docs/planning/PLANNING_garage_arc_completion.md",
+  "WIGTON-EVSE-EVIQO-1",
+  "GARAGE-ARRIVE-DEPART-AUTO-1"
+ ]
+}

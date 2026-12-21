@@ -95,7 +95,93 @@ async def async_setup_entry(
     entries add nothing on this platform.
     """
     if entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_COORDINATOR_MANAGER:
-        async_add_entities([EVChargeOnsetTimeEntity(hass, entry)])
+        async_add_entities([
+            EVChargeOnsetTimeEntity(hass, entry),
+            GarageShutByTimeEntity(hass, entry),
+        ])
+
+
+class GarageShutByTimeEntity(TimeEntity):
+    """Garage completion B3 (rung 3): the daily garage shut-by time.
+
+    ``entry.options[CONF_GARAGE_SHUT_BY_TIME]`` is the sole truth; the
+    GarageAutoController reads it live on every tick and re-arms its timer
+    (the key is in OPTIONS_RELOAD_SUPPRESS_KEYS, so no CM reload). Blank =
+    no schedule (T5: blank at both houses). Independent of the auto-close
+    switch (T4)."""
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:garage-variant-lock"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        from homeassistant.helpers.device_registry import DeviceInfo
+        from .const import CONF_GARAGE_SHUT_BY_TIME, DEFAULT_GARAGE_SHUT_BY_TIME
+        self.hass = hass
+        self._entry = entry
+        self._key = CONF_GARAGE_SHUT_BY_TIME
+        self._attr_unique_id = f"{DOMAIN}_garage_shut_by_time"
+        self._attr_name = "Garage Shut-By Time"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, "security_coordinator")},
+            name="URA: Security Coordinator",
+            manufacturer="Universal Room Automation",
+            model="Security Coordinator",
+            sw_version=VERSION,
+        )
+        config = {**entry.data, **(entry.options or {})}
+        self._value: _dt.time | None = _parse_hhmm_to_time(
+            config.get(self._key, DEFAULT_GARAGE_SHUT_BY_TIME)
+        )
+
+    @property
+    def native_value(self) -> _dt.time | None:
+        return self._value
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    async def async_added_to_hass(self) -> None:
+        """Review B-M1 / A5: the key is reload-suppressed, so a Security
+        options-form edit never rebuilds this entity. Re-read the option on
+        the Security entities signal (GarageAutoController dispatches it when
+        the armed time changes), the way the EV onset entity listens to the
+        EC signal."""
+        await super().async_added_to_hass()
+        try:
+            from homeassistant.helpers.dispatcher import async_dispatcher_connect
+            from .domain_coordinators.signals import SIGNAL_SECURITY_ENTITIES_UPDATE
+
+            @callback
+            def _refresh(*_args) -> None:
+                from .const import DEFAULT_GARAGE_SHUT_BY_TIME
+                opts = self._entry.options or {}
+                self._value = _parse_hhmm_to_time(
+                    opts.get(self._key, DEFAULT_GARAGE_SHUT_BY_TIME)
+                )
+                self.async_write_ha_state()
+
+            self.async_on_remove(
+                async_dispatcher_connect(
+                    self.hass, SIGNAL_SECURITY_ENTITIES_UPDATE, _refresh,
+                )
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("GarageShutByTime signal wire-up failed (swallowed)", exc_info=True)
+
+    async def async_set_value(self, value: _dt.time | None) -> None:
+        self._value = value
+        raw = value.strftime("%H:%M") if value else ""
+        try:
+            self.hass.config_entries.async_update_entry(
+                self._entry,
+                options={**(self._entry.options or {}), self._key: raw},
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("GarageShutByTime options-writeback failed", exc_info=True)
+        self.async_write_ha_state()
+        _LOGGER.info("Garage shut-by time set to %r via time entity", raw)
 
 
 class EVChargeOnsetTimeEntity(TimeEntity):

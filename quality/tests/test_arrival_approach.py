@@ -3,10 +3,13 @@
 
 Pure state functions with literal boundaries, then the REAL
 ArrivalApproachProducer on the lockout World harness with a fake entity
-REGISTRY (platform / device_id): GPS vs BLE vs skipped iCloud3 trackers and
-the in-car entity are resolved only through it. Asserts the F5 fact the
-producer publishes (score, ring id, groups), the calibrator evaluations, the
-consumer notification, and that it calls no service.
+REGISTRY (platform / device_id): GPS vs BLE trackers, the profile-linked
+iCloud3 tracker (garage completion B2a: linked inside URA, never added to the
+HA person; an iCloud3 tracker mirroring an app tracker is one source) and the
+in-car entity are resolved only through it. Asserts the F5 fact the producer
+publishes (score, ring id, groups), the calibrator evaluations, the consumer
+notification, and that it calls no service. Every resident is scored (T10 /
+INV-C4); the allowlist gates ACTING in the Security coordinator.
 """
 
 from __future__ import annotations
@@ -120,7 +123,12 @@ def _opts(**over):
     return o
 
 
-async def rig(opts=None, trackers=(GPS, IC3, BLE)):
+def _profile(**fields):
+    """CM option ``person_profiles`` for P (keyed by person entity id)."""
+    return {"person_profiles": {P: dict(fields)}}
+
+
+async def rig(opts=None, trackers=(GPS, BLE), ic3_attrs=None):
     w = World(T0, opts if opts is not None else _opts(),
               entry_type=const.ENTRY_TYPE_COORDINATOR_MANAGER)
     w.hass.config = SimpleNamespace(latitude=HOME[0], longitude=HOME[1])
@@ -144,7 +152,7 @@ async def rig(opts=None, trackers=(GPS, IC3, BLE)):
     w.seed(GPS2, "not_home", {"source_type": "gps", "latitude": lat_at(9000),
                               "longitude": HOME[1]}, away_since)
     w.seed(IC3, "not_home", {"source_type": "gps", "latitude": lat_at(100),
-                             "longitude": HOME[1]}, away_since)
+                             "longitude": HOME[1], **(ic3_attrs or {})}, away_since)
     w.seed(BLE, "not_home", {}, away_since)
     w.seed(CAR, "off", {}, away_since)
     w.seed(CAR_OTHER, "on", {}, away_since)
@@ -165,10 +173,58 @@ def gps(r, m, eid=GPS):
 
 
 @pytest.mark.asyncio
-async def test_registry_resolution_skips_icloud3_and_maps_in_car_by_device():
+async def test_registry_resolution_maps_trackers_and_in_car_by_device():
     r = await rig()
     res = r.prod.resolve(P)
-    assert res == {"gps": [GPS], "ble": [BLE], "in_car": [CAR]}
+    assert res == {"gps": [GPS], "ble": [BLE], "in_car": [CAR], "car_bt": []}
+
+
+@pytest.mark.asyncio
+async def test_icloud3_on_the_ha_person_counts_as_gps_now():
+    """T1: GARAGE_GPS_SKIPPED_PLATFORMS is empty; an iCloud3 tracker on the
+    HA person is a GPS tracker (its 100 m fix makes the person `near`)."""
+    r = await rig(trackers=(GPS, IC3, BLE))
+    assert r.prod.resolve(P)["gps"] == [GPS, IC3]
+    gps(r, 3000)
+    assert r.prod.latest(P, DOOR)["signals"]["phone_gps"] == "near"
+
+
+@pytest.mark.asyncio
+async def test_profile_phone_tracker_links_icloud3_inside_ura():
+    """B2a: the profile `phone_trackers` field adds a registry-validated
+    icloud3 / mobile_app tracker without touching the HA person. A tracker
+    of another platform in the field is ignored (no name guessing)."""
+    bogus = "device_tracker.oji_tesla"  # a GPS tracker of another platform
+    r = await rig(_opts(**_profile(phone_trackers=[IC3, bogus, GPS])))
+    r.prod._er_fn().e[bogus] = SimpleNamespace(platform="tesla", device_id="dev_car")
+    r.w.seed(bogus, "not_home", {"source_type": "gps", "latitude": lat_at(50),
+                                 "longitude": HOME[1]}, T0)
+    assert r.prod.resolve(P)["gps"] == [GPS, IC3]
+    # The HA person's tracker list is untouched.
+    assert r.w.hass.states.get(P).attributes["device_trackers"] == [GPS, BLE]
+
+
+@pytest.mark.asyncio
+async def test_icloud3_mirroring_the_app_tracker_is_one_source():
+    """B0 §0 finding 2: an iCloud3 tracker whose `mobile_app` attribute
+    names an app tracker already in the set is dropped (same evidence);
+    one that names none (Jaya / Ziri, iCloud only) stays."""
+    r = await rig(_opts(**_profile(phone_trackers=[IC3])), ic3_attrs={"mobile_app": GPS})
+    assert r.prod.resolve(P)["gps"] == [GPS]
+    r2 = await rig(_opts(**_profile(phone_trackers=[IC3])), ic3_attrs={"mobile_app": "None"})
+    assert r2.prod.resolve(P)["gps"] == [GPS, IC3]
+
+
+@pytest.mark.asyncio
+async def test_icloud3_only_phone_location_scores():
+    """The Jaya / Ziri case: no app tracker at all, iCloud3 via the profile
+    is the only phone location and it drives the ring."""
+    r = await rig(_opts(**_profile(phone_trackers=[IC3])), trackers=(BLE,))
+    assert r.prod.resolve(P)["gps"] == [IC3]
+    gps(r, 1400, eid=IC3)
+    rec = r.prod.get_arrival_confidence(P, DOOR)
+    assert rec is not None
+    assert r.cal.evals[-1][2]["phone_gps"] == "ring"
 
 
 @pytest.mark.asyncio
@@ -234,7 +290,7 @@ async def test_closing_speed_from_successive_fixes():
 @pytest.mark.asyncio
 async def test_not_away_long_enough_opens_no_ring():
     r = await rig()
-    r.w.seed(P, "not_home", {"device_trackers": [GPS, IC3, BLE], "source": GPS},
+    r.w.seed(P, "not_home", {"device_trackers": [GPS, BLE], "source": GPS},
              T0 - timedelta(minutes=14, seconds=59))
     gps(r, 400)
     assert r.prod.get_arrival_confidence(P, DOOR) is None
@@ -273,18 +329,96 @@ async def test_ring_max_900s():
 
 
 @pytest.mark.asyncio
-async def test_not_allowlisted_person_is_ignored():
+async def test_resident_outside_the_allowlist_is_still_scored():
+    """T10 / INV-C4: the producer scores every resident; the allowlist is
+    the ACTING gate in the Security coordinator, not a scoring gate."""
     r = await rig(_opts(security_auto_open_persons=[]))
+    assert P in r.prod.persons()
     gps(r, 400)
-    assert r.cal.evals == []
+    assert r.cal.evals and r.cal.evals[-1][0] == P
+    assert r.w.calls == []
 
 
 @pytest.mark.asyncio
-async def test_vehicle_leg_is_a_signal():
+async def test_lockout_excluded_person_is_not_a_resident():
+    """`security_lockout_excluded_persons` (the one residency rule) removes
+    a person from scoring; a person with no GPS tracker is not scored."""
+    r = await rig(_opts(security_lockout_excluded_persons=[P]))
+    assert P not in r.prod.persons()
+    gps(r, 400)
+    assert r.cal.evals == []
+    r2 = await rig(trackers=(BLE,))
+    assert P not in r2.prod.persons()
+
+
+@pytest.mark.asyncio
+async def test_update_refuses_a_non_resident_and_a_person_without_gps():
+    """INV-C4 (review C): `update()` itself refuses a person outside
+    `persons()`: lockout-excluded, or without a GPS tracker. The tracker
+    listeners never fire for them, so the direct call is the anchor."""
+    r = await rig(_opts(security_lockout_excluded_persons=[P]))
+    gps(r, 400)
+    r.prod.update(P)
+    assert P not in r.prod._rings and r.cal.evals == [] and r.heard == []
+    assert r.prod.get_arrival_confidence(P, DOOR) is None
+    r2 = await rig(trackers=(BLE,))
+    r2.w.set_state(BLE, "home")
+    r2.prod.update(P)
+    assert P not in r2.prod._rings and r2.cal.evals == []
+    assert r2.prod.get_arrival_confidence(P, DOOR) is None
+
+
+@pytest.mark.asyncio
+async def test_one_ring_id_is_the_episode_hint_on_every_door():
+    """INV-C2 (review C): the producer stamps the SAME ring id as
+    `episode_hint` on every door's record, so the consumer's
+    `person|episode_hint` key spans doors."""
+    door2 = "cover.garage_a"
+    r = await rig(_opts(security_garage_entities=[DOOR, door2]))
+    gps(r, 400)
+    rec1 = r.prod.get_arrival_confidence(P, DOOR)
+    rec2 = r.prod.get_arrival_confidence(P, door2)
+    assert rec1 is not None and rec2 is not None
+    assert rec1[1] == rec2[1] == r.prod._rings[P].id
+    assert r.prod.latest(P, DOOR)["episode_hint"] == r.prod.latest(P, door2)["episode_hint"]
+
+
+@pytest.mark.asyncio
+async def test_exterior_vehicle_leg_is_a_signal_and_camera_vehicle_is_gone():
+    """INV-C1: the exterior leg feeds the score under `exterior_vehicle`;
+    the legacy `camera_vehicle` name is no longer in the schema."""
     r = await rig()
     gps(r, 400)
     r.w.set_state(VEH, "on")
-    assert r.prod.latest(P, DOOR)["signals"]["camera_vehicle"] == "on"
+    sig = r.prod.latest(P, DOOR)["signals"]
+    assert sig["exterior_vehicle"] == "on"
+    assert "camera_vehicle" not in sig
+    assert "camera_vehicle" not in AA.SIGNAL_SCHEMA
+    assert not AA.gate({"exterior_vehicle": "on"}, ("camera_vehicle",))  # fails closed
+
+
+@pytest.mark.asyncio
+async def test_in_car_from_bluetooth_attribute_needs_the_car_name():
+    """B2c (INV-C5): an entity carrying `connected_paired_devices` is in-car
+    only when a profile `car_bluetooth` name matches; with no names it is
+    `off`, never a dependency."""
+    bt = "sensor.oji_iphone_bluetooth_connection"
+    r = await rig(_opts(person_in_car_entities=[], **_profile(
+        in_car_entities=[bt], car_bluetooth=["Tesla", "BMW iX"])))
+    r.w.seed(bt, "2 connected", {"connected_paired_devices": ["AirPods", "my bmw ix"]}, T0)
+    assert r.prod.resolve(P)["in_car"] == [bt]
+    gps(r, 400)
+    assert r.prod.latest(P, DOOR)["signals"]["in_car"] == "on"
+    r.w.set_state(bt, "1 connected", {"connected_paired_devices": ["AirPods"]})
+    assert r.prod.signals(P, DOOR, r.w.now)["in_car"] == "off"
+    r2 = await rig(_opts(person_in_car_entities=[], **_profile(in_car_entities=[bt])))
+    r2.w.seed(bt, "1 connected", {"connected_paired_devices": ["my bmw ix"]}, T0)
+    assert r2.prod.signals(P, DOOR, r2.w.now)["in_car"] == "off"
+
+
+def test_in_car_on_states_include_bluetooth_profiles():
+    assert AA.in_car_state(["bluetooth a2dp"]) == "on"
+    assert AA.in_car_state(["bluetooth hfp"]) == "on"
 
 
 @pytest.mark.asyncio

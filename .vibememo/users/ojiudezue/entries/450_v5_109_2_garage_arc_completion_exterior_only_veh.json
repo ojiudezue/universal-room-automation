@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "450",
+  "author": "ojiudezue",
+  "session_id": "claude_20261221_084136_ship_v5_109_2",
+  "timestamp": "2026-12-21T08:41:36Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.2 shipped: Garage arc completion: exterior-only vehicle evidence, per-person doors, phone-only ask prompt, shut-by daily close",
+  "summary": "Garage arc completion: exterior-only vehicle evidence, per-person doors, phone-only ask prompt, shut-by daily close",
+  "why": "Operator wanted garage arrival/departure done without sharding and done well: phone-only arrivals must have a path, BLE only as last resort, camera optional, no training wait. Tier 3 with 5 framing-disjoint reviews; goal review caught phone-only arrivals losing the prompt, fixed.",
+  "implications": "Shipped GARAGE-ARRIVE-DEPART-AUTO-1 at v5.109.2; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.2.md (Live criteria).",
+  "revisit_trigger": "After a week of arrivals: check the 60% early-decision share and prompt yes/no ratio; decide per house whether to relax the in-car rule.",
+  "refs": {
+    "cards": [
+      "GARAGE-ARRIVE-DEPART-AUTO-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.2.md"
+    ],
+    "release_notes": "Completes garage auto-open/close: only outside cameras count as vehicle evidence; one open per person per arrival across doors (survives restart); per-person door binding; phone-only arrivals get the 'I think you're arriving. True?' prompt (auto-open still needs the in-car signal by default); multi-door choice; daily shut-by close; iCloud3 trackers linked in the URA person profile (person.* untouched); operator turn-on without a training wait. See docs/readmes/README_v5.109.2.md."
+  }
+}
