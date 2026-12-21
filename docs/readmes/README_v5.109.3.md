@@ -138,3 +138,14 @@ green. Tests only, no production change: both "decide" rows were already correct
 - Perimeter registration, Away score, egress floors: plan non-goals (§9).
 - Plan §6 "acting decision with >= REFIT_MIN_LABELS labels and no re-fit evaluation for ZERO_FIRE_H" trip-wire: not built
   separately; the re-fit evaluates on every tick, so it can only be silent when the tick is (covered by the zero-eval page).
+
+## Validated 2026-12-21 (post-restart 15:12 CST, both houses on v5.109.5)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Store still version 1, no migrate error | PASS | `.storage/universal_room_automation.decision_calibration` `version: 1`, `migrations: ["a2dp_in_car_v1"]` at both houses; no URA ERROR in `core/logs` after restart (Wigton's only URA errors are 15:11 shutdown-time "DB write skipped"). |
+| `sensor.ura_decision_training` live; `garage_open` training / basis null / not_opted_in / hits 0 | PASS (Madrone) | state `1`; `decisions.garage_open` = `{state: training, basis: null, health: not_opted_in, hits: 0, point_t: null}`. Wigton: state `0`, no `garage_open` row (no door configured), as expected. |
+| No NM page on deploy (INV-S5) | PASS | `notification_log` since 21:12Z: Madrone 2 rows, none garage/training/setup; Wigton 0. |
+| `button.ura_training_garage_open_undo` exists | PASS | present at both houses. |
+| Allowlist → `operator_accepted`, drive-in step | PENDING | needs the operator allowlist (Oji guinea pig) and a real drive-in; family away until the new year. |
+| Wigton setup week | PENDING | waits for the opener install. |
