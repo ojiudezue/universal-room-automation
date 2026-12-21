@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T18:01:05-06:00_ - _Data commit: `996245eae47c`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T18:02:07-06:00_ - _Data commit: `86f63793f14b`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -61,12 +61,14 @@ _created 2026-12-20 17:47 · updated 2026-12-20 18:02 · refined_
 - **Next:** Me: one-shot read-only probe over the last ~30 days at Madrone: every span where all tracked residents were away but the house read home/arriving, attributed to the camera(s) holding the census, with durations; plus today's 15 Away flips...
 - **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
 - **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
-- **Forensic keys (5):**
+- **Forensic keys (7):**
   - `prior_art_2026_12_20`: Prior-art probe (ura-prober): the guard EXISTS and did not fail. Stuck-Signal D1 (v5.35.0 0192ac2c3, never-zero rule v5.36.1) in camera_census.py:3035-3221 discounts an interior Frigate count held >0 for DEFAULT_STUCK_CAMERA_HOURS=3.0 (c...
   - `root_cause`: D1's 3 h/6 h windows were tuned for the 11 h foyer hold and have no fast path for an interior, single-source, non-active detection while every tracked resident is away; it holds the trust census and therefore the house state for up to 3 h.
   - `fix_plan`: Extend D1 (not a new guard): fast path when count>0 AND the same Frigate device's active count (resolved via registry device, not suffix) has been 0 for N min (knob, e.g. 15-20) AND no area corroboration AND all_tracked_persons_away -> d...
   - `operator_decision_2026_12_20`: No Frigate mask. Do the measurement first; build the URA fast path only if the numbers show it is worth it (parsimony rule on new code).
   - `operator_context_2026_12_20`: Operator: interior masks reduce face and name production, which is why no mask. This is the first time they have seen this stuck mode. Hypothesis: an object in the living room, seen through the hallway's far doorway (the 17:46 snapshot s...
+  - `operator_decision_2026_12_20b`: If the measurement shows the ghost began recently (~12-19/20), put a TEMPORARY Frigate mask on the master_hallway camera over the doorway region while the family is away (the object cannot be moved), and remove it on return. Otherwise no...
+  - `temp_mask_plan`: Frigate2 (192.168.13.18, ssh okosisi; homelab docs/CONFIGS.md:146) config.yaml: back up as config.yaml.bak-2026-12-20-pre-hallway-mask, add an object mask for person on master_hallway covering only the far doorway (living-room view), rel...
 
 ### `VACATION-MODE-FRAGILE-1` - Vacation mode silently ends the first time URA's own house state changes, and has never been used at Madrone — _#2 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **presence** - status: **investigating** - approval: **unreviewed**
