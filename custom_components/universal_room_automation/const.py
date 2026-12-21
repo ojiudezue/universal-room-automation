@@ -4646,11 +4646,12 @@ GARAGE_ARRIVE_ACTION_PREFIX: Final = "URA_GARAGE_ARRIVE|"
 # Garage arc completion (PLANNING_garage_arc_completion.md rev 2 §8).
 # ---------------------------------------------------------------------------
 # B1b, rung 2 (CM Security options): {cover entity id: [camera.* ids]} per
-# garage door. Only legs of a camera that is in the integration entry's
-# CONF_PERIMETER_CAMERAS, is not any room's CONF_ROOM_CAMERAS camera (after
-# registry sibling matching: a Frigate `_2` twin of a room's Protect camera
-# is the same camera), and is not in a garage door's registry area feed the
-# `exterior_vehicle` signal. Empty = no camera evidence for the open score.
+# garage door: cameras that watch the approach to this door from outside; a
+# room camera never counts. The operator's designation is the authority
+# (2026-12-21, INV-C1 relaxed): registry area and CONF_PERIMETER_CAMERAS do
+# not gate. Only a camera that is not any room's CONF_ROOM_CAMERAS camera
+# (after registry sibling matching: a Frigate `_2` twin of a room's Protect
+# camera is the same camera) feeds the `exterior_vehicle` signal. Empty = no camera evidence for the open score.
 # NOT on the reload-suppress list: a save reloads the CM and rebuilds the
 # door-input cache.
 CONF_GARAGE_APPROACH_CAMERAS: Final = "garage_approach_cameras"

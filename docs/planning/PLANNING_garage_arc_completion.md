@@ -579,3 +579,25 @@ text above is NOT retro-edited (so the review trail stays legible).
 | D-L5 | INV-C5 "no gate or blocker reads house_ble" | wording only: `_evidence_present`, `_prompt_evidence` and the ring rule READ `house_ble` as an OR alternative; no path REQUIRES it. Not changed |
 | G MED-1 / MED-2 / LOW-1 | §8 threshold from the B0 grid; B2g a B0 gate; levers "applied this cycle" | README now says 0.80 comes from the seed prior (grid not run), B2g is a post-deploy operator test pending the operator's OK, and carries a Madrone runbook for producing in-car per person |
 
+### 13.2 INV-C1 relaxed (2026-12-21, branch `garage-approach-designation`)
+
+Operator, verbatim: "A and B. It is an outside camera as well as ingress/egress. Sits outside the garage. The g5 camera sits high on the roof suffit and watches that back driveway and is also a candidate. Make sure B does not change how we want the house to work. Too much. I'm ok with person alerts for the doorway lite."
+
+At Madrone `camera.doorbell_lite` (Frigate) sits outside the Garage A lintel and watches the back driveway. Its device
+is in HA area `garage_a` (it is the Garage A door camera) and it was off the perimeter list, so INV-C1 rejected it twice
+(`not_perimeter`, `garage_area`).
+
+**INV-C1 as amended.** Only the door's operator-designated approach cameras (`CONF_GARAGE_APPROACH_CAMERAS[door]`) can
+raise that door's `exterior_vehicle`, and no leg of a camera that is, after registry sibling matching, a member of ANY
+room's `CONF_ROOM_CAMERAS` ever does. Registry area and `CONF_PERIMETER_CAMERAS` no longer gate: the designation is the
+authority on what a camera sees; the area is a coarse proxy, and moving the camera's area would change area-keyed camera
+lookups (`camera_census._cameras_by_area`). Rejection reasons left: `unresolved`, `room_camera`, `resolver_error`.
+Unchanged: camera evidence alone never opens or prompts (`_evidence_present` / `_prompt_evidence` / the ring rule need
+in-car, phone GPS or house BLE). Falsify: a designated non-room camera that does not feed its door, a room camera (or
+its `_2` twin) that does, or an undesignated camera that feeds any door.
+
+Built: `_exterior_vehicle_legs` drops the `not_perimeter` and `garage_area` rules; `_perimeter_cameras` removed (no
+other caller); `_door_area` kept (`door_inputs` uses it). Census D2: `camera_census._calculate_property_census` dedupes
+`egress + perimeter` (order kept), so a camera on both lists (B: doorbell_lite added to the perimeter list, operator
+config) counts once with cross-validation on.
+

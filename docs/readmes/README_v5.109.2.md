@@ -113,6 +113,14 @@ empty; no household "shut by" rule existed.
   quiet for a door whose shut-by alert already went out that day; **D-L4** `exterior_vehicle` is no longer offered in
   the required-signals selector (`GARAGE_HAND_SET_REQUIRED_SIGNALS`; a hand-set value survives a form save).
 
+## Build corrections (2026-12-21, branch `garage-approach-designation`)
+**INV-C1 relaxed.** Operator: "A and B. It is an outside camera as well as ingress/egress. Sits outside the garage. The g5 camera sits high on the roof suffit and watches that back driveway and is also a candidate. Make sure B does not change how we want the house to work. Too much. I'm ok with person alerts for the doorway lite."
+- A designated approach camera now counts for its door unless it is a room camera (incl. a `_2` twin). The
+  `not_perimeter` and `garage_area` rejections are gone; registry area and the perimeter list no longer matter. Camera
+  evidence alone still never opens or prompts. Plan §13.2.
+- B (operator config): `camera.doorbell_lite` added to the perimeter list, area unchanged. The property census now
+  dedupes egress + perimeter cameras, so a camera on both lists counts once.
+
 ## Madrone runbook: an in-car signal per person (G LOW-1)
 The default minimum-signal rule needs `in_car` for an AUTO open. Without it a resident is asked, never opened for.
 - **Oji** (`sensor.phalanxiphone15promax_audio_output`, HA app): CarPlay reads `on`; `bluetooth a2dp` / `bluetooth hfp`
@@ -147,7 +155,8 @@ Per-site mutation drills: build 65 sites + fix-up 32 sites, every one RED on neu
 
 ## Live (post-deploy)
 - Security form shows the Garage cameras sub-step with one field per door; saving an approach camera that is a room
-  camera / not perimeter / in a garage area lands in `garage_auto_rejected_approach_cameras` with a WARNING.
+  camera (or its `_2` twin) lands in `garage_auto_rejected_approach_cameras` with a WARNING; any other designated
+  camera counts (INV-C1 relaxed 2026-12-21).
 - `arrival_exterior_vehicle_sources` is empty until approach cameras are set; `garage_auto_vehicle_sources` lists the
   garage room cameras (and a laser where fitted).
 - People → My garage renders for every tracked person; Jaya/Ziri `phone_trackers` = their iCloud3 trackers; the producer's

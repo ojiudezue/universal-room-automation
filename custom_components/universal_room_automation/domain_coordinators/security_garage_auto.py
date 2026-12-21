@@ -24,8 +24,8 @@ path closes or opens a garage.
 Vehicle evidence is split (garage completion B1): ``garage_vehicle`` =
 room-camera legs + in-bay sensors on the cover's device (close safety,
 EDGE-only per INV-C6: a parked car never blocks a close; the entry label);
-``exterior_vehicle`` = approach-camera legs (perimeter cameras that are not
-any room's camera, INV-C1) and the ONLY vehicle evidence the open score sees.
+``exterior_vehicle`` = approach-camera legs (operator-designated cameras that
+are not any room's camera, INV-C1 relaxed 2026-12-21) and the ONLY vehicle evidence the open score sees.
 
 Every input is resolved through the registries and room config; no entity
 name is parsed. Zero configured garages = no listeners, inert.
@@ -63,12 +63,10 @@ from ..const import (
     CONF_MMWAVE_SENSORS,
     CONF_MOTION_SENSORS,
     CONF_OCCUPANCY_SENSORS,
-    CONF_PERIMETER_CAMERAS,
     CONF_ROOM_CAMERAS,
     DEFAULT_GARAGE_AUTO_CLOSE_ENABLED,
     DEFAULT_GARAGE_SHUT_BY_TIME,
     DOMAIN,
-    ENTRY_TYPE_INTEGRATION,
     ENTRY_TYPE_ROOM,
     GARAGE_AUTO_TICK_S,
     GARAGE_CLOSE_ACTION_PREFIX,
@@ -553,9 +551,9 @@ class GarageAutoController:
         for eid in self._in_bay_vehicle_entities(door):
             if eid not in res.garage_vehicle:
                 res.garage_vehicle.append(eid)
-        # B1b (INV-C1): exterior = the door's approach cameras that are
-        # perimeter cameras and not interior (any room's camera after
-        # sibling matching, or a camera in a garage door's area).
+        # B1b (INV-C1, relaxed 2026-12-21): exterior = the door's
+        # operator-designated approach cameras, minus any room's camera
+        # (after sibling matching). Area and perimeter list do not gate.
         res.exterior_vehicle, res.rejected_cameras = self._exterior_vehicle_legs(
             door, entries
         )
@@ -591,22 +589,6 @@ class GarageAutoController:
             cams = [cams]
         return [c for c in cams if isinstance(c, str) and c]
 
-    def _perimeter_cameras(self) -> list[str]:
-        """The INTEGRATION entry's perimeter camera list (not CM options;
-        plan §11 #3)."""
-        try:
-            for entry in self._hass.config_entries.async_entries(DOMAIN):
-                data = entry.data or {}
-                if data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_INTEGRATION:
-                    merged = {**data, **(entry.options or {})}
-                    raw = merged.get(CONF_PERIMETER_CAMERAS) or []
-                    if isinstance(raw, str):
-                        raw = [raw]
-                    return [c for c in raw if isinstance(c, str) and c]
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("Garage auto: perimeter camera read failed", exc_info=True)
-        return []
-
     def _exterior_vehicle_legs(
         self, door: str, entries: list[Any],
     ) -> tuple[list[str], dict[str, str]]:
@@ -624,11 +606,12 @@ class GarageAutoController:
             room_cams.extend(c for c in raw if isinstance(c, str) and c)
         try:
             interior_devs = self._camera_devices_fn(sorted(set(room_cams))) if room_cams else set()
-            perimeter_devs = self._camera_devices_fn(self._perimeter_cameras())
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Garage auto: camera device resolution failed", exc_info=True)
             return [], {c: "resolver_error" for c in cams}
-        garage_areas = {a for a in (self._door_area(d) for d in self._doors) if a}
+        # Operator 2026-12-21 (INV-C1 relaxed): the operator's designation
+        # is the authority on what a camera sees. Registry area and the
+        # perimeter list no longer gate; only a room camera is refused.
         accepted: list[str] = []
         rejected: dict[str, str] = {}
         for cam in cams:
@@ -641,22 +624,11 @@ class GarageAutoController:
                 reason = "unresolved"
             elif devs & interior_devs:
                 reason = "room_camera"  # incl. a `_2` twin of a room's camera
-            elif not (devs & perimeter_devs):
-                reason = "not_perimeter"
-            else:
-                try:
-                    from ..camera_resolver import resolve_area_id_for_entity  # noqa: PLC0415
-
-                    cam_area = resolve_area_id_for_entity(self._er_fn(), self._dr_fn(), cam)
-                except Exception:  # noqa: BLE001
-                    cam_area = None
-                if cam_area and cam_area in garage_areas:
-                    reason = "garage_area"  # B0: camera.garage_b_2 is in the perimeter list
             if reason is not None:
                 rejected[cam] = reason
                 _LOGGER.warning(
-                    "Garage auto: approach camera %s for %s dropped (%s); only exterior "
-                    "perimeter cameras feed the open score", cam, door, reason,
+                    "Garage auto: approach camera %s for %s dropped (%s); a room "
+                    "camera never feeds the open score", cam, door, reason,
                 )
                 continue
             accepted.append(cam)

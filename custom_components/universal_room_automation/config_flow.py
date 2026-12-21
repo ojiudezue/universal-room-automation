@@ -9185,9 +9185,9 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
         door's own name (HA cannot translate a dynamic key; the
         people_rooms_music precedent). Saved as
         ``CONF_GARAGE_APPROACH_CAMERAS = {door_entity_id: [camera.*]}``.
-        Only EXTERIOR perimeter cameras count at runtime (INV-C1): a room's
-        camera, its sibling or a camera in a garage door's area is dropped
-        with a warning by the GarageAutoController, never here.
+        Any designated camera counts at runtime except a room camera (INV-C1,
+        relaxed 2026-12-21): a room's camera or its sibling is dropped with a
+        warning by the GarageAutoController, never here.
         """
         from .const import CONF_GARAGE_APPROACH_CAMERAS, CONF_SECURITY_GARAGE_ENTITIES
 
