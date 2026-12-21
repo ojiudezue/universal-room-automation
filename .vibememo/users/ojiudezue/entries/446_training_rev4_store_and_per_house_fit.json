@@ -1,0 +1,24 @@
+{
+  "format_version": "2.0",
+  "entry_id": 446,
+  "author": "ojiudezue",
+  "session_id": "2026-12-20",
+  "timestamp": "2026-12-20T19:15:48",
+  "type": "counseling",
+  "weight": "significant",
+  "title": "Training plan rev 4: HA Store major bump would have killed the garage decision; guided drive-in sets each house's own number",
+  "summary": "Plan reviews on the setup-calibration rewrite caught: (1) bumping the calibrator Store major version makes HA call an unimplemented migrate function, so the store fails to load and every decision goes unavailable forever (kept v1, additive fields); (2) a ledger-hash reset (the garage cycle's own score-version bump) would wipe an accepted operating point (now carried across); (3) the 14-day drift window would raise the threshold every hour to 0.99 in a day (now one raise per new false group, capped); (4) graduation rewrote the threshold each tick; (5) off had no exit. Goal fidelity caught that Wigton would run on Madrone's numbers for ~90 arrivals; the guided drive-in now sets the per-house point. Allowlisting a person is the opt-in.",
+  "why": "Each was a path where a correct-looking plan silently stops the door opening, the failure the operator least tolerates ('no synthetic barriers'). The Store one is invisible to fake-store tests, so the test must use HA's real Store.",
+  "implications": "Any future URA Store change keeps the major version unless it implements _async_migrate_func. Calibration state (point, basis, moves) is now independent of the evidence ledger.",
+  "alternatives_considered": [
+    "Subclass Store with a migrate func (heavier; not needed for additive fields)",
+    "Accept-tap after drive-ins instead of auto-apply (offered as pick 2)"
+  ],
+  "confidence": "high",
+  "revisit_trigger": "A real schema change to the calibrator store.",
+  "refs": [
+    "docs/planning/PLANNING_decision_training_mode.md",
+    "DECISION-TRAINING-MODE-1",
+    "445"
+  ]
+}
