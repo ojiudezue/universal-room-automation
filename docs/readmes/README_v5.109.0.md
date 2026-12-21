@@ -84,11 +84,12 @@ open; the no-entry close ran without a confirm sensor) and were amended in both 
 - Camera car recognition (model, colour, plate) is parked; "car recognised" is the phone being in the car.
 - The daily scheduled close (GARAGE-CLOSE-BY-TIME-1) is a separate card.
 
-## Live validation (prospective — to be replaced by the observed table)
-- **Live:** `sensor.ura_decision_training` exists and reads a training state for `garage_open`; no errors in the log at setup.
-- **Live:** `switch.ura_security_garage_auto_close` and `switch.ura_security_garage_auto_open` exist and are on; the auto-open
-  allowlist is empty, so no URA open can fire until a person is added.
-- **Live:** Garage A opener motion is no longer flagged as chattering by the chatter detector.
-- **Live:** the next garage close by URA (sweep or empty-garage) appears in the decision log through the helper, with its
-  reason, and the training ledger does not label it as a human action.
-- **Live:** no `UnboundLocalError` or setup failure from `arrival_approach` or the garage controller after restart.
+## Validated 2026-12-20 (post-restart, both houses on v5.109.0)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Training sensor present, garage_open registered | PASS | Madrone `sensor.ura_decision_training` = 1, attrs `decisions.garage_open.state = training`, threshold None, table_version 1, all counts 0. Wigton = 0, `decisions: {}` (no garage configured: pure no-op, as designed) |
+| Kill switches present and on; allowlist empty so no URA open can fire | PASS | `switch.ura_security_garage_auto_close` on, `switch.ura_security_garage_auto_open` on at both houses; no `button.ura_garage_im_arriving_*` exists (no allowlisted person yet) |
+| No setup failure / UnboundLocalError | PASS | `ha core logs`: 0 URA ERROR/Traceback lines since boot at Madrone and at Wigton; all URA entries loaded (Madrone 50, Wigton 22) |
+| Garage A opener motion no longer flagged as chattering | PENDING (organic) | Needs a day of opener motion; check the chatter notices for the GDO blaQ motion entity after 12-21 |
+| Next URA garage close goes through the helper and is not labelled human | PENDING (organic) | First sweep / empty-garage close after restart; read the decision log reason + training ledger |

@@ -339,6 +339,32 @@ POOL_STATE_SHED = "shed"
 POOL_STATE_OFF = "off"
 
 
+def power_state_watts(state: Any) -> float | None:
+    """A power entity's state in WATTS, or None when unreadable.
+
+    Same normalisation as the EVSE charging read in
+    `EVChargerController._get_evse_state` (v4.5.0 unit-consistency,
+    Bug Class #30): the value is multiplied by 1000 when the entity's
+    `unit_of_measurement` is kW, else taken as W. Shared so the EC action
+    log does not report a kW sensor's 7.2 as "7W" (WIGTON-EVSE-EVIQO-1).
+    """
+    if state is None or getattr(state, "state", None) in (
+        "unknown", "unavailable", None,
+    ):
+        return None
+    try:
+        value = float(state.state)
+    except (TypeError, ValueError):
+        return None
+    try:
+        uom = (state.attributes or {}).get("unit_of_measurement", "") or ""
+    except Exception:  # noqa: BLE001
+        uom = ""
+    if uom in ("kW", "kw"):
+        value *= 1000.0
+    return value
+
+
 class PoolOptimizer:
     """Manages pool pump VSF speed based on TOU period.
 
@@ -346,6 +372,11 @@ class PoolOptimizer:
     Tier 2: Shed infinity edge during peak (stubbed, off by default)
     Tier 3: Full shutdown (stubbed, off by default)
     """
+
+    # WIGTON-EVSE-EVIQO-1 D2: pushed by EnergyCoordinator._apply_charger_only_profile.
+    # False = rate plan `none` (or `rate_file` with no usable file): this
+    # owner emits no rate-driven command. Class defaults = pre-cycle behaviour.
+    _actuation_permitted: bool = True
 
     def __init__(
         self,
@@ -399,6 +430,10 @@ class PoolOptimizer:
 
         Returns list of service call specs.
         """
+        # WIGTON-EVSE-EVIQO-1 (Table B per-owner gate): no rate plan → this
+        # owner emits nothing and books no pause/claim it never made.
+        if getattr(self, "_actuation_permitted", True) is False:
+            return []
         actions: list[dict[str, Any]] = []
         current = self.current_speed
 
@@ -466,6 +501,12 @@ class EVChargerController:
     Pauses charging during peak/mid-peak, resumes on off-peak.
     Tracks which chargers we paused so we only resume our own pauses.
     """
+
+    # WIGTON-EVSE-EVIQO-1 D2: pushed by EnergyCoordinator._apply_charger_only_profile.
+    # False = rate plan `none` (or `rate_file` with no usable file): this
+    # owner emits no rate-driven command. Class defaults = pre-cycle behaviour.
+    _actuation_permitted: bool = True
+    _battery_configured: bool = True
 
     def __init__(
         self,
@@ -1347,6 +1388,10 @@ class EVChargerController:
         invariant: NO EV may be commanded ON while ``charge_from_grid``
         is commanded or ON.
         """
+        # WIGTON-EVSE-EVIQO-1 (Table B per-owner gate): no rate plan → this
+        # owner emits nothing and books no pause/claim it never made.
+        if getattr(self, "_actuation_permitted", True) is False:
+            return []
         from homeassistant.util import dt as dt_util
 
         actions: list[dict[str, Any]] = []
@@ -1863,6 +1908,10 @@ class EVChargerController:
         build). When `dp_carrier_state is None` we conservatively refuse
         the yield (treat as not-HOLD_ONLY).
         """
+        # WIGTON-EVSE-EVIQO-1 (Table B per-owner gate): no rate plan → this
+        # owner emits nothing and books no pause/claim it never made.
+        if getattr(self, "_actuation_permitted", True) is False:
+            return []
         actions: list[dict[str, Any]] = []
 
         # Never during peak
@@ -2239,6 +2288,10 @@ class EVChargerController:
         Resumes when net_power < (grid_cap - hysteresis).
         Separate from TOU pausing — tracked independently.
         """
+        # WIGTON-EVSE-EVIQO-1 (Table B per-owner gate): no rate plan → this
+        # owner emits nothing and books no pause/claim it never made.
+        if getattr(self, "_actuation_permitted", True) is False:
+            return []
         actions: list[dict[str, Any]] = []
 
         for evse_id, config in self._evse.items():
@@ -2388,6 +2441,13 @@ class EVChargerController:
         short-circuit is dropped; URA re-dispatches `switch.turn_off` every
         tick the conditions are met. Mirrors the TOU pattern at lines 319-323.
         """
+        # WIGTON-EVSE-EVIQO-1 (Table B per-owner gate): a battery owner —
+        # needs a battery AND a rate plan; else no command, no bookkeeping.
+        if (
+            getattr(self, "_actuation_permitted", True) is False
+            or getattr(self, "_battery_configured", True) is False
+        ):
+            return []
         actions: list[dict[str, Any]] = []
         now = _time.monotonic()
 
@@ -2739,6 +2799,13 @@ class EVChargerController:
         Shares `_pause_dispatch_ts` / `_observed_off_since_pause` with drain —
         only one URA dispatch is pending at a time per EVSE.
         """
+        # WIGTON-EVSE-EVIQO-1 (Table B per-owner gate): a battery owner —
+        # needs a battery AND a rate plan; else no command, no bookkeeping.
+        if (
+            getattr(self, "_actuation_permitted", True) is False
+            or getattr(self, "_battery_configured", True) is False
+        ):
+            return []
         actions: list[dict[str, Any]] = []
         now = _time.monotonic()
 
@@ -3081,6 +3148,13 @@ class EVChargerController:
 
         Mirrors the pattern that v4.7.x B5 will copy onto appliance controllers.
         """
+        # WIGTON-EVSE-EVIQO-1 (Table B per-owner gate): a battery owner —
+        # needs a battery AND a rate plan; else no command, no bookkeeping.
+        if (
+            getattr(self, "_actuation_permitted", True) is False
+            or getattr(self, "_battery_configured", True) is False
+        ):
+            return []
         actions: list[dict[str, Any]] = []
 
         # D2a — the refusal clock measures CONTINUOUS untrusted refusal:
@@ -3694,6 +3768,12 @@ class SmartPlugController:
     hardening (D1 mirror), and fill-priority pause (D2 mirror).
     """
 
+    # WIGTON-EVSE-EVIQO-1 D2: pushed by EnergyCoordinator._apply_charger_only_profile.
+    # False = rate plan `none` (or `rate_file` with no usable file): this
+    # owner emits no rate-driven command. Class defaults = pre-cycle behaviour.
+    _actuation_permitted: bool = True
+    _battery_configured: bool = True
+
     def __init__(
         self,
         hass: HomeAssistant,
@@ -3949,6 +4029,10 @@ class SmartPlugController:
                 ``tou_period`` (pause above the season's bottom rate).
                 None → the legacy peak/mid_peak literal.
         """
+        # WIGTON-EVSE-EVIQO-1 (Table B per-owner gate): no rate plan → this
+        # owner emits nothing and books no pause/claim it never made.
+        if getattr(self, "_actuation_permitted", True) is False:
+            return []
         actions: list[dict[str, Any]] = []
         # EC leftovers D4: rank the PASSED period (`tou_engine` threaded by
         # the coordinator; None → literal peak/mid_peak fallback).
@@ -4260,6 +4344,13 @@ class SmartPlugController:
         `_paused_by_battery_drain` membership is released. Precedence:
         Force-Charge > all URA pause rules.
         """
+        # WIGTON-EVSE-EVIQO-1 (Table B per-owner gate): a battery owner —
+        # needs a battery AND a rate plan; else no command, no bookkeeping.
+        if (
+            getattr(self, "_actuation_permitted", True) is False
+            or getattr(self, "_battery_configured", True) is False
+        ):
+            return []
         actions: list[dict[str, Any]] = []
         now = _time.monotonic()
 
@@ -4527,6 +4618,13 @@ class SmartPlugController:
         release. `peak`/`off_peak` → inert (release). `mid_peak` → hold only if
         `peak_ahead`; release post-peak. TIME-anchored — see the EV docstring.
         """
+        # WIGTON-EVSE-EVIQO-1 (Table B per-owner gate): a battery owner —
+        # needs a battery AND a rate plan; else no command, no bookkeeping.
+        if (
+            getattr(self, "_actuation_permitted", True) is False
+            or getattr(self, "_battery_configured", True) is False
+        ):
+            return []
         actions: list[dict[str, Any]] = []
         now = _time.monotonic()
 
@@ -4908,6 +5006,12 @@ class SolarFollowController:
     for the per-tick control law.
     """
 
+    # WIGTON-EVSE-EVIQO-1 D2: pushed by EnergyCoordinator._apply_charger_only_profile.
+    # False = rate plan `none` (or `rate_file` with no usable file): this
+    # owner emits no rate-driven command. Class defaults = pre-cycle behaviour.
+    _actuation_permitted: bool = True
+    _battery_configured: bool = True
+
     def __init__(
         self,
         hass,
@@ -4982,6 +5086,15 @@ class SolarFollowController:
             return None
 
     async def _write_amps(self, entity, amps):
+        if getattr(self, "_actuation_permitted", True) is False:
+            # WIGTON-EVSE-EVIQO-1 Table B: every current-limit write (restore
+            # :_restore_pass, follow :_tick_body, boot reconcile) goes through
+            # here and bypasses `_execute_service_action`, so this is the gate.
+            _LOGGER.debug(
+                "solar-follow: current-limit write to %s dropped "
+                "(rate plan none)", entity,
+            )
+            return
         await self.hass.services.async_call(
             "number", "set_value",
             {"entity_id": entity, "value": float(int(amps))},
@@ -5063,6 +5176,77 @@ class SolarFollowController:
         except Exception:  # noqa: BLE001
             return (None, "stale")
         return (watts, "")
+
+    # -- own-limit release under rate plan `none` (WIGTON-EVSE-EVIQO-1) --
+    async def release_own_limits_no_rate_plan(self):
+        """Fix-up (Review B #2): under rate plan `none` `_write_amps` drops
+        every write, so a bay URA throttled before (`_original_amps`,
+        restored from the DB, or a `_touched` bay left below the sanity
+        floor) would stay throttled forever. Put each back ONCE with a raw
+        call (URA undoing its own write, not a rate decision; the gate in
+        `_write_amps` stays closed), then drop the bookkeeping. A failed
+        write keeps the entry for the next tick. Returns the entities
+        written. No-op when actuation is permitted, at a battery house (a
+        `rate_file` that failed closed while the battery strategy runs; the
+        saved value then waits for the plan to come back) or in observation
+        mode.
+        """
+        if getattr(self, "_actuation_permitted", True) is not False:
+            return []
+        if getattr(self, "_battery_configured", True) is not False:
+            return []
+        try:
+            if self._coord._observation_mode:  # noqa: SLF001
+                return []
+        except Exception:  # noqa: BLE001
+            pass
+        written = []
+        mutated = False
+        todo = {k: float(v) for k, v in self._original_amps.items()}
+        for evse_id in list(self._touched):
+            if evse_id in todo:
+                continue
+            entity = self._limit_entity(evse_id)
+            a = self._read_amps(entity) if entity else None
+            if entity is None or (a is not None and a >= SOLAR_FOLLOW_CAPTURE_SANITY_A):
+                self._touched.discard(evse_id)
+                mutated = True
+                continue
+            if a is None:
+                continue  # unreadable — retry next tick
+            todo[evse_id] = float(SOLAR_FOLLOW_RESTORE_AMPS)
+        for evse_id, amps in todo.items():
+            entity = self._limit_entity(evse_id)
+            if entity is None:
+                self._original_amps.pop(evse_id, None)
+                self._touched.discard(evse_id)
+                mutated = True
+                continue
+            try:
+                await self.hass.services.async_call(
+                    "number", "set_value",
+                    {"entity_id": entity, "value": float(int(amps))},
+                    blocking=False,
+                )
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning(
+                    "solar-follow: own-limit release of %s raised — retry "
+                    "next tick", entity, exc_info=True,
+                )
+                continue
+            self._original_amps.pop(evse_id, None)
+            self._touched.discard(evse_id)
+            self._last_commanded[evse_id] = float(int(amps))
+            self._last_state[evse_id] = "restored"
+            mutated = True
+            written.append(entity)
+            _LOGGER.info(
+                "solar-follow: released URA's own throttle on %s → %d A "
+                "(no rate plan)", entity, int(amps),
+            )
+        if mutated:
+            await self._persist()
+        return written
 
     # -- restore pass (§5.2 step 1) ------------------------------------
     async def _restore_pass(self):
@@ -5252,6 +5436,14 @@ class SolarFollowController:
             if k not in known or k not in _active_now
         ]:
             self._notdraw_ticks.pop(gone, None)
+
+        # WIGTON-EVSE-EVIQO-1 fix-up (Review B #2): under rate plan `none`
+        # every limit write is dropped, so the restore pass / boot reconcile
+        # would pop their bookkeeping as "success" while the bay stays
+        # throttled. Hand back URA's own throttle once, then do nothing.
+        if getattr(self, "_actuation_permitted", True) is False:
+            await self.release_own_limits_no_rate_plan()
+            return
 
         # CF-4(c) fix-up: run boot reconciliation BEFORE the enabled gate.
         # Previous order returned on the disabled path before the backstop

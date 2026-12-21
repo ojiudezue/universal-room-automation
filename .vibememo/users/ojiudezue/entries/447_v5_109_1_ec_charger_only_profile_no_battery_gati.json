@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "447",
+  "author": "ojiudezue",
+  "session_id": "claude_20261221_015108_ship_v5_109_1",
+  "timestamp": "2026-12-21T01:51:08Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.1 shipped: EC charger-only profile: no-battery gating + rate-plan source",
+  "summary": "EC charger-only profile: no-battery gating + rate-plan source",
+  "why": "Wigton has an Eviqo charger and no battery/solar/rate plan; running Madrone's battery strategy there would page about a missing battery and drive the charger on a PEC schedule the house doesn't have. Operator chose 'turn on the energy coordinator at Wigton for the charger only' and asked for decoupling/toggles of key energy functions; EC-FUNCTION-ISOLATION-1 is delivered by the battery-absent profile + rate-plan source.",
+  "implications": "Shipped WIGTON-EVSE-EVIQO-1, EC-FUNCTION-ISOLATION-1 at v5.109.1; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.1.md (Live criteria).",
+  "revisit_trigger": "When Omonele supplies Wigton's provider + tariff: switch Rate plan from No rate plan to a rate file / built-in plan (settings only).",
+  "refs": {
+    "cards": [
+      "WIGTON-EVSE-EVIQO-1",
+      "EC-FUNCTION-ISOLATION-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.1.md"
+    ],
+    "release_notes": "Energy coordinator can run a house with a charger and no home battery or rate plan: battery pages/guards off when no battery is configured; new Rate plan option (Legacy / Rate file / Built-in PEC / No rate plan); under No rate plan URA never starts, stops or throttles the charger and HVAC gets a neutral constraint; No rate plan refused with a battery; Madrone byte-identical (golden day). See docs/readmes/README_v5.109.1.md."
+  }
+}

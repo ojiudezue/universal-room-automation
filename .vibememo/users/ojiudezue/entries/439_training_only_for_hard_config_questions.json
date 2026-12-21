@@ -1,0 +1,18 @@
+{
+ "format_version": "2.0",
+ "entry_id": "439",
+ "author": "ojiudezue",
+ "session_id": "2026-12-20-wigton-garage",
+ "timestamp": "2026-12-20T23:44:51Z",
+ "type": "decision",
+ "weight": "significant",
+ "title": "Training only where the config question is genuinely hard; otherwise ship on",
+ "summary": "Operator: if config is simple with no real hard questions, discard training; no synthetic barriers to the technology working; 'we win no trophies by running training'.",
+ "why": "Training had drifted toward a default gate every decision passes through. Its only value is answering a per-house question that config and defaults can't. Anything else is delay that hides URA's value, the same failure as shadow mode.",
+ "implications": "Every decision ships ON with defaults; training (setup calibration) is opt-in for decisions with a real per-house unknown. The garage runs at default where its evidence is simple. The training dashboard should show only decisions that actually need it.",
+ "revisit_trigger": "A decision shipped at default produces clearly wrong actions that a per-house fit would have prevented.",
+ "refs": [
+  "kanban DECISION-TRAINING-MODE-1",
+  "entries/437_training_reframed_as_setup_calibration.json"
+ ]
+}

@@ -1,0 +1,24 @@
+{
+  "format_version": "2.0",
+  "entry_id": "441",
+  "author": "ojiudezue",
+  "session_id": "a8e9df0b",
+  "timestamp": "2026-12-21T00:01:25Z",
+  "type": "decision",
+  "weight": "notable",
+  "title": "Camera phantom holding the house home: no Frigate mask, measure before any new URA rule",
+  "summary": "A stationary false person on the Master Hallway camera held Madrone 'home' for 37 min with everyone away. The existing Stuck-Signal D1 guard covers it but only after 3 h. Operator declined the Frigate mask and ruled the D1 fast path gets built only if a 30-day measurement shows several cameras or frequent/long holds.",
+  "why": "Parsimony rule on new code: doing nothing still caps the harm at 3 h plus a page, and the real cost is security posture (away locking delayed), not energy. A house-state-changing rule needs Tier 2-DB review and accepts a blind spot (a motionless real guest with everyone away), so it has to earn its place with numbers.",
+  "implications": "If the measurement shows one camera, rare and short, the 3 h D1 window stands and the card closes. If it shows a pattern, the fix extends D1 (registry-resolved active count, all-residents-away, no area corroboration, minutes knob, zero-fire trip-wire), never a new guard.",
+  "alternatives_considered": [
+    "Frigate mask on the hallway region (declined by operator)",
+    "Build the D1 fast path immediately (deferred to the measurement)",
+    "Lower the global stuck_camera_hours (not exposed in options; global trade-off)"
+  ],
+  "confidence": "high",
+  "revisit_trigger": "AUDIT_camera_held_false_home_2026_12_20.md verdict, or another false-home hold while the family is away.",
+  "refs": [
+    "CENSUS-STATIONARY-CAMERA-PHANTOM-1",
+    "docs/planning/PLANNING_stuck_signal_watchdog.md"
+  ]
+}

@@ -2,58 +2,36 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T16:14:26-06:00_ - _Data commit: `ab999a38a827`_ - _last_reconciled: 2026-12-19_
+_Generated: 2026-12-20T19:39:06-06:00_ - _Data commit: `5ac7f9d21cd2`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
 
 | Column | Count |
 |---|---:|
-| 📥 Inbox | 2 |
+| 📥 Inbox | 0 |
 | 🔬 Investigating | 0 |
-| 🧭 Pre-planning | 18 |
+| 🧭 Pre-planning | 17 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 8 |
+| 🔨 In progress | 9 |
 | 🔍 Review | 2 |
-| ⏸️ Waiting on operator | 47 |
-| ⏳ Waiting on me (Claude) | 4 |
+| ⏸️ Waiting on operator | 48 |
+| ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 5 |
-| 🅿️ Parked | 161 |
-| ✅ Done | 548 |
+| 🅿️ Parked | 163 |
+| ✅ Done | 551 |
 
-## 📥 Inbox (2)
+## 📥 Inbox (0)
 _raw capture_
 
-### `GARAGE-CLOSE-BY-TIME-1` - Garage is shut by a set time every day, per house — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **security** - status: **inbox** - approval: **unreviewed**
-_created 2026-12-20 12:09 · initial_
-- **Problem / Solution:**
-  - Problem: Omonele asked that the garage be shut by a set time each day; the garage arc plans list it as a non-goal and nothing else tracks it. Solution: a per-house 'garage shut by' time that closes an open, empty garage through the same ...
-- **Origin:** 2026-12-20 - Wigton household answer (Omonele): garage shut by a set time every day; surfaced as a non-goal by the garage plan rev 2
-- **Why:** The hourly sweep exists at Madrone but is not a per-house 'by this time' rule; reuse the garage arc's close helper and safety checks rather than a second closer.
-- **Next:** Me: fold into the garage arc after D1 (empty-garage close) ships; check the existing sweep first (config-first).
-- **Tags:** institutional-context, numbers-get-knobs
-- **Parsimony:** [BUILD after D1 ships (reuses its helper)] No per-house close-by-time rule exists.
-- **Refs:** docs/planning/PLANNING_garage_arrive_depart.md
-
-### `LOCK-REGIME-CONTEXT-UNMARKED-1` - Lock regime's own lock/unlock writes carry no URA mark, so they look like a person's actions — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **security** - status: **inbox** - approval: **unreviewed**
-_created 2026-12-20 12:09 · initial_
-- **Problem / Solution:**
-  - Problem: when URA's lock regime locks or unlocks a door, the command carries no 'URA did this' mark, so anything that learns from people's actions (training mode, reversal watches) would count URA's own actions as human. Solution: route ...
-- **Origin:** 2026-12-20 - Found by the garage/training plan rev 2 (completeness review H5 extension)
-- **Why:** Same attribution gap as garage commands; HA drops call context after ~5 s, so a time-window command log is the reliable mark.
-- **Next:** Me: revisit when training mode gets a lock-related consumer or the garage command log ships.
-- **Tags:** institutional-context
-- **Parsimony:** [BUILD when a consumer learns from lock events; until then low value] Lock writes are unattributed to URA.
-- **Refs:** docs/planning/PLANNING_decision_training_mode.md
+_(none)_
 
 ## 🔬 Investigating (0)
 _measuring; truth not yet known_
 
 _(none)_
 
-## 🧭 Pre-planning (18)
+## 🧭 Pre-planning (17)
 _idea being decomposed_
 
 ### `EC-TOU-TRANSITION-DOUBLE-CONSUME-1` - Manager and timer both consume the TOU-period change; if the manager wins, the arbitrage chunk reset and transition-into-peak check are skipped for that boundary — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -215,31 +193,7 @@ _updated 2026-10-21 22:05_
   - `adjacency_2026_10_16`: ADJACENT to ROADMAP-STALE-AGENTIC-LAYER-1 (rooms as agents): same vision surface (goals, tools, memory, loops). One vision doc covers both; separate cards for the OC redesign vs room agents.
   - `residual_2026_10_21_never_fires_restart_repeat`: From OC-STUCK-SENSOR-GENERALIZE-1 disposal: the (sensor_never_fires, eid) dedup is in memory and resets each HA restart, so the same silent sensor is re-reported ~18 min after every start. Belongs in the first slice (persistent problem d...
 
-### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#12 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **wigton** - status: **pre_planning** - approval: **explicit**
-_created 2026-12-20 16:14 · initial_
-- **Problem / Solution:**
-  - Problem: Wigton's EV charger (EVIPOWER DFK9) already reports into Home Assistant through the Eviqo MQTT add-on, but URA's energy coordinator does not know about it, so it cannot see or schedule charging. Solution: point URA's EVSE settin...
-- **Origin:** 2026-12-20 - Operator: install tsightler/eviqo at Wigton and connect the charger; 'the first real energy device'.
-- **Why:** Verified 12-20 15:3x: add-on fea1ce5d_eviqo-mqtt 1.2.1 already installed + started at Wigton (repo https://github.com/tsightler/eviqo added), MQTT device 'EVIPOWER DFK9' (identifier mqtt eviqo_205417) live with 10 entities: status unplug...
-- **Next:** Me: after the v5.109.0 deploy, enumerate the EC EVSE config fields and Wigton's EC entry, map the DFK9 entities, apply via options flow (reload-safe check), verify URA EVSE sensors read the charger.
-- **Tags:** config-first, institutional-context, no-fabrication-verify
-- **Parsimony:** [BUILD as config (verify fit first)] URA at Wigton cannot see or manage the only energy device.
-- **Refs:** https://github.com/tsightler/eviqo
-
-### `V9-WIGTON-IMAGERY-1` - Wigton's v9 home dashboard is bland: add room and header imagery (placeholders OK) — _#13 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboarding** - status: **pre_planning** - approval: **explicit**
-_created 2026-12-20 16:14 · initial_
-- **Problem / Solution:**
-  - Problem: the new Wigton main dashboard (v9, now the default) is text and dark tiles only, with no pictures, so it reads as bland. Solution: give the home page and room tiles images: real room photos where we have them, generated or stock...
-- **Origin:** 2026-12-20 - Operator: Wigton v9 main dashboard needs images, placeholders OK.
-- **Why:** v9 generator pages.py renders text/colour tiles; grep 12-20 found no image/picture fields in scripts/ura_v9/house.py or pages.py. Check first how Madrone's v9 / old dashboards do imagery (prior art) before adding a mechanism.
-- **Next:** Me: after the v5.109.0 deploy and Wigton update, survey Madrone/old Wigton dashboards for imagery patterns, pick placeholder source, build in the v9 generator per house, save live, visual check.
-- **Tags:** institutional-context, port-look-1to1-visual
-- **Parsimony:** [BUILD (Tier 1-2, dashboard only)] Default Wigton dashboard has no imagery.
-- **Refs:** scripts/ura_v9/pages.py
-
-### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#14 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#12 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **pre_planning**
 _created 2026-11-16 00:20 · updated 2026-11-16 02:25 · refined_
 - **Problem / Solution:**
@@ -250,7 +204,7 @@ _created 2026-11-16 00:20 · updated 2026-11-16 02:25 · refined_
   - `tier`: 1
   - `measured_2026_11_16_overnight`: SPURIOUS, measured (ura-prober, recorder metadata_id 28987 + URA DB, read-only). Episodes CST: 11-11 = 11 (08:45-13:52, median 3 min, longest 25 min); 11-12 = 8 (07:42-12:56, median 6 min, one 112 min 11:04-12:56); 11-10 = 1 (13 min). Gr...
 
-### `OC-SHADOW-SAMPLES-EMPTY-1` - Optimization Coordinator shadow track record never accumulates: optimizer_shadow_samples has 0 rows while OC logged 6,822 findings in 14 days (~90% tier-1 noise), so the v2 promotion gate can never be met — _#15 · WSJF 1.4 · v6 tc3 u2 /e8_
+### `OC-SHADOW-SAMPLES-EMPTY-1` - Optimization Coordinator shadow track record never accumulates: optimizer_shadow_samples has 0 rows while OC logged 6,822 findings in 14 days (~90% tier-1 noise), so the v2 promotion gate can never be met — _#13 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **optimization** - status: **pre_planning**
 _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
 - **Problem / Solution:**
@@ -265,7 +219,7 @@ _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
   - `measured_2026_10_16_overnight`: CONFIRMED, with mechanism (read-only, live URA DB ~02:10 CDT + code trace; orchestrator re-read the key lines). optimizer_shadow_samples: 0 rows ever. optimization_findings: 6,886 rows 09-18..10-16, ~550-576 house + 160-500 room per day;...
   - `verify_2026_11_09_overnight`: STILL-REAL: optimizer_shadow_samples = 0 rows (URA DB, 02:09 CST). CARD-WAS-WRONG on next: it still showed the A/B PICK that was settled 10-17; corrected.
 
-### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#16 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#14 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **pre_planning** - approval: **unreviewed**
 _created 2026-12-20 12:48 · initial_
 - **Problem / Solution:**
@@ -279,7 +233,19 @@ _created 2026-12-20 12:48 · initial_
 - **Forensic keys (1):**
   - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
 
-### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#17 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#15 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+thread: **energy** - status: **pre_planning** - approval: **unreviewed**
+_created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
+- **Problem / Solution:**
+  - Problem: the energy coordinator is one block: turning it on for a charger also turns on battery logic, rate-based switching, heating/cooling shaping and their alerts, which is how Wigton would have got battery alerts without a battery. S...
+- **Origin:** 2026-12-20 - Operator on the Wigton battery-alert finding: 'Maybe more decoupling and isolation for key energy functionality? Toggles?'
+- **Why:** The in-flight charger-only fix (WIGTON-EVSE-EVIQO-1) derives battery presence and rate-plan source from config. That isolates the two worst couplings; an explicit per-function enable list generalises it for every new house. Marginal-bene...
+- **Next:** Me: at the charger-only ship, list which EC functions still cannot be switched off independently; close as delivered if none matter, else narrow to that residual.
+- **Tags:** tier-2db, portability, numbers-get-knobs
+- **Parsimony:** [BUILD after WIGTON-EVSE-EVIQO-1 ships (inventory existing switches first)] Energy functions are coupled, so a partial setup gets behaviour it has no equipment for.
+- **Refs:** docs/planning/PLANNING_ec_charger_only_profile.md
+
+### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#16 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **energy** - status: **pre_planning**
 _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
 - **Next:** NOT greenfield — ready Tier 2-DB v3 spec exists (PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md supersedes v1.1/v2; BACKLOG B5: P7 strictness, D2 options-flow, D8 Rainbird kill switch). Run marginal-benefit decomposition AGAINST that plan's...
@@ -290,7 +256,7 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
   - `disposition_2026_09_12_sweep4`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL greenfield (~30-40h): no appliance/thinq/rainbird coordinator exists (0 files). Ready v3 spec at PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md. Run marginal-benefit d...
   - `problem`: No appliance_coordinator exists (thinq/rainbird->0 files). Deferring washer/dishwasher starts and skipping sprinkler runs to off-peak/solar windows is recurring-$ value but ~30-40h of work.
 
-### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#18 · WSJF 0.6 · v2 tc1 u2 /e8_
+### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#17 · WSJF 0.6 · v2 tc1 u2 /e8_
 thread: **tablets** - status: **pre_planning** - approval: **unreviewed**
 _updated 2026-10-21 22:05_
 - **Origin:** 2026-08-08 - operator: master tablet upgrades tested and working (sensors, lights, all over MQTT); thinking house-device tablet control, wake on URA room occupancy, conditional room quick-actions. NO ACTION YET - thoughts requested.
@@ -787,7 +753,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (8)
+## 🔨 In progress (9)
 _being built_
 
 ### `TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1` - 17 tests fail only inside the full suite (EC export zero-fire + egress display), so every release gate carries 17 known failures — _#1 · WSJF 4.5 · v4 tc3 u2 /e2_
@@ -914,12 +880,13 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-20 15:09_
-- **⏰ Due:** 2026-12-20 17:15 — G9/G10 one-shot for Master Suite (on 15:09): same-second exit pairing on any turn_off, no unexpected turn-on, no manual re-on. Then tonight: first dark Laundry entry + house reaches sleep.
+_created 2026-10-10 16:00 · updated 2026-12-20 17:18_
+- **⏰ Due:** 2026-12-20 23:30 — Tonight: first dark Laundry entry (light on?) + house reaches sleep; then add HVAC once Omonele marks the thermostat section done.
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** Me: Upstairs check 14:35 -> Entertainment -> Master Suite; tonight confirm house state reaches sleep; after Omonele writes 'done' on the thermostat section, add HVAC (plan steps 5-8). Auto-on dark-only for switch-walk-confirmed closets/h...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (44):**
+- **Forensic keys (45):**
+  - `master_suite_check_2026_12_20`: PASS 17:18: no URA turn-on/turn-off and no manual re-on in Formal Dining / Master Bedroom / Study / Study Hallway since 15:09. Only Master Bedroom has a light configured (light.shellydimmerg4us_acebe6e99ab0, on since 14:03, before automa...
   - `stage3_master_suite_2026_12_20`: ON 15:09: switch.formal_dining_automation, master_bedroom_automation, study_automation, study_hallway_automation (registry-resolved by config entry + original_name 'Automation'). Master Bathroom stays OFF by plan.
   - `stage2_entertainment_check_2026_12_20`: PASS 15:09: since 13:14 (19:14Z) Kitchen/Living Room/Receiving Room logged 4 entries, 4 exits, 1 Kitchen light_turn_off paired with its exit, 0 turn-ons, no manual re-on (Kitchen dimmer stayed off). Thin evidence (light already off, dayl...
   - `quick_actions_default_2026_12_20`: Operator: 'Wigton no longer has a quick actions in the v9 dashboard. Build one. I want to make it the default dashboard.' Built house-driven Quick actions page (e3f547d5a, Tier-1 review SHIP, 3 LOWs; merged bfbe44f07; an earlier empty mi...
@@ -965,7 +932,32 @@ _created 2026-10-10 16:00 · updated 2026-12-20 15:09_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **wigton** - status: **in_progress** - approval: **explicit**
+_created 2026-12-20 16:14 · updated 2026-12-20 18:20 · refined_
+- **Problem / Solution:**
+  - Problem: URA's energy coordinator assumes Madrone's setup (Pedernales time-of-day rates and a home battery). Turned on at Wigton, which has only a car charger, it would switch the charger off in the evening on a rate plan Wigton does not...
+- **Origin:** 2026-12-20 - Operator: install tsightler/eviqo at Wigton and connect the charger; 'the first real energy device'.
+- **Why:** Operator wants Wigton's EVIPOWER charger in URA. The charger itself is live in HA via the Eviqo add-on (MQTT discovery). The EC is not portable to a charger-only house: it assumes the PEC rate plan and a battery. Portability is imperativ...
+- **Next:** Me: builder fixing; then full-suite name-diff on the new tip, my own golden + mutation check, README, deploy, Madrone check, enable at Wigton.
+- **Tags:** config-first, institutional-context, no-fabrication-verify
+- **Parsimony:** [BUILD as config (verify fit first)] URA at Wigton cannot see or manage the only energy device.
+- **Refs:** https://github.com/tsightler/eviqo; docs/planning/PLANNING_ec_charger_only_profile.md
+- **Forensic keys (12):**
+  - `fit_check_2026_12_20`: Discovery: MQTT auto-discovery by the Eviqo add-on (cloud login to the Eviqo account, publishes HA discovery to Mosquitto via auto_* broker creds); working as designed. URA side: EC options have EVSE slots A/B = power sensor (device_clas...
+  - `operator_decision_2026_12_20`: PICK A: turn on the energy coordinator at Wigton for the charger only ('Yes'). Rate plan: ask in the questionnaire (added as Garage Q7).
+  - `scope_probe_2026_12_20`: Read-only probe (ura-prober 17:14, key sites re-read by me): enabling EC as-is at Wigton would fight manual control. (1) No rate file -> the built-in PEC table applies (energy_tou.py:66 'rate_table or PEC_TOU_RATES'); December mid_peak 0...
+  - `plan_2026_12_20`: Plan written (Tier 2-DB): D1 battery_configured flag gates 16 battery/Envoy page sites + blind-window guard + battery writes; D2 CONF_ENERGY_RATE_PLAN_SOURCE legacy/rate_file/builtin_pec/none (missing key = legacy, so Madrone unchanged; ...
+  - `residual_cost_display`: With rate plan none the EC still prices on PEC internally, so Wigton cost sensors are meaningless until a rate file exists. Non-goal here; folded as a residual (not a new card): fix when Wigton's rate plan arrives.
+  - `build_2026_12_20`: Built on ec-charger-only-profile 2d6e1f116 (golden fixture d25fca193 recorded on untouched 958796cd7); tagged pre-review-ec-charger-only. Builder: 2359 related tests pass; 65 per-site mutations RED; golden Madrone day exact-equal; both f...
+  - `residual_preheat`: Winter pre-heat (hvac_predict.py ~823-845) runs 05:00-06:00 on a hard-coded window and is not switched off by rate plan none. Moot at Wigton today (HVAC coordinator not running there); reviewer B judging whether it is rate-driven. Folded...
+  - `reviews_2026_12_20`: A (correctness) SHIP, 3 MEDIUM: load shed under none cuts pool; battery-presence keys too narrow; untouched none default written on save. B+D (completeness) FIX-REQUIRED: battery house picking none keeps PEC battery strategy; entering no...
+  - `fixup_decisions_2026_12_20`: (1) none rejected in the form when a battery is configured; runtime resolves to legacy + warns. (2) one-time discharge of URA-owned pauses/throttles on entering none, narrow named helper. (3) load shed gated under none after releasing ti...
+  - `fixup_2026_12_20`: Fix-up 9380195a2 on ec-charger-only-fixup: all 10 items; 33 mutation drills RED; 685 tests pass in cycle + 20 sibling files; Madrone golden green, fixture untouched. New narrow release path _release_own_holds_for_no_rate_plan/_dispatch_o...
+  - `decision_absent_key_2026_12_20`: Orchestrator (Tier-2, reversible): an ABSENT rate-plan key resolves per house through one helper shared by runtime and form: legacy if a battery or the rate-file toggle is configured, else none. Fixes the form-vs-runtime mismatch the fix...
+  - `focused_review_2026_12_20`: 4th (focused) review of the fix-up: FIX-REQUIRED. HIGH: own-hold release could turn on a charger held by arbitrage/battery owners at a BATTERY house whose rate_file fails closed (file unreadable at EC construction) — mid grid-charge = br...
+
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#8 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -1015,20 +1007,39 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#8 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
-thread: **coordinator_manager** - status: **in_progress** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-20 13:50 · refined ×2_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#9 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+thread: **security** - status: **in_progress** - approval: **explicit**
+_created 2026-12-20 10:40 · updated 2026-12-20 19:38 · refined ×7_
 - **Problem / Solution:**
-  - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
-- **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
-- **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
-- **Next:** Me: T0 probe running with garage D0; T1+T2 build after D1+D2 ship.
-- **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
-- **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
-- **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (2):**
+  - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
+- **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
+- **Why:** Prior art covers half: approach-open is already designed (PLANNING_sc_garage_remote_lockout.md Phase 2, Tier 3, never built, blocked on its D0 probe + the sweep hold-off); the proximity distance/direction sensors are live at Madrone but ...
+- **Next:** Reviews A/B/D/G running; then C + validator; fix-up; orchestrator mutation re-run; operator checkpoint before deploy (Tier 3).
+- **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
+- **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
+- **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
+- **Forensic keys (21):**
+  - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
-  - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
+  - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
+  - `hardware_ratgdo32_disco_2026_12_20`: Operator suggested ratgdo32 disco. Verified from firmware source (github ratgdo/esphome-ratgdo: v32disco.yaml, components/ratgdo/ratgdo.cpp, door_control_impl.h; product page was rate-limited 429): ceiling laser time-of-flight sensor (VL...
+  - `sensor_chatter_audit_2026_12_20`: AUDIT_garage_sensor_chatter_2026_12_20.md (7-day recorder, read-only): Garage A mmWave (Hobeian ZG-204ZV, motion class, registry-confirmed) loops on an EMPTY garage: 30 s on (= its 30 s fading time), ~1.7 s off, retrigger; 1,562 of 1,608...
+  - `residual_chatter_exempt`: D1 consequence: if 'healthy' excludes inputs Security flags as chattering, Garage A's only trustworthy input (opener motion) would be excluded. Fix in review/fix-up: the chatter check must not disqualify pulse-style opener motion (count ...
+  - `mmwave_history_2026_12_20`: URA DB occupancy_events, Garage A room 01:00-05:00 local: Apr-Oct 0-16 events/month (1-7 nights) -> Nov 179 (28 nights) -> Dec 98 (9 nights so far). Onset November; device added 2026-02-09; battery 50%, sensitivity 16 of 0-19, fading 30 ...
+  - `mmwave_battery_2026_12_20`: Recorder long-term stats, sensor.occupancy_lux_temp_humidity_garagea_battery: 100% every month Feb-Oct, then Nov min 75 (mean 87), Dec min 50 (mean 65). The drop lines up exactly with the November onset of the empty-garage loop (night ev...
+  - `operator_decision_2026_12_20_unshard`: Operator 13:20: 'if you're waiting around you should start the garage arc. I want it done without sharding and done well. Even the current split points seem synthetic. Best to get to done and measure after and adjust.' -> ONE build to do...
+  - `build_full_arc_2026_12_20`: Whole arc built on garage-arrive-depart-d1d2 (tip 84a3cd5b0, tag pre-review-garage-arc): training core T1-T3 (decision_calibration.py, CM-owned), D3 arrival confidence (arrival_approach.py, F5, acts on nothing), D4 auto-open + ask prompt...
+  - `review_round_2026_12_20`: Tier-3 round on 84a3cd5b0. G goal fidelity: SHIP, no drift (operator notes: each person needs one phone in-car entity under the default minimum signal; one early false open likely means day-21 decline-and-offer, not graduation; 'car reco...
+  - `fixup_and_suite_2026_12_20`: Fix-up 6eb897c9f (18 findings, 34/34 drills RED; orchestrator re-mutated A-H1 + A-H2 in a separate worktree: both RED). Full suite at 6eb897c9f BLOCKED on 10 new guard failures (own-entity f-strings, cover.{service} string, Bug Class #34...
+  - `followup_vehicle_source_2026_12_20`: Split camera_vehicle into exterior_vehicle (driveway / approach cameras, pre-open evidence) and garage_vehicle (interior camera or ratgdo32 laser: post-open entry confirmation + training label). Small change in arrival_approach + GarageA...
+  - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
+  - `drift_2026_12_20`: Drift check: card sat in shipped_organic with a stale next (APPROVE deploy v5.109.0, already shipped) while three charter pieces stayed unbuilt: (1) camera vehicle evidence must be exterior-only (an interior camera or laser only sees the...
+  - `dedupe_2026_12_20`: Folded GARAGE-CLOSE-BY-TIME-1 (scheduled close via request_close(D,'schedule'), plan §8) into this card: same safe-close path, same arc, its trigger (D1 empty-garage close shipped in v5.109.0) has fired.
+  - `plan_2026_12_20`: PLANNING_garage_arc_completion.md (d9cf54d4a): B0 replay probe (gates B2a/B1c); B1 open score sees only a per-door approach camera list (perimeter, not any room camera); B2 iCloud3 as phone GPS, person-to-door binding (one arrival opens ...
+  - `plan_reviews_2026_12_20`: Tier-3 plan reviews: completeness FIX-PLAN (INV-C2 restart claim false — ring id not persisted, boot blackout is the real guard; sweep is 30 min behind close_blockers, not hourly/blind; Wigton runbook would arm sweep + D1 = all-day close...
+  - `operator_2026_12_20_build`: Operator: 'Garage approved to build.'
+  - `plan_rev2_2026_12_20`: PLANNING_garage_arc_completion.md rev 2 (8ff016f30 on develop) folds all G/P plan-review findings in one clean doc: INV-C1..C6 (C6 = parked car never blocks a close), persisted per-person last-open, shut-by with second= and persisted run...
+  - `build_2026_12_20`: Fable build done on branch garage-completion (751578afa..4c2459746): exterior-only vehicle evidence, per-person door binding + cross-door ring key, persisted last-open, shut-by daily close, iCloud3 trackers linked in the URA profile (per...
 
 ## 🔍 Review (2)
 _under review_
@@ -1050,32 +1061,22 @@ _created 2026-12-19 · updated 2026-12-20 02:15_
   - `tier`: 1
   - `lane`: build
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#2 · WSJF 0.9 · v5 tc3 u4 /e13 ⚠_
-thread: **security** - status: **review** - approval: **unreviewed**
-_created 2026-12-20 10:40 · updated 2026-12-20 15:28 · refined ×3_
+### `V9-WIGTON-IMAGERY-1` - Wigton's v9 home dashboard is bland: add room and header imagery (placeholders OK) — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboarding** - status: **review** - approval: **explicit**
+_created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
 - **Problem / Solution:**
-  - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
-- **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
-- **Why:** Prior art covers half: approach-open is already designed (PLANNING_sc_garage_remote_lockout.md Phase 2, Tier 3, never built, blocked on its D0 probe + the sweep hold-off); the proximity distance/direction sensors are live at Madrone but ...
-- **Next:** APPROVE: deploy v5.109.0 to Madrone (Tier 3 pre-deploy checkpoint; restart OK, house awake) -> I run deploy.sh 5.109.0 with --cards GARAGE-ARRIVE-DEPART-AUTO-1,DECISION-TRAINING-MODE-1, then live validation and README write-back.
-- **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
-- **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
-- **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (12):**
-  - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
-  - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
-  - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
-  - `hardware_ratgdo32_disco_2026_12_20`: Operator suggested ratgdo32 disco. Verified from firmware source (github ratgdo/esphome-ratgdo: v32disco.yaml, components/ratgdo/ratgdo.cpp, door_control_impl.h; product page was rate-limited 429): ceiling laser time-of-flight sensor (VL...
-  - `sensor_chatter_audit_2026_12_20`: AUDIT_garage_sensor_chatter_2026_12_20.md (7-day recorder, read-only): Garage A mmWave (Hobeian ZG-204ZV, motion class, registry-confirmed) loops on an EMPTY garage: 30 s on (= its 30 s fading time), ~1.7 s off, retrigger; 1,562 of 1,608...
-  - `residual_chatter_exempt`: D1 consequence: if 'healthy' excludes inputs Security flags as chattering, Garage A's only trustworthy input (opener motion) would be excluded. Fix in review/fix-up: the chatter check must not disqualify pulse-style opener motion (count ...
-  - `mmwave_history_2026_12_20`: URA DB occupancy_events, Garage A room 01:00-05:00 local: Apr-Oct 0-16 events/month (1-7 nights) -> Nov 179 (28 nights) -> Dec 98 (9 nights so far). Onset November; device added 2026-02-09; battery 50%, sensitivity 16 of 0-19, fading 30 ...
-  - `mmwave_battery_2026_12_20`: Recorder long-term stats, sensor.occupancy_lux_temp_humidity_garagea_battery: 100% every month Feb-Oct, then Nov min 75 (mean 87), Dec min 50 (mean 65). The drop lines up exactly with the November onset of the empty-garage loop (night ev...
-  - `operator_decision_2026_12_20_unshard`: Operator 13:20: 'if you're waiting around you should start the garage arc. I want it done without sharding and done well. Even the current split points seem synthetic. Best to get to done and measure after and adjust.' -> ONE build to do...
-  - `build_full_arc_2026_12_20`: Whole arc built on garage-arrive-depart-d1d2 (tip 84a3cd5b0, tag pre-review-garage-arc): training core T1-T3 (decision_calibration.py, CM-owned), D3 arrival confidence (arrival_approach.py, F5, acts on nothing), D4 auto-open + ask prompt...
-  - `review_round_2026_12_20`: Tier-3 round on 84a3cd5b0. G goal fidelity: SHIP, no drift (operator notes: each person needs one phone in-car entity under the default minimum signal; one early false open likely means day-21 decline-and-offer, not graduation; 'car reco...
-  - `fixup_and_suite_2026_12_20`: Fix-up 6eb897c9f (18 findings, 34/34 drills RED; orchestrator re-mutated A-H1 + A-H2 in a separate worktree: both RED). Full suite at 6eb897c9f BLOCKED on 10 new guard failures (own-entity f-strings, cover.{service} string, Bug Class #34...
+  - Problem: the new Wigton main dashboard (v9, now the default) is text and dark tiles only, with no pictures, so it reads as bland. Solution: give the home page and room tiles images: real room photos where we have them, generated or stock...
+- **Origin:** 2026-12-20 - Operator: Wigton v9 main dashboard needs images, placeholders OK.
+- **Why:** v9 generator pages.py renders text/colour tiles; grep 12-20 found no image/picture fields in scripts/ura_v9/house.py or pages.py. Check first how Madrone's v9 / old dashboards do imagery (prior art) before adding a mechanism.
+- **Next:** VERIFY: operator opens URA Wigton on a phone/tablet: header should show a photo (evening/night now). If still plain, I check the browser console. Room-tile photos are a separate, optional enhancement (Madrone has none either).
+- **Tags:** institutional-context, port-look-1to1-visual
+- **Parsimony:** [BUILD (Tier 1-2, dashboard only)] Default Wigton dashboard has no imagery.
+- **Refs:** scripts/ura_v9/pages.py
+- **Forensic keys (2):**
+  - `root_cause_2026_12_20`: Not a design gap: the v9 home header shows a mood photo chosen by sun elevation + weather (scripts/ura_v9/js.py:91, /local/wallpanel/moods/<mood>/nature_0N.jpg). Madrone has the set in /config/www/wallpanel/moods (8 moods x 6 nature phot...
+  - `fix_2026_12_20`: Copied the 48 nature_0*.jpg mood photos (18 MB) from Madrone to Wigton /config/www/wallpanel/moods. No code change, no restart (/config/www existed at Wigton boot so /local is registered). Could not fetch /local from the ssh add-on (no r...
 
-## ⏸️ Waiting on operator (47)
+## ⏸️ Waiting on operator (48)
 _needs a human call — groomed first_
 
 ### `MB-SONOS-DELETED-ENTITY-REFS-1` - Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos — _#1 · WSJF 18.0 · v7 tc7 u4 /e1_
@@ -1619,15 +1620,16 @@ _created 2026-10-24 · updated 2026-12-05 12:50_
 
 ### `NM-BB-CHATGUID-SELFSEND-1` - BlueBubbles v0.7.0 adds send-by-chat-GUID — lets NM target a chat by GUID instead of address, decoupling alert sends from the iMessage account so URA stops messaging the operator's own thread — _#25 · WSJF 3.3 · v5 tc3 u2 /e3_
 thread: **notifications** - status: **waiting_operator** - approval: **unreviewed**
-_created 2026-08-26 11:00 · updated 2026-12-18 02:06 · refined ×1_
+_created 2026-08-26 11:00 · updated 2026-12-20 18:08 · refined ×1_
 - **Problem / Solution:**
   - Problem: a message URA sends me shows up TWICE in my iMessage — once when it is sent (my Mac sending as me) and once when it arrives (my phone/Mac receiving as me), so every URA alert reads as a duplicate. Solution to VERIFY (do NOT asse...
 - **Origin:** 2026-08-26 - operator: BlueBubbles v0.7.0 may have a way to decouple messages from the imessage user; check release notes
 - **Why:** A durable fix for the self-send footgun in NM iMessage delivery, if the recipient chats can be pinned by GUID. Verify NM's send path + how a chat_guid is obtained before scoping.
-- **Next:** DO (after the trip, back Sun 10-18): create the house Apple ID; save it as contact 'House' on your iPhone and reply once (Filter Unknown Senders); sign Messages on the Mac mini into it; exchange a few messages -> I check NM's person-hand...
+- **Next:** PICK: A (recommended — turn on BlueBubbles inbound with a sender allow-list of the operator's numbers, then wire NM replies; the chat-GUID self-send rides along) or B leave iMessage one-way -> on A I enable inbound and test one reply rou...
 - **Tags:** nm, no-fabrication-verify
 - **Refs:** custom_components/universal_room_automation/domain_coordinators/notification_manager.py; ~/Code/bluebubbles-integration-guide.md
-- **Forensic keys (20):**
+- **Forensic keys (21):**
+  - `release_scan_2026_12_20`: HA integration helv-io/ha-bluebubbles: Madrone runs 0.7.2 (latest, 10-20), so send-by-chat-GUID (0.7.0) is already installed. Unused there: INBOUND (0.5.0/0.6.0) is off (config entry options empty) — BlueBubbles new-message webhooks into...
   - `INSTANCE_2026_11_12_unknown_command_replies`: Overnight measurement (URA DB notification_inbound, read-only, last 10 days): 110 iMessage inbound rows parsed 'unknown', ALL 110 answered with an 'Unknown command. Reply: 1=Ack 2=Status 3=Silence' text sent back to you (notification_man...
   - `verify_2026_10_23`: Log read 02:01 (ha_get_logs source=system, search 'BlueBubbles'): 0 entries since the 10-21 18:25 restart, so the 10-18 send-failure burst has not recurred in the system log in that window. (system_log only holds WARNING+; this is not pr...
   - `operator_answer_2026_10_14b`: BlueBubbles server runs on Oji's Mac mini (Macmini9,1, the always-on box; verified process /Applications/BlueBubbles.app running 04:2x). So option (2) — a dedicated house Apple ID in Messages on the Mac mini — costs only the operator's i...
@@ -2023,7 +2025,27 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#46 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#46 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+thread: **coordinator_manager** - status: **waiting_operator** - approval: **explicit**
+_created 2026-12-20 11:49 · updated 2026-12-20 19:31 · refined ×6_
+- **Problem / Solution:**
+  - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
+- **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
+- **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
+- **Next:** APPROVE: training plan rev 4 (Tier 3) with the texted picks (5 original + 3 new: allowlisting is the opt-in; guided fit applies itself with Undo; typed garage confidence wins) -> I build it on Fable (needs your OK per task) or Opus, righ...
+- **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
+- **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
+- **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
+- **Forensic keys (7):**
+  - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
+  - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
+  - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
+  - `residual_dashboard`: The URA Training dashboard (scripts/ura_training/generate.py, /ura-training at Madrone): when the training build is finishing, build TWO visual prototypes in the v9 design style (A setup checklist: progress ring + per-person steps; B ins...
+  - `plan_rev3_2026_12_20`: PLANNING_decision_training_mode.md rewritten as setup calibration (6e6e44659): a decision with a working default acts from day 0 via set_operating_point; hourly re-fit is a guard rail (up one step + page/Undo on a false-open burst, never...
+  - `plan_reviews_2026_12_20`: 3 Tier-3 plan reviews FIX-PLAN on rev 3 (CRITICAL: Store major bump -> HA migrate NotImplementedError -> every decision unavailable at Madrone; HIGH: point lost on ledger reset, hourly upward ratchet to 0.99, graduation rewrite each tick...
+  - `operator_2026_12_20_dashboard`: Operator on the /ura-training page: 'this looks really terrible. I mean atrocious' -> layout bug fixed (styles were only attached when no decision existed; ceed154f1). Then: 'just build a couple of visual prototypes. Try and use the ura ...
+
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#47 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -2038,7 +2060,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#47 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#48 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
@@ -2052,7 +2074,7 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (4)
+## ⏳ Waiting on me (Claude) (5)
 _I owe something_
 
 ### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#1 · WSJF 6.5 · v6 tc5 u2 /e2_
@@ -2137,6 +2159,29 @@ _created 2026-12-16 · updated 2026-12-20 06:32_
   - `residual`: No all-time export shown: Envoy lifetime_net_energy_production says 3.5 MWh, Enphase cloud site_grid_export says 8,153 kWh; unreconciled, so neither is displayed.
   - `pushed_2026_12_19`: Native ura-wall + ura-cards 0.4.4 pushed to Master 06:5x (EV_WHY in cards.py:366-374 is in the pushed plugin). Preview at 07:00 shows the EV tile as Not charging while HA reads paused: the panel kept stale state for entities unchanged si...
   - `probe_2026_12_20`: sensor.ura_energy_coordinator_ev_charging_status changed ~13 times since the 12-19 06:43 restart (paused/charging/idle with pause_reason_human per charger); paused since 12-20 05:00:46 with TOU peak/mid-peak pause on both garages. The pr...
+
+### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **presence** - status: **waiting_me** - approval: **unreviewed**
+_created 2026-12-20 17:47 · updated 2026-12-20 18:10 · refined ×2_
+- **⏰ Due:** 2026-12-21 11:00 — Confirm no master_hallway person events since 18:10 12-20 (ghost first appeared 09:24 in daylight) and Madrone stayed Away; then re-date due to the family's return for mask removal.
+- **Problem / Solution:**
+  - Problem: with every resident away, Madrone stays 'home' because the Master Hallway camera (Frigate) has reported one person since 17:10 and the census counts it as one unidentified person inside; a snapshot at 17:46 shows an empty hallwa...
+- **Origin:** 2026-12-20 - Operator: 'Why is Ezinne showing at home. What's sticking her?' -> her stale tracker removed; the house then stayed home_day on a camera census of 1.
+- **Why:** Live 12-20 17:46: person.ezinne not_home after removing the stale mobile_app tracker; sensor.ura_presence_coordinator_presence_house_state home_day (inferred), census_count 1, residents_home 0, all_tracked_persons_away True; sensor.ura_c...
+- **Next:** Me: 12-21 11:00 verify the mask holds; at return remove it.
+- **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
+- **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
+- **Forensic keys (10):**
+  - `prior_art_2026_12_20`: Prior-art probe (ura-prober): the guard EXISTS and did not fail. Stuck-Signal D1 (v5.35.0 0192ac2c3, never-zero rule v5.36.1) in camera_census.py:3035-3221 discounts an interior Frigate count held >0 for DEFAULT_STUCK_CAMERA_HOURS=3.0 (c...
+  - `root_cause`: D1's 3 h/6 h windows were tuned for the 11 h foyer hold and have no fast path for an interior, single-source, non-active detection while every tracked resident is away; it holds the trust census and therefore the house state for up to 3 h.
+  - `fix_plan`: Extend D1 (not a new guard): fast path when count>0 AND the same Frigate device's active count (resolved via registry device, not suffix) has been 0 for N min (knob, e.g. 15-20) AND no area corroboration AND all_tracked_persons_away -> d...
+  - `operator_decision_2026_12_20`: No Frigate mask. Do the measurement first; build the URA fast path only if the numbers show it is worth it (parsimony rule on new code).
+  - `operator_context_2026_12_20`: Operator: interior masks reduce face and name production, which is why no mask. This is the first time they have seen this stuck mode. Hypothesis: an object in the living room, seen through the hallway's far doorway (the 17:46 snapshot s...
+  - `operator_decision_2026_12_20b`: If the measurement shows the ghost began recently (~12-19/20), put a TEMPORARY Frigate mask on the master_hallway camera over the doorway region while the family is away (the object cannot be moved), and remove it on return. Otherwise no...
+  - `temp_mask_plan`: Frigate2 (192.168.13.18, ssh okosisi; homelab docs/CONFIGS.md:146) config.yaml: back up as config.yaml.bak-2026-12-20-pre-hallway-mask, add an object mask for person on master_hallway covering only the far doorway (living-room view), rel...
+  - `measured_2026_12_20`: AUDIT_camera_held_false_home_2026_12_20.md (ura-prober): Master Hallway is the ONLY camera with an all-away hold in the recorder window (12-13 on) and the URA DB 30 days; today only: 14 away->arriving flips (38 house-state transitions), ...
+  - `temp_mask_applied_2026_12_20`: Operator condition met (new today, object cannot be moved): Frigate2 object filter mask 'temp_doorway_away_2026_12' on master_hallway person, coordinates 0.525,0.03,0.615,0.03,0.615,0.30,0.525,0.30 (doorway only; hallway faces unaffected...
+  - `revival_trigger_d1`: A second interior camera shows an all-away hold >=30 min with no area corroboration, or Master Hallway recurs on >=3 days with residents away, or a false arriving edge is shown to cost something (vacation clear / away actuator release).
 
 ## 🚀 Shipped (organic open) (5)
 _live, awaiting proof_
@@ -2232,7 +2277,7 @@ _created 2026-12-18 02:06 · updated 2026-12-20 02:04 · initial_
   - `deployed_2026_12_19`: v5.108.61 installed + restarted 06:35 CST, clean boot (0 URA ERROR in Loki).
   - `organic_check_2026_12_20_overnight`: PARTIAL, charge still running at read time (URA DB ura_activity_log + anomaly_log, 02:0x CST). Tonight's off-peak onset released at 06:03Z (00:03 CST) and both EV chargers were switched on; from then to 08:0xZ: 0 reserve_write rows (last...
 
-## 🅿️ Parked (161)
+## 🅿️ Parked (163)
 _revisit-trigger set_
 
 ### `FRONT-DOOR-LOCK-OFFLINE-1` - The front-door Z-Wave lock has been offline for over a week, so nothing in HA can lock it or see if it is jammed or low on battery — _#1 · WSJF 13.0 · v6 tc5 u2 /e1_
@@ -4216,7 +4261,21 @@ _created 2026-12-18 11:30_
   - `fix_shape`: Overlay emits _reserve_emit_value(H) on a raise when cloud == H and owns the nudge clock honestly (instead of save/restore); guard H=100 (nudge 99 < H).
   - `revival_trigger`: A write_reverted / divergence row during an EVSE hold where trusted local < H and cloud == H, or any observed hardware-below-hold episode during an EV charge.
 
-### `HVAC-OPTIMIZER-CLIMATE-FUNNEL-ROUTING-1` - The optimizer can dispatch climate.* actions around the W1-A funnels — route them through the funnels before any L2+ promotion — _#142 · WSJF 1.8 · v5 tc2 u2 /e5_
+### `LOCK-REGIME-CONTEXT-UNMARKED-1` - Lock regime's own lock/unlock writes carry no URA mark, so they look like a person's actions — _#142 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **security** - status: **parked** - approval: **unreviewed**
+_created 2026-12-20 12:09 · updated 2026-12-20 18:05 · initial_
+- **Problem / Solution:**
+  - Problem: when URA's lock regime locks or unlocks a door, the command carries no 'URA did this' mark, so anything that learns from people's actions (training mode, reversal watches) would count URA's own actions as human. Solution: route ...
+- **Origin:** 2026-12-20 - Found by the garage/training plan rev 2 (completeness review H5 extension)
+- **Why:** Same attribution gap as garage commands; HA drops call context after ~5 s, so a time-window command log is the reliable mark.
+- **Next:** Me: revisit when training mode gets a lock-related consumer or the garage command log ships.
+- **Tags:** institutional-context
+- **Parsimony:** [BUILD when a consumer learns from lock events; until then low value] Lock writes are unattributed to URA.
+- **Refs:** docs/planning/PLANNING_decision_training_mode.md
+- **Forensic keys (1):**
+  - `revival_trigger`: A training-mode or reversal-watch consumer starts reading lock actions.
+
+### `HVAC-OPTIMIZER-CLIMATE-FUNNEL-ROUTING-1` - The optimizer can dispatch climate.* actions around the W1-A funnels — route them through the funnels before any L2+ promotion — _#143 · WSJF 1.8 · v5 tc2 u2 /e5_
 thread: **hvac** - status: **parked**
 _created 2026-09-26 · updated 2026-09-29 01:05_
 - **Why:** optimization.py:3546 / :3688 dispatch generic service actions and explicitly support climate.* targets (broker suppress_climate, A-CRIT-2 egress guard :3436). They bypass emit_set_* and write no climate_write row. Today the optimizer run...
@@ -4226,7 +4285,7 @@ _created 2026-09-26 · updated 2026-09-29 01:05_
   - `groom_2026_09_29_rank`: Rank scored during groom (was default-scored): value 5, time_criticality 2, effort 5 - only bites before an optimizer L2+ promotion.
   - `workstream`: HVAC-W1-THERMOSTAT-DEFINITION
 
-### `GUEST-SELF-AUTHENTICATION-1` - Guests opt in to identify themselves (e.g. a guest phone app / IRK enrolment or a check-in), so GUEST has an identity input, not only guest-room occupancy — _#143 · WSJF 1.8 · v4 tc1 u2 /e4_
+### `GUEST-SELF-AUTHENTICATION-1` - Guests opt in to identify themselves (e.g. a guest phone app / IRK enrolment or a check-in), so GUEST has an identity input, not only guest-room occupancy — _#144 · WSJF 1.8 · v4 tc1 u2 /e4_
 thread: **presence** - status: **parked**
 _created 2026-11-09 12:00_
 - **Why:** GUEST-MODE-SPLIT-VISITORS-1 rev 5 detects a stay from sensor occupancy only; BLE can only subtract residents. A guest who opts in would give identity (and could cover the arrival day, which no night rule can see).
@@ -4236,7 +4295,7 @@ _created 2026-11-09 12:00_
   - `tier`: 2-DB
   - `parked_2026_11_09_revival_trigger`: Operator asks.
 
-### `LOCK-REGIME-BOOT-REALLY-AWAY-1` - After a restart the lock regime treats every resident as 'really away' until their first real state change, so a face sighting can release the garage lockout for someone who never left — _#144 · WSJF 1.8 · v5 tc2 u2 /e5_
+### `LOCK-REGIME-BOOT-REALLY-AWAY-1` - After a restart the lock regime treats every resident as 'really away' until their first real state change, so a face sighting can release the garage lockout for someone who never left — _#145 · WSJF 1.8 · v5 tc2 u2 /e5_
 thread: **security** - status: **parked** - approval: **unreviewed**
 _created 2026-11-11 02:05 · initial_
 - **Problem / Solution:**
@@ -4250,7 +4309,7 @@ _created 2026-11-11 02:05 · initial_
   - `revisit_if`: switch.ura_security_coordinator_garage_lockout is turned ON (GARAGE-REMOTE-LOCKOUT-SCHEDULE-1), or the lock regime gains another release consumer.
   - `adjacency_2026_11_11`: Swept board + BACKLOG for _really_away / INFO-B4 / boot exception: only the parent's residual line. NEW card (own problem, fix and acceptance), split per Soak Exit rule 5 (met-with-residual).
 
-### `HVAC-ROLLOVER-DURABLE-DATE-ORDERING-1` - The daily short-cycle sample is now saved durably but its date stamp is not — an unclean restart in the same tick can still double-count one day — _#145 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `HVAC-ROLLOVER-DURABLE-DATE-ORDERING-1` - The daily short-cycle sample is now saved durably but its date stamp is not — an unclean restart in the same tick can still double-count one day — _#146 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **hvac** - status: **parked** - approval: **unreviewed**
 _created 2026-09-16 04:00 · updated 2026-09-26 02:40 · initial_
 - **Problem / Solution:**
@@ -4265,7 +4324,7 @@ _created 2026-09-16 04:00 · updated 2026-09-26 02:40 · initial_
   - `workstream`: HVAC-W4-ARC-CLOSURE
   - `DEDUPE_2026_09_16`: NEW. Swept the board for zone_state_store / get_state_snapshot / snapshot-helper cards (one unrelated hit at RESTART-SAFETY-DOCTRINE-1 F15 about override-penalty fields not being in the snapshot), plus docs/BACKLOG.md. No card owns the r...
 
-### `WALLPANEL-TOUCH-WITNESS-1` - Wall-panel sensors as URA inputs (touch witness, BLE proxy scanners, ambient noise; temp/lux low value) — _#146 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `WALLPANEL-TOUCH-WITNESS-1` - Wall-panel sensors as URA inputs (touch witness, BLE proxy scanners, ambient noise; temp/lux low value) — _#147 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **parked**
 _created 2026-10-20 08:30 · updated 2026-11-17 02:07 · refined ×1_
 - **Origin:** 2026-10-20 - HomeLab accepted idea 3 (ffa7d06).
@@ -4282,7 +4341,7 @@ _created 2026-10-20 08:30 · updated 2026-11-17 02:07 · refined ×1_
   - `status_change_2026_11_14`: waiting_operator -> waiting_me: the operator input is no longer needed; what remains is my room-accuracy re-measure.
   - `default_taken_2026_11_17_overnight`: Parked per the stated default: the optional solo walk-in test got no answer through the 11-16 attended session. Revival trigger: you do the ~10 min solo stand in Foyer and in Media Room with your phone and say when; I then read the Bermu...
 
-### `EC-SOC-LADDER-FULL-WIRING-1` - Wire the 3 unconsumed SOC-ladder invariants (drain-targets, peak_buffer, inclement floor) onto the safe accessor across ~25 consumer sites — _#147 · WSJF 1.5 · v7 tc3 u2 /e8_
+### `EC-SOC-LADDER-FULL-WIRING-1` - Wire the 3 unconsumed SOC-ladder invariants (drain-targets, peak_buffer, inclement floor) onto the safe accessor across ~25 consumer sites — _#148 · WSJF 1.5 · v7 tc3 u2 /e8_
 thread: **energy** - status: **parked** - approval: **implied**
 _created 2026-09-16 · updated 2026-10-03 02:11_
 - **Problem / Solution:**
@@ -4296,7 +4355,7 @@ _created 2026-09-16 · updated 2026-10-03 02:11_
   - `disposition_2026_10_03`: PARTIALLY-DONE (overnight verify-before-work; board still said 'planned'). The operator-chosen SPLIT shipped in v5.103.35: D1 drain-target seam clamp, D3 inclement floor, D4 docs (README_v5.103.35.md; Validated 2026-10-03: drain_targets_...
   - `groom_2026_09_29_rank`: Rank scored during groom (was default-scored): value 7, time_criticality 3, effort 8 - cost-affecting invariant wiring, ~25 sites; Tier 2-DB.
 
-### `EC-TOU-CFG-BEFORE-EV-PAUSE-MANAGER-PATH-1` - On the EV manager path, grid charging may be switched on before the EV pause lands (review finding D-MED-2 from EC p1) — _#148 · WSJF 1.4 · v6 tc3 u2 /e8_
+### `EC-TOU-CFG-BEFORE-EV-PAUSE-MANAGER-PATH-1` - On the EV manager path, grid charging may be switched on before the EV pause lands (review finding D-MED-2 from EC p1) — _#149 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **energy** - status: **parked**
 _created 2026-10-05 02:22 · updated 2026-10-08 02:10 · initial_
 - **Problem / Solution:**
@@ -4315,7 +4374,7 @@ _created 2026-10-05 02:22 · updated 2026-10-08 02:10 · initial_
   - `search_2026_10_05_overnight`: Searched develop, feature/ec-degraded-data-p1, every .claude/worktrees/*/docs/reviews and the memory dir for the EC p1 D-MED-2 text: not found (the D-MED-2 hits are other cycles: arrester comfort delay, DP drain target, ec blind-window g...
   - `sweep_2026_10_05`: Board grep D-MED-2 hits are other cycles (arrester comfort delay, DP drain target). NEW.
 
-### `ONBOARDING-SIMPLIFY-1` - Radically simplify URA first-run/onboarding (integration first-run -> room -> coordinator) — >=50% less operator cognitive load — _#149 · WSJF 1.4 · v6 tc3 u2 /e8_
+### `ONBOARDING-SIMPLIFY-1` - Radically simplify URA first-run/onboarding (integration first-run -> room -> coordinator) — >=50% less operator cognitive load — _#150 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **config-flow** - status: **parked** - approval: **explicit**
 _created 2026-09-12 16:30 · updated 2026-10-14 02:20 · refined_
 - **Problem / Solution:**
@@ -4349,7 +4408,7 @@ _created 2026-09-12 16:30 · updated 2026-10-14 02:20 · refined_
   - `recommended_combo_2026_09_12`: Presented the most-assistive LINEAR combo for operator approval (the bold end of each proposal, resolving the conservative/aggressive variants): area-first + auto-detect-and-confirm (P2 bold) + continuous house->room ribbon (P5) + essent...
   - `planning_2026_09_12`: AUDIT written -> docs/planning/AUDIT_first_run_onboarding.md (readable step-by-step journey + field inventory + simplification). KEY: mandatory first run is the HOUSE entity only (2 forms/15 fields/1 required); ROOM add is OPTIONAL + sep...
 
-### `BLE-BLEED-EXTEND-SLEEP-1` - Master Bath held occupied all night (441 min) by BLE bleed from the adjacent bedroom, with zero body corroboration — a genuine vacancy EXTEND while residents sleep — _#150 · WSJF 1.4 · v6 tc3 u2 /e8_
+### `BLE-BLEED-EXTEND-SLEEP-1` - Master Bath held occupied all night (441 min) by BLE bleed from the adjacent bedroom, with zero body corroboration — a genuine vacancy EXTEND while residents sleep — _#151 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **presence** - status: **parked** - approval: **unreviewed**
 _created 2026-08-31 18:20 · updated 2026-10-21 22:05 · refined ×4_
 - **Problem / Solution:**
@@ -4371,7 +4430,7 @@ _created 2026-08-31 18:20 · updated 2026-10-21 22:05 · refined ×4_
   - `build_review_2026_09_01`: BUILT (feature/ble-hold-cap @ f086e75e4) + 3 build-reviews: A SHIP, B SHIP, C FIX-REQUIRED. Core cap logic solidly anchored (all decision gates RED-on-neuter). Gaps: C-HIGH-1 NM wire-in neuter-deletable (add call-site anchor); C-MED-2 P2...
   - `refinement_2026_09_01`: Operator: BELT-AND-SUSPENDERS — do BOTH levers, not A alone. (A) sleep-gated body- corroboration (require motion/mmwave for BLE to extend during sleep) AND (B) a GENERAL long timeout on BLE-extend-since-last-body (independent of sleep) a...
 
-### `DEAD-CAMERA-TWIN-COVERAGE-1` - Per-reader twin coverage: drop a dead NVR's frozen reading at once when the other NVR's matching sensor covers the same reader (option B of layer ship 3b, parked) — _#151 · WSJF 1.2 · v2 tc1 u2 /e4_
+### `DEAD-CAMERA-TWIN-COVERAGE-1` - Per-reader twin coverage: drop a dead NVR's frozen reading at once when the other NVR's matching sensor covers the same reader (option B of layer ship 3b, parked) — _#152 · WSJF 1.2 · v2 tc1 u2 /e4_
 status: **parked**
 _created 2026-11-14 16:30_
 - **Origin:** 2026-11-14 - Layer ship 3 plan Q11. The operator chose option A for ship 3b and asked for B to be carded and linked.
@@ -4383,7 +4442,7 @@ _created 2026-11-14 16:30_
   - `operator_2026_11_14`: Dead camera - option A. Card B and why we would uncork it later. Link it
   - `revival_trigger`: Also uncork when the empty-house anchor (census-p2 ledger) shows a delayed reset caused by a one-NVR hold that changed a displayed count, or when NVR-WITNESS-CONSOLIDATION-1 W2 builds the one-physical-camera model (do it there). Uncork w...
 
-### `STUCK-SENSOR-1` - Flapping mmWave evades stuck-exclusion; fix via corroboration-gated exclusion at the ROOM tier — _#152 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `STUCK-SENSOR-1` - Flapping mmWave evades stuck-exclusion; fix via corroboration-gated exclusion at the ROOM tier — _#153 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **presence** - status: **parked** - approval: **explicit**
 _updated 2026-08-18 16:10_
 - **Origin:** 2026-08-09 - operator diagnosed a stuck Zigbee mmWave holding master occupancy; asked why I did not see it
@@ -4418,7 +4477,7 @@ _updated 2026-08-18 16:10_
   - `program_unification_2026_08_18`: PROGRAM UNIFICATION (operator 2026-08-18): chatter, stuck-on, and flapping-mmWave are ASPECTS of ONE sensor-trust/exclusion program — a shared ROOM-TIER "untrust a sensor vote / exclude from occupancy fusion" primitive with multiple DETE...
   - `program`: sensor-trust-exclusion
 
-### `XCORR-1` - Burst-demotion for isolated single-camera night alerts (was: cross-engine corroboration gate) — _#153 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `XCORR-1` - Burst-demotion for isolated single-camera night alerts (was: cross-engine corroboration gate) — _#154 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **perimeter** - status: **parked** - approval: **explicit**
 _updated 2026-08-23 14:30_
 - **Origin:** 2026-08-08 - operator got 12 notifications 01:01-01:25 CDT from hot_tub; "this is what x-correlation looks like if we have multiple engines"
@@ -4434,7 +4493,7 @@ _updated 2026-08-23 14:30_
   - `design`: REVISED: first alert ALWAYS fires at full severity (preserves intrusion guarantee).
   - `probe_result`: PROBE RUN 2026-08-08 (8d, 30s window) -> AUDIT_xcorr_engine_corroboration_probe.md. The naive corroboration gate is REJECTED: solo firing is the NORM on the exterior cameras that drive alerts (front_side_ptz 92% solo, back_yard 91%, pool...
 
-### `ARREST-SUNSET-1` - Temp Arrester Override does not sunset on away/vacation (only sleep) — _#154 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `ARREST-SUNSET-1` - Temp Arrester Override does not sunset on away/vacation (only sleep) — _#155 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **parked** - approval: **implied**
 _updated 2026-08-23 14:30 · refined ×8_
 - **Origin:** 2026-08-07 - operator turned Temp Arrester Override ON (master cold at home) 15:04 CDT; asked to watch the next boundary -> found the gap while verifying
@@ -4454,7 +4513,7 @@ _updated 2026-08-23 14:30 · refined ×8_
   - `known_limitations`: restart mid-grace may lose the in-memory pending-sunset obligation unless persisted - builder instructed to persist or explicitly document + report
   - `organic_open`: engage the override, then confirm it releases on the next real context change (or 6h decay) and the switch flips OFF to match
 
-### `ARBITRAGE-DRAIN-TODAY-UNKNOWN-DEGENERATE-PAIR-1` - When today's Solcast is transiently unknown at offset 0, the target-day resolver returns tomorrow's class so the multi-day broadening leg pairs tomorrow with tomorrow (n=1) — a silent duplicate that contributes nothing; affects BOTH the arbitrage gate AND the shipped drain path identically — _#155 · WSJF 1.2 · v5 tc3 u2 /e8_
+### `ARBITRAGE-DRAIN-TODAY-UNKNOWN-DEGENERATE-PAIR-1` - When today's Solcast is transiently unknown at offset 0, the target-day resolver returns tomorrow's class so the multi-day broadening leg pairs tomorrow with tomorrow (n=1) — a silent duplicate that contributes nothing; affects BOTH the arbitrage gate AND the shipped drain path identically — _#156 · WSJF 1.2 · v5 tc3 u2 /e8_
 thread: **energy** - status: **parked** - approval: **unreviewed**
 _created 2026-08-26 03:10 · updated 2026-10-03 02:17 · refined_
 - **Problem / Solution:**
@@ -4470,7 +4529,7 @@ _created 2026-08-26 03:10 · updated 2026-10-03 02:17 · refined_
   - `groom_2026_09_29_rank`: Rank scored during groom (was default-scored): value 5, time_criticality 3, effort 8 - energy decision path, rare (~00:05 Solcast unknown); Tier 2-DB.
   - `disposition_2026_09_12_sweep4`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL: energy_battery.py:2695-2703 offset<=0 + today-unknown + no cache returns (classify_tomorrow_solar(),0); callers do classify_solar_day_n(0+1)=tomorrow again -> self...
 
-### `HVAC-BASELINE-MAXSAMPLES-1` - HVAC anomaly baselines never forget — an accumulator matured on August cooling will misjudge October; scope a bounded/windowed sample count into the shared detector — _#156 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `HVAC-BASELINE-MAXSAMPLES-1` - HVAC anomaly baselines never forget — an accumulator matured on August cooling will misjudge October; scope a bounded/windowed sample count into the shared detector — _#157 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **parked** - approval: **explicit**
 _created 2026-08-24 16:45 · updated 2026-10-14 03:41 · initial_
 - **Problem / Solution:**
@@ -4489,7 +4548,7 @@ _created 2026-08-24 16:45 · updated 2026-10-14 03:41 · initial_
   - `gate_2026_09_12`: PARKED at the pre-build gate (validity->prior-art->parsimony->cost/benefit). VALIDITY: still-needed=yes / not-shipped=yes (HVAC metrics do not set max_samples; two creation sites _get_baseline + load_baselines both build MetricBaseline w...
   - `disposition_2026_09_12_sweep3`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) PARTIALLY-DONE — card premise partly WRONG: MetricStats ALREADY has max_samples recency cap (coordinator_diagnostics.py:148/169, v3.13.3, commit 283d9c171) wired for energy (e...
 
-### `DB-SIZE-GROWTH-1` - The URA database grew 52% since the June vacuum (884 MB to 1.35 GB) and nobody knows which tables — _#157 · WSJF 1.2 · v3 tc1 u2 /e5_
+### `DB-SIZE-GROWTH-1` - The URA database grew 52% since the June vacuum (884 MB to 1.35 GB) and nobody knows which tables — _#158 · WSJF 1.2 · v3 tc1 u2 /e5_
 thread: **platform** - status: **parked** - approval: **explicit**
 _created 2026-09-29 20:05 · updated 2026-10-24 02:06 · refined_
 - **Problem / Solution:**
@@ -4504,7 +4563,21 @@ _created 2026-09-29 20:05 · updated 2026-10-24 02:06 · refined_
   - `soak_exit_2026_10_24`: PARKED with a dated revival trigger (2026-10-24 02:06 overnight). Shipped v5.103.76 (19da45f7a, 365-day room-history retention). The discriminator cannot be evaluated yet: zero rows are older than 365 d until 2026-11-19 (environmental_da...
   - `revival_trigger`: On or after 2026-11-21: one read-only query on the live URA DB - oldest environmental_data / energy_snapshots / occupancy_events timestamp >= 2025-11-20 and the day-over-day row-count delta for those tables ~0 (plan PR-4), plus the night...
 
-### `URA-SENSOR-TUNING-PHASE-B-1` - While a room fan is running, URA could turn the room radar down (sensitivity / range) so the fan cannot fake presence, then restore it when the fan stops — _#158 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `VACATION-MODE-FRAGILE-1` - Vacation mode silently ends the first time URA's own house state changes, and has never been used at Madrone — _#159 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+thread: **presence** - status: **parked** - approval: **unreviewed**
+_created 2026-12-20 17:43 · updated 2026-12-20 18:05 · initial_
+- **Problem / Solution:**
+  - Problem: vacation is a manual override on the house state, and the state machine clears any override on the next inferred transition (house_state.py:250-256), so a cleaner, a pet, or one false detection ends vacation without telling anyo...
+- **Origin:** 2026-12-20 - Operator: 'I'm away from Bee Caves till the new year. What will go wrong if I switch the house to vacation mode. I haven't done that almost ever.'
+- **Why:** Read 12-20: HouseState.VACATION exits only to ARRIVING/AWAY (house_state.py:122-125), 2 h hysteresis; set via select house_state_override -> manager.house_state_machine.set_override; transition() clears _override on any inferred change. ...
+- **Next:** Me: answer the operator now (Ezinne shows home; Away already covers an empty house); plan the hold-until-resident-arrives fix after the charger build.
+- **Tags:** tier-2db, house-state, presence-state-of-play-required
+- **Parsimony:** [INVESTIGATE then BUILD] Vacation is fragile and untested.
+- **Forensic keys (2):**
+  - `operator_2026_12_20_vacation`: Operator: 'Auto is fine. It's why I asked.'
+  - `revival_trigger`: Operator wants to use vacation mode, or a false Away/home flip costs something real while away.
+
+### `URA-SENSOR-TUNING-PHASE-B-1` - While a room fan is running, URA could turn the room radar down (sensitivity / range) so the fan cannot fake presence, then restore it when the fan stops — _#160 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **parked** - approval: **unreviewed**
 _created 2026-10-14 02:20 · initial_
 - **Problem / Solution:**
@@ -4515,7 +4588,7 @@ _created 2026-10-14 02:20 · initial_
 - **Tags:** tier-2db, measure-before-build, institutional-context
 - **Refs:** docs/readmes/README_v5.103.53.md (Not built / deferred)
 
-### `EXTERIOR-GUEST-EGRESS-1` - Exterior->interior guest admission: plumb identity through the egress event so an UNKNOWN person crossing inside can corroborate guest — _#159 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `EXTERIOR-GUEST-EGRESS-1` - Exterior->interior guest admission: plumb identity through the egress event so an UNKNOWN person crossing inside can corroborate guest — _#161 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **presence** - status: **parked** - approval: **explicit**
 _updated 2026-08-18 01:45 · refined_
 - **Problem / Solution:**
@@ -4536,7 +4609,7 @@ _updated 2026-08-18 01:45 · refined_
   - `cycle3_scope_final_2026_08_18`: CYCLE 3 SCOPE (operator): BUILD the face-INDEPENDENT arm NOW (approach-track->egress corroboration, 94% GO from PROBE_exterior_guest_egress.md) as a census_confidence contribution to the unidentified gate (INV-4 path b, never a third arm...
   - `direction_2026_08_18`: OPERATOR CHOSE IDENTITY PATH FIRST (over the planner's BUILD-the-nudge). The face-independent Tier-3 approach->census_confidence nudge (PLANNING_exterior_guest_egress.md rev-2, orchestrator dissented on marginal-benefit) is DEFERRED — re...
 
-### `EVSE-SOLAR-STOP-CONDITIONS-1` - Solar sessions cannot tell "the car is done" from "the sun is still out" — a finished or unplugged car holds its claim until the fleet conditions end — _#160 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `EVSE-SOLAR-STOP-CONDITIONS-1` - Solar sessions cannot tell "the car is done" from "the sun is still out" — a finished or unplugged car holds its claim until the fleet conditions end — _#162 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **energy** - status: **parked** - approval: **implied**
 _created 2026-08-24 22:30 · updated 2026-08-26 02:15 · refined ×1_
 - **Problem / Solution:**
@@ -4552,7 +4625,7 @@ _created 2026-08-24 22:30 · updated 2026-08-26 02:15 · refined ×1_
   - `MARGINAL_BENEFIT_2026_08_26`: Operator asked to run the marginal-benefit test + isolate IF/WHY we need it, context-wide on solar-follow goals. RESULT: the value is REAL but NARROW, and the PLAN SCOPE is disproportionate. Grounding: solar-follow is REACTIVE (energy_po...
   - `PLAN_REVIEWED_2026_08_26`: The Tier-3 plan was ALREADY written (prior session, 665 lines, PLANNING_evse_solar_stop_conditions.md). Ran the 2 framing-disjoint plan reviews (completeness + build-prediction). BOTH = FIX-PLAN-FIRST. Record: PLAN_REVIEW_evse_solar_stop...
 
-### `BREAKER-GRIDCAP-STALE-TELEMETRY-1` - Breaker-guard + grid-cap behavior under STALE (not unavailable) Envoy telemetry — needs a proper design, split out of the Envoy shared-staleness cycle after it over-corrected — _#161 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `BREAKER-GRIDCAP-STALE-TELEMETRY-1` - Breaker-guard + grid-cap behavior under STALE (not unavailable) Envoy telemetry — needs a proper design, split out of the Envoy shared-staleness cycle after it over-corrected — _#163 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **energy** - status: **parked** - approval: **unreviewed**
 _created 2026-09-01 20:30 · initial_
 - **Problem / Solution:**
@@ -4563,8 +4636,48 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (548)
+## ✅ Done (551)
 _closed, evidence in refs_
+
+### `TRAINING-DASHBOARD-1` - A small URA training dashboard: each decision's fit, score, and how soon it graduates — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboarding** - status: **done** - approval: **explicit**
+_created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
+- **Problem / Solution:**
+  - Problem: training progress lives in one sensor's attributes, so nobody can see how a decision is doing or when it will start acting. Solution: a separate small dashboard in the v9 style showing, per decision, the three fit checks (score,...
+- **Origin:** 2026-12-20 - Operator: 'Find candidate decisions for every coordinator. I generally want training to run for no more than a week so we can transition to value quickly... training should likely have a small URA dashboard that shows those ...
+- **Why:** Training is a feature with its own purpose (operator 12-20); it needs its own visible surface, separate from v9.
+- **Next:** REVIEW: operator opens URA Training (sidebar) at Madrone and says what to change; I fill the candidates panel when the audit lands.
+- **Tags:** port-look-1to1-visual
+- **Parsimony:** [BUILD (mock first)] No way to see training progress.
+- **Refs:** scripts/ura_v9/
+- **Forensic keys (1):**
+  - `mock_2026_12_20`: Live at Madrone /ura-training (scripts/ura_training/generate.py --save). Renders every decision in sensor.ura_decision_training client-side: 3 fit checks (score/threshold, checkable outcome + clear-answer share, events per week vs 30), f...
+
+### `GARAGE-CLOSE-BY-TIME-1` - Garage is shut by a set time every day, per house — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **security** - status: **done** - approval: **unreviewed**
+_created 2026-12-20 12:09 · updated 2026-12-20 18:05 · initial_
+- **Problem / Solution:**
+  - Problem: Omonele asked that the garage be shut by a set time each day; the garage arc plans list it as a non-goal and nothing else tracks it. Solution: a per-house 'garage shut by' time that closes an open, empty garage through the same ...
+- **Origin:** 2026-12-20 - Wigton household answer (Omonele): garage shut by a set time every day; surfaced as a non-goal by the garage plan rev 2
+- **Why:** The hourly sweep exists at Madrone but is not a per-house 'by this time' rule; reuse the garage arc's close helper and safety checks rather than a second closer.
+- **Next:** Me: fold into the garage arc after D1 (empty-garage close) ships; check the existing sweep first (config-first).
+- **Tags:** institutional-context, numbers-get-knobs
+- **Parsimony:** [BUILD after D1 ships (reuses its helper)] No per-house close-by-time rule exists.
+- **Refs:** docs/planning/PLANNING_garage_arrive_depart.md
+
+### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **coordinator_manager** - status: **done** - approval: **explicit**
+_created 2026-12-20 17:24 · updated 2026-12-20 17:41 · initial_
+- **Problem / Solution:**
+  - Problem: training mode can learn any yes/no decision's threshold per house, but only 'open the garage' uses it. Solution: go through every coordinator and list decisions that fit (a yes/no from a confidence score, an outcome we can check...
+- **Origin:** 2026-12-20 - Operator: 'Find candidate decisions for every coordinator. I generally want training to run for no more than a week so we can transition to value quickly... training should likely have a small URA dashboard that shows those ...
+- **Why:** Operator design parameters: training at most ~1 week, then value. A decision that can't reach enough labelled outcomes in a week is not a training candidate (ship-on with a kill switch instead, per no-shadow-mode).
+- **Next:** Done. Follow-on: register perimeter demote + light-on darkness after the training one-week change.
+- **Tags:** institutional-context, measure-before-build
+- **Parsimony:** [BUILD (audit first)] Only one decision uses training.
+- **Forensic keys (2):**
+  - `verdict_2026_12_20`: Audit done: docs/planning/AUDIT_training_candidates.md. 30 candidates: 3 fit a week (perimeter single-camera demote once a Real/False reply exists; light-on darkness, house-wide; light-off at vacancy, low value), 5 slow (egress name ~10 ...
+  - `livable_impact_rank_2026_12_20`: Operator: 'prioritize the training candidates based on real livable impact.' Ranked by what residents feel: 1 perimeter person alerts (740 of 889 notifications delivered at Madrone in 7 d; 207 CRITICAL on all four channels: alert fatigue...
 
 ### `V9-WIGTON-HOME-FULL-1` - Wigton v9 Home is the bare compact layout; port Madrone's full Home with each tile adapting to what the house has — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **done**

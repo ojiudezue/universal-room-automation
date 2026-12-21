@@ -1,6 +1,6 @@
 """Sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.0
+# Universal Room Automation vv5.109.1
 # Build: 2026-01-04
 # File: sensor.py
 # v3.3.1.3: Fixed PersonLikelyNextRoomSensor/PersonCurrentPathSensor __init__ signature
@@ -10076,6 +10076,14 @@ class EnergyTOUPeriodSensor(AggregationEntity, SensorEntity):
             "tou_file_status": info.get("tou_file_status"),
             # URA-V9-DASHBOARD-1 D1.2: today's full period table.
             "schedule_today": energy.tou_engine.get_today_schedule(),
+            # WIGTON-EVSE-EVIQO-1 D1/D2: the charger-only profile flags
+            # (configured source; whether rate-driven actuation is allowed;
+            # whether a battery is configured).
+            "rate_plan_source": getattr(energy, "rate_plan_source", "legacy"),
+            "evse_control_permitted": getattr(
+                energy, "evse_control_permitted", True,
+            ),
+            "battery_configured": getattr(energy, "battery_configured", True),
         }
 
 

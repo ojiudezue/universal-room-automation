@@ -475,6 +475,10 @@ def compose_release_floor(battery, tou_period):
 class BatteryStrategy:
     """Determines battery mode and actions based on TOU period and system state."""
 
+    # WIGTON-EVSE-EVIQO-1 D1: pushed by EnergyCoordinator._apply_charger_only_profile.
+    # Class default = a battery is configured (pre-cycle behaviour).
+    _battery_configured: bool = True
+
     def __init__(
         self,
         hass: HomeAssistant,
@@ -1845,7 +1849,13 @@ class BatteryStrategy:
 
         Kill-switch: CONF_CLOUD_LAG_ALERT_S == 0 disables NM (attribute
         still populated so the observer sees the raw age). Never raises.
+
+        WIGTON-EVSE-EVIQO-1 fix-up (Review B #6): no battery configured →
+        no "Enphase cloud settings lag" page (there is no battery whose
+        command echo could be stale). Returns before any timer bookkeeping.
         """
+        if getattr(self, "_battery_configured", True) is False:
+            return
         from datetime import timedelta
         from homeassistant.util import dt as dt_util
         from .energy_const import (
@@ -2409,6 +2419,10 @@ class BatteryStrategy:
         (advice to a human, not actuation — C1-7). Never raises.
         """
         from . import energy_const as _ec
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 D1: no battery → no "Battery level unknown"
+            # page; return BEFORE the dwell bookkeeping.
+            return
         try:
             if soc_tier_trusted(self._tick_soc_source):
                 self._untrusted_since = None
@@ -2465,6 +2479,9 @@ class BatteryStrategy:
         per upcoming boundary (date when no boundary). Called by the
         coordinator chokepoint once the dwell has elapsed. Never raises.
         """
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 D1: no battery → no grid-charge switch page.
+            return False
         try:
             boundary = None
             if tou_period is not None:
@@ -9048,6 +9065,9 @@ class BatteryStrategy:
         no-op (would need `charge_from_grid` / `storage_mode` retry
         semantics designed; scope-limited per plan Non-goals).
         """
+        if getattr(self, "_battery_configured", True) is False:
+            # WIGTON-EVSE-EVIQO-1 Table B: no battery → no battery write.
+            return
         from homeassistant.util import dt as dt_util
         from .energy_const import DEFAULT_RESERVE_SOC_ENTITY
         from .energy_write_verify import WRITE_VERIFY_SURFACE_RESERVE

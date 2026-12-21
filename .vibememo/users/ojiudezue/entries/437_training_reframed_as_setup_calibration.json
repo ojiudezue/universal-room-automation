@@ -1,0 +1,19 @@
+{
+ "format_version": "2.0",
+ "entry_id": "437",
+ "author": "ojiudezue",
+ "session_id": "2026-12-20-wigton-garage",
+ "timestamp": "2026-12-20T23:38:21Z",
+ "type": "pivot",
+ "weight": "critical",
+ "title": "Training reframed from a statistical gate to fast setup calibration",
+ "summary": "Training mode was built as an entry exam: a decision stays silent until 30 real events, 7 days, and a 95% bound that false actions are under target. The candidate audit showed that exam cannot be passed in a week at a 1-false-per-month target even with zero mistakes. The operator reframed it: training is setup, getting the house's parameters right fast so URA's behaviour turns on, the less-manual version of tuning presence sensors.",
+ "why": "The operator's constraint is time to value (about a week), and the purpose is calibration of house-specific parameters, not proof. Proof-before-action needs exposure the house cannot produce in a week; the same history already exists in the recorder (>=1 year for light/switch/cover), and the household can perform the real action a few times on request. Keeping the gate would either stretch training to weeks or force loose targets that defeat its purpose. Alternatives considered: loosen targets per decision + seed priors (keeps the gate, still slow for rare decisions); lower minimum positives and move the day-21 offer to day 7 (my first recommendation, a tuning of the wrong frame).",
+ "implications": "Next training cycle: fit each decision's parameters on day 0 from the house's recorder history; add guided setup steps (drive in, walk in) like presence tuning; run ON with fitted parameters and keep re-fitting from outcomes; statistics become a guard rail that stops and asks only when outcomes clearly go wrong. Access decisions (garage open) still need a safety net, which is the fast no-entry close plus the ask prompt. The training dashboard shifts from 'graduation date' to 'setup progress and parameter health'.",
+ "revisit_trigger": "A decision fitted from history behaves clearly worse live than its fit predicted, or a house has too little history for the day-0 fit.",
+ "refs": [
+  "docs/planning/AUDIT_training_candidates.md",
+  "kanban DECISION-TRAINING-MODE-1",
+  "custom_components/universal_room_automation/domain_coordinators/decision_calibration.py"
+ ]
+}

@@ -1,0 +1,25 @@
+{
+  "format_version": "2.0",
+  "entry_id": 445,
+  "author": "ojiudezue",
+  "session_id": "2026-12-20",
+  "timestamp": "2026-12-20T19:10:51",
+  "type": "pivot",
+  "weight": "significant",
+  "title": "Training rewritten as setup calibration: act from day 1, re-tune as a guard rail, only for hard per-house questions",
+  "summary": "The shipped training mode made a decision prove itself statistically (30 hits, 0.80 confidence, 21 days) before it could act. Rewritten plan: a decision with a working default acts from day 0 via set_operating_point; the hourly re-fit raises the threshold one step on a false-open burst (page + Undo, never auto-off) and lowers one step after 10 labelled outcomes, floor 0.70 for access. The old gate survives only for decisions registered without a default, cut to 7 days. Candidates ranked by livable impact: garage open first, perimeter single-source demote second, false-Away later (needs a score first), lights-on only if a history probe shows rooms differ, the rest discarded. Day-0 fits come from the URA DB because the HA recorder keeps 7 days (an earlier audit was wrong).",
+  "why": "Operator: 'It's about getting the house parameters right to turn on ura's magic... more like setup'; 'if config is simple... we discard training. No synthetic barriers'; no shadow mode. Statistics showed a week can never prove a 1-false-open-a-month target, so a gate would have blocked value forever; containment (fast re-close, fail-safe) is what actually bounds the risk.",
+  "implications": "Training becomes a thin calibration layer, not a feature gate. New houses get defaults from their own URA DB. The garage accept_default shim stays as a wrapper. The plan recommends Tier 3 because a re-fit moves a live door threshold.",
+  "alternatives_considered": [
+    "Keep the statistical graduation gate (rejected: contradicts reframe, can't prove target in a week)",
+    "Auto-off on a false-open burst (not recommended: re-close already contains each false open)",
+    "Offline per-house constants (not recommended: not portable)"
+  ],
+  "confidence": "medium",
+  "revisit_trigger": "Plan reviews find the re-fit unsafe, or live false-open rate exceeds target after a re-fit.",
+  "refs": [
+    "docs/planning/PLANNING_decision_training_mode.md",
+    "DECISION-TRAINING-MODE-1",
+    "442"
+  ]
+}

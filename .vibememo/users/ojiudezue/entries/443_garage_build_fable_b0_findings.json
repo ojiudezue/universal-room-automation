@@ -1,0 +1,24 @@
+{
+  "format_version": "2.0",
+  "entry_id": 443,
+  "author": "ojiudezue",
+  "session_id": "2026-12-20",
+  "timestamp": "2026-12-20T18:52:13",
+  "type": "decision",
+  "weight": "notable",
+  "title": "Garage build moved to Fable; B0 shows iCloud3 is independent only for Jaya/Ziri and the in-car gate is the binding constraint",
+  "summary": "Operator said Fable has tokens again for hard work, with per-task approval, and approved restarting the Tier-3 garage build on the Fable builder. The Opus run was stopped ~15 min in; its code was discarded but its read-only B0 probe was kept. B0: iCloud3 lifts early-decision share 19% -> 67%, all from Jaya/Ziri (Oji/Ezinne iCloud3 mirrors the app, so it is one evidence source, not two); no iCloud3 tracker is attached to any person; the in-car on-states miss Bluetooth audio (a2dp/hfp); with the in-car gate there were 0 rings in 7 days.",
+  "why": "Garage auto-open is invariant-critical (a wrong path opens a door), the class Fable was reserved for. Keeping the probe avoided re-measuring. Counting mirrored iCloud3 as independent would inflate confidence on exactly the fusion the operator asked to quantify.",
+  "implications": "Fable dispatches stay per-task approved. The fusion must dedupe iCloud3-mirroring-app as one source. The next limit on early opens is the in-car signal, not false opens.",
+  "alternatives_considered": [
+    "Let the Opus build finish (rejected by operator: Fable for hard things)",
+    "Re-run B0 under Fable (rejected: read-only result already valid)"
+  ],
+  "confidence": "high",
+  "revisit_trigger": "Fable budget runs out again, or live data shows iCloud3 diverging from the app for Oji/Ezinne.",
+  "refs": [
+    "docs/planning/AUDIT_garage_completion_b0.md",
+    "GARAGE-ARRIVE-DEPART-AUTO-1",
+    "442"
+  ]
+}
