@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T04:44:05-06:00_ - _Data commit: `b2ca3cab0770`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T05:05:49-06:00_ - _Data commit: `0e5514392efe`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -794,7 +794,7 @@ _created 2026-12-07 14:10 · updated 2026-12-19 08:20_
 
 ### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **garage** - status: **in_progress** - approval: **explicit**
-_created 2026-12-21 03:17 · updated 2026-12-21 03:37 · refined_
+_created 2026-12-21 03:17 · updated 2026-12-21 05:10 · refined_
 - **Problem / Solution:**
   - Problem: to turn on garage auto-open for one person, the operator fills in eight or nine settings across two screens (people list, turn-on tick, door, phone trackers, in-car sensors, required evidence, approach cameras) and checks two ph...
 - **Origin:** 2026-12-21 - operator reacted to the Madrone guinea-pig settings list
@@ -802,7 +802,8 @@ _created 2026-12-21 03:17 · updated 2026-12-21 03:37 · refined_
 - **Next:** Build running (ura-builder, worktree garage-one-step from release-v5.109.3 7187504be). Then 3 framing-disjoint reviews + goal fidelity, orchestrator mutation, ship as v5.109.4.
 - **Tags:** tier-2, institutional-context, measure-before-build, registry-not-names
 - **Refs:** docs/planning/PLANNING_garage_arc_completion.md; docs/planning/AUDIT_garage_completion_b0.md
-- **Forensic keys (2):**
+- **Forensic keys (3):**
+  - `reviews_2026_12_21`: Build a91f5738a (tag pre-review-v5.109.4). Reviews: A SHIP+3 MED, B FIX (3 MED), D FIX (HIGH: a login is not ownership - a login-linked iPhone 'Vulpo' on Oji's HA login would count as his phone + CarPlay in-car -> could open for Oji whil...
   - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
   - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
 

@@ -63,12 +63,13 @@ meta:
   - {"fid": "DP-NUMBER-DOUBLE-UNSUB-1@2026-12-14T02:36:15", "card_id": "DP-NUMBER-DOUBLE-UNSUB-1", "at": "2026-12-14T02:36:15", "outcome": "built", "headline": "Built to review (not deployed): four number settings no longer stop listening twice, which ends the 'Unable to remove unknown dispatcher' warnings on every restart. One review: SHIP. Full test suite: no new failures.", "acknowledged": false}
 cards:
 - id: GARAGE-ONE-STEP-TURN-ON-1
+  reviews_2026_12_21: "Build a91f5738a (tag pre-review-v5.109.4). Reviews: A SHIP+3 MED, B FIX (3 MED), D FIX (HIGH: a login is not ownership - a login-linked iPhone 'Vulpo' on Oji's HA login would count as his phone + CarPlay in-car -> could open for Oji while he's away). Fix-up dispatched: login-linked phones become a one-tap pick (never derived, never in-car); fix stamps from last_updated (restored lat/lon never expire otherwise); no setup paging without the producer + boot grace; fail-closed store save; car-BT pick-only (no auto-bind: watch/earbud cases); door learning >=3 votes and >=80%, persisted. Goal check (framing G): Oji = one step; Ezinne = one pick + 2 phone settings; Jaya/Ziri need the HA app on their own login for auto (else prompt-only)."
   plan_review_2026_12_21: "Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors from every owned phone; iCloud3 identifier ('icloud3', name) verified on all 9 Madrone devices. READY TO BUILD 2026-12-21."
   title: 'Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found'
   thread: garage
   status: "in_progress"
   created: 2026-12-21 03:17
-  updated: "2026-12-21 03:37"
+  updated: "2026-12-21 05:10"
   refinement_status: "refined"
   problem_solution:
   - 'Problem: to turn on garage auto-open for one person, the operator fills in eight or nine settings across two screens (people list, turn-on tick, door, phone trackers, in-car sensors, required evidence, approach cameras) and checks two phone settings. Nobody will do that; the operator called it horrendously complicated. Solution: the operator adds the person to the auto-open list and that is the whole setup. URA works out the door, the phones, the in-car sensors and the car''s Bluetooth from what Home Assistant already knows and from the person''s recent arrivals, shows what it found, and lets the operator override any of it.'
