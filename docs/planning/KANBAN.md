@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T04:12:48-06:00_ - _Data commit: `ec56a79c450f`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T04:44:05-06:00_ - _Data commit: `b2ca3cab0770`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -985,16 +985,16 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#8 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **in_progress** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-21 04:00 · refined ×6_
+_created 2026-12-20 11:49 · updated 2026-12-21 05:05 · refined ×6_
 - **Problem / Solution:**
   - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
 - **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
 - **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
-- **Next:** Test fix-up on training-setup-calibration for review C's GREEN sites (queued: waits for a builder slot, cap 2), re-run C pair drills, validator name-diff (baseline run hung at 40 min, being diagnosed), orchestrator mutation, operator che...
+- **Next:** Validator name-diff on the merged release (running, rerun with 180 s per-test timeout after a network hang). Then Tier-3 operator checkpoint, merge training + one-step + car-count, deploy, restart in the local morning, live-validate. The...
 - **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
 - **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
 - **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (9):**
+- **Forensic keys (11):**
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
   - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
@@ -1004,6 +1004,8 @@ _created 2026-12-20 11:49 · updated 2026-12-21 04:00 · refined ×6_
   - `operator_2026_12_20_dashboard`: Operator on the /ura-training page: 'this looks really terrible. I mean atrocious' -> layout bug fixed (styles were only attached when no decision existed; ceed154f1). Then: 'just build a couple of visual prototypes. Try and use the ura ...
   - `reviews_2026_12_21`: G SHIP (board fixes applied). B SHIP + B1 MED. A FIX-REQUIRED (M1 guided fit ignores Undo, M2 first allowlist save can be refused). D FIX-REQUIRED (H1 = A-M1; M2 checkbox with empty allowlist starts clock; M1 hash bump: live Store checke...
   - `review_C_2026_12_21`: Review C (mutation, 227 single-site drills on f67aadc42): FIX-REQUIRED. 131 RED, 95 GREEN, 1 no-op. Must-fix GREEN sites before ship: hash-reset carry (10 fields, only state/point_t/basis anchored); restart round-trip of undo_hold/setup_...
+  - `review_C_fixup_2026_12_21`: 1428183f4 (tests only): every HIGH/MEDIUM green row from review C now RED on revert; both 'decide' items were already correct (set_from_steps refused while off; result() never hands a threshold at target 0). Pair drills red. Accepted gap...
+  - `orchestrator_verify_2026_12_21`: My drills on training-setup-calibration 1428183f4: refit undo hold removed -> RED; guided-fit undo hold removed -> RED; undo_hold not restored on load -> RED (2); baseline 153 passed, git clean.
 
 ## 🔍 Review (3)
 _under review_
