@@ -112,12 +112,16 @@ from ..const import (  # noqa: E402
     CONF_GARAGE_CAR_CAMERAS,
     GARAGE_CAR_ACTIVE_BLOCK_MAX_S,
     GARAGE_CAR_ARRIVAL_EDGE_S,
+    GARAGE_CAR_CROSS_SLACK_S,
     GARAGE_CAR_DEPART_ENABLED,
     GARAGE_CAR_GONE_HOLD_S,
     GARAGE_CAR_HOLDOFF_GRACE_S,
     GARAGE_CAR_SILENT_MIN_OPENS,
     GARAGE_CAR_SILENT_WINDOW_D,
     GARAGE_CAR_WAIVER_TAIL_S,
+    GARAGE_CAR_XCHECK_DISAGREE_PAGE_N,
+    GARAGE_TWIN_VEHICLE_SWITCH_KEYS,
+    GARAGE_TWIN_VEHICLE_SWITCH_NAMES,
     GARAGE_DEPART_RETRY_S,
     GARAGE_OPEN_REVERSAL_WINDOW_S,
 )
@@ -197,6 +201,7 @@ class GarageAutoController:
         device_registry: Callable[[], Any] | None = None,
         camera_legs: Callable[[list[str]], tuple[list[str], list[str]]] | None = None,
         device_entities: Callable[[str], list[Any]] | None = None,
+        vehicle_legs: Callable[[str], list[tuple[str, str]]] | None = None,
         auto_open_store: Any = None,
         camera_devices: Callable[[list[str]], set[str]] | None = None,
         track_time_change: Callable[..., Any] | None = None,
@@ -219,6 +224,8 @@ class GarageAutoController:
         self._camera_legs_fn = camera_legs or self._default_camera_legs
         self._camera_devices_fn = camera_devices or self._default_camera_devices
         self._device_entities_fn = device_entities or self._default_device_entities
+        # Two-NVR cross-check: (entity_id, engine) vehicle legs of a camera.
+        self._vehicle_legs_fn = vehicle_legs or self._default_vehicle_legs
         self._auto_open_store = auto_open_store
         # B3 shut-by schedule: Store + armed time + per-door retry state.
         self._schedule_store = schedule_store
@@ -268,6 +275,8 @@ class GarageAutoController:
         # only); (door, ended_at, seen) of ended episodes for the trip-wire.
         self._car_ep: dict[str, dict[str, Any]] = {}
         self._car_ep_log: deque = deque(maxlen=200)
+        self._car_last: dict[str, dict[str, Any]] = {}  # last gone, diagnostics
+        self._xcheck_disagree_total: dict[str, int] = {}  # diagnostics counter
         # B-M2: door -> unsub of the ONE pending lockdown-close retry.
         self._lockdown_retry_unsubs: dict[str, Any] = {}
         self.ledger: deque = deque(maxlen=GARAGE_DIAG_RING_MAX)
@@ -349,6 +358,72 @@ class GarageAutoController:
             except Exception:  # noqa: BLE001 — one camera never breaks the rest
                 _LOGGER.debug("Garage auto: vehicle legs failed for %s", cam, exc_info=True)
         return sorted(set(person)), sorted(set(vehicle))
+
+    def _default_vehicle_legs(self, cam: str) -> list[tuple[str, str]]:
+        """(entity_id, engine) of every vehicle leg on ``cam``'s physical
+        camera, through the resolver's correlation ladder (never names)."""
+        from ..camera_resolver import CameraResolver  # noqa: PLC0415
+
+        resolver = CameraResolver(
+            self._er_fn(), self._dr_fn(), state_getter=self._hass.states.get
+        )
+        return [(leg.entity_id, leg.engine)
+                for leg in resolver.resolve_detection_legs(cam, "vehicle")]
+
+    def _twin_health(self) -> Any:
+        return (self._hass.data.get(DOMAIN) or {}).get("camera_twin_health")
+
+    def _car_twins(self, car: CarSources) -> tuple[set[str], set[str]]:
+        """(car camera devices, their twin devices) from the CameraTwinHealth
+        owner's map. No owner / rule off / not in the map = no twins."""
+        own = set(car.devices)
+        th = self._twin_health()
+        twins: set[str] = set()
+        if th is None:
+            return own, twins
+        for dev in own:
+            try:
+                if th.in_map(dev):
+                    twins |= set(th.group_for(dev))
+            except Exception:  # noqa: BLE001
+                continue
+        return own, twins - own
+
+    def _twin_vehicle_legs(self, cameras: list[str], twins: set[str]) -> list[str]:
+        """The twin devices' vehicle legs (resolver ladder, kept only when
+        the leg's registry device is a twin)."""
+        if not twins:
+            return []
+        out: set[str] = set()
+        er = self._er_fn()
+        for cam in cameras:
+            try:
+                legs = list(self._vehicle_legs_fn(cam))
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Garage auto: vehicle legs failed for %s", cam, exc_info=True)
+                continue
+            for eid, _engine in legs:
+                ent = er.async_get(eid)
+                if getattr(ent, "device_id", None) in twins:
+                    out.add(eid)
+        return sorted(out)
+
+    def _twin_vehicle_off(self, twins: set[str]) -> bool:
+        """Rule 5: the twin's vehicle-detection switch reads off."""
+        for dev in twins:
+            for sib in self._device_entities_fn(dev) or []:
+                eid = getattr(sib, "entity_id", "") or ""
+                if getattr(sib, "domain", eid.split(".", 1)[0]) != "switch":
+                    continue
+                uid = str(getattr(sib, "unique_id", "") or "")
+                name = str(getattr(sib, "original_name", "") or "").strip().lower()
+                if not (uid.endswith(GARAGE_TWIN_VEHICLE_SWITCH_KEYS)
+                        or name in GARAGE_TWIN_VEHICLE_SWITCH_NAMES):
+                    continue
+                st = self._hass.states.get(eid)
+                if st is not None and st.state == "off":
+                    return True
+        return False
 
     def _default_camera_devices(self, cams: list[str]) -> set[str]:
         """Registry DEVICE ids every listed camera resolves to, including its
@@ -1377,7 +1452,13 @@ class GarageAutoController:
         if not sensors:
             return
         persons = list(car.person_total)
+        own, twins = self._car_twins(car)
+        th = self._twin_health()
+        if th is not None and own and all(th.device_lost(d, now) for d in own):
+            return  # Rule 3: Frigate down, the car path does nothing
+        cross = self._twin_vehicle_legs(list(car.cameras), twins)
         ep: dict[str, Any] = {
+            "cross": cross, "cross_hits": [], "path": None, "twins": twins,
             "started": now, "ura_open": ura, "sensors": sensors, "persons": persons,
             "baseline": {e: self._car_value(e) for e in sensors},
             "seen_at": None, "drop_at": None, "gone_at": None,
@@ -1390,7 +1471,9 @@ class GarageAutoController:
         def _on_car(event: Any) -> None:
             self._on_car_state(door, ep, event)
 
-        ep["unsub"] = self._track_state(self._hass, sorted({*sensors, *persons}), _on_car)
+        ep["unsub"] = self._track_state(
+            self._hass, sorted({*sensors, *persons, *cross}), _on_car
+        )
 
     def _car_end(self, door: str, now: datetime | None, why: str) -> None:
         ep = self._car_ep.pop(door, None)
@@ -1428,6 +1511,11 @@ class GarageAutoController:
             return
         eid = (event.data or {}).get("entity_id")
         now = self._now()
+        if eid in ep["cross"]:
+            st = self._hass.states.get(eid)
+            if st is not None and st.state == "on":
+                ep["cross_hits"].append(now)
+            return
         if eid in ep["persons"]:
             drop = ep["drop_at"]
             if ep["seen_at"] is not None and (
@@ -1457,6 +1545,7 @@ class GarageAutoController:
                 if (now - ep["started"]).total_seconds() > GARAGE_DEPART_BIND_S:
                     return
                 ep["seen_at"] = now
+                self._cross_mark(ep, now)
                 for p in ep["persons"]:
                     self._car_person_mark(ep, p)
                 self._car_arrival_label(door, ep, now)
@@ -1478,6 +1567,64 @@ class GarageAutoController:
         ep["timer"] = self._call_later(
             self._hass, max(GARAGE_CAR_GONE_HOLD_S, GARAGE_CAR_WAIVER_TAIL_S), _confirm
         )
+
+    def _cross_mark(self, ep: dict[str, Any], now: datetime) -> None:
+        for eid in ep["cross"]:
+            st = self._hass.states.get(eid)
+            if st is not None and st.state == "on":
+                ep["cross_hits"].append(now)
+
+    def _cross_path(self, ep: dict[str, Any]) -> str:
+        """The path in force at gone (Rule 4): ``settle`` (no twin),
+        ``single_twin_down`` (owner: twin LOST, or its legs unreadable),
+        ``single_twin_off`` (twin's vehicle detection switched off),
+        ``cross_agree`` / ``cross_disagree``."""
+        twins = ep.get("twins") or set()
+        if not twins or not ep["cross"]:
+            return "settle"
+        th = self._twin_health()
+        now = self._now()
+        if th is not None and all(th.device_lost(d, now) for d in twins):
+            return "single_twin_down"
+        live = [e for e in ep["cross"]
+                if (st := self._hass.states.get(e)) is not None and st.state not in _UNKNOWN]
+        if not live:
+            return "single_twin_down"
+        if self._twin_vehicle_off(twins):
+            return "single_twin_off"
+        lo = ep["seen_at"] - timedelta(seconds=GARAGE_CAR_CROSS_SLACK_S)
+        hi = ep["gone_at"] + timedelta(seconds=GARAGE_CAR_CROSS_SLACK_S)
+        if any(lo <= t <= hi for t in ep["cross_hits"]):
+            return "cross_agree"
+        return "cross_disagree"
+
+    def _xcheck_streak(self, door: str, path: str) -> None:
+        """Rule 6: consecutive Frigate-only episodes with the twin live."""
+        rec = self._schedule_state.setdefault("car_xcheck", {})
+        cur = dict(rec.get(door) or {"streak": 0, "paged": False})
+        if path == "cross_agree":
+            cur = {"streak": 0, "paged": False}
+        elif path == "cross_disagree":
+            cur["streak"] = int(cur.get("streak", 0)) + 1
+            self._xcheck_disagree_total[door] = self._xcheck_disagree_total.get(door, 0) + 1
+            if cur["streak"] >= GARAGE_CAR_XCHECK_DISAGREE_PAGE_N and not cur.get("paged"):
+                cur["paged"] = True
+                nm = (self._hass.data.get(DOMAIN) or {}).get("notification_manager")
+                if nm is not None:
+                    from .base import Severity  # noqa: PLC0415
+
+                    self._spawn(self._notify(
+                        nm, Severity.MEDIUM, "Garage car check keeps disagreeing",
+                        f"{self._friendly(door)}: Frigate saw a car leave "
+                        f"{cur['streak']} times in a row and the Protect view of the "
+                        "same camera saw no vehicle, so the car close stayed off. "
+                        "Check Protect vehicle detection on that camera.",
+                        "garage_car_xcheck_disagree", f"garage_auto:car_xcheck:{door}",
+                    ))
+        else:
+            return
+        rec[door] = cur
+        self._save_schedule()
 
     def _car_all_at_baseline(self, ep: dict[str, Any]) -> bool:
         for e in ep["sensors"]:
@@ -1509,6 +1656,13 @@ class GarageAutoController:
             return
         now = self._now()
         ep["gone_at"] = drop
+        self._cross_mark(ep, now)
+        ep["path"] = self._cross_path(ep)
+        self._xcheck_streak(door, ep["path"])
+        self._car_last[door] = {
+            "path": ep["path"], "seen_at": ep["seen_at"].isoformat(),
+            "gone_at": drop.isoformat(), "cross_legs": list(ep["cross"]),
+        }
         for p in ep["persons"]:  # the tail's last reading
             self._car_person_mark(ep, p)
         ep["car_waive"] = bool(ep["persons"]) and not (
@@ -1521,6 +1675,8 @@ class GarageAutoController:
         """D2 trigger: gone with the door open and no arrival evidence."""
         if not GARAGE_CAR_DEPART_ENABLED:
             return
+        if ep.get("path") == "cross_disagree":
+            return  # two-NVR house: the other family saw no vehicle
         close_s = self._num(CONF_GARAGE_DEPART_CLOSE_S, GARAGE_DEPART_CLOSE_S)
         if close_s <= 0:
             return  # D2 off
@@ -1637,8 +1793,15 @@ class GarageAutoController:
                 d: {"started": _iso(ep["started"]), "baseline": dict(ep["baseline"]),
                     "seen_at": _iso(ep["seen_at"]), "drop_at": _iso(ep["drop_at"]),
                     "person_on_camera": ep["person_hit"],
-                    "person_count_unknown": ep["person_unknown"]}
+                    "person_count_unknown": ep["person_unknown"],
+                    "cross_legs": list(ep["cross"])}
                 for d, ep in self._car_ep.items()
+            },
+            "garage_auto_car_last_gone": {d: dict(v) for d, v in self._car_last.items()},
+            "garage_auto_car_xcheck": {
+                "disagree_total": dict(self._xcheck_disagree_total),
+                "streak": {d: dict(v) for d, v in
+                           (self._schedule_state.get("car_xcheck") or {}).items()},
             },
             "garage_auto_departure_sources": {
                 d: sorted(p.get("sources") or {"phone"})
@@ -1747,6 +1910,8 @@ class GarageAutoController:
                 "alerted_local_date": dict(alerted) if isinstance(alerted, dict) else {},
                 "silent_paged_local_date": raw.get("silent_paged_local_date"),
                 "armed_time": raw.get("armed_time"),
+                "car_xcheck": dict(raw.get("car_xcheck") or {})
+                if isinstance(raw.get("car_xcheck"), dict) else {},
             }
             pending = raw.get("pending") or {}
             if isinstance(pending, dict):

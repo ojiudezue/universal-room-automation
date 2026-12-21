@@ -30,6 +30,13 @@ above the count at door-open, then a drop back) is a clean arrival or departure 
   own person count stayed 0 from the seen through 30 s after the gone, and is held while a person is on that camera.
   Every other blocker (occupancy, dead input, motion clear, vehicle edge, non-manual hold-off) applies.
 
+- **Two-NVR cross-check (operator: "Do we want that cross check in a 2 nvr house like mine?").** When the car
+  camera has a Protect twin in the `CameraTwinHealth` map and both are live, the car departure close also needs the
+  twin's `Vehicle detected` on between seen − 15 s and gone + 15 s. Twin lost / unreadable or its vehicle detection
+  switched off → Frigate alone plus the settle rule. Frigate's own device lost → the car path does nothing (phone
+  departures still close). Path chosen at gone, shown in `garage_auto_car_last_gone[door].path`. Three Frigate-only
+  episodes in a row with the twin live → one MEDIUM `garage_car_xcheck_disagree` per door (throttle persisted).
+
 INV-CC: a count change never reaches an open, and never closes while a person or a moving car is present.
 
 ## Knobs
@@ -45,12 +52,15 @@ INV-CC: a count change never reaches an open, and never closes while a person or
 | `GARAGE_CAR_WAIVER_TAIL_S` | 30 | 1 | Person-free tail after gone for the waiver |
 | `GARAGE_CAR_DEPART_ENABLED` | True | 1 | Kill switch for the car source of D2 |
 | `GARAGE_CAR_SILENT_MIN_OPENS` / `_WINDOW_D` | 5 / 7 | 1 | Zero-fire trip-wire `garage_car_signal_silent` |
+| `GARAGE_CAR_CROSS_SLACK_S` | 15 | 1 | Twin vehicle hit window slack |
+| `GARAGE_CAR_XCHECK_DISAGREE_PAGE_N` | 3 | 1 | Chronic-disagreement page |
+| `GARAGE_TWIN_VEHICLE_SWITCH_KEYS` / `_NAMES` | `_smart_vehicle` / `detections: vehicle`, `vehicle detection` | 1 | Protect vehicle-detection switch match (registry fields; verify live) |
 | `garage_depart_close_s` (existing) | 60 | 3 | 0 turns D2 off, car source included |
 
 ## Tests
 
-`quality/tests/test_garage_moving_car.py` (29). Targeted run of every garage/security/lock file importing the
-changed modules: 1217 passed, 0 failed. 23 per-site source-mutation drills, each RED
+`quality/tests/test_garage_moving_car.py` (42), plus `CameraTwinHealth.device_lost` public read. Targeted run of every garage/security/lock file importing the
+changed modules: 1217 passed, 0 failed. 40 per-site source-mutation drills, each RED
 on a named test (build report).
 
 ## Live criteria
@@ -63,6 +73,9 @@ on a named test (build report).
 - A manual open, one car out with the other parked: `garage_auto_departure_sources` shows `["car"]`, door closes
   about 60 s after the count drops, `last_decision.reason = departure`, `sources = ["car"]`.
 - No `cover.open_cover` ever attributed to a car count change.
+- Two-NVR: `garage_auto_car_last_gone[door].path` = `cross_agree` on real drive-outs; `garage_auto_car_xcheck`
+  `disagree_total` stays low (a night-time climb means Protect is blind to cars).
+- Confirm the Protect vehicle-detection switch is matched (switch off → path `single_twin_off`).
 - No `garage_car_signal_silent` page while cars move normally.
 
 ## Not done
@@ -72,3 +85,7 @@ on a named test (build report).
 - Sibling matching itself is driven through an injected seam in the tests; the real resolver is covered by its own
   files.
 - P0 probe (needs real drives).
+- Protect-only departure when Frigate is down: parked by design (no count baseline); revive if Frigate outages
+  measurably leave doors open.
+- The Protect vehicle EVENT entity is not read (the binary leg is); the switch key/name match is unverified on the
+  host.

@@ -435,3 +435,33 @@ Other build notes: the derivation lives in `garage_car_cameras.py` (pure, regist
 `CameraResolver.car_sensors_for_camera` method, to stay out of the shared resolver and the one-step build's lines.
 The `CONF_GARAGE_CAR_CAMERAS` override is read at runtime but has no options-form field yet (deferred to the
 one-step setup screen, which is rebuilding that page).
+
+### Build correction 4: two-NVR cross-check (operator scope addition, 2026-12-21)
+
+Operator: "Protect can count cars too right. Do we want that cross check in a 2 nvr house like mine?" Protect does
+not count cars; each garage camera device has a Protect binary `Vehicle detected`. Doctrine (fusion manual §1.3):
+corroboration by the other NVR family beats duration gates, two Frigate legs never corroborate each other, and
+corroboration is required only while the other family is live.
+
+Follow-up, operator: "How do we handle one NVR down scenarios? Check prior art as well." Prior art reused:
+`CameraTwinHealth` (`hass.data[DOMAIN]["camera_twin_health"]`) owns the Frigate/Protect twin map (`in_map`,
+`group_for`) and per-device liveness (grace `CAMERA_INPUT_STREAM_DEAD_GRACE_S` 120 s) and already pages
+`NM_KIND_TWIN_COVERING` / all-lost. New public read `CameraTwinHealth.device_lost(device_id, now)` (wraps `_lost`).
+No new liveness check.
+
+The path is chosen at "gone" (rule 4) and recorded in `garage_auto_car_last_gone[door].path`:
+1. Both families live → departure close needs a twin vehicle leg (resolver `resolve_detection_legs(cam, "vehicle")`,
+   kept only when the leg's registry device is a twin device) `on` between seen − `GARAGE_CAR_CROSS_SLACK_S` (15,
+   rung 1) and gone + 15 → `cross_agree`; none → `cross_disagree`, no car binding. Arrival label stays single-source.
+2. Twin LOST on the owner, or every twin leg unreadable → `single_twin_down`: Frigate + settle. No new page.
+3. Car camera's own device LOST → no episode at all (no seen/gone, no arrival label, no car binding). No
+   Protect-only departure (no count baseline); parked, revive if Frigate outages measurably leave doors open. Phone
+   departures still close.
+4. Twin down mid-episode → the path in force at gone.
+5. Twin's vehicle-detection switch off (switch on the twin device matched by unique_id key suffix
+   `GARAGE_TWIN_VEHICLE_SWITCH_KEYS` or `original_name` in `GARAGE_TWIN_VEHICLE_SWITCH_NAMES`, rung 1) →
+   `single_twin_off`.
+6. `GARAGE_CAR_XCHECK_DISAGREE_PAGE_N` (3, rung 1) consecutive `cross_disagree` → one MEDIUM
+   `garage_car_xcheck_disagree` per door; an agreement resets. Streak + paged persist in the garage schedule store
+   (`car_xcheck`), so a restart does not re-page. Diagnostics: `garage_auto_car_xcheck.disagree_total`.
+No twin map / rule off / no twin → `settle` (single-NVR houses).

@@ -8099,3 +8099,18 @@ GARAGE_CAR_DEPART_ENABLED: Final = True
 # many live open episodes in the window and no seen pages LOW once a day.
 GARAGE_CAR_SILENT_MIN_OPENS: Final = 5
 GARAGE_CAR_SILENT_WINDOW_D: Final = 7
+# Rung 1 (operator scope addition 2026-12-21, two-NVR cross-check): on a car
+# camera with a LIVE vehicle leg from the other NVR family, the departure
+# close needs that leg to have seen a vehicle between the car's seen minus
+# this slack and its gone plus this slack. Arrival labels stay single-source.
+GARAGE_CAR_CROSS_SLACK_S: Final = 15
+# Rung 1 (operator 2026-12-21, one-NVR-down handling): after this many
+# CONSECUTIVE Frigate-only car episodes with the twin live, page MEDIUM once
+# per door (a Protect view blind to cars must not silently disable the car
+# close). An agreeing episode resets the streak and re-arms the page.
+GARAGE_CAR_XCHECK_DISAGREE_PAGE_N: Final = 3
+# The Protect switch that turns its vehicle detection on/off, matched on the
+# twin's registry device by the integration's unique_id key suffix or its
+# original_name (registry fields, never the entity_id).
+GARAGE_TWIN_VEHICLE_SWITCH_KEYS: Final = ("_smart_vehicle",)
+GARAGE_TWIN_VEHICLE_SWITCH_NAMES: Final = ("detections: vehicle", "vehicle detection")

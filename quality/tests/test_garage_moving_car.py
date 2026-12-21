@@ -39,6 +39,27 @@ CAM_OUT = "camera.drive_f2"             # outside Frigate camera, same area
 OUT_CAR_T = "sensor.drive_f2_car_count"
 PROTECT_OUT = "camera.drive_protect"    # Protect leg of the outside camera
 ZONE_CAR_T = "sensor.zone_car_count"    # a Frigate ZONE (own device)
+PROT_VEH = "binary_sensor.inside_bay_vehicle_detected"  # Protect leg
+FRIG_VEH = "binary_sensor.inside_bay_car_occupancy"     # same family as the car camera
+PROT_SW = "switch.inside_bay_detections_vehicle"          # Protect vehicle detection
+
+
+class _Twins:
+    """CameraTwinHealth read surface: in_map / group_for / device_lost."""
+
+    def __init__(self):
+        self.lost: dict[str, datetime] = {}  # device -> LOST from
+        self.groups = {"dev_in": frozenset({"dev_in", "dev_prot_in"}),
+                       "dev_prot_in": frozenset({"dev_in", "dev_prot_in"})}
+
+    def in_map(self, dev):
+        return dev in self.groups
+
+    def group_for(self, dev):
+        return self.groups.get(dev, frozenset({dev}))
+
+    def device_lost(self, dev, now=None):
+        return dev in self.lost and now is not None and now >= self.lost[dev]
 P = "person.resident"
 SRC = "device_tracker.resident_phone"
 T0 = datetime(2026, 12, 21, 10, 0, 0, tzinfo=TZ)
@@ -84,6 +105,11 @@ def _registry(outside=False, inside=True):
             CAR_A: _ent(CAR_A, "frigate", "f2:sensor_active_object_count:bay_car", "dev_in"),
             PER_T: _ent(PER_T, "frigate", "f2:sensor_object_count:bay_person", "dev_in"),
         })
+    ents[PROT_VEH] = _ent(PROT_VEH, "unifiprotect", "mac_vehicle", "dev_prot_in")
+    ents[FRIG_VEH] = _ent(FRIG_VEH, "frigate", "f2:occupancy:bay_car", "dev_in")
+    sw = _ent(PROT_SW, "unifiprotect", "mac_smart_vehicle", "dev_prot_in")
+    sw.original_name = "Detections: vehicle"
+    ents[PROT_SW] = sw
     ents[ZONE_CAR_T] = _ent(ZONE_CAR_T, "frigate", "f2:sensor_object_count:bay_car",
                             "dev_zone")
     if outside:
@@ -94,7 +120,8 @@ def _registry(outside=False, inside=True):
             PROTECT_OUT: _ent(PROTECT_OUT, "unifiprotect", "abc_cam", "dev_protect"),
         })
     devs = {d: SimpleNamespace(area_id="garage_a")
-            for d in ("dev_door", "dev_in", "dev_out", "dev_protect", "dev_zone")}
+            for d in ("dev_door", "dev_in", "dev_out", "dev_protect", "dev_zone",
+                      "dev_prot_in")}
     return ents, devs
 
 
@@ -106,7 +133,7 @@ _SIBLINGS = {PROTECT_OUT: {"dev_protect", "dev_out"}, CAM_OUT: {"dev_out", "dev_
 
 
 async def make(*, opts=None, outside=False, inside=True, car_total="1", person="home",
-               door="closed", camera_devices=None):
+               door="closed", camera_devices=None, cross=None, twins=None):
     w = World(T0, opts if opts is not None else _opts(),
               entry_type=const.ENTRY_TYPE_COORDINATOR_MANAGER)
     w.extra_entries.append(FakeEntry(
@@ -126,6 +153,10 @@ async def make(*, opts=None, outside=False, inside=True, car_total="1", person="
     w.seed(CAR_T, car_total, {}, LONG_AGO)
     w.seed(CAR_A, "0", {}, LONG_AGO)
     w.seed(PER_T, "0", {}, LONG_AGO)
+    if cross is not None:
+        w.seed(PROT_VEH, cross, {}, LONG_AGO)
+        w.seed(PROT_SW, "on", {}, LONG_AGO)
+        w.hass.data[const.DOMAIN]["camera_twin_health"] = twins or _Twins()
     w.seed(SRC, person, {}, LONG_AGO)
     w.seed(P, person, {"source": SRC}, LONG_AGO)
 
@@ -142,6 +173,9 @@ async def make(*, opts=None, outside=False, inside=True, car_total="1", person="
         entity_registry=lambda: er, device_registry=lambda: dr,
         camera_legs=lambda cams_: ([], []),
         device_entities=lambda did: [e for e in ents.values() if e.device_id == did],
+        vehicle_legs=lambda cam: (
+            [(PROT_VEH, "protect"), (FRIG_VEH, "frigate2")]
+            if cam == CAM_IN else []),
         camera_devices=camera_devices or (
             lambda cams: set().union(*(_SIBLINGS.get(c, set()) for c in cams))
             if cams else set()),
@@ -561,3 +595,215 @@ async def test_car_after_a_ura_open_is_an_arrival_not_a_departure():
     await at(r, 300)
     assert r.ctrl._depart_pending == {}
     assert closes(r.w) == []
+
+
+
+# ------------------------------------------- two-NVR cross-check (operator)
+
+
+@pytest.mark.asyncio
+async def test_two_nvr_agreement_allows_the_close():
+    r = await make(cross="off")
+    r.w.set_state(CAR_T, "2")
+    open_door(r)
+    await at(r, 20)
+    r.w.set_state(CAR_A, "1")
+    await at(r, 30)
+    r.w.set_state(PROT_VEH, "on")   # Protect saw the vehicle mid-episode
+    r.w.set_state(PROT_VEH, "off")
+    await at(r, 40)
+    r.w.set_state(CAR_T, "1")
+    r.w.set_state(CAR_A, "0")
+    await at(r, 100)
+    assert closes(r.w) == [DOOR]
+    snap = r.ctrl.snapshot()["garage_auto_car_last_gone"][DOOR]
+    assert snap["path"] == "cross_agree"
+
+
+@pytest.mark.asyncio
+async def test_two_nvr_frigate_only_car_blocks_the_close():
+    """Only the SAME family's vehicle leg fired: never corroboration."""
+    r = await make(cross="off", opts=_opts(garage_empty_close_min=60))
+    r.w.seed(FRIG_VEH, "off", {}, LONG_AGO)
+    r.w.set_state(CAR_T, "2")
+    open_door(r)
+    await at(r, 20)
+    r.w.set_state(CAR_A, "1")
+    r.w.set_state(FRIG_VEH, "on")
+    await at(r, 40)
+    r.w.set_state(CAR_T, "1")
+    r.w.set_state(CAR_A, "0")
+    r.w.set_state(FRIG_VEH, "off")
+    await at(r, 1000)
+    assert closes(r.w) == []
+    assert r.ctrl.snapshot()["garage_auto_car_last_gone"][DOOR]["path"] == "cross_disagree"
+
+
+@pytest.mark.asyncio
+async def test_two_nvr_hit_outside_the_slack_window_blocks():
+    """Protect on 16 s before the seen (slack 15) is not this car."""
+    r = await make(cross="off", opts=_opts(garage_empty_close_min=60))
+    r.w.set_state(CAR_T, "2")
+    open_door(r)
+    await at(r, 4)
+    r.w.set_state(PROT_VEH, "on")
+    r.w.set_state(PROT_VEH, "off")
+    await at(r, 20)
+    r.w.set_state(CAR_A, "1")
+    await at(r, 40)
+    r.w.set_state(CAR_T, "1")
+    r.w.set_state(CAR_A, "0")
+    await at(r, 1000)
+    assert closes(r.w) == []
+
+
+@pytest.mark.asyncio
+async def test_two_nvr_hit_inside_the_slack_after_gone_agrees():
+    r = await make(cross="off")
+    await drive_out(r)  # drop at +40
+    await at(r, 55)     # gone + 15
+    r.w.set_state(PROT_VEH, "on")
+    r.w.set_state(PROT_VEH, "off")
+    await at(r, 100)
+    assert closes(r.w) == [DOOR]
+
+
+@pytest.mark.asyncio
+async def test_other_family_unavailable_falls_back_to_settle():
+    r = await make(cross="unavailable")
+    await drive_out(r)
+    await at(r, 100)
+    assert closes(r.w) == [DOOR]
+    assert r.ctrl.snapshot()["garage_auto_car_last_gone"][DOOR]["path"] == "single_twin_down"
+
+
+@pytest.mark.asyncio
+async def test_single_nvr_house_uses_settle():
+    r = await make()
+    await drive_out(r)
+    await at(r, 100)
+    assert r.ctrl.snapshot()["garage_auto_car_last_gone"][DOOR]["path"] == "settle"
+
+
+
+@pytest.mark.asyncio
+async def test_twin_lost_on_owner_falls_back_to_single_source():
+    """Rule 2: owner says the Protect twin is LOST (legs still read off)."""
+    tw = _Twins()
+    r = await make(cross="off", twins=tw)
+    tw.lost["dev_prot_in"] = T0
+    await drive_out(r)
+    await at(r, 100)
+    assert closes(r.w) == [DOOR]
+    assert r.ctrl.snapshot()["garage_auto_car_last_gone"][DOOR]["path"] == "single_twin_down"
+
+
+@pytest.mark.asyncio
+async def test_frigate_down_car_path_does_nothing():
+    """Rule 3: the car camera's own device LOST: no episode, no binding,
+    no arrival label; the phone path is untouched."""
+    tw = _Twins()
+    r = await make(cross="off", twins=tw)
+    tw.lost["dev_in"] = T0
+    await drive_out(r)
+    assert r.ctrl._car_ep == {}
+    await at(r, 300)
+    assert DOOR not in r.ctrl._depart_pending
+
+
+@pytest.mark.asyncio
+async def test_twin_down_mid_episode_uses_path_at_gone():
+    """Rule 4: twin live at the seen, LOST by the gone -> single source."""
+    tw = _Twins()
+    r = await make(cross="off", twins=tw)
+    r.w.set_state(CAR_T, "2")
+    open_door(r)
+    await at(r, 20)
+    r.w.set_state(CAR_A, "1")
+    tw.lost["dev_prot_in"] = T0 + timedelta(seconds=30)
+    await at(r, 40)
+    r.w.set_state(CAR_T, "1")
+    r.w.set_state(CAR_A, "0")
+    await at(r, 100)
+    assert closes(r.w) == [DOOR]
+
+
+@pytest.mark.asyncio
+async def test_twin_vehicle_detection_switched_off_is_single_source():
+    """Rule 5: Protect vehicle detection off on the twin device."""
+    r = await make(cross="off")
+    r.w.set_state(PROT_SW, "off")
+    await drive_out(r)
+    await at(r, 100)
+    assert closes(r.w) == [DOOR]
+    assert r.ctrl.snapshot()["garage_auto_car_last_gone"][DOOR]["path"] == "single_twin_off"
+
+
+async def _disagree_episodes(r, n, start=0):
+    t = start
+    for _ in range(n):
+        r.w.set_state(CAR_T, "2")
+        r.w.set_state(DOOR, "opening")
+        r.w.set_state(DOOR, "open")
+        await at(r, t + 20)
+        r.w.set_state(CAR_A, "1")
+        await at(r, t + 40)
+        r.w.set_state(CAR_T, "1")
+        r.w.set_state(CAR_A, "0")
+        await at(r, t + 80)
+        r.w.set_state(DOOR, "closed")
+        t += 100
+    return t
+
+
+def _xpages(r):
+    return [p for p in r.nm.pages if p["hazard_type"] == "garage_car_xcheck_disagree"]
+
+
+@pytest.mark.asyncio
+async def test_chronic_disagreement_pages_once_at_three():
+    r = await make(cross="off", opts=_opts(garage_empty_close_min=60))
+    t = await _disagree_episodes(r, 2)
+    assert _xpages(r) == []
+    t = await _disagree_episodes(r, 1, t)
+    assert len(_xpages(r)) == 1
+    assert _xpages(r)[0]["severity"].name == "MEDIUM"
+    await _disagree_episodes(r, 2, t)
+    assert len(_xpages(r)) == 1
+    snap = r.ctrl.snapshot()["garage_auto_car_xcheck"]
+    assert snap["disagree_total"][DOOR] == 5
+    assert snap["streak"][DOOR] == {"streak": 5, "paged": True}
+
+
+@pytest.mark.asyncio
+async def test_chronic_disagreement_throttle_survives_restart():
+    r = await make(cross="off", opts=_opts(garage_empty_close_min=60))
+    r.ctrl._schedule_store_ok = True
+    saved = {}
+    r.ctrl._get_schedule_store = lambda: SimpleNamespace(
+        async_delay_save=lambda fn, d: saved.update(fn()))
+    await _disagree_episodes(r, 3)
+    assert len(_xpages(r)) == 1
+    assert saved["car_xcheck"][DOOR] == {"streak": 3, "paged": True}
+
+    async def _load():
+        return dict(saved)
+
+    r2 = await make(cross="off", opts=_opts(garage_empty_close_min=60))
+    r2.ctrl._get_schedule_store = lambda: SimpleNamespace(
+        async_load=_load, async_delay_save=lambda fn, d: None)
+    await r2.ctrl._async_setup_schedule(r2.w.now)
+    await _disagree_episodes(r2, 3)
+    assert _xpages(r2) == []
+
+
+def test_twin_health_device_lost_public_read():
+    CTH = load("domain_coordinators.camera_twin_health")
+    th = CTH.CameraTwinHealth.__new__(CTH.CameraTwinHealth)
+    th._notlive_since = {"d1": T0 - timedelta(seconds=121), "d2": T0 - timedelta(seconds=119)}
+    th._seen_real = {"d1", "d2"}
+    th._setup_at = T0 - timedelta(hours=1)
+    assert th.device_lost("d1", T0) is True
+    assert th.device_lost("d2", T0) is False
+    assert th.device_lost("d3", T0) is False
+    assert th.device_lost(None, T0) is False

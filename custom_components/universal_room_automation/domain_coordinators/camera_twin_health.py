@@ -653,6 +653,13 @@ class CameraTwinHealth:
     def _group_dead(self, group: frozenset[str], now: datetime) -> bool:
         return bool(group) and all(self._lost(d, now) for d in group)
 
+    def device_lost(self, device_id: str | None, now: datetime | None = None) -> bool:
+        """Public read of one device's liveness (garage car cross-check):
+        True iff the device is LOST under the owner's grace rule."""
+        if not device_id:
+            return False
+        return self._lost(device_id, now or self._clock())
+
     def physical_camera_dead(self, entity_or_device: str) -> bool | None:
         """True iff EVERY member device of the camera's group is LOST."""
         er, _dr = self._registries()
