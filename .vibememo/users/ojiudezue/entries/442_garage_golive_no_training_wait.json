@@ -1,0 +1,26 @@
+{
+  "format_version": "2.0",
+  "entry_id": 442,
+  "author": "ojiudezue",
+  "session_id": "2026-12-20",
+  "timestamp": "2026-12-20T18:44:10",
+  "type": "pivot",
+  "weight": "significant",
+  "title": "Garage completion: auto-open goes live without a training wait; Bluetooth-wait made an explicit target; parked car never blocks a close",
+  "summary": "Three plan reviews (completeness, build prediction, goal fidelity) sent the garage completion plan back. Rev 2 changes what ships: auto-open runs at the default confidence from the moment the operator turns it on for a person, contained by the in-car check and the 3-minute close-if-nobody-enters, instead of waiting for the retired 30-hit/21-day training gate. The ~half of arrivals that still wait for Bluetooth became an operator tradeoff with a 60% lead-share target, location levers as deliverables, and a trip-wire. A parked car's in-bay sensor can only block a close on a change, never on a steady on. The charger-only release in the same session was found by a 4th review to be able to switch a charger on mid grid-charge at a battery house whose rate file fails to load; the release is now restricted to houses with no battery.",
+  "why": "Operator: the magic evaporates if the driver waits for Bluetooth, and 'we win no trophies by running training'. The first plan quietly accepted the Bluetooth wait as a residual and kept auto-open behind the old statistical gate, so the cycle would have shipped with nothing opening. Goal-fidelity review caught it; safety/correctness framings could not. The parked-car blocker would have defeated Omonele's one ask (shut by a set time) every night once the ratgdo is fitted.",
+  "implications": "Access behaviour is now governed by containment (in-car gate, quick re-close, allowlist + door binding) rather than a graduation statistic. The lead-share trip-wire is how we learn whether the location levers work; if it stays under 60%, the parked arm-early scheduler or a driveway camera are the next levers. Training is narrowed to hard per-house calibration questions.",
+  "alternatives_considered": [
+    "Keep auto-open behind 21-day graduation (rejected: contradicts operator reframe, no shadow mode)",
+    "Open at 1-1.5 km on sparse fixes (parked: ~29 non-arrival crossings/month before gates; re-priced after B0)",
+    "Exempt in-bay sensors from close_blockers entirely (rejected in favour of edge-only, keeps safety on a fresh change)"
+  ],
+  "confidence": "medium",
+  "revisit_trigger": "Lead-share trip-wire fires, or B0 shows after-gate false rings low enough to justify the early-open scheduler, or a false open costs something real.",
+  "refs": [
+    "docs/planning/PLANNING_garage_arc_completion.md",
+    "GARAGE-ARRIVE-DEPART-AUTO-1",
+    "WIGTON-EVSE-EVIQO-1",
+    "441"
+  ]
+}
