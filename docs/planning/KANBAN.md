@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T03:29:05-06:00_ - _Data commit: `7e01ed8c4d4c`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T03:37:07-06:00_ - _Data commit: `d0c485cdd627`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -2278,7 +2278,7 @@ _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#6 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 10:40 · updated 2026-12-21 03:28 · refined ×7_
+_created 2026-12-20 10:40 · updated 2026-12-21 03:50 · refined ×7_
 - **⏰ Due:** 2026-12-21 08:00 — Restart Madrone + Wigton (not while Wigton is in sleep), then live-validate per README_v5.109.2 Live section and write the validation table back.
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
@@ -2288,7 +2288,7 @@ _created 2026-12-20 10:40 · updated 2026-12-21 03:28 · refined ×7_
 - **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (34):**
+- **Forensic keys (37):**
   - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
@@ -2323,6 +2323,9 @@ _created 2026-12-20 10:40 · updated 2026-12-21 03:28 · refined ×7_
   - `frigate_car_tracking_2026_12_21`: MEASURED: Frigate 2 config snapshot 2026-12-18 (homelab-automation/configs/snapshots/frigate2/config-2026-12-18.yaml) has NO objects.track list on garage_a / garage_b, so Frigate's default (person only) applies; doorbell_lite tracks [per...
   - `frigate_car_tracking_done_2026_12_21`: DONE 03:27 CST: Frigate 2 /home/okosisi/config/config.yaml garage_a + garage_b gained objects.track [person, car] (backup config.yaml.bak-2026-12-21-pre-garage-car-track); container restarted, healthy; HA Frigate entry reloaded -> sensor...
   - `one_step_findings_2026_12_21`: Planner probes: (1) GARAGE_IN_CAR_ON_STATES includes 'bluetooth a2dp'/'bluetooth hfp' since v5.109.2; on Oji's iPhone 39/50 A2DP readings were at home (earbuds/speakers) -> NOT an in-car signal; do NOT use audio_output as Oji's in-car se...
+  - `operator_2026_12_21_protect_xcheck`: 'Protect can count cars too right. Do we want that cross check in a 2 nvr house like mine? Check prior art first'
+  - `protect_xcheck_2026_12_21`: Prior art: Protect has no car COUNT, only binary 'Vehicle detected' + Vehicle event per camera device (Garage A/B, Doorbell Lite). Manual §1.3 / ~600: FP mitigation = cross-corroboration by the other NVR family, not duration gates; two F...
+  - `correction_2026_12_21_B_vehicle_alerts`: I told the operator B would add 23:00-05:00 vehicle alerts from doorbell_lite. WRONG per manual ~606: a camera on BOTH egress and perimeter lists is 'dual-role' and gets NO vehicle legs; its person alerts go through the D10.5 gate (known...
 
 ## 🅿️ Parked (163)
 _revisit-trigger set_
