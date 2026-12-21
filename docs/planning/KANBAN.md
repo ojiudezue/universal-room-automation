@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T18:07:29-06:00_ - _Data commit: `ef88fa23257c`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T18:08:25-06:00_ - _Data commit: `9fe905a25c67`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -10,13 +10,13 @@ _Generated: 2026-12-20T18:07:29-06:00_ - _Data commit: `ef88fa23257c`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 1 |
+| 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 18 |
 | 📝 Planned | 30 |
 | 🔨 In progress | 8 |
 | 🔍 Review | 2 |
 | ⏸️ Waiting on operator | 47 |
-| ⏳ Waiting on me (Claude) | 4 |
+| ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 5 |
 | 🅿️ Parked | 163 |
 | ✅ Done | 551 |
@@ -26,27 +26,10 @@ _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (1)
+## 🔬 Investigating (0)
 _measuring; truth not yet known_
 
-### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **presence** - status: **investigating** - approval: **unreviewed**
-_created 2026-12-20 17:47 · updated 2026-12-20 18:05 · refined ×2_
-- **Problem / Solution:**
-  - Problem: with every resident away, Madrone stays 'home' because the Master Hallway camera (Frigate) has reported one person since 17:10 and the census counts it as one unidentified person inside; a snapshot at 17:46 shows an empty hallwa...
-- **Origin:** 2026-12-20 - Operator: 'Why is Ezinne showing at home. What's sticking her?' -> her stale tracker removed; the house then stayed home_day on a camera census of 1.
-- **Why:** Live 12-20 17:46: person.ezinne not_home after removing the stale mobile_app tracker; sensor.ura_presence_coordinator_presence_house_state home_day (inferred), census_count 1, residents_home 0, all_tracked_persons_away True; sensor.ura_c...
-- **Next:** Me: one-shot read-only probe over the last ~30 days at Madrone: every span where all tracked residents were away but the house read home/arriving, attributed to the camera(s) holding the census, with durations; plus today's 15 Away flips...
-- **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
-- **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
-- **Forensic keys (7):**
-  - `prior_art_2026_12_20`: Prior-art probe (ura-prober): the guard EXISTS and did not fail. Stuck-Signal D1 (v5.35.0 0192ac2c3, never-zero rule v5.36.1) in camera_census.py:3035-3221 discounts an interior Frigate count held >0 for DEFAULT_STUCK_CAMERA_HOURS=3.0 (c...
-  - `root_cause`: D1's 3 h/6 h windows were tuned for the 11 h foyer hold and have no fast path for an interior, single-source, non-active detection while every tracked resident is away; it holds the trust census and therefore the house state for up to 3 h.
-  - `fix_plan`: Extend D1 (not a new guard): fast path when count>0 AND the same Frigate device's active count (resolved via registry device, not suffix) has been 0 for N min (knob, e.g. 15-20) AND no area corroboration AND all_tracked_persons_away -> d...
-  - `operator_decision_2026_12_20`: No Frigate mask. Do the measurement first; build the URA fast path only if the numbers show it is worth it (parsimony rule on new code).
-  - `operator_context_2026_12_20`: Operator: interior masks reduce face and name production, which is why no mask. This is the first time they have seen this stuck mode. Hypothesis: an object in the living room, seen through the hallway's far doorway (the 17:46 snapshot s...
-  - `operator_decision_2026_12_20b`: If the measurement shows the ghost began recently (~12-19/20), put a TEMPORARY Frigate mask on the master_hallway camera over the doorway region while the family is away (the object cannot be moved), and remove it on return. Otherwise no...
-  - `temp_mask_plan`: Frigate2 (192.168.13.18, ssh okosisi; homelab docs/CONFIGS.md:146) config.yaml: back up as config.yaml.bak-2026-12-20-pre-hallway-mask, add an object mask for person on master_hallway covering only the far doorway (living-room view), rel...
+_(none)_
 
 ## 🧭 Pre-planning (18)
 _idea being decomposed_
@@ -2080,7 +2063,7 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (4)
+## ⏳ Waiting on me (Claude) (5)
 _I owe something_
 
 ### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#1 · WSJF 6.5 · v6 tc5 u2 /e2_
@@ -2165,6 +2148,29 @@ _created 2026-12-16 · updated 2026-12-20 06:32_
   - `residual`: No all-time export shown: Envoy lifetime_net_energy_production says 3.5 MWh, Enphase cloud site_grid_export says 8,153 kWh; unreconciled, so neither is displayed.
   - `pushed_2026_12_19`: Native ura-wall + ura-cards 0.4.4 pushed to Master 06:5x (EV_WHY in cards.py:366-374 is in the pushed plugin). Preview at 07:00 shows the EV tile as Not charging while HA reads paused: the panel kept stale state for entities unchanged si...
   - `probe_2026_12_20`: sensor.ura_energy_coordinator_ev_charging_status changed ~13 times since the 12-19 06:43 restart (paused/charging/idle with pause_reason_human per charger); paused since 12-20 05:00:46 with TOU peak/mid-peak pause on both garages. The pr...
+
+### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **presence** - status: **waiting_me** - approval: **unreviewed**
+_created 2026-12-20 17:47 · updated 2026-12-20 18:10 · refined ×2_
+- **⏰ Due:** 2026-12-21 11:00 — Confirm no master_hallway person events since 18:10 12-20 (ghost first appeared 09:24 in daylight) and Madrone stayed Away; then re-date due to the family's return for mask removal.
+- **Problem / Solution:**
+  - Problem: with every resident away, Madrone stays 'home' because the Master Hallway camera (Frigate) has reported one person since 17:10 and the census counts it as one unidentified person inside; a snapshot at 17:46 shows an empty hallwa...
+- **Origin:** 2026-12-20 - Operator: 'Why is Ezinne showing at home. What's sticking her?' -> her stale tracker removed; the house then stayed home_day on a camera census of 1.
+- **Why:** Live 12-20 17:46: person.ezinne not_home after removing the stale mobile_app tracker; sensor.ura_presence_coordinator_presence_house_state home_day (inferred), census_count 1, residents_home 0, all_tracked_persons_away True; sensor.ura_c...
+- **Next:** Me: 12-21 11:00 verify the mask holds; at return remove it.
+- **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
+- **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
+- **Forensic keys (10):**
+  - `prior_art_2026_12_20`: Prior-art probe (ura-prober): the guard EXISTS and did not fail. Stuck-Signal D1 (v5.35.0 0192ac2c3, never-zero rule v5.36.1) in camera_census.py:3035-3221 discounts an interior Frigate count held >0 for DEFAULT_STUCK_CAMERA_HOURS=3.0 (c...
+  - `root_cause`: D1's 3 h/6 h windows were tuned for the 11 h foyer hold and have no fast path for an interior, single-source, non-active detection while every tracked resident is away; it holds the trust census and therefore the house state for up to 3 h.
+  - `fix_plan`: Extend D1 (not a new guard): fast path when count>0 AND the same Frigate device's active count (resolved via registry device, not suffix) has been 0 for N min (knob, e.g. 15-20) AND no area corroboration AND all_tracked_persons_away -> d...
+  - `operator_decision_2026_12_20`: No Frigate mask. Do the measurement first; build the URA fast path only if the numbers show it is worth it (parsimony rule on new code).
+  - `operator_context_2026_12_20`: Operator: interior masks reduce face and name production, which is why no mask. This is the first time they have seen this stuck mode. Hypothesis: an object in the living room, seen through the hallway's far doorway (the 17:46 snapshot s...
+  - `operator_decision_2026_12_20b`: If the measurement shows the ghost began recently (~12-19/20), put a TEMPORARY Frigate mask on the master_hallway camera over the doorway region while the family is away (the object cannot be moved), and remove it on return. Otherwise no...
+  - `temp_mask_plan`: Frigate2 (192.168.13.18, ssh okosisi; homelab docs/CONFIGS.md:146) config.yaml: back up as config.yaml.bak-2026-12-20-pre-hallway-mask, add an object mask for person on master_hallway covering only the far doorway (living-room view), rel...
+  - `measured_2026_12_20`: AUDIT_camera_held_false_home_2026_12_20.md (ura-prober): Master Hallway is the ONLY camera with an all-away hold in the recorder window (12-13 on) and the URA DB 30 days; today only: 14 away->arriving flips (38 house-state transitions), ...
+  - `temp_mask_applied_2026_12_20`: Operator condition met (new today, object cannot be moved): Frigate2 object filter mask 'temp_doorway_away_2026_12' on master_hallway person, coordinates 0.525,0.03,0.615,0.03,0.615,0.30,0.525,0.30 (doorway only; hallway faces unaffected...
+  - `revival_trigger_d1`: A second interior camera shows an all-away hold >=30 min with no area corroboration, or Master Hallway recurs on >=3 days with residents away, or a false arriving edge is shown to cost something (vacation clear / away actuator release).
 
 ## 🚀 Shipped (organic open) (5)
 _live, awaiting proof_
