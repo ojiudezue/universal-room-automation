@@ -35,3 +35,13 @@ fallback turns one red. Review tests: no warm-up before HA is running; an uncach
   `garage_auto_car_sources` lists `cover.ratgdo_garage_a` / `garage_b` with their in-garage Frigate cameras and
   `source: derived`.
 - CM options -> Security -> Garage cameras shows "Car cameras in use now - ..." for both doors.
+
+## Validated 2026-12-21 (restart 15:38 CST, both houses)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| `garage_auto_car_sources` filled within a minute of start, doors shut | PASS | Madrone: Garage B (`cover.ratgdov25i_dbfe2a_door`) → `camera.garage_b_2`; Garage A (`cover.konnected_f0f5bd523b00_garage_door`) → `camera.garage_a_2`; both `source: derived`, `health: []`. |
+| Approach legs resolve for Garage A | PASS | `arrival_exterior_vehicle_sources` Garage A = `binary_sensor.doorbell_lite_vehicle_detected`, `binary_sensor.g5_bullet_vehicle_detected`; nothing rejected. Doorbell Lite logs the expected "in a garage area" note (it sits on the Garage A lintel; allowed since INV-C1 was relaxed). |
+| No URA errors after restart | PASS | `core/logs`: no URA ERROR/Traceback. |
+| Wigton unaffected | PASS | No garage door configured, so no controller attributes; Core running. |
+| Garage cameras options page shows the in-use line | In-suite | `test_options_page_resolves_when_cache_is_empty`; not opened live (it would start an options flow). |

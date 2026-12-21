@@ -112,6 +112,6 @@ present" and one phantom-episode MEDIUM, plus LOWs, all fixed (plan Build correc
 
 | Criterion | Result | Evidence |
 |---|---|---|
-| `garage_auto_car_sources` on the Security snapshot | BLOCKED → fix in v5.109.6 | Computed in `GarageAutoController._car_snapshot()` but no entity published `GarageAutoController.snapshot()`; the Security armed-state sensor carried only `garage_auto_open_setup` (`{}` at Madrone, no allowlist yet). Publisher being added (display only). |
+| `garage_auto_car_sources` on the Security snapshot | PASS after v5.109.6 + v5.109.7 (garage_a_2 / garage_b_2, derived) | Computed in `GarageAutoController._car_snapshot()` but no entity published `GarageAutoController.snapshot()`; the Security armed-state sensor carried only `garage_auto_open_setup` (`{}` at Madrone, no allowlist yet). Publisher being added (display only). |
 | Car departure / cross-check / no-open-on-count | PENDING | needs real drive-outs; family away. In-suite: car count never reaches `cover.open_cover` (drilled red). |
 | No `garage_car_signal_silent` page | PASS so far | no garage pages in `notification_log` since restart. |
