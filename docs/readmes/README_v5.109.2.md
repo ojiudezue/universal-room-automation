@@ -72,6 +72,8 @@ empty; no household "shut by" rule existed.
 - Security form toggle "Garage auto-open: turn on now" → `DecisionCalibrator.accept_default("garage_open", 0.80, now)`
   (OPERATOR_ACCEPTED from any state; never called from setup/boot) and `garage_auto_open_accepted_at` in CM options.
   An `arrival_nb_v2` ledger hash reset carries the accepted point over. Calibrator `STORE_VERSION` untouched.
+  Plan B2h said the action also "sets the allowlist": it does not (review D); `security_auto_open_persons` stays its own
+  field, so turning on never widens who URA acts for.
 
 ### Knobs (rung)
 `CONF_GARAGE_APPROACH_CAMERAS` (2, per door) · `GARAGE_IN_BAY_VEHICLE_ENTITY_NAMES` {"vehicle detected"} (1) ·
@@ -82,15 +84,63 @@ empty; no household "shut by" rule existed.
 `GARAGE_SHUT_BY_ALERT_AFTER_MIN` 15 (1) · reused: `GARAGE_VEHICLE_CLEAR_S` 20, `SECURITY_LOCK_RETRY_CAP` 3,
 `AUTO_OPEN_EPISODE_MAX_S` 900, `GARAGE_TRIPWIRE_MIN_ARRIVALS` 3.
 
+## Review fix-up (reviews A / B / D / G, commit 6bc7c0cf0; record in `docs/reviews/code-review/v5.109.2_garage_completion.md`)
+- **G-HIGH-1 phone-only arrivals.** The minimum-signal rule (`in_car` by default) gates the AUTO open only. When it is the
+  only blocker (alone or with `multi_door_person`) and the score is in the ask band or above the open threshold, the
+  "I think you're arriving. True?" prompt goes out; Yes opens through the same gates. A prompt needs the person's phone
+  (GPS approach/near/home or house BLE home): camera evidence alone never prompts (access-class rule). One action per
+  arrival still holds. At Madrone this is the live path for Jaya and Ziri (iCloud3 only, no in-car entity) until an
+  in-car signal exists per person (runbook below).
+- **A2 / D-L3 multi-door prompt.** An unbound person with several closed doors gets ONE prompt with a Yes per door and a
+  No; one answer spends every offered door (one label, one open), and the person-wide ring key refuses the other door.
+- **B-M3 / D-M1 / A6 turn-on.** `accept_default` runs only after the lock/lockout validation passes and
+  `garage_auto_open_accepted_at` is stored in the same save; no calibrator loaded = form error `garage_turn_on_failed`.
+- **A1 / B-M2 / D-L1 false "did not run" page.** Today's run is stamped with an outcome (`fired`, `catch_up`,
+  `catch_up_all_closed`, `catch_up_window_missed`, `set_after_time`, `dst_gap_tick`; snapshot
+  `garage_shut_by_last_outcome`) so the silent trip-wire never pages for a run that could not happen.
+- **D-M2 reload.** The catch-up runs only for a shut-by time persisted as armed (`armed_time`) before the restart/reload;
+  a changed time is never fired retroactively. First set after this upgrade: no catch-up on that boot (both houses blank).
+- **D-M3 restart.** Pending retries (door, deadline, since) are persisted with the schedule store and resumed inside the
+  60-min window; the 15-min alert counts from the run start, not the boot.
+- **B-M1 / A5 time entity.** `time.ura_garage_shut_by_time` re-reads the option on `SIGNAL_SECURITY_ENTITIES_UPDATE`,
+  dispatched by the controller when the armed time changes (within one 30 s tick of a form save).
+- **A7 access widening.** If every bound door of a person is stale, a re-save that would store "unset" (= every door) is
+  refused with `people_garage_doors_stale` naming the doors; the stale binding stays fail-closed until a door is picked.
+- LOWs: **A3** alert deduped per RUN date (a post-midnight alert does not eat the next day's); **A4** a shut-by inside
+  the spring-forward gap runs from the tick at the first valid minute after it (`dst_gap_tick`); **A8** a corrupt stored
+  last-open stamp is treated as absent (logged once); **B-L1** the store is re-saved after the not-sent rollback; **B-L2**
+  a lead watch with no evidence ends with the 300 s reversal window; **D-L2** the helper's `close_failed` page stays
+  quiet for a door whose shut-by alert already went out that day; **D-L4** `exterior_vehicle` is no longer offered in
+  the required-signals selector (`GARAGE_HAND_SET_REQUIRED_SIGNALS`; a hand-set value survives a form save).
+
+## Madrone runbook: an in-car signal per person (G LOW-1)
+The default minimum-signal rule needs `in_car` for an AUTO open. Without it a resident is asked, never opened for.
+- **Oji** (`sensor.phalanxiphone15promax_audio_output`, HA app): CarPlay reads `on`; `bluetooth a2dp` / `bluetooth hfp`
+  were added to `GARAGE_IN_CAR_ON_STATES` this cycle. Set People → Oji → My garage → `in_car_entities` to that sensor.
+- **Ezinne**: her `..._audio_output` sensor is disabled by the integration; enable it in the HA app (Settings → Companion
+  app → Sensors → Audio Output) or add an `input_boolean` toggled by a CarPlay Shortcut automation ("When connected to
+  CarPlay → turn on; disconnected → off") and bind it in `in_car_entities`.
+- **Jaya / Ziri**: iCloud3 only, no HA app sensors. Options: install the HA app for its Audio Output / Bluetooth
+  sensors, or a CarPlay/Bluetooth Shortcut automation driving an `input_boolean`. Until then they rely on the
+  phone-only prompt (G-HIGH-1) and the "I'm arriving" fail-safe.
+- Alternative per house: set `garage_open_required_signals` to `phone_gps` only (score-gated phone arrivals auto-open;
+  B0: 14/14 ≤ 500 m speed-passing episodes were real arrivals, 1/16 false at 1-1.5 km). Operator's call, not the default.
+
 ## Tests
-Cycle files: `quality/tests/test_garage_completion.py` (47), `test_garage_completion_form.py` (5); edited
+Cycle files: `quality/tests/test_garage_completion.py` (63), `test_garage_completion_form.py` (6); edited
 `test_arrival_approach.py`, `test_garage_auto_d1_d2.py`, `test_garage_auto_open_d4.py`, `test_part2_ec_hc_writeback.py`.
-Cycle + direct siblings: 214 passed. Cycle + all files touching changed modules (19 files): 1118 passed, 2 skipped.
-Per-site mutation drills: 65 sites, every one RED on neuter except the `_schedule_try` `already_*` row (unreachable by
-construction, defensive; recorded in plan §13). Full suite: validator (name-diff).
+Cycle + direct siblings: 312 passed. Cycle + all files touching changed modules (24 files): 1298 passed, 2 skipped.
+Per-site mutation drills: build 65 sites + fix-up 32 sites, every one RED on neuter except the `_schedule_try`
+`already_*` row (unreachable by construction, defensive; recorded in plan §13). The 21 new/changed fix-up tests fail on
+`pre-review-v5.109.2`. Full suite: validator (name-diff).
 
 ## Known limits / not done
-- **B2g** iOS passive-zone wake not evaluated (operator live test). **T2** scheduler path parked (plan §9).
+- **Default threshold 0.80 was reasoned, not measured (G MED-1).** B0 did not run the per-house threshold grid
+  (`AUDIT_garage_completion_b0.md` §7, "Not done: score-threshold grid"); `GARAGE_OPEN_DEFAULT_THRESHOLD` comes from the seed prior's likelihood ratios
+  (`const.py` comment). Training may move it; a per-house grid is a later probe.
+- **B2g iOS passive zones (G MED-2)** moved from a B0 gate to a post-deploy OPERATOR test, pending the operator's OK at
+  the checkpoint (B0 could not add a zone read-only). The T11 60 % lead target for iPhone-only arrivals depends on it.
+- **T2** scheduler path parked (plan §9).
 - `accept_default` is reachable only from the Security form; nothing opts in at boot (by design, coordinator note 1).
 - Dashboards untouched this cycle; the v9 tracker→person hand map is not yet derived from `phone_trackers`.
 - The `_schedule_try` `already_*` outcome row is defensive only.
@@ -104,6 +154,9 @@ construction, defensive; recorded in plan §13). Full suite: validator (name-dif
   `phone_gps` group exists for all four residents (snapshot).
 - Turn-on toggle → calibrator `garage_open` state `operator_accepted`, `garage_auto_open_threshold_source` = `calibrator`
   (0.80) unless the override is set.
-- Shut-by blank: no timer armed (`garage_shut_by_time` blank in snapshot). Setting it arms one local daily timer.
+- Shut-by blank: no timer armed (`garage_shut_by_time` blank in snapshot). Setting it arms one local daily timer; setting
+  it to a time already past today shows `garage_shut_by_last_outcome` = `set_after_time` and NO "did not run" page.
+- Phone-only: a resident without an in-car entity arriving by GPS gets the "Arriving?" prompt (NM
+  `garage_auto:prompt:<person>`), no auto open; `time.ura_garage_shut_by_time` follows a Security-form edit within 30 s.
 - B2g: operator adds one passive iOS zone ~500 m out and drives in; the app's `last_update_trigger` shows a region
   trigger within the crossing → GO, else iOS zones are dropped and T11 restated.
