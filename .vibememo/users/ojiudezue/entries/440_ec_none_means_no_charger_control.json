@@ -1,0 +1,24 @@
+{
+  "format_version": "2.0",
+  "entry_id": "440",
+  "author": "ojiudezue",
+  "session_id": "a8e9df0b",
+  "timestamp": "2026-12-21T00:00:25Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Charger-only energy: 'no rate plan' means no automatic charger control at all, and is refused on battery houses",
+  "summary": "Reviews of the EC charger-only build found 'none' left a battery house running the PEC battery strategy, stranded URA's own earlier charger pause, still let load shedding cut the pool, and silently switched off the grid import cap. Decided: none is invalid when a battery is configured (form error, runtime falls back to legacy); entering none discharges URA's own pauses once; load shedding is gated; the grid cap and solar charging stay off under none and the help text says so plainly.",
+  "why": "Operator's constraint was 'don't fuck up URA' plus a charger-only house that must not be actuated on a rate it doesn't have. Making none simply mean 'URA never starts, stops or throttles the charger' is one rule an operator can predict; carving the grid cap back in would reintroduce a PEC-timed path and more review surface for a feature Wigton doesn't use. Refusing none on battery houses keeps INV-2 true without inventing a battery strategy for a no-rate house. The stranded pause is the suppression-needs-discharge class: fail-closed must release URA's own earlier action, not freeze it.",
+  "implications": "A future charger-only house that wants panel protection must pick a rate plan or we add a rate-independent grid cap later. Madrone stays byte-identical (golden replay + every new gate needs battery_configured False or rate_plan_none True). Winter pre-heat still runs on a fixed 05-06 window regardless of rate plan; must be decided per house before HVAC at Wigton.",
+  "alternatives_considered": [
+    "Gate the battery strategy under none (rejected: invents behaviour for a config nobody needs)",
+    "Leave grid cap ungated under none (rejected: re-opens a rate-timed actuation path, more surface)",
+    "Ship with the stranded-pause hazard documented (rejected: car could stay unplugged-from-charging overnight)"
+  ],
+  "confidence": "high",
+  "revisit_trigger": "A charger-only house needs the grid import cap, or a battery house with no utility rate appears.",
+  "refs": [
+    "docs/planning/PLANNING_ec_charger_only_profile.md",
+    "WIGTON-EVSE-EVIQO-1"
+  ]
+}
