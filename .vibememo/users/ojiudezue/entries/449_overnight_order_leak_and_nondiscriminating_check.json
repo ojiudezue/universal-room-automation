@@ -1,0 +1,24 @@
+{
+ "id": "449",
+ "timestamp": "2026-12-21T02:28:22-06:00",
+ "author": "ojiudezue",
+ "type": "decision",
+ "weight": "significant",
+ "category": "process",
+ "title": "Order-dependent test failures: patch the object production reads; a check that reads zero before and after the fix is not a check",
+ "summary": "Overnight 12-21: 21 order-dependent test failures traced to two forms of one mistake. Tests patched a module object they did not own: homeassistant.util.dt replaced by other files' stub harnesses (17 tests), and 'import pkg.energy_pool as m', which resolves through the parent package attribute and was left pointing at an orphaned energy_pool copy by another file's sys.modules surgery (4 onset tests). The fix goes in the victims: patch the binding the production code itself reads (sys.modules[Class.__module__] with a collection-time assert against the method's __globals__). The branch full suite went to 0 failures. Separately, the bed-sensor soak check ('no continuous anomaly_log row on a bed entity') was found to read zero BEFORE the fix too, so it was replaced.",
+ "why": "There is no single leaker; dozens of harnesses do import-time stubbing, and the structural cure is TEST-STRATEGY-REARCH-1. A victim-side binding fix holds in any order and is test-only. The assert makes a future orphan fail loudly at collection instead of passing silently. On the bed check: the acceptance criterion must discriminate (CLAUDE.md producer/consumer corollary); one with identical readings before and after the fix would have closed the card on no evidence.",
+ "alternatives_considered": [
+  "Bisect and fix the leaking test file (rejected: many leakers, same class as TEST-STRATEGY-REARCH-1)",
+  "Close the bed card on the anomaly_log check (rejected: non-discriminating; replaced with health-state + occupied-gap reads over a >=4 h bed run, else close on in-suite proof by 12-26)"
+ ],
+ "implications": "Any test that monkeypatches a module should bind that module from the class or function under test, not via 'import a.b as m'. The release gate's 17 known failures disappear once the test-only branch is merged.",
+ "confidence": "high",
+ "revisit_trigger": "A new order-dependent failure after the merge; TEST-STRATEGY-REARCH-1 removes import-time stubbing",
+ "refs": [
+  "TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1",
+  "SUITE-ORDER-POLLUTION-1",
+  "BED-SENSOR-P22-STILL-HOLDER-1",
+  "docs/reviews/code-review/test_order_leak_ec_export_egress_review_A.md (branch fix/overnight-1220-test-dt-binding)"
+ ]
+}
