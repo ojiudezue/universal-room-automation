@@ -264,9 +264,9 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-20T20:47:40-06:00</b></span>
-<span>data <b>263d7b7b0834</b></span>
-<span>reconciled <b>2026-12-20</b></span>
+<span>generated <b>2026-12-20T20:47:51-06:00</b></span>
+<span>data <b>3ccc8a3dfdbb</b></span>
+<span>reconciled <b>2026-12-21</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
 <h2 id="decisions-h">Decisions <span class="count">48</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
@@ -632,20 +632,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-PWA-CENSUS-P12-RELEASE-1">Your answer for PWA-CENSUS-P12-RELEASE-1</label><textarea id="ans-PWA-CENSUS-P12-RELEASE-1" rows="2" placeholder="Your answer for PWA-CENSUS-P12-RELEASE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
-<article class="decision" data-id="MEDIA-CLOSET-ENERGY-SELF-REF-1">
-<div class="dhd">
-<span class="id">MEDIA-CLOSET-ENERGY-SELF-REF-1</span>
-<span class="since">waiting since 2026-12-10 02:08</span>
-</div>
-<div class="dtitle">Media Room Closet reads its own URA energy and power sensors as inputs, so its energy is always empty and it logs a warning every hour</div>
-<p class="ask"><b>PICK</b>: A (recommended, default at the next attended session unless you veto) remove both self-references so the warning stops and the room just shows no energy; or B also point it at the Shelly media-closet relay power/energy plus the four AC Infinity port powers -&gt; I make the options edit and confirm the hourly warning is gone.</p>
-<div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended, default at the next attended session unless you veto)...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>also point it at the Shelly media-closet relay power/energy plus th...</button>
-</div>
-<form class="answer"><label for="ans-MEDIA-CLOSET-ENERGY-SELF-REF-1">Your answer for MEDIA-CLOSET-ENERGY-SELF-REF-1</label><textarea id="ans-MEDIA-CLOSET-ENERGY-SELF-REF-1" rows="2" placeholder="Your answer for MEDIA-CLOSET-ENERGY-SELF-REF-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
 <article class="decision" data-id="FOYER-FISHEYE-DEWARP-1">
 <div class="dhd">
 <span class="id">FOYER-FISHEYE-DEWARP-1</span>
@@ -664,16 +650,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Entries seen by the doorbell_lite camera (Garage A door) never get an interior path, because the path map has no inward edge from it, so the &#x27;no path&#x27; alarm fires on days when only that camera sees entries</div>
 <p class="ask"><b>APPROVE</b> (recommended A): A) I add one inward edge {from: camera.doorbell_lite, to: camera.garage_a_2, kind: inward} to /config/universal_room_automation/interior_paths.json in an attended session (backup first; the map revalidates live within 30 s, no restart), then check the next doorbell_lite entry writes an interior_path row; or B) leave the map and stop counting doorbell_lite entries toward the alarm (code, Tier 1). VERIFY with A: a person entering at Garage A passes doorbell_lite (outside the lintel) and then camera.garage_a_2 - correct?</p>
 <form class="answer"><label for="ans-INTERIOR-PATH-ZERO-1120-1">Your answer for INTERIOR-PATH-ZERO-1120-1</label><textarea id="ans-INTERIOR-PATH-ZERO-1120-1" rows="2" placeholder="Your answer for INTERIOR-PATH-ZERO-1120-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="ROOM-CONFIG-LEGACY-MMWAVE-KEY-1">
-<div class="dhd">
-<span class="id">ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</span>
-<span class="since">waiting since 2026-12-10 02:09</span>
-</div>
-<div class="dtitle">Study A carries an inert legacy &#x27;mmwave_sensors&#x27; key (dead Athom radar) in entry.data that no code reads and no form can clear</div>
-<p class="ask"><b>APPROVE</b>: a small migration step (async_migrate_entry or setup-time scrub) that drops the legacy &#x27;mmwave_sensors&#x27; key from entry.data, plus removing the stale strings.json labels -&gt; I build it Tier 1 and ship it with the next deploy (needs one restart, at a time you pick).</p>
-<form class="answer"><label for="ans-ROOM-CONFIG-LEGACY-MMWAVE-KEY-1">Your answer for ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</label><textarea id="ans-ROOM-CONFIG-LEGACY-MMWAVE-KEY-1" rows="2" placeholder="Your answer for ROOM-CONFIG-LEGACY-MMWAVE-KEY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 <article class="decision" data-id="WALLPANEL-URA-NOTIFY-1">
@@ -706,16 +682,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-MB-SONOS-DELETED-ENTITY-REFS-1">Your answer for MB-SONOS-DELETED-ENTITY-REFS-1</label><textarea id="ans-MB-SONOS-DELETED-ENTITY-REFS-1" rows="2" placeholder="Your answer for MB-SONOS-DELETED-ENTITY-REFS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
-<article class="decision" data-id="NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">
-<div class="dhd">
-<span class="id">NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</span>
-<span class="since">waiting since 2026-12-14 02:03</span>
-</div>
-<div class="dtitle">Prove the text &#x27;diag&#x27; menu answers on WhatsApp and the HA app (only iMessage is proven live)</div>
-<p class="ask"><b>DO</b>: reply &#x27;diag&#x27; to any URA notification in the HA app -&gt; a channel=companion row closes this card (WhatsApp proven 11-30).</p>
-<form class="answer"><label for="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</label><textarea id="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1" rows="2" placeholder="Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
 <article class="decision" data-id="PEOPLE-SCREEN-1">
 <div class="dhd">
 <span class="id">PEOPLE-SCREEN-1</span>
@@ -724,26 +690,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet</div>
 <p class="ask"><b>DO</b> (1 min): in URA -&gt; Coordinator Manager options -&gt; People, clear one room pick on any person and save -&gt; I read person_profiles; the key gone/empty closes this. Profile saving without a reload is already proven.</p>
 <form class="answer"><label for="ans-PEOPLE-SCREEN-1">Your answer for PEOPLE-SCREEN-1</label><textarea id="ans-PEOPLE-SCREEN-1" rows="2" placeholder="Your answer for PEOPLE-SCREEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1">
-<div class="dhd">
-<span class="id">BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</span>
-<span class="since">waiting since 2026-12-16 02:03</span>
-</div>
-<div class="dtitle">Breakfast Nook has three media players and no configured room speaker, so music following guesses one and warns 185 times</div>
-<p class="ask"><b>APPROVE</b> (default: I apply both at the next attended session unless you veto - Tier 1, reversible, one options edit per room): set Breakfast Nook room_media_player = media_player.breakfast_3 and Game Room room_media_player = media_player.game_room_3 (both the WiiM base players by registry) -&gt; both &#x27;has N media players&#x27; warnings stop and the speakers no longer depend on registry order.</p>
-<form class="answer"><label for="ans-BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1">Your answer for BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</label><textarea id="ans-BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1" rows="2" placeholder="Your answer for BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="ZIRI-LD2410-MOVING-TARGET-AS-PIR-1">
-<div class="dhd">
-<span class="id">ZIRI-LD2410-MOVING-TARGET-AS-PIR-1</span>
-<span class="since">waiting since 2026-12-16 02:03</span>
-</div>
-<div class="dtitle">Ziri Bedroom is force-vacated during sleep because its LD2410 radar &#x27;moving target&#x27; bit is treated as a PIR</div>
-<p class="ask"><b>APPROVE</b> (default: I apply it at the next attended session unless you veto - Tier 1, reversible, one options edit on Ziri Bedroom): add sensor_capabilities {binary_sensor.ziri_3_moving_target: {kind: mmwave}} -&gt; I confirm the room keeps lighting on entry, the next 4 h+ night has no &#x27;Forcing vacancy&#x27; line for Ziri Bedroom, and the D2 log shows the room as no-PIR.</p>
-<form class="answer"><label for="ans-ZIRI-LD2410-MOVING-TARGET-AS-PIR-1">Your answer for ZIRI-LD2410-MOVING-TARGET-AS-PIR-1</label><textarea id="ans-ZIRI-LD2410-MOVING-TARGET-AS-PIR-1" rows="2" placeholder="Your answer for ZIRI-LD2410-MOVING-TARGET-AS-PIR-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 <article class="decision" data-id="GENERATOR-OVERLOAD-OUTAGE-1">
@@ -802,6 +748,60 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts</div>
 <p class="ask"><b>APPROVE</b>: training plan rev 4 (Tier 3) with the texted picks (5 original + 3 new: allowlisting is the opt-in; guided fit applies itself with Undo; typed garage confidence wins) -&gt; I build it on Fable (needs your OK per task) or Opus, right after the garage cycle ships, since both edit decision_calibration.py.</p>
 <form class="answer"><label for="ans-DECISION-TRAINING-MODE-1">Your answer for DECISION-TRAINING-MODE-1</label><textarea id="ans-DECISION-TRAINING-MODE-1" rows="2" placeholder="Your answer for DECISION-TRAINING-MODE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1">
+<div class="dhd">
+<span class="id">BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</span>
+<span class="since">waiting since 2026-12-21 02:24</span>
+</div>
+<div class="dtitle">Breakfast Nook has three media players and no configured room speaker, so music following guesses one and warns 185 times</div>
+<p class="ask"><b>APPROVE</b> (default: I apply both at the next attended session unless you veto - Tier 1, reversible, one options edit per room): set Breakfast Nook room_media_player = media_player.breakfast_3 and Game Room room_media_player = media_player.game_room_3 (both the WiiM base players by registry) -&gt; both &#x27;has N media players&#x27; warnings stop and the speakers no longer depend on registry order.</p>
+<form class="answer"><label for="ans-BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1">Your answer for BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</label><textarea id="ans-BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1" rows="2" placeholder="Your answer for BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="MEDIA-CLOSET-ENERGY-SELF-REF-1">
+<div class="dhd">
+<span class="id">MEDIA-CLOSET-ENERGY-SELF-REF-1</span>
+<span class="since">waiting since 2026-12-21 02:24</span>
+</div>
+<div class="dtitle">Media Room Closet reads its own URA energy and power sensors as inputs, so its energy is always empty and it logs a warning every hour</div>
+<p class="ask"><b>PICK</b>: A (recommended, default at the next attended session unless you veto) remove both self-references so the warning stops and the room just shows no energy; or B also point it at the Shelly media-closet relay power/energy plus the four AC Infinity port powers -&gt; I make the options edit and confirm the hourly warning is gone.</p>
+<div class="picks">
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended, default at the next attended session unless you veto)...</button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>also point it at the Shelly media-closet relay power/energy plus th...</button>
+</div>
+<form class="answer"><label for="ans-MEDIA-CLOSET-ENERGY-SELF-REF-1">Your answer for MEDIA-CLOSET-ENERGY-SELF-REF-1</label><textarea id="ans-MEDIA-CLOSET-ENERGY-SELF-REF-1" rows="2" placeholder="Your answer for MEDIA-CLOSET-ENERGY-SELF-REF-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">
+<div class="dhd">
+<span class="id">NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</span>
+<span class="since">waiting since 2026-12-21 02:24</span>
+</div>
+<div class="dtitle">Prove the text &#x27;diag&#x27; menu answers on WhatsApp and the HA app (only iMessage is proven live)</div>
+<p class="ask"><b>DO</b>: reply &#x27;diag&#x27; to any URA notification in the HA app -&gt; a channel=companion row closes this card (WhatsApp proven 11-30).</p>
+<form class="answer"><label for="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</label><textarea id="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1" rows="2" placeholder="Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="ROOM-CONFIG-LEGACY-MMWAVE-KEY-1">
+<div class="dhd">
+<span class="id">ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</span>
+<span class="since">waiting since 2026-12-21 02:24</span>
+</div>
+<div class="dtitle">Study A carries an inert legacy &#x27;mmwave_sensors&#x27; key (dead Athom radar) in entry.data that no code reads and no form can clear</div>
+<p class="ask"><b>APPROVE</b>: a small migration step (async_migrate_entry or setup-time scrub) that drops the legacy &#x27;mmwave_sensors&#x27; key from entry.data, plus removing the stale strings.json labels -&gt; I build it Tier 1 and ship it with the next deploy (needs one restart, at a time you pick).</p>
+<form class="answer"><label for="ans-ROOM-CONFIG-LEGACY-MMWAVE-KEY-1">Your answer for ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</label><textarea id="ans-ROOM-CONFIG-LEGACY-MMWAVE-KEY-1" rows="2" placeholder="Your answer for ROOM-CONFIG-LEGACY-MMWAVE-KEY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="ZIRI-LD2410-MOVING-TARGET-AS-PIR-1">
+<div class="dhd">
+<span class="id">ZIRI-LD2410-MOVING-TARGET-AS-PIR-1</span>
+<span class="since">waiting since 2026-12-21 02:24</span>
+</div>
+<div class="dtitle">Ziri Bedroom is force-vacated during sleep because its LD2410 radar &#x27;moving target&#x27; bit is treated as a PIR</div>
+<p class="ask"><b>APPROVE</b> (default: I apply it at the next attended session unless you veto - Tier 1, reversible, one options edit on Ziri Bedroom): add sensor_capabilities {binary_sensor.ziri_3_moving_target: {kind: mmwave}} -&gt; I confirm the room keeps lighting on entry, the next 4 h+ night has no &#x27;Forcing vacancy&#x27; line for Ziri Bedroom, and the D2 log shows the room as no-PIR.</p>
+<form class="answer"><label for="ans-ZIRI-LD2410-MOVING-TARGET-AS-PIR-1">Your answer for ZIRI-LD2410-MOVING-TARGET-AS-PIR-1</label><textarea id="ans-ZIRI-LD2410-MOVING-TARGET-AS-PIR-1" rows="2" placeholder="Your answer for ZIRI-LD2410-MOVING-TARGET-AS-PIR-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 </section>
