@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T16:30:03-06:00_ - _Data commit: `7f6d15837bfd`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T16:48:42-06:00_ - _Data commit: `c19e36e3a55c`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -2209,16 +2209,16 @@ _created 2026-12-21 03:17 · updated 2026-12-21 05:10 · refined_
 
 ### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 16:14 · updated 2026-12-21 16:48 · refined_
+_created 2026-12-20 16:14 · updated 2026-12-21 16:50 · refined_
 - **Problem / Solution:**
   - Problem: URA's energy coordinator assumes Madrone's setup (Pedernales time-of-day rates and a home battery). Turned on at Wigton, which has only a car charger, it would switch the charger off in the evening on a rate plan Wigton does not...
 - **Origin:** 2026-12-20 - Operator: install tsightler/eviqo at Wigton and connect the charger; 'the first real energy device'.
 - **Why:** Operator wants Wigton's EVIPOWER charger in URA. The charger itself is live in HA via the Eviqo add-on (MQTT discovery). The EC is not portable to a charger-only house: it assumes the PEC rate plan and a battery. Portability is imperativ...
-- **Next:** When the bill photo arrives: set Wigton to a flat rate (energy + CenterPoint delivery) via the rate file, so the Energy tab and cost numbers are right and the PEC schedule stops showing. Redraw the mockup's rate card as a flat price (no ...
+- **Next:** PICK: A (recommended) switch Wigton to the bill rate (rate_plan_source=rate_file) AND turn charge-by-rate off -> correct prices/costs, charger left alone; or B keep rates display-only (stay on none) -> I fix nothing else.
 - **Tags:** config-first, institutional-context, no-fabrication-verify
 - **Parsimony:** [BUILD as config (verify fit first)] URA at Wigton cannot see or manage the only energy device.
 - **Refs:** https://github.com/tsightler/eviqo; docs/planning/PLANNING_ec_charger_only_profile.md
-- **Forensic keys (16):**
+- **Forensic keys (19):**
   - `fit_check_2026_12_20`: Discovery: MQTT auto-discovery by the Eviqo add-on (cloud login to the Eviqo account, publishes HA discovery to Mosquitto via auto_* broker creds); working as designed. URA side: EC options have EVSE slots A/B = power sensor (device_clas...
   - `operator_decision_2026_12_20`: PICK A: turn on the energy coordinator at Wigton for the charger only ('Yes'). Rate plan: ask in the questionnaire (added as Garage Q7).
   - `scope_probe_2026_12_20`: Read-only probe (ura-prober 17:14, key sites re-read by me): enabling EC as-is at Wigton would fight manual control. (1) No rate file -> the built-in PEC table applies (energy_tou.py:66 'rate_table or PEC_TOU_RATES'); December mid_peak 0...
@@ -2235,6 +2235,9 @@ _created 2026-12-20 16:14 · updated 2026-12-21 16:48 · refined_
   - `residual_2026_12_20`: (1) Wigton stores No rate plan as an absent key (equals the default); turning the rate-file toggle on later resolves Legacy. Set Rate plan explicitly when Omonele's tariff arrives. (2) Battery-strategy sensor at a no-battery house reads ...
   - `operator_2026-12-21_charger_only`: Operator first said "for just the charger" (pre-cool + smart battery fill turned off ~16:30), then "NO leave it on" -> both switched back ON. Standing state: Wigton EC on, not observation; pre-cool and battery fill ON per operator; no ra...
   - `rate_plan_answer_2026-12-21`: Omonele (questionnaire doc): provider Energy Texas, plan 'Come & Take It 12'; bill photo 'will be texted' (not received). Public listings: 12-month FIXED-rate plan (flat, not time-of-day), no monthly charge, ~12-15c/kWh energy (Houston A...
+  - `rate_from_bill_2026-12-21`: Nov 29 2026 bill (photo from operator): Energy Texas 'Come & Take It 12', contract 2026-07-16 to 2027-07-16 (rolls to variable rate if not renewed), contract rate 7.308c/kWh; CenterPoint delivery $114.89/1764.494 kWh = 6.511c/kWh + $4.81...
+  - `rate_file_staged_2026-12-21`: Wrote /config/universal_room_automation/tou_rates.json at Wigton (copy: docs/planning/rates/wigton_tou_rates.json): one all-year off_peak period 0-24 @ 0.07308, export 0, delivery_per_kwh 0.065112, service 4.81. URA validator: 0 errors; ...
+  - `finding_flat_rate_ensure_on`: energy_pool.py determine_actions ~1771-1790: at off_peak, if the charger switch is off, URA calls switch.turn_on (charge_on_or_defer) every decision tick. A flat all-day off_peak plan would make URA re-start the Eviqo whenever it is off ...
 
 ### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#5 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **unreviewed**
