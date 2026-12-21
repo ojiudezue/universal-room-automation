@@ -750,4 +750,4 @@ async def test_a2dp_migration_zero_rows_still_marks_and_logs(caplog):
     await cal.async_load()
     assert "a2dp_in_car_v1 migration dropped 0 garage_open" in caplog.text
     assert cal._payload()["migrations"] == ["a2dp_in_car_v1"]
-    assert store.saves == 0  # nothing dropped: no write at load
+    assert store.saves == 1 and store.data["migrations"] == ["a2dp_in_car_v1"]  # B-L5

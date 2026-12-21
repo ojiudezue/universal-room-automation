@@ -626,8 +626,7 @@ class DecisionCalibrator:
             "Decision calibration: %s migration dropped %d %s row(s) with in_car=on",
             MIGRATION_A2DP_IN_CAR, dropped, _MIGRATION_A2DP_DECISION,
         )
-        if dropped:
-            self._save()
+        self._save()  # B-L5: the marker is durable even when 0 rows dropped
         return dropped
 
     def _save(self) -> None:

@@ -282,11 +282,14 @@ class ArrivalApproachProducer:
         vehicle_legs: Callable[[str], list[str]] | None = None,
         home_location: Callable[[], tuple[float, float] | None] | None = None,
         learner: Callable[[], Any] | None = None,
+        boot_at: datetime | None = None,
     ) -> None:
         from homeassistant.util import dt as dt_util  # noqa: PLC0415
 
         self._hass = hass
         self._now = now or dt_util.utcnow
+        # Review A-1: tracker stamps near this instant are restored states.
+        self._boot_at = boot_at or self._now()
         self._track_state = track_state or _ha_track_state
         self._track_interval = track_interval or _ha_track_interval
         self._er_fn = entity_registry or self._default_er
@@ -398,8 +401,8 @@ class ArrivalApproachProducer:
     def resolve(self, person: str) -> dict[str, list[str]]:
         """Registry resolution of the person's evidence entities, through the
         ONE derivation (GARAGE-ONE-STEP-TURN-ON-1 D1, ``garage_derive``):
-        explicit profile values win; else phone-OS trackers (person tracker
-        or the person's HA-login phones) seen with a fix within
+        explicit profile values win; else phone-OS trackers on the person
+        (a phone only on their HA login is a pick, not theirs) with a fix within
         GARAGE_PHONE_STALE_D, in-car app sensors by app key, learned car BT."""
         from .garage_derive import derive_person_inputs  # noqa: PLC0415
 
@@ -416,7 +419,7 @@ class ArrivalApproachProducer:
                 learned = {}
         d = derive_person_inputs(
             self._hass, person, self._profile(person), self._cfg(), learned,
-            reg=self._er_fn(), now=self._now(),
+            reg=self._er_fn(), now=self._now(), boot_at=self._boot_at,
         )
         if learner is not None and d.fixed_now:
             try:
@@ -430,9 +433,9 @@ class ArrivalApproachProducer:
         return out
 
     def derived(self, person: str) -> Any:
-        """The last :class:`garage_derive.DerivedInputs` for the person."""
-        if person not in self._derived:
-            self.resolve(person)
+        """The last :class:`garage_derive.DerivedInputs` for the person, or
+        None before the first resolve. A pure read (review B-L3): no resolve,
+        no Store write; callers derive themselves or show "pending"."""
         return self._derived.get(person)
 
     # --------------------------------------------------------- lifecycle

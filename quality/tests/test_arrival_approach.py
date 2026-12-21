@@ -183,6 +183,7 @@ async def rig(opts=None, trackers=(GPS, BLE), ic3_attrs=None):
         w.hass, now=w.clock, track_state=w.track_state,
         track_interval=lambda h, cb, d: (intervals.append((cb, d)), lambda: None)[1],
         entity_registry=lambda: reg, vehicle_legs=lambda door: [VEH],
+        boot_at=T0 - timedelta(days=30),  # seeded fixes are real, not restored
     )
     await prod.async_setup()
     return SimpleNamespace(w=w, prod=prod, cal=cal, heard=heard, intervals=intervals)

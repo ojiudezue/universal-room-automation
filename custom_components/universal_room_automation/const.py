@@ -4643,16 +4643,24 @@ GARAGE_PHONE_STALE_D: Final = 3
 GARAGE_PAIR_EDGE_BEFORE_OPEN_S: Final = 120
 GARAGE_PAIR_OPEN_BEFORE_EDGE_S: Final = 30
 # Door learning: >= MIN votes and >= SHARE of the last KEEP. MIN 0 = off.
-GARAGE_DOOR_LEARN_MIN: Final = 2
+# Review D-MED-3: MIN 3 (2 mis-paired arrivals learned a wrong door).
+GARAGE_DOOR_LEARN_MIN: Final = 3
 GARAGE_DOOR_LEARN_SHARE: Final = 0.8
 GARAGE_DOOR_LEARN_KEEP: Final = 10
-# Android car Bluetooth learning (§4.2). LEARN_MIN 0 = off.
+# Android car Bluetooth (§4.2, review fix-up): PICK ONLY. A name connected at
+# >= LEARN_MIN voted arrivals is offered as a one-tap candidate on People;
+# it never binds on its own. LEARN_MIN 0 = no candidates. A name not seen at
+# an arrival for DECAY_D days is forgotten (bounded counters).
 GARAGE_CAR_BT_LEARN_MIN: Final = 2
-GARAGE_CAR_BT_CONTRAST_MIN: Final = 3
-GARAGE_CAR_BT_CONTRAST_SAMPLE_S: Final = 3600
-GARAGE_CAR_BT_ARRIVAL_WINDOW_S: Final = 300
+GARAGE_CAR_BT_CANDIDATE_DECAY_D: Final = 30
+# A phone fix stamped (last_reported) within this many seconds of URA's
+# start is a restored state of unknown age, not a fix (review A-1 / B-M3).
+GARAGE_PHONE_FIX_BOOT_GRACE_S: Final = 300
 # One setup page per person per reason in this window (persisted).
 GARAGE_SETUP_PAGE_D: Final = 7
+# No setup page in the first seconds after the controller starts (the
+# arrival producer may not have resolved yet; review A-2 / B-M2).
+GARAGE_SETUP_PAGE_BOOT_GRACE_S: Final = 600
 # Garage completion B2d (T7): an Android Bluetooth-connection sensor whose
 # attributes carry this key (a list of "MAC (name)" strings, B0 #3) reads
 # in-car when one of the person's profile `car_bluetooth` names appears in

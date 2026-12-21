@@ -16,10 +16,12 @@ Invariants (plan §2):
 * INV-O1 explicit wins: a non-empty stored value is used verbatim, no
   derivation runs for that field.
 * INV-O2 registry-bound: a derived acting input comes only from the person's
-  ``person.*`` trackers, a mobile_app entry whose ``user_id`` is the person's
-  HA user, an app sensor on such a phone's config entry (by app key = HA's
-  unique_id suffix rule), resident-only paired arrivals, or an explicit pick.
-  Never from an entity-id or name string.
+  ``person.*`` trackers, an app sensor on such a phone's config entry (by app
+  key = HA's unique_id suffix rule), resident-only paired arrivals, or an
+  explicit pick. Never from an entity-id or name string. A phone that is only
+  logged in as the person's HA user is NOT theirs (a login is not ownership,
+  review D-HIGH-1): it is offered as a pick (``login_candidates``) and counts,
+  with its in-car sensors, only once picked.
 * INV-O3 never widens: a derived door is one configured door; nothing adds a
   person to the allowlist.
 * INV-O5 phones only, freshest wins: only phone-OS mobile_app trackers are
@@ -35,7 +37,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from .const import (
@@ -43,7 +45,7 @@ from .const import (
     CONF_SECURITY_GARAGE_ENTITIES,
     DOMAIN,
     GARAGE_BLE_TRACKER_PLATFORMS,
-    GARAGE_CAR_BT_CONTRAST_MIN,
+    GARAGE_CAR_BT_CANDIDATE_DECAY_D,
     GARAGE_CAR_BT_LEARN_MIN,
     GARAGE_DOOR_LEARN_KEEP,
     GARAGE_DOOR_LEARN_MIN,
@@ -55,6 +57,7 @@ from .const import (
     GARAGE_INPUT_RESOLVE_TTL_S,
     GARAGE_LOCATION_PERMISSION_KEY,
     GARAGE_LOCATION_PERMISSION_OK,
+    GARAGE_PHONE_FIX_BOOT_GRACE_S,
     GARAGE_PHONE_OS_NAMES,
     GARAGE_PHONE_STALE_D,
     GARAGE_PROFILE_TRACKER_PLATFORMS,
@@ -82,6 +85,12 @@ H_NO_IN_CAR = "no_in_car"
 H_CAR_BT_NOT_SET = "car_bt_not_set"
 H_SEVERAL_DOORS = "several_doors"
 H_NOT_A_PHONE = "not_a_phone"
+H_PICK_PHONE = "pick_phone"
+H_PERMISSION_UNKNOWN = "location_permission_unknown"
+H_DOOR_NOT_CONFIGURED = "door_not_configured"
+# URA's start (module import at integration setup): a tracker stamp inside
+# GARAGE_PHONE_FIX_BOOT_GRACE_S of it is a restored state of unknown age.
+_BOOT_AT = datetime.now(UTC)
 _IC3_CACHE_KEY = "garage_icloud3_index"
 _ic3_missing_logged = False
 
@@ -99,6 +108,7 @@ class DerivedInputs:
     phone_entries: list[str] = field(default_factory=list)
     phone_devices: list[str] = field(default_factory=list)
     unfixed_phones: list[str] = field(default_factory=list)
+    login_candidates: list[str] = field(default_factory=list)
     ble: list[str] = field(default_factory=list)
     in_car: list[str] = field(default_factory=list)
     in_car_source: str = SRC_NONE
@@ -177,33 +187,59 @@ def derive_doors(explicit: list[str], configured: list[str],
     return list(configured), SRC_ALL, (0, len(recent))
 
 
-def car_bt_binding(stats: dict[str, Any] | None) -> tuple[list[str], list[str]]:
-    """§4.2: (bound names, candidate names) from the learned counters.
-
-    Candidate = seen connected at >= GARAGE_CAR_BT_LEARN_MIN arrivals. Bound
-    = a candidate never seen connected in a home sample and seen absent in
-    >= GARAGE_CAR_BT_CONTRAST_MIN home samples (earbuds / a watch connected
-    at home never bind)."""
-    bound: list[str] = []
-    cands: list[str] = []
+def car_bt_candidates_of(stats: dict[str, Any] | None, now: datetime) -> list[str]:
+    """§4.2 (review fix-up: pick only): names connected at >=
+    GARAGE_CAR_BT_LEARN_MIN voted arrivals, last seen at one within
+    GARAGE_CAR_BT_CANDIDATE_DECAY_D. Offered on People; never bound here."""
+    out: list[str] = []
     if GARAGE_CAR_BT_LEARN_MIN <= 0:
-        return bound, cands
-    for name, s in sorted((stats or {}).items()):
-        if not isinstance(s, dict):
+        return out
+    cut = now - timedelta(days=GARAGE_CAR_BT_CANDIDATE_DECAY_D)
+    for name, c in sorted((stats or {}).items()):
+        if not isinstance(c, dict) or int(c.get("arr", 0) or 0) < GARAGE_CAR_BT_LEARN_MIN:
             continue
-        if int(s.get("arr", 0)) < GARAGE_CAR_BT_LEARN_MIN:
+        at = _parse(c.get("at"))
+        if at is None or at < cut:
             continue
-        if int(s.get("home_seen", 0)) == 0 and int(s.get("home_absent", 0)) >= GARAGE_CAR_BT_CONTRAST_MIN:
-            bound.append(name)
-        else:
-            cands.append(name)
-    return bound, cands
+        out.append(name)
+    return out
 
 
 def _has_fix(st: Any) -> bool:
     attrs = getattr(st, "attributes", None) or {}
     lat, lon = attrs.get("latitude"), attrs.get("longitude")
     return isinstance(lat, (int, float)) and isinstance(lon, (int, float))
+
+
+def fix_at(st: Any, boot_at: datetime | None = None) -> datetime | None:
+    """When the tracker last reported a location (review A-1 / B-M3): the
+    state's ``last_reported`` (HA core ``State``: bumped on every report,
+    even an unchanged one), else ``last_updated``. HA's mobile_app tracker
+    restores its last lat/lon at boot, so a stamp within
+    GARAGE_PHONE_FIX_BOOT_GRACE_S of URA's start is unknown age = None."""
+    if not _has_fix(st):
+        return None
+    at = getattr(st, "last_reported", None) or getattr(st, "last_updated", None)
+    if not isinstance(at, datetime):
+        return None
+    start = boot_at or _BOOT_AT
+    if at <= start + timedelta(seconds=GARAGE_PHONE_FIX_BOOT_GRACE_S):
+        return None
+    return at
+
+
+def _entries_for(reg: Any, entry_id: str, cache: dict[str, list[Any]]) -> list[Any]:
+    """Registry entities of one config entry: HA's index
+    (``get_entries_for_config_entry_id``, review B-L4), else one walk; cached
+    for this derivation."""
+    if entry_id in cache:
+        return cache[entry_id]
+    try:
+        out = list(reg.entities.get_entries_for_config_entry_id(entry_id))
+    except Exception:  # noqa: BLE001
+        out = [e for e in _reg_entities(reg) if getattr(e, "config_entry_id", None) == entry_id]
+    cache[entry_id] = out
+    return out
 
 
 def _parse(value: Any) -> datetime | None:
@@ -271,6 +307,7 @@ def derive_person_inputs(
     *,
     reg: Any,
     now: datetime,
+    boot_at: datetime | None = None,
 ) -> DerivedInputs:
     """One person's derived garage inputs (plan §7 D1)."""
     from .person_profiles import (  # noqa: PLC0415
@@ -286,6 +323,7 @@ def derive_person_inputs(
     person_trackers = str_list((getattr(pst, "attributes", None) or {}).get("device_trackers"))
     uid = person_user_id(hass, person)
     seen = dict(learned.get("phones_seen") or {})
+    by_entry: dict[str, list[Any]] = {}
     stale_cut = now - timedelta(days=GARAGE_PHONE_STALE_D)
 
     def _ent(eid: str) -> Any:
@@ -314,10 +352,11 @@ def derive_person_inputs(
         login = _login_person(hass, data.get("user_id"))
         if login:
             d.login_person[tid] = login
-        tst = hass.states.get(tid)
-        if _has_fix(tst):
-            d.fixed_now[tid] = now.isoformat()
-        last = now if tid in d.fixed_now else _parse(seen.get(tid))
+        at = fix_at(hass.states.get(tid), boot_at)
+        if at is not None:
+            d.fixed_now[tid] = at.isoformat()
+        stored = _parse(seen.get(tid))
+        last = max((x for x in (at, stored) if x is not None), default=None)
         if last is None or last < stale_cut:
             if tid not in d.unfixed_phones:
                 d.unfixed_phones.append(tid)
@@ -343,20 +382,34 @@ def derive_person_inputs(
             other_gps.append(tid)
             d.phone_via[tid] = SRC_PERSON_TRACKER
     if uid:
+        # D-HIGH-1: a login is not ownership. Phone-OS trackers on the
+        # person's HA login and on nobody's person.* are only offered.
+        owned = trackers_on_any_person(hass)
         for entry_id, entry in entries.items():
-            if _entry_data(entry).get("user_id") != uid:
+            data = _entry_data(entry)
+            if data.get("user_id") != uid or data.get("os_name") not in GARAGE_PHONE_OS_NAMES:
                 continue
-            for ent in _reg_entities(reg):
-                if (getattr(ent, "config_entry_id", None) == entry_id
-                        and str(getattr(ent, "entity_id", "")).startswith("device_tracker.")
-                        and ent.entity_id not in person_trackers):
-                    _consider_mobile(ent.entity_id, ent, SRC_USER_LINK)
-    d.phone_entries = phone_entry_ids
+            for ent in _entries_for(reg, entry_id, by_entry):
+                eid = str(getattr(ent, "entity_id", ""))
+                if (eid.startswith("device_tracker.") and eid not in owned
+                        and eid not in d.login_candidates):
+                    d.login_candidates.append(eid)
 
     explicit = []
     for tid in phone_trackers(profile):
-        if getattr(_ent(tid), "platform", None) in GARAGE_PROFILE_TRACKER_PLATFORMS:
+        ent = _ent(tid)
+        if getattr(ent, "platform", None) in GARAGE_PROFILE_TRACKER_PLATFORMS:
             explicit.append(tid)
+            # A picked app phone is the person's: its sensors count.
+            entry_id = getattr(ent, "config_entry_id", None)
+            if getattr(ent, "platform", None) == MOBILE_APP and entry_id in entries:
+                if entry_id not in phone_entry_ids:
+                    phone_entry_ids.append(entry_id)
+                dev = getattr(ent, "device_id", None)
+                if dev and dev not in d.phone_devices:
+                    d.phone_devices.append(dev)
+    d.phone_entries = phone_entry_ids
+    d.login_candidates = [t for t in d.login_candidates if t not in explicit]
     if explicit:
         gps = explicit
         d.phones_source = SRC_EXPLICIT
@@ -364,9 +417,6 @@ def derive_person_inputs(
     else:
         gps = [*derived, *other_gps]
         d.phones_source = SRC_PERSON_TRACKER if gps else SRC_NONE
-        if any(d.phone_via.get(t) == SRC_USER_LINK for t in gps):
-            d.phones_source = SRC_USER_LINK if all(
-                d.phone_via.get(t) == SRC_USER_LINK for t in gps) else SRC_PERSON_TRACKER
     # An iCloud3 tracker mirroring an app tracker in the set is one source.
     mirrored = []
     for tid in gps:
@@ -376,14 +426,13 @@ def derive_person_inputs(
             mirrored.append(tid)
     d.phones = [t for t in gps if t not in mirrored]
     if not d.phones:
-        d.health.append(H_NO_FIX if d.unfixed_phones else H_NO_PHONE)
+        d.health.append(H_NO_FIX if d.unfixed_phones
+                        else H_PICK_PHONE if d.login_candidates else H_NO_PHONE)
 
     # ---- app sensors on every phone-OS entry (fix or not, re-review R1) ----
     app_in_car: list[str] = []
-    for ent in _reg_entities(reg):
+    for ent in [e for x in phone_entry_ids for e in _entries_for(reg, x, by_entry)]:
         entry_id = getattr(ent, "config_entry_id", None)
-        if entry_id not in phone_entry_ids:
-            continue
         eid = str(getattr(ent, "entity_id", ""))
         if not eid.startswith(("sensor.", "binary_sensor.")):
             continue
@@ -392,10 +441,11 @@ def derive_person_inputs(
         if key == GARAGE_LOCATION_PERMISSION_KEY:
             st = hass.states.get(eid)
             val = str(getattr(st, "state", "") or "").strip().lower()
-            if getattr(ent, "disabled_by", None) is not None or (
-                st is not None and val not in ("unknown", "unavailable", "")
-                and val not in GARAGE_LOCATION_PERMISSION_OK
-            ):
+            if getattr(ent, "disabled_by", None) is not None:
+                # A-6: a disabled sensor tells nothing about the permission.
+                d.health.append(H_PERMISSION_UNKNOWN)
+            elif (st is not None and val not in ("unknown", "unavailable", "")
+                    and val not in GARAGE_LOCATION_PERMISSION_OK):
                 d.health.append(H_LOCATION_PERMISSION)
             continue
         if key not in GARAGE_IN_CAR_APP_SENSOR_KEYS:
@@ -409,12 +459,11 @@ def derive_person_inputs(
         app_in_car.append(eid)
 
     # ---- car Bluetooth ----
-    bound, cands = car_bt_binding(learned.get("car_bt"))
+    # Pick only (review A-3 / A-4 / D-MED-2): learned names never bind.
     if car_bluetooth(profile):
         d.car_bt, d.car_bt_source = list(car_bluetooth(profile)), SRC_EXPLICIT
-    elif bound:
-        d.car_bt, d.car_bt_source = bound, SRC_LEARNED
-    d.car_bt_candidates = [c for c in cands if c not in d.car_bt]
+    d.car_bt_candidates = [c for c in car_bt_candidates_of(learned.get("car_bt"), now)
+                           if c not in d.car_bt]
 
     # ---- in-car ----
     prof_in_car = in_car_entities(profile)
@@ -450,7 +499,21 @@ def derive_person_inputs(
         garage_doors(profile), configured, learned.get("door_votes") or [])
     if d.doors_source == SRC_ALL and len(configured) > 1:
         d.health.append(H_SEVERAL_DOORS)
+    if d.doors_source == SRC_EXPLICIT and not d.doors:
+        d.health.append(H_DOOR_NOT_CONFIGURED)  # A-5
     return d
+
+
+def trackers_on_any_person(hass: Any) -> set[str]:
+    """Every tracker on some HA ``person.*`` (ownership the operator set)."""
+    out: set[str] = set()
+    try:
+        persons = hass.states.async_all("person")
+    except Exception:  # noqa: BLE001
+        return out
+    for st in persons or []:
+        out.update(str_list((getattr(st, "attributes", None) or {}).get("device_trackers")))
+    return out
 
 
 # --------------------------------------------------------------- summary
@@ -459,6 +522,7 @@ def derive_person_inputs(
 # learning or by the advanced settings.
 PAGED_REASONS = frozenset({
     H_NO_PHONE, H_NO_FIX, H_LOCATION_PERMISSION, H_IN_CAR_DISABLED, H_NO_IN_CAR,
+    H_PICK_PHONE, H_DOOR_NOT_CONFIGURED,
 })
 _REASON_TEXT = {
     H_NO_PHONE: "no phone (install the HA app and log in as them)",
@@ -468,6 +532,9 @@ _REASON_TEXT = {
     H_NO_IN_CAR: "no in-car (install the HA app)",
     H_CAR_BT_NOT_SET: "car BT not set",
     H_SEVERAL_DOORS: "several doors",
+    H_PICK_PHONE: "pick their phone on the Security screen",
+    H_PERMISSION_UNKNOWN: "location permission unknown (sensor disabled)",
+    H_DOOR_NOT_CONFIGURED: "the set door is no longer configured",
 }
 
 
@@ -479,8 +546,13 @@ def setup_status(d: DerivedInputs, *, required: tuple[str, ...] | list[str]) -> 
     """INV-O4: ``("ready", None)``, ``("asks first", reason)`` or
     ``("cannot", reason)``."""
     heads = [h.split(":", 1)[0] for h in d.health]
+    if H_DOOR_NOT_CONFIGURED in heads:
+        return "cannot", H_DOOR_NOT_CONFIGURED
     if not d.phones:
-        return "cannot", (H_NO_FIX if H_NO_FIX in heads else H_NO_PHONE)
+        for r in (H_NO_FIX, H_PICK_PHONE):
+            if r in heads:
+                return "cannot", r
+        return "cannot", H_NO_PHONE
     if "in_car" in tuple(required or ()) and not d.in_car:
         for r in (H_IN_CAR_DISABLED, H_CAR_BT_NOT_SET, H_NO_IN_CAR):
             if r in heads:
@@ -534,8 +606,10 @@ def summary_line(hass: Any, d: DerivedInputs, status: str, reason: str | None,
         for t in d.phones:
             label = name(t)
             login = d.login_person.get(t)
-            if d.phone_via.get(t) == SRC_USER_LINK or (login and login != d.person):
-                label += f" (via {display_of(login or d.person)}'s HA login)"
+            if login and login != d.person:
+                label += f" (via {display_of(login)}'s HA login)"
+            if d.phone_via.get(t) == SRC_EXPLICIT:
+                label += " (set)"  # A-7
             ph.append(label)
         parts.append("phone " + ", ".join(ph))
     if d.in_car:

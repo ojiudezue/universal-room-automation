@@ -31,7 +31,8 @@ JAYA = "person.jaya"
 DOOR_A = "cover.ratgdo_garage_a"
 JAYA_IC3 = "device_tracker.renamed_jaya"
 OJI_PHONE = "device_tracker.oji_iphone"
-LABEL = "Jaya's iPhone"
+LABEL = "Jaya's phone"
+JAYA_APP = "device_tracker.jaya_app_phone"
 
 
 def _step():
@@ -171,7 +172,7 @@ async def test_pick_offered_above_the_allowlist_with_no_default(regs):
     assert sel["options"][0]["label"] == "Jaya (iPhone 14)"
     assert fake.ran == [GD.read_icloud3_config]  # index read in the executor
     # Oji has a phone: no pick for him.
-    assert "Oji's iPhone" not in keys
+    assert "Oji's phone" not in keys
 
 
 def vol_undefined():
@@ -280,6 +281,7 @@ async def _ao(store=None, rows=None):
             return rows.get(p)
 
     r.w.hass.data[const.DOMAIN]["arrival_approach"] = _P()
+    r.ao._setup_first_tick = r.w.now - timedelta(seconds=600)  # past the boot grace
     return r
 
 
@@ -414,3 +416,124 @@ async def test_tick_shown_when_off(regs):
     fake.hass.data[const.DOMAIN]["decision_calibrator"] = _Cal("off")
     form = await cls.async_step_coordinator_security(fake, None)
     assert "garage_auto_open_turn_on" in _section_keys(form)
+
+
+# ------------------------------------------------ review fix-up (v5.109.4)
+
+
+@pytest.mark.asyncio
+async def test_login_phone_is_offered_as_a_pick_and_counts_only_once_picked(regs):
+    """D-HIGH-1: a phone on the person's HA login (not on any person.*) is a
+    one-tap pick on the same save, listed before the iCloud3 phones."""
+    regs.e[JAYA_APP] = SimpleNamespace(platform="mobile_app", device_id="dja",
+                                        entity_id=JAYA_APP)
+    rows = _rows()
+    rows[JAYA] = GD.DerivedInputs(person=JAYA, login_candidates=[JAYA_APP],
+                                  health=[GD.H_PICK_PHONE])
+    cls = _step()
+    form = await cls.async_step_coordinator_security(_fake(cls, rows=rows), None)
+    marker = next(k for k in form["schema"].schema if str(k) == LABEL)
+    opts = form["schema"].schema[marker].serialize()["selector"]["select"]["options"]
+    assert [o["value"] for o in opts] == [JAYA_APP, JAYA_IC3, "none"]
+    assert opts[0]["label"].endswith("(HA app, Jaya's login)")
+    res = await cls.async_step_coordinator_security(
+        _fake(cls, rows=rows), {"security_auto_open_persons": [JAYA], LABEL: JAYA_APP})
+    assert res["data"]["person_profiles"][JAYA]["phone_trackers"] == [JAYA_APP]
+
+
+@pytest.mark.asyncio
+async def test_pick_never_offers_a_tracker_another_person_owns(regs):
+    """D-LOW-1: an iCloud3 tracker on someone's person.* is not offered."""
+    cls = _step()
+    fake = _fake(cls)
+    fake.hass.states.get(OJI).attributes["device_trackers"] = [JAYA_IC3]
+    form = await cls.async_step_coordinator_security(fake, None)
+    assert LABEL not in _keys(form["schema"])
+
+
+@pytest.mark.asyncio
+async def test_pick_value_outside_the_options_writes_nothing(regs):
+    cls = _step()
+    prof = {OJI: {"rooms_bedroom": ["r1"]}}
+    res = await cls.async_step_coordinator_security(
+        _fake(cls, profiles=prof),
+        {"security_auto_open_persons": [JAYA], LABEL: "device_tracker.someone_else"})
+    assert res["data"]["person_profiles"] == prof
+
+
+@pytest.mark.asyncio
+async def test_stale_pick_label_never_reaches_the_options(regs):
+    """B-L2: a label rendered earlier, gone from the context at submit."""
+    cls = _step()
+    fake = _fake(cls)
+    await cls.async_step_coordinator_security(fake, None)
+    assert LABEL in fake._garage_pick_labels
+    rows = _rows()
+    rows[JAYA] = GD.DerivedInputs(person=JAYA, phones=[OJI_PHONE])  # gained a phone
+    fake.hass.data[const.DOMAIN]["arrival_approach"] = _Prod(rows)
+    res = await cls.async_step_coordinator_security(
+        fake, {"security_auto_open_persons": [JAYA], LABEL: JAYA_IC3})
+    assert LABEL not in res["data"]
+
+
+async def _ao_fresh(rows=None, nm=True):
+    r = await _ao(rows=rows)
+    r.ao._setup_first_tick = None
+    if not nm:
+        r.w.hass.data[const.DOMAIN].pop("notification_manager", None)
+    return r
+
+
+@pytest.mark.asyncio
+async def test_setup_pages_wait_for_the_boot_grace():
+    """A-2 / B-M2: no setup page in the first 600 s of ticks."""
+    r = await _ao_fresh()
+    t = r.w.now
+    r.ao.tick(t)
+    r.ao.tick(t + timedelta(seconds=599))
+    await D4.settle()
+    assert _setup_pages(r) == []
+    r.ao.tick(t + timedelta(seconds=600))
+    await D4.settle()
+    assert len(_setup_pages(r)) == 1
+
+
+@pytest.mark.asyncio
+async def test_no_setup_page_while_the_producer_is_absent_or_unresolved():
+    """A-2 / B-M2: no producer, or no derived row yet = pending, never
+    "no phone", and no throttle stamp."""
+    r = await _ao(rows={})
+    r.ao.tick(r.w.now)
+    await D4.settle()
+    assert _setup_pages(r) == [] and not r.ao._setup_paged.get(D4.P)
+    assert r.ao.setup_snapshot()[D4.P]["status"] == "pending"
+    r.w.hass.data[const.DOMAIN].pop("arrival_approach")
+    r.ao._setup_tick(r.w.now)
+    await D4.settle()
+    assert _setup_pages(r) == [] and not r.ao._setup_paged.get(D4.P)
+
+
+@pytest.mark.asyncio
+async def test_unsent_page_is_not_stamped_and_pages_are_high():
+    """The throttle stamp follows a real send (no NM = no stamp, so the
+    page goes out once NM is back); setup pages are HIGH (B-L6)."""
+    r = await _ao()
+    nm = r.w.hass.data[const.DOMAIN].pop("notification_manager")
+    r.ao.tick(r.w.now)
+    await D4.settle()
+    assert not r.ao._setup_paged.get(D4.P)
+    r.w.hass.data[const.DOMAIN]["notification_manager"] = nm
+    r.ao.tick(r.w.now)
+    await D4.settle()
+    pages = _setup_pages(r)
+    assert len(pages) == 1 and pages[0]["severity"].name == "HIGH"
+    assert r.ao._setup_paged[D4.P]["no_phone"] == r.w.now.isoformat()
+
+
+@pytest.mark.asyncio
+async def test_setup_rows_never_mutate_the_producer_value():
+    """B-L3."""
+    d = GD.DerivedInputs(person=D4.P, phones=["device_tracker.x"], doors=["cover.orig"])
+    r = await _ao(rows={D4.P: d})
+    r.ao.setup_rows()
+    assert d.doors == ["cover.orig"]

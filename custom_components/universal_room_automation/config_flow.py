@@ -125,6 +125,7 @@ async def _garage_one_step_context(flow) -> dict:
         from .garage_derive import (
             async_icloud3_index, derive_person_inputs, icloud3_pick_options,
             icloud3_used_phone_trackers, setup_status, summary_line,
+            trackers_on_any_person,
         )
         from .person_ids import display_of
         from .person_profiles import get_person_profile, phone_trackers, profiles_from_options
@@ -149,16 +150,27 @@ async def _garage_one_step_context(flow) -> dict:
             status, reason = setup_status(d, required=required or ())
             out["lines"].append(summary_line(hass, d, status, reason))
             if not d.phones and not phone_trackers(prof):
-                need_pick.append(p)
+                need_pick.append((p, list(getattr(d, "login_candidates", None) or [])))
         if need_pick:
+            # D-LOW-1: never offer a tracker another person already owns
+            # (on a person.* or in a profile).
+            taken = (icloud3_used_phone_trackers(profiles_from_options(opts))
+                     | trackers_on_any_person(hass))
             index = await async_icloud3_index(hass, now)
-            options = icloud3_pick_options(
-                reg, dr.async_get(hass), index,
-                icloud3_used_phone_trackers(profiles_from_options(opts)),
-            )
-            if options:
-                for p in need_pick:
-                    out["picks"][f"{display_of(p)}'s iPhone"] = {
+            ic3 = icloud3_pick_options(reg, dr.async_get(hass), index, taken)
+            for p, login in need_pick:
+                # D-HIGH-1: a phone on the person's HA login is offered, never
+                # assumed; it counts only once picked here.
+                mine = []
+                for tid in login:
+                    if tid in taken:
+                        continue
+                    st = hass.states.get(tid)
+                    fname = (getattr(st, "attributes", None) or {}).get("friendly_name") or tid
+                    mine.append({"value": tid, "label": f"{fname} (HA app, {display_of(p)}'s login)"})
+                options = [*mine, *ic3]
+                if options:
+                    out["picks"][f"{display_of(p)}'s phone"] = {
                         "person": p,
                         "options": [*options, {"value": GARAGE_PHONE_PICK_NONE,
                                                "label": "none"}],
@@ -8968,8 +8980,13 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             # `phone_trackers` through merge_profile_save + the People
             # step's validation; no pick writes nothing.
             picks = {lbl: user_input.pop(lbl, None) for lbl in garage_ctx["picks"]}
+            # B-L2: a label rendered earlier but gone from the context now
+            # (the person gained a phone meanwhile) never reaches the options.
+            for lbl in set(getattr(self, "_garage_pick_labels", None) or ()) - set(picks):
+                user_input.pop(lbl, None)
             picks = {lbl: v for lbl, v in picks.items()
-                     if isinstance(v, str) and v and v != GARAGE_PHONE_PICK_NONE}
+                     if isinstance(v, str) and v and v != GARAGE_PHONE_PICK_NONE
+                     and v in {o["value"] for o in garage_ctx["picks"][lbl]["options"]}}
             if picks:
                 from .const import CONF_PERSON_PROFILES, PROFILE_PHONE_TRACKERS
                 from .person_profiles import (
@@ -9340,6 +9357,10 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
         # D2.1: the "<name>'s iPhone" picks render ABOVE the allowlist (one
         # save ticks a person and picks their phone). No default and no
         # suggested value: an untouched pick binds nothing.
+        try:
+            self._garage_pick_labels = set(garage_ctx["picks"])  # B-L2
+        except Exception:  # noqa: BLE001
+            pass
         if garage_ctx["picks"]:
             items = list(data_schema.schema.items())
             pick_items = [

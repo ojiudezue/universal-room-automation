@@ -33,7 +33,7 @@ LAYER_ALLOWLIST_TOTAL_PROVISIONAL = 260
 # LAYER-LEAK-CLEANUP-1 L4: -5, the five identity-veto inline person.<slug>
 # f-strings (#31) now resolve through person_ids.person_entity_for_slug.
 # GARAGE-ARRIVE-DEPART-AUTO-1: +6 (group GAD, five rows).
-LAYER_ALLOWLIST_TOTAL = 257
+LAYER_ALLOWLIST_TOTAL = 258
 RULED = 'plan rev 3.3 §17 (4d337e44) + coordinator lifecycle ruling; final run post-census-p2'
 
 # group -> (card, reason). '#N' = plan §9 row N; 'UNEXPLAINED' = STOP.
@@ -302,6 +302,9 @@ ROWS = {
     # into garage_derive (the one derivation); -2 rows. The Security form's
     # setup summary enumerates residents (same rule as the producer): +1.
     ('R3', 'config_flow.py', '_garage_one_step_context:async_all'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
+    # Review fix-up D-LOW-1 / D-HIGH-1: trackers already owned by some
+    # person.* (never offered as another person's pick): +1.
+    ('R3', 'garage_derive.py', 'trackers_on_any_person:async_all'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
     ('R3', 'domain_coordinators/security_garage_auto.py', 'GarageAutoController.async_setup:async_all'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
 }
 
