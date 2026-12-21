@@ -1466,8 +1466,27 @@ RATE_PLAN_SOURCES: Final = (
 DEFAULT_ENERGY_RATE_PLAN_SOURCE: Final = RATE_PLAN_SOURCE_LEGACY
 
 
+def rate_plan_source_for_absent_key(cfg: dict | None) -> str:
+    """THE rule for a house with no stored rate-plan source (orchestrator
+    decision 2026-12-20). Shared by the runtime (`resolve_rate_plan_source`)
+    and the options-form default (`rate_plan_form_default`), so the form
+    never shows a value the runtime is not running.
+
+    `legacy` when a battery is configured OR the legacy rate-file toggle is
+    on (default on); otherwise `none`. Config only, no filesystem check."""
+    cfg = cfg or {}
+    if battery_configured_from(cfg):
+        return RATE_PLAN_SOURCE_LEGACY
+    if bool(cfg.get(
+        CONF_ENERGY_TOU_RATE_FILE_ENABLED, DEFAULT_ENERGY_TOU_RATE_FILE_ENABLED,
+    )):
+        return RATE_PLAN_SOURCE_LEGACY
+    return RATE_PLAN_SOURCE_NONE
+
+
 def resolve_rate_plan_source(cfg: dict | None) -> str:
-    """The effective rate-plan source. Absent / blank / unknown = legacy.
+    """The effective rate-plan source. Absent / blank / unknown stored value
+    = `rate_plan_source_for_absent_key`.
 
     Fix-up (Review B #1): `none` is not valid at a house with a battery
     (the battery strategy needs a rate plan). The options flow rejects it;
@@ -1476,7 +1495,7 @@ def resolve_rate_plan_source(cfg: dict | None) -> str:
     (`rate_plan_none_overridden_by_battery`)."""
     raw = (cfg or {}).get(CONF_ENERGY_RATE_PLAN_SOURCE)
     if raw not in RATE_PLAN_SOURCES:
-        return DEFAULT_ENERGY_RATE_PLAN_SOURCE
+        return rate_plan_source_for_absent_key(cfg)
     if raw == RATE_PLAN_SOURCE_NONE and battery_configured_from(cfg):
         return RATE_PLAN_SOURCE_LEGACY
     return raw
@@ -1534,24 +1553,13 @@ def tou_file_enabled_for_source(cfg: dict | None, toggle: bool) -> bool:
     return src == RATE_PLAN_SOURCE_RATE_FILE
 
 
-def rate_plan_form_default(cfg: dict | None, rate_file_present: bool) -> str:
-    """Options-form default for the rate-plan field when the key is absent.
-
-    `legacy` when a battery is configured OR the rate-file toggle is on with
-    a rate file present; else `none`. Keying on the Envoy alone would strip
-    EVSE control from a SOC-only, no-Envoy install (plan item 3). A stored
-    value always wins.
-    """
-    cfg = cfg or {}
-    if CONF_ENERGY_RATE_PLAN_SOURCE in cfg:
-        return resolve_rate_plan_source(cfg)
-    if battery_configured_from(cfg):
-        return RATE_PLAN_SOURCE_LEGACY
-    if bool(cfg.get(
-        CONF_ENERGY_TOU_RATE_FILE_ENABLED, DEFAULT_ENERGY_TOU_RATE_FILE_ENABLED,
-    )) and rate_file_present:
-        return RATE_PLAN_SOURCE_LEGACY
-    return RATE_PLAN_SOURCE_NONE
+def rate_plan_form_default(cfg: dict | None) -> str:
+    """Options-form default for the rate-plan field: exactly what the
+    runtime resolves (`resolve_rate_plan_source`, which uses
+    `rate_plan_source_for_absent_key` when the key is absent). Saving the
+    untouched default therefore never changes behaviour (config_flow pops
+    it when nothing was stored)."""
+    return resolve_rate_plan_source(cfg)
 
 # v4.0.12: Envoy auto-derive — one entity picker derives all Envoy entities
 CONF_ENERGY_ENVOY_ENTITY: Final = "energy_envoy_entity"

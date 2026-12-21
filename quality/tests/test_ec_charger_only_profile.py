@@ -828,63 +828,101 @@ def test_rate_plan_rate_file_missing_fails_closed():
 # D2 — options flow default
 # ---------------------------------------------------------------------------
 
-def _flow_default(data: dict, options: dict, file_present: bool) -> str:
+def _flow_default(data: dict, options: dict) -> str:
+    """The REAL options-flow default method on a shell (no filesystem: the
+    shared rule is config-only)."""
     from custom_components.universal_room_automation import config_flow as cf
-    paths = []
-
-    async def _exec(fn, *args):
-        paths.append(args[0])
-        return file_present
-
     shell = SimpleNamespace(
         _config_entry=SimpleNamespace(data=data, options=options),
-        hass=SimpleNamespace(
-            config=SimpleNamespace(path=lambda p: "/config/" + p),
-            async_add_executor_job=_exec,
-        ),
     )
     flow_cls = next(
         v for v in vars(cf).values()
         if isinstance(v, type) and "_async_rate_plan_form_default" in vars(v)
     )
-    out = _run(flow_cls._async_rate_plan_form_default(shell))
-    stored = "energy_rate_plan_source" in {**data, **options}
-    assert paths == ([] if stored else
-                     ["/config/universal_room_automation/tou_rates.json"])
-    return out
+    return _run(flow_cls._async_rate_plan_form_default(shell))
 
 
-def test_options_flow_rate_plan_default_soc_only_no_envoy_is_legacy():
-    assert _flow_default(
-        {}, {"energy_battery_soc_entity": "sensor.soc"}, file_present=False,
-    ) == "legacy"
+# Orchestrator decision 2026-12-20: ONE rule for an absent key, shared by the
+# runtime and the form. Oracle (literal, from the decision text):
+#   battery configured -> legacy; else toggle on (default on) -> legacy;
+#   else -> none.
+_ABSENT_KEY_CASES = [
+    ({"energy_battery_soc_entity": "sensor.soc",
+      "energy_tou_rate_file_enabled": False}, "legacy"),      # battery branch
+    ({"energy_tou_rate_file_enabled": True}, "legacy"),        # toggle branch
+    ({}, "legacy"),                                            # toggle default on
+    ({"energy_tou_rate_file_enabled": False}, "none"),         # neither
+]
 
 
-def test_options_flow_rate_plan_default_bare_is_none():
-    assert _flow_default({}, {}, file_present=False) == "none"
+@pytest.mark.parametrize("cfg,want", _ABSENT_KEY_CASES)
+def test_absent_key_rule_runtime_and_form_agree(cfg, want):
+    assert ecst.rate_plan_source_for_absent_key(cfg) == want
+    assert ecst.resolve_rate_plan_source(cfg) == want
+    assert _flow_default({}, cfg) == want
 
 
-def test_options_flow_rate_plan_default_rate_file_present_is_legacy():
-    assert _flow_default({}, {}, file_present=True) == "legacy"
-    assert _flow_default(
-        {}, {"energy_tou_rate_file_enabled": False}, file_present=True,
-    ) == "none"
+def test_absent_key_unknown_stored_value_uses_the_rule():
+    assert ecst.resolve_rate_plan_source(
+        {"energy_rate_plan_source": "bogus",
+         "energy_tou_rate_file_enabled": False}) == "none"
 
 
 def test_options_flow_rate_plan_default_stored_value_wins():
     assert _flow_default(
         {}, {"energy_envoy_entity": "sensor.e",
              "energy_rate_plan_source": "builtin_pec"},
-        file_present=True,
     ) == "builtin_pec"
-    assert _flow_default(
-        {}, {"energy_rate_plan_source": "none"}, file_present=True,
-    ) == "none"
+    assert _flow_default({}, {"energy_rate_plan_source": "none"}) == "none"
+    # A stored `rate_file` with the toggle off is not overridden by the rule.
+    assert _flow_default({}, {"energy_rate_plan_source": "rate_file",
+                              "energy_tou_rate_file_enabled": False}) == "rate_file"
     # Fix-up (Review B #1): a stored `none` meeting a battery shows legacy.
     assert _flow_default(
         {}, {"energy_envoy_entity": "sensor.e", "energy_rate_plan_source": "none"},
-        file_present=True,
     ) == "legacy"
+
+
+def test_absent_key_no_battery_toggle_off_runs_none_no_evse_commands():
+    """Runtime: key absent + no battery + toggle off -> the EC runs `none`:
+    a whole golden day sends no EVSE command and no battery command."""
+    cfg = _charger_only_cfg()
+    cfg.pop("energy_rate_plan_source", None)
+    cfg["energy_tou_rate_file_enabled"] = False
+    rig = _Rig(cfg)
+    try:
+        assert rig.coord.rate_plan_source == "none"
+        assert rig.coord.evse_control_permitted is False
+    finally:
+        rig.close()
+    rec = _run(golden.run_golden_day(entity_config=cfg))
+    evse = [c for r in rec for c in r["calls"]
+            if c[2].get("entity_id") in (EV_SW, EV_LIM)]
+    assert evse == []
+
+
+def test_absent_key_battery_runs_legacy():
+    cfg = dict(golden.madrone_entity_config())
+    cfg.pop("energy_rate_plan_source", None)
+    cfg["energy_tou_rate_file_enabled"] = False
+    rig = _Rig(cfg)
+    try:
+        assert rig.coord.rate_plan_source == "legacy"
+        assert rig.coord.evse_control_permitted is True
+    finally:
+        rig.close()
+
+
+def test_absent_key_toggle_on_no_battery_runs_legacy():
+    cfg = _charger_only_cfg()
+    cfg.pop("energy_rate_plan_source", None)
+    cfg["energy_tou_rate_file_enabled"] = True
+    rig = _Rig(cfg)
+    try:
+        assert rig.coord.rate_plan_source == "legacy"
+        assert rig.coord.evse_control_permitted is True
+    finally:
+        rig.close()
 
 
 def test_rate_plan_source_is_a_construction_key():
@@ -967,8 +1005,12 @@ def _field_default(result, key):
 
 
 def test_options_step_shows_rate_plan_field_with_default():
-    # Bare install (no battery, fake hass cannot stat a file) ⇒ none.
-    assert _field_default(_energy_step({}, None), "energy_rate_plan_source") == "none"
+    # Bare install (no battery, toggle default ON) ⇒ legacy; toggle off ⇒ none.
+    assert _field_default(_energy_step({}, None), "energy_rate_plan_source") == "legacy"
+    assert _field_default(
+        _energy_step({"energy_tou_rate_file_enabled": False}, None),
+        "energy_rate_plan_source",
+    ) == "none"
     # Envoy configured ⇒ legacy.
     assert _field_default(
         _energy_step({"energy_envoy_entity": "sensor.envoy_x"}, None),
@@ -994,14 +1036,19 @@ def test_options_save_untouched_legacy_is_not_written():
 
 
 def test_options_save_untouched_none_default_not_written_on_bare_house():
-    """Fix-up (Review A #3): a no-battery house with no stored key shows the
-    computed default `none`; saving it untouched writes NOTHING (absent =
-    legacy), so an existing install's charger control is not silently
-    stopped. A value different from the default IS written."""
-    assert _field_default(_energy_step({}, None), "energy_rate_plan_source") == "none"
-    res = _energy_step({}, {"energy_rate_plan_source": "none"})
+    """Fix-up (Review A #3) + absent-key rule: with the toggle off and no
+    battery the default shown is `none`, which IS what the runtime runs, so
+    saving it untouched writes nothing and changes nothing. On a bare house
+    with the toggle on (default) the default is `legacy`, so an explicit
+    `none` differs from it and IS written (the Wigton case)."""
+    off = {"energy_tou_rate_file_enabled": False}
+    assert _field_default(_energy_step(off, None), "energy_rate_plan_source") == "none"
+    res = _energy_step(off, {"energy_rate_plan_source": "none"})
     assert res["type"] == "create_entry", res
     assert "energy_rate_plan_source" not in res["data"]
+    assert ecst.resolve_rate_plan_source(res["data"]) == "none"
+    res = _energy_step({}, {"energy_rate_plan_source": "none"})
+    assert res["data"].get("energy_rate_plan_source") == "none"
     res = _energy_step({}, {"energy_rate_plan_source": "builtin_pec"})
     assert res["data"].get("energy_rate_plan_source") == "builtin_pec"
     # Once a value is stored, an equal-to-default submit is kept as written.

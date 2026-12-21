@@ -3702,28 +3702,12 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
 
     async def _async_rate_plan_form_default(self) -> str:
         """WIGTON-EVSE-EVIQO-1 D2 — the Energy form default for the
-        rate-plan source (plan item 3). The rate-file presence check is a
-        filesystem stat, so it runs in the executor."""
-        import os
-        from .domain_coordinators.energy_const import (
-            CONF_ENERGY_RATE_PLAN_SOURCE as CONF_ENERGY_RATE_PLAN_SOURCE_KEY,
-            rate_plan_form_default,
-            resolve_tou_rate_file,
+        rate-plan source: the value the runtime resolves for this config
+        (one shared rule, `energy_const.rate_plan_source_for_absent_key`)."""
+        from .domain_coordinators.energy_const import rate_plan_form_default
+        return rate_plan_form_default(
+            {**self._config_entry.data, **self._config_entry.options},
         )
-        cfg = {**self._config_entry.data, **self._config_entry.options}
-        if CONF_ENERGY_RATE_PLAN_SOURCE_KEY in cfg:
-            # A stored value wins; no filesystem check needed.
-            return rate_plan_form_default(cfg, False)
-        try:
-            path = self.hass.config.path(resolve_tou_rate_file(cfg))
-            present = bool(await self.hass.async_add_executor_job(
-                os.path.isfile, path,
-            ))
-        except Exception:  # noqa: BLE001 — an unresolvable / failed stat
-            # means "no rate file" (the conservative default for a house
-            # with no battery: `none`).
-            present = False
-        return rate_plan_form_default(cfg, present)
 
     def _get_current(self, key, default=None):
         """Get current value from options with data fallback."""

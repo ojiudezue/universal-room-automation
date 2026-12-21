@@ -88,8 +88,8 @@ Reviewer D's job is to break each of these with a legal config.
 health dependency and no flap; a reload is the only way it changes. Consumers: the gated sites in §3.
 Fire check: Madrone = True (all five set), Wigton = False. Trip-wire: none needed (config, not an event).
 
-**`rate_plan_source` (NEW).** Producer: options flow; key absent ⇒ `"legacy"` (today's behaviour:
-file if enabled+valid else PEC). Values: `legacy`, `rate_file`, `builtin_pec`, `none`. Consumer:
+**`rate_plan_source` (NEW).** Producer: options flow; key absent ⇒ `rate_plan_source_for_absent_key` (orchestrator decision 2026-12-20, one rule shared by runtime and form default): `legacy` if a battery is configured or `CONF_ENERGY_TOU_RATE_FILE_ENABLED` is on (default on), else `none` (`legacy` = today's behaviour: file if
+enabled+valid else PEC). Values: `legacy`, `rate_file`, `builtin_pec`, `none`. Consumer:
 `__init__.py:4155-4175` engine construction (`none` still constructs the PEC engine so arithmetic code
 paths are unchanged — see non-goal N3) + the EVSE gate `evse_control_permitted` + an attribute on
 the TOU period sensor. Forward trace: `none` must reach every EVSE emission owner (§3 table B).
@@ -193,9 +193,10 @@ Also suppress `blind_hold_active` → False when not configured (the guard has n
 
 ### D2: Rate-plan source + EVSE actuation gate
 New options-flow field `CONF_ENERGY_RATE_PLAN_SOURCE` (select: `legacy` / `rate_file` / `builtin_pec` / `none`) in the
-Energy step. Absent key ⇒ `legacy` (Madrone unchanged, no migration write). Form default when the key is absent: `legacy`
-if `battery_configured` is True **or** `CONF_ENERGY_TOU_RATE_FILE_ENABLED` is True with a rate file present, else
-`none` (keying on the Envoy alone would silently strip EVSE control from a SOC-only, no-Envoy install).
+Energy step. Absent key absent ⇒ `rate_plan_source_for_absent_key` (orchestrator decision 2026-12-20, one rule shared by runtime and form default): `legacy` if a battery is configured or `CONF_ENERGY_TOU_RATE_FILE_ENABLED` is on (default on), else `none`. Madrone (battery) ⇒ `legacy`, unchanged, no migration write. The form default is the
+value the runtime resolves (`rate_plan_form_default` = `resolve_rate_plan_source`), so the form never shows a value the
+runtime is not running; an untouched default on an install with no stored key is not written (it changes nothing).
+Keying on the Envoy alone would silently strip EVSE control from a SOC-only, no-Envoy install.
 `rate_file` = file required (missing/rejected ⇒ treated as `none` for actuation + existing rejected-file page);
 `builtin_pec` = PEC regardless of file. With `none`: the engine is still built (N3), EVSE gate closed (§3 Table B),
 TOU period sensor gains attribute `rate_plan_source: none`. EC still reports charger power/state/energy.
@@ -237,7 +238,8 @@ On the branch, replay and assert **exact equality**.
    builder confirms whether slot-A today/month keys are required by the flow; if optional, still create them (the EV
    energy sensors are the logging the operator asked for).
 2. Wigton CM → enable energy coordinator (Add Coordinator flow if the enable flag alone does not register EC; record which).
-3. Energy step: Envoy blank, battery keys blank, rate plan `none`, slot A: power `sensor.evipower_dfk9_power`, switch
+3. Energy step: Envoy blank, battery keys blank, rate plan `none` (harmless to set; required while the legacy rate-file
+   toggle is on, which is its default — with the toggle off and no battery the absent key already resolves `none`), slot A: power `sensor.evipower_dfk9_power`, switch
    `switch.evipower_dfk9_charging`, limit `number.evipower_dfk9_current_limit`, today/month = the helpers.
 4. Reload/restart per Wigton runbook (`RUNBOOK_wigton_ura_reenable.md` gates still apply; no restart while house sleeps).
 5. When the questionnaire returns a rate plan: write `tou_rates.json`, set source `rate_file` (separate operator decision).

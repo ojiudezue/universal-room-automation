@@ -939,7 +939,7 @@ arbitrage); drain precedence; `force_redispatch`; and any battery write reaching
 
 | Value | Engine | Rate-driven actuation |
 |---|---|---|
-| `legacy` (or key absent) | rate file if the toggle is on and the file loads, else built-in PEC | on (unchanged) |
+| `legacy` | rate file if the toggle is on and the file loads, else built-in PEC | on (unchanged) |
 | `rate_file` | rate file is required | on only when the file loaded (`tou_file_status: ok`); a missing or rejected file fails closed |
 | `builtin_pec` | built-in PEC, file never read | on |
 | `none` | built-in PEC (cost arithmetic unchanged) | **off** |
@@ -975,13 +975,14 @@ HVAC energy constraint is published neutral (mode `normal`, offset 0, reason "no
 rate plan configured"), so HVAC never coasts or sheds on a peak the house does not
 have. The EC still reports charger power, state and energy.
 
-Form default when the key is absent: `legacy` if a battery is configured or the
-rate-file toggle is on with the file present, else `none`. On an install with no
-stored key, saving the form with the value still equal to that computed default
-writes nothing (absent = `legacy`), so opening and saving the form never silently
-stops charger control. Consequence: on a bare house the default shown is `none`, so
-an operator who wants `none` there on a first save must pick another value, save,
-then pick `none` (or the form default changes; carded to the orchestrator).
+Key absent: one rule, `energy_const.rate_plan_source_for_absent_key`, used by both
+the runtime and the form default: `legacy` if a battery is configured or the legacy
+rate-file toggle (`energy_tou_rate_file_enabled`, default on) is on, else `none`. An
+unknown stored value is treated as absent. The form default is always what the
+runtime resolves, so the form never shows a value the runtime is not running. On an
+install with no stored key, saving the form with that default untouched writes
+nothing and changes nothing. A charger-only house with the toggle on (the default)
+resolves `legacy`; picking `none` there differs from the default and is written.
 
 Watch: `sensor.ura_tou_period` attributes `rate_plan_source`,
 `evse_control_permitted`, `battery_configured`.
