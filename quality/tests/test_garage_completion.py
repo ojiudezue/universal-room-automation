@@ -762,6 +762,9 @@ async def test_schedule_pending_ends_when_the_door_is_closed_by_hand():
     await r.w.advance(60)
     await tick(r)
     assert r.ctrl.snapshot()["garage_shut_by_pending"] == []
+    # A hand-closed door is DONE, not a refusal: no alert, no decision row.
+    assert pages(r, "garage_auto:schedule:") == []
+    assert r.ctrl.last_decision.get("outcome") == "blocked"  # the fire-time row
     r.w.set_state(DOOR_A, "open")
     r.w.set_state(PRES_A, "off")
     await r.w.advance(600)
