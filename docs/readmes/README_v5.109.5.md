@@ -3,6 +3,8 @@
 Card GARAGE-ARRIVE-DEPART-AUTO-1 (car-count design). Plan: `docs/planning/PLANNING_garage_car_count.md` rev 2 + §5a
 + Build corrections.
 
+**One deploy carries three versions:** v5.109.3 (training setup, `README_v5.109.3.md`), v5.109.4 (one-step garage turn-on and approach cameras, `README_v5.109.4.md`) and this v5.109.5. They were never deployed separately. The release also renames the calibration step key `peak` to `top_score` so it no longer trips the rate-period wording check.
+
 ## Why
 
 Operator: "It's a free confirmation sensor that the car did arrive. Or that it left (closes)... we want to be able
@@ -44,7 +46,7 @@ INV-CC: a count change never reaches an open, and never closes while a person or
 
 | Name | Value | Rung | Why |
 |---|---|---|---|
-| `garage_car_cameras` (`CONF_GARAGE_CAR_CAMERAS`) | `{}` | 2 (options; no form field yet) | Override when derivation is wrong |
+| `garage_car_cameras` (`CONF_GARAGE_CAR_CAMERAS`) | `{}` | 2 (options; optional field on the Garage cameras page) | Override when derivation is wrong |
 | `GARAGE_CAR_GONE_HOLD_S` | 30 | 1 | Flicker filter; P0 retunes |
 | `GARAGE_CAR_ACTIVE_BLOCK_MAX_S` | 120 | 1 | Cap on the moving-car blocker |
 | `GARAGE_CAR_ARRIVAL_EDGE_S` | 120 | 1 | Home edge that means "arrived" (separate from the `note_manual_open` literal) |
@@ -95,7 +97,7 @@ present" and one phantom-episode MEDIUM, plus LOWs, all fixed (plan Build correc
 
 ## Not done
 
-- Options-form field for `garage_car_cameras` (the one-step setup build is rebuilding that page; runtime reader ships).
+- ~~Options-form field for `garage_car_cameras`~~ DONE in this release (operator 12-21: "Add as failsafe").
 - `CameraResolver.car_sensors_for_camera` as named in the plan: the logic lives in `garage_car_cameras.py` instead.
 - Sibling matching itself is driven through an injected seam in the tests; the real resolver is covered by its own
   files.
