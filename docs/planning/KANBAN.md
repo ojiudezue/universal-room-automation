@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T15:08:02-06:00_ - _Data commit: `08853ddd35f2`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T15:21:49-06:00_ - _Data commit: `32732d2ef811`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2026-12-21T15:08:02-06:00_ - _Data commit: `08853ddd35f2`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 1 |
-| 🔬 Investigating | 0 |
+| 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 16 |
 | 📝 Planned | 29 |
 | 🔨 In progress | 6 |
@@ -19,16 +19,17 @@ _Generated: 2026-12-21T15:08:02-06:00_ - _Data commit: `08853ddd35f2`_ - _last_r
 | ⏳ Waiting on me (Claude) | 6 |
 | 🚀 Shipped (organic open) | 8 |
 | 🅿️ Parked | 163 |
-| ✅ Done | 551 |
+| ✅ Done | 550 |
 
 ## 📥 Inbox (1)
 _raw capture_
 
 ### `SUITE-ORDER-POLLUTION-1` - Presence tests fail order-dependently in large batches (suite hygiene) — _#1 · WSJF 1.9 · v8 tc3 u4 /e8_
 thread: **platform** - status: **inbox**
-_created 2026-08-18 03:00 · updated 2026-12-21 03:06 · refined_
+_created 2026-08-18 03:00 · updated 2026-12-21 15:30 · refined_
 - **Next:** Investigate INSTANCE_2026_12_21_charger_only_pages (one probe in the failing order).
-- **Forensic keys (12):**
+- **Forensic keys (13):**
+  - `INSTANCE_2026-12-21_release_v5_109_3`: Full-suite name-diff on release 77c3eede7 vs develop 2013963de: 108 NEW names in 7 files (test_crossing_ledger_wiring 60, test_hvac_w1b_persistence 14, test_ec_forecast_build2 13, test_ec_stage_e_fixup 12, test_security_lock_freshness 5,...
   - `INSTANCE_2026_12_21_charger_only_pages`: test_ec_charger_only_profile.py::test_charger_only_no_battery_pages fails after test_ec_[a-b]*.py (291 others pass): the force_battery_configured=True replay sends no 'Envoy Offline' (spy replaces coord._send_nm_alert directly, so either...
   - `FIXED_2026_12_21`: Merged test-order cleanup (60eb332fb): _excursion_harness.bootstrap() purged the REAL homeassistant.util.dt / helpers.storage from sys.modules at collection, creating two live dt modules -> test_ec_export_zero_fire (12) and test_egress_d...
   - `finding_2026_12_21_onset_wirein`: MECHANISM FOUND (overnight 12-21, reproduced: garage_completion_form -> ec_charger_only_profile -> evse_charge_onset = 4 failed; each pair passes). test_evse_charge_onset.py:878 bound _epool_mod with 'import pkg.energy_pool as m', which ...
@@ -42,10 +43,20 @@ _created 2026-08-18 03:00 · updated 2026-12-21 03:06 · refined_
   - `problem`: test_presence_coordinator + test_presence_guest_latch_and_veto_gap (D3 edge/zone-log tests) PASS in isolation but FAIL when run inside a large multi-file batch — order-dependent pollution from some other test file leaking module state. P...
   - `subsumed_note`: Subsumed under TEST-STRATEGY-REARCH-1 (pollution = section B of that investigation). Keep as the concrete pollution instance; the broader re-arch owns the fix.
 
-## 🔬 Investigating (0)
+## 🔬 Investigating (1)
 _measuring; truth not yet known_
 
-_(none)_
+### `HOUSE-STATE-SLEEP-LOST-ON-RESTART-1` - An HA restart at night loses the house Sleep state (it comes back Away, then Home Night), so HVAC switches bedrooms' zones from Sleep to Home — _#1 · WSJF 5.0 · v7 tc6 u2 /e3_
+thread: **presence** - status: **investigating**
+_created 2026-09-29 03:20 · updated 2026-12-21 15:30_
+- **Origin:** 2026-09-29 - observed after the 03:01 v5.103.23 deploy restart (orchestrator restarted during sleep, against the hostile-timing rule; memory feedback_no_restart_during_sleep)
+- **Why:** Recorder: sensor.ura_coordinator_manager_house_state went sleep (since 00:09:28) -> away at 03:03:40 (boot) -> arriving 03:07:08 -> home_night 03:08:08, and stayed home_night. HVAC then wrote zone_1 and zone_2 sleep -> home at 03:07:41 (...
+- **Next:** Measure the three 12-21 blips: which input set arriving, and whether HVAC/fan/NM acted in those windows; card a fix only if a consumer acted.
+- **Tags:** presence, house-state, restart, hvac-impact, live-incident
+- **Forensic keys (3):**
+  - `INSTANCE_2026-12-21_away_arriving_blip`: Madrone, everyone abroad, house state away: after each restart / CM options save the presence house state went away -> arriving (~60 s) -> away (15:13:36, 15:20:49, 15:26:32 CST 12-21). Pre-restart arriving blips are normal 60 s holds be...
+  - `organic_evidence_2026_10_03`: DISPOSED (soak exit): MET. HA restarted 00:37 CDT 10-03 with the house asleep; sensor.ura_coordinator_manager_house_state read 'sleep' on every recorder row 05:30-07:10Z including the first post-boot row (05:37:35Z) - no away/arriving pl...
+  - `evidence_2026_09_29_1917`: Second data point, awake house: restart at ~19:17 (v5.103.25) with house state home_evening; after boot the house read away, then returned to home_evening at 19:21:56 (about 4 min). So the boot transient is not sleep-specific: any restar...
 
 ## 🧭 Pre-planning (16)
 _idea being decomposed_
@@ -2076,31 +2087,7 @@ _created 2026-12-10 18:30 · updated 2026-12-17 02:06 · refined ×1_
   - `measured_2026_12_17_overnight_watchdog_log`: Passive read (pve1 pct exec 107, /var/log/ks-watchdog.log render lines, 02:0x CST): no cold starts since 12-12 10:59; tally unchanged at 4 scored starts (Master 1/1, Study B 1/1, Study A 0/2). Five nights with no new data.
   - `lane_move_2026_12_17`: investigating -> waiting_me. The passive arm has added nothing for 5 nights, and the remaining step (stuck-vs-loaded compare with a Homelab hold) is an attended daytime job I owe, so it belongs in Waiting on me, not Investigating. The ov...
 
-### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **presence** - status: **waiting_me** - approval: **unreviewed**
-_created 2026-12-20 17:47 · updated 2026-12-21 02:24 · refined ×2_
-- **⏰ Due:** 2026-12-21 11:00 — Confirm no master_hallway person events since 18:10 12-20 (ghost first appeared 09:24 in daylight) and Madrone stayed Away; then re-date due to the family's return for mask removal.
-- **Problem / Solution:**
-  - Problem: with every resident away, Madrone stays 'home' because the Master Hallway camera (Frigate) has reported one person since 17:10 and the census counts it as one unidentified person inside; a snapshot at 17:46 shows an empty hallwa...
-- **Origin:** 2026-12-20 - Operator: 'Why is Ezinne showing at home. What's sticking her?' -> her stale tracker removed; the house then stayed home_day on a camera census of 1.
-- **Why:** Live 12-20 17:46: person.ezinne not_home after removing the stale mobile_app tracker; sensor.ura_presence_coordinator_presence_house_state home_day (inferred), census_count 1, residents_home 0, all_tracked_persons_away True; sensor.ura_c...
-- **Next:** Me: 12-21 11:00 verify the mask holds; at return remove it.
-- **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
-- **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
-- **Forensic keys (11):**
-  - `prior_art_2026_12_20`: Prior-art probe (ura-prober): the guard EXISTS and did not fail. Stuck-Signal D1 (v5.35.0 0192ac2c3, never-zero rule v5.36.1) in camera_census.py:3035-3221 discounts an interior Frigate count held >0 for DEFAULT_STUCK_CAMERA_HOURS=3.0 (c...
-  - `root_cause`: D1's 3 h/6 h windows were tuned for the 11 h foyer hold and have no fast path for an interior, single-source, non-active detection while every tracked resident is away; it holds the trust census and therefore the house state for up to 3 h.
-  - `fix_plan`: Extend D1 (not a new guard): fast path when count>0 AND the same Frigate device's active count (resolved via registry device, not suffix) has been 0 for N min (knob, e.g. 15-20) AND no area corroboration AND all_tracked_persons_away -> d...
-  - `operator_decision_2026_12_20`: No Frigate mask. Do the measurement first; build the URA fast path only if the numbers show it is worth it (parsimony rule on new code).
-  - `operator_context_2026_12_20`: Operator: interior masks reduce face and name production, which is why no mask. This is the first time they have seen this stuck mode. Hypothesis: an object in the living room, seen through the hallway's far doorway (the 17:46 snapshot s...
-  - `operator_decision_2026_12_20b`: If the measurement shows the ghost began recently (~12-19/20), put a TEMPORARY Frigate mask on the master_hallway camera over the doorway region while the family is away (the object cannot be moved), and remove it on return. Otherwise no...
-  - `temp_mask_plan`: Frigate2 (192.168.13.18, ssh okosisi; homelab docs/CONFIGS.md:146) config.yaml: back up as config.yaml.bak-2026-12-20-pre-hallway-mask, add an object mask for person on master_hallway covering only the far doorway (living-room view), rel...
-  - `measured_2026_12_20`: AUDIT_camera_held_false_home_2026_12_20.md (ura-prober): Master Hallway is the ONLY camera with an all-away hold in the recorder window (12-13 on) and the URA DB 30 days; today only: 14 away->arriving flips (38 house-state transitions), ...
-  - `temp_mask_applied_2026_12_20`: Operator condition met (new today, object cannot be moved): Frigate2 object filter mask 'temp_doorway_away_2026_12' on master_hallway person, coordinates 0.525,0.03,0.615,0.03,0.615,0.30,0.525,0.30 (doorway only; hallway faces unaffected...
-  - `revival_trigger_d1`: A second interior camera shows an all-away hold >=30 min with no area corroboration, or Master Hallway recurs on >=3 days with residents away, or a false arriving edge is shown to cost something (vacation clear / away actuator release).
-  - `overnight_check_2026_12_21`: Partial, overnight only (HA recorder 02:15): binary_sensor.master_hallway_person_occupancy stayed off from 17:47:57 12-20 (one unavailable blip at the 19:55 restart), person_count 0, census people_around 0, house state away since 17:48:4...
-
-### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
 _created 2026-12-16 · updated 2026-12-21 02:25_
 - **⏰ Due:** 2026-12-21 11:00 — Re-dated by the 12-21 overnight pass: the precondition is met (the EV status sensor changed state many times since 12-20 06:32, latest charging at 00:00 12-21), so only the attended dashboardPreview on the Master panel remains, after the...
@@ -2120,7 +2107,7 @@ _created 2026-12-16 · updated 2026-12-21 02:25_
   - `pushed_2026_12_19`: Native ura-wall + ura-cards 0.4.4 pushed to Master 06:5x (EV_WHY in cards.py:366-374 is in the pushed plugin). Preview at 07:00 shows the EV tile as Not charging while HA reads paused: the panel kept stale state for entities unchanged si...
   - `probe_2026_12_20`: sensor.ura_energy_coordinator_ev_charging_status changed ~13 times since the 12-19 06:43 restart (paused/charging/idle with pause_reason_human per charger); paused since 12-20 05:00:46 with TOU peak/mid-peak pause on both garages. The pr...
 
-### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **coordinator_manager** - status: **waiting_me** - approval: **explicit**
 _created 2026-12-20 17:24 · updated 2026-12-21 03:10 · initial_
 - **Problem / Solution:**
@@ -2135,6 +2122,31 @@ _created 2026-12-20 17:24 · updated 2026-12-21 03:10 · initial_
   - `livable_impact_rank_2026_12_20`: Operator: 'prioritize the training candidates based on real livable impact.' Ranked by what residents feel: 1 perimeter person alerts (740 of 889 notifications delivered at Madrone in 7 d; 207 CRITICAL on all four channels: alert fatigue...
   - `reopened_2026_12_21`: Reopened by v5.109.3 goal review G finding 1: plan §11 assigned S0 here but no card owned it.
   - `arc_cut_v5_109_5`: audit delivered
+
+### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **presence** - status: **waiting_me** - approval: **unreviewed**
+_created 2026-12-20 17:47 · updated 2026-12-21 15:30 · refined ×2_
+- **⏰ Due:** 2027-01-02 09:00 — Family back: watch for the hallway ghost under normal occupancy; decide on any temp mask removal.
+- **Problem / Solution:**
+  - Problem: with every resident away, Madrone stays 'home' because the Master Hallway camera (Frigate) has reported one person since 17:10 and the census counts it as one unidentified person inside; a snapshot at 17:46 shows an empty hallwa...
+- **Origin:** 2026-12-20 - Operator: 'Why is Ezinne showing at home. What's sticking her?' -> her stale tracker removed; the house then stayed home_day on a camera census of 1.
+- **Why:** Live 12-20 17:46: person.ezinne not_home after removing the stale mobile_app tracker; sensor.ura_presence_coordinator_presence_house_state home_day (inferred), census_count 1, residents_home 0, all_tracked_persons_away True; sensor.ura_c...
+- **Next:** Me: 12-21 11:00 verify the mask holds; at return remove it.
+- **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
+- **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
+- **Forensic keys (12):**
+  - `prior_art_2026_12_20`: Prior-art probe (ura-prober): the guard EXISTS and did not fail. Stuck-Signal D1 (v5.35.0 0192ac2c3, never-zero rule v5.36.1) in camera_census.py:3035-3221 discounts an interior Frigate count held >0 for DEFAULT_STUCK_CAMERA_HOURS=3.0 (c...
+  - `root_cause`: D1's 3 h/6 h windows were tuned for the 11 h foyer hold and have no fast path for an interior, single-source, non-active detection while every tracked resident is away; it holds the trust census and therefore the house state for up to 3 h.
+  - `fix_plan`: Extend D1 (not a new guard): fast path when count>0 AND the same Frigate device's active count (resolved via registry device, not suffix) has been 0 for N min (knob, e.g. 15-20) AND no area corroboration AND all_tracked_persons_away -> d...
+  - `operator_decision_2026_12_20`: No Frigate mask. Do the measurement first; build the URA fast path only if the numbers show it is worth it (parsimony rule on new code).
+  - `operator_context_2026_12_20`: Operator: interior masks reduce face and name production, which is why no mask. This is the first time they have seen this stuck mode. Hypothesis: an object in the living room, seen through the hallway's far doorway (the 17:46 snapshot s...
+  - `operator_decision_2026_12_20b`: If the measurement shows the ghost began recently (~12-19/20), put a TEMPORARY Frigate mask on the master_hallway camera over the doorway region while the family is away (the object cannot be moved), and remove it on return. Otherwise no...
+  - `temp_mask_plan`: Frigate2 (192.168.13.18, ssh okosisi; homelab docs/CONFIGS.md:146) config.yaml: back up as config.yaml.bak-2026-12-20-pre-hallway-mask, add an object mask for person on master_hallway covering only the far doorway (living-room view), rel...
+  - `measured_2026_12_20`: AUDIT_camera_held_false_home_2026_12_20.md (ura-prober): Master Hallway is the ONLY camera with an all-away hold in the recorder window (12-13 on) and the URA DB 30 days; today only: 14 away->arriving flips (38 house-state transitions), ...
+  - `temp_mask_applied_2026_12_20`: Operator condition met (new today, object cannot be moved): Frigate2 object filter mask 'temp_doorway_away_2026_12' on master_hallway person, coordinates 0.525,0.03,0.615,0.03,0.615,0.30,0.525,0.30 (doorway only; hallway faces unaffected...
+  - `revival_trigger_d1`: A second interior camera shows an all-away hold >=30 min with no area corroboration, or Master Hallway recurs on >=3 days with residents away, or a false arriving edge is shown to cost something (vacation clear / away actuator release).
+  - `overnight_check_2026_12_21`: Partial, overnight only (HA recorder 02:15): binary_sensor.master_hallway_person_occupancy stayed off from 17:47:57 12-20 (one unavailable blip at the 19:55 restart), person_count 0, census people_around 0, house state away since 17:48:4...
+  - `verify_2026-12-21`: 0 on-states for binary_sensor.master_hallway_person_detected / _person_occupancy since 12-20 18:10 CST (recorder); house state stayed away (only 60s post-restart 'arriving' blips at 15:13/15:20/15:26, see HOUSE-STATE-SLEEP-LOST-ON-RESTAR...
 
 ## 🚀 Shipped (organic open) (8)
 _live, awaiting proof_
@@ -2285,17 +2297,17 @@ _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#8 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 10:40 · updated 2026-12-21 04:43 · refined ×7_
-- **⏰ Due:** 2026-12-21 08:00 — Restart Madrone + Wigton (not while Wigton is in sleep), then live-validate per README_v5.109.2 Live section and write the validation table back.
+_created 2026-12-20 10:40 · updated 2026-12-21 15:30 · refined ×7_
+- **⏰ Due:** 2027-01-02 09:00 — Family back: first real Garage A drive-in/out by Oji (allowlisted). Check garage_auto_car_last_gone path cross_agree, departure sources, no open from a car count; then disposition.
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
 - **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
 - **Why:** Prior art covers half: approach-open is already designed (PLANNING_sc_garage_remote_lockout.md Phase 2, Tier 3, never built, blocked on its D0 probe + the sweep hold-off); the proximity distance/direction sensors are live at Madrone but ...
-- **Next:** 03:20 now. 08:00: restart both houses, live-validate v5.109.2; config batch: B (doorbell_lite onto perimeter list, garage_b_2 OFF it), Oji guinea-pig settings, Garage A approach cameras doorbell_lite + g5_bullet. Then in-garage car-count...
+- **Next:** Deploy v5.109.7 (door-input warm-up), confirm car_sources lists garage_a_2/garage_b_2 derived; then wait for the family's return for real drives (due).
 - **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (42):**
+- **Forensic keys (43):**
   - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
@@ -2338,6 +2350,7 @@ _created 2026-12-20 10:40 · updated 2026-12-21 04:43 · refined ×7_
   - `car_count_build_2026_12_21`: BUILT on branch garage-car-count (6e67c4e83 + 543176056, tag pre-review-v5.109.5, README_v5.109.5): moving-car seen/gone episodes, arrival confirm, departure close without the phone (waiver only if the car camera saw no person), two-NVR ...
   - `car_count_fixup_2026_12_21`: Reviews A FIX (2 MED), B SHIP (1 MED), D SHIP (2 MED) -> all fixed incl. LOWs (875c8bea1, 21ea9295c): person check on any car-touched binding; no car path without a camera person count; seen = total count change held 5 s (moving count ne...
   - `orchestrator_verify_2026_12_21`: My own drills on garage-car-count 21ea9295c: removing the person check on car bindings -> RED; bypassing the 5 s seen hold -> RED; waiver always on -> RED; baseline green, git clean. Grep: no added line emits open_cover; note_car_entry o...
+  - `INSTANCE_2026-12-21_live`: v5.109.5 deployed 15:08 (combined with v5.109.3/4) and v5.109.6 15:24 (publishes the controller snapshot on sensor.ura_security_coordinator_security_armed_state, unrecorded, 2.8 KB). Madrone config done 15:17-15:22: perimeter list +camer...
 
 ## 🅿️ Parked (163)
 _revisit-trigger set_
@@ -4698,7 +4711,7 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (551)
+## ✅ Done (550)
 _closed, evidence in refs_
 
 ### `NIGHT-LIGHT-QUIET-HOURS-1` - Per-room night-light quiet hours: Kitchen Hallway Garage night light must stay OFF from 01:00 until the house wakes — _WSJF 4.0 · v4 tc2 u2 /e2_
@@ -8961,17 +8974,6 @@ _created 2026-09-28 22:30 · updated 2026-10-03 02:12_
   - `organic_evidence_2026_10_03`: DISPOSED (soak exit): MET. hvac_excursion_events since v5.103.23: 3 S12_pre_arrival excursions (09-30 00:39Z, 09-30 23:40Z, 10-02 00:57Z), all ended trigger=pre_arrival_arrived after 1713 s / 367 s / 271 s (never lease_expiry), restore_o...
   - `groom_2026_09_29_arc`: Shipped v5.103.23 (Batch B Part B).
   - `groom_2026_09_29`: MOVED planned -> in_progress. Batch B Part B is being built on feature/hvac-w1-w2-finish (commit df6ee96bc "Parts A+B - a person ends a borrow; pre-arrival borrow lifetime"; plan PLANNING_hvac_w1_w2_finish.md REV 2 D3/D5).
-
-### `HOUSE-STATE-SLEEP-LOST-ON-RESTART-1` - An HA restart at night loses the house Sleep state (it comes back Away, then Home Night), so HVAC switches bedrooms' zones from Sleep to Home — _WSJF 5.0 · v7 tc6 u2 /e3_
-thread: **presence** - status: **done**
-_created 2026-09-29 03:20 · updated 2026-10-03 02:12_
-- **Origin:** 2026-09-29 - observed after the 03:01 v5.103.23 deploy restart (orchestrator restarted during sleep, against the hostile-timing rule; memory feedback_no_restart_during_sleep)
-- **Why:** Recorder: sensor.ura_coordinator_manager_house_state went sleep (since 00:09:28) -> away at 03:03:40 (boot) -> arriving 03:07:08 -> home_night 03:08:08, and stayed home_night. HVAC then wrote zone_1 and zone_2 sleep -> home at 03:07:41 (...
-- **Next:** None - closed.
-- **Tags:** presence, house-state, restart, hvac-impact, live-incident
-- **Forensic keys (2):**
-  - `organic_evidence_2026_10_03`: DISPOSED (soak exit): MET. HA restarted 00:37 CDT 10-03 with the house asleep; sensor.ura_coordinator_manager_house_state read 'sleep' on every recorder row 05:30-07:10Z including the first post-boot row (05:37:35Z) - no away/arriving pl...
-  - `evidence_2026_09_29_1917`: Second data point, awake house: restart at ~19:17 (v5.103.25) with house state home_evening; after boot the house read away, then returned to home_evening at 19:21:56 (about 4 min). So the boot transient is not sleep-specific: any restar...
 
 ### `EV-ARBITRAGE-BREAKER-FLAP-ON-SOC-DROPOUT-1` - The garage A charger is being switched off and on every 5-10 minutes overnight, in step with the Envoy battery reading dropping in and out — _WSJF 1.4 · v8 tc8 u2 /e13_
 thread: **energy** - status: **done** - approval: **approved**
