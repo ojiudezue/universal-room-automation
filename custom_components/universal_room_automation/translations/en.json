@@ -2593,7 +2593,7 @@
       },
       "coordinator_security_garage": {
         "title": "Garage cameras",
-        "description": "For each garage door, the cameras that watch the approach to this door from outside. Any camera you pick counts; a room camera never counts. {no_doors}"
+        "description": "For each garage door, the cameras that watch the approach to this door from outside. Any camera you pick counts; a room camera never counts. Inside-garage car cameras: URA picks these automatically; fill them in only if it picks wrong. {car_derived} {no_doors}"
       }
     },
     "error": {

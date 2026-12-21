@@ -1704,8 +1704,69 @@ async def test_garage_cameras_step_is_one_field_per_door_keyed_by_name():
     fake.hass.states = SimpleNamespace(get=states.get)
     form = await cls.async_step_coordinator_security_garage(fake, None)
     keys = [str(k) for k in form["schema"].schema]
-    assert keys == ["Garage A", "Garage A (2)"]
+    assert keys == ["Garage A", CAR_A, "Garage A (2)", CAR_A2]
     res = await cls.async_step_coordinator_security_garage(
         fake, {"Garage A": [], "Garage A (2)": [CAM_OUT, CAM_GAREA]})
     assert res["data"]["garage_approach_cameras"] == {DOOR_B: [CAM_OUT, CAM_GAREA]}
     assert "coordinator_security_garage" in load("config_flow")._COORDINATOR_MENU_STEPS["security"]
+
+
+# ------------------------------- car-count failsafe: inside-garage car cameras
+CAR_A = "Garage A: Inside-garage car cameras (optional \u2014 URA finds these)"
+CAR_A2 = "Garage A (2): Inside-garage car cameras (optional \u2014 URA finds these)"
+CAM_IN = "camera.garage_a_inside"
+
+
+def _car_fake(options, cache=None):
+    fake = _fake(options)
+    fake.hass.states = SimpleNamespace(
+        get={DOOR_A: SimpleNamespace(attributes={"friendly_name": "Garage A"})}.get)
+    if cache is not None:
+        ga = SimpleNamespace(_inputs_cache=cache)
+        mgr = SimpleNamespace(coordinators={"security": SimpleNamespace(garage_auto=ga)})
+        fake.hass.data = {const.DOMAIN: {"coordinator_manager": mgr}}
+    fake.async_show_form = lambda step_id, data_schema, errors=None, description_placeholders=None: {
+        "type": "form", "schema": data_schema, "ph": description_placeholders}
+    return fake
+
+
+@pytest.mark.asyncio
+async def test_car_camera_field_shown_with_stored_default_and_derived_line():
+    cls = _step()
+    car = SimpleNamespace(cameras=["camera.bay_a"], source="derived")
+    fake = _car_fake({"security_garage_entities": [DOOR_A],
+                      "garage_car_cameras": {DOOR_A: [CAM_IN]}},
+                     cache={DOOR_A: SimpleNamespace(car=car)})
+    form = await cls.async_step_coordinator_security_garage(fake, None)
+    key = next(k for k in form["schema"].schema if str(k) == CAR_A)
+    assert key.default() == [CAM_IN]
+    assert form["ph"]["car_derived"] == "Car cameras in use now - Garage A: camera.bay_a (derived)."
+
+
+@pytest.mark.asyncio
+async def test_car_camera_empty_save_writes_no_key_and_derivation_stays():
+    cls = _step()
+    # A stale stored override is cleared by an empty save, and no junk key.
+    fake = _car_fake({"security_garage_entities": [DOOR_A],
+                      "garage_car_cameras": {DOOR_A: [CAM_IN]}, "other_key": 7})
+    res = await cls.async_step_coordinator_security_garage(fake, {"Garage A": [], CAR_A: []})
+    assert "garage_car_cameras" not in res["data"]
+    assert res["data"]["other_key"] == 7
+    ctl = SimpleNamespace(_cfg=lambda: res["data"])
+    assert load("domain_coordinators.security_garage_auto").GarageAutoController.car_override(
+        ctl, DOOR_A) == []
+
+
+@pytest.mark.asyncio
+async def test_car_camera_filled_save_wins_and_keeps_other_keys():
+    cls = _step()
+    fake = _car_fake({"security_garage_entities": [DOOR_A], "other_key": 7,
+                      "garage_approach_cameras": {DOOR_A: [CAM_OUT]}})
+    res = await cls.async_step_coordinator_security_garage(
+        fake, {"Garage A": [CAM_OUT], CAR_A: [CAM_IN]})
+    assert res["data"]["garage_car_cameras"] == {DOOR_A: [CAM_IN]}
+    assert res["data"]["garage_approach_cameras"] == {DOOR_A: [CAM_OUT]}
+    assert res["data"]["other_key"] == 7
+    ctl = SimpleNamespace(_cfg=lambda: res["data"])
+    assert load("domain_coordinators.security_garage_auto").GarageAutoController.car_override(
+        ctl, DOOR_A) == [CAM_IN]

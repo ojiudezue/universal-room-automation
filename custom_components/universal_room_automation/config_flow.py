@@ -84,6 +84,37 @@ def _section_keys(schema) -> list[str]:
 # GARAGE-ONE-STEP-TURN-ON-1 D2: the Security step's garage section key and the
 # value of the "<name>'s iPhone" pick that means "none".
 GARAGE_ADVANCED_SECTION = "garage_advanced"
+
+
+GARAGE_CAR_LABEL_SUFFIX = ": Inside-garage car cameras (optional — URA finds these)"
+
+
+def _garage_car_label(door_label: str) -> str:
+    """Form key of a door's inside-garage car-camera override field."""
+    return f"{door_label}{GARAGE_CAR_LABEL_SUFFIX}"
+
+
+def _garage_car_derived_line(flow: Any, by_label: dict[str, str]) -> str:
+    """The car cameras URA currently uses per door, read from the running
+    GarageAutoController's last inputs (same idea as the People step's
+    ``garage_derived`` line). Empty when nothing is running yet."""
+    try:
+        dom = (getattr(getattr(flow, "hass", None), "data", None) or {}).get(DOMAIN) or {}
+        mgr = dom.get("coordinator_manager")
+        sec = mgr.coordinators.get("security") if mgr is not None else None
+        ga = getattr(sec, "garage_auto", None)
+        cache = getattr(ga, "_inputs_cache", None) or {}
+    except Exception:  # noqa: BLE001
+        return ""
+    lines = []
+    for label, door in by_label.items():
+        res = cache.get(door)
+        car = getattr(res, "car", None)
+        if car is None:
+            continue
+        cams = ", ".join(getattr(car, "cameras", None) or []) or "none found"
+        lines.append(f"{label}: {cams} ({getattr(car, 'source', '?')})")
+    return ("Car cameras in use now - " + "; ".join(lines) + ".") if lines else ""
 GARAGE_PHONE_PICK_NONE = "none"
 # One-step plan §5 item 3: one-tap car-Bluetooth pick on People -> garage
 # overrides (form-only key; the pick is saved into car_bluetooth).
@@ -9395,7 +9426,11 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
         relaxed 2026-12-21): a room's camera or its sibling is dropped with a
         warning by the GarageAutoController, never here.
         """
-        from .const import CONF_GARAGE_APPROACH_CAMERAS, CONF_SECURITY_GARAGE_ENTITIES
+        from .const import (
+            CONF_GARAGE_APPROACH_CAMERAS,
+            CONF_GARAGE_CAR_CAMERAS,
+            CONF_SECURITY_GARAGE_ENTITIES,
+        )
 
         doors = list(self._get_current(CONF_SECURITY_GARAGE_ENTITIES, []) or [])
         by_label: dict[str, str] = {}
@@ -9415,13 +9450,29 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 cams = [c for c in cams if isinstance(c, str) and c]
                 if cams:
                     picks[door] = cams
-            return self.async_create_entry(
-                title="",
-                data={**self._config_entry.options, CONF_GARAGE_APPROACH_CAMERAS: picks},
-            )
+            # Car-count failsafe (operator 2026-12-21, "Add as failsafe"):
+            # the per-door inside-garage car cameras override. Empty = URA
+            # derives them (garage_car_cameras.derive_car_cameras); a filled
+            # field wins verbatim. No door filled = no key written at all.
+            car_picks = {}
+            for label, door in by_label.items():
+                cams = user_input.get(_garage_car_label(label)) or []
+                if isinstance(cams, str):
+                    cams = [cams]
+                cams = [c for c in cams if isinstance(c, str) and c]
+                if cams:
+                    car_picks[door] = cams
+            data = {**self._config_entry.options, CONF_GARAGE_APPROACH_CAMERAS: picks}
+            data.pop(CONF_GARAGE_CAR_CAMERAS, None)
+            if car_picks:
+                data[CONF_GARAGE_CAR_CAMERAS] = car_picks
+            return self.async_create_entry(title="", data=data)
         cur = self._get_current(CONF_GARAGE_APPROACH_CAMERAS, {}) or {}
         if not isinstance(cur, dict):
             cur = {}
+        cur_car = self._get_current(CONF_GARAGE_CAR_CAMERAS, {}) or {}
+        if not isinstance(cur_car, dict):
+            cur_car = {}
         fields = {}
         for label, door in by_label.items():
             fields[vol.Optional(label, default=list(cur.get(door) or []))] = (
@@ -9429,11 +9480,17 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     selector.EntitySelectorConfig(domain="camera", multiple=True)
                 )
             )
+            fields[vol.Optional(
+                _garage_car_label(label), default=list(cur_car.get(door) or []),
+            )] = selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="camera", multiple=True)
+            )
         return self.async_show_form(
             step_id="coordinator_security_garage",
             data_schema=vol.Schema(fields),
             description_placeholders={
                 "no_doors": "" if doors else "No garage doors are configured yet (Security).",
+                "car_derived": _garage_car_derived_line(self, by_label),
             },
         )
 

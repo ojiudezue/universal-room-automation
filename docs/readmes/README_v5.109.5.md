@@ -12,6 +12,7 @@ above the count at door-open, then a drop back) is a clean arrival or departure 
 
 ## What
 
+- **Car-camera failsafe field.** The Garage cameras page gains an optional per-door "Inside-garage car cameras" multi-select next to each approach-camera field; empty keeps URA's derivation (no key written), a filled field wins verbatim, and the page lists the cameras in use now.
 - **Car cameras (§5a, `garage_car_cameras.py`).** Per door: every enabled Frigate camera whose registry device
   carries a `car` object count and whose area is the door's area, minus the door's approach cameras matched by
   physical camera (sibling matching, so designating the Protect leg drops its Frigate twin). Frigate zones are on
