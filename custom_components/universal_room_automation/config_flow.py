@@ -8902,11 +8902,18 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             # opt-in. The save that adds the FIRST allowlisted person turns
             # auto-open on at the default; no second tap. The checkbox stays
             # for turning it back on after "Turn off".
-            if CONF_SECURITY_AUTO_OPEN_PERSONS in user_input:
-                stored_ao = self._get_current(CONF_SECURITY_AUTO_OPEN_PERSONS, []) or []
-                new_ao = user_input.get(CONF_SECURITY_AUTO_OPEN_PERSONS) or []
-                if not stored_ao and new_ao:
-                    turn_on = True
+            stored_ao = self._get_current(CONF_SECURITY_AUTO_OPEN_PERSONS, []) or []
+            new_ao = (user_input.get(CONF_SECURITY_AUTO_OPEN_PERSONS) or []
+                      if CONF_SECURITY_AUTO_OPEN_PERSONS in user_input else stored_ao)
+            # Fix-up A-M2 / B-B1 / D-L5: the implicit opt-in NEVER blocks the
+            # save. If it cannot apply now (decision not registered because
+            # the doors arrive in this same submit, no calibrator, target 0)
+            # the intent is recorded and register_decision retries it.
+            implicit = bool(not stored_ao and new_ao and not turn_on)
+            # Fix-up D-M2: the checkbox needs someone to open for; otherwise
+            # the 7-day setup clock would run with nobody to measure.
+            if turn_on and not new_ao:
+                errors[FORM_GARAGE_AUTO_OPEN_TURN_ON] = "garage_turn_on_needs_person"
             turn_on_cal = None
             if turn_on:
                 turn_on_cal = (getattr(getattr(self, "hass", None), "data", None) or {}).get(
@@ -8946,6 +8953,27 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     user_input[CONF_GARAGE_AUTO_OPEN_ACCEPTED_AT] = now.isoformat()
                 else:
                     errors[FORM_GARAGE_AUTO_OPEN_TURN_ON] = "garage_turn_on_failed"
+            if not errors and implicit:
+                from homeassistant.util import dt as _dt_util
+                now = _dt_util.utcnow()
+                cal = (getattr(getattr(self, "hass", None), "data", None) or {}).get(
+                    DOMAIN, {}
+                ).get("decision_calibrator")
+                ok = False
+                if cal is not None:
+                    try:
+                        ok = bool(cal.accept_default(
+                            "garage_open", GARAGE_OPEN_DEFAULT_THRESHOLD, now
+                        ))
+                    except Exception:  # noqa: BLE001
+                        ok = False
+                if not ok:
+                    _LOGGER.info(
+                        "Garage auto-open: first allowlisted person saved; the opt-in "
+                        "will apply when garage_open registers"
+                    )
+                # The operator's intent is on record either way.
+                user_input[CONF_GARAGE_AUTO_OPEN_ACCEPTED_AT] = now.isoformat()
             if not errors:
                 return self.async_create_entry(
                     title="",

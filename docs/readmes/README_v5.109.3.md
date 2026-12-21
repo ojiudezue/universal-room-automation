@@ -22,7 +22,11 @@ negatives by the existing fail-safe ("I'm arriving").
   automatically; nothing automatic while `off` or after an Undo until a new false group lands. The guided fit is one shot,
   floor-bounded, lowers only.
 - **INV-S4 never actuates.** No `hass.services` call in the calibrator.
-- **INV-S5 no deploy-day noise.** `garage_open` stays `training`, threshold None, no page, until a person is allowlisted.
+- **INV-S5 no deploy-day noise.** A record that is not acting stays not acting with no page (`garage_open` stays
+  `training`, threshold None) until a person is allowlisted. A legacy ACTING record keeps its point and gets one
+  "evidence restarted" page (§13 item 1). An install whose allowlist is already non-empty is not opted in by deploy;
+  the operator ticks "turn on now". Live Store check by the coordinator 2026-12-21: Madrone `garage_open` state
+  `training`, threshold None, point None (nothing acting, so no deploy page); Wigton has no decision records.
 - **INV-S6 store survives.** `STORE_VERSION` stays 1; every new field is additive with a `raw.get` default.
 
 ## What
@@ -101,9 +105,11 @@ negatives by the existing fail-safe ("I'm arriving").
 - After the operator allowlists the first person: `garage_open` `operator_accepted`, `point_t` 0.80, `basis` `default`,
   `setup_steps.drive_in.<person>.done` false; after that person's first drive-in: done true with a peak; if the peak is
   under 0.82 a `guided` move and a "Set for this house" page with Undo.
+- Wigton: `garage_open` cannot act until its opener is installed; its setup week starts once the opener is installed and
+  the first person is allowlisted.
 
 ## Not done
-- **D5 dashboard** (`scripts/ura_training/`): out of scope by operator instruction (end of arc).
+- **D5 dashboard** (`scripts/ura_training/`): the next card (operator: "Get to it when you get to finishing training").
 - **S0 history-reach probe**: a `ura-prober` task, not a build item; perimeter / lights-on registration waits on it (§9).
 - Perimeter registration, Away score, egress floors: plan non-goals (§9).
 - Plan §6 "acting decision with >= REFIT_MIN_LABELS labels and no re-fit evaluation for ZERO_FIRE_H" trip-wire: not built

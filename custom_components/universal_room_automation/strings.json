@@ -1022,7 +1022,8 @@
           "lockout_overlaps_locks": "A lockout lock is also listed under Door locks. Remove it from one list.",
           "exclude_not_in_locks": "Every lock in Never auto-lock must also be in Door locks.",
           "away_lock_not_excluded": "Every away lock must also be in Never auto-lock, or the lock check would lock it all the time.",
-          "garage_turn_on_failed": "Could not turn on garage auto-open (the training record is not available). Try again after a restart."
+          "garage_turn_on_failed": "Could not turn on garage auto-open (the training record is not available). Try again after a restart.",
+          "garage_turn_on_needs_person": "Add a person to the auto-open list first: auto-open acts only for listed people."
         }
       },
       "coordinator_energy": {

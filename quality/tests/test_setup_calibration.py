@@ -1191,3 +1191,173 @@ async def test_day0_only_spec_registers_and_waits_for_optin():
     await _settle()
     assert rig.calls == 0 and rig.r().state == "training"
 
+
+
+# ================================================================ fix-up
+
+
+@pytest.mark.asyncio
+async def test_undo_holds_the_guided_fit():
+    """D-H1 / A-M1 repro: A drives in (0.76), day-7 fit to 0.74, Undo back
+    to 0.80, then B drives in (0.90): the point stays at 0.80."""
+    rig = guided_rig([P, Q])
+    await guided_start(rig)
+    drive_in(rig, 60, 0.76)
+    await rig.until(7 * 86400)
+    assert rig.r().threshold == 0.74
+    mv = d_of(rig).refit_moves[-1]
+    assert rig.cal.handle_action(f"URA_TRAINING|{DID}|undo|{mv['id']}", rig.now)
+    assert rig.r().threshold == 0.80
+    drive_in(rig, 9 * 86400, 0.90, subj=Q)
+    await rig.ticks(2)
+    assert rig.r().threshold == 0.80
+    # The operator's own tap still runs the fit.
+    assert rig.cal.handle_action(f"URA_TRAINING|{DID}|set_from_steps", rig.now)
+    assert rig.r().threshold == 0.74
+
+
+@pytest.mark.asyncio
+async def test_late_person_gets_own_week():
+    """A-L1: everyone done early; C listed on day 20 is not paged until
+    day 27 (their own SETUP_MAX_DAYS)."""
+    rig = guided_rig([P])
+    await guided_start(rig)
+    drive_in(rig, 60, 0.90)
+    await rig.until(20 * 86400)
+    rig.subjects = [P, Q]
+    await rig.until(20 * 86400 + 3600)
+    await rig.until(27 * 86400)
+    assert keys(rig, "setup_deadline:") == []
+    await rig.until(27 * 86400 + 2 * 3600)
+    assert keys(rig, "setup_deadline:") == [f"setup_deadline:{DID}"]
+
+
+@pytest.mark.asyncio
+async def test_undo_of_set_restores_previous_basis():
+    """A-L3 / D-L2: undoing an operator / history set restores the earlier
+    point under its earlier basis (default), never `operator`."""
+    rig = guided_rig([P])
+    await guided_start(rig)
+    drive_in(rig, 60, 0.78)  # guided -> 0.76
+    rig.cal.set_operating_point(DID, 0.85, "operator", rig.now, explicit=True)
+    mv = d_of(rig).refit_moves[-1]
+    assert rig.cal.undo(DID, mv["id"], rig.now)
+    assert (rig.r().threshold, rig.r().basis) == (0.76, "guided")
+    # A stored legacy move without from_basis falls back to default.
+    rig.cal.set_operating_point(DID, 0.88, "operator", rig.now, explicit=True)
+    mv = d_of(rig).refit_moves[-1]
+    mv["from_basis"] = None
+    assert rig.cal.undo(DID, mv["id"], rig.now)
+    assert rig.r().basis == "default"
+
+
+@pytest.mark.asyncio
+async def test_undo_noop_while_off_and_on_corrupt_from():
+    rig = await opted()
+    rig.cal.set_operating_point(DID, 0.85, "operator", rig.now, explicit=True)
+    mv = d_of(rig).refit_moves[-1]
+    rig.cal.turn_off(DID, rig.now)
+    assert rig.cal.undo(DID, mv["id"], rig.now) is False
+    assert d_of(rig).point_t == 0.85
+    rig.cal.accept_default(DID, 0.80, rig.now)
+    mv["from"] = "garbage"
+    assert rig.cal.handle_action(f"URA_TRAINING|{DID}|undo|{mv['id']}", rig.now) is False
+    assert rig.r().threshold == 0.85
+
+
+@pytest.mark.asyncio
+async def test_raise_from_below_floor_lands_on_floor():
+    """D-L1: operator point 0.60 (< floor 0.70) + a false burst: the raise
+    ends at 0.70, never at 0.61."""
+    rig = Rig()
+    await rig.start()
+    rig.cal.set_operating_point(DID, 0.60, "operator", rig.now, explicit=True)
+    await _burst(rig, [600, 1800])
+    await rig.until(2 * 3600)
+    assert rig.r().threshold == 0.70
+
+
+@pytest.mark.asyncio
+async def test_non_dict_record_resets_and_pages():
+    rig = Rig(store=_Store({"decisions": {DID: ["not", "a", "dict"]}}))
+    await rig.start()
+    assert rig.r().state == "training"
+    assert keys(rig, "record_reset:") == [f"record_reset:{DID}"]
+
+
+@pytest.mark.asyncio
+async def test_raise_page_names_typed_override():
+    """D-L4: with a typed confidence in force the raise page says so."""
+    rig = await opted()
+    rig.cal.note_override(DID, 0.85)
+    await _burst(rig, [600, 1800])
+    await rig.until(2 * 3600)
+    msg = [p for p in rig.pages if p["key"].startswith("raise:")][0]["message"]
+    assert "typed confidence 0.85 is in force" in msg
+
+
+@pytest.mark.asyncio
+async def test_day0_cancelled_by_stop_retries_on_register():
+    """B2: a fit cancelled by a stop/restart did not mark the hash; the next
+    register (after the restart) runs it again."""
+    gate = asyncio.Event()
+    calls = []
+
+    async def day0(hass):
+        calls.append(1)
+        if len(calls) == 1:
+            await gate.wait()
+        return {"t": 0.75}
+
+    store = _Store()
+    rig = Rig(store=store)
+    await rig.start(day0_fit=day0)
+    rig.cal.accept_default(DID, 0.80, rig.now)
+    await _settle()
+    await rig.cal.async_stop()
+    await _settle()
+    rig2 = Rig(store=_Store(store.data))
+    rig2.now = rig.now
+    await rig2.start(day0_fit=day0)
+    await _settle()
+    assert len(calls) == 2
+    assert (d_of(rig2).point_t, d_of(rig2).basis) == (0.75, "history_fit")
+    rig3 = Rig(store=_Store(rig2.cal._payload()))
+    await rig3.start(day0_fit=day0)
+    await _settle()
+    assert len(calls) == 2  # completed once for this hash
+
+
+@pytest.mark.asyncio
+async def test_day0_write_stamped_after_await():
+    """B3: the point is stamped with the time after the await."""
+    import unittest.mock as um
+
+    from homeassistant.util import dt as dt_util
+
+    async def fit():
+        return {"t": 0.75}
+
+    rig, day0 = _day0_rig(fit)
+    await rig.start(day0_fit=day0)
+    later = rig.now + timedelta(seconds=25)
+    with um.patch.object(dt_util, "utcnow", lambda: later):
+        rig.cal.accept_default(DID, 0.80, rig.now)
+        await _settle()
+    assert d_of(rig).point_set_at == later
+
+
+@pytest.mark.asyncio
+async def test_offer_survives_evidence_reset():
+    """B4: a stored offer on a decision with no point survives a hash
+    reset, so its Accept button still works."""
+    stored = {"decisions": {DID: {
+        "ledger_hash": "old", "registered_at": T0.isoformat(), "state": "offered",
+        "threshold": None, "offer": {"t": 0.74}, "table_version": 1,
+        "lr_table": {"base_odds": 1.0, "signals": {}},
+    }}}
+    rig = Rig(store=_Store(stored))
+    await rig.start()
+    assert rig.r().declined_offer == {"t": 0.74}
+    assert rig.cal.handle_action(f"URA_TRAINING|{DID}|accept", rig.now)
+    assert rig.r().threshold == 0.74

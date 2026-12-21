@@ -856,6 +856,25 @@ async def test_option_override_is_reported_to_the_calibrator():
     assert r2.cal.result("garage_open").overridden_by_consumer is False
 
 
+@pytest.mark.asyncio
+async def test_recorded_optin_applies_at_registration():
+    """Fix-up A-M2 / B-B1: an allowlist save that could not opt in records
+    the intent; garage_open registering with a non-empty allowlist and no
+    point applies it. A turned-off decision is never re-enabled, and no
+    recorded intent = no opt-in (INV-S5)."""
+    r = await make(opts=_opts(garage_auto_open_accepted_at="2026-12-21T08:00:00+00:00"))
+    res = r.cal.result("garage_open")
+    assert (res.state, res.threshold, res.basis) == ("operator_accepted", 0.80, "default")
+    r.cal.turn_off("garage_open", r.w.now)
+    r.ao.register_decision()
+    assert r.cal.result("garage_open").state == "off"
+    r2 = await make()
+    assert r2.cal.result("garage_open").state == "training"
+    r3 = await make(opts=_opts(garage_auto_open_accepted_at="2026-12-21T08:00:00+00:00",
+                               security_auto_open_persons=[]))
+    assert r3.cal.result("garage_open").state == "training"
+
+
 def test_default_threshold_is_the_access_graduation_confidence():
     assert const.GARAGE_OPEN_DEFAULT_THRESHOLD == 0.80
     assert const.GARAGE_OPEN_DEFAULT_THRESHOLD == const.GRAD_CONFIDENCE_ACCESS
@@ -1427,7 +1446,7 @@ def _fake(options=None, cal=None):
 async def test_security_form_turn_on_accepts_default_and_records_the_opt_in():
     cls = _step()
     cal = _Cal()
-    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+    res = await cls.async_step_coordinator_security(_fake(options={"security_auto_open_persons": [P]}, cal=cal), {
         "security_garage_entities": [DOOR_A], "garage_auto_open_turn_on": True,
     })
     assert res["type"] == "create_entry"
@@ -1441,7 +1460,7 @@ async def test_security_form_turn_on_accepts_default_and_records_the_opt_in():
     })
     assert cal2.calls == [] and "garage_auto_open_accepted_at" not in res2["data"]
     # Accept refused: error, no save.
-    res3 = await cls.async_step_coordinator_security(_fake(cal=_Cal(ok=False)), {
+    res3 = await cls.async_step_coordinator_security(_fake(options={"security_auto_open_persons": [P]}, cal=_Cal(ok=False)), {
         "garage_auto_open_turn_on": True,
     })
     assert res3["type"] == "form"
@@ -1472,11 +1491,34 @@ async def test_allowlist_save_is_optin_no_second_tap():
         "security_auto_open_persons": [],
     })
     assert res3["type"] == "create_entry" and cal3.calls == []
-    res4 = await cls.async_step_coordinator_security(_fake(), {
-        "security_auto_open_persons": [P],
+    # Fix-up A-M2 / B-B1 / D-L5: no calibrator, or the decision refuses
+    # (not registered / target 0): the save still goes through and the
+    # intent is recorded for register_decision to apply.
+    for fake in (_fake(), _fake(cal=_Cal(ok=False))):
+        res4 = await cls.async_step_coordinator_security(fake, {
+            "security_auto_open_persons": [P],
+        })
+        assert res4["type"] == "create_entry"
+        assert res4["data"]["security_auto_open_persons"] == [P]
+        datetime.fromisoformat(res4["data"]["garage_auto_open_accepted_at"])
+
+
+@pytest.mark.asyncio
+async def test_turn_on_checkbox_needs_an_allowlisted_person():
+    """Fix-up D-M2: the checkbox with nobody allowlisted (stored or in this
+    submit) is refused, so no 7-day clock starts and nothing is accepted."""
+    cls = _step()
+    cal = _Cal()
+    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+        "garage_auto_open_turn_on": True,
     })
-    assert res4["type"] == "form"
-    assert res4["errors"] == {"garage_auto_open_turn_on": "garage_turn_on_failed"}
+    assert res["type"] == "form"
+    assert res["errors"] == {"garage_auto_open_turn_on": "garage_turn_on_needs_person"}
+    assert cal.calls == []
+    res2 = await cls.async_step_coordinator_security(_fake(cal=cal), {
+        "garage_auto_open_turn_on": True, "security_auto_open_persons": [P],
+    })
+    assert res2["type"] == "create_entry" and cal.calls == [("garage_open", 0.80)]
 
 
 @pytest.mark.asyncio
@@ -1486,7 +1528,7 @@ async def test_security_form_turn_on_waits_for_validation_and_needs_the_calibrat
     accepted_at); A6: no calibrator loaded = a form error, not a silent drop."""
     cls = _step()
     cal = _Cal()
-    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+    res = await cls.async_step_coordinator_security(_fake(options={"security_auto_open_persons": [P]}, cal=cal), {
         "security_lock_entities": ["lock.front"], "security_lockout_entities": ["lock.front"],
         "garage_auto_open_turn_on": True,
     })
@@ -1494,7 +1536,7 @@ async def test_security_form_turn_on_waits_for_validation_and_needs_the_calibrat
     assert res["errors"] == {"security_lockout_entities": "lockout_overlaps_locks"}
     assert cal.calls == []
     # No calibrator in hass.data: error, nothing saved.
-    res2 = await cls.async_step_coordinator_security(_fake(), {
+    res2 = await cls.async_step_coordinator_security(_fake(options={"security_auto_open_persons": [P]}), {
         "security_garage_entities": [DOOR_A], "garage_auto_open_turn_on": True,
     })
     assert res2["type"] == "form"

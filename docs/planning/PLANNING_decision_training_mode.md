@@ -204,8 +204,9 @@ get recall credit as today but no step credit) gets a `done_by` label; its peak 
 
 **Guided fit (one shot).** When every listed subject's `drive_in` is done and `guided_applied` is False:
 `g = highest grid value ≤ min(observed peaks) − GUIDED_MARGIN`, bounded below by `REFIT_FLOOR[safety_class]`.
-- Applies only when the current basis is `default`, `history_fit` or `legacy` (never over `operator`, `refit` or
-  `guided`; an operator-chosen number is not overridden by one drive-in).
+- Applies only when the current basis is `default`, `history_fit`, `legacy` or `guided` (never over `operator` or
+  `refit`; an operator-chosen number is not overridden by one drive-in). `guided` is allowed so the one re-run for a
+  new person set can apply (fix-up D-L6). Nothing automatic runs while an Undo hold is set (fix-up D-H1).
 - If `g < point_t`: set `point_t = g`, `basis = guided`, page once with the numbers and Undo ("Ezinne's arrival scored 0.71;
   the door now opens at 0.69 for this house"). If `g` would be below the floor, set the floor and page that the person's
   evidence is weak (name the missing signal from the LR table).
@@ -468,3 +469,18 @@ opt-in, once per ledger).
     (form error) — nothing acts below the floor unless the operator sets it explicitly. Pinned by a test.
 13. **Defensive duplicates** (drill-GREEN alone, RED together): the cap check behind `_snap_up` returning None; the
     day-0 `off` check behind `set_operating_point`'s refusal of automatic writes while off.
+
+### Fix-up (reviews A/B/D/G, 2026-12-21)
+14. **Undo holds the guided fit too** (D-H1/A-M1): `_update_setup` returns while `undo_hold`; only the operator's
+    "set from what we have" tap passes.
+15. **Implicit allowlist opt-in never blocks the Security save** (A-M2/B-B1/D-L5): on failure the save goes through,
+    `garage_auto_open_accepted_at` records the intent and `register_decision` applies it when `garage_open` registers
+    with a non-empty allowlist and no point (a turned-off decision keeps its point, so it is never re-enabled there).
+16. **"Turn on now" needs a listed person** (D-M2): refused with `garage_turn_on_needs_person`. Chosen over
+    record-the-intent because the allowlist is on the same form: the fix is one field away, and a recorded intent with
+    nobody listed would be a second, invisible opt-in path.
+17. **Per-person setup week** (A-L1): a person listed after the first pass gets `since` and their own SETUP_MAX_DAYS.
+18. LOWs: Undo restores the previous basis (set moves record `from_basis`; legacy fallback `default`), Undo is a no-op
+    while off and on a corrupt `from`; a raise never ends below the floor; a non-dict stored record resets with a page;
+    raise pages name a typed confidence in force; a day-0 fit cancelled by a stop retries at the next register (hash
+    marked on completion) and stamps its write after the await; an offer on a point-less record survives a hash reset.

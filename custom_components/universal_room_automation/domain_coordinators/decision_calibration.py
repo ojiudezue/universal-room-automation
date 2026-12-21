@@ -557,6 +557,7 @@ class DecisionCalibrator:
         self._stopped = False  # B-M1: no resubscribe / save after stop
         self._paged: dict[str, str] = {}  # key -> ISO day
         self._tasks: set[Any] = set()  # day-0 fits (cancelled in async_stop)
+        self._day0_running: set[str] = set()
         self.evaluations = 0  # since setup (diagnostic)
 
     # ------------------------------------------------------------ store
@@ -646,8 +647,10 @@ class DecisionCalibrator:
         if d is None:
             d = _Decision(spec.decision_id)
             raw = self._raw_loaded.get(spec.decision_id)
-            if isinstance(raw, dict):
+            if raw is not None:
                 try:
+                    if not isinstance(raw, dict):  # D-L3: same exit as a bad field
+                        raise TypeError(f"record is {type(raw).__name__}")
                     d.load(raw)
                 except Exception:  # noqa: BLE001
                     # INV-S1 exit 3: this record only; reset and say so.
@@ -689,6 +692,9 @@ class DecisionCalibrator:
             d.lr_table = self._derive_table(d)
             d.table_version = max(1, d.table_version + 1)
         d.last_accrual = now
+        if d.opted_in_at is not None and d.point_t is not None and d.state in ACTING_STATES:
+            # B2: a fit cancelled by a restart never marked the hash; retry it.
+            self._maybe_day0(d, now, True)
         self._resubscribe()
         self._save()
 
@@ -711,7 +717,7 @@ class DecisionCalibrator:
                              for k, v in old.setup_steps.items()}
         # The new ledger starts now: the re-fit counts only its labels.
         fresh.refit_marker = None
-        if old.state == DECLINED:
+        if old.offer is not None and old.point_t is None:
             # v5.109.0 drain: the pending decline keeps its offer.
             fresh.offer = old.offer
             fresh.declined_at = old.declined_at
@@ -1420,6 +1426,8 @@ class DecisionCalibrator:
                 self._save()
                 return
             to = self._snap_up(min(REFIT_CAP, round(d.point_t + REFIT_STEP, 2)))
+            if to is not None:  # D-L1: a raise never ends below the floor
+                to = max(to, self._snap_up(self._floor(spec)) or to)
             if to is None or to <= d.point_t + 1e-9:
                 self._save()
                 return
@@ -1430,7 +1438,9 @@ class DecisionCalibrator:
                 f"raise:{mv['id']}", now,
                 f"Raised after false actions: {d.decision_id}",
                 f"{n} false actions in {DRIFT_WINDOW_DAYS} days (expected about "
-                f"{expected:.1f}). {d.decision_id} now acts at {to:.2f} (was {frm:.2f}).",
+                f"{expected:.1f}). {d.decision_id} now acts at {to:.2f} (was {frm:.2f})."
+                + (f" Your typed confidence {d.override_t:.2f} is in force; {to:.2f} is "
+                   "the house's own number." if d.override_t is not None else ""),
                 actions=[
                     {"action": f"{TRAINING_ACTION_PREFIX}{d.decision_id}|undo|{mv['id']}",
                      "title": "Undo"},
@@ -1478,11 +1488,13 @@ class DecisionCalibrator:
         except Exception:  # noqa: BLE001
             return []
 
-    def _mark_steps(self, d: _Decision, subjects: list[str]) -> None:
+    def _mark_steps(self, d: _Decision, subjects: list[str],
+                    now: datetime | None = None) -> None:
         """A step is done for a subject when an episode whose PRIMARY subject
         (the group's highest-peak member) is that person gets a ``done_by``
         label. Co-riders get recall credit, never step credit."""
         for step in d.spec.setup_steps:
+            first = step.id not in d.setup_steps
             rec = d.setup_steps.setdefault(step.id, {})
             by_group: dict[str, list[dict[str, Any]]] = {}
             for ep in d.episodes:
@@ -1503,7 +1515,10 @@ class DecisionCalibrator:
                              "peak": round(float(primary["score"]), 4),
                              "at": primary.get("labelled_at")}
             for subj in subjects:
-                rec.setdefault(subj, {"done": False})
+                # A-L1: each person's week starts when they are first listed.
+                # (people listed at the first pass count from the opt-in).
+                rec.setdefault(subj, {"done": False,
+                                      "since": None if first else _iso(now)})
 
     def _step_peaks(self, d: _Decision, subjects: list[str]) -> dict[str, float]:
         """Subject -> lowest peak over its done per-subject steps (all
@@ -1531,18 +1546,36 @@ class DecisionCalibrator:
         subjects = self._subjects(d)
         if d.guided_applied and any(s not in d.guided_subjects for s in subjects):
             d.guided_applied = False  # a new subject reopens the fit once
-        self._mark_steps(d, subjects)
+        self._mark_steps(d, subjects, now)
         if not subjects or d.guided_applied:
+            return False
+        if d.undo_hold:
+            # D-H1 / A-M1: an Undo holds EVERY automatic writer (the guided
+            # fit included) until a new false group lands; the operator's
+            # "set from what we have" tap is the only way past it.
             return False
         peaks = self._step_peaks(d, subjects)
         if len(peaks) == len(subjects):
             return self._guided_fit(d, now, peaks)
-        start = d.opted_in_at or d.point_set_at
-        if (start is not None and not d.deadline_paged
-                and (now - start).total_seconds() >= SETUP_MAX_DAYS * 86400):
+        anchor = d.opted_in_at or d.point_set_at
+        due = []
+        for subj in subjects:
+            if subj in peaks:
+                continue
+            recs = [(d.setup_steps.get(st.id) or {}).get(subj) or {}
+                    for st in spec.setup_steps if st.per_subject]
+            if any(r.get("deadline_paged") for r in recs):
+                continue
+            since = max([x for x in [anchor] + [_dt(r.get("since")) for r in recs]
+                         if x is not None], default=None)
+            if since is not None and (now - since).total_seconds() >= SETUP_MAX_DAYS * 86400:
+                due.append(subj)
+                for r in recs:
+                    r["deadline_paged"] = True
+        if due:
             d.deadline_paged = True
             moved = self._guided_fit(d, now, peaks) if peaks else False
-            missing = [s for s in subjects if s not in peaks]
+            missing = due
             self._page(
                 f"setup_deadline:{d.decision_id}", now,
                 f"Setup: still waiting on {len(missing)}: {d.decision_id}",
@@ -1641,15 +1674,30 @@ class DecisionCalibrator:
         still there, same hash, not off; a fit replaces only a default)."""
         d = self._decisions.get(decision_id)
         if d is None or d.spec is None or d.spec.day0_fit is None:
+            self._day0_running.discard(decision_id)
             return
         try:
             res = await asyncio.wait_for(d.spec.day0_fit(self._hass), DAY0_FIT_TIMEOUT_S)
         except asyncio.CancelledError:
+            self._day0_running.discard(decision_id)
             raise
         except Exception:  # noqa: BLE001 (incl. timeout)
             _LOGGER.warning("Decision calibration: day-0 fit failed for %s",
                             decision_id, exc_info=True)
+            res = None
+        self._day0_running.discard(decision_id)
+        d1 = self._decisions.get(decision_id)
+        if d1 is not None and d1.ledger_hash == ledger_hash and not self._stopped:
+            d1.day0_attempted_hash = ledger_hash
+            self._save()
+        if res is None:
             return
+        try:  # B3: stamp the write with the time after the await
+            from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+            now = dt_util.utcnow()
+        except Exception:  # noqa: BLE001
+            pass
         d2 = self._decisions.get(decision_id)
         if (self._stopped or d2 is None or d2.spec is None
                 or d2.ledger_hash != ledger_hash or d2.state == OFF):
@@ -1732,6 +1780,7 @@ class DecisionCalibrator:
             self._maybe_day0(d, now, explicit)
             return True
         frm = d.point_t
+        prev_basis = d.basis
         d.point_t = snapped
         d.basis = basis
         d.state = OPERATOR_ACCEPTED
@@ -1747,7 +1796,7 @@ class DecisionCalibrator:
             d.refit_moves.append({
                 "id": uuid.uuid4().hex[:12], "from": frm, "to": snapped,
                 "dir": "set", "reason": basis, "at": now.isoformat(),
-                "group": None, "from_basis": None,
+                "group": None, "from_basis": prev_basis,
             })
             del d.refit_moves[:-REFIT_MOVES_KEPT]
         self._save_now()
@@ -1757,10 +1806,11 @@ class DecisionCalibrator:
     def _maybe_day0(self, d: _Decision, now: datetime, explicit: bool) -> None:
         if not explicit or d.spec is None or d.spec.day0_fit is None:
             return
-        if d.day0_attempted_hash == d.ledger_hash:
+        if d.day0_attempted_hash == d.ledger_hash or d.decision_id in self._day0_running:
             return
-        d.day0_attempted_hash = d.ledger_hash
-        self._save()
+        # B2: the hash is marked only when the fit ends (not when cancelled
+        # by a stop), so a restart mid-fit retries at the next register.
+        self._day0_running.add(d.decision_id)
         self._spawn(self._run_day0(d.decision_id, d.ledger_hash, now))
 
     def accept_default(self, decision_id: str, threshold: Any,
@@ -1812,12 +1862,21 @@ class DecisionCalibrator:
         d = self._decisions.get(decision_id)
         if d is None or d.spec is None or self._load_failed or not d.refit_moves:
             return False
+        if d.state == OFF:
+            return False  # A-L4: no write while off
         last = d.refit_moves[-1]
         if last.get("id") != move_id or last.get("dir") == "undo" or last.get("from") is None:
             return False
+        try:
+            restored = float(last["from"])
+        except (TypeError, ValueError):
+            return False  # A-L4: corrupt stored move
+        if not (0.0 < restored <= 1.0):
+            return False
         frm = d.point_t
-        d.point_t = float(last["from"])
-        d.basis = last.get("from_basis") or BASIS_OPERATOR
+        d.point_t = restored
+        # A-L3 / D-L2: restore the previous basis, never relabel as operator.
+        d.basis = last.get("from_basis") or BASIS_DEFAULT
         d.point_set_at = now
         d.refit_marker = now
         d.undo_hold = True
@@ -1837,7 +1896,7 @@ class DecisionCalibrator:
                 or d.state not in ACTING_STATES or not d.spec.setup_steps):
             return False
         subjects = self._subjects(d)
-        self._mark_steps(d, subjects)
+        self._mark_steps(d, subjects, now)
         peaks = self._step_peaks(d, subjects)
         if not peaks:
             return False

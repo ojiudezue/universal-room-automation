@@ -2095,7 +2095,31 @@ class AutoOpenController:
         except Exception:  # noqa: BLE001
             _LOGGER.warning("Garage auto-open: calibrator register failed", exc_info=True)
             return False
+        self._apply_pending_optin(cal)
         return True
+
+    def _apply_pending_optin(self, cal: Any) -> None:
+        """Training fix-up A-M2 / B-B1: an allowlist save whose implicit
+        opt-in could not apply (decision not registered yet, target 0, ...)
+        recorded ``garage_auto_open_accepted_at``; apply it now, but only
+        for a decision that was NEVER opted in (no point; ``off`` keeps its
+        point, so a turned-off decision is never re-enabled here) and only
+        while someone is allowlisted."""
+        from ..const import (  # noqa: PLC0415
+            CONF_GARAGE_AUTO_OPEN_ACCEPTED_AT,
+            GARAGE_OPEN_DEFAULT_THRESHOLD,
+        )
+
+        if not self._cfg().get(CONF_GARAGE_AUTO_OPEN_ACCEPTED_AT) or not self.persons():
+            return
+        try:
+            res = cal.result(_DECISION_ID)
+            if getattr(res, "point_t", None) is not None or res.state != "training":
+                return
+            if cal.accept_default(_DECISION_ID, GARAGE_OPEN_DEFAULT_THRESHOLD, self._c.now()):
+                _LOGGER.info("Garage auto-open: recorded opt-in applied at registration")
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Garage auto-open: pending opt-in failed", exc_info=True)
 
     # -------------------------------------------------------------- gates
 
