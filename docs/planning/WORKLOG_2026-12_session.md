@@ -21,3 +21,4 @@
 - 2026-12-19 06:33 **v5.108.61** — v5.108.61 — EV-charge battery hold stops re-sending the same reserve every tick; four overnight fixes (cards: EC-EVSE-HOLD-RESERVE-RESEND-1,NM-ECHO-GUARD-SEND-RACE-1,OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1,TEST-SUITE-POLLUTION-AND-STALE-DRILLS-1,D7-PERIMETER-PAIR-DRILL-STALE-1)
 - 2026-12-19 06:40 **v5.108.62** — v5.108.62 — Per-room night-light quiet hours; the bed sensor holds Master Bedroom through the night (12 h cap) (cards: NIGHT-LIGHT-QUIET-HOURS-1,BED-SENSOR-P22-STILL-HOLDER-1)
 - 2026-12-20 16:15 **v5.109.0** — v5.109.0 — Garage auto-open for arriving people, decision training mode, and the garage close fixes (cards: GARAGE-ARRIVE-DEPART-AUTO-1,DECISION-TRAINING-MODE-1)
+- 2026-12-20 19:51 **v5.109.1** — v5.109.1 — Energy coordinator for a house with a charger and no home battery ("charger-only profile") (cards: WIGTON-EVSE-EVIQO-1,EC-FUNCTION-ISOLATION-1)
