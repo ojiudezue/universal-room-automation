@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T03:14:14-06:00_ - _Data commit: `532c9a67fe5e`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T05:05:49-06:00_ - _Data commit: `0e5514392efe`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -794,15 +794,17 @@ _created 2026-12-07 14:10 · updated 2026-12-19 08:20_
 
 ### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **garage** - status: **in_progress** - approval: **explicit**
-_created 2026-12-21 03:17 · initial_
+_created 2026-12-21 03:17 · updated 2026-12-21 05:10 · refined_
 - **Problem / Solution:**
   - Problem: to turn on garage auto-open for one person, the operator fills in eight or nine settings across two screens (people list, turn-on tick, door, phone trackers, in-car sensors, required evidence, approach cameras) and checks two ph...
 - **Origin:** 2026-12-21 - operator reacted to the Madrone guinea-pig settings list
 - **Why:** Setup friction kills the feature (no-shadow-mode doctrine: features die when not switched on). The training reframe already made allowlisting the opt-in; the remaining fields are derivable.
-- **Next:** ura-planner writing the plan (prior-art scan, per-field derivation, measure: which fields can be derived at Madrone and Wigton today). Then build after v5.109.3.
+- **Next:** Build running (ura-builder, worktree garage-one-step from release-v5.109.3 7187504be). Then 3 framing-disjoint reviews + goal fidelity, orchestrator mutation, ship as v5.109.4.
 - **Tags:** tier-2, institutional-context, measure-before-build, registry-not-names
 - **Refs:** docs/planning/PLANNING_garage_arc_completion.md; docs/planning/AUDIT_garage_completion_b0.md
-- **Forensic keys (1):**
+- **Forensic keys (3):**
+  - `reviews_2026_12_21`: Build a91f5738a (tag pre-review-v5.109.4). Reviews: A SHIP+3 MED, B FIX (3 MED), D FIX (HIGH: a login is not ownership - a login-linked iPhone 'Vulpo' on Oji's HA login would count as his phone + CarPlay in-car -> could open for Oji whil...
+  - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
   - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
 
 ### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
@@ -984,16 +986,16 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#8 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **in_progress** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-21 03:12 · refined ×6_
+_created 2026-12-20 11:49 · updated 2026-12-21 05:05 · refined ×6_
 - **Problem / Solution:**
   - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
 - **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
 - **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
-- **Next:** Fix-up running. Then review C (mutation) + validator full suite, orchestrator mutation, operator checkpoint, deploy v5.109.3 with the approach-camera change. THEN D5 dashboard prototypes.
+- **Next:** Validator name-diff on the merged release (running, rerun with 180 s per-test timeout after a network hang). Then Tier-3 operator checkpoint, merge training + one-step + car-count, deploy, restart in the local morning, live-validate. The...
 - **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
 - **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
 - **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (8):**
+- **Forensic keys (11):**
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
   - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
@@ -1002,6 +1004,9 @@ _created 2026-12-20 11:49 · updated 2026-12-21 03:12 · refined ×6_
   - `plan_reviews_2026_12_20`: 3 Tier-3 plan reviews FIX-PLAN on rev 3 (CRITICAL: Store major bump -> HA migrate NotImplementedError -> every decision unavailable at Madrone; HIGH: point lost on ledger reset, hourly upward ratchet to 0.99, graduation rewrite each tick...
   - `operator_2026_12_20_dashboard`: Operator on the /ura-training page: 'this looks really terrible. I mean atrocious' -> layout bug fixed (styles were only attached when no decision existed; ceed154f1). Then: 'just build a couple of visual prototypes. Try and use the ura ...
   - `reviews_2026_12_21`: G SHIP (board fixes applied). B SHIP + B1 MED. A FIX-REQUIRED (M1 guided fit ignores Undo, M2 first allowlist save can be refused). D FIX-REQUIRED (H1 = A-M1; M2 checkbox with empty allowlist starts clock; M1 hash bump: live Store checke...
+  - `review_C_2026_12_21`: Review C (mutation, 227 single-site drills on f67aadc42): FIX-REQUIRED. 131 RED, 95 GREEN, 1 no-op. Must-fix GREEN sites before ship: hash-reset carry (10 fields, only state/point_t/basis anchored); restart round-trip of undo_hold/setup_...
+  - `review_C_fixup_2026_12_21`: 1428183f4 (tests only): every HIGH/MEDIUM green row from review C now RED on revert; both 'decide' items were already correct (set_from_steps refused while off; result() never hands a threshold at target 0). Pair drills red. Accepted gap...
+  - `orchestrator_verify_2026_12_21`: My drills on training-setup-calibration 1428183f4: refit undo hold removed -> RED; guided-fit undo hold removed -> RED; undo_hold not restored on load -> RED (2); baseline 153 passed, git clean.
 
 ## 🔍 Review (3)
 _under review_
@@ -2277,7 +2282,7 @@ _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#6 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 10:40 · updated 2026-12-21 03:14 · refined ×7_
+_created 2026-12-20 10:40 · updated 2026-12-21 04:43 · refined ×7_
 - **⏰ Due:** 2026-12-21 08:00 — Restart Madrone + Wigton (not while Wigton is in sleep), then live-validate per README_v5.109.2 Live section and write the validation table back.
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
@@ -2287,7 +2292,7 @@ _created 2026-12-20 10:40 · updated 2026-12-21 03:14 · refined ×7_
 - **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (31):**
+- **Forensic keys (42):**
   - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
@@ -2319,6 +2324,17 @@ _created 2026-12-20 10:40 · updated 2026-12-21 03:14 · refined ×7_
   - `camera_plan_2026_12_21`: A (code, building on branch garage-approach-designation): a camera the operator designates for a door counts unless it is a room camera; perimeter-list and garage-area rules dropped. Plus census fix: a camera on both egress and perimeter...
   - `operator_2026_12_21_in_garage_car`: 'We can also move garage b cam from the outside list as well. Not sure it's value there anyway. It inside the garage. In the garage code it's use is like the ratgdo. It's a free confirmation sensor that the car did arrive. Or that it lef...
   - `in_garage_car_design_2026_12_21`: TODAY (v5.109.2): garage_vehicle = the garage ROOM's camera vehicle legs + the opener's in-bay laser; used for arrival confirm (_watch_entry) and close safety (edge-only, INV-C6). Gaps: (1) Madrone's Garage A/B rooms have no room_cameras...
+  - `frigate_car_tracking_2026_12_21`: MEASURED: Frigate 2 config snapshot 2026-12-18 (homelab-automation/configs/snapshots/frigate2/config-2026-12-18.yaml) has NO objects.track list on garage_a / garage_b, so Frigate's default (person only) applies; doorbell_lite tracks [per...
+  - `frigate_car_tracking_done_2026_12_21`: DONE 03:27 CST: Frigate 2 /home/okosisi/config/config.yaml garage_a + garage_b gained objects.track [person, car] (backup config.yaml.bak-2026-12-21-pre-garage-car-track); container restarted, healthy; HA Frigate entry reloaded -> sensor...
+  - `one_step_findings_2026_12_21`: Planner probes: (1) GARAGE_IN_CAR_ON_STATES includes 'bluetooth a2dp'/'bluetooth hfp' since v5.109.2; on Oji's iPhone 39/50 A2DP readings were at home (earbuds/speakers) -> NOT an in-car signal; do NOT use audio_output as Oji's in-car se...
+  - `operator_2026_12_21_protect_xcheck`: 'Protect can count cars too right. Do we want that cross check in a 2 nvr house like mine? Check prior art first'
+  - `protect_xcheck_2026_12_21`: Prior art: Protect has no car COUNT, only binary 'Vehicle detected' + Vehicle event per camera device (Garage A/B, Doorbell Lite). Manual §1.3 / ~600: FP mitigation = cross-corroboration by the other NVR family, not duration gates; two F...
+  - `correction_2026_12_21_B_vehicle_alerts`: I told the operator B would add 23:00-05:00 vehicle alerts from doorbell_lite. WRONG per manual ~606: a camera on BOTH egress and perimeter lists is 'dual-role' and gets NO vehicle legs; its person alerts go through the D10.5 gate (known...
+  - `operator_2026_12_21_nvr_down`: 'How do we handle one NVR down scenarios? Check prior art as well'
+  - `nvr_down_design_2026_12_21`: Reuses CameraTwinHealth (twin map group_for + device liveness, 120 s grace, existing MEDIUM 'one NVR down, other covering' page). Both live -> agreement needed for the departure close. Protect down -> Frigate + settle rule. Frigate down ...
+  - `car_count_build_2026_12_21`: BUILT on branch garage-car-count (6e67c4e83 + 543176056, tag pre-review-v5.109.5, README_v5.109.5): moving-car seen/gone episodes, arrival confirm, departure close without the phone (waiver only if the car camera saw no person), two-NVR ...
+  - `car_count_fixup_2026_12_21`: Reviews A FIX (2 MED), B SHIP (1 MED), D SHIP (2 MED) -> all fixed incl. LOWs (875c8bea1, 21ea9295c): person check on any car-touched binding; no car path without a camera person count; seen = total count change held 5 s (moving count ne...
+  - `orchestrator_verify_2026_12_21`: My own drills on garage-car-count 21ea9295c: removing the person check on car bindings -> RED; bypassing the 5 s seen hold -> RED; waiver always on -> RED; baseline green, git clean. Grep: no added line emits open_cover; note_car_entry o...
 
 ## 🅿️ Parked (163)
 _revisit-trigger set_
