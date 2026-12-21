@@ -41,14 +41,23 @@ restored → 204 passed). Full-suite name-diff vs 958796cd7: see the validation 
 re-import left parent-package bindings stale, breaking ~90 later `test_ec_*` tests in some orders) was found by the
 name-diff and fixed in 8fd65fce5.
 
-## Live validation (prospective; replaced by the validated table after restart)
+## Validated 2026-12-20 (post-restart, both houses on v5.109.1 via Marketplace install)
 
-- **Madrone:** `rate_plan_source` legacy, `battery_configured: true`, `evse_control_permitted: true` on the EC
-  diagnostic sensor; battery strategy and reserve unchanged; next TOU boundary still switches `switch.garage_a` with URA
-  context; no new WARNING/ERROR from the energy coordinator.
-- **Wigton (after enabling the EC with the Eviqo slot A and Rate plan = No rate plan):** EC entities exist,
-  `battery_configured: false`, `rate_plan_source: none`, `tou_file_status` disabled; zero EC NM pages; zero URA service
-  calls to `switch.evipower_dfk9_charging` / `number.evipower_dfk9_current_limit`; HVAC energy constraint neutral.
+| Criterion | Result | Evidence |
+|---|---|---|
+| Install | PASS | `update.universal_room_automation_update` installed v5.109.1 at both houses; manifest `v5.109.1`; HA RUNNING after restart (19:55) |
+| Madrone unchanged (D2b/INV-3) | PASS | `sensor.ura_energy_coordinator_tou_period` attrs `rate_plan_source: legacy`, `battery_configured: true`, `evse_control_permitted: true`, `tou_file_status: ok`; battery strategy `self_consumption`; no URA WARNING/ERROR in the error log after restart |
+| Madrone TOU boundary still drives `switch.garage_a` | as-expected, not yet observable | next boundary after restart; the golden-day test covers it in-suite |
+| Wigton EC on, charger only | PASS | Coordinator Manager options: energy coordinator enabled, slot A = `switch.evipower_dfk9_charging` / `sensor.evipower_dfk9_power` / `number.evipower_dfk9_current_limit`, rate-file toggle off, no Envoy/storage entities; 82 EC entities created |
+| Wigton profile flags | PASS | `rate_plan_source: none`, `battery_configured: false`, `evse_control_permitted: false`, `tou_file_status: disabled` |
+| Wigton HVAC constraint neutral (INV-2b) | PASS | `sensor.ura_energy_coordinator_hvac_constraint` = `normal`, offset 0.0, reason "no rate plan configured" |
+| Wigton no EC pages (INV-1) | PASS | `notification_log` since enable: perimeter alerts only, zero energy/battery pages |
+| Wigton no charger commands (INV-2a) | PASS | `switch.evipower_dfk9_charging` off, last changed 19:57:51 by a non-URA context (restart), untouched after enable |
+| Wigton charger meters | PASS | utility_meter helpers `sensor.evipower_dfk9_wigton_charger_energy_today` / `_month` (source `sensor.evipower_dfk9_session_power`, periodically resetting) wired into slot A today/month |
+
+Notes:
+- The options form stores No rate plan as an absent key at Wigton, because it equals the absent-key default (no battery, rate-file toggle off) and untouched defaults are not written. Runtime resolves `none`. Turning the rate-file toggle ON later would resolve Legacy; set Rate plan explicitly if that toggle is ever changed (card WIGTON-EVSE-EVIQO-1 residual).
+- The battery-strategy sensor at Wigton reads "Envoy unavailable — holding (no commands issued)". That is display text only, with no page and no command; card residual to show "No battery" instead.
 
 ## Not done / deferred
 
