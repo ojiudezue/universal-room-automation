@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T18:19:30-06:00_ - _Data commit: `5f81b302a0dd`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T18:20:57-06:00_ - _Data commit: `102eacbb240b`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -2039,7 +2039,7 @@ _created 2026-11-24 02:08 · initial_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#48 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **waiting_operator** - approval: **unreviewed**
-_created 2026-12-20 10:40 · updated 2026-12-20 18:19 · refined ×7_
+_created 2026-12-20 10:40 · updated 2026-12-20 18:22 · refined ×7_
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
 - **Origin:** 2026-12-20 - Operator: how easy to build approach-driven garage opener/closer: car speed vs walking, close promptly after leaving home zone with redundant signals (BLE, GPS, vision, network); where is the existing close-at-time and is it...
@@ -2048,7 +2048,7 @@ _created 2026-12-20 10:40 · updated 2026-12-20 18:19 · refined ×7_
 - **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (17):**
+- **Forensic keys (18):**
   - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
@@ -2066,6 +2066,7 @@ _created 2026-12-20 10:40 · updated 2026-12-20 18:19 · refined ×7_
   - `drift_2026_12_20`: Drift check: card sat in shipped_organic with a stale next (APPROVE deploy v5.109.0, already shipped) while three charter pieces stayed unbuilt: (1) camera vehicle evidence must be exterior-only (an interior camera or laser only sees the...
   - `dedupe_2026_12_20`: Folded GARAGE-CLOSE-BY-TIME-1 (scheduled close via request_close(D,'schedule'), plan §8) into this card: same safe-close path, same arc, its trigger (D1 empty-garage close shipped in v5.109.0) has fired.
   - `plan_2026_12_20`: PLANNING_garage_arc_completion.md (d9cf54d4a): B0 replay probe (gates B2a/B1c); B1 open score sees only a per-door approach camera list (perimeter, not any room camera); B2 iCloud3 as phone GPS, person-to-door binding (one arrival opens ...
+  - `plan_reviews_2026_12_20`: Tier-3 plan reviews: completeness FIX-PLAN (INV-C2 restart claim false — ring id not persisted, boot blackout is the real guard; sweep is 30 min behind close_blockers, not hourly/blind; Wigton runbook would arm sweep + D1 = all-day close...
 
 ## ⏳ Waiting on me (Claude) (5)
 _I owe something_
