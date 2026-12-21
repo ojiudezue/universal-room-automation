@@ -33,7 +33,7 @@ LAYER_ALLOWLIST_TOTAL_PROVISIONAL = 260
 # LAYER-LEAK-CLEANUP-1 L4: -5, the five identity-veto inline person.<slug>
 # f-strings (#31) now resolve through person_ids.person_entity_for_slug.
 # GARAGE-ARRIVE-DEPART-AUTO-1: +6 (group GAD, five rows).
-LAYER_ALLOWLIST_TOTAL = 260
+LAYER_ALLOWLIST_TOTAL = 258
 RULED = 'plan rev 3.3 §17 (4d337e44) + coordinator lifecycle ruling; final run post-census-p2'
 
 # group -> (card, reason). '#N' = plan §9 row N; 'UNEXPLAINED' = STOP.
@@ -275,6 +275,7 @@ ROWS = {
     ('R3', 'domain_coordinators/security_lock_regime.py', 'LockRegimeController._person_for_sensor:async_all'): {'max': 1, 'group': '#2', 'reserved': False, 'explained': True},
     ('R3', 'domain_coordinators/security_lock_regime.py', 'LockRegimeController._start_synthetic_hold:states.get'): {'max': 1, 'group': '#2', 'reserved': False, 'explained': True},
     ('R3', 'domain_coordinators/security_lock_regime.py', 'LockRegimeController.async_setup:async_all'): {'max': 1, 'group': '#2', 'reserved': False, 'explained': True},
+    ('R3', 'arrival_approach.py', 'ArrivalApproachProducer.persons:async_all'): {'max': 1, 'group': '#2', 'reserved': False, 'explained': True},  # v5.109.2 garage completion INV-C4: score every resident (same resident enumeration as the lock regime's async_setup row)
     ('R3', 'fan_veto.py', '_has_camera_person:states.get'): {'max': 1, 'group': '#29', 'reserved': False, 'explained': True},
     ('R3', 'perimeter_alert.py', 'PerimeterAlertManager._followup_person_name:states.get'): {'max': 1, 'group': '#3', 'reserved': False, 'explained': True},
     ('R3', 'transit_validator.py', 'freshest_gps_fix:<step 7 A13>'): {'max': 1, 'group': 'reserved', 'reserved': True, 'explained': True, 'card': 'EGRESS-DIRECTION-AWARE-IDENTITY-1', 'reason': 'A13 freshest_gps_fix person.<slug> read (reserved; layer-internal)'},
@@ -298,9 +299,7 @@ ROWS = {
     ('R9', 'perimeter_alert.py', 'PerimeterAlertManager.async_setup:async_track_state_change_event'): {'max': 1, 'group': '#3', 'reserved': False, 'explained': True},
     # GARAGE-ARRIVE-DEPART-AUTO-1 (2026-12-20): +6 / +5 rows, group GAD.
     ('R3', 'arrival_approach.py', 'ArrivalApproachProducer.resolve:states.get'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
-    ('R3', 'arrival_approach.py', 'ArrivalApproachProducer.update:states.get'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
     ('R9', 'arrival_approach.py', 'ArrivalApproachProducer.resolve:polling_ledger'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
-    ('R9', 'arrival_approach.py', 'ArrivalApproachProducer.update:polling_ledger'): {'max': 2, 'group': 'GAD', 'reserved': False, 'explained': True},
     ('R3', 'domain_coordinators/security_garage_auto.py', 'GarageAutoController.async_setup:async_all'): {'max': 1, 'group': 'GAD', 'reserved': False, 'explained': True},
 }
 
