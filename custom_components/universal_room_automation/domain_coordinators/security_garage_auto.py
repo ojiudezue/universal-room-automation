@@ -751,6 +751,12 @@ class GarageAutoController:
                 reason = "car_camera"  # INV-C1: an in-garage car camera
             if reason is not None:
                 rejected[cam] = reason
+                # Once per (door, camera, reason): the tick warm-up re-resolves
+                # every TTL and must not repeat the warning.
+                key = f"{door}|{cam}|{reason}"
+                if key in self._garage_area_warned:
+                    continue
+                self._garage_area_warned.add(key)
                 _LOGGER.warning(
                     "Garage auto: approach camera %s for %s dropped (%s); a room "
                     "camera never feeds the open score", cam, door, reason,
@@ -1947,6 +1953,16 @@ class GarageAutoController:
         if not self._sc_live():
             return
         now = self._now()
+        # Warm the per-door inputs cache (display/derivation only, cached for
+        # GARAGE_INPUT_RESOLVE_TTL_S) so snapshot() and the options page show
+        # the derived cameras before any door event. Runs whatever the
+        # auto-close switch or observation mode say.
+        for door in self._doors:
+            try:
+                self.door_inputs(door)
+            except Exception:  # noqa: BLE001 — display warm-up never breaks the tick
+                _LOGGER.debug("Garage auto: inputs warm-up failed for %s", door,
+                              exc_info=True)
         for door in self._doors:
             st = self._hass.states.get(door)
             if st is not None and st.state in _TRAVEL:
