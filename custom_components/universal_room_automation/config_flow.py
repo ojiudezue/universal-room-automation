@@ -85,6 +85,25 @@ def _section_keys(schema) -> list[str]:
 # value of the "<name>'s iPhone" pick that means "none".
 GARAGE_ADVANCED_SECTION = "garage_advanced"
 GARAGE_PHONE_PICK_NONE = "none"
+# One-step plan §5 item 3: one-tap car-Bluetooth pick on People -> garage
+# overrides (form-only key; the pick is saved into car_bluetooth).
+PEOPLE_CAR_BT_PICK = "car_bluetooth_pick"
+
+
+def _garage_open_is_off(flow: Any) -> bool:
+    """True only when the calibrator reports ``garage_open`` state ``off``.
+    No calibrator / unregistered / any other state = False (tick hidden)."""
+    from .domain_coordinators.decision_calibration import OFF as _CAL_OFF  # noqa: PLC0415
+
+    cal = (getattr(getattr(flow, "hass", None), "data", None) or {}).get(
+        DOMAIN, {}
+    ).get("decision_calibrator")
+    if cal is None:
+        return False
+    try:
+        return cal.result("garage_open").state == _CAL_OFF
+    except Exception:  # noqa: BLE001
+        return False
 
 
 async def _garage_one_step_context(flow) -> dict:
@@ -9113,11 +9132,14 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     mode=selector.SelectSelectorMode.LIST,
                 )
             ),
-            # B2h / I0 (T12): go live at the default threshold. Shown
-            # unticked every time; the stored instant records the opt-in.
-            vol.Optional(FORM_GARAGE_AUTO_OPEN_TURN_ON, default=False):
-                selector.BooleanSelector(),
         }
+        # B2h / I0 (T12), one-step plan §5 item 1: the turn-on tick renders
+        # only when garage_open is "off" (the first allowlist save is the
+        # opt-in otherwise). Unticked; the stored instant records the opt-in.
+        if _garage_open_is_off(self):
+            garage_advanced[vol.Optional(FORM_GARAGE_AUTO_OPEN_TURN_ON, default=False)] = (
+                selector.BooleanSelector()
+            )
         # Field order = render order: the lock fields sit together (operator
         # 2026-11-07), then the garage lockout fields.
         data_schema = vol.Schema({
@@ -10868,6 +10890,14 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     domain="device_tracker", multiple=True,
                 )),
         }
+        cands = self._people_car_bt_candidates(stored)
+        if cands:
+            garage[vol.Optional(PEOPLE_CAR_BT_PICK)] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[*({"value": c, "label": c} for c in cands),
+                             {"value": GARAGE_PHONE_PICK_NONE, "label": "none"}],
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                ))
         return vol.Schema({
             vol.Optional(self._PEOPLE_ROOMS_SECTION): _ha_section(
                 vol.Schema(rooms_fields), {"collapsed": False}),
@@ -10876,6 +10906,45 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(self._PEOPLE_GARAGE_SECTION): _ha_section(
                 vol.Schema(garage), {"collapsed": True}),
         })
+
+    def _people_garage_derived(self, stored: dict) -> Any:
+        """The ONE derivation (``garage_derive``) for the person on screen:
+        the producer's cached value, else a fresh derive. None on failure."""
+        try:
+            from homeassistant.helpers import entity_registry as er
+            from homeassistant.util import dt as _dt_util
+
+            from .garage_derive import derive_person_inputs
+            hass = self.hass
+            prod = ((getattr(hass, "data", None) or {}).get(DOMAIN) or {}).get(
+                "arrival_approach")
+            person = self._people_person
+            d = prod.derived(person) if prod is not None else None
+            if d is None:
+                d = derive_person_inputs(
+                    hass, person, stored, dict(self._config_entry.options or {}), {},
+                    reg=er.async_get(hass), now=_dt_util.utcnow(),
+                )
+            return d
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("People garage: derivation unavailable", exc_info=True)
+            return None
+
+    def _people_car_bt_candidates(self, stored: dict) -> list[str]:
+        d = self._people_garage_derived(stored)
+        return [str(c) for c in (getattr(d, "car_bt_candidates", None) or [])]
+
+    def _people_garage_line(self, stored: dict) -> str:
+        """The derived values + sources shown on the garage overrides."""
+        d = self._people_garage_derived(stored)
+        if d is None:
+            return ""
+        try:
+            from .garage_derive import setup_status, summary_line
+            status, reason = setup_status(d, required=())
+            return summary_line(self.hass, d, status, reason)
+        except Exception:  # noqa: BLE001
+            return ""
 
     def _people_validate_trackers(self, flat: dict) -> dict:
         """B2a: keep only ``phone_trackers`` whose registry platform is in
@@ -10937,6 +11006,14 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             # B2a: a profile phone tracker must be a registry icloud3 /
             # mobile_app tracker (registry, not names); others are dropped.
             flat = self._people_validate_trackers(flat)
+            # One-step §5 item 3: a car-BT pick from the learned candidates
+            # joins car_bluetooth, saved through merge_profile_save below.
+            bt_pick = flat.pop(PEOPLE_CAR_BT_PICK, None)
+            # "none" is never a candidate, so the membership test covers it.
+            if bt_pick and bt_pick in self._people_car_bt_candidates(stored):
+                from .const import PROFILE_CAR_BLUETOOTH as _PCB
+                base = flat.get(_PCB, stored.get(_PCB)) or []
+                flat[_PCB] = [*base, bt_pick] if bt_pick not in base else list(base)
             submitted = self._people_apply_uri_fallback(flat)
             # Review A3: an on-screen pick that comes back absent was cleared.
             # A pasted-URI pick is not on screen while the URI field is off.
@@ -10998,6 +11075,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 "suggestions": await self._people_suggestions(),
                 "rooms_note": rooms_note,
                 "stale_doors": ", ".join(stale_doors),
+                "garage_derived": self._people_garage_line(stored),
             },
         )
 

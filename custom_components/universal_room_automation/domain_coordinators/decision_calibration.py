@@ -86,6 +86,13 @@ STORE_VERSION = 1
 # Part of every ledger hash, so the change resets evidence once (the
 # operating point carries over, plan §5.2).
 LR_INPUT_VERSION = "lr_seen_v1"
+# v5.109.4 (GARAGE-ONE-STEP-TURN-ON-1 §4.3): "bluetooth a2dp" / "bluetooth hfp"
+# left GARAGE_IN_CAR_ON_STATES. Rows recorded before that carry in_car=on that
+# may have come from earbuds, and the row never recorded the raw reading, so
+# every pre-migration garage_open row whose in_car was ever "on" is dropped
+# once. Marker persisted in the Store payload; a re-load never re-runs it.
+MIGRATION_A2DP_IN_CAR = "a2dp_in_car_v1"
+_MIGRATION_A2DP_DECISION = "garage_open"
 
 # Operating-point bases (plan §5.1). "legacy" = a v5.109.0 acting record.
 BASIS_DEFAULT = "default"
@@ -551,6 +558,7 @@ class DecisionCalibrator:
         self._priors = priors
         self._decisions: dict[str, _Decision] = {}
         self._raw_loaded: dict[str, Any] = {}
+        self._migrations: set[str] = set()
         self._loaded = False
         self._load_failed = False
         self._state_unsub: Any = None
@@ -585,7 +593,42 @@ class DecisionCalibrator:
             self._loaded = True
             return
         self._raw_loaded = dict((raw or {}).get("decisions") or {})
+        self._migrations = set((raw or {}).get("migrations") or [])
         self._loaded = True
+        self._migrate_a2dp_in_car()
+
+    @staticmethod
+    def _row_in_car_on(row: Any) -> bool:
+        if not isinstance(row, dict):
+            return False
+        if (row.get("signals") or {}).get("in_car") == "on":
+            return True
+        return "on" in ((row.get("seen") or {}).get("in_car") or [])
+
+    def _migrate_a2dp_in_car(self) -> int:
+        """One-time drop of ``garage_open`` rows that may hold an A2DP
+        ``in_car=on`` (see ``MIGRATION_A2DP_IN_CAR``). Idempotent via the
+        persisted marker; logs the count (0 included). Returns the count."""
+        if MIGRATION_A2DP_IN_CAR in self._migrations:
+            return 0
+        dropped = 0
+        raw = self._raw_loaded.get(_MIGRATION_A2DP_DECISION)
+        if isinstance(raw, dict):
+            for key in ("episodes", "misses"):
+                rows = list(raw.get(key) or [])
+                keep = [r for r in rows if not self._row_in_car_on(r)]
+                dropped += len(rows) - len(keep)
+                raw[key] = keep
+            if dropped:
+                raw["lr_table"] = {}  # re-derived at register()
+        self._migrations.add(MIGRATION_A2DP_IN_CAR)
+        _LOGGER.info(
+            "Decision calibration: %s migration dropped %d %s row(s) with in_car=on",
+            MIGRATION_A2DP_IN_CAR, dropped, _MIGRATION_A2DP_DECISION,
+        )
+        if dropped:
+            self._save()
+        return dropped
 
     def _save(self) -> None:
         if self._stopped or self._load_failed or not self._loaded:
@@ -620,7 +663,7 @@ class DecisionCalibrator:
         out = dict(self._raw_loaded)
         for did, d in self._decisions.items():
             out[did] = d.to_dict()
-        return {"decisions": out}
+        return {"decisions": out, "migrations": sorted(self._migrations)}
 
     # ---------------------------------------------------------- register
 

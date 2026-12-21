@@ -140,3 +140,81 @@ def test_strings_carry_the_garage_section_and_error():
         assert step["error"]["garage_turn_on_failed"]
         assert step["error"]["garage_turn_on_needs_person"]
         assert data["options"]["step"]["coordinator_security_garage"]["title"]
+
+
+# ------------------------------------------- one-step §5 item 3 (overrides)
+from custom_components.universal_room_automation import garage_derive as GD  # noqa: E402
+from custom_components.universal_room_automation import person_profiles as PP  # noqa: E402
+
+
+class _Prod:
+    def __init__(self, d):
+        self.d = d
+
+    def derived(self, p):
+        return self.d if p == P else None
+
+
+def _derived(cands=("Ezinne's Model Y", "AirPods")):
+    return GD.DerivedInputs(person=P, car_bt_candidates=list(cands),
+                            doors=[DOOR_A], doors_source=GD.SRC_ALL)
+
+
+def _flow_with(d, options=None):
+    flow = _flow(options)
+    flow.hass.data["universal_room_automation"]["arrival_approach"] = _Prod(d)
+    return flow
+
+
+def _garage_sec(form):
+    sec = next(v for k, v in form["data_schema"].schema.items() if str(k) == "my_garage")
+    return {str(k): v for k, v in sec.schema.schema.items()}
+
+
+def test_overrides_retitled_and_show_the_derived_line():
+    for path in (URA / "strings.json", URA / "translations" / "en.json"):
+        data = json.loads(path.read_text())
+        step = data["options"]["step"]["people_profile"]
+        assert step["sections"]["my_garage"]["name"] == "Overrides (URA finds these)"
+        assert "{garage_derived}" in step["description"]
+        assert step["sections"]["my_garage"]["data"]["car_bluetooth_pick"]
+    form = run(_flow_with(_derived()).async_step_people_profile(None))
+    line = form["description_placeholders"]["garage_derived"]
+    assert "Garage A" in line, line
+
+
+def test_car_bt_pick_offers_the_candidates_only_when_any():
+    form = run(_flow_with(_derived()).async_step_people_profile(None))
+    sel = _garage_sec(form)["car_bluetooth_pick"]
+    opts = [o["value"] for o in sel.serialize()["selector"]["select"]["options"]]
+    assert opts == ["Ezinne's Model Y", "AirPods", "none"]
+    form2 = run(_flow_with(_derived(cands=())).async_step_people_profile(None))
+    assert "car_bluetooth_pick" not in _garage_sec(form2)
+
+
+def test_car_bt_pick_saves_through_merge_profile_save(reg, monkeypatch):
+    seen = []
+    real = PP.merge_profile_save
+
+    def _spy(stored, submitted, cleared=()):
+        seen.append(dict(submitted))
+        return real(stored, submitted, cleared)
+
+    monkeypatch.setattr(PP, "merge_profile_save", _spy)
+    flow = _flow_with(_derived(), options={CONF_PERSON_PROFILES: {P: {"car_bluetooth": ["BMW"]}}})
+    res = run(flow.async_step_people_profile({
+        "my_garage": {"car_bluetooth": ["BMW"], "car_bluetooth_pick": "Ezinne's Model Y"}}))
+    assert res["type"] == "create_entry", res
+    assert res["data"][CONF_PERSON_PROFILES][P]["car_bluetooth"] == ["BMW", "Ezinne's Model Y"]
+    assert seen and seen[-1]["car_bluetooth"] == ["BMW", "Ezinne's Model Y"]
+    assert "car_bluetooth_pick" not in seen[-1]
+
+
+def test_car_bt_pick_none_or_unknown_writes_nothing(reg):
+    for pick in ("none", "Not A Candidate"):
+        flow = _flow_with(_derived(), options={CONF_PERSON_PROFILES: {P: {"car_bluetooth": ["BMW"]}}})
+        res = run(flow.async_step_people_profile({
+            "my_garage": {"car_bluetooth": ["BMW"], "car_bluetooth_pick": pick}}))
+        assert res["type"] == "create_entry", res
+        prof = res["data"][CONF_PERSON_PROFILES][P]
+        assert prof["car_bluetooth"] == ["BMW"] and "car_bluetooth_pick" not in prof

@@ -2448,7 +2448,7 @@
       },
       "people_profile": {
         "title": "People: {person}",
-        "description": "{suggestions} {rooms_note}",
+        "description": "{suggestions} {rooms_note} {garage_derived}",
         "sections": {
           "my_rooms": {
             "name": "My rooms",
@@ -2490,19 +2490,22 @@
             }
           },
           "my_garage": {
-            "name": "My garage",
+            "name": "Overrides (URA finds these)",
             "data": {
               "garage_doors": "My garage door(s)",
               "in_car_entities": "My in-car sensors",
               "car_bluetooth": "My car's Bluetooth name(s)",
-              "phone_trackers": "My other phone trackers"
+              "phone_trackers": "My other phone trackers",
+              "car_bluetooth_pick": "Add my car's Bluetooth (seen on arrivals)"
             },
             "data_description": {
               "garage_doors": "The door URA opens for me as I drive home. One door = it can open on its own; several = URA asks which. Blank = any configured door (ask only).",
               "in_car_entities": "Phone sensors that show I am in a car (CarPlay / Android Auto / car Bluetooth / activity).",
               "car_bluetooth": "Part of the car's Bluetooth name as the phone shows it (for example \"BMW iX\"). Used with a phone Bluetooth sensor above.",
-              "phone_trackers": "Extra location trackers for my phone (iCloud3 or the HA app). URA reads them for arrival only; your HA person is not changed."
-            }
+              "phone_trackers": "Extra location trackers for my phone (iCloud3 or the HA app). URA reads them for arrival only; your HA person is not changed.",
+              "car_bluetooth_pick": "Names your phone connected to on arrivals but not at home. Pick your car to add it; none = no change."
+            },
+            "description": "URA finds these on its own (found values are listed above). Set one only to override it."
           }
         }
       },

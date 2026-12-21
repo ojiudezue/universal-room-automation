@@ -1624,7 +1624,10 @@ async def test_security_form_shut_by_time_keeps_clears_and_offers_no_legacy_sign
     form = await cls.async_step_coordinator_security(_fake(stored), None)
     flat = _flat_schema(form["schema"])
     keys = [str(k) for k in flat]
-    assert {"garage_shut_by_time", "garage_shut_by_clear", "garage_auto_open_turn_on"} <= set(keys)
+    assert {"garage_shut_by_time", "garage_shut_by_clear"} <= set(keys)
+    # One-step: the turn-on tick renders only when garage_open is "off"
+    # (no calibrator here) -- test_garage_one_step_form.test_tick_only_when_off.
+    assert "garage_auto_open_turn_on" not in keys
     sel = next(v for k, v in flat.items() if str(k) == "garage_open_required_signals")
     opts = sel.serialize()["selector"]["select"]["options"]
     assert "camera_vehicle" not in opts and "exterior_vehicle" not in opts  # D-L4

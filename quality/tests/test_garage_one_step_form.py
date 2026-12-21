@@ -249,8 +249,7 @@ async def test_advanced_section_roundtrip(regs):
     sec = next(v for k, v in form["schema"].schema.items() if str(k) == "garage_advanced")
     assert sec.options == {"collapsed": True}
     assert {str(k) for k in sec.schema.schema} == {
-        "person_in_car_entities", "garage_confirm_entities", "garage_open_required_signals",
-        "garage_auto_open_turn_on"}
+        "person_in_car_entities", "garage_confirm_entities", "garage_open_required_signals"}
     res = await cls.async_step_coordinator_security(_fake(cls), {
         "garage_advanced": {"person_in_car_entities": ["sensor.y"],
                             "garage_open_required_signals": ["phone_gps"]}})
@@ -376,3 +375,42 @@ async def test_snapshot_published_and_unrecorded():
     assert row["status"] == "cannot" and row["reason"] == "no_phone"
     assert "_derived" not in row
     assert "garage_auto_open_setup" in S.SecurityArmedStateSensor._unrecorded_attributes
+
+
+# ---------------------------------------------------------------- D2 item 1
+class _Cal:
+    def __init__(self, state):
+        self.state = state
+
+    def result(self, did):
+        assert did == "garage_open"
+        return SimpleNamespace(state=self.state)
+
+
+def _section_keys(form):
+    sec = next(v for k, v in form["schema"].schema.items() if str(k) == "garage_advanced")
+    return {str(k) for k in sec.schema.schema}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("state", ["training", "graduated", "operator_accepted",
+                                   "declined", "unavailable", None])
+async def test_tick_only_when_off(regs, state):
+    """Plan §5 item 1: the turn-on tick is absent unless garage_open is
+    `off` (the first allowlist save is the opt-in otherwise). None = no
+    calibrator at all."""
+    cls = _step()
+    fake = _fake(cls)
+    if state is not None:
+        fake.hass.data[const.DOMAIN]["decision_calibrator"] = _Cal(state)
+    form = await cls.async_step_coordinator_security(fake, None)
+    assert "garage_auto_open_turn_on" not in _section_keys(form)
+
+
+@pytest.mark.asyncio
+async def test_tick_shown_when_off(regs):
+    cls = _step()
+    fake = _fake(cls)
+    fake.hass.data[const.DOMAIN]["decision_calibrator"] = _Cal("off")
+    form = await cls.async_step_coordinator_security(fake, None)
+    assert "garage_auto_open_turn_on" in _section_keys(form)
