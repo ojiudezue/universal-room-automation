@@ -25,11 +25,11 @@ Status marks: [x] done · [~] running · [ ] queued · [op] waiting on the opera
 | B2 | Open on early evidence with no Bluetooth wait: GPS approach, zone-triggered high-accuracy location, in-car signal; Bluetooth is a last resort | [ ] |
 | B3 | Omonele's shut-by-time daily close through `request_close(D, "schedule")` (folded from GARAGE-CLOSE-BY-TIME-1) | [ ] |
 | B4 | Wigton enablement steps for when the ratgdo32 disco is fitted (config only) | [ ] |
-| B5 | Plan → 2 plan reviews + framing G → build → 4 reviews → operator checkpoint → deploy → live check | [ ] plan dispatching |
+| B5 | Plan → 2 plan reviews + framing G → build → 4 reviews → operator checkpoint → deploy → live check | [x] plan (3 reviews FIX-PLAN → rev 2, 8ff016f30) [x] B0 probe (AUDIT_garage_completion_b0.md) [x] build approved [ ] build (Fable, operator OK 12-20) [ ] reviews [ ] checkpoint [ ] deploy |
 
 Card: GARAGE-ARRIVE-DEPART-AUTO-1.
 
-## C. Training (after B's plan is out)
+## C. Training (after B's plan is out) — plan rewrite dispatched 12-20 in parallel with the garage build
 
 Rewrite `PLANNING_decision_training_mode.md` as one clean doc: setup calibration (day-0 fit from the house's own
 history, a few guided steps, run-on re-fit, guard rail instead of a graduation gate), opt-in only where a number truly
@@ -57,3 +57,14 @@ DECISION-TRAINING-MODE-1 (TRAINING-DASHBOARD-1 folded in).
 
 Tooling note: the card patch helper silently ignored an `append` key, which dropped two refinement lines on
 CENSUS-STATIONARY-CAMERA-PHANTOM-1; restored in this pass.
+
+## Drift check 2026-12-20 20:30
+
+| Operator said | Where it drifted | Correction | Status |
+|---|---|---|---|
+| "press to not need [the Bluetooth wait] ... or the magic evaporates" | Garage plan rev 1 filed the ~half of arrivals that wait for Bluetooth as a residual | Rev 2: explicit pick T11, location levers as deliverables, 60% target + trip-wire | fixed |
+| "we win no trophies by running training" | Garage plan rev 1 kept auto-open behind the retired 21-day / 30-hit gate | Rev 2: auto-open live at default threshold from the turn-on action (T12) | fixed |
+| "Don't fuck up ura with this" | Plan said attach iCloud3 trackers to each person, which would change HA's own home/away for every coordinator | Builder told: link inside URA's person profile, leave person.* alone | fixed |
+| Charger "drive to finish" | Charger release went through 3 fix rounds (battery-house turn-on mid grid-charge found by the 4th review) | Fixed 5fa536f75; full-suite run pending, then ship tonight | in progress |
+| Training next, in order | Training waited serially behind the garage build | Plan rewrite dispatched in parallel (planning only; no code collision) | fixed |
+| Registry, not names | v9 generator hand-maps iCloud3 trackers to people (house.py:31) | Derive from the new profile field after the garage ship; noted on the garage card | queued |
