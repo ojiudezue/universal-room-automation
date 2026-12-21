@@ -3,7 +3,7 @@
 Card GARAGE-ARRIVE-DEPART-AUTO-1 (car-count design). Plan: `docs/planning/PLANNING_garage_car_count.md` rev 2 + §5a
 + Build corrections.
 
-**One deploy carries three versions:** v5.109.3 (training setup, `README_v5.109.3.md`), v5.109.4 (one-step garage turn-on and approach cameras, `README_v5.109.4.md`) and this v5.109.5. They were never deployed separately. The release also renames the calibration step key `peak` to `top_score` so it no longer trips the rate-period wording check.
+**One deploy carries three versions:** v5.109.3 (training setup, card DECISION-TRAINING-MODE-1, `README_v5.109.3.md`), v5.109.4 (one-step garage turn-on and approach cameras, card GARAGE-ONE-STEP-TURN-ON-1, `README_v5.109.4.md`) and this v5.109.5. They were never deployed separately. The release also renames the calibration step key `peak` to `top_score` so it no longer trips the rate-period wording check.
 
 ## Why
 
