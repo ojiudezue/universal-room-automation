@@ -34,8 +34,10 @@ CONFIRM = "binary_sensor.garage_hallway_occupancy"
 CAM_OUT = "camera.driveway"            # perimeter, exterior: accepted
 CAM_ROOM = "camera.garage_a_inside"    # a room's camera: rejected
 CAM_TWIN = "camera.garage_a_inside_2"  # Frigate twin of the room camera: rejected
-CAM_NOPERIM = "camera.kitchen"         # not a perimeter camera: rejected
-CAM_GAREA = "camera.garage_b_2"        # perimeter but in a garage door's area: rejected
+CAM_NOPERIM = "camera.kitchen"         # not a perimeter camera: accepted when designated
+CAM_GAREA = "camera.garage_b_2"        # perimeter, in a garage door's area: accepted when designated
+CAM_LITE = "camera.doorbell_lite"      # Garage A lintel cam: garage_a area, off perimeter
+VEH_LITE = "binary_sensor.doorbell_lite_vehicle"
 VEH_OUT = "binary_sensor.driveway_vehicle"
 VEH_ROOM = "binary_sensor.garage_a_inside_vehicle"
 P, P2 = "person.oji", "person.ezinne"
@@ -44,9 +46,10 @@ LONG_AGO = T0 - timedelta(hours=2)
 BLACKOUT = 900
 IN = {"phone_gps": "near", "in_car": "on", "house_ble": "away", "exterior_vehicle": "off"}
 CAM_DEV = {CAM_OUT: "dev_drive", CAM_ROOM: "dev_ga_cam", CAM_TWIN: "dev_ga_cam",
-           CAM_NOPERIM: "dev_kitchen", CAM_GAREA: "dev_gb_cam"}
+           CAM_NOPERIM: "dev_kitchen", CAM_GAREA: "dev_gb_cam", CAM_LITE: "dev_lite"}
 LEGS = {CAM_OUT: [VEH_OUT], CAM_ROOM: [VEH_ROOM], CAM_TWIN: [VEH_ROOM],
-        CAM_NOPERIM: [], CAM_GAREA: ["binary_sensor.garage_b_2_vehicle"]}
+        CAM_NOPERIM: [], CAM_GAREA: ["binary_sensor.garage_b_2_vehicle"],
+        CAM_LITE: [VEH_LITE]}
 
 
 class _Reg:
@@ -166,10 +169,12 @@ async def make(opts=None, store=None, sched_store=None, approach=None, door_a_ar
         CAM_TWIN: SimpleNamespace(platform="frigate", area_id=None, device_id="dev_ga_cam"),
         CAM_NOPERIM: SimpleNamespace(platform="unifiprotect", area_id="kitchen", device_id="dev_kitchen"),
         CAM_GAREA: SimpleNamespace(platform="frigate", area_id="garage_b", device_id="dev_gb_cam"),
+        CAM_LITE: SimpleNamespace(platform="frigate", area_id=None, device_id="dev_lite"),
     }
     devs = {"dev_a": SimpleNamespace(area_id=door_a_area), "dev_b": SimpleNamespace(area_id="garage_b"),
             "dev_drive": SimpleNamespace(area_id="front"), "dev_ga_cam": SimpleNamespace(area_id="garage_a"),
-            "dev_kitchen": SimpleNamespace(area_id="kitchen"), "dev_gb_cam": SimpleNamespace(area_id="garage_b")}
+            "dev_kitchen": SimpleNamespace(area_id="kitchen"), "dev_gb_cam": SimpleNamespace(area_id="garage_b"),
+            "dev_lite": SimpleNamespace(area_id="garage_a")}
     for eid, st in ((DOOR_A, door_a), (DOOR_B, door_b)):
         w.seed(eid, st, {"device_class": "garage", "friendly_name": eid.split(".")[1]}, LONG_AGO)
     for eid in (MOT_A, PRES_A, MOT_B, PRES_B, CONFIRM, VEH_OUT, VEH_ROOM):
@@ -258,22 +263,78 @@ async def tick(r):
 
 
 @pytest.mark.asyncio
-async def test_exterior_vehicle_accepts_only_perimeter_cameras_outside_rooms_and_garages():
-    """INV-C1: the open score sees ONLY exterior legs. A room's camera, its
-    Frigate twin (same registry device), a non-perimeter camera and a
-    perimeter camera inside a garage door's area are all dropped."""
+async def test_exterior_vehicle_rejects_only_room_cameras_and_their_twins():
+    """INV-C1 (relaxed 2026-12-21): the open score sees ONLY the door's
+    designated approach cameras, minus any room's camera. A room's camera
+    and its Frigate twin (same registry device) are dropped; a designated
+    camera off the perimeter list or in a garage area now counts."""
     r = await make(approach={DOOR_A: [CAM_OUT, CAM_ROOM, CAM_TWIN, CAM_NOPERIM, CAM_GAREA]})
     inputs = r.ctrl.door_inputs(DOOR_A)
-    assert inputs.exterior_vehicle == [VEH_OUT]
-    assert inputs.rejected_cameras == {
-        CAM_ROOM: "room_camera", CAM_TWIN: "room_camera",
-        CAM_NOPERIM: "not_perimeter", CAM_GAREA: "garage_area",
-    }
+    assert inputs.exterior_vehicle == [VEH_OUT, "binary_sensor.garage_b_2_vehicle"]
+    assert inputs.rejected_cameras == {CAM_ROOM: "room_camera", CAM_TWIN: "room_camera"}
     # The room camera's leg stays GARAGE vehicle (close safety + entry).
     assert inputs.garage_vehicle == [VEH_ROOM]
     snap = r.ctrl.snapshot()
-    assert snap["arrival_exterior_vehicle_sources"][DOOR_A] == [VEH_OUT]
+    assert snap["arrival_exterior_vehicle_sources"][DOOR_A] == [
+        VEH_OUT, "binary_sensor.garage_b_2_vehicle"]
     assert snap["garage_auto_rejected_approach_cameras"][DOOR_A][CAM_TWIN] == "room_camera"
+
+
+@pytest.mark.asyncio
+async def test_designated_camera_in_garage_area_off_perimeter_counts():
+    """Operator 2026-12-21 (A): camera.doorbell_lite sits outside the
+    Garage A lintel; its device is in area garage_a (the door's own area)
+    and it is NOT on the perimeter list. Designated, it counts."""
+    r = await make(approach={DOOR_A: [CAM_LITE]})
+    inputs = r.ctrl.door_inputs(DOOR_A)
+    assert inputs.exterior_vehicle == [VEH_LITE]
+    assert inputs.rejected_cameras == {}
+
+
+@pytest.mark.asyncio
+async def test_designated_camera_on_the_cover_device_is_rejected():
+    """Review L1 (INV-C1 clause): a camera on the garage door's own registry
+    device never feeds that door's score."""
+    r = await make(approach={DOOR_A: [CAM_OUT, "camera.door_a_cam"]})
+    r.ents["camera.door_a_cam"] = SimpleNamespace(platform="ratgdo", area_id=None,
+                                                  device_id="dev_a")
+    CAM_DEV["camera.door_a_cam"] = "dev_a"
+    LEGS["camera.door_a_cam"] = ["binary_sensor.door_a_cam_vehicle"]
+    try:
+        r.ctrl._inputs_cache.clear()
+        inputs = r.ctrl.door_inputs(DOOR_A)
+        assert inputs.exterior_vehicle == [VEH_OUT]
+        assert inputs.rejected_cameras == {"camera.door_a_cam": "cover_device"}
+    finally:
+        CAM_DEV.pop("camera.door_a_cam", None)
+        LEGS.pop("camera.door_a_cam", None)
+
+
+@pytest.mark.asyncio
+async def test_designated_camera_in_garage_area_warns_once_and_is_listed(caplog):
+    """Review M1: accepted, but one WARNING per camera and a diag entry."""
+    import logging
+    r = await make(approach={DOOR_A: [CAM_LITE, CAM_OUT]})
+    with caplog.at_level(logging.WARNING):
+        assert r.ctrl.door_inputs(DOOR_A).exterior_vehicle == [VEH_LITE, VEH_OUT]
+        r.ctrl._inputs_cache.clear()
+        r.ctrl.door_inputs(DOOR_A)
+    msgs = [m for m in caplog.messages if "is in a garage area" in m]
+    assert msgs == [f"Garage auto: camera {CAM_LITE} is in a garage area; if it is "
+                    "inside the garage, a parked car will boost every arrival"]
+    snap = r.ctrl.snapshot()
+    assert snap["garage_auto_approach_cameras_in_garage_area"] == {DOOR_A: [CAM_LITE]}
+
+
+@pytest.mark.asyncio
+async def test_undesignated_camera_never_counts():
+    """Only designated cameras count: a perimeter camera in no door's
+    approach list feeds no door, and a camera designated for door A does
+    not feed door B."""
+    r = await make(approach={DOOR_A: [CAM_LITE]}, perimeter=(CAM_OUT, CAM_GAREA, CAM_LITE))
+    assert r.ctrl.door_inputs(DOOR_A).exterior_vehicle == [VEH_LITE]
+    b = r.ctrl.door_inputs(DOOR_B)
+    assert b.exterior_vehicle == [] and b.rejected_cameras == {}
 
 
 @pytest.mark.asyncio

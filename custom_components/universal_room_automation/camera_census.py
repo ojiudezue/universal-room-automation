@@ -2429,7 +2429,10 @@ class PersonCensus:
 
         egress_entities = self._get_integration_camera_list(CONF_EGRESS_CAMERAS)
         perimeter_entities = self._get_integration_camera_list(CONF_PERIMETER_CAMERAS)
-        all_exterior = egress_entities + perimeter_entities
+        # A camera on both lists (e.g. a door camera that also watches a
+        # driveway) is one camera: dedupe, order kept, so the
+        # cross-validation path cannot count it twice.
+        all_exterior = list(dict.fromkeys(egress_entities + perimeter_entities))
 
         if cross_validation_enabled:
             exterior_count = 0

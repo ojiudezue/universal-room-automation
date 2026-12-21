@@ -43,8 +43,8 @@ Evidence groups (INV-G5: at most ONE contribution per group per episode):
   (``GARAGE_BLE_TRACKER_PLATFORMS``), resolved by registry ``platform``. Never
   required by any default gate or blocker (INV-C5).
 * ``exterior_vehicle`` - the door's APPROACH-camera vehicle legs
-  (``GarageAutoController.door_inputs(door).exterior_vehicle``: perimeter
-  cameras only, never a room's camera or a garage-area camera, INV-C1). No
+  (``GarageAutoController.door_inputs(door).exterior_vehicle``: the
+  operator-designated approach cameras, never a room's camera, INV-C1). No
   identity: corroborates. Interior garage-vehicle sources never reach the
   score; they serve close safety (edge-only) and the entry label.
 
