@@ -51,6 +51,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect as _hs_async_dispatcher_connect,
 )
 from .domain_coordinators.signals import SIGNAL_HOUSE_POLICY_UPDATE
+from .domain_coordinators.security_garage_auto import GARAGE_AUTO_SNAPSHOT_KEYS
 
 from .const import (
     DOMAIN,
@@ -7945,7 +7946,9 @@ class SecurityArmedStateSensor(AggregationEntity, SensorEntity):
     _attr_icon = "mdi:shield-lock"
     # GARAGE-ONE-STEP-TURN-ON-1 D2.4: the per-person garage setup rows change
     # with learning; display only, never recorded.
-    _unrecorded_attributes = frozenset({"garage_auto_open_setup"})
+    # GARAGE-SNAPSHOT-PUBLISH-1: the whole garage controller snapshot is
+    # published here; none of it is recorded.
+    _unrecorded_attributes = GARAGE_AUTO_SNAPSHOT_KEYS
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize."""
@@ -7995,11 +7998,26 @@ class SecurityArmedStateSensor(AggregationEntity, SensorEntity):
                 attrs.update(regime.snapshot())
             except Exception:  # noqa: BLE001
                 pass
-        # GARAGE-ONE-STEP-TURN-ON-1 D2.4: the garage auto-open setup rows
-        # (the first publisher of GarageAutoController state).
+        # GARAGE-SNAPSHOT-PUBLISH-1: publish the garage controller snapshot
+        # (car sources/episodes, decisions, shut-by, auto-open incl. the
+        # D2.4 setup rows). ctrl.snapshot() already embeds ao.snapshot();
+        # each fallback runs only when the wider snapshot raised.
         ctrl = getattr(security, "garage_auto", None)
         ao = getattr(ctrl, "auto_open", None) if ctrl is not None else None
-        if ao is not None:
+        published = False
+        if ctrl is not None:
+            try:
+                attrs.update(ctrl.snapshot())
+                published = True
+            except Exception:  # noqa: BLE001
+                pass
+        if not published and ao is not None:
+            try:
+                attrs.update(ao.snapshot())
+                published = True
+            except Exception:  # noqa: BLE001
+                pass
+        if not published and ao is not None:
             try:
                 attrs["garage_auto_open_setup"] = ao.setup_snapshot()
             except Exception:  # noqa: BLE001

@@ -101,6 +101,31 @@ from ..const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# GARAGE-SNAPSHOT-PUBLISH-1: every key GarageAutoController.snapshot() /
+# AutoOpenController.snapshot() can return. The Security armed-state sensor
+# publishes them and lists them as _unrecorded_attributes (display only); a
+# test pins snapshot() keys against these sets so they cannot drift.
+AUTO_OPEN_SNAPSHOT_KEYS = frozenset({
+    "garage_auto_open_enabled", "garage_auto_open_persons",
+    "garage_auto_open_store_ok", "garage_auto_open_last",
+    "garage_auto_open_prompted", "garage_auto_open_bindings",
+    "garage_auto_open_threshold_source", "garage_auto_open_leads",
+    "garage_auto_open_setup",
+})
+GARAGE_AUTO_SNAPSHOT_KEYS = frozenset({
+    "garage_auto_close_enabled", "garage_auto_holdoff_until",
+    "garage_auto_unhealthy", "garage_auto_departure_pending",
+    "garage_auto_last_decision", "garage_auto_ledger",
+    "garage_auto_vehicle_sources", "arrival_exterior_vehicle_sources",
+    "garage_auto_rejected_approach_cameras",
+    "garage_auto_approach_cameras_in_garage_area",
+    "garage_shut_by_time", "garage_shut_by_last_run",
+    "garage_shut_by_last_outcome", "garage_shut_by_pending",
+    "garage_auto_car_sources", "garage_auto_car_episode",
+    "garage_auto_car_last_gone", "garage_auto_car_xcheck",
+    "garage_auto_departure_sources",
+}) | AUTO_OPEN_SNAPSHOT_KEYS
+
 # Full service ids for the decision log (a closed set of HA cover services; a
 # service name, not an entity id).
 _COVER_SERVICE_IDS = {"open_cover": "cover.open_cover", "close_cover": "cover.close_cover"}
