@@ -952,18 +952,28 @@ WARNING per EC construction (`rate_plan_none_overridden_by_battery`).
 "Off" means: no EVSE / smart plug / pool command from the TOU, excess-solar,
 grid-cap, drain, fill-priority or arbitrage owners (each returns no actions and
 books no pause); no solar-follow current-limit write (`_write_amps`); no drain
-precedence command; no load shedding (`_update_load_shedding` releases any active
-tier through the normal restore path, then returns); and a backstop in
+precedence command; no import-driven load shedding at a battery-absent house
+(`_update_load_shedding` releases any active tier through the normal restore path,
+then returns; a critical safety-hazard shed is still applied and held for
+`HAZARD_SHED_HOLD_NO_RATE_PLAN_S` = 30 min, then released the same way, or at the
+first tick after a restart); and a backstop in
 `_execute_service_action` drops any command whose target is a configured EVSE
 switch, EVSE current limit or smart plug. In plain words: under "No rate plan" URA
 never starts, stops or throttles the charger on its own, including the grid import
-cap and solar charging, and never sheds loads.
+cap and solar charging, and never sheds loads for grid import (safety-hazard sheds
+still apply).
 
 Discharge on entry: a hold URA itself placed before the switch to `none` (an EVSE
 or plug it paused, restored from the DB, or a solar-follow current limit it lowered)
-is handed back once. `_release_own_holds_for_no_rate_plan` (first step of the
+is handed back once, at a battery-absent house only. A battery house whose
+`rate_file` failed closed (`_rate_plan_none` True while the battery strategy runs)
+releases nothing: a restored arbitrage / drain / fill / blind-window hold released
+raw mid grid-charge is the breaker case, and that house also keeps the pre-cycle
+load-shed path (its EVSE / plug commands are still dropped by the backstop).
+`_release_own_holds_for_no_rate_plan` (first step of the
 decision tick, skipped in observation mode) sends one `switch.turn_on` per held
-EVSE / plug that is off, clears the bookkeeping, and asks
+EVSE / plug that is off, clears that hold only after the call succeeded (a failed
+call is retried next tick), and asks
 `SolarFollowController.release_own_limits_no_rate_plan` to write the saved
 pre-throttle amps (or 48 A for a touched bay left below the sanity floor). These go
 through `_dispatch_own_release`, the one narrow bypass of the backstop: release

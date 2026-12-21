@@ -188,7 +188,7 @@ def _set_states(hass: MockHass, tick: int, clock: _Clock) -> None:
 async def run_golden_day(*, force_battery_configured: bool | None = None,
                          force_evse_permitted: bool | None = None,
                          entity_config: dict | None = None,
-                         seed=None) -> list[dict]:
+                         seed=None, tou_engine=None) -> list[dict]:
     from custom_components.universal_room_automation.domain_coordinators.energy import (
         EnergyCoordinator,
     )
@@ -243,7 +243,7 @@ async def run_golden_day(*, force_battery_configured: bool | None = None,
             entity_config=dict(entity_config if entity_config is not None
                                else madrone_entity_config()),
             evse_config=madrone_evse_config(),
-            tou_engine=_load_engine(),
+            tou_engine=tou_engine if tou_engine is not None else _load_engine(),
         )
         nm: list[tuple] = []
 

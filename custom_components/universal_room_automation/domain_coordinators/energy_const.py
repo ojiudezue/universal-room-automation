@@ -1466,6 +1466,15 @@ RATE_PLAN_SOURCES: Final = (
 DEFAULT_ENERGY_RATE_PLAN_SOURCE: Final = RATE_PLAN_SOURCE_LEGACY
 
 
+# WIGTON-EVSE-EVIQO-1 fix-up 2 (review item 4). How long a safety-hazard load
+# shed is held at a battery-absent house on rate plan `none`, where the normal
+# import/TOU release path does not run. Rung 1 (module constant): a safety
+# window, change by reviewed code only. 30 min = a hazard's first response
+# window; the shed is released through the restore path when it expires (and
+# at the first tick after a restart, the stamp being in memory). 0 = no hold.
+HAZARD_SHED_HOLD_NO_RATE_PLAN_S: Final = 1800
+
+
 def rate_plan_source_for_absent_key(cfg: dict | None) -> str:
     """THE rule for a house with no stored rate-plan source (orchestrator
     decision 2026-12-20). Shared by the runtime (`resolve_rate_plan_source`)

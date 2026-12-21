@@ -5010,6 +5010,7 @@ class SolarFollowController:
     # False = rate plan `none` (or `rate_file` with no usable file): this
     # owner emits no rate-driven command. Class defaults = pre-cycle behaviour.
     _actuation_permitted: bool = True
+    _battery_configured: bool = True
 
     def __init__(
         self,
@@ -5185,9 +5186,14 @@ class SolarFollowController:
         call (URA undoing its own write, not a rate decision; the gate in
         `_write_amps` stays closed), then drop the bookkeeping. A failed
         write keeps the entry for the next tick. Returns the entities
-        written. No-op when actuation is permitted or in observation mode.
+        written. No-op when actuation is permitted, at a battery house (a
+        `rate_file` that failed closed while the battery strategy runs; the
+        saved value then waits for the plan to come back) or in observation
+        mode.
         """
         if getattr(self, "_actuation_permitted", True) is not False:
+            return []
+        if getattr(self, "_battery_configured", True) is not False:
             return []
         try:
             if self._coord._observation_mode:  # noqa: SLF001

@@ -6190,22 +6190,6 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             # `clear_sensor_fields` pattern (:12391).
             _clear_grid = user_input.pop("clear_grid_fields", []) or []
             saved_options = {**self._config_entry.options, **user_input}
-            # WIGTON-EVSE-EVIQO-1 D2 + fix-up (Review A #3): with no value
-            # stored before, a submitted value EQUAL TO THE FORM DEFAULT is
-            # not written, whichever value that default is (absent ==
-            # legacy). So saving the Energy form untouched on an existing
-            # install is not an option change (no parent reload) and never
-            # silently stops charger control on a no-battery house whose
-            # computed default is `none`. The default is computed from the
-            # entry as stored BEFORE this save, i.e. the form that was shown.
-            if (
-                CONF_ENERGY_RATE_PLAN_SOURCE not in self._config_entry.options
-                and CONF_ENERGY_RATE_PLAN_SOURCE not in self._config_entry.data
-                and CONF_ENERGY_RATE_PLAN_SOURCE in saved_options
-                and saved_options.get(CONF_ENERGY_RATE_PLAN_SOURCE)
-                == await self._async_rate_plan_form_default()
-            ):
-                saved_options.pop(CONF_ENERGY_RATE_PLAN_SOURCE, None)
             if not user_input.get(CONF_ENERGY_SOLAR_ENTITY):
                 saved_options.pop(CONF_ENERGY_SOLAR_ENTITY, None)
             # Fix-up A/B-LOW (blank max age): same drop-key-on-blank pattern
@@ -6320,14 +6304,34 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                         _LOGGER.warning("Envoy config warning: %s", w)
 
             if not errors:
+                # WIGTON-EVSE-EVIQO-1 D2 + fix-ups: with no value stored
+                # before, the submitted rate-plan source is not written when
+                # it equals what the absent key would resolve to on the
+                # config AS SAVED (`rate_plan_source_for_absent_key` of the
+                # merged post-save options, so a rate-file toggle or battery
+                # key changed in this same save counts). Not writing it then
+                # changes nothing at runtime; anything else is written, so
+                # the stored source always runs what was submitted.
+                from .domain_coordinators.energy_const import (
+                    rate_plan_source_for_absent_key,
+                )
+                if (
+                    CONF_ENERGY_RATE_PLAN_SOURCE not in self._config_entry.options
+                    and CONF_ENERGY_RATE_PLAN_SOURCE not in self._config_entry.data
+                    and CONF_ENERGY_RATE_PLAN_SOURCE in saved_options
+                    and saved_options.get(CONF_ENERGY_RATE_PLAN_SOURCE)
+                    == rate_plan_source_for_absent_key(
+                        {**self._config_entry.data, **saved_options},
+                    )
+                ):
+                    saved_options.pop(CONF_ENERGY_RATE_PLAN_SOURCE, None)
                 return self.async_create_entry(
                     title="",
                     data=saved_options,
                 )
 
-        # WIGTON-EVSE-EVIQO-1 D2: rate-plan source default. A stored value
-        # wins; absent key → legacy if a battery is configured OR the rate
-        # file toggle is on with a rate file present, else none.
+        # WIGTON-EVSE-EVIQO-1 D2: rate-plan source default = what the runtime
+        # resolves (stored value, else `rate_plan_source_for_absent_key`).
         _rate_plan_default = await self._async_rate_plan_form_default()
 
         # Weather entity default: inherit from house/integration entry if set

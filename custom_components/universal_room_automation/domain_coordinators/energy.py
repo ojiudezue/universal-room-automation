@@ -1699,6 +1699,11 @@ class EnergyCoordinator(BaseCoordinator):
                 hazard_type, severity, max_level,
             )
             # Set to max level — all load categories shed
+            # Fix-up 2 item 4: stamp the hazard shed so a battery-absent
+            # `none` house holds it (instead of the next tick's `none`
+            # release undoing it) for HAZARD_SHED_HOLD_NO_RATE_PLAN_S.
+            import time as _time_h
+            self._hazard_shed_at = _time_h.monotonic()
             old_level = self._load_shedding_active_level
             self._load_shedding_active_level = max_level
             # Execute shed actions for any levels not already active
@@ -5069,7 +5074,8 @@ class EnergyCoordinator(BaseCoordinator):
             (getattr(self, "_smart_plugs", None),
              ("_actuation_permitted", "_battery_configured")),
             (getattr(self, "_pool", None), ("_actuation_permitted",)),
-            (getattr(self, "_solar_follow", None), ("_actuation_permitted",)),
+            (getattr(self, "_solar_follow", None),
+             ("_actuation_permitted", "_battery_configured")),
         ):
             if _owner is None:
                 continue
@@ -5161,6 +5167,25 @@ class EnergyCoordinator(BaseCoordinator):
         )
         return True
 
+    _hazard_shed_at: float | None = None
+
+    def _hazard_shed_held_no_rate_plan(self) -> bool:
+        """True while a safety-hazard load shed is inside its hold window
+        (`HAZARD_SHED_HOLD_NO_RATE_PLAN_S`). Discharge: the window expiry,
+        after which the `none` branch of `_update_load_shedding` releases
+        every tier through the restore path; the stamp is in memory only,
+        so a restart releases at the first tick (same as the window
+        expiring)."""
+        import time as _time_h
+        from .energy_const import HAZARD_SHED_HOLD_NO_RATE_PLAN_S
+        at = getattr(self, "_hazard_shed_at", None)
+        if at is None:
+            return False
+        if _time_h.monotonic() - at < HAZARD_SHED_HOLD_NO_RATE_PLAN_S:
+            return True
+        self._hazard_shed_at = None
+        return False
+
     async def _release_own_holds_for_no_rate_plan(self) -> list[str]:
         """Under rate plan `none`, release every EVSE / plug pause URA itself
         still holds and the solar-follow throttle, once. Returns the entity
@@ -5169,9 +5194,19 @@ class EnergyCoordinator(BaseCoordinator):
 
         A device also held by load shedding is left to the load-shed release
         (`_update_load_shedding`, same tick, which honours its own
-        was-on-at-shed rule). A device already ON gets no command.
+        was-on-at-shed rule). A device already ON gets no command. A hold is
+        dropped only after its release call succeeded (or nothing needed
+        sending); a failed call keeps it for the next tick.
+
+        Battery-absent houses ONLY (review fix-up 2): at a battery house
+        `_rate_plan_none` can be True through a `rate_file` that failed
+        closed while the battery strategy still runs, and a restored
+        arbitrage / drain / fill-priority / blind-window hold released raw
+        mid grid-charge is the breaker case. There nothing is released.
         """
         if getattr(self, "_rate_plan_none", False) is not True:
+            return []
+        if getattr(self, "_battery_configured", True) is not False:
             return []
         if getattr(self, "_observation_mode", False):
             return []
@@ -5181,23 +5216,27 @@ class EnergyCoordinator(BaseCoordinator):
             held: set[str] = set()
             for _attr in self._OWN_HOLD_EV_SETS:
                 held |= set(getattr(ev, _attr, ()) or ())
-            for evse_id in sorted(held):
+            def _drop_ev(_id: str) -> None:
                 for _attr in self._OWN_HOLD_EV_SETS:
                     _s = getattr(ev, _attr, None)
                     if _s is not None:
-                        _s.discard(evse_id)
-                if evse_id in (getattr(ev, "_paused_by_load_shed", ()) or ()):
-                    continue
+                        _s.discard(_id)
+
+            for evse_id in sorted(held):
                 switch_entity = (ev._evse.get(evse_id, {}) or {}).get("switch")
-                if not switch_entity:
-                    continue
-                if ev._get_evse_state(evse_id).get("is_on"):
+                if (
+                    evse_id in (getattr(ev, "_paused_by_load_shed", ()) or ())
+                    or not switch_entity
+                    or ev._get_evse_state(evse_id).get("is_on")
+                ):
+                    _drop_ev(evse_id)
                     continue
                 if await self._dispatch_own_release(
                     {"service": "switch.turn_on", "target": switch_entity,
                      "data": {}},
                     reason="evse_hold_release",
                 ):
+                    _drop_ev(evse_id)
                     sent.append(switch_entity)
             # Intent-only bookkeeping (no command): nothing may act on it
             # under `none`, so it must not survive to a later plan change.
@@ -5210,21 +5249,26 @@ class EnergyCoordinator(BaseCoordinator):
             held_p: set[str] = set()
             for _attr in self._OWN_HOLD_PLUG_SETS:
                 held_p |= set(getattr(plugs, _attr, ()) or ())
-            for entity_id in sorted(held_p):
+            def _drop_plug(_id: str) -> None:
                 for _attr in self._OWN_HOLD_PLUG_SETS:
                     _s = getattr(plugs, _attr, None)
                     if _s is not None:
-                        _s.discard(entity_id)
-                if entity_id in (getattr(plugs, "_paused_by_load_shed", ()) or ()):
-                    continue
+                        _s.discard(_id)
+
+            for entity_id in sorted(held_p):
                 st = self.hass.states.get(entity_id)
-                if st is not None and st.state == "on":
+                if (
+                    entity_id in (getattr(plugs, "_paused_by_load_shed", ()) or ())
+                    or (st is not None and st.state == "on")
+                ):
+                    _drop_plug(entity_id)
                     continue
                 if await self._dispatch_own_release(
                     {"service": "switch.turn_on", "target": entity_id,
                      "data": {}},
                     reason="plug_hold_release",
                 ):
+                    _drop_plug(entity_id)
                     sent.append(entity_id)
             _s = getattr(plugs, "_proactive_offpeak_holds", None)
             if _s:
@@ -10477,7 +10521,16 @@ class EnergyCoordinator(BaseCoordinator):
         Threshold auto-learns from historical 90th percentile peak import
         after 30 days of data.
         """
-        if getattr(self, "_rate_plan_none", False) is True:
+        if (
+            getattr(self, "_rate_plan_none", False) is True
+            and getattr(self, "_battery_configured", True) is False
+            and not self._hazard_shed_held_no_rate_plan()
+        ):
+            # Battery-absent only (review fix-up 2: a battery house whose
+            # `rate_file` failed closed keeps the pre-cycle path; its EVSE /
+            # plug commands are still dropped by the backstop, and no own
+            # release can turn a charger on mid grid-charge). A safety-hazard
+            # shed is exempt while held (`_hazard_shed_held_no_rate_plan`).
             # WIGTON-EVSE-EVIQO-1 fix-up (Review A #1 / B #3): load shedding
             # is rate-driven actuation (pool / EV / plug sheds), so under rate
             # plan `none` it never sheds and books no `_paused_by_load_shed`.
@@ -10491,6 +10544,14 @@ class EnergyCoordinator(BaseCoordinator):
                 )
             self._load_shedding_active_level = 0
             self._sustained_import_readings.clear()
+            return
+        if (
+            getattr(self, "_rate_plan_none", False) is True
+            and getattr(self, "_battery_configured", True) is False
+        ):
+            # Hazard shed held under `none`: hold every tier as shed, no
+            # rate-driven escalation or release (the PEC period is not this
+            # house's). Released by the branch above once the hold expires.
             return
         if not self._load_shedding_enabled:
             # B-CRIT-1 fix-up: disabling load-shedding mid-shed must
