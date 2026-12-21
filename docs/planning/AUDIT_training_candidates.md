@@ -127,7 +127,7 @@ echo later than 5 s loses the mark (`ura_context.py:12-20`), so URA writes are u
 
 ## 6. Findings that are not candidates but matter
 
-1. **Exposure, not labels, gates a 7-day graduation** (section 2). A recorder-derived `seed_prior` per candidate (as `DECISION_PRIOR_GARAGE_OPEN_V1`, `const.py:4662`) is the mechanism that makes "transition to value quickly" real. The recorder holds >=1 year for light/switch/cover reversals, so priors for R1/R2 can be built offline.
+1. **Exposure, not labels, gates a 7-day graduation** (section 2). A recorder-derived `seed_prior` per candidate (as `DECISION_PRIOR_GARAGE_OPEN_V1`, `const.py:4662`) is the mechanism that makes "transition to value quickly" real. ~~The recorder holds >=1 year for light/switch/cover reversals, so priors for R1/R2 can be built offline.~~ **Correction (training plan rev 4 §1.2 #1, D6):** the HA recorder keeps 7 days (`purge_keep_days` 7, `RUNBOOK_recorder_excludes.md:10`); long history lives in the URA DB, so any day-0 fit for R1/S1 reads the URA DB (probe S0, `AUDIT_setup_calibration_history_reach.md`), not the recorder.
 2. **Zero-fire producers (measure-first result):** room rules (0 fires, all `automation_off`), music following (0 successes), optimizer shadow samples (0 rows ever), arrival-blip hold (0). None of these can train.
 3. **Train-while-acting is already supported** (`decision_calibration.py:596-599`, `:902-908`): comfort decisions need not go silent during training (no-shadow doctrine); they keep the legacy threshold and the calibrator labels the acted episodes by reversal.
 4. The calibrator is **per decision with a 1000-episode ring and one subject axis**: it cannot host per-room thresholds for low-volume rooms.

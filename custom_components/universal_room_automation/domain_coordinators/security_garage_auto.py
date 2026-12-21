@@ -1964,6 +1964,14 @@ class AutoOpenController:
 
     def open_threshold(self, res: Any) -> float | None:
         override = self.open_override()
+        # Training plan §5.7: the option wins; the calibrator is told so it
+        # can show "fixed by option" beside the house's own number.
+        cal = self._calibrator()
+        if cal is not None and hasattr(cal, "note_override"):
+            try:
+                cal.note_override(_DECISION_ID, override)
+            except Exception:  # noqa: BLE001
+                pass
         if override is not None:
             return override
         t = getattr(res, "threshold", None)
@@ -2043,7 +2051,12 @@ class AutoOpenController:
             GARAGE_OPEN_LABEL_WINDOW_S,
             GARAGE_OPEN_REVERSAL_WINDOW_S,
         )
-        from .decision_calibration import DecisionSpec, DecisionTarget  # noqa: PLC0415
+        from ..const import GARAGE_OPEN_DEFAULT_THRESHOLD  # noqa: PLC0415
+        from .decision_calibration import (  # noqa: PLC0415
+            DecisionSpec,
+            DecisionTarget,
+            SetupStep,
+        )
 
         required = self.required_signals()
         confirm = tuple(self.confirm_entities())
@@ -2069,6 +2082,12 @@ class AutoOpenController:
             record_floor=0.0,
             target_false_per_month=self.target_per_month(),
             seed_prior="DECISION_PRIOR_GARAGE_OPEN_V1",
+            # Setup calibration D4 (training plan §5.5-5.6): the default the
+            # allowlist opt-in acts at, one guided drive-in per allowlisted
+            # person, no day-0 history fit (score inputs are not in the DB).
+            default_t=GARAGE_OPEN_DEFAULT_THRESHOLD,
+            setup_steps=(SetupStep("drive_in", "Drive in once with your phone"),),
+            subjects_fn=self.persons,
         )
         try:
             cal.register(spec, self._c.now())
@@ -2076,7 +2095,31 @@ class AutoOpenController:
         except Exception:  # noqa: BLE001
             _LOGGER.warning("Garage auto-open: calibrator register failed", exc_info=True)
             return False
+        self._apply_pending_optin(cal)
         return True
+
+    def _apply_pending_optin(self, cal: Any) -> None:
+        """Training fix-up A-M2 / B-B1: an allowlist save whose implicit
+        opt-in could not apply (decision not registered yet, target 0, ...)
+        recorded ``garage_auto_open_accepted_at``; apply it now, but only
+        for a decision that was NEVER opted in (no point; ``off`` keeps its
+        point, so a turned-off decision is never re-enabled here) and only
+        while someone is allowlisted."""
+        from ..const import (  # noqa: PLC0415
+            CONF_GARAGE_AUTO_OPEN_ACCEPTED_AT,
+            GARAGE_OPEN_DEFAULT_THRESHOLD,
+        )
+
+        if not self._cfg().get(CONF_GARAGE_AUTO_OPEN_ACCEPTED_AT) or not self.persons():
+            return
+        try:
+            res = cal.result(_DECISION_ID)
+            if getattr(res, "point_t", None) is not None or res.state != "training":
+                return
+            if cal.accept_default(_DECISION_ID, GARAGE_OPEN_DEFAULT_THRESHOLD, self._c.now()):
+                _LOGGER.info("Garage auto-open: recorded opt-in applied at registration")
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Garage auto-open: pending opt-in failed", exc_info=True)
 
     # -------------------------------------------------------------- gates
 

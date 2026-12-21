@@ -138,4 +138,5 @@ def test_strings_carry_the_garage_section_and_error():
         for key in ("garage_auto_open_turn_on", "garage_shut_by_time", "garage_shut_by_clear"):
             assert step["data"][key] and step["data_description"][key], (path, key)
         assert step["error"]["garage_turn_on_failed"]
+        assert step["error"]["garage_turn_on_needs_person"]
         assert data["options"]["step"]["coordinator_security_garage"]["title"]

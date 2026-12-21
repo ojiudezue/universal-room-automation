@@ -1,7 +1,16 @@
-"""DECISION-TRAINING-MODE-1 T1 + T2: the CM-owned decision calibrator.
+"""DECISION-TRAINING-MODE-1: the CM-owned decision calibrator (setup calibration).
 
-Plan: ``docs/planning/PLANNING_decision_training_mode.md`` rev 2 + operator
-amendment; the seam contract (seam-v2) is identical in the garage plan.
+Plan: ``docs/planning/PLANNING_decision_training_mode.md`` rev 4 (setup
+calibration). v5.109.0 shipped the rev-2 statistical gate; rev 4 removes the
+gate: a decision acts from the operator's explicit opt-in at a default
+operating point (``point_t``), a one-shot guided fit moves it to the house's
+own number, and a bounded re-fit (one grid step per move) keeps it there.
+
+Invariants (plan §4): INV-S1 an operating point keeps acting until turn-off,
+Store load failure, a record parse reset, or target <= 0; INV-S2 labels are
+human; INV-S3 automatic moves are one step, floor/cap bounded, one raise per
+new false group; INV-S4 never actuates; INV-S5 deploying changes no state and
+sends no page; INV-S6 ``STORE_VERSION`` stays 1 (fields are additive).
 
 The calibrator owns, per registered decision: episodes (C3), the URA-command
 ledger and attribution (C4/C5), labels (C6), the likelihood-ratio table, the
@@ -19,6 +28,7 @@ Every caller passes ``now``; there is no wall-clock read in the math.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -33,6 +43,7 @@ from homeassistant.core import callback
 
 from ..const import (
     CLOCK_INTERVAL_MIN,
+    DAY0_FIT_TIMEOUT_S,
     DAYS_PER_MONTH,
     DECLINE_REMINDER_DAYS,
     DOMAIN,
@@ -41,14 +52,21 @@ from ..const import (
     EPISODE_RING_MAX,
     GRAD_CONFIDENCE_ACCESS,
     GRAD_CONFIDENCE_COMFORT,
+    GUIDED_MARGIN,
     PRIOR_EXPOSURE_MONTHS,
+    RECORDER_ATTR_BUDGET_B,
+    REFIT_CAP,
+    REFIT_FLOOR_ACCESS,
+    REFIT_FLOOR_COMFORT,
+    REFIT_MIN_LABELS,
+    REFIT_MOVES_KEPT,
+    REFIT_MOVES_SHOWN,
+    REFIT_STEP,
     RULE_REVERSAL_IGNORED_STATES,
+    SETUP_MAX_DAYS,
     THRESHOLD_GRID,
     TRAINING_ACTION_PREFIX,
     TRAINING_LOCAL_MIN_P,
-    TRAINING_MAX_DAYS,
-    TRAINING_MIN_DAYS,
-    TRAINING_MIN_POSITIVES,
     TRAINING_MIN_RECALL,
     TRAINING_MIN_SUBJECT_POSITIVES,
     TRAINING_UNCONFIRMED_PAGE_SHARE,
@@ -59,7 +77,30 @@ from ..const import (
 _LOGGER = logging.getLogger(__name__)
 
 STORE_KEY = f"{DOMAIN}.decision_calibration"
+# INV-S6: NEVER bump. HA's Store calls _async_migrate_func on a major-version
+# change and the base raises NotImplementedError -> every decision
+# unavailable. New fields are additive with raw.get defaults.
 STORE_VERSION = 1
+# D2b (garage I2): the LR inputs changed (prior absent bucket mapped onto the
+# non-present states; state counts from "seen at any point in the episode").
+# Part of every ledger hash, so the change resets evidence once (the
+# operating point carries over, plan §5.2).
+LR_INPUT_VERSION = "lr_seen_v1"
+
+# Operating-point bases (plan §5.1). "legacy" = a v5.109.0 acting record.
+BASIS_DEFAULT = "default"
+BASIS_HISTORY = "history_fit"
+BASIS_GUIDED = "guided"
+BASIS_REFIT = "refit"
+BASIS_OPERATOR = "operator"
+BASIS_GRADUATED = "graduated"
+BASIS_LEGACY = "legacy"
+_AUTOMATIC_BASES = frozenset({BASIS_GUIDED, BASIS_REFIT, BASIS_GRADUATED, BASIS_HISTORY})
+# The guided fit replaces only these (never an operator / re-fit value).
+_GUIDED_REPLACES = frozenset({BASIS_DEFAULT, BASIS_HISTORY, BASIS_LEGACY})
+# Step completion labels (plan §5.5): fail_safe_open is a MISS, never a step.
+_STEP_LABEL_BY_SOURCE = {"manual_open": "hit", "confirm": "confirm",
+                         "prompt_yes": "prompt_yes"}
 
 TRAINING = "training"
 GRADUATED = "graduated"
@@ -222,6 +263,17 @@ class DecisionTarget:
     close_extra_s: Callable[[], float] | None = None
 
 
+@dataclass(frozen=True)
+class SetupStep:
+    """One guided setup step (plan §5.5). ``done_by`` holds LABEL kinds only
+    (``hit``, ``prompt_yes``, ``confirm``)."""
+
+    id: str
+    text: str
+    per_subject: bool = True
+    done_by: frozenset = frozenset({"hit", "prompt_yes", "confirm"})
+
+
 @dataclass
 class DecisionSpec:
     decision_id: str
@@ -241,11 +293,20 @@ class DecisionSpec:
     record_floor: float
     target_false_per_month: float
     seed_prior: str | None = None
+    # Plan §5.6: one of default_t / day0_fit is required (register raises).
+    default_t: float | None = None
+    # async (hass) -> {"t": float, "evidence": ...} | None; once per ledger
+    # hash after an explicit opt-in.
+    day0_fit: Callable[[Any], Any] | None = None
+    setup_steps: tuple[SetupStep, ...] = ()
+    # The subjects a per-subject step is owed by (garage: the allowlist).
+    subjects_fn: Callable[[], list[str]] | None = None
 
     def ledger_hash(self) -> str:
         """C2: score_fn_version, signal schema, label + confirm entities and
         the windows. Gate, target rate and seed are OUTSIDE the hash."""
         payload = {
+            "lr_input_version": LR_INPUT_VERSION,
             "score_fn_version": self.score_fn_version,
             "signals": {
                 k: {"states": sorted(str(s) for s in v.get("states", ())),
@@ -287,6 +348,21 @@ class CalibrationResult:
     exposure_months: float = 0.0
     blocked_by: list[str] = field(default_factory=list)
     declined_offer: dict[str, Any] | None = None
+    # Setup calibration (plan §5.9).
+    basis: str | None = None
+    point_t: float | None = None
+    point_set_at: str | None = None
+    refit_moves: list[dict[str, Any]] = field(default_factory=list)
+    setup_steps: dict[str, Any] = field(default_factory=dict)
+    setup_complete: bool | None = None
+    setup_deadline: str | None = None
+    days_since_opt_in: float | None = None
+    steps_per_day: float | None = None
+    setup_eta: str | None = None
+    overridden_by_consumer: bool = False
+    override_t: float | None = None
+    score: float | None = None
+    health: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return dict(self.__dict__)
@@ -311,7 +387,8 @@ def _dt(raw: Any) -> datetime | None:
 
 
 class _Decision:
-    """Mutable per-decision state (persisted except ``spec`` / ``last_accrual``)."""
+    """Mutable per-decision state (persisted except ``spec`` / ``last_accrual``
+    / the per-tick metrics / the consumer override note)."""
 
     def __init__(self, decision_id: str) -> None:
         self.decision_id = decision_id
@@ -321,7 +398,20 @@ class _Decision:
         self.exposure_months = 0.0
         self.last_accrual: datetime | None = None  # memory only
         self.state = TRAINING
-        self.threshold: float | None = None
+        # The operating point (plan §5.1). ``threshold`` is an alias.
+        self.point_t: float | None = None
+        self.basis: str | None = None
+        self.point_set_at: datetime | None = None
+        self.opted_in_at: datetime | None = None
+        self.refit_moves: list[dict[str, Any]] = []
+        self.refit_marker: datetime | None = None
+        self.undo_hold = False
+        self.at_max_paged: str | None = None
+        self.day0_attempted_hash: str | None = None
+        self.setup_steps: dict[str, dict[str, Any]] = {}
+        self.guided_applied = False
+        self.guided_subjects: list[str] = []
+        self.deadline_paged = False
         self.accepted_t: float | None = None
         self.extensions = 0
         self.table_version = 0
@@ -336,7 +426,19 @@ class _Decision:
         self.declined_at: datetime | None = None
         self.reminder_sent = False
         self.last_metrics: dict[str, Any] = {}
+        self.point_metrics: dict[str, Any] = {}  # memory only
+        self.drift: bool = False  # memory only
+        self.override_t: float | None = None  # memory only (consumer note)
         self.blocked_by: list[str] = []
+
+    @property
+    def threshold(self) -> float | None:
+        """v5.109.0 name of the operating point (consumers and tests)."""
+        return self.point_t
+
+    @threshold.setter
+    def threshold(self, value: float | None) -> None:
+        self.point_t = None if value is None else float(value)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -344,7 +446,21 @@ class _Decision:
             "registered_at": _iso(self.registered_at),
             "exposure_months": self.exposure_months,
             "state": self.state,
-            "threshold": self.threshold,
+            # v5.109.0 readers: the acting threshold under its old name.
+            "threshold": self.point_t if self.state in ACTING_STATES else None,
+            "point_t": self.point_t,
+            "basis": self.basis,
+            "point_set_at": _iso(self.point_set_at),
+            "opted_in_at": _iso(self.opted_in_at),
+            "refit_moves": list(self.refit_moves[-REFIT_MOVES_KEPT:]),
+            "refit_marker": _iso(self.refit_marker),
+            "undo_hold": self.undo_hold,
+            "at_max_paged": self.at_max_paged,
+            "day0_attempted_hash": self.day0_attempted_hash,
+            "setup_steps": self.setup_steps,
+            "guided_applied": self.guided_applied,
+            "guided_subjects": list(self.guided_subjects),
+            "deadline_paged": self.deadline_paged,
             "accepted_t": self.accepted_t,
             "extensions": self.extensions,
             "table_version": self.table_version,
@@ -361,11 +477,40 @@ class _Decision:
         }
 
     def load(self, raw: dict[str, Any]) -> None:
+        """Additive fields default via ``raw.get`` (INV-S6). Raises on a
+        record that cannot be parsed (the caller resets + pages it)."""
         self.ledger_hash = raw.get("ledger_hash")
         self.registered_at = _dt(raw.get("registered_at"))
         self.exposure_months = float(raw.get("exposure_months") or 0.0)
         self.state = str(raw.get("state") or TRAINING)
-        self.threshold = raw.get("threshold")
+        # Legacy rule (plan §5.1): a v5.109.0 acting record keeps its
+        # threshold as the operating point, basis "legacy".
+        if "point_t" in raw:
+            pt = raw.get("point_t")
+            self.basis = raw.get("basis")
+        elif self.state in ACTING_STATES and raw.get("threshold") is not None:
+            pt = raw.get("threshold")
+            self.basis = BASIS_LEGACY
+        else:
+            pt = None
+            self.basis = raw.get("basis")
+        self.point_t = None if pt is None else float(pt)
+        if self.point_t is not None and not (0.0 < self.point_t <= 1.0):
+            raise ValueError(f"point_t out of range: {self.point_t}")
+        self.point_set_at = _dt(raw.get("point_set_at"))
+        self.opted_in_at = _dt(raw.get("opted_in_at"))
+        self.refit_moves = [dict(m) for m in (raw.get("refit_moves") or [])]
+        self.refit_marker = _dt(raw.get("refit_marker"))
+        self.undo_hold = bool(raw.get("undo_hold"))
+        self.at_max_paged = raw.get("at_max_paged")
+        self.day0_attempted_hash = raw.get("day0_attempted_hash")
+        self.setup_steps = {
+            str(k): {str(sk): dict(sv) for sk, sv in (v or {}).items()}
+            for k, v in (raw.get("setup_steps") or {}).items()
+        }
+        self.guided_applied = bool(raw.get("guided_applied"))
+        self.guided_subjects = [str(x) for x in (raw.get("guided_subjects") or [])]
+        self.deadline_paged = bool(raw.get("deadline_paged"))
         self.accepted_t = raw.get("accepted_t")
         self.extensions = int(raw.get("extensions") or 0)
         self.table_version = int(raw.get("table_version") or 0)
@@ -411,6 +556,8 @@ class DecisionCalibrator:
         self._state_unsub: Any = None
         self._stopped = False  # B-M1: no resubscribe / save after stop
         self._paged: dict[str, str] = {}  # key -> ISO day
+        self._tasks: set[Any] = set()  # day-0 fits (cancelled in async_stop)
+        self._day0_running: set[str] = set()
         self.evaluations = 0  # since setup (diagnostic)
 
     # ------------------------------------------------------------ store
@@ -448,6 +595,27 @@ class DecisionCalibrator:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Decision calibration: save scheduling failed", exc_info=True)
 
+    def _save_now(self) -> None:
+        """Operator actions (plan §5.3): a real ``async_save`` now, not the
+        5 s delayed save, so an immediate restart cannot lose the action."""
+        if self._stopped or self._load_failed or not self._loaded:
+            return
+        store = self._get_store()
+        saver = getattr(store, "async_save", None)
+        create = getattr(self._hass, "async_create_task", None)
+        if saver is None or create is None:
+            self._save()
+            return
+        coro = None
+        try:
+            coro = saver(self._payload())
+            create(coro)
+        except Exception:  # noqa: BLE001
+            if coro is not None and hasattr(coro, "close"):
+                coro.close()
+            _LOGGER.debug("Decision calibration: immediate save failed", exc_info=True)
+            self._save()
+
     def _payload(self) -> dict[str, Any]:
         out = dict(self._raw_loaded)
         for did, d in self._decisions.items():
@@ -468,19 +636,33 @@ class DecisionCalibrator:
 
     def register(self, spec: DecisionSpec, now: datetime) -> None:
         """C2. Same ledger hash = no-op for clock and ledger (restarts and
-        re-registers never reset training). A changed hash resets the ledger
-        and the clock and pages once."""
+        re-registers never reset). A changed hash resets the ledger, the clock
+        and the LR table only; the operating point and its history carry
+        over (plan §5.2). Never sets an operating point (INV-S5)."""
+        if spec.default_t is None and spec.day0_fit is None:
+            raise ValueError(
+                f"{spec.decision_id}: DecisionSpec needs default_t or day0_fit"
+            )
         d = self._decisions.get(spec.decision_id)
         if d is None:
             d = _Decision(spec.decision_id)
             raw = self._raw_loaded.get(spec.decision_id)
-            if isinstance(raw, dict):
+            if raw is not None:
                 try:
+                    if not isinstance(raw, dict):  # D-L3: same exit as a bad field
+                        raise TypeError(f"record is {type(raw).__name__}")
                     d.load(raw)
                 except Exception:  # noqa: BLE001
+                    # INV-S1 exit 3: this record only; reset and say so.
                     _LOGGER.warning("Decision calibration: bad stored record for %s",
                                     spec.decision_id, exc_info=True)
                     d = _Decision(spec.decision_id)
+                    self._page(
+                        f"record_reset:{spec.decision_id}", now,
+                        f"Calibration record reset: {spec.decision_id}",
+                        f"The stored calibration record for {spec.decision_id} could "
+                        "not be read and was reset. It is off until you opt in again.",
+                    )
             self._decisions[spec.decision_id] = d
         new_hash = spec.ledger_hash()
         d.spec = spec
@@ -490,28 +672,59 @@ class DecisionCalibrator:
             fresh.spec = spec
             fresh.ledger_hash = new_hash
             fresh.registered_at = now
-            if had_history and d.state == OPERATOR_ACCEPTED and d.accepted_t is not None:
-                # Garage completion I0: an operator-accepted operating point
-                # is the operator's decision, not a training result; a
-                # schema change restarts the ledger but keeps it acting.
-                fresh.state = OPERATOR_ACCEPTED
-                fresh.accepted_t = d.accepted_t
-                fresh.threshold = d.threshold if d.threshold is not None else d.accepted_t
+            if had_history:
+                self._carry(d, fresh)
             self._decisions[spec.decision_id] = fresh
             d = fresh
-            if had_history:
+            if had_history and d.point_t is not None:
+                # INV-S5: a decision with no operating point gets no page
+                # (nothing changed for the operator).
+                if d.state in ACTING_STATES:
+                    tail = f"It still acts at t={d.point_t:.2f}."
+                else:
+                    tail = "It was turned off and stays off."
                 self._page(
                     f"hash_reset:{spec.decision_id}", now,
-                    f"Training restarted: {spec.decision_id}",
-                    f"The signals or windows of {spec.decision_id} changed, so its "
-                    "training ledger and clock restarted.",
+                    f"Evidence restarted: {spec.decision_id}",
+                    f"{spec.decision_id}: signals changed, evidence restarted. {tail}",
                 )
         if d.table_version == 0 or not d.lr_table:
             d.lr_table = self._derive_table(d)
             d.table_version = max(1, d.table_version + 1)
         d.last_accrual = now
+        if d.opted_in_at is not None and d.point_t is not None and d.state in ACTING_STATES:
+            # B2: a fit cancelled by a restart never marked the hash; retry it.
+            self._maybe_day0(d, now, True)
         self._resubscribe()
         self._save()
+
+    @staticmethod
+    def _carry(old: _Decision, fresh: _Decision) -> None:
+        """Plan §5.2: what a ledger-hash reset keeps."""
+        fresh.state = old.state
+        fresh.point_t = old.point_t
+        fresh.basis = old.basis
+        fresh.point_set_at = old.point_set_at
+        fresh.opted_in_at = old.opted_in_at
+        fresh.refit_moves = list(old.refit_moves)
+        fresh.undo_hold = old.undo_hold
+        fresh.at_max_paged = old.at_max_paged
+        fresh.accepted_t = old.accepted_t
+        fresh.guided_applied = old.guided_applied
+        fresh.guided_subjects = list(old.guided_subjects)
+        fresh.deadline_paged = old.deadline_paged
+        fresh.setup_steps = {k: {sk: dict(sv) for sk, sv in v.items()}
+                             for k, v in old.setup_steps.items()}
+        # The new ledger starts now: the re-fit counts only its labels.
+        fresh.refit_marker = None
+        if old.offer is not None and old.point_t is None:
+            # v5.109.0 drain: the pending decline keeps its offer.
+            fresh.offer = old.offer
+            fresh.declined_at = old.declined_at
+            fresh.decline_paged = old.decline_paged
+            fresh.reminder_sent = old.reminder_sent
+        if fresh.state in (TRAINING, DECLINED) and fresh.point_t is not None:
+            fresh.state = OPERATOR_ACCEPTED
 
     def _resubscribe(self) -> None:
         if self._track_state is None or self._stopped:
@@ -538,6 +751,12 @@ class DecisionCalibrator:
             except Exception:  # noqa: BLE001
                 pass
             self._state_unsub = None
+        for task in list(self._tasks):
+            try:
+                task.cancel()
+            except Exception:  # noqa: BLE001
+                pass
+        self._tasks.clear()
         if not self._stopped and self._loaded and not self._load_failed:
             try:
                 await self._get_store().async_save(self._payload())
@@ -584,6 +803,14 @@ class DecisionCalibrator:
         ep["last"] = now.isoformat()
         if episode_hint and not ep.get("hint"):
             ep["hint"] = episode_hint
+        if ep.get("label") is None:
+            # D2b: every state seen while the episode is open earns weight in
+            # the LR table, not only the peak snapshot's.
+            seen = ep.setdefault("seen", {})
+            for k, v in signals.items():
+                lst = seen.setdefault(k, [])
+                if str(v) not in lst:
+                    lst.append(str(v))
         try:
             score = float(spec.score_fn(dict(signals), d.lr_table))
         except Exception:  # noqa: BLE001
@@ -754,9 +981,18 @@ class DecisionCalibrator:
                 spec_t = next(t for t in d.spec.targets if t.label_entity == target)
                 if (old, new) in spec_t.manual_open_transitions:
                     self._label_manual_open(d, target, now)
+                    self._after_label(d, now)
             elif old == "open":
                 self._label_manual_close(d, target, now)
         self._save()
+
+    def _after_label(self, d: _Decision, now: datetime) -> None:
+        """Plan D3: a guided step completes within the drive-in that earns
+        it, not at the next hourly tick."""
+        try:
+            self._update_setup(d, now)
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Decision calibration: setup update failed", exc_info=True)
 
     # ------------------------------------------------------------ labels
 
@@ -843,7 +1079,8 @@ class DecisionCalibrator:
 
     def note_outcome(self, decision_id: str, subject: str, target: str,
                      kind: str, now: datetime, *,
-                     episode_hint: str | None = None) -> bool:
+                     episode_hint: str | None = None,
+                     lead_s: float | None = None) -> bool:
         """C6 acted labels + the amendment's prompt / fail-safe kinds.
         ``episode_hint`` (A-L3): label only that episode, never a newer or
         older one of the same subject/target."""
@@ -881,12 +1118,16 @@ class DecisionCalibrator:
             if not ep.get("acted"):
                 return False
             self._label(d, ep, HIT, "confirm", None, now)
+            if lead_s is not None:
+                ep["lead_s"] = float(lead_s)  # garage I3 (stored only)
         elif kind == "reversal":
             self._label(d, ep, FALSE, "no_entry_close", None, now)
         elif kind == "prompt_yes":
             self._label(d, ep, HIT, "prompt_yes", None, now)
         elif kind == "prompt_no":
             self._label(d, ep, FALSE, "prompt_no", None, now)
+        if kind in ("confirm", "prompt_yes"):
+            self._after_label(d, now)
         self._save()
         return True
 
@@ -958,19 +1199,43 @@ class DecisionCalibrator:
             states = [str(s) for s in meta.get("states", ())]
             n = max(1, len(states))
             pc = ((prior or {}).get("signal_counts") or {}).get(name) or {}
-            ph, pf = pc.get("hits") or {}, pc.get("falses") or {}
+            ph = self._spread_absent(pc.get("hits") or {}, states)
+            pf = self._spread_absent(pc.get("falses") or {}, states)
             ph_tot = scale * sum(float(v) for v in ph.values())
             pf_tot = scale * sum(float(v) for v in pf.values())
             h_tot = len(hits) + ph_tot
             f_tot = len(falses) + pf_tot
             sig_out[name] = {}
             for s in states:
-                h_s = sum(1 for ep in hits if (ep.get("signals") or {}).get(name) == s)
-                f_s = sum(1 for ep in falses if (ep.get("signals") or {}).get(name) == s)
+                h_s = sum(1 for ep in hits if self._saw(ep, name, s))
+                f_s = sum(1 for ep in falses if self._saw(ep, name, s))
                 num = (h_s + 1 + scale * float(ph.get(s, 0))) / (h_tot + n)
                 den = (f_s + 1 + scale * float(pf.get(s, 0))) / (f_tot + n)
                 sig_out[name][s] = round(num / den, 6)
         return {"base_odds": round((H + 1) / (F + 1), 6), "signals": sig_out}
+
+    @staticmethod
+    def _spread_absent(counts: dict[str, Any], states: list[str]) -> dict[str, float]:
+        """D2b: the prior's absent bucket (``_other``) is spread evenly over
+        the schema states the prior did not count, instead of only moving
+        the totals (which gave every unseeded state the same LR)."""
+        out = {k: float(v) for k, v in counts.items() if k != "_other"}
+        other = float(counts.get("_other") or 0.0)
+        rest = [s for s in states if s not in out]
+        if other > 0 and rest:
+            share = other / len(rest)
+            for s in rest:
+                out[s] = out.get(s, 0.0) + share
+        return out
+
+    @staticmethod
+    def _saw(ep: dict[str, Any], name: str, state: str) -> bool:
+        """D2b: the state was seen at any point in the episode (episodes
+        stored before D2b fall back to the peak snapshot)."""
+        seen = (ep.get("seen") or {}).get(name)
+        if seen:
+            return state in seen
+        return (ep.get("signals") or {}).get(name) == state
 
     def _metrics_at(self, d: _Decision, t: float, groups: dict[str, Any],
                     k_prior_scale: float, prior: dict[str, Any] | None) -> dict[str, Any]:
@@ -1026,108 +1291,425 @@ class DecisionCalibrator:
     def _grad_bar(self, spec: DecisionSpec) -> float:
         return GRAD_CONFIDENCE_ACCESS if spec.safety_class == "access" else GRAD_CONFIDENCE_COMFORT
 
-    def _pass_reasons(self, d: _Decision, m: dict[str, Any], hits: int,
-                      days: float) -> list[str]:
-        spec = d.spec
-        out = []
-        if float(spec.target_false_per_month) <= 0:
-            out.append("target_nonpositive")
-        if m["p_meets"] < self._grad_bar(spec):
-            out.append("rate_above_target")
-        if m["p_local"] < TRAINING_LOCAL_MIN_P:
-            out.append("local_below_min")
-        if m["recall"] < TRAINING_MIN_RECALL:
-            out.append("recall_below_min")
-        if any(r < TRAINING_MIN_RECALL for r in m["recall_by_subject"].values()):
-            out.append("subject_recall_below_min")
-        if hits < TRAINING_MIN_POSITIVES:
-            out.append("positives_below_min")
-        if days < TRAINING_MIN_DAYS:
-            out.append("days_below_min")
+    @staticmethod
+    def _floor(spec: DecisionSpec) -> float:
+        """INV-S3: no automatic value below this (operator may go lower)."""
+        return REFIT_FLOOR_ACCESS if spec.safety_class == "access" else REFIT_FLOOR_COMFORT
+
+    @staticmethod
+    def _snap_up(t: float) -> float | None:
+        for g in THRESHOLD_GRID:
+            if g >= t - 1e-9:
+                return g
+        return None
+
+    @staticmethod
+    def _snap_down(t: float) -> float | None:
+        out = None
+        for g in THRESHOLD_GRID:
+            if g <= t + 1e-9:
+                out = g
         return out
 
+    def _prior_and_scale(self, spec: DecisionSpec) -> tuple[dict[str, Any] | None, float]:
+        prior = self._prior(spec)
+        kps = 0.0
+        if prior and float(prior.get("exposure_months") or 0) > 0:
+            kps = PRIOR_EXPOSURE_MONTHS / float(prior["exposure_months"])
+        return prior, kps
+
     def derive(self, decision_id: str, now: datetime) -> None:
-        """C7 for one decision (no table re-derivation: that is the tick's)."""
+        """Per tick for one decision: labels, the point's metrics, setup
+        steps + the guided fit, then the bounded re-fit (plan §5.4-5.5).
+        No statistical gate and no decline (plan §5.6): a decision without
+        an operating point simply waits for its operator's opt-in."""
         d = self._decisions.get(decision_id)
         if d is None or d.spec is None:
             return
         spec = d.spec
         self._sweep_labels(d, now)
-        prior = self._prior(spec)
-        kps = 0.0
-        if prior and float(prior.get("exposure_months") or 0) > 0:
-            kps = PRIOR_EXPOSURE_MONTHS / float(prior["exposure_months"])
+        prior, kps = self._prior_and_scale(spec)
         groups = self._groups(d)
-        hits = len(groups["hit"])
-        days = ((now - d.registered_at).total_seconds() / 86400.0) if d.registered_at else 0.0
-        passing = None
-        best_offer = None
-        first_block: list[str] = []
-        for t in THRESHOLD_GRID:
-            m = self._metrics_at(d, t, groups, kps, prior)
-            reasons = self._pass_reasons(d, m, hits, days)
-            if not first_block:
-                first_block = reasons
-            if not reasons:
-                passing = m
-                break
-            if m["recall"] >= TRAINING_MIN_RECALL and (
-                best_offer is None or m["p_meets"] > best_offer["p_meets"]
-            ):
-                best_offer = m
-        passing = self._with_ucb(passing)
-        best_offer = self._with_ucb(best_offer)
-        d.blocked_by = [] if passing else first_block
-        d.last_metrics = passing or {}
-        if d.state in (OFF,):
+        d.drift = self._drift(d, now)[2]
+        if d.point_t is None:
+            d.point_metrics = {}
+            d.last_metrics = {}
+            d.blocked_by = ["not_opted_in"] if d.state == TRAINING else []
+            # v5.109.0 drain only: a stored `declined` record keeps its
+            # one reminder. No new declines are made.
+            if d.state == DECLINED and not d.reminder_sent and d.declined_at and (
+                now - d.declined_at
+            ).total_seconds() >= DECLINE_REMINDER_DAYS * 86400:
+                d.reminder_sent = True
+                self._page_decline(d, now, reminder=True)
             return
-        if d.state == OPERATOR_ACCEPTED:
-            return  # frozen until a new accept
-        if passing is not None:
-            was = d.state
-            d.state = GRADUATED
-            d.threshold = passing["t"]
-            if was != GRADUATED:
-                self._page(
-                    f"graduated:{decision_id}", now,
-                    f"Auto-open is now on: {decision_id}",
-                    (f"Training finished at threshold {passing['t']:.2f}: "
-                     f"{hits} arrivals, recall {passing['recall']:.0%}, "
-                     f"P(false opens <= {spec.target_false_per_month:g}/month) "
-                     f"{passing['p_meets']:.2f}. Tap Undo to turn it off."),
-                    actions=[{"action": f"{TRAINING_ACTION_PREFIX}{decision_id}|off",
-                              "title": "Undo"}],
-                )
-            return
-        if d.state == GRADUATED:
-            return  # keep the last threshold; blocked_by shows why
-        deadline = (d.registered_at or now) + timedelta(
-            days=TRAINING_MAX_DAYS * (1 + d.extensions)
-        )
-        if d.state == TRAINING and now >= deadline:
-            d.state = DECLINED
-            d.threshold = None
-            d.declined_at = now
-            d.offer = self._offer(d, best_offer, hits)
-            self._page_decline(d, now)
-        elif d.state == DECLINED and not d.reminder_sent and d.declined_at and (
-            now - d.declined_at
-        ).total_seconds() >= DECLINE_REMINDER_DAYS * 86400:
-            d.reminder_sent = True
-            self._page_decline(d, now, reminder=True)
+        d.point_metrics = self._with_ucb(
+            self._metrics_at(d, d.point_t, groups, kps, prior)
+        ) or {}
+        d.last_metrics = d.point_metrics
+        d.blocked_by = []
+        if d.state not in ACTING_STATES:
+            return  # off: metrics only, no automatic writer
+        if self._update_setup(d, now):
+            return  # the guided fit moved this tick; one move per tick
+        self._refit(d, now, groups, kps, prior)
 
-    def _offer(self, d: _Decision, m: dict[str, Any] | None, hits: int) -> dict[str, Any] | None:
-        if m is None:
-            return None
-        E = d.exposure_months
-        return {
-            "t": m["t"], "recall": round(m["recall"], 3), "arrivals": hits,
-            "false_per_month_measured": round(m["k"] / E, 3) if E > 0 else None,
-            "false_per_month_ucb95": round(m["ucb95"], 3) if m["ucb95"] is not None else None,
-            "p_meets": round(m["p_meets"], 3),
-        }
+    # ------------------------------------------------------------ drift
+
+    def _false_groups(self, d: _Decision) -> dict[str, datetime]:
+        """False group id -> when its newest member was labelled."""
+        out: dict[str, datetime] = {}
+        for ep in self._labelled(d):
+            if ep["label"] != FALSE:
+                continue
+            la = _dt(ep.get("labelled_at"))
+            if la is None:
+                continue
+            g = ep.get("group") or ep["id"]
+            if g not in out or la > out[g]:
+                out[g] = la
+        return out
+
+    def _drift(self, d: _Decision, now: datetime) -> tuple[int, float, bool]:
+        """False groups over DRIFT_WINDOW_DAYS vs DRIFT_FACTOR x expected."""
+        cutoff = now - timedelta(days=DRIFT_WINDOW_DAYS)
+        n = sum(1 for la in self._false_groups(d).values() if la >= cutoff)
+        expected = float(d.spec.target_false_per_month) * DRIFT_WINDOW_DAYS / DAYS_PER_MONTH
+        return n, expected, n > DRIFT_FACTOR * max(expected, 1e-9)
+
+    def _move(self, d: _Decision, to: float, direction: str, reason: str,
+              now: datetime, *, basis: str, group: str | None = None) -> dict[str, Any]:
+        mv = {"id": uuid.uuid4().hex[:12], "from": d.point_t, "to": to,
+              "dir": direction, "reason": reason, "at": now.isoformat(),
+              "group": group, "from_basis": d.basis}
+        d.refit_moves.append(mv)
+        del d.refit_moves[:-REFIT_MOVES_KEPT]
+        d.point_t = to
+        d.basis = basis
+        d.point_set_at = now
+        self._save()
+        return mv
+
+    def _refit(self, d: _Decision, now: datetime, groups: dict[str, Any],
+               kps: float, prior: dict[str, Any] | None) -> None:
+        """INV-S3. Raise one step per NEW false group while drifting; lower
+        one step after REFIT_MIN_LABELS labelled groups since the last move
+        when the lower point passes the re-fit test. REFIT_STEP 0 = off."""
+        if REFIT_STEP <= 0 or d.point_t is None or d.state not in ACTING_STATES:
+            return
+        spec = d.spec
+        marker = d.refit_marker or d.point_set_at or d.opted_in_at
+        new_false = sorted(
+            (la, g) for g, la in self._false_groups(d).items()
+            if marker is None or la > marker
+        )
+        if d.undo_hold:
+            if not new_false:
+                return
+            d.undo_hold = False  # a new false group landed after the Undo
+        if new_false and d.drift:
+            newest_at, gid = new_false[-1]
+            d.refit_marker = newest_at  # this group is spent: one raise max
+            if d.point_t >= REFIT_CAP - 1e-9:
+                mid = d.refit_moves[-1]["id"] if d.refit_moves else "none"
+                if d.at_max_paged != mid:
+                    d.at_max_paged = mid
+                    self._page(
+                        f"at_max:{d.decision_id}:{mid}", now,
+                        f"False actions at the cap: {d.decision_id}",
+                        f"{d.decision_id} is at its maximum ({REFIT_CAP:.2f}) and false "
+                        "actions continue. It still acts at that point.",
+                        actions=[{"action": f"{TRAINING_ACTION_PREFIX}{d.decision_id}|off",
+                                  "title": "Turn off"}],
+                        force=True,
+                    )
+                self._save()
+                return
+            to = self._snap_up(min(REFIT_CAP, round(d.point_t + REFIT_STEP, 2)))
+            if to is not None:  # D-L1: a raise never ends below the floor
+                to = max(to, self._snap_up(self._floor(spec)) or to)
+            if to is None or to <= d.point_t + 1e-9:
+                self._save()
+                return
+            frm = d.point_t
+            mv = self._move(d, to, "up", "false_burst", now, basis=BASIS_REFIT, group=gid)
+            n, expected, _ = self._drift(d, now)
+            self._page(
+                f"raise:{mv['id']}", now,
+                f"Raised after false actions: {d.decision_id}",
+                f"{n} false actions in {DRIFT_WINDOW_DAYS} days (expected about "
+                f"{expected:.1f}). {d.decision_id} now acts at {to:.2f} (was {frm:.2f})."
+                + (f" Your typed confidence {d.override_t:.2f} is in force; {to:.2f} is "
+                   "the house's own number." if d.override_t is not None else ""),
+                actions=[
+                    {"action": f"{TRAINING_ACTION_PREFIX}{d.decision_id}|undo|{mv['id']}",
+                     "title": "Undo"},
+                    {"action": f"{TRAINING_ACTION_PREFIX}{d.decision_id}|off",
+                     "title": "Turn off"},
+                ],
+                force=True,
+            )
+            return
+        since = d.point_set_at
+        n_lab = 0
+        for bucket in (HIT, FALSE):
+            seen: dict[str, datetime] = {}
+            for ep in self._labelled(d):
+                if ep["label"] != bucket:
+                    continue
+                la = _dt(ep.get("labelled_at"))
+                if la is None:
+                    continue
+                g = ep.get("group") or ep["id"]
+                if g not in seen or la > seen[g]:
+                    seen[g] = la
+            n_lab += sum(1 for la in seen.values() if since is None or la > since)
+        if n_lab < REFIT_MIN_LABELS:
+            return
+        cand = self._snap_down(round(d.point_t - REFIT_STEP, 2))
+        if cand is None or cand >= d.point_t - 1e-9 or cand < self._floor(spec) - 1e-9:
+            return
+        m = self._metrics_at(d, cand, groups, kps, prior)
+        if (
+            m["p_meets"] >= self._grad_bar(spec)
+            and m["p_local"] >= TRAINING_LOCAL_MIN_P
+            and m["recall"] >= TRAINING_MIN_RECALL
+        ):
+            self._move(d, cand, "down", "refit", now, basis=BASIS_REFIT)
+
+    # ------------------------------------------------------- guided setup
+
+    def _subjects(self, d: _Decision) -> list[str]:
+        fn = d.spec.subjects_fn if d.spec else None
+        if fn is None:
+            return []
+        try:
+            return sorted({str(s) for s in (fn() or [])})
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _mark_steps(self, d: _Decision, subjects: list[str],
+                    now: datetime | None = None) -> None:
+        """A step is done for a subject when an episode whose PRIMARY subject
+        (the group's highest-peak member) is that person gets a ``done_by``
+        label. Co-riders get recall credit, never step credit."""
+        for step in d.spec.setup_steps:
+            first = step.id not in d.setup_steps
+            rec = d.setup_steps.setdefault(step.id, {})
+            by_group: dict[str, list[dict[str, Any]]] = {}
+            for ep in d.episodes:
+                if ep.get("label") != HIT:
+                    continue
+                kind = _STEP_LABEL_BY_SOURCE.get(ep.get("label_source"))
+                if kind is None or kind not in step.done_by:
+                    continue
+                by_group.setdefault(ep.get("group") or ep["id"], []).append(ep)
+            for members in by_group.values():
+                primary = max(members, key=lambda e: float(e.get("score") or -1.0))
+                subj = primary["subject"]
+                if subj not in subjects or (rec.get(subj) or {}).get("done"):
+                    continue
+                if primary.get("score") is None:
+                    continue
+                rec[subj] = {"done": True, "episode": primary["id"],
+                             "peak": round(float(primary["score"]), 4),
+                             "at": primary.get("labelled_at")}
+            for subj in subjects:
+                # A-L1: each person's week starts when they are first listed.
+                # (people listed at the first pass count from the opt-in).
+                rec.setdefault(subj, {"done": False,
+                                      "since": None if first else _iso(now)})
+
+    def _step_peaks(self, d: _Decision, subjects: list[str]) -> dict[str, float]:
+        """Subject -> lowest peak over its done per-subject steps (all
+        per-subject steps must be done for the subject to count)."""
+        out: dict[str, float] = {}
+        steps = [s for s in d.spec.setup_steps if s.per_subject]
+        for subj in subjects:
+            peaks = []
+            for step in steps:
+                r = (d.setup_steps.get(step.id) or {}).get(subj) or {}
+                if not r.get("done") or r.get("peak") is None:
+                    break
+                peaks.append(float(r["peak"]))
+            else:
+                if peaks:
+                    out[subj] = min(peaks)
+        return out
+
+    def _update_setup(self, d: _Decision, now: datetime) -> bool:
+        """Steps, the one-shot guided fit, the SETUP_MAX_DAYS deadline.
+        Returns True when the point moved."""
+        spec = d.spec
+        if not spec.setup_steps or d.point_t is None or d.state not in ACTING_STATES:
+            return False
+        subjects = self._subjects(d)
+        if d.guided_applied and any(s not in d.guided_subjects for s in subjects):
+            d.guided_applied = False  # a new subject reopens the fit once
+        self._mark_steps(d, subjects, now)
+        if not subjects or d.guided_applied:
+            return False
+        if d.undo_hold:
+            # D-H1 / A-M1: an Undo holds EVERY automatic writer (the guided
+            # fit included) until a new false group lands; the operator's
+            # "set from what we have" tap is the only way past it.
+            return False
+        peaks = self._step_peaks(d, subjects)
+        if len(peaks) == len(subjects):
+            return self._guided_fit(d, now, peaks)
+        anchor = d.opted_in_at or d.point_set_at
+        due = []
+        for subj in subjects:
+            if subj in peaks:
+                continue
+            recs = [(d.setup_steps.get(st.id) or {}).get(subj) or {}
+                    for st in spec.setup_steps if st.per_subject]
+            if any(r.get("deadline_paged") for r in recs):
+                continue
+            since = max([x for x in [anchor] + [_dt(r.get("since")) for r in recs]
+                         if x is not None], default=None)
+            if since is not None and (now - since).total_seconds() >= SETUP_MAX_DAYS * 86400:
+                due.append(subj)
+                for r in recs:
+                    r["deadline_paged"] = True
+        if due:
+            d.deadline_paged = True
+            moved = self._guided_fit(d, now, peaks) if peaks else False
+            missing = due
+            self._page(
+                f"setup_deadline:{d.decision_id}", now,
+                f"Setup: still waiting on {len(missing)}: {d.decision_id}",
+                (f"{SETUP_MAX_DAYS} days since {d.decision_id} was turned on. Still "
+                 f"missing a guided step: {', '.join(missing)}. "
+                 + ("The point was set from the people measured so far."
+                    if moved else f"It keeps acting at {d.point_t:.2f}.")),
+                actions=[{"action": f"{TRAINING_ACTION_PREFIX}{d.decision_id}|set_from_steps",
+                          "title": "Set from what we have"}],
+                force=True,
+            )
+            self._save()
+            return moved
+        return False
+
+    def _guided_fit(self, d: _Decision, now: datetime, peaks: dict[str, float]) -> bool:
+        """Plan §5.5: g = highest grid value <= min(peak) - GUIDED_MARGIN,
+        bounded below by the floor. Lowers only, and never over an operator
+        or re-fit value."""
+        if not peaks:
+            return False
+        spec = d.spec
+        weakest = min(peaks, key=lambda s: peaks[s])
+        low = peaks[weakest]
+        g = self._snap_down(round(low - GUIDED_MARGIN, 4))
+        floor = self._floor(spec)
+        weak = g is None or g < floor - 1e-9
+        if weak:
+            g = self._snap_up(floor)
+        d.guided_applied = True
+        d.guided_subjects = sorted(set(d.guided_subjects) | set(peaks))
+        moved = False
+        allowed = d.basis in _GUIDED_REPLACES or d.basis == BASIS_GUIDED
+        if allowed and g is not None and d.point_t is not None and g < d.point_t - 1e-9:
+            mv = self._move(d, g, "down", "guided", now, basis=BASIS_GUIDED)
+            moved = True
+            self._page(
+                f"guided:{mv['id']}", now,
+                f"Set for this house: {d.decision_id}",
+                f"{weakest}'s arrival scored {low:.2f}; {d.decision_id} now acts at "
+                f"{g:.2f} for this house (was {mv['from']:.2f}).",
+                actions=[{"action": f"{TRAINING_ACTION_PREFIX}{d.decision_id}|undo|{mv['id']}",
+                          "title": "Undo"}],
+                force=True,
+            )
+        if weak:
+            missing = self._missing_signal(d, weakest)
+            self._page(
+                f"guided_weak:{d.decision_id}:{weakest}", now,
+                f"Weak evidence for {weakest}: {d.decision_id}",
+                f"{weakest}'s arrival scored {low:.2f}, below the safety floor "
+                f"{floor:.2f}; the point stays at the floor."
+                + (f" Strongest missing signal: {missing}." if missing else ""),
+                force=True,
+            )
+        self._save()
+        return moved
+
+    def _missing_signal(self, d: _Decision, subject: str) -> str | None:
+        """The signal whose best state would add the most weight to the
+        subject's measured arrival (from the LR table)."""
+        ep_id = None
+        for step in d.spec.setup_steps:
+            r = (d.setup_steps.get(step.id) or {}).get(subject) or {}
+            ep_id = r.get("episode") or ep_id
+        ep = next((e for e in d.episodes if e["id"] == ep_id), None)
+        sig = (ep or {}).get("signals") or {}
+        best_name, best_gain = None, 0.0
+        for name, states in ((d.lr_table or {}).get("signals") or {}).items():
+            if not states:
+                continue
+            top_state = max(states, key=lambda s: float(states[s]))
+            have = states.get(str(sig.get(name)), 1.0)
+            try:
+                gain = math.log(float(states[top_state]) / max(1e-9, float(have)))
+            except (TypeError, ValueError):
+                continue
+            if gain > best_gain + 1e-12:
+                best_name, best_gain = f"{name}={top_state}", gain
+        return best_name
+
+    # ------------------------------------------------------ day-0 fit hook
+
+    def _spawn(self, coro: Any) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            coro.close()
+            return
+        task = loop.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _run_day0(self, decision_id: str, ledger_hash: str, now: datetime) -> None:
+        """Plan §5.6: bounded, then check-and-set after the await (record
+        still there, same hash, not off; a fit replaces only a default)."""
+        d = self._decisions.get(decision_id)
+        if d is None or d.spec is None or d.spec.day0_fit is None:
+            self._day0_running.discard(decision_id)
+            return
+        try:
+            res = await asyncio.wait_for(d.spec.day0_fit(self._hass), DAY0_FIT_TIMEOUT_S)
+        except asyncio.CancelledError:
+            self._day0_running.discard(decision_id)
+            raise
+        except Exception:  # noqa: BLE001 (incl. timeout)
+            _LOGGER.warning("Decision calibration: day-0 fit failed for %s",
+                            decision_id, exc_info=True)
+            res = None
+        self._day0_running.discard(decision_id)
+        d1 = self._decisions.get(decision_id)
+        if d1 is not None and d1.ledger_hash == ledger_hash and not self._stopped:
+            d1.day0_attempted_hash = ledger_hash
+            self._save()
+        if res is None:
+            return
+        try:  # B3: stamp the write with the time after the await
+            from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+            now = dt_util.utcnow()
+        except Exception:  # noqa: BLE001
+            pass
+        d2 = self._decisions.get(decision_id)
+        if (self._stopped or d2 is None or d2.spec is None
+                or d2.ledger_hash != ledger_hash or d2.state == OFF):
+            return
+        if not isinstance(res, dict) or res.get("t") is None:
+            return
+        if d2.point_t is not None and d2.basis != BASIS_DEFAULT:
+            return
+        self.set_operating_point(decision_id, res["t"], BASIS_HISTORY, now, explicit=False)
 
     def _page_decline(self, d: _Decision, now: datetime, *, reminder: bool = False) -> None:
+        """v5.109.0 drain only (stored ``declined`` records)."""
         if not reminder and d.decline_paged:
             return
         d.decline_paged = True
@@ -1161,44 +1743,103 @@ class DecisionCalibrator:
 
     # --------------------------------------------------- operator actions
 
-    def accept_offer(self, decision_id: str, now: datetime) -> bool:
+    def set_operating_point(self, decision_id: str, t: Any, basis: str,
+                            now: datetime, *, explicit: bool) -> bool:
+        """Plan §5.3. The only writer of ``point_t`` besides the re-fit, the
+        guided fit and Undo. Never called on boot or from ``register``."""
         d = self._decisions.get(decision_id)
-        if d is None or d.offer is None or d.state != DECLINED:
+        if d is None or d.spec is None or self._load_failed:
             return False
-        d.state = OPERATOR_ACCEPTED
-        d.accepted_t = float(d.offer["t"])
-        d.threshold = d.accepted_t
-        self._save()
-        return True
-
-    def accept_default(self, decision_id: str, threshold: float, now: datetime) -> bool:
-        """Garage completion I0 (T12, minimal shim; DECISION-TRAINING-MODE-1's
-        rewrite may replace it): the operator's "turn on" action puts a
-        registered decision in ``operator_accepted`` at ``threshold`` NOW,
-        from any state, without a decline or an offer. The seed / derived
-        LR table stays; the clock and ledger keep accruing (``derive`` is
-        frozen in this state until a new accept). ``threshold`` outside
-        (0, 1] or an unregistered decision = False, nothing changes."""
-        d = self._decisions.get(decision_id)
+        spec = d.spec
+        if float(spec.target_false_per_month) <= 0:
+            return False
         try:
-            t = float(threshold)
+            tf = float(t)
         except (TypeError, ValueError):
             return False
-        if d is None or d.spec is None or self._load_failed or not (0.0 < t <= 1.0):
+        if not math.isfinite(tf) or tf > REFIT_CAP + 1e-9:
             return False
+        if basis != BASIS_OPERATOR and tf < self._floor(spec) - 1e-9:
+            return False
+        snapped = self._snap_up(tf)
+        if snapped is None:
+            return False
+        # (2) an explicit set clears `off` FIRST ...
+        if d.state == OFF:
+            if not explicit:
+                return False
+            if d.point_t is not None:
+                d.state = OPERATOR_ACCEPTED
+        elif not explicit and d.state not in ACTING_STATES:
+            return False  # automatic writers never opt a decision in
+        # (3) ... then a default never overwrites a point already set.
+        if basis == BASIS_DEFAULT and d.point_t is not None:
+            if explicit and d.opted_in_at is None:
+                d.opted_in_at = now
+            self._save_now()
+            self._maybe_day0(d, now, explicit)
+            return True
+        frm = d.point_t
+        prev_basis = d.basis
+        d.point_t = snapped
+        d.basis = basis
         d.state = OPERATOR_ACCEPTED
-        d.accepted_t = t
-        d.threshold = t
-        self._save()
+        d.point_set_at = now
+        d.refit_marker = now
+        d.offer = None
+        d.decline_paged = False
+        d.reminder_sent = False
+        d.declined_at = None
+        if explicit and d.opted_in_at is None:
+            d.opted_in_at = now
+        if basis != BASIS_DEFAULT:
+            d.refit_moves.append({
+                "id": uuid.uuid4().hex[:12], "from": frm, "to": snapped,
+                "dir": "set", "reason": basis, "at": now.isoformat(),
+                "group": None, "from_basis": prev_basis,
+            })
+            del d.refit_moves[:-REFIT_MOVES_KEPT]
+        self._save_now()
+        self._maybe_day0(d, now, explicit)
         return True
 
-    def keep_training(self, decision_id: str, now: datetime) -> bool:
+    def _maybe_day0(self, d: _Decision, now: datetime, explicit: bool) -> None:
+        if not explicit or d.spec is None or d.spec.day0_fit is None:
+            return
+        if d.day0_attempted_hash == d.ledger_hash or d.decision_id in self._day0_running:
+            return
+        # B2: the hash is marked only when the fit ends (not when cancelled
+        # by a stop), so a restart mid-fit retries at the next register.
+        self._day0_running.add(d.decision_id)
+        self._spawn(self._run_day0(d.decision_id, d.ledger_hash, now))
+
+    def accept_default(self, decision_id: str, threshold: Any,
+                       now: datetime | None = None) -> bool:
+        """Garage I0 shim, KEPT (plan §5.8): the operator's opt-in at the
+        consumer's default. Name and signature unchanged from v5.109.2."""
+        if now is None:
+            from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+            now = dt_util.utcnow()
+        return self.set_operating_point(decision_id, threshold, BASIS_DEFAULT, now,
+                                        explicit=True)
+
+    def accept_offer(self, decision_id: str, now: datetime) -> bool:
+        """Accept a stored offer (v5.109.0 decline drain), from any state."""
         d = self._decisions.get(decision_id)
-        if d is None or d.state not in (DECLINED, TRAINING):
+        if d is None or d.offer is None:
+            return False
+        return self.set_operating_point(decision_id, d.offer.get("t"), BASIS_OPERATOR,
+                                        now, explicit=True)
+
+    def keep_training(self, decision_id: str, now: datetime) -> bool:
+        """v5.109.0 decline drain only. Never touches a decision that has an
+        operating point (INV-S1)."""
+        d = self._decisions.get(decision_id)
+        if d is None or d.state not in (DECLINED, TRAINING) or d.point_t is not None:
             return False
         d.extensions += 1
         d.state = TRAINING
-        d.threshold = None
         d.decline_paged = False
         d.reminder_sent = False
         d.declined_at = None
@@ -1206,25 +1847,97 @@ class DecisionCalibrator:
         return True
 
     def turn_off(self, decision_id: str, now: datetime) -> bool:
+        """INV-S1 exit 1. Keeps ``point_t`` / basis / moves, so an explicit
+        opt-in later acts again at the kept point."""
         d = self._decisions.get(decision_id)
         if d is None:
             return False
         d.state = OFF
-        d.threshold = None
-        self._save()
+        self._save_now()
         return True
 
+    def undo(self, decision_id: str, move_id: str, now: datetime) -> bool:
+        """Plan §5.4: no-op unless ``move_id`` is the last move. Restores its
+        ``from`` and holds every automatic move until a new false group."""
+        d = self._decisions.get(decision_id)
+        if d is None or d.spec is None or self._load_failed or not d.refit_moves:
+            return False
+        if d.state == OFF:
+            return False  # A-L4: no write while off
+        last = d.refit_moves[-1]
+        if last.get("id") != move_id or last.get("dir") == "undo" or last.get("from") is None:
+            return False
+        try:
+            restored = float(last["from"])
+        except (TypeError, ValueError):
+            return False  # A-L4: corrupt stored move
+        if not (0.0 < restored <= 1.0):
+            return False
+        frm = d.point_t
+        d.point_t = restored
+        # A-L3 / D-L2: restore the previous basis, never relabel as operator.
+        d.basis = last.get("from_basis") or BASIS_DEFAULT
+        d.point_set_at = now
+        d.refit_marker = now
+        d.undo_hold = True
+        d.refit_moves.append({
+            "id": uuid.uuid4().hex[:12], "from": frm, "to": d.point_t, "dir": "undo",
+            "reason": f"undo:{move_id}", "at": now.isoformat(), "group": None,
+            "from_basis": None,
+        })
+        del d.refit_moves[:-REFIT_MOVES_KEPT]
+        self._save_now()
+        return True
+
+    def set_from_steps(self, decision_id: str, now: datetime) -> bool:
+        """The "Set from what we have" tap: the guided fit on the steps done."""
+        d = self._decisions.get(decision_id)
+        if (d is None or d.spec is None or self._load_failed or d.point_t is None
+                or d.state not in ACTING_STATES or not d.spec.setup_steps):
+            return False
+        subjects = self._subjects(d)
+        self._mark_steps(d, subjects, now)
+        peaks = self._step_peaks(d, subjects)
+        if not peaks:
+            return False
+        self._guided_fit(d, now, peaks)
+        self._save_now()
+        return True
+
+    def note_override(self, decision_id: str, t: float | None) -> None:
+        """Plan §5.7: the consumer reports that its own option fixes the
+        threshold (display + health only; the calibrator keeps re-fitting)."""
+        d = self._decisions.get(decision_id)
+        if d is None:
+            return
+        try:
+            d.override_t = None if t is None else float(t)
+        except (TypeError, ValueError):
+            d.override_t = None
+
+    def last_move_id(self, decision_id: str) -> str | None:
+        d = self._decisions.get(decision_id)
+        if d is None or not d.refit_moves:
+            return None
+        return d.refit_moves[-1].get("id")
+
     def handle_action(self, action: str, now: datetime) -> bool:
-        """``URA_TRAINING|<decision_id>|accept|keep|off`` (NM / buttons)."""
+        """``URA_TRAINING|<id>|accept|keep|off|set_from_steps`` and
+        ``URA_TRAINING|<id>|undo|<move_id>`` (NM / buttons)."""
         if not isinstance(action, str) or not action.startswith(TRAINING_ACTION_PREFIX):
             return False
         parts = action[len(TRAINING_ACTION_PREFIX):].split("|")
+        if len(parts) == 3:
+            did, verb, move_id = parts
+            if verb != "undo" or not move_id:
+                return False
+            return self.undo(did, move_id, now)
         if len(parts) != 2:
             return False
         did, verb = parts
         return {
             "accept": self.accept_offer, "keep": self.keep_training,
-            "off": self.turn_off,
+            "off": self.turn_off, "set_from_steps": self.set_from_steps,
         }.get(verb, lambda *_a: False)(did, now)
 
     # -------------------------------------------------------------- clock
@@ -1251,32 +1964,39 @@ class DecisionCalibrator:
             self._tripwires(d, now)
         self._save()
 
+    def _silence(self, d: _Decision, now: datetime) -> tuple[bool, bool]:
+        """(no evaluations, no labels) for ZERO_FIRE_H, counted from the
+        opt-in at the earliest (an opt-in after a quiet week is not silent)."""
+        start = d.opted_in_at or d.point_set_at or d.registered_at
+        lim = ZERO_FIRE_H * 3600
+
+        def _quiet(last: datetime | None) -> bool:
+            since = max([x for x in (last, start) if x is not None], default=None)
+            return since is not None and (now - since).total_seconds() > lim
+
+        return _quiet(d.last_eval_at), _quiet(d.last_label_at)
+
     def _tripwires(self, d: _Decision, now: datetime) -> None:
-        spec = d.spec
-        if d.state == TRAINING:
-            since = d.last_eval_at or d.registered_at
-            if since and (now - since).total_seconds() > ZERO_FIRE_H * 3600:
+        # Plan §6: the silence pages fire only for an opted-in, acting
+        # decision (an un-allowlisted decision never pages daily; the
+        # dashboard still shows its silence).
+        if d.point_t is not None and d.state in ACTING_STATES:
+            no_eval, no_label = self._silence(d, now)
+            if no_eval:
                 self._page(f"zero_eval:{d.decision_id}", now,
-                           f"Training silent: {d.decision_id}",
+                           f"Calibration silent: {d.decision_id}",
                            f"No evaluations for {d.decision_id} in {ZERO_FIRE_H} h. "
                            "The producer may be broken or not configured.")
-            since_l = d.last_label_at or d.registered_at
-            if since_l and (now - since_l).total_seconds() > ZERO_FIRE_H * 3600:
+            if no_label:
                 self._page(f"zero_label:{d.decision_id}", now,
-                           f"Training has no labels: {d.decision_id}",
+                           f"Calibration has no labels: {d.decision_id}",
                            f"No labels for {d.decision_id} in {ZERO_FIRE_H} h.")
-        if d.state in ACTING_STATES and d.threshold is not None:
-            cutoff = now - timedelta(days=DRIFT_WINDOW_DAYS)
-            fg = set()
-            for ep in self._labelled(d):
-                la = _dt(ep.get("labelled_at"))
-                if ep["label"] == FALSE and la and la >= cutoff:
-                    fg.add(ep.get("group") or ep["id"])
-            expected = float(spec.target_false_per_month) * DRIFT_WINDOW_DAYS / DAYS_PER_MONTH
-            if len(fg) > DRIFT_FACTOR * max(expected, 1e-9):
+            if REFIT_STEP <= 0 and d.drift:
+                # Automatic re-fit off: the plain drift page is the only signal.
+                n, expected, _ = self._drift(d, now)
                 self._page(f"drift:{d.decision_id}", now,
-                           f"False opens rising: {d.decision_id}",
-                           f"{len(fg)} false groups in {DRIFT_WINDOW_DAYS} days "
+                           f"False actions rising: {d.decision_id}",
+                           f"{n} false groups in {DRIFT_WINDOW_DAYS} days "
                            f"(expected about {expected:.1f}).")
         acted = [ep for ep in d.episodes if ep.get("acted") and _dt(ep.get("acted_at"))
                  and (now - _dt(ep["acted_at"])).days < TRAINING_UNCONFIRMED_WINDOW_DAYS]
@@ -1308,6 +2028,77 @@ class DecisionCalibrator:
 
     # ------------------------------------------------------------- result
 
+    def _score(self, d: _Decision) -> float | None:
+        """Plan §5.9: target / max(measured, target) x recall, 0-1; None
+        until a hit exists (recall undefined)."""
+        m = d.point_metrics or {}
+        target = float(d.spec.target_false_per_month)
+        if not m or target <= 0 or not any(
+            ep.get("label") == HIT for ep in self._labelled(d)
+        ):
+            return None
+        E = d.exposure_months
+        measured = (m["k"] / E) if E > 0 else 0.0
+        return round(target / max(measured, target) * float(m["recall"]), 4)
+
+    def _health(self, d: _Decision, now: datetime | None) -> str:
+        if d.point_t is None:
+            return "not_opted_in"
+        if d.state == OFF:
+            return "off"
+        if d.state not in ACTING_STATES:
+            return d.state
+        if now is not None and any(self._silence(d, now)):
+            return "silent"
+        if d.drift or d.point_t >= REFIT_CAP - 1e-9:
+            return "drifting"
+        if d.override_t is not None:
+            return "overridden"
+        m = d.point_metrics or {}
+        if m:
+            E = d.exposure_months
+            measured = (m["k"] / E) if E > 0 else 0.0
+            has_hit = any(ep.get("label") == HIT for ep in self._labelled(d))
+            if measured > float(d.spec.target_false_per_month) or (
+                has_hit and m["recall"] < TRAINING_MIN_RECALL
+            ):
+                return "watch"
+        return "ok"
+
+    def _setup_view(self, d: _Decision, now: datetime | None) -> dict[str, Any]:
+        spec = d.spec
+        out: dict[str, Any] = {"setup_steps": {}, "setup_complete": None,
+                               "setup_deadline": None, "days_since_opt_in": None,
+                               "steps_per_day": None, "setup_eta": None}
+        start = d.opted_in_at
+        if start is not None:
+            out["setup_deadline"] = (start + timedelta(days=SETUP_MAX_DAYS)).isoformat()
+            if now is not None:
+                out["days_since_opt_in"] = round((now - start).total_seconds() / 86400.0, 3)
+        if not spec.setup_steps:
+            return out
+        subjects = self._subjects(d)
+        steps: dict[str, Any] = {}
+        done = total = 0
+        for step in spec.setup_steps:
+            rec = d.setup_steps.get(step.id) or {}
+            steps[step.id] = {
+                s: {"done": bool((rec.get(s) or {}).get("done")),
+                    "peak": (rec.get(s) or {}).get("peak")}
+                for s in subjects
+            }
+            total += len(subjects)
+            done += sum(1 for v in steps[step.id].values() if v["done"])
+        out["setup_steps"] = steps
+        out["setup_complete"] = bool(subjects) and (done == total or d.guided_applied)
+        days = out["days_since_opt_in"]
+        if days is not None and days > 0:
+            rate = done / days
+            out["steps_per_day"] = round(rate, 3)
+            if total > done and rate > 0 and now is not None:
+                out["setup_eta"] = (now + timedelta(days=(total - done) / rate)).isoformat()
+        return out
+
     def result(self, decision_id: str) -> CalibrationResult:
         """C8. Anything but a registered, loaded decision = ``unavailable``."""
         d = self._decisions.get(decision_id)
@@ -1322,13 +2113,15 @@ class DecisionCalibrator:
             elif lab in n:
                 n[lab] += 1
         m = d.last_metrics or {}
-        threshold = d.threshold if d.state in ACTING_STATES else None
+        threshold = d.point_t if d.state in ACTING_STATES else None
         if threshold is not None and float(d.spec.target_false_per_month) <= 0:
-            threshold = None  # INV-T1: target <= 0 never hands out a threshold
+            threshold = None  # INV-S1 exit 4: target <= 0 never hands out a threshold
         state = d.state
         if state in ACTING_STATES and threshold is None:
             state = TRAINING
         reg = d.registered_at
+        now = d.last_accrual
+        setup = self._setup_view(d, now)
         return CalibrationResult(
             state=state,
             threshold=threshold,
@@ -1347,15 +2140,38 @@ class DecisionCalibrator:
             exposure_months=round(d.exposure_months, 4),
             blocked_by=list(d.blocked_by),
             declined_offer=d.offer,
+            basis=d.basis,
+            point_t=d.point_t,
+            point_set_at=_iso(d.point_set_at),
+            refit_moves=[dict(x) for x in d.refit_moves[-REFIT_MOVES_SHOWN:]],
+            overridden_by_consumer=d.override_t is not None,
+            override_t=d.override_t,
+            score=self._score(d),
+            health=self._health(d, now),
+            **setup,
         )
 
     def snapshot(self) -> dict[str, Any]:
-        """Display (sensor attributes)."""
+        """Display (sensor attributes), capped: no episodes, last
+        REFIT_MOVES_SHOWN moves; over RECORDER_ATTR_BUDGET_B the per-person
+        step detail and the moves stay in the Store only."""
         out = {}
         for did in self._decisions:
+            if self._decisions[did].spec is None:
+                continue  # INV-S5: an unregistered decision has no attribute
             r = self.result(did).as_dict()
             r.pop("lr_table", None)
             out[did] = r
+        try:
+            size = len(json.dumps(out, default=str))
+        except (TypeError, ValueError):
+            size = RECORDER_ATTR_BUDGET_B + 1
+        if size > RECORDER_ATTR_BUDGET_B:
+            for r in out.values():
+                r["setup_steps"] = {k: len(v) for k, v in (r.get("setup_steps") or {}).items()}
+                r["refit_moves"] = r["refit_moves"][-1:]
+                r["recall_by_subject"] = {}
+                r["detail_in_store_only"] = True
         return out
 
     def training_count(self) -> int:
