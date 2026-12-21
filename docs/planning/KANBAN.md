@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T02:23:55-06:00_ - _Data commit: `1959bdd93cf4`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T02:26:34-06:00_ - _Data commit: `7e38a45a8f03`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -851,7 +851,7 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-21 02:31_
+_created 2026-10-10 16:00 · updated 2026-12-21 02:24_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** Me: after Omonele writes 'done' on the thermostat section, add HVAC (plan steps 5-8). Auto-on dark-only for switch-walk-confirmed closets/hallways/laundry. Waiting on household: thermostat comfort settings, car test, phones, downstairs e...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
@@ -1142,7 +1142,7 @@ _created 2026-12-10 02:08 · updated 2026-12-21 02:24 · initial_
   - `doc_fix_2026_12_10`: SENSOR_FLEET_CLASSES.md said the ESPHome LD2410 witness role is 'excluded via the name fallback (correct - radar)'. That holds for ziri_3_presence but is WRONG for binary_sensor.ziri_3_moving_target (no radar word in the name). Corrected...
   - `paged_2026_12_10_overnight`: Paged 02:11 CST in one consolidated quiet notification (notify.madronehapushover, priority -1).
   - `INSTANCE_2026_12_16_zigbee_radar_stuck_on`: HA log 12-16 00:49: 'Sensor binary_sensor.mmwave_zigbee_ziribedroom_presence stuck on for 19.0 hours - ignoring'. Recorder: the Zigbee presence radar has been ON without a break since 12-15 05:01:35, through Ziri's absence (person.ziri n...
-  - `verify_2026_12_21_overnight`: STILL-REAL (core.config_entries read 02:25 12-21): 'Ziri Bedroom (Bedroom 5)' has no sensor_capabilities at all, so the default (binary_sensor.ziri_3_moving_target kind mmwave) is not applied. No veto recorded. The overnight pass does no...
+  - `verify_2026_12_21_overnight`: STILL-REAL (core.config_entries read ~02:19 12-21): 'Ziri Bedroom (Bedroom 5)' has no sensor_capabilities at all, so the default (binary_sensor.ziri_3_moving_target kind mmwave) is not applied. No veto recorded. The overnight pass does n...
 
 ### `SAFETY-SENSOR-FLEET-HEALTH-1` - The house's only smoke detector has been invisible to Home Assistant since the 10-15 restart, and several leak and gas sensors are dead or misfiled, so Safety cannot see those hazards — _#5 · WSJF 9.5 · v9 tc8 u2 /e2_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
@@ -2153,7 +2153,7 @@ _created 2026-12-20 17:47 · updated 2026-12-21 02:24 · refined ×2_
 
 ### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
-_created 2026-12-16 · updated 2026-12-21 02:34_
+_created 2026-12-16 · updated 2026-12-21 02:25_
 - **⏰ Due:** 2026-12-21 11:00 — Re-dated by the 12-21 overnight pass: the precondition is met (the EV status sensor changed state many times since 12-20 06:32, latest charging at 00:00 12-21), so only the attended dashboardPreview on the Master panel remains, after the...
 - **Next:** Me: re-run the energy dashboardPreview once sensor.ura_energy_coordinator_ev_charging_status next changes state (the panel holds stale state for entities unchanged since the 12-19 06:43 HA restart); confirm the Why paused line renders on...
 - **Forensic keys (13):**
@@ -2222,7 +2222,7 @@ _created 2026-12-20 16:14 · updated 2026-12-20 20:04 · refined_
 
 ### `BED-SENSOR-P22-STILL-HOLDER-1` - The 4-hour stuck-sensor rule drops the Master Bedroom bed sensor from occupancy while someone sleeps on it — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **shipped_organic**
-_created 2026-12-19 00:35 · updated 2026-12-21 02:50_
+_created 2026-12-19 00:35 · updated 2026-12-21 02:26_
 - **⏰ Due:** 2026-12-26 09:00
 - **Origin:** 2026-12-18 - Overnight finding on STUCK-SENSOR-S3B-S1-1, then root-caused in AUDIT_bed_sensor_long_on_drop.md.
 - **Why:** P22 (_p22_stuck_sensor_set coordinator.py:2850-2875, STUCK_P22_HOURS 4.0) is class-blind. The bed (ElevatedSensors BedPresenceMk1, the only bed device) resolves to capability kind occupancy and family unknown, so is_still_holder is False...
@@ -2256,7 +2256,7 @@ _created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
 
 ### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#5 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **shipped_organic** - approval: **approved**
-_created 2026-12-18 02:06 · updated 2026-12-21 02:50 · initial_
+_created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
 - **⏰ Due:** 2026-12-26 09:00
 - **Problem / Solution:**
   - Problem: when an EV is charging, URA holds the home battery reserve so the battery is not drained into the car. It does this by sending the reserve value to Enphase on every 5-minute decision tick, even when the battery already holds tha...
@@ -4643,7 +4643,7 @@ _closed, evidence in refs_
 
 ### `NIGHT-LIGHT-QUIET-HOURS-1` - Per-room night-light quiet hours: Kitchen Hallway Garage night light must stay OFF from 01:00 until the house wakes — _WSJF 4.0 · v4 tc2 u2 /e2_
 thread: **lighting** - status: **done**
-_created 2026-12-18 09:30 · updated 2026-12-21 02:50_
+_created 2026-12-18 09:30 · updated 2026-12-21 02:26_
 - **Why:** Kitchen Hallway Garage (night_lights = light.dimmer_tapo_wifi_matter_garagekitchenhallway, sleep_protection off) turns its night light on at 15% 2000K whenever the house is in sleep (last 12-18 03:20). No native per-room time window exis...
 - **Next:** Closed 12-21 (soak exit, discriminator met; README_v5.108.62 Validated row written).
 - **Forensic keys (10):**
@@ -4665,7 +4665,7 @@ _created 2026-12-13 18:30 · updated 2026-12-21 02:23_
 - **Why:** Recorder 12-06..12-13: URA-context fan runs 12-08 15:46, 12-09 07:43 (73 %), 12-10 11:57, 12-12 08:49 + 09:20 (72 %), each ~10-17 min, so humidity venting works. 12-06 peak 64 % was below the room's own trigger (humidity_fan_threshold 72...
 - **Next:** Closed 12-21 (soak exit, discriminator met).
 - **Forensic keys (5):**
-  - `disposition_2026_12_21`: DONE. Re-ran .claude/scratch/op1217/hfan.py at 02:10 12-21 (HA recorder, all 6 URA humidity-fan rooms, fan state changes since 12-14 04:00Z): 2 runs reached the 3600 s cap (Ziri Bathroom 3609 s, Master Bath Toilet 3640 s) and ZERO fan re...
+  - `disposition_2026_12_21`: DONE. Re-ran .claude/scratch/op1217/hfan.py at ~02:14 12-21 (HA recorder, all 6 URA humidity-fan rooms, fan state changes since 12-14 04:00Z): 2 runs reached the 3600 s cap (Ziri Bathroom 3609 s, Master Bath Toilet 3640 s) and ZERO fan r...
   - `tier`: 1
   - `fix`: automation.py dwell_satisfied also requires not _humidity_cap_awaits_vacancy (dwell after a cap waits for one raw OFF; absolute/spike triggers unchanged). Test test_stuck_raw_sensor_does_not_refire_dwell_after_cap_in_humidity_room, mutat...
   - `discriminator_finding_2026_12_15`: CARD-WAS-WRONG on observability: the live check keys on the 'humidity_fan_max_runtime_exceeded' line, but it is _LOGGER.info (automation.py:3614, 3746) and HA logger default is warning (configuration.yaml:377-378), so the line never reac...
