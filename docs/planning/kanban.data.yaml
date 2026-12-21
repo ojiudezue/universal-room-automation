@@ -21519,6 +21519,7 @@ cards:
   next: Fold into the next platform/coordinator cycle that already edits the target files.
   refs: AUDIT_roadmap_undone_worthwhile.md
 - id: SUITE-ORDER-POLLUTION-1
+  INSTANCE_2026_12_20_onset_wirein: "Order test_garage_completion_form.py -> test_ec_charger_only_profile.py -> test_evse_charge_onset.py fails 4 TestChargeOnsetFixUpWireIns tests (ensure-on turns garage_a/plug on inside the onset hold window). Each pair passes; the default alphabetical full-suite order and xdist pass. Reproduced with the pre-garage onset file too, so not caused by v5.109.2. Also: test_db_wait_episode_logging::test_mutation_drill_removes_episode_latch failed once in a full xdist run and passes isolated (120 s drill timeout under 6 workers)."
   INSTANCE_2026_08_26_WALLCLOCK_ALT_MECHANISM: 'FOURTH sighting + a MECHANISM CORRECTION from the HVAC-excursion
     Tier-3 reviewer C. The SAME two test_evse_drain_precedence_session_b2c2_fixup.py tests (+ 4 in test_dp_drain_target_value_stamp.py)
     go RED near 02:00 LOCAL wall-clock and GREEN at 01:56 and GREEN in isolation — root cause is must_start_by(06:00)
@@ -21598,7 +21599,7 @@ cards:
   title: Presence tests fail order-dependently in large batches (suite hygiene)
   status: done
   dedupe_2026_09_13: 'MERGED into TEST-SUITE-ORDER-INDEP-PRODSTUBS-1 (survivor). Verified 2026-09-13: its still-open instance (test_override_arrester_ttl_suppression.py installs homeassistant.helpers.storage and never pops it) is literally one of the 10 reverse-order collection errors PRODSTUBS-1 owns; reboot_pickup_d2 instance already CLOSED (71a769cfb). CARVE-OUT: the INSTANCE_2026_08_26_WALLCLOCK subset (EVSE drain-precedence tests RED near 02:00 local) is a DAY-BOUNDARY/wall-clock-coupled family, NOT sys.modules order — folded into TEST-STRATEGY-REARCH-1, not PRODSTUBS-1. Closed as duplicate; forensic history preserved here + referenced from PRODSTUBS-1.'
-  updated: 2026-09-12 11:00
+  updated: "2026-12-20 20:47"
   disposition_2026_09_12_sweep3: 'VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL: reboot_pickup_d2 instance CLOSED (71a769cfb) but family open — test_override_arrester_ttl_suppression.py installs homeassistant.helpers.storage and never pops it + wall-clock EVSE tests. Durable fix rolls into TEST-STRATEGY-REARCH-1 (87+ order-dep fails measured 2026-09-11).'
   thread: platform
   created: 2026-08-18 03:00
