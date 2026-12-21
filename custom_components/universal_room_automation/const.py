@@ -8059,3 +8059,43 @@ EXIT_VERIFY_DELAY_S: Final = 3
 # Still-on-after-retry vacancies per room per local day before a page (D4).
 # 0 = never page.
 EXIT_STILL_ON_PAGE_MIN_PER_DAY: Final = 2
+
+# ---------------------------------------------------------------------------
+# GARAGE-ARRIVE-DEPART-AUTO-1 car-count build (PLANNING_garage_car_count.md
+# rev 2 + §5a + Build corrections). The moving car seen by the in-garage
+# Frigate camera: a confirmation that a car arrived or left. It never opens.
+# ---------------------------------------------------------------------------
+# Rung 2 (CM Security options, optional override): {cover entity id:
+# [camera.*]}. Non-empty = used verbatim, no derivation (one-step INV-O1).
+# Empty = derived (garage_car_cameras.derive_car_cameras). No form field yet
+# (deferred to the one-step setup screen, see README_v5.109.5 "Not done").
+CONF_GARAGE_CAR_CAMERAS: Final = "garage_car_cameras"
+# Rung 1 (review-only flicker filter): after a seen, every car count must sit
+# at or below its baseline this long with no rise before the car is "gone".
+# Proxy recorder: 42-45 % of changes revert within 30 s. P0 retunes.
+GARAGE_CAR_GONE_HOLD_S: Final = 30
+# Rung 1: an ACTIVE car count above 0 blocks every non-alert close while its
+# last change is younger than this (a slow-moving car), and never longer (a
+# stuck Frigate track cannot block forever; the one INV-C6 exception).
+GARAGE_CAR_ACTIVE_BLOCK_MAX_S: Final = 120
+# Rung 1: a scored resident's home edge within this many seconds of the
+# episode start (or before the gone) is arrival evidence: no car binding.
+# Separate from the 120 literal in AutoOpen.note_manual_open (owned by the
+# one-step build, review R-MEDIUM-2); same value today, may diverge.
+GARAGE_CAR_ARRIVAL_EDGE_S: Final = 120
+# Rung 1: a car binding's close retry span after its due.
+GARAGE_DEPART_RETRY_S: Final = 300
+# Rung 1 (build correction R-HIGH-1): a car binding's deadline also reaches
+# this long past the end of a MANUAL hold-off, so it can never expire first.
+GARAGE_CAR_HOLDOFF_GRACE_S: Final = 60
+# Rung 1 (build correction R-HIGH-1): the manual hold-off waiver needs the
+# car camera's own Frigate person count to read 0 from the car's seen through
+# this many seconds after its gone (the drop back to baseline).
+GARAGE_CAR_WAIVER_TAIL_S: Final = 30
+# Rung 1 kill switch for the car SOURCE of D2 only (literal, review LOW-3).
+# False = no car binding; the D1 moving-car blocker and the arrival label stay.
+GARAGE_CAR_DEPART_ENABLED: Final = True
+# Rung 1 zero-fire trip-wire: a door with car sensors that saw at least this
+# many live open episodes in the window and no seen pages LOW once a day.
+GARAGE_CAR_SILENT_MIN_OPENS: Final = 5
+GARAGE_CAR_SILENT_WINDOW_D: Final = 7
