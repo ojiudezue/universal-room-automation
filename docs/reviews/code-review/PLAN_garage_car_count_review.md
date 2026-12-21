@@ -95,3 +95,39 @@ F4 garage sightings are scope the operator did not ask for; surface as an explic
 
 ## Must-fix in plan
 HIGH-1 (P0 scope + alternative departure design), HIGH-2 (corroborated waiver), MEDIUM-1..6.
+
+## Re-review (rev 2, 2026-12-21)
+
+Greps re-run on release-v5.109.3 (7187504be). Live `.storage` mount was down, so the 08:00 doorbell_lite
+designation was NOT verified by me.
+
+**Prior findings.** HIGH-1 resolved (moving-car episode; level dropped). MEDIUM-1 resolved (`car:<door>` key,
+door-closed cancel, both merge orders). MEDIUM-2 resolved (`deadline = due + 300`; phone `max(edge+600, due+300)` is
+byte-identical at defaults). MEDIUM-3 resolved (episode starts only on a live door edge; first value seeds; dropout
+re-seeds and clears seen). MEDIUM-4 resolved (`_note_arrival` returns if `arrival_at` set, calibrator `entry` is a flag).
+MEDIUM-5 resolved (active only, capped 120 s, named INV-C6 exception). MEDIUM-6 resolved by §6 = No. LOW-1..3 resolved.
+HIGH-2: mechanism changed, but see R-HIGH-1.
+
+**R-HIGH-1 (waiver nearly never true on a real departure).** `waive_manual = NOT person_during_seen`, where
+person_during_seen = any garage occupancy input `on` between seen and gone. Garage inputs are motion-class (fleet rule:
+ZV holds 30-70 s), the driver walked in just before the car moved, and a motion/mmWave sensor also fires on the moving
+car itself. So on the main case (driver opens manually, drives out) the waiver is false, the 10 min manual hold-off
+(`const.py:4493`) blocks, and the binding dies at `deadline = gone + 60 + 300`, before the hold-off ends
+(open + 600 s). Net: the car source closes only non-manual opens or merges with a phone. That drops the operator's
+multi-car departure case for the common open path. Fix: corroborate on inputs going `on` AFTER seen and not explained
+by the car (e.g. camera person legs of the car camera = 0 during seen, or input on only after gone + X), and make P0 (c)
+report the waiver-true rate on real departures as a go gate; or extend the car deadline to cover the hold-off.
+
+**R-MEDIUM-1 (approach subtraction must be device/sibling-aware).** §5a says "MINUS `approach_cameras(door)`". The
+Frigate `camera.doorbell_lite` and its Protect channels are different devices; if the designation names a Protect
+entity, an entity-id subtraction leaves the Frigate camera, the door stays ambiguous (no signal). Specify subtraction via
+`_default_camera_devices` sibling matching (`security_garage_auto.py:330-333`), and test it with the Protect entity designated.
+
+**R-MEDIUM-2 (seam).** §8 says `GARAGE_CAR_ARRIVAL_EDGE_S` replaces the `120` literal in `note_manual_open` (`:2857`),
+a line the one-step build owns. Either leave the literal in this build or name it as a planned merge conflict. The
+one-step worktree has no commits yet touching `_home_edges` (grep: `:1816, 2856, 2862` unchanged).
+
+**Holds:** episode model, boot baseline, cap, merge, deadline arithmetic, INV-MC enumeration (single `open_cover`
+emitter `:2567`; `departure=` only at `:1248`).
+
+**Verdict: FIX** — R-HIGH-1, R-MEDIUM-1, R-MEDIUM-2.
