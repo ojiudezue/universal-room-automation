@@ -13,7 +13,7 @@ _Generated: 2026-12-21T03:14:14-06:00_ - _Data commit: `532c9a67fe5e`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 16 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 7 |
+| 🔨 In progress | 8 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 6 |
@@ -757,7 +757,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (7)
+## 🔨 In progress (8)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -792,7 +792,20 @@ _created 2026-12-07 14:10 · updated 2026-12-19 08:20_
   - `recheck_2026_12_19_overnight`: The wall aggregates energy template still errors: HA system_log shows 'No filter named regex_split' x19 since 12-18 09:31 CST (template on sensor.ura_energy_coordinator_battery_strategy). The one-line regex_replace fix recorded 12-12 is ...
   - `fixed_2026_12_19_regex_split`: Applied 08:20 (morning check): live /config/packages/ura_wall_aggregates.yaml line now {{ ew | regex_replace('[.;].*$', '') if ew else '' }} (backup .claude/scratch/ura_wall_aggregates.yaml.bak-20261219-regexsplit); same line committed o...
 
-### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **garage** - status: **in_progress** - approval: **explicit**
+_created 2026-12-21 03:17 · initial_
+- **Problem / Solution:**
+  - Problem: to turn on garage auto-open for one person, the operator fills in eight or nine settings across two screens (people list, turn-on tick, door, phone trackers, in-car sensors, required evidence, approach cameras) and checks two ph...
+- **Origin:** 2026-12-21 - operator reacted to the Madrone guinea-pig settings list
+- **Why:** Setup friction kills the feature (no-shadow-mode doctrine: features die when not switched on). The training reframe already made allowlisting the opt-in; the remaining fields are derivable.
+- **Next:** ura-planner writing the plan (prior-art scan, per-field derivation, measure: which fields can be derived at Madrone and Wigton today). Then build after v5.109.3.
+- **Tags:** tier-2, institutional-context, measure-before-build, registry-not-names
+- **Refs:** docs/planning/PLANNING_garage_arc_completion.md; docs/planning/AUDIT_garage_completion_b0.md
+- **Forensic keys (1):**
+  - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
+
+### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
 _created 2026-11-01 · updated 2026-11-05 02:40_
 - **Why:** Already decided in VISION_optimization_coordinator_self_fixing_house.md:157 ('Knowledge, loaded fresh every run': HA concepts; URA_ARCHITECTURE_MAP, HVAC + presence state-of-play, SENSOR_FLEET_CLASSES, DEVICE_TREE; live config snapshot; ...
@@ -802,7 +815,7 @@ _created 2026-11-01 · updated 2026-11-05 02:40_
   - `tier`: 2
   - `eval_round_2026_11_07`: Operator-funded iteration ($50 cap, spent $40.31; worktree agent-a657e58090fb1df32 commits e1b08b13 b0d29379 12ac1780; ITERATIONS_2026_11_07.md, LEDGER_2026_11_07.md, RUBRIC.md). NOT PASSING: Sonnet 5.5 3/15 runs, 0 cases by majority; he...
 
-### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#3 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#4 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **in_progress**
 _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 - **Why:** 6.0.0 consumers (arrival/departure keyed to person_id, guest gate) need to know what a known person's arrival should DO. Today nothing records which rooms belong to whom or a person's preferences, so person-keyed actions have no target.
@@ -832,7 +845,7 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -865,7 +878,7 @@ _created 2026-12-05 02:10 · updated 2026-12-09 22:40_
   - `status_2026_12_09`: Live on HA (generator scripts/ura_v9, 64 views). Start page ura-v9/home on Master, Study A and Study B (select.*_panel_dashboard_view); Media, Kitchen, Entry and Up Hallway still on v8. 12-09 evening: lock-tile template error fixed (V9-L...
   - `d4_tripwire_test_2026_12_09`: Forced test (knob 70 -> 10, then back to 70): traces show entry_way 04:00Z, study_a 04:04Z and media_room 04:05Z stopped at the screen-on condition (screens off, correct); kitchen 04:05:14Z (screen on) ran the Pushover action to finish. ...
 
-### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
 _created 2026-10-10 16:00 · updated 2026-12-21 02:24_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
@@ -919,7 +932,7 @@ _created 2026-10-10 16:00 · updated 2026-12-21 02:24_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#6 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -969,7 +982,7 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#7 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#8 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **in_progress** - approval: **explicit**
 _created 2026-12-20 11:49 · updated 2026-12-21 03:12 · refined ×6_
 - **Problem / Solution:**
