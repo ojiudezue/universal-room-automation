@@ -55,10 +55,10 @@ CANDIDATES: list[dict] = [  # ranked by livable impact (operator 12-20); counts 
      "outcome": "turned back on within 2 min", "fit": "already 99% right"},
 ]
 
-CSS = """const CSS=`<style>.r{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.k{color:#8a9299;font-size:13px}.v{font-size:15px;font-weight:600}.chip{border-radius:10px;padding:2px 10px;font-size:12px;font-weight:600}
+CSS = """const CSS=`<style>.r{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}.r>*{min-width:0}
+.k{color:#8a9299;font-size:13px;overflow-wrap:anywhere}.v{font-size:15px;font-weight:600}.chip{border-radius:10px;padding:2px 10px;font-size:12px;font-weight:600}
 .bar{height:8px;border-radius:4px;background:#2a2e32;position:relative;overflow:hidden}.bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
-.ok{color:#5fc4cf}.warn{color:#eac578}.bad{color:#e07a5f}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.ok{color:#5fc4cf}.warn{color:#eac578}.bad{color:#e07a5f}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;margin-top:10px}
 .cell{background:#1d2023;border-radius:10px;padding:8px 10px}</style>`;"""
 
 DECISIONS_JS = CSS + r"""
@@ -73,7 +73,7 @@ const ST={training:['Training','#eac578','rgba(234,197,120,.14)'],graduated:['Ac
  offered:['Ready: needs your OK','#5fc4cf','rgba(95,196,207,.16)'],off:['Off','#8a9299','rgba(255,255,255,.06)']};
 const pct=x=>x==null?'—':Math.round(x*100)+'%';
 const day=d=>d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
-return ids.map(id=>{const d=ds[id];const m=M[id]||{name:id,coord:'',target:1,unit:'false actions',outcome:'—'};
+return CSS+ids.map(id=>{const d=ds[id];const m=M[id]||{name:id,coord:'',target:1,unit:'false actions',outcome:'—'};
  const st=ST[d.state]||[d.state,'#aab2b8','rgba(255,255,255,.06)'];
  const pos=d.hits||0, n=(d.hits||0)+(d.falses||0)+(d.misses||0), days=d.days||0;
  const rate=days>0.25?pos/days:null;
@@ -107,7 +107,7 @@ return ids.map(id=>{const d=ds[id];const m=M[id]||{name:id,coord:'',target:1,uni
 CAND_JS = CSS + r"""
 const C=variables.cands;
 if(!C.length) return CSS+`<div class="k" style="padding:6px 2px">Candidate decisions for the other coordinators are being audited; they will list here with their weekly event counts.</div>`;
-return C.map(c=>`<div style="background:#16181a;border-radius:12px;padding:10px 14px;margin-bottom:8px" class="r">
+return CSS+C.map(c=>`<div style="background:#16181a;border-radius:12px;padding:10px 14px;margin-bottom:8px" class="r">
 <div><div style="font-weight:600">${c.name}</div><div class="k">${c.coord} · outcome: ${c.outcome}</div></div>
 <div style="text-align:right"><div class="v ${c.per_week>=30?'ok':'warn'}">${c.per_week} / week</div><div class="k">${c.fit}</div></div></div>`).join('');
 """
