@@ -109,6 +109,11 @@ def _garage_car_derived_line(flow: Any, by_label: dict[str, str]) -> str:
     lines = []
     for label, door in by_label.items():
         res = cache.get(door)
+        if res is None and ga is not None:
+            try:
+                res = ga.door_inputs(door)  # resolve now when not yet cached
+            except Exception:  # noqa: BLE001
+                res = None
         car = getattr(res, "car", None)
         if car is None:
             continue

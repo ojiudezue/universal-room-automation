@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "454",
+  "author": "ojiudezue",
+  "session_id": "claude_20261221_213459_ship_v5_109_7",
+  "timestamp": "2026-12-21T21:34:59Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.7 shipped: Garage: derived car/approach cameras show within a minute of start (snapshot + Garage cameras page)",
+  "summary": "Garage: derived car/approach cameras show within a minute of start (snapshot + Garage cameras page)",
+  "why": "v5.109.6 live check showed garage_auto_car_sources {} with doors shut: door_inputs only ran on a door event, so neither the snapshot nor the failsafe options page could show which cameras URA uses; with the family away that would hide the derivation until January. Warm the cache on the 30 s tick. Review found MED-1: the tick starts during security setup, so a boot-time resolution could cache empty room_coords for 600 s and a close in that window would skip the fused room_occupied gate (fail open), a regression vs resolving at the first door event. Fixed two ways: warm-up only when hass.is_running, and door_inputs never caches a boot result whose matched room has no coordinator yet (strictly safer than before for boot-time door events too). Drills: each guard red alone after fixing a masking test.",
+  "implications": "Shipped GARAGE-ARRIVE-DEPART-AUTO-1 at v5.109.7; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.7.md (Live criteria).",
+  "revisit_trigger": "Within a minute of restart on Madrone, sensor.ura_security_coordinator_security_armed_state garage_auto_car_sources lists an in-garage camera for each door with source derived, and the CM Garage cameras page shows the in-use line",
+  "refs": {
+    "cards": [
+      "GARAGE-ARRIVE-DEPART-AUTO-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.7.md"
+    ],
+    "release_notes": "Warms the per-door garage inputs on the controller tick once HA is running, so the Security snapshot and the Garage cameras options page show the derived cameras before any door event. Boot results missing a room coordinator are never cached. See docs/readmes/README_v5.109.7.md."
+  }
+}
