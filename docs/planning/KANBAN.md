@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T18:43:33-06:00_ - _Data commit: `55863234f1a4`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T19:10:34-06:00_ - _Data commit: `f93f42eb7fa8`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -2026,21 +2026,22 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#46 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **waiting_operator** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-20 19:10 · refined ×6_
+_created 2026-12-20 11:49 · updated 2026-12-20 19:17 · refined ×6_
 - **Problem / Solution:**
   - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
 - **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
 - **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
-- **Next:** APPROVE / PICK the 5 training-plan defaults (texted): Tier 3; burst = raise one step + page with Undo; auto-lower one step after 10 labels, floor 0.70; lights-on decided by the history probe; day-0 fit at runtime from the URA DB -> I fol...
+- **Next:** APPROVE: training plan rev 4 (Tier 3) with the texted picks (5 original + 3 new: allowlisting is the opt-in; guided fit applies itself with Undo; typed garage confidence wins) -> I build it on Fable (needs your OK per task) or Opus, righ...
 - **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
 - **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
 - **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (5):**
+- **Forensic keys (6):**
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
   - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
   - `residual_dashboard`: The URA Training dashboard (scripts/ura_training/generate.py, /ura-training at Madrone) shows graduation speed and score; rework it to show setup progress and the health of each fitted number when the plan is rewritten.
   - `plan_rev3_2026_12_20`: PLANNING_decision_training_mode.md rewritten as setup calibration (6e6e44659): a decision with a working default acts from day 0 via set_operating_point; hourly re-fit is a guard rail (up one step + page/Undo on a false-open burst, never...
+  - `plan_reviews_2026_12_20`: 3 Tier-3 plan reviews FIX-PLAN on rev 3 (CRITICAL: Store major bump -> HA migrate NotImplementedError -> every decision unavailable at Madrone; HIGH: point lost on ledger reset, hourly upward ratchet to 0.99, graduation rewrite each tick...
 
 ### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#47 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
