@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T04:00:23-06:00_ - _Data commit: `a4e9154c3de1`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T04:12:48-06:00_ - _Data commit: `ec56a79c450f`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -2279,7 +2279,7 @@ _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#6 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 10:40 · updated 2026-12-21 04:12 · refined ×7_
+_created 2026-12-20 10:40 · updated 2026-12-21 04:43 · refined ×7_
 - **⏰ Due:** 2026-12-21 08:00 — Restart Madrone + Wigton (not while Wigton is in sleep), then live-validate per README_v5.109.2 Live section and write the validation table back.
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
@@ -2289,7 +2289,7 @@ _created 2026-12-20 10:40 · updated 2026-12-21 04:12 · refined ×7_
 - **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (40):**
+- **Forensic keys (42):**
   - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
@@ -2330,6 +2330,8 @@ _created 2026-12-20 10:40 · updated 2026-12-21 04:12 · refined ×7_
   - `operator_2026_12_21_nvr_down`: 'How do we handle one NVR down scenarios? Check prior art as well'
   - `nvr_down_design_2026_12_21`: Reuses CameraTwinHealth (twin map group_for + device liveness, 120 s grace, existing MEDIUM 'one NVR down, other covering' page). Both live -> agreement needed for the departure close. Protect down -> Frigate + settle rule. Frigate down ...
   - `car_count_build_2026_12_21`: BUILT on branch garage-car-count (6e67c4e83 + 543176056, tag pre-review-v5.109.5, README_v5.109.5): moving-car seen/gone episodes, arrival confirm, departure close without the phone (waiver only if the car camera saw no person), two-NVR ...
+  - `car_count_fixup_2026_12_21`: Reviews A FIX (2 MED), B SHIP (1 MED), D SHIP (2 MED) -> all fixed incl. LOWs (875c8bea1, 21ea9295c): person check on any car-touched binding; no car path without a camera person count; seen = total count change held 5 s (moving count ne...
+  - `orchestrator_verify_2026_12_21`: My own drills on garage-car-count 21ea9295c: removing the person check on car bindings -> RED; bypassing the 5 s seen hold -> RED; waiver always on -> RED; baseline green, git clean. Grep: no added line emits open_cover; note_car_entry o...
 
 ## 🅿️ Parked (163)
 _revisit-trigger set_
