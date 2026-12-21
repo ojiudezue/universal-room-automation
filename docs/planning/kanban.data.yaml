@@ -21522,6 +21522,8 @@ cards:
   next: Fold into the next platform/coordinator cycle that already edits the target files.
   refs: AUDIT_roadmap_undone_worthwhile.md
 - id: SUITE-ORDER-POLLUTION-1
+  INSTANCE_2026_12_21_charger_only_pages: "test_ec_charger_only_profile.py::test_charger_only_no_battery_pages fails after test_ec_[a-b]*.py (291 others pass): the force_battery_configured=True replay sends no 'Envoy Offline' (spy replaces coord._send_nm_alert directly, so either the envoy-unavailable count never reaches 3 or envoy_available reads True via state left by an earlier test). Production unaffected; it weakens the test's discriminator half. Not quick; next step: print decision['envoy_available'] per tick in the failing order."
+  FIXED_2026_12_21: "Merged test-order cleanup (60eb332fb): _excursion_harness.bootstrap() purged the REAL homeassistant.util.dt / helpers.storage from sys.modules at collection, creating two live dt modules -> test_ec_export_zero_fire (12) and test_egress_display_reread_and_tz (5) failed in every full-directory run for weeks; harness now purges only its own tagged mocks. Onset wire-in tests bound energy_pool through the parent-package attribute (stale after a purge/reimport); now bind sys.modules[EVChargerController.__module__]. test_db_wait_episode_logging drill uses the 180 s default timeout."
   finding_2026_12_21_onset_wirein: "MECHANISM FOUND (overnight 12-21, reproduced: garage_completion_form -> ec_charger_only_profile -> evse_charge_onset = 4 failed; each pair passes). test_evse_charge_onset.py:878 bound _epool_mod with 'import pkg.energy_pool as m', which resolves through the parent PACKAGE ATTRIBUTE; earlier import-time sys.modules surgery (test_baec_config_flow_round_trip.py:60-95/395-485, pulled in at run time by test_ec_charger_only_profile.py:985) leaves that attribute on an orphaned energy_pool copy, so monkeypatch of _dt_util_now_or_none hit the orphan while EVChargerController read the real module (probe: determine_actions.__globals__ is not _epool_mod.__dict__ in the failing order). FIX (test-only): _epool_mod = sys.modules[EVChargerController.__module__] + collection-time asserts that it is both controllers' globals. Failing order -> 197 passed; file alone 81 passed; mutation onset_permits=True -> 24 RED, restored. Review addendum SHIP (ura-reviewer). The db_wait_episode drill timeout (120 s under 6 workers) did not recur in tonight's three full runs; not touched."
   INSTANCE_2026_12_20_onset_wirein: "Order test_garage_completion_form.py -> test_ec_charger_only_profile.py -> test_evse_charge_onset.py fails 4 TestChargeOnsetFixUpWireIns tests (ensure-on turns garage_a/plug on inside the onset hold window). Each pair passes; the default alphabetical full-suite order and xdist pass. Reproduced with the pre-garage onset file too, so not caused by v5.109.2. Also: test_db_wait_episode_logging::test_mutation_drill_removes_episode_latch failed once in a full xdist run and passes isolated (120 s drill timeout under 6 workers)."
   INSTANCE_2026_08_26_WALLCLOCK_ALT_MECHANISM: 'FOURTH sighting + a MECHANISM CORRECTION from the HVAC-excursion
@@ -21601,9 +21603,9 @@ cards:
     parent:
     - TEST-STRATEGY-REARCH-1
   title: Presence tests fail order-dependently in large batches (suite hygiene)
-  status: "review"
+  status: "inbox"
   dedupe_2026_09_13: 'MERGED into TEST-SUITE-ORDER-INDEP-PRODSTUBS-1 (survivor). Verified 2026-09-13: its still-open instance (test_override_arrester_ttl_suppression.py installs homeassistant.helpers.storage and never pops it) is literally one of the 10 reverse-order collection errors PRODSTUBS-1 owns; reboot_pickup_d2 instance already CLOSED (71a769cfb). CARVE-OUT: the INSTANCE_2026_08_26_WALLCLOCK subset (EVSE drain-precedence tests RED near 02:00 local) is a DAY-BOUNDARY/wall-clock-coupled family, NOT sys.modules order — folded into TEST-STRATEGY-REARCH-1, not PRODSTUBS-1. Closed as duplicate; forensic history preserved here + referenced from PRODSTUBS-1.'
-  updated: "2026-12-21 02:23"
+  updated: "2026-12-21 03:06"
   disposition_2026_09_12_sweep3: 'VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL: reboot_pickup_d2 instance CLOSED (71a769cfb) but family open — test_override_arrester_ttl_suppression.py installs homeassistant.helpers.storage and never pops it + wall-clock EVSE tests. Durable fix rolls into TEST-STRATEGY-REARCH-1 (87+ order-dep fails measured 2026-09-11).'
   thread: platform
   created: 2026-08-18 03:00
@@ -21614,7 +21616,7 @@ cards:
     suite baseline count noisy (contributes to the ~25 flaky failures) and can mask real regressions.
   origin: 2026-08-18 v5.81.0 pre-deploy gate — 6 batch failures traced to pre-existing order pollution,
     not the cycle
-  next: "Ships with TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1's branch (fix/overnight-1220-test-dt-binding, commit 17a66a39c): merge it at the next attended session. Then close this instance; the card stays the home for future order instances (durable cure: TEST-STRATEGY-REARCH-1)."
+  next: "Investigate INSTANCE_2026_12_21_charger_only_pages (one probe in the failing order)."
   refs: UNLOAD-SYMMETRY-TASK-HYGIENE-1
   subsumed_note: Subsumed under TEST-STRATEGY-REARCH-1 (pollution = section B of that investigation).
     Keep as the concrete pollution instance; the broader re-arch owns the fix.
