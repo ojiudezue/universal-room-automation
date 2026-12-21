@@ -763,9 +763,21 @@ def _sec_step():
     raise AssertionError("no security step")
 
 
-def _flow(options=None):
+class _OptInCal:
+    """Training plan §5.6: the first allowlisted person is the opt-in."""
+
+    def __init__(self):
+        self.calls = []
+
+    def accept_default(self, did, t, now):
+        self.calls.append((did, t))
+        return True
+
+
+def _flow(options=None, cal=None):
     cur = dict(options or {})
     return SimpleNamespace(
+        hass=SimpleNamespace(data={const.DOMAIN: {"decision_calibrator": cal}} if cal else {}),
         _config_entry=SimpleNamespace(options=dict(cur)),
         _get_current=lambda k, d=None: cur.get(k, d),
         async_create_entry=lambda title, data: {"type": "create_entry", "data": data},
@@ -788,10 +800,12 @@ async def test_options_flow_round_trips_the_auto_open_fields():
                 if hasattr(k, "default") and callable(k.default)}
     assert defaults["garage_open_required_signals"] == ["in_car"]
     assert defaults["garage_open_target_false_opens_per_month"] == 1.0
-    res = await step(_flow(), {"security_auto_open_persons": [P],
-                               "garage_open_required_signals": [],
-                               "garage_open_target_false_opens_per_month": 2.0})
+    cal = _OptInCal()
+    res = await step(_flow(cal=cal), {"security_auto_open_persons": [P],
+                                      "garage_open_required_signals": [],
+                                      "garage_open_target_false_opens_per_month": 2.0})
     assert res["data"]["security_auto_open_persons"] == [P]
+    assert cal.calls == [("garage_open", 0.80)]  # first allowlisted = opt-in
     assert res["data"]["garage_open_required_signals"] == []
 
 

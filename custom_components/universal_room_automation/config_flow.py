@@ -8898,6 +8898,15 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             # lock checks; the accepted instant is persisted in the same
             # save). A6: no calibrator = a form error, not a silent drop.
             turn_on = bool(user_input.pop(FORM_GARAGE_AUTO_OPEN_TURN_ON, False))
+            # Training plan §5.6 / D4 (operator pick 6): allowlisting is the
+            # opt-in. The save that adds the FIRST allowlisted person turns
+            # auto-open on at the default; no second tap. The checkbox stays
+            # for turning it back on after "Turn off".
+            if CONF_SECURITY_AUTO_OPEN_PERSONS in user_input:
+                stored_ao = self._get_current(CONF_SECURITY_AUTO_OPEN_PERSONS, []) or []
+                new_ao = user_input.get(CONF_SECURITY_AUTO_OPEN_PERSONS) or []
+                if not stored_ao and new_ao:
+                    turn_on = True
             turn_on_cal = None
             if turn_on:
                 turn_on_cal = (getattr(getattr(self, "hass", None), "data", None) or {}).get(

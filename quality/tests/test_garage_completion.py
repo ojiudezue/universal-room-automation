@@ -827,6 +827,35 @@ async def test_auto_open_acts_at_the_default_threshold_after_turn_on():
     assert opens(r.w) == [DOOR_A]
 
 
+@pytest.mark.asyncio
+async def test_garage_registers_default_steps_and_allowlist_subjects():
+    """Training plan D4: garage_open registers with the default point, one
+    drive-in step and the allowlist as its subjects (no day-0 fit)."""
+    r = await make(opts=_opts(security_auto_open_persons=[P]))
+    spec = r.cal._decisions["garage_open"].spec
+    assert spec.default_t == 0.80 and spec.day0_fit is None
+    assert [s.id for s in spec.setup_steps] == ["drive_in"]
+    assert spec.subjects_fn() == [P]
+    # Registering never opts in (INV-S5): the allowlist save does.
+    assert r.cal.result("garage_open").state == "training"
+
+
+@pytest.mark.asyncio
+async def test_option_override_is_reported_to_the_calibrator():
+    """Training plan §5.7: the option still wins; the calibrator is told."""
+    r = await make(opts=_opts(garage_open_min_confidence=0.85))
+    r.cal.accept_default("garage_open", 0.8, r.w.now)
+    res = r.cal.result("garage_open")
+    assert r.ao.open_threshold(res) == 0.85
+    res = r.cal.result("garage_open")
+    assert res.overridden_by_consumer is True and res.override_t == 0.85
+    assert res.threshold == 0.8 and res.health == "overridden"
+    r2 = await make()
+    r2.cal.accept_default("garage_open", 0.8, r2.w.now)
+    r2.ao.open_threshold(r2.cal.result("garage_open"))
+    assert r2.cal.result("garage_open").overridden_by_consumer is False
+
+
 def test_default_threshold_is_the_access_graduation_confidence():
     assert const.GARAGE_OPEN_DEFAULT_THRESHOLD == 0.80
     assert const.GARAGE_OPEN_DEFAULT_THRESHOLD == const.GRAD_CONFIDENCE_ACCESS
@@ -1417,6 +1446,37 @@ async def test_security_form_turn_on_accepts_default_and_records_the_opt_in():
     })
     assert res3["type"] == "form"
     assert res3["errors"] == {"garage_auto_open_turn_on": "garage_turn_on_failed"}
+
+
+@pytest.mark.asyncio
+async def test_allowlist_save_is_optin_no_second_tap():
+    """Training plan §5.6 (operator pick 6): the save that adds the FIRST
+    allowlisted person turns auto-open on at the default; later saves and
+    further people never re-accept; no calibrator = a form error."""
+    cls = _step()
+    cal = _Cal()
+    res = await cls.async_step_coordinator_security(_fake(cal=cal), {
+        "security_garage_entities": [DOOR_A], "security_auto_open_persons": [P],
+    })
+    assert res["type"] == "create_entry"
+    assert cal.calls == [("garage_open", 0.80)]
+    datetime.fromisoformat(res["data"]["garage_auto_open_accepted_at"])
+    cal2 = _Cal()
+    res2 = await cls.async_step_coordinator_security(
+        _fake(options={"security_auto_open_persons": [P]}, cal=cal2),
+        {"security_auto_open_persons": [P, "person.ada"]},
+    )
+    assert res2["type"] == "create_entry" and cal2.calls == []
+    cal3 = _Cal()
+    res3 = await cls.async_step_coordinator_security(_fake(cal=cal3), {
+        "security_auto_open_persons": [],
+    })
+    assert res3["type"] == "create_entry" and cal3.calls == []
+    res4 = await cls.async_step_coordinator_security(_fake(), {
+        "security_auto_open_persons": [P],
+    })
+    assert res4["type"] == "form"
+    assert res4["errors"] == {"garage_auto_open_turn_on": "garage_turn_on_failed"}
 
 
 @pytest.mark.asyncio

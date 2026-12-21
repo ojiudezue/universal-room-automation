@@ -95,7 +95,7 @@ class Rig:
             episode_gap_s=180, label_window_s=600, reversal_window_s=300,
             confirm_window_s=300, co_subject_s=120, ura_attribution_s=30,
             record_floor=0.0, target_false_per_month=self.target,
-            seed_prior="DECISION_PRIOR_GARAGE_OPEN_V1",
+            seed_prior="DECISION_PRIOR_GARAGE_OPEN_V1", default_t=0.80,
         )
         kw.update(over)
         return DC.DecisionSpec(**kw)
@@ -370,59 +370,6 @@ async def test_prompt_and_fail_safe_outcomes():
 
 
 @pytest.mark.asyncio
-async def test_graduates_at_30_hits_and_7_days_with_undo_page():
-    rig = Rig()
-    await rig.start()
-    _hits(rig, 30)  # 30 h of arrivals
-    await rig.ticks(7 * 24)
-    r = rig.r()
-    assert r.state == "graduated"
-    assert r.threshold == pytest.approx(0.50)
-    grad = [p for p in rig.pages if p["key"] == "graduated:garage_open"]
-    assert len(grad) == 1
-    assert grad[0]["actions"] == [{"action": "URA_TRAINING|garage_open|off", "title": "Undo"}]
-    # Undo
-    assert rig.cal.handle_action("URA_TRAINING|garage_open|off", rig.now)
-    assert rig.r().state == "off" and rig.r().threshold is None
-
-
-@pytest.mark.asyncio
-async def test_29_hits_does_not_graduate():
-    rig = Rig()
-    await rig.start()
-    _hits(rig, 29)
-    await rig.ticks(8 * 24)
-    r = rig.r()
-    assert r.state == "training" and r.threshold is None
-    assert "positives_below_min" in r.blocked_by
-
-
-@pytest.mark.asyncio
-async def test_under_7_days_does_not_graduate(monkeypatch):
-    # Isolate the days rule: at 7 d of exposure p_local is ~0.497 (< 0.5).
-    monkeypatch.setattr(DC, "TRAINING_LOCAL_MIN_P", 0.0)
-    rig = Rig()
-    await rig.start()
-    _hits(rig, 30, spacing_s=600)
-    await rig.until(7 * 86400 - 1)  # registered at T0: 6 d 23:59:59
-    assert rig.r().state == "training"
-    assert "days_below_min" in rig.r().blocked_by
-    await rig.until(7 * 86400)
-    assert rig.r().state == "graduated"
-
-
-@pytest.mark.asyncio
-async def test_bar_099_blocks_graduation(monkeypatch):
-    monkeypatch.setattr(DC, "GRAD_CONFIDENCE_ACCESS", 0.99)
-    rig = Rig()
-    await rig.start()
-    _hits(rig, 30)
-    await rig.ticks(8 * 24)
-    assert rig.r().state == "training"
-    assert "rate_above_target" in rig.r().blocked_by
-
-
-@pytest.mark.asyncio
 async def test_target_zero_never_hands_out_a_threshold():
     rig = Rig(target=0.0)
     await rig.start()
@@ -430,47 +377,6 @@ async def test_target_zero_never_hands_out_a_threshold():
     await rig.ticks(8 * 24)
     assert rig.r().threshold is None
     assert rig.r().state == "training"
-
-
-@pytest.mark.asyncio
-async def test_huge_target_still_needs_positives_and_days():
-    rig = Rig(target=1000.0)
-    await rig.start()
-    rig.ev()
-    await rig.ticks(24)
-    assert rig.r().threshold is None
-
-
-@pytest.mark.asyncio
-async def test_unreachable_min_positives_declines_at_21_days_then_accept(monkeypatch):
-    monkeypatch.setattr(DC, "TRAINING_MIN_POSITIVES", 10_000)
-    rig = Rig()
-    await rig.start()
-    _hits(rig, 5)
-    await rig.until(21 * 86400 - 1)
-    assert rig.r().state == "training"
-    await rig.until(21 * 86400)
-    r = rig.r()
-    assert r.state == "declined" and r.threshold is None
-    assert r.declined_offer is not None and r.declined_offer["t"] == pytest.approx(0.50)
-    assert any(p["key"].startswith("declined:garage_open") for p in rig.pages)
-    assert rig.cal.handle_action("URA_TRAINING|garage_open|accept", rig.now)
-    assert rig.r().state == "operator_accepted"
-    assert rig.r().threshold == pytest.approx(0.50)
-
-
-@pytest.mark.asyncio
-async def test_keep_training_extends_the_window(monkeypatch):
-    monkeypatch.setattr(DC, "TRAINING_MIN_POSITIVES", 10_000)
-    rig = Rig()
-    await rig.start()
-    await rig.until(21 * 86400)
-    assert rig.r().state == "declined"
-    assert rig.cal.keep_training("garage_open", rig.now)
-    await rig.until(42 * 86400 - 1)
-    assert rig.r().state == "training"
-    await rig.until(42 * 86400)
-    assert rig.r().state == "declined"
 
 
 # -------------------------------------------------------- T2 lifecycle
@@ -504,7 +410,9 @@ async def test_changed_hash_resets_and_pages():
     rig2.now = rig.now
     await rig2.start(label_window_s=900)
     assert rig2.r().hits == 0
-    assert any(p["key"] == "hash_reset:garage_open" for p in rig2.pages)
+    # INV-S5 (setup calibration): no operating point = nothing changed for
+    # the operator = no page. The opted-in case is in test_setup_calibration.
+    assert not any(p["key"] == "hash_reset:garage_open" for p in rig2.pages)
 
 
 @pytest.mark.asyncio
@@ -555,8 +463,13 @@ async def test_exposure_accrual_caps_a_long_gap():
 
 @pytest.mark.asyncio
 async def test_zero_evaluation_tripwire_pages_after_72h():
+    """Setup calibration §6: the silence pages are gated on the opt-in and
+    count from it."""
     rig = Rig()
     await rig.start()
+    await rig.ticks(100)
+    assert not any(p["key"].startswith("zero_") for p in rig.pages)  # not opted in
+    assert rig.cal.accept_default("garage_open", 0.80, rig.now)
     await rig.ticks(72)
     assert not any(p["key"] == "zero_eval:garage_open" for p in rig.pages)
     await rig.ticks(1)
@@ -582,18 +495,6 @@ async def test_calibrator_never_calls_a_service():
     await rig.ticks(8 * 24)
     rig.cal.handle_action("URA_TRAINING|garage_open|off", rig.now)
     assert rig.services.calls == []
-
-
-@pytest.mark.asyncio
-async def test_local_evidence_rule_blocks_at_exactly_7_days():
-    """p_local = P(Gamma(0.5, E) <= 1) with E = 7 / 30.44 = 0.230 months:
-    erf(sqrt(0.230)) = 0.497 < 0.5, so the prior alone cannot graduate it."""
-    rig = Rig()
-    await rig.start()
-    _hits(rig, 30, spacing_s=600)
-    await rig.until(7 * 86400)
-    assert rig.r().state == "training"
-    assert rig.r().blocked_by == ["local_below_min"]
 
 
 @pytest.mark.asyncio
@@ -706,30 +607,6 @@ async def test_manual_open_after_episode_with_door_open_at_peak_is_not_a_hit():
 
 
 @pytest.mark.asyncio
-async def test_recall_rule_blocks_on_its_own(monkeypatch):
-    monkeypatch.setattr(DC, "TRAINING_MIN_RECALL", 1.01)
-    rig = Rig()
-    await rig.start()
-    _hits(rig, 30)
-    await rig.ticks(8 * 24)
-    assert rig.r().state == "training"
-    assert "recall_below_min" in rig.r().blocked_by
-
-
-@pytest.mark.asyncio
-async def test_target_zero_is_its_own_blocker(monkeypatch):
-    """Isolate the target rule: rate + local bars disabled."""
-    monkeypatch.setattr(DC, "GRAD_CONFIDENCE_ACCESS", 0.0)
-    monkeypatch.setattr(DC, "TRAINING_LOCAL_MIN_P", 0.0)
-    rig = Rig(target=0.0)
-    await rig.start()
-    _hits(rig, 30)
-    await rig.ticks(8 * 24)
-    assert rig.cal._decisions["garage_open"].state == "training"
-    assert "target_nonpositive" in rig.r().blocked_by
-
-
-@pytest.mark.asyncio
 async def test_result_never_hands_a_threshold_when_target_is_zero():
     rig = Rig(target=0.0)
     await rig.start()
@@ -817,19 +694,6 @@ async def test_stop_keeps_a_newer_calibrator_in_hass_data():
     await rig.start()
     await rig.cal.async_stop()
     assert rig.cal._hass.data[const.DOMAIN]["decision_calibrator"] is other
-
-
-@pytest.mark.asyncio
-async def test_per_subject_recall_rule_blocks_on_its_own():
-    """C-5: every other bar passes; one subject's recall 0.49 (< 0.5) blocks."""
-    rig = Rig()
-    await rig.start()
-    d = rig.cal._decisions["garage_open"]
-    m = {"p_meets": 1.0, "p_local": 1.0, "recall": 1.0,
-         "recall_by_subject": {P: 1.0, Q: 0.49}}
-    assert rig.cal._pass_reasons(d, m, 1000, 1000.0) == ["subject_recall_below_min"]
-    m["recall_by_subject"] = {P: 1.0, Q: 1.0}
-    assert rig.cal._pass_reasons(d, m, 1000, 1000.0) == []
 
 
 @pytest.mark.asyncio

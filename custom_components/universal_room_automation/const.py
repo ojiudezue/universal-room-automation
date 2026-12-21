@@ -4732,8 +4732,37 @@ CLOCK_INTERVAL_MIN: Final = 60
 DAYS_PER_MONTH: Final = 30.44
 # Companion action ids: URA_TRAINING|<decision_id>|accept|keep|off.
 TRAINING_ACTION_PREFIX: Final = "URA_TRAINING|"
-# Decisions that get Accept / Keep training / Turn off buttons on the CM.
+# Decisions that get Accept / Keep training / Turn off / Undo buttons on the CM.
 TRAINING_BUTTON_DECISIONS: Final = ("garage_open",)
+# Setup calibration (PLANNING_decision_training_mode.md rev 4 §8). All rung 1
+# (review-only): they bound how a live access threshold may move on its own.
+# TRAINING_MIN_POSITIVES / TRAINING_MIN_SUBJECT_POSITIVES (per-subject recall
+# display only) / TRAINING_MIN_DAYS no longer gate acting (graduation removed;
+# kept + documented). TRAINING_MAX_DAYS / DECLINE_REMINDER_DAYS drain v5.109.0
+# `declined` records only; no new declines are made.
+# One automatic move = one grid step. 0 disables automatic re-fit.
+REFIT_STEP: Final = 0.01
+# Labelled groups (hits + falses) since the last move before a lower.
+REFIT_MIN_LABELS: Final = 10
+# No automatic move (re-fit, guided, history fit, default) below these; an
+# explicit operator set (basis "operator") may go lower.
+REFIT_FLOOR_ACCESS: Final = 0.70
+REFIT_FLOOR_COMFORT: Final = 0.50
+# Top of the grid; no point above it.
+REFIT_CAP: Final = 0.99
+# Guided fit: the point sits this far under the weakest measured drive-in.
+GUIDED_MARGIN: Final = 0.02
+# One-week rule: at this age (from opt-in) with steps open, the fit runs on
+# what is done and NM lists who is missing. Pages; blocks nothing.
+SETUP_MAX_DAYS: Final = 7
+# Bound on a consumer's day-0 history fit.
+DAY0_FIT_TIMEOUT_S: Final = 30
+# Move history kept in the Store (the sensor shows the last 5).
+REFIT_MOVES_KEPT: Final = 20
+REFIT_MOVES_SHOWN: Final = 5
+# sensor.ura_decision_training attribute budget (bytes of JSON); over it the
+# per-person step detail and move history stay in the Store only.
+RECORDER_ATTR_BUDGET_B: Final = 8000
 
 # T3: the Madrone-measured day-1 prior for `garage_open`. Source: the D0
 # audit (docs/planning/AUDIT_garage_d0_t0_probe_2026_12_20.md §5-§6, 7.35 d,
