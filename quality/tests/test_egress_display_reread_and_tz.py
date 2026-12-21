@@ -630,10 +630,10 @@ def _chicago():
         _mods.append(sensor_mod.dt_util)
     orig_tzs = [(m, m.DEFAULT_TIME_ZONE) for m in _mods]
     orig_now = sensor_mod.dt_util.now
-    for m in _mods:
-        m.set_default_time_zone(m.get_time_zone("America/Chicago"))
-    sensor_mod.dt_util.now = lambda: _FAKE_NOW
     try:
+        for m in _mods:
+            m.set_default_time_zone(m.get_time_zone("America/Chicago"))
+        sensor_mod.dt_util.now = lambda: _FAKE_NOW
         yield
     finally:
         sensor_mod.dt_util.now = orig_now
