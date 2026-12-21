@@ -17,3 +17,11 @@ Card GARAGE-ARRIVE-DEPART-AUTO-1 (found during v5.109.5 live validation: the car
 - On Madrone, `sensor.ura_security_coordinator_security_armed_state` shows `garage_auto_car_sources` with the in-garage camera per door and its `source` (derived).
 - The attributes also include `garage_auto_open_bindings`, `garage_auto_last_decision` and `garage_shut_by_*`.
 - No recorder warning about the attribute size of that entity in the log.
+
+## Validated 2026-12-21 (Madrone, restart 15:24 CST)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Controller snapshot published on `sensor.ura_security_coordinator_security_armed_state` | PASS | attrs carry `garage_auto_open_enabled: true`, `garage_auto_open_persons: [person.oji_udezue]`, `garage_auto_open_bindings` (both doors), `garage_auto_open_threshold_source: calibrator:operator_accepted`, `garage_auto_close_enabled: true`, `garage_auto_car_xcheck`, `garage_auto_open_setup`. Whole attribute set 2,785 bytes. |
+| No attribute-size warning for this sensor | PASS | `core/logs` after restart: the only size warnings are for `zone.home` (not URA). |
+| `garage_auto_car_sources` lists the in-garage camera per door | FAIL → v5.109.7 | `{}`: `door_inputs` is only computed on a door event and both doors stayed shut. Warm-up on the controller tick in v5.109.7. |
