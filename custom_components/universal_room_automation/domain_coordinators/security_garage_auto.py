@@ -2974,10 +2974,8 @@ class AutoOpenController:
         if person is not None:
             if not is_resident(person, cfg):
                 return
-            stale = self._edge_is_stale(person)
-            self._pair_edges.append((person, now, stale))
-            if stale:
-                return
+            # A stale-source edge is recorded but never pairs (filter below).
+            self._pair_edges.append((person, now, self._edge_is_stale(person)))
             opens = [(d, t) for d, t in self._manual_opens if _paired(now, t)]
         else:
             opens = [(door, now)]
