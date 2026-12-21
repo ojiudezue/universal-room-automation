@@ -441,6 +441,16 @@ would hold a person home). Kill switch `PERSON_GPS_FRESHEST_WINS_ENABLED` (rung 
 no-room / no-Bermuda branches location comes from `person.<x>.state`, not this axis; the axis sets
 `tracker_sources`, `tracking_reason` and `confidence` (diagnostic). WiFi axis is still last-wins.
 
+**Garage arrival `phone_gps` (GARAGE-ONE-STEP-TURN-ON-1, branch `garage-one-step`, v5.109.4, not yet deployed;
+plan `PLANNING_garage_one_step_turn_on.md`):** the garage arrival producer (`arrival_approach.py`, F5 input) now takes
+its phone set from `garage_derive.derive_person_inputs`: only `mobile_app` trackers whose config entry `os_name` is in
+`GARAGE_PHONE_OS_NAMES` (iOS / Android; iPadOS and macOS are dropped), from the HA person's trackers or from mobile_app
+entries whose `user_id` is the person's HA user, each kept while it has had a fix within `GARAGE_PHONE_STALE_D` (3 d,
+sticky in the garage Store). `phone_gps` is the freshest real reading among them (the same `_gps_newer_or_equal` rule
+as above; kill switch `GARAGE_PHONE_GPS_FRESHEST_ENABLED`), replacing home-first. A profile `phone_trackers` list
+replaces the derived set (was additive). Scope: the garage producer only; HA's `person.*` and the person_coordinator
+axes are unchanged. Garage door votes read `person.*` home edges and skip a `stale_source_arrival` edge (§10 #33).
+
 **All three AWAY branches already need residents' phones/BLE gone** (2026-10-18 verify): nobody-home
 via `census_count` (includes BLE ids), α via `all_tracked_persons_away`, β via the trusted-or-lost
 denominator plus `census_count == 0`. A resident Bermuda resolved within 300 s but not this tick is

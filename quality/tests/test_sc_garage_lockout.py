@@ -2674,7 +2674,7 @@ async def test_lockout_config_roundtrip():
         _config_entry=SimpleNamespace(options={"a": 1}),
         _get_current=lambda k, d=None: d,
         async_create_entry=lambda title, data: {"type": "create_entry", "data": data},
-        async_show_form=lambda step_id, data_schema, errors=None: {
+        async_show_form=lambda step_id, data_schema, errors=None, **_kw: {
             "type": "form", "errors": errors, "schema": data_schema},
     )
     bad = await step(fake, {

@@ -406,3 +406,85 @@ validation and the README write-back follow.
 | LOW-1 test through the real path | D2 tests drive `async_run_departures` |
 | LOW-2 max across cameras | Replaced by any-camera seen / all-camera gone |
 | LOW-3 literal kill + blank row | Knob table complete |
+
+## Build corrections (2026-12-21, from the plan re-review)
+
+1. **R-HIGH-1, manual hold-off waiver.** The garage motion sensors are NOT the "no person" test (the moving car
+   fires them and they linger). A car-only binding carries `car_waive`, granted only when the car camera's own
+   Frigate person count (`<entry>:sensor_object_count:<cam>_person` on the SAME registry device as the car
+   counts, resolved in `garage_car_cameras.camera_counts`) read 0 at every change from the car's seen through
+   `GARAGE_CAR_WAIVER_TAIL_S` (30 s, rung 1) after the drop to baseline. An unreadable person count, or a camera
+   with no person count, = no waiver. `async_run_departures` passes `departure=waive` (phone source keeps today's
+   `True`). A person on the car camera at due time also holds a car-only close (retried on the tick).
+   Deadline of a WAIVED binding under a manual hold-off = max(due + `GARAGE_DEPART_RETRY_S` 300,
+   hold-off end + `GARAGE_CAR_HOLDOFF_GRACE_S` 60). An unwaived binding keeps due + 300 and so expires inside the
+   hold-off (no car close; D1 keeps its own path). Every other close blocker is unchanged.
+   Tests: `test_manual_open_one_car_out_other_parked_no_person_closes`,
+   `test_same_case_with_person_on_the_car_camera_does_not_close`, `test_person_in_the_tail_after_gone_blocks_the_waiver`,
+   `test_waived_deadline_outlives_the_manual_holdoff`, `test_person_on_camera_at_due_holds_a_waived_close`.
+2. **R-MEDIUM-1.** Approach cameras are removed by PHYSICAL camera: the door's approach designation goes through
+   `_camera_devices_fn` (the existing sibling matching, `_default_camera_devices`), and a candidate is dropped when
+   its device is in that set. Test: `test_protect_approach_designation_drops_its_frigate_twin_by_device` (Protect
+   leg designated, Frigate twin dropped). The car camera's devices also reject it as an approach leg
+   (`car_camera`, INV-C1).
+3. **R-MEDIUM-2.** The `120` literal in `AutoOpenController.note_manual_open` is untouched (one-step build owns it);
+   the car path uses its own `GARAGE_CAR_ARRIVAL_EDGE_S` (120, rung 1), read through
+   `AutoOpenController.resident_home_edge_between`.
+
+Other build notes: the derivation lives in `garage_car_cameras.py` (pure, registry callables injected) instead of a
+`CameraResolver.car_sensors_for_camera` method, to stay out of the shared resolver and the one-step build's lines.
+The `CONF_GARAGE_CAR_CAMERAS` override is read at runtime but has no options-form field yet (deferred to the
+one-step setup screen, which is rebuilding that page).
+
+### Build correction 4: two-NVR cross-check (operator scope addition, 2026-12-21)
+
+Operator: "Protect can count cars too right. Do we want that cross check in a 2 nvr house like mine?" Protect does
+not count cars; each garage camera device has a Protect binary `Vehicle detected`. Doctrine (fusion manual §1.3):
+corroboration by the other NVR family beats duration gates, two Frigate legs never corroborate each other, and
+corroboration is required only while the other family is live.
+
+Follow-up, operator: "How do we handle one NVR down scenarios? Check prior art as well." Prior art reused:
+`CameraTwinHealth` (`hass.data[DOMAIN]["camera_twin_health"]`) owns the Frigate/Protect twin map (`in_map`,
+`group_for`) and per-device liveness (grace `CAMERA_INPUT_STREAM_DEAD_GRACE_S` 120 s) and already pages
+`NM_KIND_TWIN_COVERING` / all-lost. New public read `CameraTwinHealth.device_lost(device_id, now)` (wraps `_lost`).
+No new liveness check.
+
+The path is chosen at "gone" (rule 4) and recorded in `garage_auto_car_last_gone[door].path`:
+1. Both families live → departure close needs a twin vehicle leg (resolver `resolve_detection_legs(cam, "vehicle")`,
+   kept only when the leg's registry device is a twin device) `on` between seen − `GARAGE_CAR_CROSS_SLACK_S` (15,
+   rung 1) and gone + 15 → `cross_agree`; none → `cross_disagree`, no car binding. Arrival label stays single-source.
+2. Twin LOST on the owner, or every twin leg unreadable → `single_twin_down`: Frigate + settle. No new page.
+3. Car camera's own device LOST → no episode at all (no seen/gone, no arrival label, no car binding). No
+   Protect-only departure (no count baseline); parked, revive if Frigate outages measurably leave doors open. Phone
+   departures still close.
+4. Twin down mid-episode → the path in force at gone.
+5. Twin's vehicle-detection switch off (switch on the twin device matched by unique_id key suffix
+   `GARAGE_TWIN_VEHICLE_SWITCH_KEYS` or `original_name` in `GARAGE_TWIN_VEHICLE_SWITCH_NAMES`, rung 1) →
+   `single_twin_off`.
+6. `GARAGE_CAR_XCHECK_DISAGREE_PAGE_N` (3, rung 1) consecutive `cross_disagree` → one MEDIUM
+   `garage_car_xcheck_disagree` per door; an agreement resets. Streak + paged persist in the garage schedule store
+   (`car_xcheck`), so a restart does not re-page. Diagnostics: `garage_auto_car_xcheck.disagree_total`.
+No twin map / rule off / no twin → `settle` (single-NVR houses).
+
+### Build correction 5: review fix-up (reviews A, B, D of v5.109.5)
+
+- **A-1/D-M2:** any binding with a car source checks the car camera's person count at close time (also when a phone
+  source joined). Chosen over "use the phone's due" because it keeps the earlier close but guards it with the same
+  check; phone-only bindings are byte-identical.
+- **A-2:** a car camera with no Frigate person count gives no car path (fail closed) and a health item.
+- **B-1/D-M1:** "seen" = a TOTAL car count away from its open-time baseline for `GARAGE_CAR_SEEN_HOLD_S` (5 s,
+  rung 1). A fall is a departure, a rise is an arrival; only a fall can bind a car close. The moving-only count never
+  starts an episode; it stays as the 120 s blocker and still cancels a pending gone. With no twin agreement, the
+  waiver also needs one healthy garage occupancy input reading `off` at gone; none = no waiver (the binding waits out
+  the manual hold-off and expires).
+- **A-3:** the twin's Protect entities are matched by registry `translation_key` (`vehicle_detected` binary,
+  `detections_vehicle` switch) on unifiprotect entities of the twin device. No name fallback; the resolver leg seam is
+  gone.
+- **A-4 (scoped):** an unreadable moving count holds only closes whose binding includes the car source; empty-garage, phone and no-entry closes never read it.
+- **A-5:** removed the dead confirm-time cross mark.
+- **B-2:** the trip-wire's open log is persisted in the schedule store (`car_open_log`, 7 days).
+- **B-3:** `device_lost` returns False with the twin rule off.
+- **B-4:** the manual hold-off is stamped before the episode start, which is wrapped in try/except.
+- **D LOW:** the episode keeps watching after gone until the door closes; a car coming back in (sustained rise)
+  cancels the car source of the binding. Only a rise labels an arrival, so a fall after a URA open cannot suppress
+  the no-entry close. `GARAGE_CAR_ARRIVAL_EDGE_S` stays separate from one-step's 120 (commented).

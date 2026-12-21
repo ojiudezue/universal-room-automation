@@ -4611,10 +4611,56 @@ AUTO_OPEN_BLOCKED_HOUSE_STATES: Final = frozenset({"vacation", "sleep"})
 # In-car entity states read as "in the car" (lower-cased compare).
 GARAGE_IN_CAR_ON_STATES: Final = frozenset({
     "on", "true", "in_vehicle", "automotive", "driving", "carplay",
-    # Garage completion B0 #3 (AUDIT_garage_completion_b0.md): the iPhone
-    # audio_output sensor reads these while connected to a car head unit.
-    "bluetooth a2dp", "bluetooth hfp",
+    # GARAGE-ONE-STEP-TURN-ON-1 §4.3: "bluetooth a2dp" / "bluetooth hfp"
+    # removed (measured: ungated A2DP was a car in 5 of 50 readings, earbuds
+    # on a walk home otherwise). CarPlay stays. Parked: speed-gated A2DP.
 })
+
+# GARAGE-ONE-STEP-TURN-ON-1 (PLANNING_garage_one_step_turn_on.md §8). All
+# rung 1: each moves an access input or a paging cadence; the operator's
+# override is the explicit People profile (rung 2).
+# mobile_app config entry `os_name` values that are phones (INV-O5). iPadOS
+# and macOS are not phones.
+GARAGE_PHONE_OS_NAMES: Final = frozenset({"iOS", "Android"})
+# phone_gps = the freshest real reading among the person's phones (the
+# person_coordinator rule). False = the old home-first ranking.
+GARAGE_PHONE_GPS_FRESHEST_ENABLED: Final = True
+# iCloud3 `device_type` values offered as an "<name>'s iPhone" pick.
+GARAGE_ICLOUD3_PHONE_TYPES: Final = frozenset({"iphone"})
+# Companion-app sensor keys (HA mobile_app unique_id suffix) read as in-car.
+# Empty = no derived in-car.
+GARAGE_IN_CAR_APP_SENSOR_KEYS: Final = frozenset({
+    "iphone-audio-output", "activity", "android_auto", "bluetooth_connection",
+    "detected_activity",
+})
+# Companion-app location-permission sensor key and its good states (health).
+GARAGE_LOCATION_PERMISSION_KEY: Final = "location-permission"
+GARAGE_LOCATION_PERMISSION_OK: Final = frozenset({"authorized always"})
+# A derived phone stays in the set this long after its last location fix.
+GARAGE_PHONE_STALE_D: Final = 3
+# Pairing windows of a manual open and a resident home edge (named from the
+# literals the trip-wire hooks used; values unchanged).
+GARAGE_PAIR_EDGE_BEFORE_OPEN_S: Final = 120
+GARAGE_PAIR_OPEN_BEFORE_EDGE_S: Final = 30
+# Door learning: >= MIN votes and >= SHARE of the last KEEP. MIN 0 = off.
+# Review D-MED-3: MIN 3 (2 mis-paired arrivals learned a wrong door).
+GARAGE_DOOR_LEARN_MIN: Final = 3
+GARAGE_DOOR_LEARN_SHARE: Final = 0.8
+GARAGE_DOOR_LEARN_KEEP: Final = 10
+# Android car Bluetooth (§4.2, review fix-up): PICK ONLY. A name connected at
+# >= LEARN_MIN voted arrivals is offered as a one-tap candidate on People;
+# it never binds on its own. LEARN_MIN 0 = no candidates. A name not seen at
+# an arrival for DECAY_D days is forgotten (bounded counters).
+GARAGE_CAR_BT_LEARN_MIN: Final = 2
+GARAGE_CAR_BT_CANDIDATE_DECAY_D: Final = 30
+# A phone fix stamped (last_reported) within this many seconds of URA's
+# start is a restored state of unknown age, not a fix (review A-1 / B-M3).
+GARAGE_PHONE_FIX_BOOT_GRACE_S: Final = 300
+# One setup page per person per reason in this window (persisted).
+GARAGE_SETUP_PAGE_D: Final = 7
+# No setup page in the first seconds after the controller starts (the
+# arrival producer may not have resolved yet; review A-2 / B-M2).
+GARAGE_SETUP_PAGE_BOOT_GRACE_S: Final = 600
 # Garage completion B2d (T7): an Android Bluetooth-connection sensor whose
 # attributes carry this key (a list of "MAC (name)" strings, B0 #3) reads
 # in-car when one of the person's profile `car_bluetooth` names appears in
@@ -4646,11 +4692,12 @@ GARAGE_ARRIVE_ACTION_PREFIX: Final = "URA_GARAGE_ARRIVE|"
 # Garage arc completion (PLANNING_garage_arc_completion.md rev 2 §8).
 # ---------------------------------------------------------------------------
 # B1b, rung 2 (CM Security options): {cover entity id: [camera.* ids]} per
-# garage door. Only legs of a camera that is in the integration entry's
-# CONF_PERIMETER_CAMERAS, is not any room's CONF_ROOM_CAMERAS camera (after
-# registry sibling matching: a Frigate `_2` twin of a room's Protect camera
-# is the same camera), and is not in a garage door's registry area feed the
-# `exterior_vehicle` signal. Empty = no camera evidence for the open score.
+# garage door: cameras that watch the approach to this door from outside; a
+# room camera never counts. The operator's designation is the authority
+# (2026-12-21, INV-C1 relaxed): registry area and CONF_PERIMETER_CAMERAS do
+# not gate. Only a camera that is not any room's CONF_ROOM_CAMERAS camera
+# (after registry sibling matching: a Frigate `_2` twin of a room's Protect
+# camera is the same camera) feeds the `exterior_vehicle` signal. Empty = no camera evidence for the open score.
 # NOT on the reload-suppress list: a save reloads the CM and rebuilds the
 # door-input cache.
 CONF_GARAGE_APPROACH_CAMERAS: Final = "garage_approach_cameras"
@@ -4732,8 +4779,37 @@ CLOCK_INTERVAL_MIN: Final = 60
 DAYS_PER_MONTH: Final = 30.44
 # Companion action ids: URA_TRAINING|<decision_id>|accept|keep|off.
 TRAINING_ACTION_PREFIX: Final = "URA_TRAINING|"
-# Decisions that get Accept / Keep training / Turn off buttons on the CM.
+# Decisions that get Accept / Keep training / Turn off / Undo buttons on the CM.
 TRAINING_BUTTON_DECISIONS: Final = ("garage_open",)
+# Setup calibration (PLANNING_decision_training_mode.md rev 4 §8). All rung 1
+# (review-only): they bound how a live access threshold may move on its own.
+# TRAINING_MIN_POSITIVES / TRAINING_MIN_SUBJECT_POSITIVES (per-subject recall
+# display only) / TRAINING_MIN_DAYS no longer gate acting (graduation removed;
+# kept + documented). TRAINING_MAX_DAYS / DECLINE_REMINDER_DAYS drain v5.109.0
+# `declined` records only; no new declines are made.
+# One automatic move = one grid step. 0 disables automatic re-fit.
+REFIT_STEP: Final = 0.01
+# Labelled groups (hits + falses) since the last move before a lower.
+REFIT_MIN_LABELS: Final = 10
+# No automatic move (re-fit, guided, history fit, default) below these; an
+# explicit operator set (basis "operator") may go lower.
+REFIT_FLOOR_ACCESS: Final = 0.70
+REFIT_FLOOR_COMFORT: Final = 0.50
+# Top of the grid; no point above it.
+REFIT_CAP: Final = 0.99
+# Guided fit: the point sits this far under the weakest measured drive-in.
+GUIDED_MARGIN: Final = 0.02
+# One-week rule: at this age (from opt-in) with steps open, the fit runs on
+# what is done and NM lists who is missing. Pages; blocks nothing.
+SETUP_MAX_DAYS: Final = 7
+# Bound on a consumer's day-0 history fit.
+DAY0_FIT_TIMEOUT_S: Final = 30
+# Move history kept in the Store (the sensor shows the last 5).
+REFIT_MOVES_KEPT: Final = 20
+REFIT_MOVES_SHOWN: Final = 5
+# sensor.ura_decision_training attribute budget (bytes of JSON); over it the
+# per-person step detail and move history stay in the Store only.
+RECORDER_ATTR_BUDGET_B: Final = 8000
 
 # T3: the Madrone-measured day-1 prior for `garage_open`. Source: the D0
 # audit (docs/planning/AUDIT_garage_d0_t0_probe_2026_12_20.md §5-§6, 7.35 d,
@@ -8029,3 +8105,64 @@ EXIT_VERIFY_DELAY_S: Final = 3
 # Still-on-after-retry vacancies per room per local day before a page (D4).
 # 0 = never page.
 EXIT_STILL_ON_PAGE_MIN_PER_DAY: Final = 2
+
+# ---------------------------------------------------------------------------
+# GARAGE-ARRIVE-DEPART-AUTO-1 car-count build (PLANNING_garage_car_count.md
+# rev 2 + §5a + Build corrections). The moving car seen by the in-garage
+# Frigate camera: a confirmation that a car arrived or left. It never opens.
+# ---------------------------------------------------------------------------
+# Rung 2 (CM Security options, optional override): {cover entity id:
+# [camera.*]}. Non-empty = used verbatim, no derivation (one-step INV-O1).
+# Empty = derived (garage_car_cameras.derive_car_cameras). No form field yet
+# (deferred to the one-step setup screen, see README_v5.109.5 "Not done").
+CONF_GARAGE_CAR_CAMERAS: Final = "garage_car_cameras"
+# Rung 1 (review-only flicker filter): after a seen, every car count must sit
+# at or below its baseline this long with no rise before the car is "gone".
+# Proxy recorder: 42-45 % of changes revert within 30 s. P0 retunes.
+GARAGE_CAR_GONE_HOLD_S: Final = 30
+# Rung 1: an ACTIVE car count above 0 blocks every non-alert close while its
+# last change is younger than this (a slow-moving car), and never longer (a
+# stuck Frigate track cannot block forever; the one INV-C6 exception).
+GARAGE_CAR_ACTIVE_BLOCK_MAX_S: Final = 120
+# Rung 1: a scored resident's home edge within this many seconds of the
+# episode start (kept separate from one-step's GARAGE_PAIR_EDGE_BEFORE_OPEN_S,
+# a different concept that happens to share the value; review D #63) (or before the gone) is arrival evidence: no car binding.
+# Separate from the 120 literal in AutoOpen.note_manual_open (owned by the
+# one-step build, review R-MEDIUM-2); same value today, may diverge.
+GARAGE_CAR_ARRIVAL_EDGE_S: Final = 120
+# Rung 1: a car binding's close retry span after its due.
+GARAGE_DEPART_RETRY_S: Final = 300
+# Rung 1 (build correction R-HIGH-1): a car binding's deadline also reaches
+# this long past the end of a MANUAL hold-off, so it can never expire first.
+GARAGE_CAR_HOLDOFF_GRACE_S: Final = 60
+# Rung 1 (build correction R-HIGH-1): the manual hold-off waiver needs the
+# car camera's own Frigate person count to read 0 from the car's seen through
+# this many seconds after its gone (the drop back to baseline).
+GARAGE_CAR_WAIVER_TAIL_S: Final = 30
+# Rung 1 kill switch for the car SOURCE of D2 only (literal, review LOW-3).
+# False = no car binding; the D1 moving-car blocker and the arrival label stay.
+GARAGE_CAR_DEPART_ENABLED: Final = True
+# Rung 1 zero-fire trip-wire: a door with car sensors that saw at least this
+# many live open episodes in the window and no seen pages LOW once a day.
+GARAGE_CAR_SILENT_MIN_OPENS: Final = 5
+GARAGE_CAR_SILENT_WINDOW_D: Final = 7
+# Rung 1 (operator scope addition 2026-12-21, two-NVR cross-check): on a car
+# camera with a LIVE vehicle leg from the other NVR family, the departure
+# close needs that leg to have seen a vehicle between the car's seen minus
+# this slack and its gone plus this slack. Arrival labels stay single-source.
+GARAGE_CAR_CROSS_SLACK_S: Final = 15
+# Rung 1 (operator 2026-12-21, one-NVR-down handling): after this many
+# CONSECUTIVE Frigate-only car episodes with the twin live, page MEDIUM once
+# per door (a Protect view blind to cars must not silently disable the car
+# close). An agreeing episode resets the streak and re-arms the page.
+GARAGE_CAR_XCHECK_DISAGREE_PAGE_N: Final = 3
+# The Protect switch that turns its vehicle detection on/off, matched on the
+# twin's registry device by the integration's unique_id key suffix or its
+# original_name (registry fields, never the entity_id).
+GARAGE_TWIN_PLATFORM: Final = "unifiprotect"
+GARAGE_TWIN_VEHICLE_SWITCH_KEY: Final = "detections_vehicle"   # translation_key (A-3)
+GARAGE_TWIN_VEHICLE_BINARY_KEY: Final = "vehicle_detected"     # translation_key (A-3)
+# Rung 1 (review fix-up B-1/D-M1): a TOTAL car count must sit away from its
+# baseline this long before it is a "seen" (a 0->1->0 IR / shadow blip shorter
+# than this is never an episode). The moving-only count never starts one.
+GARAGE_CAR_SEEN_HOLD_S: Final = 5
