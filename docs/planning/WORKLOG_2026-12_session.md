@@ -24,3 +24,4 @@
 - 2026-12-20 19:51 **v5.109.1** — v5.109.1 — Energy coordinator for a house with a charger and no home battery ("charger-only profile") (cards: WIGTON-EVSE-EVIQO-1,EC-FUNCTION-ISOLATION-1)
 - 2026-12-21 02:41 **v5.109.2** — v5.109.2 — Garage arc completion: exterior-only vehicle evidence, per-person doors, early open without a Bluetooth wait, shut-by daily close (cards: GARAGE-ARRIVE-DEPART-AUTO-1)
 - 2026-12-21 15:08 **v5.109.5** — v5.109.5: the garage camera confirms a car came or went (cards: DECISION-TRAINING-MODE-1,GARAGE-ONE-STEP-TURN-ON-1,GARAGE-ARRIVE-DEPART-AUTO-1)
+- 2026-12-21 15:21 **v5.109.6** — v5.109.6 — Publish the garage controller snapshot (cards: GARAGE-ARRIVE-DEPART-AUTO-1)

@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "453",
+  "author": "ojiudezue",
+  "session_id": "claude_20261221_212149_ship_v5_109_6",
+  "timestamp": "2026-12-21T21:21:49Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.6 shipped: Garage: show the garage controller state (car cameras, departures, cross-check, decisions) on the Security sensor",
+  "summary": "Garage: show the garage controller state (car cameras, departures, cross-check, decisions) on the Security sensor",
+  "why": "v5.109.2 and v5.109.5 live criteria read garage_auto_car_sources and friends from the Security snapshot, but only garage_auto_open_setup was published, so the car-count and decision state was invisible and unverifiable (computed-but-not-consumed, bug class 53 shape on the display side). Published the whole controller snapshot on the existing Security armed-state sensor instead of a new entity (parsimony), all keys unrecorded via a key set pinned to snapshot() by a test. Tier 1: one adversarial review (SHIP; two LOWs fixed: size test now uses HA json_bytes so an unencodable value would fail it; single fallback guard). Drill: removing the publish line turns two tests red.",
+  "implications": "Shipped GARAGE-ARRIVE-DEPART-AUTO-1 at v5.109.6; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.6.md (Live criteria).",
+  "revisit_trigger": "On Madrone sensor.ura_security_coordinator_security_armed_state shows garage_auto_car_sources with garage_a/garage_b in-garage cameras (source derived) and garage_auto_open_bindings for person.oji_udezue, and the log has no attribute-size warning",
+  "refs": {
+    "cards": [
+      "GARAGE-ARRIVE-DEPART-AUTO-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.6.md"
+    ],
+    "release_notes": "Display-only fix found in v5.109.5 live validation: GarageAutoController.snapshot() was computed but never published. Now on sensor.ura_security_coordinator_security_armed_state, none of it recorded. See docs/readmes/README_v5.109.6.md."
+  }
+}

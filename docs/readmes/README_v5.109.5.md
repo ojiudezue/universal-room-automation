@@ -107,3 +107,11 @@ present" and one phantom-episode MEDIUM, plus LOWs, all fixed (plan Build correc
 - The Protect vehicle EVENT entity is not read (the binary leg is). The `vehicle_detected` binary translation_key is
   taken from the review brief; confirm on the host.
 - An unreadable moving count holds only car-sourced closes; pre-existing closes still fire during a Frigate outage.
+
+## Validated 2026-12-21 (post-restart 15:12 CST)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| `garage_auto_car_sources` on the Security snapshot | BLOCKED → fix in v5.109.6 | Computed in `GarageAutoController._car_snapshot()` but no entity published `GarageAutoController.snapshot()`; the Security armed-state sensor carried only `garage_auto_open_setup` (`{}` at Madrone, no allowlist yet). Publisher being added (display only). |
+| Car departure / cross-check / no-open-on-count | PENDING | needs real drive-outs; family away. In-suite: car count never reaches `cover.open_cover` (drilled red). |
+| No `garage_car_signal_silent` page | PASS so far | no garage pages in `notification_log` since restart. |
