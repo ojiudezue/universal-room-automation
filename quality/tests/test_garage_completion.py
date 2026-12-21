@@ -576,6 +576,96 @@ async def test_lead_watch_listener_expires_with_the_reversal_window():
     assert listener["active"] is False and watch.get("arrival_at") is None
 
 
+class _BrokenRoom:
+    """A room coordinator whose fused-occupancy read raises (review C: the
+    `occupied = True  # fail closed` site)."""
+    _camera_stream_health = object()
+    quarantined: set = set()
+
+    def camera_input_room_quarantined(self, eid):
+        return False
+
+    @property
+    def data(self):
+        raise RuntimeError("room data unavailable")
+
+
+@pytest.mark.asyncio
+async def test_room_occupancy_read_failure_blocks_the_close():
+    """INV-G3 fail-closed: a room coordinator whose occupancy read raises
+    counts as OCCUPIED, so no closer (here the schedule) moves the door."""
+    r = await make(opts=_opts(garage_shut_by_time="17:30", garage_auto_close_enabled=False),
+                   door_a="open")
+    r.w.hass.data[const.DOMAIN]["room_ga"] = _BrokenRoom()
+    r.ctrl._inputs_cache.clear()
+    assert r.ctrl.door_inputs(DOOR_A).room_coords  # the broken room is folded in
+    assert "room_occupied" in r.ctrl.close_blockers(DOOR_A, now=r.w.now)
+    await r.w.advance(1800)
+    await _fire(r)
+    assert closes(r.w) == []
+    assert "room_occupied" in r.ctrl.last_decision["blockers"]
+    assert r.ctrl.snapshot()["garage_shut_by_pending"] == [DOOR_A]
+
+
+@pytest.mark.asyncio
+async def test_observation_mode_is_an_open_blocker_before_the_write_ahead():
+    """Review C: `observation` is a blocker in open_blockers (every mode) and
+    the ONLY-observation case is decided OBSERVATION by _fire_open itself,
+    before the write-ahead: no pending record, no store write, no stamp."""
+    r = await make(opts=_opts(**_profile(garage_doors=[DOOR_A])))
+    await ready(r)
+    r.sc.observation_mode = True
+    rec = r.prod.latest(P, DOOR_A)
+    for mode in ("auto", "prompt_yes", "fail_safe"):
+        assert r.ao.open_blockers(P, DOOR_A, mode, rec, key=None) == ["observation"]
+    saves = r.store.saves
+    assert await consider(r) == "observation"
+    assert r.ctrl.last_decision["outcome"] == "observation"
+    assert r.ctrl.last_decision.get("blockers") in (None, [])
+    assert r.ao._opened == {} and r.store.saves == saves
+    assert P not in r.ao._last_open_person
+    assert opens(r.w) == []
+
+
+@pytest.mark.asyncio
+async def test_no_prompt_for_a_door_that_is_open_or_outside_the_candidate_set():
+    """Review C: the prompt candidate set is the person's CLOSED effective
+    doors; an open door is never prompted for, and a two-door prompt offers
+    only the closed one."""
+    r = await make(opts=_opts(**_profile(garage_doors=[DOOR_A])), door_a="open")
+    await ready(r, score=0.95, signals=PHONE_ONLY)
+    assert await consider(r) is None
+    assert pages(r, "garage_auto:prompt:") == [] and opens(r.w) == []
+    assert P not in {k.split("|")[0] for k in r.ao._prompted}
+    # Door A open, door B closed, unbound: one prompt, naming B only.
+    r2 = await make(door_a="open")
+    await ready(r2, score=0.95, signals=PHONE_ONLY)
+    assert await consider(r2, door=DOOR_A) is None
+    assert pages(r2, "garage_auto:prompt:") == []
+    r2.prod.set(P, DOOR_B, 0.95, PHONE_ONLY, tv=r2.cal.result("garage_open").table_version)
+    assert await consider(r2, door=DOOR_B) == "prompted"
+    acts = [a["action"] for a in pages(r2, "garage_auto:prompt:")[0]["companion_actions"]]
+    assert acts == [f"URA_GARAGE_ARRIVE|yes|{P}|{DOOR_B}", f"URA_GARAGE_ARRIVE|no|{P}|{DOOR_B}"]
+
+
+@pytest.mark.asyncio
+async def test_ring_key_alone_blocks_the_second_door_without_the_person_window():
+    """INV-C2 (review C, #63): the per-(person, ring) key stops the second
+    door on its own, with the per-person window bypassed (stamp cleared, as
+    after a store rollback) and with the store failing to save."""
+    r = await make(opts=_opts(**_profile(garage_doors=[DOOR_A, DOOR_B])))
+    r.prod.set(P, DOOR_A, 0.9, hint="ep1")
+    assert await r.ao.async_im_arriving(P, DOOR_A) == "sent"  # writes the ring key
+    r.ao._last_open_person.clear()  # bypass the per-person window
+    r.prod.set(P, DOOR_B, 0.9, hint="ep1")
+    rec_b = r.prod.latest(P, DOOR_B)
+    bl = r.ao.open_blockers(P, DOOR_B, "prompt_yes", rec_b, key=r.ao.ring_key(P, rec_b))
+    assert "episode_already_opened" in bl and "recent_open_person" not in bl
+    assert await r.ao.async_im_arriving(P, DOOR_B) == "blocked"
+    assert r.ctrl.last_decision["blockers"] == ["episode_already_opened"]
+    assert opens(r.w) == [DOOR_A]
+
+
 @pytest.mark.asyncio
 async def test_resident_outside_allowlist_is_scored_counted_but_never_acted():
     """INV-C4 / T10: the producer scores every resident (P2 here); only

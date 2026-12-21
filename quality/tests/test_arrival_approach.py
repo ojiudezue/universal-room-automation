@@ -352,6 +352,38 @@ async def test_lockout_excluded_person_is_not_a_resident():
 
 
 @pytest.mark.asyncio
+async def test_update_refuses_a_non_resident_and_a_person_without_gps():
+    """INV-C4 (review C): `update()` itself refuses a person outside
+    `persons()`: lockout-excluded, or without a GPS tracker. The tracker
+    listeners never fire for them, so the direct call is the anchor."""
+    r = await rig(_opts(security_lockout_excluded_persons=[P]))
+    gps(r, 400)
+    r.prod.update(P)
+    assert P not in r.prod._rings and r.cal.evals == [] and r.heard == []
+    assert r.prod.get_arrival_confidence(P, DOOR) is None
+    r2 = await rig(trackers=(BLE,))
+    r2.w.set_state(BLE, "home")
+    r2.prod.update(P)
+    assert P not in r2.prod._rings and r2.cal.evals == []
+    assert r2.prod.get_arrival_confidence(P, DOOR) is None
+
+
+@pytest.mark.asyncio
+async def test_one_ring_id_is_the_episode_hint_on_every_door():
+    """INV-C2 (review C): the producer stamps the SAME ring id as
+    `episode_hint` on every door's record, so the consumer's
+    `person|episode_hint` key spans doors."""
+    door2 = "cover.garage_a"
+    r = await rig(_opts(security_garage_entities=[DOOR, door2]))
+    gps(r, 400)
+    rec1 = r.prod.get_arrival_confidence(P, DOOR)
+    rec2 = r.prod.get_arrival_confidence(P, door2)
+    assert rec1 is not None and rec2 is not None
+    assert rec1[1] == rec2[1] == r.prod._rings[P].id
+    assert r.prod.latest(P, DOOR)["episode_hint"] == r.prod.latest(P, door2)["episode_hint"]
+
+
+@pytest.mark.asyncio
 async def test_exterior_vehicle_leg_is_a_signal_and_camera_vehicle_is_gone():
     """INV-C1: the exterior leg feeds the score under `exterior_vehicle`;
     the legacy `camera_vehicle` name is no longer in the schema."""
