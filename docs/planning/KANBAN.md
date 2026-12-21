@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-20T18:08:25-06:00_ - _Data commit: `9fe905a25c67`_ - _last_reconciled: 2026-12-20_
+_Generated: 2026-12-20T18:10:09-06:00_ - _Data commit: `5798c685ea8f`_ - _last_reconciled: 2026-12-20_
 
 
 ## Columns
@@ -980,16 +980,16 @@ _created 2026-10-10 16:00 · updated 2026-12-20 17:18_
 
 ### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress** - approval: **explicit**
-_created 2026-12-20 16:14 · updated 2026-12-20 18:00 · refined_
+_created 2026-12-20 16:14 · updated 2026-12-20 18:15 · refined_
 - **Problem / Solution:**
   - Problem: URA's energy coordinator assumes Madrone's setup (Pedernales time-of-day rates and a home battery). Turned on at Wigton, which has only a car charger, it would switch the charger off in the evening on a rate plan Wigton does not...
 - **Origin:** 2026-12-20 - Operator: install tsightler/eviqo at Wigton and connect the charger; 'the first real energy device'.
 - **Why:** Operator wants Wigton's EVIPOWER charger in URA. The charger itself is live in HA via the Eviqo add-on (MQTT discovery). The EC is not portable to a charger-only house: it assumes the PEC rate plan and a battery. Portability is imperativ...
-- **Next:** Me: fix-up builder running (branch ec-charger-only-fixup); then full-suite name-diff, my own golden + mutation check, README, deploy, Madrone check, enable at Wigton.
+- **Next:** Me: builder applies the absent-key helper; then full-suite name-diff on the fix-up tip, one focused review of the new release path + resolution change, my own golden + mutation check, README, deploy, Madrone check, enable at Wigton.
 - **Tags:** config-first, institutional-context, no-fabrication-verify
 - **Parsimony:** [BUILD as config (verify fit first)] URA at Wigton cannot see or manage the only energy device.
 - **Refs:** https://github.com/tsightler/eviqo; docs/planning/PLANNING_ec_charger_only_profile.md
-- **Forensic keys (9):**
+- **Forensic keys (11):**
   - `fit_check_2026_12_20`: Discovery: MQTT auto-discovery by the Eviqo add-on (cloud login to the Eviqo account, publishes HA discovery to Mosquitto via auto_* broker creds); working as designed. URA side: EC options have EVSE slots A/B = power sensor (device_clas...
   - `operator_decision_2026_12_20`: PICK A: turn on the energy coordinator at Wigton for the charger only ('Yes'). Rate plan: ask in the questionnaire (added as Garage Q7).
   - `scope_probe_2026_12_20`: Read-only probe (ura-prober 17:14, key sites re-read by me): enabling EC as-is at Wigton would fight manual control. (1) No rate file -> the built-in PEC table applies (energy_tou.py:66 'rate_table or PEC_TOU_RATES'); December mid_peak 0...
@@ -999,6 +999,8 @@ _created 2026-12-20 16:14 · updated 2026-12-20 18:00 · refined_
   - `residual_preheat`: Winter pre-heat (hvac_predict.py ~823-845) runs 05:00-06:00 on a hard-coded window and is not switched off by rate plan none. Moot at Wigton today (HVAC coordinator not running there); reviewer B judging whether it is rate-driven. Folded...
   - `reviews_2026_12_20`: A (correctness) SHIP, 3 MEDIUM: load shed under none cuts pool; battery-presence keys too narrow; untouched none default written on save. B+D (completeness) FIX-REQUIRED: battery house picking none keeps PEC battery strategy; entering no...
   - `fixup_decisions_2026_12_20`: (1) none rejected in the form when a battery is configured; runtime resolves to legacy + warns. (2) one-time discharge of URA-owned pauses/throttles on entering none, narrow named helper. (3) load shed gated under none after releasing ti...
+  - `fixup_2026_12_20`: Fix-up 9380195a2 on ec-charger-only-fixup: all 10 items; 33 mutation drills RED; 685 tests pass in cycle + 20 sibling files; Madrone golden green, fixture untouched. New narrow release path _release_own_holds_for_no_rate_plan/_dispatch_o...
+  - `decision_absent_key_2026_12_20`: Orchestrator (Tier-2, reversible): an ABSENT rate-plan key resolves per house through one helper shared by runtime and form: legacy if a battery or the rate-file toggle is configured, else none. Fixes the form-vs-runtime mismatch the fix...
 
 ### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#8 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
