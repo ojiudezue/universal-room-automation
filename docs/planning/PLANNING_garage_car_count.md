@@ -480,7 +480,7 @@ No twin map / rule off / no twin → `settle` (single-NVR houses).
 - **A-3:** the twin's Protect entities are matched by registry `translation_key` (`vehicle_detected` binary,
   `detections_vehicle` switch) on unifiprotect entities of the twin device. No name fallback; the resolver leg seam is
   gone.
-- **A-4:** an unreadable moving count blocks non-alert closes (`car_moving_unknown`).
+- **A-4 (scoped):** an unreadable moving count holds only closes whose binding includes the car source; empty-garage, phone and no-entry closes never read it.
 - **A-5:** removed the dead confirm-time cross mark.
 - **B-2:** the trip-wire's open log is persisted in the schedule store (`car_open_log`, 7 days).
 - **B-3:** `device_lost` returns False with the twin rule off.

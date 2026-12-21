@@ -858,10 +858,7 @@ class GarageAutoController:
                 out.append(f"vehicle_edge:{eid}")
         for eid in inputs.car.car_active:  # D1 moving car, capped (INV-MC c)
             val = self._car_value(eid)
-            if val is None:
-                out.append(f"car_moving_unknown:{eid}")  # A-4: fail closed
-                continue
-            if val <= 0:
+            if val is None or val <= 0:
                 continue
             lc = getattr(self._hass.states.get(eid), "last_changed", None)
             if isinstance(lc, datetime) and (
@@ -1358,7 +1355,9 @@ class GarageAutoController:
             # needs the car camera's corroboration (Build correction 1).
             waive = "phone" in sources or bool(pend.get("car_waive"))
             # A-1/D-M2: any binding the car touched checks the car camera.
-            if "car" in sources and self._car_person_present(door):
+            if "car" in sources and (
+                self._car_person_present(door) or self._car_moving_unknown(door)
+            ):
                 continue  # INV-MC (b): a person on the car camera; retry on tick
             outcome = await self.request_close(door, "departure", departure=waive)
             if self.last_decision.get("door") == door:
@@ -1421,6 +1420,13 @@ class GarageAutoController:
         except (TypeError, ValueError):
             return None
         return None if val != val else val
+
+    def _car_moving_unknown(self, door: str) -> bool:
+        """A-4 (scoped to car-sourced closes only): an unreadable moving
+        count holds a close the car binding asked for. Pre-existing closes
+        never read it, so a Frigate outage cannot hold them open."""
+        return any(self._car_value(e) is None
+                   for e in self.door_inputs(door).car.car_active)
 
     def _car_person_present(self, door: str) -> bool:
         """A person on (or an unreadable person count of) the door's car

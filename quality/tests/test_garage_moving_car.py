@@ -907,13 +907,30 @@ async def test_camera_without_person_count_gives_no_car_path():
 
 
 @pytest.mark.asyncio
-async def test_unreadable_moving_count_blocks_the_close():
+async def test_unreadable_moving_count_holds_only_the_car_close():
+    r = await make(opts=_opts(garage_empty_close_min=60))
+    await drive_out(r)
+    await at(r, 75)
+    r.w.set_state(CAR_A, "unavailable")
+    await at(r, 300)
+    assert closes(r.w) == []
+    r.w.set_state(CAR_A, "0")
+    await at(r, 330)
+    assert closes(r.w) == [DOOR]
+
+
+@pytest.mark.asyncio
+async def test_frigate_outage_does_not_hold_the_empty_garage_close():
+    """Pre-existing D1 close fires as before with the car counts unreadable."""
     r = await make(opts=_opts(garage_manual_open_holdoff_min=0))
     open_door(r)
     r.w.set_state(CAR_A, "unavailable")
-    await at(r, 1000)
+    r.w.set_state(CAR_T, "unavailable")
+    await at(r, 299)
     assert closes(r.w) == []
-    assert f"car_moving_unknown:{CAR_A}" in r.ctrl.close_blockers(DOOR)
+    await at(r, 300)
+    assert closes(r.w) == [DOOR]
+    assert r.ctrl.last_decision["reason"] == "empty_garage"
 
 
 @pytest.mark.asyncio

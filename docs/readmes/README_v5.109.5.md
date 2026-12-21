@@ -60,7 +60,7 @@ INV-CC: a count change never reaches an open, and never closes while a person or
 
 ## Tests
 
-`quality/tests/test_garage_moving_car.py` (56), plus `CameraTwinHealth.device_lost` public read. Targeted run of every garage/security/lock file importing the
+`quality/tests/test_garage_moving_car.py` (57), plus `CameraTwinHealth.device_lost` public read. Targeted run of every garage/security/lock file importing the
 changed modules: 1578 passed, 0 failed. 53 per-site source-mutation drills (51 red; 2 layered guards), each RED
 on a named test (build report).
 
@@ -73,7 +73,7 @@ present" and one phantom-episode MEDIUM, plus LOWs, all fixed (plan Build correc
 - Seen needs the TOTAL car count away from baseline for 5 s (`GARAGE_CAR_SEEN_HOLD_S`, rung 1); only a fall binds a
   close; the moving count never starts an episode. Without twin agreement, the waiver also needs a healthy garage
   occupancy input reading clear.
-- Protect twin entities matched by registry translation_key; an unreadable moving count blocks closes; open log
+- Protect twin entities matched by registry translation_key; an unreadable moving count holds only car-sourced closes (empty-garage, phone and no-entry closes are unaffected); open log
   persisted for the silent trip-wire; `device_lost` honours the twin rule; hold-off stamped first; a car arriving
   after gone cancels the car close; a fall never labels an arrival.
 
@@ -103,4 +103,4 @@ present" and one phantom-episode MEDIUM, plus LOWs, all fixed (plan Build correc
   measurably leave doors open.
 - The Protect vehicle EVENT entity is not read (the binary leg is). The `vehicle_detected` binary translation_key is
   taken from the review brief; confirm on the host.
-- An unreadable moving count now blocks every non-alert close on that door while Frigate is down (fail closed).
+- An unreadable moving count holds only car-sourced closes; pre-existing closes still fire during a Frigate outage.
