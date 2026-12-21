@@ -1,5 +1,7 @@
 # v5.109.6 — Publish the garage controller snapshot
 
+Card GARAGE-ARRIVE-DEPART-AUTO-1 (found during v5.109.5 live validation: the car-count and decision state was computed but no entity showed it).
+
 ## Why
 `GarageAutoController.snapshot()` and `AutoOpenController.snapshot()` were computed but no entity published them. The only publisher (the Security armed-state sensor) exposed just `garage_auto_open_setup`, so the v5.109.2 and v5.109.5 live criteria that read car sources, car episodes, shut-by state, last decisions and auto-open bindings "from the Security snapshot" could not be checked live.
 

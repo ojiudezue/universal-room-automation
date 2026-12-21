@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T13:56:30-06:00_ - _Data commit: `1804467b4e71`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T15:08:02-06:00_ - _Data commit: `08853ddd35f2`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -13,11 +13,11 @@ _Generated: 2026-12-21T13:56:30-06:00_ - _Data commit: `1804467b4e71`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 16 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 8 |
+| 🔨 In progress | 6 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 6 |
-| 🚀 Shipped (organic open) | 6 |
+| 🚀 Shipped (organic open) | 8 |
 | 🅿️ Parked | 163 |
 | ✅ Done | 551 |
 
@@ -757,7 +757,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (8)
+## 🔨 In progress (6)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -792,22 +792,7 @@ _created 2026-12-07 14:10 · updated 2026-12-19 08:20_
   - `recheck_2026_12_19_overnight`: The wall aggregates energy template still errors: HA system_log shows 'No filter named regex_split' x19 since 12-18 09:31 CST (template on sensor.ura_energy_coordinator_battery_strategy). The one-line regex_replace fix recorded 12-12 is ...
   - `fixed_2026_12_19_regex_split`: Applied 08:20 (morning check): live /config/packages/ura_wall_aggregates.yaml line now {{ ew | regex_replace('[.;].*$', '') if ew else '' }} (backup .claude/scratch/ura_wall_aggregates.yaml.bak-20261219-regexsplit); same line committed o...
 
-### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **garage** - status: **in_progress** - approval: **explicit**
-_created 2026-12-21 03:17 · updated 2026-12-21 05:10 · refined_
-- **Problem / Solution:**
-  - Problem: to turn on garage auto-open for one person, the operator fills in eight or nine settings across two screens (people list, turn-on tick, door, phone trackers, in-car sensors, required evidence, approach cameras) and checks two ph...
-- **Origin:** 2026-12-21 - operator reacted to the Madrone guinea-pig settings list
-- **Why:** Setup friction kills the feature (no-shadow-mode doctrine: features die when not switched on). The training reframe already made allowlisting the opt-in; the remaining fields are derivable.
-- **Next:** Build running (ura-builder, worktree garage-one-step from release-v5.109.3 7187504be). Then 3 framing-disjoint reviews + goal fidelity, orchestrator mutation, ship as v5.109.4.
-- **Tags:** tier-2, institutional-context, measure-before-build, registry-not-names
-- **Refs:** docs/planning/PLANNING_garage_arc_completion.md; docs/planning/AUDIT_garage_completion_b0.md
-- **Forensic keys (3):**
-  - `reviews_2026_12_21`: Build a91f5738a (tag pre-review-v5.109.4). Reviews: A SHIP+3 MED, B FIX (3 MED), D FIX (HIGH: a login is not ownership - a login-linked iPhone 'Vulpo' on Oji's HA login would count as his phone + CarPlay in-car -> could open for Oji whil...
-  - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
-  - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
-
-### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
 _created 2026-11-01 · updated 2026-11-05 02:40_
 - **Why:** Already decided in VISION_optimization_coordinator_self_fixing_house.md:157 ('Knowledge, loaded fresh every run': HA concepts; URA_ARCHITECTURE_MAP, HVAC + presence state-of-play, SENSOR_FLEET_CLASSES, DEVICE_TREE; live config snapshot; ...
@@ -817,7 +802,7 @@ _created 2026-11-01 · updated 2026-11-05 02:40_
   - `tier`: 2
   - `eval_round_2026_11_07`: Operator-funded iteration ($50 cap, spent $40.31; worktree agent-a657e58090fb1df32 commits e1b08b13 b0d29379 12ac1780; ITERATIONS_2026_11_07.md, LEDGER_2026_11_07.md, RUBRIC.md). NOT PASSING: Sonnet 5.5 3/15 runs, 0 cases by majority; he...
 
-### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#4 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#3 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **in_progress**
 _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 - **Why:** 6.0.0 consumers (arrival/departure keyed to person_id, guest gate) need to know what a known person's arrival should DO. Today nothing records which rooms belong to whom or a person's preferences, so person-keyed actions have no target.
@@ -847,7 +832,7 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
 _created 2026-10-10 16:00 · updated 2026-12-21 02:24_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
@@ -901,7 +886,7 @@ _created 2026-10-10 16:00 · updated 2026-12-21 02:24_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -936,7 +921,7 @@ _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
   - `INSTANCE_2026_12_21_android_tab_bar`: Operator screenshot (Wigton, Android phone, HA app): the phone bottom tab bar sat under Android's own navigation buttons (back / recents drawn over the icons). Cause: bar pinned at bottom:0, fixed 58px, ignoring the screen-edge inset. FI...
   - `INSTANCE_2026_12_21_charger_only_energy_page`: Found while saving: since Energy was switched on at Wigton for the car charger only (v5.109.1), the generator added Madrone's battery/solar Energy page and refused every Wigton save (UNRESOLVED: Envoy/SPAN/battery sensors). FIXED: the En...
 
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#6 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -985,30 +970,6 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_names_and_window`: Switch label: Vision Assisted Census (helper: Show people counts that include AI vision of door crossings. Off uses sensors only. Never affects Away, security or locks.). Checkpoint window: 15 mins (CROSSING_VISION_LEDGER_EMPTY_RESET_S =...
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
-
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#8 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
-thread: **coordinator_manager** - status: **in_progress** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-21 05:05 · refined ×6_
-- **Problem / Solution:**
-  - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
-- **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
-- **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
-- **Next:** Validator name-diff on the merged release (running, rerun with 180 s per-test timeout after a network hang). Then Tier-3 operator checkpoint, merge training + one-step + car-count, deploy, restart in the local morning, live-validate. The...
-- **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
-- **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
-- **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (11):**
-  - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
-  - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
-  - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
-  - `residual_dashboard`: The URA Training dashboard (scripts/ura_training/generate.py, /ura-training at Madrone): when the training build is finishing, build TWO visual prototypes in the v9 design style (A setup checklist: progress ring + per-person steps; B ins...
-  - `plan_rev3_2026_12_20`: PLANNING_decision_training_mode.md rewritten as setup calibration (6e6e44659): a decision with a working default acts from day 0 via set_operating_point; hourly re-fit is a guard rail (up one step + page/Undo on a false-open burst, never...
-  - `plan_reviews_2026_12_20`: 3 Tier-3 plan reviews FIX-PLAN on rev 3 (CRITICAL: Store major bump -> HA migrate NotImplementedError -> every decision unavailable at Madrone; HIGH: point lost on ledger reset, hourly upward ratchet to 0.99, graduation rewrite each tick...
-  - `operator_2026_12_20_dashboard`: Operator on the /ura-training page: 'this looks really terrible. I mean atrocious' -> layout bug fixed (styles were only attached when no decision existed; ceed154f1). Then: 'just build a couple of visual prototypes. Try and use the ura ...
-  - `reviews_2026_12_21`: G SHIP (board fixes applied). B SHIP + B1 MED. A FIX-REQUIRED (M1 guided fit ignores Undo, M2 first allowlist save can be refused). D FIX-REQUIRED (H1 = A-M1; M2 checkbox with empty allowlist starts clock; M1 hash bump: live Store checke...
-  - `review_C_2026_12_21`: Review C (mutation, 227 single-site drills on f67aadc42): FIX-REQUIRED. 131 RED, 95 GREEN, 1 no-op. Must-fix GREEN sites before ship: hash-reset carry (10 fields, only state/point_t/basis anchored); restart round-trip of undo_hold/setup_...
-  - `review_C_fixup_2026_12_21`: 1428183f4 (tests only): every HIGH/MEDIUM green row from review C now RED on revert; both 'decide' items were already correct (set_from_steps refused while off; result() never hands a threshold at target 0). Pair drills red. Accepted gap...
-  - `orchestrator_verify_2026_12_21`: My drills on training-setup-calibration 1428183f4: refit undo hold removed -> RED; guided-fit undo hold removed -> RED; undo_hold not restored on load -> RED (2); baseline 153 passed, git clean.
 
 ## 🔍 Review (3)
 _under review_
@@ -2169,12 +2130,13 @@ _created 2026-12-20 17:24 · updated 2026-12-21 03:10 · initial_
 - **Next:** S0 probe (ura-prober, read-only): measure from history whether the lights-on-when-dark decision is already right per room (operator default: 'lights-on decided by probe'); per room: settings only, or calibrate. Then perimeter single-came...
 - **Tags:** institutional-context, measure-before-build
 - **Parsimony:** [BUILD (audit first)] Only one decision uses training.
-- **Forensic keys (3):**
+- **Forensic keys (4):**
   - `verdict_2026_12_20`: Audit done: docs/planning/AUDIT_training_candidates.md. 30 candidates: 3 fit a week (perimeter single-camera demote once a Real/False reply exists; light-on darkness, house-wide; light-off at vacancy, low value), 5 slow (egress name ~10 ...
   - `livable_impact_rank_2026_12_20`: Operator: 'prioritize the training candidates based on real livable impact.' Ranked by what residents feel: 1 perimeter person alerts (740 of 889 notifications delivered at Madrone in 7 d; 207 CRITICAL on all four channels: alert fatigue...
   - `reopened_2026_12_21`: Reopened by v5.109.3 goal review G finding 1: plan §11 assigned S0 here but no card owned it.
+  - `arc_cut_v5_109_5`: audit delivered
 
-## 🚀 Shipped (organic open) (6)
+## 🚀 Shipped (organic open) (8)
 _live, awaiting proof_
 
 ### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#1 · WSJF 3.0 · v2 tc2 u2 /e2_
@@ -2245,7 +2207,22 @@ _created 2026-12-19 00:35 · updated 2026-12-21 02:26_
   - `deployed_2026_12_19`: v5.108.62 installed + restarted 06:41 CST, clean boot; p22_bed_exempt attr on all 47 room health sensors (Master Bedroom [] at deploy).
   - `organic_check_2026_12_21`: NOT YET EVALUABLE. Night 12-19/20: health only debouncing/normal (never stuck_sensor), but the longest bed run was ~64 min (right side cycles off about hourly), so the 4 h exemption never engaged; 12-20/21 house away. CARD-WAS-WRONG on t...
 
-### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#4 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **garage** - status: **shipped_organic** - approval: **explicit**
+_created 2026-12-21 03:17 · updated 2026-12-21 05:10 · refined_
+- **Problem / Solution:**
+  - Problem: to turn on garage auto-open for one person, the operator fills in eight or nine settings across two screens (people list, turn-on tick, door, phone trackers, in-car sensors, required evidence, approach cameras) and checks two ph...
+- **Origin:** 2026-12-21 - operator reacted to the Madrone guinea-pig settings list
+- **Why:** Setup friction kills the feature (no-shadow-mode doctrine: features die when not switched on). The training reframe already made allowlisting the opt-in; the remaining fields are derivable.
+- **Next:** Build running (ura-builder, worktree garage-one-step from release-v5.109.3 7187504be). Then 3 framing-disjoint reviews + goal fidelity, orchestrator mutation, ship as v5.109.4.
+- **Tags:** tier-2, institutional-context, measure-before-build, registry-not-names
+- **Refs:** docs/planning/PLANNING_garage_arc_completion.md; docs/planning/AUDIT_garage_completion_b0.md
+- **Forensic keys (3):**
+  - `reviews_2026_12_21`: Build a91f5738a (tag pre-review-v5.109.4). Reviews: A SHIP+3 MED, B FIX (3 MED), D FIX (HIGH: a login is not ownership - a login-linked iPhone 'Vulpo' on Oji's HA login would count as his phone + CarPlay in-car -> could open for Oji whil...
+  - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
+  - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
+
+### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#5 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **unreviewed**
 _created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
 - **Problem / Solution:**
@@ -2257,7 +2234,31 @@ _created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
 - **Parsimony:** [BUILD after WIGTON-EVSE-EVIQO-1 ships (inventory existing switches first)] Energy functions are coupled, so a partial setup gets behaviour it has no equipment for.
 - **Refs:** docs/planning/PLANNING_ec_charger_only_profile.md
 
-### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#5 · WSJF 0.8 · v5 tc3 u2 /e13_
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#6 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
+_created 2026-12-20 11:49 · updated 2026-12-21 05:05 · refined ×6_
+- **Problem / Solution:**
+  - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
+- **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
+- **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
+- **Next:** Validator name-diff on the merged release (running, rerun with 180 s per-test timeout after a network hang). Then Tier-3 operator checkpoint, merge training + one-step + car-count, deploy, restart in the local morning, live-validate. The...
+- **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
+- **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
+- **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
+- **Forensic keys (11):**
+  - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
+  - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
+  - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
+  - `residual_dashboard`: The URA Training dashboard (scripts/ura_training/generate.py, /ura-training at Madrone): when the training build is finishing, build TWO visual prototypes in the v9 design style (A setup checklist: progress ring + per-person steps; B ins...
+  - `plan_rev3_2026_12_20`: PLANNING_decision_training_mode.md rewritten as setup calibration (6e6e44659): a decision with a working default acts from day 0 via set_operating_point; hourly re-fit is a guard rail (up one step + page/Undo on a false-open burst, never...
+  - `plan_reviews_2026_12_20`: 3 Tier-3 plan reviews FIX-PLAN on rev 3 (CRITICAL: Store major bump -> HA migrate NotImplementedError -> every decision unavailable at Madrone; HIGH: point lost on ledger reset, hourly upward ratchet to 0.99, graduation rewrite each tick...
+  - `operator_2026_12_20_dashboard`: Operator on the /ura-training page: 'this looks really terrible. I mean atrocious' -> layout bug fixed (styles were only attached when no decision existed; ceed154f1). Then: 'just build a couple of visual prototypes. Try and use the ura ...
+  - `reviews_2026_12_21`: G SHIP (board fixes applied). B SHIP + B1 MED. A FIX-REQUIRED (M1 guided fit ignores Undo, M2 first allowlist save can be refused). D FIX-REQUIRED (H1 = A-M1; M2 checkbox with empty allowlist starts clock; M1 hash bump: live Store checke...
+  - `review_C_2026_12_21`: Review C (mutation, 227 single-site drills on f67aadc42): FIX-REQUIRED. 131 RED, 95 GREEN, 1 no-op. Must-fix GREEN sites before ship: hash-reset carry (10 fields, only state/point_t/basis anchored); restart round-trip of undo_hold/setup_...
+  - `review_C_fixup_2026_12_21`: 1428183f4 (tests only): every HIGH/MEDIUM green row from review C now RED on revert; both 'decide' items were already correct (set_from_steps refused while off; result() never hands a threshold at target 0). Pair drills red. Accepted gap...
+  - `orchestrator_verify_2026_12_21`: My drills on training-setup-calibration 1428183f4: refit undo hold removed -> RED; guided-fit undo hold removed -> RED; undo_hold not restored on load -> RED (2); baseline 153 passed, git clean.
+
+### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#7 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **shipped_organic** - approval: **approved**
 _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
 - **⏰ Due:** 2026-12-26 09:00
@@ -2282,7 +2283,7 @@ _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
   - `organic_check_2026_12_20_overnight`: PARTIAL, charge still running at read time (URA DB ura_activity_log + anomaly_log, 02:0x CST). Tonight's off-peak onset released at 06:03Z (00:03 CST) and both EV chargers were switched on; from then to 08:0xZ: 0 reserve_write rows (last...
   - `organic_check_2026_12_21`: NOT YET EVALUABLE: no real EV charge since the ship (SPAN garage A EVSE max 5.5 W, minute-average sensors 0, in the 00:00-05:00 windows of 12-19/20/21; house away). Partial: reserve_write rows <= 1/hour in the charge-intent windows; zero...
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#6 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#8 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 10:40 · updated 2026-12-21 04:43 · refined ×7_
 - **⏰ Due:** 2026-12-21 08:00 — Restart Madrone + Wigton (not while Wigton is in sleep), then live-validate per README_v5.109.2 Live section and write the validation table back.
