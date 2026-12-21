@@ -30,7 +30,13 @@ from runtime_harness import StubConfigEntry, StubHass  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def _real_homeassistant_modules():
+    """Swap hand-made homeassistant stubs for the real modules and re-import
+    the URA package fresh; restore EXACTLY what was there afterwards:
+    `sys.modules` entries AND the submodule attributes on every parent
+    package (`import a.b.c as m` resolves through those attributes, so a
+    stale binding makes a later test patch a popped copy of a class)."""
     import sys
+    import types
     from unittest.mock import Mock
 
     def _stub(mod):
@@ -44,6 +50,17 @@ def _real_homeassistant_modules():
 
     def _ha(n):
         return n == "homeassistant" or n.startswith("homeassistant.")
+
+    def _scoped(n):
+        return _ha(n) or n == "custom_components" or n.startswith("custom_components.")
+
+    # Parent-attribute snapshot: for every scoped module, its module-valued
+    # attributes (the submodule bindings the import system writes).
+    attr_snap = {}
+    for n, m in list(sys.modules.items()):
+        if _scoped(n) and isinstance(m, types.ModuleType) and not isinstance(m, Mock):
+            attr_snap[n] = (m, {k: v for k, v in vars(m).items()
+                                if isinstance(v, types.ModuleType)})
 
     saved = {n: m for n, m in sys.modules.items()
              if (_ha(n) and _stub(m)) or _ours(n)}
@@ -59,6 +76,20 @@ def _real_homeassistant_modules():
             if _ha(n) or _ours(n):
                 sys.modules.pop(n, None)
         sys.modules.update(saved)
+        for n, (m, attrs) in attr_snap.items():
+            d = vars(m)
+            for k in [k for k, v in d.items()
+                      if isinstance(v, types.ModuleType) and k not in attrs]:
+                try:
+                    delattr(m, k)
+                except Exception:  # noqa: BLE001
+                    pass
+            for k, v in attrs.items():
+                if d.get(k) is not v:
+                    try:
+                        setattr(m, k, v)
+                    except Exception:  # noqa: BLE001
+                        pass
 
 
 class _Reached(BaseException):
