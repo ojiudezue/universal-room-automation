@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T02:26:34-06:00_ - _Data commit: `7e38a45a8f03`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T02:26:52-06:00_ - _Data commit: `6a7d0b5fa1f1`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -1202,10 +1202,11 @@ _created 2026-10-16 02:20 · updated 2026-12-11 08:40 · refined_
 
 ### `LANDSCAPE-RETRY-POSTFIX-CHECK-1` - Landscape Lighting retry loop — post-fix dropout check vs 62/10-day Matter baseline — _#6 · WSJF 8.0 · v3 tc3 u2 /e1_
 thread: **lighting** - status: **waiting_operator**
-_created 2026-10-14 02:10 · updated 2026-12-08 02:04_
+_created 2026-10-14 02:10 · updated 2026-12-21 02:27_
 - **Why:** Kept Matter automation (62 drops/10d vs 398 native), added repeat-until-on retry (<=5), removed 8 dead entities, turned off duplicate native automation; 82 dead/duplicate light entities disabled_by user. No post-fix measurement yet.
 - **Next:** APPROVE: let me add continue_on_error: true to the first step of automation.landscape_lighting_lifx_matter_version (the Dewenwils transformer switch.turn_on). Re-read 10-28: that step still has no continue_on_error; the retry loops alrea...
-- **Forensic keys (17):**
+- **Forensic keys (18):**
+  - `log_2026_12_21_overnight`: HA system log (websocket read, 12-21 ~02:20): one ERROR at 01:01 12-21 from automation.landscape_lighting_lifx_matter_version: 'Choose at step 1: choice 2: Retry lights that did not turn off: Error executing script. Error for call_servic...
   - `recheck_2026_11_30_overnight`: STILL-REAL (/config/automations.yaml id 1753410739607 step-level re-read, 02:01 CST): the lights_on branch's first switch.turn_on (6 Dewenwils transformer switches) still has no continue_on_error. APPROVE stands (HA automation write = at...
   - `recheck_2026_11_28_overnight`: STILL-WAITING (coarse check): /config/automations.yaml still has 9 continue_on_error lines, the same count as 11-26 when the first lights_on step was confirmed missing it; step-level re-read not repeated. APPROVE/DO stand.
   - `recheck_2026_11_22_overnight`: STILL-REAL: /config/automations.yaml id 1753410739607 has 2 continue_on_error lines (the two retry repeats), none on the first switch.turn_on. APPROVE stands.
