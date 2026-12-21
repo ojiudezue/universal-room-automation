@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T15:41:47-06:00_ - _Data commit: `3e70ddba1154`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T16:29:13-06:00_ - _Data commit: `63b413cc8630`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -2233,7 +2233,7 @@ _created 2026-12-20 16:14 · updated 2026-12-21 16:29 · refined_
   - `focused_review_2026_12_20`: 4th (focused) review of the fix-up: FIX-REQUIRED. HIGH: own-hold release could turn on a charger held by arbitrage/battery owners at a BATTERY house whose rate_file fails closed (file unreadable at EC construction) — mid grid-charge = br...
   - `validated_2026_12_20`: v5.109.1 live at both houses. Madrone unchanged (legacy, battery, charger control on, rate file ok, no URA errors). Wigton: EC on charger-only (slot A Eviqo + daily/monthly utility meters), rate_plan_source none, HVAC constraint neutral,...
   - `residual_2026_12_20`: (1) Wigton stores No rate plan as an absent key (equals the default); turning the rate-file toggle on later resolves Legacy. Set Rate plan explicitly when Omonele's tariff arrives. (2) Battery-strategy sensor at a no-battery house reads ...
-  - `operator_2026-12-21_charger_only`: "for just the charger" -> turned off switch.ura_energy_coordinator_energy_saver_pre_cool and switch.ura_energy_coordinator_smart_battery_fill at Wigton (16:3x). Remaining non-charger switches already off (load shedding, grid cap, arbitra...
+  - `operator_2026-12-21_charger_only`: Operator first said "for just the charger" (pre-cool + smart battery fill turned off ~16:30), then "NO leave it on" -> both switched back ON. Standing state: Wigton EC on, not observation; pre-cool and battery fill ON per operator; no ra...
 
 ### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#5 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **unreviewed**
