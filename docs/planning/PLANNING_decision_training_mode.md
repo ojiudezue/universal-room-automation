@@ -1,10 +1,11 @@
 # PLANNING: Setup calibration (was "decision training mode")
 
 **Card:** DECISION-TRAINING-MODE-1 (thread `coordinator_manager`; v5.109.0 shipped the statistical-gate version). **Status:**
-plan rev 3, 2026-12-20, one clean doc. Rev 2 (statistical gate, 30 hits / 21-day decline) is archived at
-`docs/planning/archive/HISTORY_decision_training_mode_rev2_statistical_gate.md` (NOT A BUILD SPEC). **Sibling:**
-`PLANNING_garage_arc_completion.md` rev 2 (consumer #1; its §6 I0 is answered in §5 below). **Candidate source:**
-`AUDIT_training_candidates.md`. **Tier:** 2-DB per the card, with an elevation recommendation in §10.
+plan rev 4, 2026-12-20, one clean doc, rewritten to fix every finding of three Tier-3 plan reviews (completeness,
+build-prediction, goal fidelity) on rev 3. Rev 2 (statistical gate) is archived at
+`docs/planning/archive/HISTORY_decision_training_mode_rev2_statistical_gate.md` (NOT A BUILD SPEC); rev 3 is in git
+history (`a5e36543b`), not a build spec. **Sibling:** `PLANNING_garage_arc_completion.md` rev 2 (consumer #1; its §6
+I0-I3 are answered in §5.8). **Candidate source:** `AUDIT_training_candidates.md`. **Tier:** 3 (operator pick, §10).
 
 ## 0. Charter (operator verbatim, 2026-12-20)
 
@@ -18,354 +19,404 @@ plan rev 3, 2026-12-20, one clean doc. Rev 2 (statistical gate, 30 hits / 21-day
   score. "We have to set a reasonable default... We don't want operators to have to guess."
 - Standing doctrine: no shadow mode, day-1 correct; features die when not switched on.
 
-**Goals.** **G1** A decision with a working default runs from day 0. Calibration never stands between a configured
-feature and its first action. **G2** Calibration is opt-in per decision, used only where a number really differs by house
-and config or a default cannot answer it. **G3** Where it is used it is fast: a fit from existing history on day 0, a few
-guided real-world steps where history is missing, done inside 7 days. **G4** After setup the fitted number keeps
-re-fitting from outcomes as a guard rail, and the dashboard shows how healthy each fitted number is. **G5** No operator
-types a threshold.
+**Goals.** **G1** A decision acts from the moment its operator opts in, at a default. Calibration never stands between a
+configured feature and its first action. **G2** Calibration is opt-in per decision, used only where a number really
+differs by house. **G3** Fast: the house's own number is reached inside 7 days, from history on day 0 where it exists and
+from a few guided real-world steps where it does not. **G4** After setup the number keeps re-fitting from outcomes as a
+bounded guard rail; the dashboard shows setup speed, one score per decision, and the evidence. **G5** No one types a
+threshold.
 
-**What this replaces.** In v5.109.0 a registered decision could not act until it passed a 30-hit, 7-day, 0.80-posterior
-test or the operator accepted an offer at day 21 (`decision_calibration.py:1042-1110`). That is the "synthetic barrier"
-the operator rejected. The episode, label and attribution machinery underneath it is correct and stays.
+**Operator picks (texted 2026-12-20, standing):** Tier 3; a false-open burst raises one step and pages with Undo, never
+auto-off; automatic lowering after 10 labels, floor 0.70; lights-on decided by the probe; day-0 fit at runtime from the URA
+DB. None is made unsafe by this rev (§12 confirms each).
 
 ## 1. Institutional context verified
 
-### 1.1 Read for this rewrite
-- Card DECISION-TRAINING-MODE-1, every field: `problem_solution`, `constraints`, all 7 `refinement` entries (rev 1;
-  fast close / I'm arriving / ask prompt; one-week rule; audit exposure finding; the PIVOT; "discard training"),
-  `operator_decision_2026_12_20` (picks at defaults), `operator_decision_2026_12_20_unshard` (built inside the garage arc),
-  `residual_dashboard`, `arc_sequence`, `knobs`, `links`. Card TRAINING-CANDIDATES-1 `verdict_2026_12_20` and
-  `livable_impact_rank_2026_12_20`.
-- `AUDIT_training_candidates.md` (all), `README_v5.109.0.md` (all), `PLANNING_garage_arc_completion.md` §1, §6, §11-12,
-  archived rev 2 of this plan (all), `PLANNING_ura_sensor_tuning_phase_a.md` (header + section index: the manual
-  presence-tuning precedent the operator compared this to), `RUNBOOK_recorder_excludes.md` lines 1-15.
-- Code: `decision_calibration.py` lines 40-92, 213-300, 384-520, 1042-1335; `const.py:4636-4700`;
-  `security_garage_auto.py:1385-1420`; `manager.py:226-245, 519, 574-610`; `scripts/ura_training/generate.py` (structure,
-  `META`, `RULES`, candidates panel); `const.py:2645-2662` (perimeter demote knobs).
-- HVAC and PRESENCE state-of-play docs: **not in scope and not read completely.** This plan changes no HVAC or presence
-  producer. Two candidates in §3 (false Away, HVAC pre-arrival) touch those domains; each is ranked but NOT built here,
-  and any plan that builds them must read those docs completely first.
+### 1.1 Read
+- Card DECISION-TRAINING-MODE-1 every field (`problem_solution`, `constraints`, all 7 `refinement` entries,
+  `operator_decision_2026_12_20`, `operator_decision_2026_12_20_unshard`, `residual_dashboard`, `arc_sequence`, `knobs`,
+  `links`); TRAINING-CANDIDATES-1 `verdict_2026_12_20`, `livable_impact_rank_2026_12_20`.
+- `AUDIT_training_candidates.md`, `README_v5.109.0.md`, archived rev 2, rev 3 and its three reviews (as relayed by the
+  coordinator), `PLANNING_garage_arc_completion.md` §1, §6, §8, §11-12, `PLANNING_ura_sensor_tuning_phase_a.md` (header),
+  `RUNBOOK_recorder_excludes.md:1-15`.
+- Code: `decision_calibration.py` 40-92, 213-300, 384-520, 1042-1335; `const.py:4636-4700, 2645-2662, 1730-1736`;
+  `security_garage_auto.py:1305-1330, 1385-1420`; `manager.py:226-245, 519, 574-610`;
+  `notification_manager.py:4308-4320`; `button.py:1741`; HA `homeassistant/helpers/storage.py:242-264, 405-445`
+  (`.venv-ha`); `scripts/ura_training/generate.py`.
+- HVAC and PRESENCE state-of-play docs: not in scope, not read completely. This plan changes no HVAC or presence
+  producer; candidates in those domains (§3) are ranked, not built, and their own plans must read those docs first.
 
 ### 1.2 Contradictions found (code or runbook wins)
-1. **Recorder history is 7 days, not a year.** The audit (§6.1) says "the recorder holds >= 1 year for light/switch/cover
-   reversals". `RUNBOOK_recorder_excludes.md:10` says `purge_keep_days` is 7, and the PRESENCE doc (line ~885) says the
-   same. Day-0 fits therefore come from the **URA DB** (long retention: `decision_log`, `ura_activity_log`,
-   `environmental_data` back to 2025-11-19, `memory_episodes`) or from 7 days of recorder, never a year of recorder. S0
-   measures what each candidate can actually reach. The audit should be corrected (§11 lists it).
-2. **`operator_accepted` is frozen.** `derive()` returns early for `OPERATOR_ACCEPTED` (`decision_calibration.py:1077-1078`),
-   so the garage I0 path (accept a default at setup) would never re-fit. G4 needs the opposite.
-3. **A graduated decision never re-fits downward or upward.** `derive()` returns for `GRADUATED` when nothing passes
-   (`:1095-1096`); drift only pages (`:1240-1253`). There is no guard-rail action today.
+1. **Recorder history is 7 days, not a year.** `AUDIT_training_candidates.md` §6.1 and its S1/R1 rows (`:100` area) claim
+   ≥ 1 year of recorder history; `RUNBOOK_recorder_excludes.md:10` says `purge_keep_days` 7. Long history lives in the URA
+   DB. D6 corrects the audit.
+2. **`operator_accepted` is frozen** (`decision_calibration.py:1077-1078`) and **graduation rewrites the threshold every
+   tick** (`:1079-1082`). Neither fits a re-fitting operating point.
+3. **A Store version bump bricks the calibrator.** HA `Store` calls `_async_migrate_func` when the stored major version
+   differs and the base raises `NotImplementedError` (`storage.py:~426-434`); `async_load` then sets `_load_failed` and
+   every decision reads `unavailable` forever. Live Madrone store today: version 1, minor 1, `garage_open` training,
+   threshold None, 0 episodes. **This plan keeps `STORE_VERSION = 1`**; all new fields are additive and defaulted in
+   `_Decision.load` with `raw.get(...)`.
+4. **A consumer override bypasses the calibrator.** `open_threshold()` returns `CONF_GARAGE_OPEN_MIN_CONFIDENCE` when set,
+   ignoring `res.threshold` (`security_garage_auto.py:1313-1327`). Precedence is decided in §5.7.
 
-### 1.3 REUSE or BUILD, per piece
+### 1.3 REUSE or BUILD
 | Piece | Verdict | Evidence |
 |---|---|---|
-| CM-hosted calibrator, Store persistence, hourly tick, listeners | REUSE as-is | `manager.py:226-245, 578-610`; `decision_calibration.py:418-450, 1204` |
-| Episodes, co-arrival groups, `unlabelable`, `out_of_scope` | REUSE as-is | `:551-640, 769, 1000` |
-| URA-command ledger + attribution (INV-S2 below) | REUSE as-is | `:641-722`; `RULE_REVERSAL_*` `const.py:5237,5243` |
-| Outcome kinds (`confirm`, `reversal`, `prompt_yes`, `prompt_no`, `fail_safe_open`, `entry`) | REUSE as-is | `OUTCOME_KINDS :78`, `note_outcome :837` |
-| LR table + naive-Bayes score, seed prior | REUSE as-is | `:180, 937, 459`; `DECISION_PRIOR_GARAGE_OPEN_V1` `const.py:4685` |
-| Gamma-Poisson rate math, threshold grid, recall per subject | REUSE, demoted from gate to guard-rail input | `:94-150, 968-1040` |
-| Accept / Keep / Off actions, NM action prefix, CM buttons | REUSE; `accept` widened | `:1157-1202`; `TRAINING_ACTION_PREFIX` `const.py:4658`; `button.py:1741` |
-| Drift trip-wire | REUSE; gains an action (guard rail) | `:1240-1253` |
-| Zero-eval / zero-label trip-wires | REUSE as-is | `:1228-1239` |
-| `sensor.ura_decision_training` | REUSE, attributes extended | `sensor.py:5722-5750` |
-| `/ura-training` dashboard | REUSE generator, rework panels | `scripts/ura_training/generate.py` |
-| **Operating point set at setup (`set_operating_point`)** | NEW method on the existing class | nothing reaches an acting state except C7 pass or `accept_offer` from `declined` (`:1157-1165`); grep `accept_default\|set_operating_point\|operating_point` in `custom_components/`: no hits on develop or `garage-completion` (git grep 2026-12-20) |
-| **Re-fit step (bounded move of a live threshold)** | NEW logic inside `derive()` | no existing path moves an acting threshold (§1.2 #2-3) |
-| **`basis` + `setup_steps` fields on the result** | NEW fields on `CalibrationResult` | grep `basis\|setup_step` in `decision_calibration.py`: none |
-| **Day-0 history fit hook (`day0_fit`)** | NEW optional field on `DecisionSpec` | spec has `seed_prior` (a constant) only, `:243` |
-| Guided steps | NEW, data only: a tuple of step specs on `DecisionSpec`, completed by existing outcome kinds | no step concept exists; the precedent is the operator-pressed radar re-apply in `PLANNING_ura_sensor_tuning_phase_a.md` (manual) |
-| Optimization Coordinator shadow/advise | NOT used | it can be switched off and scores its own findings (archived rev 2 §1.1) |
-| DB table | NOT used | Store stays the persistence; no `_write_queue` load |
-
-Grep record (run 2026-12-20 on develop `b51a7afde`): `grep -rn "decision_calibrator\|decision_training" custom_components/`
-→ `manager.py`, `sensor.py:5722-5750`, `button.py:1741`, `arrival_approach.py:460,501`,
-`security_garage_auto.py:1390-1414,1511,1588`. One consumer (`garage_open`). `TRAINING_BUTTON_DECISIONS = ("garage_open",)`
-(`const.py:4660`).
+| CM hosting, Store, hourly tick, listeners | REUSE | `manager.py:226-245, 578-610`; `decision_calibration.py:418-450, 1204` |
+| Episodes, groups, `unlabelable`, `out_of_scope`, attribution ledger | REUSE unchanged | `:551-722, 769, 1000`; `RULE_REVERSAL_*` `const.py:5237,5243` |
+| Outcome kinds | REUSE unchanged | `OUTCOME_KINDS :78`, `note_outcome :837` |
+| LR table, naive-Bayes score, seed prior | REUSE unchanged | `:180, 937, 459`; `const.py:4685` |
+| Rate math, grid, recall per subject (`_metrics_at`, `_with_ucb`) | REUSE as inputs to re-fit and health | `:968-1000` |
+| Action routing (`handle_action`, NM prefix, CM buttons) | REUSE; verbs change | `:1189-1200`; `notification_manager.py:4313-4318`; `button.py:1741` |
+| Drift and zero-fire trip-wires | REUSE; drift feeds the raise rule | `:1228-1253` |
+| `sensor.ura_decision_training`, `/ura-training` | REUSE; attributes and panels reworked | `sensor.py:5722-5750`; `generate.py` |
+| `set_operating_point`, operating-point fields, re-fit, guided fit, `day0_fit`, `subjects_fn`, `point_metrics` | NEW | grep `operating_point\|accept_default\|set_point\|subjects_fn\|day0` in `custom_components/` on develop `8c9763770`: no hits |
+| Store migration machinery | NOT built (fields additive, version 1 kept) | §1.2 #3 |
+| DB table, OC shadow machinery | NOT used | Store stays; OC can be switched off |
 
 ### 1.4 Config-first
-Run on every candidate (§3): a candidate whose number is already a per-room option, an entity knob, or a default that is
-right in both houses is **discarded from calibration** and ships on config. That removes most of the audit's list. For the
-garage, config alone is not enough: the open threshold depends on which evidence a household's phones and cars emit, which
-differs by house (Madrone BLE + GPS; Wigton Android car Bluetooth). It stays in.
+Per candidate in §3. The garage open threshold cannot be set by config alone because which phone and car evidence a
+household emits differs by house (Madrone BLE + GPS; Wigton Android car Bluetooth). Lights-on per room may be config; S0
+decides.
 
 ### 1.5 Identity model (F1-F5)
-The calibrator produces no identity fact. For the garage it consumes the consumer's F5-class arrival evaluations and labels
-them with manual actions. For the perimeter (S3 below) it consumes alert outcomes (not identity). Consumer class of every
-reader: access trust (garage D4), notification severity (perimeter), display (sensor, dashboard).
+The calibrator produces no identity fact. Garage: consumes the consumer's F5-class arrival evaluations, labelled by manual
+actions. Perimeter (later): alert outcomes, not identity. Reader classes: access trust (garage D4), notification severity
+(perimeter), display (sensor, dashboard).
 
 ## 2. Marginal-benefit decomposition
 
-- **Simplest version that delivers the reframe:** let a consumer start acting at a default on day 0
-  (`set_operating_point`), stop the decline clock from blocking anything, and let the existing drift trip-wire raise the
-  threshold one step instead of only paging. That captures G1 and G4 for the garage and is small.
-- **Day-0 history fit:** worth it only where long history of the exact labels exists. For the garage it does not (the
-  score's inputs are not in the URA DB, and recorder history is 7 days); the garage keeps its committed seed prior and
-  default. For the perimeter the URA DB holds months of alert rows, so a day-0 fit there is real value. Build the hook
-  now (a callable on the spec, no shared machinery), implement it in the perimeter cycle.
-- **Guided steps:** high value for the garage (one real drive-in per allowlisted person proves the in-car evidence fires
-  for that car and phone, which is the exact per-house question), cheap (labels already exist). Build.
-- **Parked:** automatic downward moves larger than one grid step; per-subject thresholds; runtime recorder backfill
-  inside URA. Revival triggers in §9.
+- **Simplest version that meets the charter:** an operating point set by an explicit opt-in, a one-shot guided per-house
+  fit from each allowlisted person's first drive-in, and a bounded re-fit. That is this plan.
+- **Day-0 history fit:** real value only where long label history exists (perimeter, maybe lights-on in the URA DB); the
+  garage has none (score inputs are not in the URA DB; recorder is 7 days). Build the hook; the garage passes a default
+  instead.
+- **Parked:** multi-step automatic moves, per-subject thresholds, recorder backfill inside URA (§9 triggers).
 
-## 3. Candidates: which decisions get setup calibration (ranked by livable impact)
+## 3. Candidates (ranked by livable impact)
 
-Ranking is the operator-approved livable-impact order (TRAINING-CANDIDATES-1 `livable_impact_rank_2026_12_20`). The
-qualify test: (a) the right number really differs by house, (b) config or a default cannot answer it, (c) a wrong number
-is felt by residents. Volumes are Madrone, 7 days, from the audit.
+Qualify test: (a) the right number differs by house, (b) config or a default cannot answer it, (c) a wrong number is felt.
 
-| Rank | Decision | Hard per-house question? | Verdict | Day-0 basis | Guided steps | When |
-|---|---|---|---|---|---|---|
-| 1 | Perimeter person alert, single-source demote (audit S1) | **Yes.** Which cameras' lone alerts are real differs per camera and per house; one global 0.6 / 20-sample rule keeps the demote switched off (`DEFAULT_PERIMETER_SINGLE_SOURCE_DEMOTE = False`, `const.py:2653`); ~655 person alerts/wk | **CALIBRATE** (second consumer) | URA DB alert history (S0 measures) | none; label = a "Real / False alarm" reply on the alert (new signal, uses `prompt_yes/no`) | next cycle after this one |
-| 2 | False Away while home (audit P1) | **Yes**, 36 of 61 Away spells < 10 min | **CALIBRATE LATER.** No score exists to calibrate; building one is a Tier-3 presence cycle that must read the PRESENCE doc first | — | — | parked; trigger in §9 |
-| 3 | Lights on at entry when dark (audit R1) | **Partly.** Per-room lux threshold is already an option (`CONF_ILLUMINANCE_THRESHOLD`, default 20 lx `const.py:1734`); 8% undone by hand within 10 min | **CONFIG FIRST**, then calibrate only if S0 shows rooms whose fitted lux differs from 20 by more than the noise | URA DB activity + lux history (S0) | none | after S0 |
-| 4 | **Garage open on arrival** | **Yes.** Which phone/car evidence exists differs per household | **CALIBRATE, first, this cycle** | seed prior `DECISION_PRIOR_GARAGE_OPEN_V1` + `GARAGE_OPEN_DEFAULT_THRESHOLD` (garage B0) | one drive-in per allowlisted person | this cycle |
-| 5 | HVAC pre-arrival banking (audit H2) | No. Window is a knob (`clamp_hvac_pre_arrival_window_minutes`); ~8/wk | **DISCARD** (config) | — | — | — |
-| 6 | Egress identity tier floors (audit P5) | Yes in principle, but no consumer acts on the floors yet | **PARK** until a consumer acts on egress names | — | — | §9 |
-| 7 | Lights off at vacancy (audit R2) | No, 99% right on the per-room timeout option | **DISCARD** (config) | — | — | — |
-| — | Garage empty / departure close (audit S3) | No, timers + photo eye | **DISCARD** (config) | — | — | — |
-| — | Zone vacancy sweep, AC ramp, comfort fans, sweeps, lock regime, hazards, energy, notification routing, optimizer gate, room rules, music following | No score, or no checkable outcome, or zero fires (audit §3) | **DISCARD** | — | — | — |
+| Rank | Decision | Verdict | Day-0 basis | Guided step | When |
+|---|---|---|---|---|---|
+| 1 | Perimeter person alert, single-source demote (audit S1; demote off, `const.py:2653`; ~655 person alerts/wk) | **CALIBRATE**, second consumer | URA DB alert history (S0); "Real / False alarm" replies are a capped top-up | none | next cycle |
+| 2 | False Away while home (audit P1; 36 of 61 Away < 10 min) | **CALIBRATE LATER**: no score exists; building one is a Tier-3 presence cycle | — | — | §9 |
+| 3 | Lights on when dark (audit R1; option `CONF_ILLUMINANCE_THRESHOLD`, default 20 lx `const.py:1734`) | **CONFIG FIRST via S0.** If S0 finds rooms whose fitted lux differs, URA proposes each room's value as **one Accept tap per room** (or applies it as that room's default where the room has never been set); never typed | URA DB | none | after S0 |
+| 4 | **Garage open on arrival** | **CALIBRATE, this cycle** | `GARAGE_OPEN_DEFAULT_THRESHOLD` + seed prior | one drive-in per allowlisted person | now |
+| 5 | HVAC pre-arrival (window knob `clamp_hvac_pre_arrival_window_minutes`, `number.py:645`) | **DISCARD** (config) | — | — | — |
+| 6 | Egress name floors (audit P5) | **PARK** until a consumer acts on them | — | — | §9 |
+| 7 | Lights off at vacancy (99% right) | **DISCARD** (config) | — | — | — |
+| — | Garage closes, sweeps, lock regime, fans, hazards, energy, routing, optimizer gate, room rules, music | **DISCARD** (no score, no checkable outcome, or zero fires; audit §3) | — | — | — |
 
-Build order: garage (this cycle) → perimeter → lights-on (if S0 says so) → Away (after its score exists).
+**Why garage (rank 4) before perimeter (rank 1):** the garage is already registered and its auto-open is being finished
+in the parallel arc; the perimeter needs a new reply signal and the S0 history probe first. The perimeter's number comes
+mainly from day-0 history; replies only top it up, capped so they cannot outweigh history.
 
 ## 4. Falsifiable invariants
 
-- **INV-S1 (no barrier).** For a registered decision whose consumer has set an operating point, `result()` returns an
-  acting state with a non-None threshold from that moment until the operator turns it off, the consumer re-registers with
-  a changed ledger hash, the Store fails to load, or `target_false_per_month <= 0`. No clock, count, posterior or
-  re-fit outcome ever moves it to a non-acting state. **Falsify:** any reachable path where a decision with an operating
-  point returns `threshold=None` while none of those four hold (for example day 21 of a decision with zero labels, or a
-  drift burst).
-- **INV-S2 (labels are human).** Carried unchanged from v5.109.0: no state change within the attribution window after a
-  same-direction URA command on that target, and none with a URA context, is counted as a manual action; reaching a
-  URA-commanded state is never a reversal. **Falsify:** a URA open whose `opening` arrives 6 s later with a fresh
-  `Context()` labelled HIT.
-- **INV-S3 (bounded, evidence-backed moves).** A re-fit changes an acting threshold by at most `REFIT_MAX_STEP` per
-  tick, never below `REFIT_FLOOR[safety_class]`, never downward (more permissive) unless at least `REFIT_MIN_LABELS`
-  labelled groups exist since the last move, and never on a tick where the Store loaded with errors. Upward (more
-  conservative) moves need one drift trip. **Falsify:** an access threshold that drops two grid steps in one tick, drops
-  on zero new labels, or drops below the floor.
-- **INV-S4 (never actuates).** The calibrator calls no `hass.services` method. Proven with a service-call spy across
-  register → set point → re-fit up → re-fit down → off.
-- **INV-S5 (opt-in).** A decision that never registers is byte-identical to today: no Store key, no listener, no
-  sensor attribute. **Falsify:** a non-registered decision appearing in `snapshot()`.
+- **INV-S1 (no barrier).** Once a decision has an operating point (`point_t is not None`), `result()` returns an acting
+  state with that point's threshold until exactly one of: the operator turns it off; the Store fails to load; this
+  decision's stored record fails to parse (reset, paged `record_reset`); `target_false_per_month <= 0`. A ledger-hash
+  reset is NOT an exit (§5.2). No clock, count, posterior, re-fit, drift or registration moves it to non-acting.
+  **Falsify:** any reachable path returning `threshold=None` for a decision with `point_t` set and none of the four exits,
+  e.g. day 21 with zero labels, a drift burst, a `SCORE_FN_VERSION` bump, or a restart.
+- **INV-S2 (labels are human).** Unchanged from v5.109.0: no state change within the attribution window after a
+  same-direction URA command, and none with a URA context, counts as manual; reaching a URA-commanded state is never a
+  reversal.
+- **INV-S3 (bounded moves).** An automatic move changes `point_t` by exactly one grid step; a raise happens only when a
+  false group labelled after the last move exists AND the drift condition holds, at most one raise per such new group;
+  a lower happens only per §5.4 (≥ `REFIT_MIN_LABELS` labelled groups since the last move and the lower `t` passes the
+  re-fit test); no automatic move goes below `REFIT_FLOOR[safety_class]` or above 0.99; no automatic move while `off` or
+  after an Undo until a new false group lands. The guided fit (§5.5) is a one-shot set, also floor-bounded. Statistics
+  alone never raise (raises come only from new false groups). **Falsify:** two raises from one false group; 0.80 → 0.99
+  within a day on a stale 14-day window; an automatic value below 0.70 for an access decision.
+- **INV-S4 (never actuates).** The calibrator calls no `hass.services` method, proven with a service-call spy over a real
+  NM notify stub across register → opt-in → guided fit → raise → undo → lower → off → re-opt-in.
+- **INV-S5 (opt-in, no deploy-day noise).** Deploying this cycle changes no decision's acting state and sends no page:
+  `garage_open` stays `training`, threshold None, until the operator allowlists a person. A decision that never registers
+  has no Store key, listener or attribute.
+- **INV-S6 (store survives).** The real HA `Store` loads the live v1 file without a migrate call; `_load_failed` stays
+  False.
 
-## 5. Interface (the answer to garage I0)
+## 5. Design
 
-### 5.1 `set_operating_point(decision_id, threshold, basis, now) -> bool`
-Sets the acting threshold at setup. `basis` is one of `default` (consumer's rung-1 default), `history_fit` (day-0 fit),
-`guided` (from setup steps), `operator` (an accepted offer). Works from `training`, `declined`, `graduated` and
-`operator_accepted`; refuses (returns False) when the decision is unregistered, `off`, the Store failed to load,
-`target_false_per_month <= 0`, or `threshold` is not on `THRESHOLD_GRID` (snapped to the nearest grid value at or above
-it, never below). Sets state `operator_accepted` (wire value kept so every existing consumer check,
-`state in {graduated, operator_accepted}`, keeps working), stores `basis` and `set_at`, and saves.
+### 5.1 State and the operating point
+New persisted fields on `_Decision` (additive, `raw.get` defaults, `STORE_VERSION` stays 1): `point_t` (float | None),
+`basis` (`default` | `history_fit` | `guided` | `refit` | `operator` | `graduated`), `point_set_at`, `refit_moves` (last
+`REFIT_MOVES_KEPT`: `{id, from, to, dir, reason, at, group}`), `last_move_group_count`, `undo_hold` (bool),
+`day0_attempted_hash`, `setup_steps` (per step, per subject: done, primary episode id, peak score), `guided_applied`.
 
-`accept_offer` becomes `set_operating_point(did, offer["t"], "operator", now)` and is allowed from any state that holds
-an offer.
+**"Has an operating point" = `point_t is not None`.** Acting state on the wire stays `operator_accepted` (plus `graduated`
+kept for v5.109.0 records), so every consumer check `state in {graduated, operator_accepted}` is unchanged. `result()`
+returns `threshold = point_t` for acting states.
 
-### 5.2 The garage shim: KEEP, re-pointed
-The garage build may add `accept_default(decision_id, threshold)` (garage plan §6 I0, B2h). **Keep it** as a one-line
-wrapper: `accept_default(did, t, now=None) -> set_operating_point(did, t, "default", now or utcnow)`. Reason: the garage
-options action and its test `test_accept_default_goes_live` call it by name, and it reads well at the call site. Its
-semantics change in one way the garage build must know: after this cycle the point it sets **re-fits** (§5.3) instead of
-staying frozen. If the garage build lands first with a frozen `accept_default`, this cycle replaces its body, not its name
-or signature, and its test keeps passing. If the shim writes `d.state`/`d.threshold` directly, this cycle deletes those
-lines in favour of the wrapper; the builder of this cycle greps for any other direct write to `d.state` outside
-`decision_calibration.py` and treats one as a defect.
+### 5.2 Ledger-hash reset carries the point
+`register()` with a changed hash (garage B1 bumps `SCORE_FN_VERSION` to `arrival_nb_v2`) resets the episode ledger, the
+clock and the LR table only; `state`, `point_t`, `basis`, `refit_moves`, `setup_steps` done flags and `undo_hold` carry
+over. The hash-reset page says "<decision>: signals changed, evidence restarted. The door still opens at t=0.80" or "...
+Auto-open was not on and stays off", from the carried state. A same-hash register is a no-op as today.
 
-### 5.3 Re-fit (guard rail, inside the hourly tick)
-For an acting decision, after the LR table is re-derived:
-- **Up (more conservative):** when the drift trip-wire fires (false groups over `DRIFT_WINDOW_DAYS` > `DRIFT_FACTOR` ×
-  expected, `:1240-1253`), raise the threshold one grid step (bounded by `REFIT_MAX_STEP`), page once with the numbers and
-  an Undo (= back to the previous point) and a Turn off. It never turns the decision off on its own.
-- **Down (more permissive):** when the C7 search (existing `_metrics_at` / `_pass_reasons`) finds a lower passing `t`
-  with at least `REFIT_MIN_LABELS` labelled groups since the last move, move one step down. No page; shown on the
-  dashboard.
-- `basis` becomes `refit` after any move; `refit_moves[]` keeps the last 20 (t, direction, reason, at).
-- The old graduation path stays for decisions with no operating point: when C7 passes it sets `graduated` (unchanged).
-  The old decline at `TRAINING_MAX_DAYS` applies only to decisions with no operating point, and `TRAINING_MAX_DAYS`
-  drops 21 → 7 (operator's one-week rule).
+### 5.3 `set_operating_point(decision_id, t, basis, now, *, explicit: bool) -> bool`
+The only writer of `point_t` besides the re-fit step (§5.4) and the guided fit (§5.5).
+- Refuses (False) when unregistered, Store load failed, `target_false_per_month <= 0`, `t > 0.99`, or `t` below
+  `REFIT_FLOOR[safety_class]` unless `basis == "operator"`. Snaps `t` up to the next grid value.
+- `basis == "default"` is a **no-op returning True when `point_t` is already set** (a default never overwrites a fitted,
+  guided, re-fitted or operator value).
+- `off` blocks only automatic writers. An `explicit=True` call (operator/options action) clears `off`. Automatic callers
+  (`guided`, `refit`, `graduated`, `history_fit`) pass `explicit=False` and are refused while `off`.
+- Never called on boot or from `register()`. `day0_fit` runs only after an explicit opt-in (§5.6).
+- Sets state `operator_accepted`, clears `d.offer`, `decline_paged`, `reminder_sent`, `declined_at`, records
+  `point_set_at`, appends a `refit_moves` entry for non-default bases, and saves with `async_save` (not the delayed save),
+  so an operator action survives an immediate restart.
+- `accept_offer` = `set_operating_point(did, offer["t"], "operator", now, explicit=True)` from any state holding an offer.
 
-### 5.4 Day-0 fit and guided steps (spec fields, both optional)
-- `day0_fit: Callable[[HomeAssistant], Awaitable[dict | None]] | None`. Called once after register when the decision has
-  no operating point and no Store record. Returns `{"threshold", "evidence": {...}}` or None. A non-None return calls
-  `set_operating_point(..., "history_fit")`. Runs in the CM's start path, bounded by `DAY0_FIT_TIMEOUT_S`; a timeout or
-  exception logs and leaves the decision where it was. Garage: None (no history source; it uses its default). Perimeter
-  cycle implements it over the URA DB.
-- `setup_steps: tuple[SetupStep, ...]`. `SetupStep(id, text, per_subject: bool, done_by: frozenset[outcome kinds or
-  labels])`. The calibrator marks a step done when a matching label lands (for `per_subject`, once per allowlisted
-  subject the consumer lists in `subjects_fn()`), and records the peak score that episode reached. Garage step:
-  `drive_in` ("Drive in once with your phone"), per subject, done by `hit`, `prompt_yes`, `confirm` or
-  `fail_safe_open`. If a subject's drive-in peaked below the acting threshold, the result says so ("Ezinne's arrival
-  scored 0.71; the door opens at 0.80") and the dashboard shows it. It never changes the threshold by itself (a single
-  arrival is not evidence for a move; INV-S3).
-- Setup is **complete** when every step is done. `setup_deadline` = registered + `SETUP_MAX_DAYS` (7). At the deadline
-  with steps open, NM pages once listing the open steps. Nothing is blocked either way.
+### 5.4 Re-fit (hourly tick, acting decisions only, never while `off`)
+- **Point metrics:** `d.point_metrics = _with_ucb(_metrics_at(d, d.point_t, groups, kps, prior))` every tick. Health
+  (§5.9) reads this, not `last_metrics` (which is empty at a default point).
+- **Raise:** if the count of FALSE groups labelled after the last move's `group` marker is ≥ 1 AND the drift condition
+  (`:1240-1253`, false groups over `DRIFT_WINDOW_DAYS` > `DRIFT_FACTOR` × expected) holds, raise one step and advance the
+  marker past the newest false group. A stale window with no new false group never raises again. At 0.99: no move, page
+  once per move id "at max, still opening at 0.99" with Turn off. Page key = move id (not the day), with **Undo** and
+  **Turn off**.
+- **Lower:** when ≥ `REFIT_MIN_LABELS` labelled groups (hits + falses) landed since the last move, `undo_hold` is False,
+  and `t - 0.01` (not below the floor) has `p_meets ≥ GRAD_CONFIDENCE[safety_class]`, `p_local ≥ TRAINING_LOCAL_MIN_P` and
+  recall ≥ `TRAINING_MIN_RECALL`, lower one step. **This test replaces `_pass_reasons` for re-fit**: the 30-positive and
+  7-day requirements do not apply to an acting decision (they were graduation gates). No page; dashboard shows it.
+- **Undo:** verb `undo|<move_id>`. No-op unless `<move_id>` is the last move. Restores `from`, sets `undo_hold` (blocks
+  raises and lowers until a new false group lands), saves with `async_save`. Routed through `handle_action`
+  (`:1189-1200`), the existing NM branch (`notification_manager.py:4313-4318`) and the CM buttons.
+- The old per-tick graduation rewrite (`:1079-1082`) is removed for acting decisions (§5.6).
 
-### 5.5 Result fields added
-`basis`, `set_at`, `refit_moves`, `setup_steps` (id, done, per-subject done and peak score), `setup_complete`,
-`setup_deadline`, `health` (`ok` | `watch` | `drifting` | `silent`), computed from existing numbers: `silent` = zero-eval
-or zero-label trip-wire active; `drifting` = drift trip within the window; `watch` = measured false rate above target but
-under the drift factor, or recall below `TRAINING_MIN_RECALL`; else `ok`.
+### 5.5 Guided setup: the per-house measurement
+`DecisionSpec.setup_steps: tuple[SetupStep, ...]`, `SetupStep(id, text, per_subject=True, done_by=frozenset[str])` where
+`done_by` holds **labels only** (`hit`, `prompt_yes`, `confirm`). `fail_safe_open` is a MISS (the model failed to open) and
+never completes a step. `DecisionSpec.subjects_fn: Callable[[], list[str]]` returns the allowlisted subjects. A step is
+done for a subject when an episode whose **primary** subject is that person (the group's highest-peak member; co-riders
+get recall credit as today but no step credit) gets a `done_by` label; its peak score is stored.
 
-### 5.6 Store
-`STORE_VERSION` 1 → 2 with a migration in `_Decision.load` (new fields default: `basis="legacy"`, `refit_moves=[]`,
-steps all open). A v1 record with state `operator_accepted` keeps its threshold. Load failure keeps the existing
-"unavailable" rule.
+**Guided fit (one shot).** When every listed subject's `drive_in` is done and `guided_applied` is False:
+`g = highest grid value ≤ min(observed peaks) − GUIDED_MARGIN`, bounded below by `REFIT_FLOOR[safety_class]`.
+- If `g < point_t`: set `point_t = g`, `basis = guided`, page once with the numbers and Undo ("Ezinne's arrival scored 0.71;
+  the door now opens at 0.69 for this house"). If `g` would be below the floor, set the floor and page that the person's
+  evidence is weak (name the missing signal from the LR table).
+- If `g ≥ point_t`: no change (the default already opens for everyone measured).
+- `guided_applied = True`. Adding a subject later reopens that subject's step; the fit re-runs once for the new set.
+- **Max time to a per-house point:** the first drive-in by the last allowlisted person, and in any case the house is on
+  its own number or one Undo away by `SETUP_MAX_DAYS` (7): at the deadline with steps open, the guided fit runs on the
+  steps that are done (if any) and NM pages listing the people still missing, with a "set from what we have" tap that is
+  the same fit.
+
+Garage step: `drive_in`, "Drive in once with your phone", done by `hit`, `prompt_yes`, `confirm`.
+
+### 5.6 Opt-in, defaults, and no decline for registered decisions
+- **`DecisionSpec.default_t` or `DecisionSpec.day0_fit` is required.** `register()` raises `ValueError` without one. The
+  no-point graduation and the decline-at-`TRAINING_MAX_DAYS` paths are **removed** (they were the synthetic barrier).
+  `keep_training` and `accept` on a decline page remain only to drain v5.109.0 records already `declined` (none at
+  Madrone or Wigton today). `TRAINING_MAX_DAYS` stays in const as a documented dead constant for that drain only.
+- **Opt-in is the consumer's, persisted in its own options.** For the garage, **allowlisting a person IS the opt-in**:
+  the Security options save that adds the first allowlisted person calls `accept_default("garage_open",
+  GARAGE_OPEN_DEFAULT_THRESHOLD)` (explicit). No second "turn on" tap. Removing every person from the allowlist leaves the
+  point in place (no one can be opened for; nothing to change). The existing `switch.ura_security_garage_auto_open` stays
+  as the kill switch.
+- **Day-0 fit** (`day0_fit: async (hass) -> {"t", "evidence"} | None`): run once per decision per ledger hash
+  (`day0_attempted_hash` persisted) after the explicit opt-in, as a CM-tracked background task cancelled in
+  `async_stop`, bounded by `DAY0_FIT_TIMEOUT_S`. After the await it re-reads the decision and applies only if the record
+  still exists, the hash is unchanged and the decision is not `off` (check-and-set), via
+  `set_operating_point(..., "history_fit", explicit=False)`; a `default` point already set is replaced by a fit (a fit
+  outranks a default), any other basis is not. Garage: `day0_fit=None`.
+- **Deploy day:** `garage_open` today is `training`, no point. With decline removed it never pages. It acts only after
+  allowlisting. Pinned by a test.
+
+### 5.7 Consumer override precedence
+`CONF_GARAGE_OPEN_MIN_CONFIDENCE` (`security_garage_auto.py:1313-1327`) wins over the calibrator, as today: it is the
+operator's explicit number. The calibrator keeps learning and re-fitting `point_t`, but the result carries
+`overridden_by_consumer: true` (the consumer reports it via a new optional `note_override(decision_id, t | None)`), the
+dashboard shows "fixed by option at 0.85; the house's own number is 0.78", and health shows `overridden`. No code path
+reads the option inside the calibrator.
+
+### 5.8 Garage plan interfaces
+- **I0:** answered by §5.3/§5.6. **The `accept_default` shim is KEPT**, re-pointed: `accept_default(did, t, now=None) ->
+  set_operating_point(did, t, "default", now or utcnow(), explicit=True)`. If the garage build lands first with a body that
+  writes `d.state`/`d.threshold`, this cycle replaces the body (name and signature unchanged). Behavioural test.
+- **I1:** unchanged.
+- **I2 (absent-state mapping, any-time-in-episode states):** owned by this plan as **D2b**, a scoped change to
+  `_derive_table` / episode snapshot, behind the existing ledger hash (bumping it resets evidence, which §5.2 now makes
+  safe). It is the one LR-math change; the non-goal below is narrowed accordingly.
+- **I3 (`lead_s` per acted episode):** owned by the garage arc (consumer computes it; calibrator stores an optional
+  `lead_s` on `note_outcome(kind="confirm")`). One-line field here.
+
+### 5.9 Result fields added and health
+`basis`, `point_set_at`, `refit_moves` (last 5 in the sensor, full in Store), `setup_steps`, `setup_complete`,
+`setup_deadline`, `days_since_opt_in`, `steps_per_day`, `setup_eta`, `overridden_by_consumer`, `score` (one number per
+decision: measured false actions per month at the point vs target, as `target / max(measured, target)` × recall, 0-1),
+`health`: `silent` (zero-eval/zero-label trip-wire), `drifting` (raise pending or at max), `overridden`, `watch` (point
+metrics above target but under drift, or recall < floor), `ok`. Sensor attributes are capped (5 moves, steps per person,
+no episodes) and the sensor is checked against `RUNBOOK_recorder_excludes.md`; if attribute size exceeds
+`RECORDER_ATTR_BUDGET_B` the detail goes to the Store only.
 
 ## 6. Producer and consumer checks
 
-**Producer: the acting threshold.** Sources in precedence: operator Turn off (none) > `set_operating_point` (last write
-wins, `basis` records which) > re-fit step from that point > C7 graduation (only for decisions with no point). The
-default's own health: `GARAGE_OPEN_DEFAULT_THRESHOLD` comes from garage B0 #1 (measured after-gate false rate); the seed
-prior is a 7.35-day Madrone fit with `false_by_t = {}` (`const.py:4685-4697`), so day-0 re-fit has no prior false counts
-and cannot move down until local labels exist (`REFIT_MIN_LABELS`). Ground truth for the label source is the garage
-cover's manual transitions; S0 re-uses the garage B0/T0 measurements rather than re-measuring.
+**Producer: `point_t`.** Precedence: operator Turn off > consumer option override (consumer-side, §5.7) > explicit
+`set_operating_point` (operator / default / accept) > guided fit (one-shot) > day-0 fit (replaces default only) >
+re-fit step. Default health: `GARAGE_OPEN_DEFAULT_THRESHOLD` from garage B0 #1; seed prior is a 7.35-day Madrone fit with
+`false_by_t = {}`, so early lowering is impossible until local labels exist. Wigton starts on Madrone's default and
+reaches its own number at the guided fit (§5.5).
 
-**Fire check (measured or required):** `garage_open` today: registered, state `training`, all counts 0 at Madrone
-(README_v5.109.0 live table). Allowlist empty, so zero acted episodes is expected, not a defect. New producers this cycle:
-re-fit moves (trip-wire: an acting decision with labels and zero `refit` evaluations for `ZERO_FIRE_H` pages via the
-existing zero-label path) and setup steps (deadline page).
+**Fire check:** `garage_open` registered, `training`, all counts 0 at Madrone (README_v5.109.0); allowlist empty, so zero
+acted episodes is expected. New producers and their trip-wires: guided fit (setup deadline page), raise/lower (an acting
+decision with ≥ `REFIT_MIN_LABELS` labels and no re-fit evaluation for `ZERO_FIRE_H` pages via the zero-label path).
 
-**Forward trace:** `set_operating_point` → `result().state/threshold` → garage D4 gate (`security_garage_auto.py:1511,
-1588`; `arrival_approach.py:505`) → open. Re-fit up → same path, fewer opens. Setup step → dashboard + deadline page
-only.
+**Forward trace:** allowlist save → `accept_default` → `point_t` → `result()` → garage D4 gate
+(`security_garage_auto.py:1511, 1588`; `arrival_approach.py:505`) → open. Raise/guided fit → same path.
 
 **Consumers.**
 | Reader | Reads | Class | Change |
 |---|---|---|---|
-| Garage D4 open gate (`security_garage_auto.py:1511, 1588`) | `state`, `threshold`, `table_version` | access trust | none; acting states unchanged |
-| Arrival approach scoring (`arrival_approach.py:460-505`) | `lr_table`, `table_version` | trust | none |
-| Garage options "Turn on auto-open" (garage B2h) | `accept_default` / `set_operating_point` | config action | §5.2 |
-| CM buttons (`button.py:1741`) | `handle_action` | operator action | `accept` routes through §5.1 |
-| `sensor.ura_decision_training` (`sensor.py:5722`) | `snapshot()` | display | new attributes §5.5 |
-| `/ura-training` dashboard | sensor attributes | display | D4 |
+| Garage D4 gate | `state`, `threshold`, `table_version` | access | none |
+| `arrival_approach.py:460-505` | `lr_table`, `table_version` | trust | none |
+| Security options allowlist save (garage B2h) | `accept_default` | config action | §5.6 |
+| Consumer override (`open_threshold`) | its option | access | reports via `note_override` |
+| CM buttons, NM actions | `handle_action` | operator | verbs `accept`, `undo|<id>`, `off`, `set_from_steps` |
+| `sensor.ura_decision_training`, `/ura-training` | `snapshot()` | display | §5.9, D5 |
 
-**Emission / decision-site enumeration (every place a threshold or acting state is written):** `derive()` graduation
+**Write-site enumeration (every write of `state`, `threshold`/`point_t`):** today `register` reset (`:486-497`), graduation
 (`:1079-1094`), decline (`:1100-1104`), `accept_offer` (`:1157-1165`), `keep_training` (`:1167-1178`), `turn_off`
-(`:1180-1187`), `register` reset (`:486-497`), `result()` clamps (`:1297-1302`), plus the garage shim if it lands. After
-this cycle every acting-state write goes through `set_operating_point`, the re-fit step, graduation or `turn_off`; the
-build greps `\.state = \|\.threshold = ` in `decision_calibration.py` and outside it and lists each hit in the review
-pack.
+(`:1180-1187`), `result()` clamps (`:1297-1302`), plus a garage shim if landed. After: `set_operating_point`, re-fit
+raise/lower/undo, guided fit, `turn_off`, `register` (ledger fields only), record-reset. The build greps
+`\.state = \|\.threshold = \|\.point_t = ` inside and outside the module and lists every hit in the review pack.
 
 ## 7. Deliverables
 
-### S0: History-reach probe (read-only, `ura-prober`; go/no-go for day-0 fits)
-For candidates 1 and 3: which labels exist in the URA DB and recorder, how far back, at what rate. Perimeter: alert rows
-per camera per week, how many carry an ack or a later contradiction, oldest row. Lights-on: per room, lux at URA ON and
-at manual ON/OFF within 10 min, over the URA DB's full span; does any room's best-fit lux differ from 20 by more than the
-spread. Also confirm `purge_keep_days` live. Report `docs/planning/AUDIT_setup_calibration_history_reach.md`.
-- **Gate:** perimeter day-0 fit GO if ≥ 4 weeks of per-camera alert history exists in the URA DB; lights-on calibration
-  GO only if ≥ 3 rooms differ from 20 lx beyond spread, else lights-on is closed as config (card the per-room values as
-  an operator action).
-- **Live:** none (read-only).
+### S0: History-reach probe (read-only, `ura-prober`)
+Perimeter: alert rows per camera per week in the URA DB, oldest row, share with an ack or a later contradiction.
+Lights-on: per room, lux at URA ON and at manual ON/OFF within 10 min over the URA DB span; per-room fitted lux vs 20 and
+spread. Confirm live `purge_keep_days`. Report `docs/planning/AUDIT_setup_calibration_history_reach.md`.
+- **Gate:** perimeter day-0 fit GO if ≥ 4 weeks of per-camera history; lights-on GO only if ≥ 3 rooms differ beyond spread
+  (then per-room Accept taps, §3), else close as config.
 
-### S1: Operating point + re-fit in `decision_calibration.py` (with S2)
-`set_operating_point`, `accept_default` wrapper (§5.2), re-fit up/down (§5.3), `TRAINING_MAX_DAYS` 21 → 7 for decisions
-with no point, Store v2 migration (§5.6).
-- **Verify:** a decision set at 0.80 on day 0 returns `operator_accepted`, threshold 0.80, `basis=default`, on day 0, 7,
-  21 and 60 with zero labels (INV-S1).
-- **Verify:** 3 false groups in 14 days at target 1/month raise 0.80 → 0.81 on the next tick, page once with Undo; no
-  state change to a non-acting state.
-- **Discriminates:** under the fix, a quiet decision is still acting on day 21. Under the old frozen-accept bug it is also
-  acting but never moves on a drift burst, so the drift test (threshold rises) separates them; under a "re-fit turns it
-  off" bug the day-21 and drift tests both show `threshold=None`.
-- **Tests:** `test_set_point_acts_day0_no_labels`, `test_set_point_survives_day21_and_restart`,
-  `test_set_point_refused_off_unregistered_target0_loadfail`, `test_set_point_snaps_up_to_grid`,
-  `test_accept_default_is_wrapper_and_refits`, `test_accept_offer_via_set_point_any_state_with_offer`,
-  `test_refit_up_one_step_on_drift_pages_once`, `test_refit_never_turns_off`, `test_refit_down_needs_min_labels`,
-  `test_refit_down_one_step_max_per_tick`, `test_refit_never_below_floor`, `test_no_point_declines_at_day7_with_offer`,
-  `test_store_v1_record_migrates_keeps_threshold`, `test_no_service_calls_full_run` (INV-S4 spy). Config extremes:
-  `REFIT_MAX_STEP` 0 (re-fit disabled), floor = 0.99, target 1000, `REFIT_MIN_LABELS` unreachable.
-- **Live:** after restart `.storage/universal_room_automation.decision_calibration` carries `version: 2`;
-  `sensor.ura_decision_training` attrs `decisions.garage_open.basis` present; no log errors.
+### D1: Operating point, opt-in, ledger carry, Store compatibility
+§5.1-5.3, §5.6, §5.8 shim, record-reset page.
+- **Verify:** allowlist save → `operator_accepted`, `point_t` = default, on day 0, 7, 21, 60 with zero labels and across a
+  restart and a `SCORE_FN_VERSION` bump.
+- **Discriminates:** a frozen-accept bug and this fix both act on day 21; the hash-bump test separates "carries the point"
+  from "resets to training" (threshold None), and the default-no-op test separates "default overwrote a guided value".
+- **Tests:** `test_real_store_loads_v1_file_no_migrate` (real `homeassistant.helpers.storage.Store`, v1 minor 1 file with
+  the live shape; `_load_failed` False), `test_new_fields_default_on_v1_record`, `test_point_acts_day0_no_labels`,
+  `test_point_survives_day21_restart`, `test_point_survives_ledger_hash_reset_and_page_says_still_opens`,
+  `test_default_noop_when_point_set`, `test_set_point_refusals_unregistered_target0_loadfail_above_cap_below_floor`,
+  `test_operator_below_floor_allowed`, `test_snap_up_to_grid`, `test_explicit_set_clears_off`,
+  `test_automatic_set_refused_while_off`, `test_set_clears_stale_offer`, `test_operator_set_uses_async_save`,
+  `test_never_set_on_register_or_boot`, `test_register_without_default_or_day0_raises`,
+  `test_garage_open_deploy_day_no_page_no_state_change` (INV-S5), `test_accept_default_wrapper_behaviour` (drives the
+  method, asserts state, basis and re-fit afterwards; no source inspection), `test_record_parse_failure_resets_and_pages`,
+  `test_no_service_calls_full_run` (real NM notify stub, INV-S4).
+- **Live:** `.storage/universal_room_automation.decision_calibration` still `version: 1`; no `NotImplementedError` /
+  migrate error in the log; `sensor.ura_decision_training` attributes include `decisions.garage_open.basis`; calibrator
+  `_load_failed` False (read via the sensor not being `unavailable` for every decision); `garage_open` still `training`,
+  no new NM page.
 
-### S2: Guided setup steps + day-0 hook + health
-`SetupStep`, `setup_steps` and `day0_fit` on `DecisionSpec` (outside the ledger hash, so adding them never resets a
-ledger), step completion from labels, deadline page, `health` field. Garage registers one step (`drive_in`, per
-subject) and `day0_fit=None`.
-- **Verify:** an allowlisted person's manual garage open after an in-scope episode marks their `drive_in` done with the
-  peak score; a non-allowlisted resident's does not.
-- **Verify:** a drive-in peaking at 0.71 under a 0.80 point is reported and does not move the threshold.
-- **Tests:** `test_step_done_by_hit_prompt_yes_confirm_failsafe`, `test_step_per_subject_allowlist_only`,
-  `test_low_peak_reported_threshold_unchanged`, `test_setup_deadline_pages_once_blocks_nothing`,
-  `test_day0_fit_sets_point_history_fit`, `test_day0_fit_timeout_leaves_state`, `test_steps_outside_ledger_hash`,
-  `test_health_silent_watch_drifting_ok`, `test_unregistered_decision_absent_from_snapshot` (INV-S5).
-- **Live:** `decisions.garage_open.setup_steps` lists `drive_in` with one entry per allowlisted person (empty until the
-  operator adds someone, which is correct today).
+### D2: Re-fit, undo, point metrics, health, override reporting
+§5.4, §5.7, §5.9.
+- **Verify:** 3 false groups in 14 days at target 1/month → one raise per new group; the stale window on following ticks
+  raises nothing.
+- **Tests:** `test_raise_once_per_new_false_group`, `test_no_raise_while_window_stale` (24 ticks after one burst → one
+  move), `test_burst_across_midnight_one_raise`, `test_raise_at_cap_pages_at_max_no_move`,
+  `test_page_keyed_on_move_id`, `test_lower_needs_min_labels_not_30_positives`, `test_lower_one_step_per_tick`,
+  `test_lower_never_below_floor`, `test_undo_restores_and_holds_until_new_false`, `test_undo_stale_move_id_noop`,
+  `test_undo_routed_nm_and_button`, `test_graduated_refit_not_overwritten_next_tick`,
+  `test_point_metrics_present_at_default_point`, `test_health_states`,
+  `test_override_reported_and_refit_continues`. Config extremes: `REFIT_MIN_LABELS` unreachable, floor 0.99, target 1000,
+  `GUIDED_MARGIN` 0.
+- **Live:** none beyond D1 until someone is allowlisted (the decision is not acting today).
 
-### S3: Garage hand-off (only the calibrator side; garage code is the garage arc's)
-If the garage build added `accept_default`, re-point it (§5.2). Confirm `TRAINING_BUTTON_DECISIONS` still routes Accept
-through §5.1.
-- **Test:** `test_accept_default_goes_live` (garage's own) passes unchanged, plus
-  `test_garage_turn_on_auto_open_then_refit_moves`.
-- **Live:** after the operator uses "Turn on garage auto-open": `state=operator_accepted`, `basis=default`, threshold =
-  `GARAGE_OPEN_DEFAULT_THRESHOLD`, and the first manual garage open by an allowlisted person marks their `drive_in`.
+### D2b: LR inputs (garage I2)
+Absent prior counts mapped to non-present states; state LRs from "seen at any point in the episode". Behind a ledger-hash
+bump (safe under §5.2). **Tests:** `test_prior_absent_maps_to_nonpresent`, `test_early_state_earns_weight`.
 
-### S4: Dashboard rework (`scripts/ura_training/generate.py`, `/ura-training`)
-Replace "graduation speed" with two panels. **Setup progress:** per decision, `basis` (default / fitted from history /
-guided / re-fitted / accepted), steps done out of total with each person's tick and peak score, days left of
-`SETUP_MAX_DAYS`. **Health of each fitted number:** current threshold and where it came from, the last re-fit move and
-why, measured false actions per month vs target, recall, `health` chip, and the evidence counts (hits, false alarms,
-misses, unlabelable). Candidates panel: the §3 table verdicts (CALIBRATE / CONFIG FIRST / DISCARD / PARK) instead of
-"fits a week". `RULES` and `META` read the new constants. Run the modern-web-guidance lookups the global rules require
-before editing the card HTML.
-- **Verify:** `--dry-run` output contains no "graduation" wording and contains `basis`, steps and `health` bindings.
-- **Live:** `/ura-training` at Madrone shows garage_open with basis, steps and health; screenshot at 1280x800.
+### D3: Guided setup and day-0 hook
+§5.5, §5.6 day-0.
+- **Verify (Wigton-shaped):** default 0.80, one allowlisted person whose drive-in peaks at 0.71 → within that drive-in,
+  `point_t ≤ 0.71 − GUIDED_MARGIN` (bounded by 0.70), `basis = guided`, page with Undo. Everyone done before day 7, or the
+  day-7 page offers the same fit in one tap.
+- **Tests:** `test_wigton_guided_fit_lowers_to_peak_minus_margin`, `test_guided_fit_floor_pages_weak_evidence`,
+  `test_guided_no_change_when_default_already_lower`, `test_step_done_by_labels_only`,
+  `test_failsafe_open_does_not_complete_step`, `test_primary_subject_only_gets_step_credit`,
+  `test_new_subject_reopens_and_refits_once`, `test_setup_deadline_partial_fit_offer`,
+  `test_day0_fit_runs_once_per_hash_after_optin`, `test_day0_fit_cancelled_on_stop`,
+  `test_day0_fit_check_and_set_after_await`, `test_day0_fit_replaces_default_not_guided`.
+- **Live:** after the first allowlisted person's drive-in at Madrone, `setup_steps.drive_in.<person>.done` true with a peak
+  score; if the peak is below the point, a `guided` move appears with a page.
+
+### D4: Garage hand-off
+Re-point the shim if landed; wire "first allowlisted person" to `accept_default`; register `setup_steps`, `subjects_fn`,
+`default_t`; call `note_override`. The garage arc owns the files; this deliverable is a named patch list for its builder or
+lands here if the arc has shipped. **Test:** the garage's `test_accept_default_goes_live` passes unchanged;
+`test_allowlist_save_is_optin_no_second_tap`.
+
+### D5: Dashboard rework
+Per decision: **setup speed** (days since opt-in and left of 7, steps done/total with each person's tick and peak, steps
+per day, ETA); **one score** (§5.9) with target; **the number** (current point, basis, last move and why, override
+notice); **evidence** (hits, false alarms, misses, unlabelable, unconfirmed); health chip. Candidates panel shows the §3
+verdicts. Run the modern-web-guidance lookups before editing card HTML.
+- **Verify:** `--dry-run` JSON binds `basis`, `setup_steps`, `setup_eta`, `score`, `health`, evidence counts.
+- **Live:** `/ura-training` at Madrone renders garage_open; screenshot 1280x800.
+
+### D6: Docs
+Correct `AUDIT_training_candidates.md` §6.1 and the S1/R1 recorder-depth claims; README of the shipping version notes
+deploy-day behaviour (no state change, no page; acting starts at allowlisting).
 
 ## 8. Knobs
 | Knob | Default | Rung | Why / kill switch |
 |---|---|---|---|
-| `REFIT_MAX_STEP` | 0.01 (one grid step) | 1 | bound on a live access threshold move per tick; **0 disables re-fit** (point stays where set) |
-| `REFIT_MIN_LABELS` | 10 labelled groups since last move | 1 | a downward (more permissive) move needs local evidence |
-| `REFIT_FLOOR_ACCESS` / `REFIT_FLOOR_COMFORT` | 0.70 / 0.50 | 1 | an access decision never re-fits below this; review-only because it is a safety bound |
-| `SETUP_MAX_DAYS` | 7 | 1 | operator's one-week rule; deadline pages, blocks nothing |
-| `TRAINING_MAX_DAYS` | 21 → **7** | 1 | decline-with-offer for decisions with no point (operator's one-week rule) |
-| `DAY0_FIT_TIMEOUT_S` | 30 | 1 | bounds the one-shot history fit at start |
-| `REFIT_MOVES_KEPT` | 20 | 1 | Store size bound |
-| Existing: `TRAINING_MIN_POSITIVES`, `TRAINING_MIN_DAYS`, `GRAD_CONFIDENCE_*`, `TRAINING_LOCAL_MIN_P`, `TRAINING_MIN_RECALL`, `PRIOR_EXPOSURE_MONTHS`, `THRESHOLD_GRID`, `DRIFT_FACTOR`, `DRIFT_WINDOW_DAYS`, `ZERO_FIRE_H` | unchanged | 1 | now inputs to graduation (no-point decisions) and re-fit, not a gate on acting |
-| Consumer default threshold (`GARAGE_OPEN_DEFAULT_THRESHOLD`) and target rate | consumer's | consumer's | garage plan §8 |
+| `REFIT_STEP` | 0.01 | 1 | one grid step; **0 disables automatic re-fit** |
+| `REFIT_MIN_LABELS` | 10 | 1 | evidence for a lower (operator pick) |
+| `REFIT_FLOOR_ACCESS` / `_COMFORT` | 0.70 / 0.50 | 1 | safety bound; operator may go below by explicit set |
+| `REFIT_CAP` | 0.99 | 1 | top of grid |
+| `GUIDED_MARGIN` | 0.02 | 1 | point sits just under the weakest measured drive-in; 0 = at the peak |
+| `SETUP_MAX_DAYS` | 7 | 1 | one-week rule; pages, blocks nothing |
+| `DAY0_FIT_TIMEOUT_S` | 30 | 1 | bounds the history fit |
+| `REFIT_MOVES_KEPT` | 20 | 1 | Store size |
+| `RECORDER_ATTR_BUDGET_B` | 8000 | 1 | sensor attribute cap |
+| `DECLINE_REMINDER_DAYS`, `TRAINING_MAX_DAYS` | 7 / 21 | 1 | legacy decline drain only (no new declines) |
+| Existing `GRAD_CONFIDENCE_*`, `TRAINING_LOCAL_MIN_P`, `TRAINING_MIN_RECALL`, `PRIOR_EXPOSURE_MONTHS`, `THRESHOLD_GRID`, `DRIFT_FACTOR`, `DRIFT_WINDOW_DAYS`, `ZERO_FIRE_H` | unchanged | 1 | inputs to re-fit and health |
+| `TRAINING_MIN_POSITIVES`, `TRAINING_MIN_SUBJECT_POSITIVES`, `TRAINING_MIN_DAYS` | unchanged | 1 | no longer gate anything (graduation removed); KEEP + DOCUMENT |
+| `GARAGE_OPEN_DEFAULT_THRESHOLD`, `CONF_GARAGE_OPEN_MIN_CONFIDENCE`, target rate | consumer's | consumer's | garage plan §8 |
 
-The card's `TRAINING_MIN_LABELLED_EVENTS` is `TRAINING_MIN_POSITIVES` (one name).
-
-## 9. Non-goals (each with a revival trigger)
-- **No statistical gate on acting.** Revival: never for decisions with a default; graduation remains only for decisions
-  that register without one.
-- **No calibration for config-answerable decisions** (§3 DISCARD rows). Revival: a measured per-house difference config
-  cannot express.
-- **No Away score** in this cycle. Revival: a presence plan that builds a score for Away entry (Tier 3, PRESENCE doc read
-  first).
-- **No perimeter registration** in this cycle (only the `day0_fit` hook it will use). Revival: S0 GO + the "Real / False
-  alarm" reply card.
-- **No egress-floor calibration.** Revival: a consumer acting on egress names at the 0.75/0.9 floors.
-- **No multi-step automatic moves, no per-subject thresholds, no recorder backfill inside URA, no DB table, no ML.**
-  Revival: drift pages show a one-step move is too slow (multi-step); one person's recall below the floor for 2 weeks with
-  the house fine (per-subject).
-- **No change to labels, attribution, episodes or the LR math.**
-- **No garage code** beyond the shim re-point (garage arc owns it).
+## 9. Non-goals (revival triggers)
+- No statistical gate on acting; no decline path for new registrations. Revival: none planned.
+- No calibration for config-answerable decisions (§3). Revival: a measured per-house difference config cannot express.
+- No Away score here. Revival: a presence plan building one (Tier 3, PRESENCE doc read first).
+- No perimeter registration here. Revival: S0 GO + the "Real / False alarm" reply card.
+- No egress-floor calibration. Revival: a consumer acting on egress names.
+- No multi-step automatic moves, per-subject thresholds, recorder backfill inside URA, DB table or ML. Revival: drift pages
+  show one step is too slow; one person's recall under floor for 2 weeks with the house fine.
+- No label, attribution or episode change; the only LR-input change is D2b.
+- No Store version bump (INV-S6).
 
 ## 10. Tier
-Card says **Tier 2-DB**: Store schema version change with migration, shared CM primitive, three framing-disjoint reviews
-(A correctness and config extremes incl. `REFIT_*` inversions such as floor above the point; B lifecycle, Store
-migration, restart, tick ordering, shim landing order; C per-site mutation on `set_operating_point`'s refusal checks, the
-re-fit bound and floor, and the INV-S1 "never non-acting" path) plus framing G (goal fidelity against §0) and live
-validation. **Recommendation: elevate to Tier 3** (add framing D adversarial completeness) because S1 lets the
-calibrator move a live access threshold, which is a Tier-3 trigger in CLAUDE.md (a value threaded through a state machine
-gating an access action). Operator decision 1 below. Builder: `ura-super-builder` if elevated, else `ura-builder`.
+**Tier 3** (operator pick): the calibrator moves a live access threshold. Reviews: A local correctness and config
+extremes (floor/cap/margin inversions, override above the point); B lifecycle (Store v1 load with the real Store, restart
+between opt-in and tick, day-0 task cancel, shim landing order, hash reset carry); C per-site mutation on
+`set_operating_point` refusals, the default no-op, the new-false-group raise rule, the floor, the guided fit, the hash
+carry; D adversarial completeness on INV-S1/S3 across every write site in §6; G goal fidelity against §0. Builder
+`ura-super-builder`. Orchestrator re-greps write sites and re-runs one mutation before ship; operator checkpoint before
+deploy.
 
 ## 11. Doc and board follow-ups (orchestrator)
-- Correct `AUDIT_training_candidates.md` §6.1 (recorder is 7 days; long history is the URA DB).
-- Update README_v5.109.0's description at write-back time of the next ship (graduation is no longer the go-live path).
-- Card TRAINING-CANDIDATES-1 follow-on `next` → "perimeter after S0 GO; lights-on after S0".
+- Card TRAINING-CANDIDATES-1 `next` → "perimeter after S0 GO; lights-on after S0".
+- Garage plan §6 I0-I3 point here (§5.8).
 
-## 12. Operator decisions (recommended default first)
-1. **Tier.** Elevate to Tier 3 (recommended: S1 moves a live access threshold) vs keep Tier 2-DB.
-2. **Guard rail on a false-open burst.** Raise the threshold one step and page with Undo, never auto-off (recommended:
-   the no-entry close already contains each false open; auto-off is a synthetic barrier) vs auto-off on a burst.
-3. **Automatic downward moves.** Allow one step down after `REFIT_MIN_LABELS` labelled groups (recommended: "no synthetic
-   barriers", bounded by the floor) vs only ever move up automatically and offer downward moves as a tap.
-4. **Lights-on.** Let S0 decide (recommended) vs close it now as config.
-5. **Day-0 fit source.** URA DB only, in-runtime via the `day0_fit` hook (recommended; portable to every house) vs
-   offline scripts producing committed constants per house (the garage precedent; not portable).
+## 12. Operator decisions
+Standing picks (all still safe under this rev): Tier 3; burst raises one step with Undo, never auto-off (now one raise per
+new false group, capped at 0.99); automatic lowering after 10 labels, floor 0.70 (lowering no longer waits on 30
+positives); lights-on via S0 (values become one-tap per room, never typed); day-0 fit at runtime from the URA DB (after
+opt-in, once per ledger).
+
+**New decisions (recommended default first):**
+1. **Allowlisting is the opt-in.** Adding the first person turns auto-open on at the default (recommended: one act, no
+   second tap) vs a separate "Turn on auto-open" tap after allowlisting.
+2. **Guided fit applies itself.** When everyone's drive-in is done, lower the point to fit the weakest drive-in and page
+   with Undo (recommended: fastest per-house point, bounded by 0.70) vs page an Accept tap and wait.
+3. **Option override wins.** `CONF_GARAGE_OPEN_MIN_CONFIDENCE` stays authoritative while set, with the house's own number
+   shown beside it (recommended) vs the calibrator's number winning once setup completes.
