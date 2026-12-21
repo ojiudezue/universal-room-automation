@@ -40,7 +40,7 @@ DECISION-TRAINING-MODE-1 (TRAINING-DASHBOARD-1 folded in).
 
 | Item | Card | Status |
 |---|---|---|
-| Hallway camera ghost: 30-day measurement → temporary doorway mask while away only if it started recently | CENSUS-STATIONARY-CAMERA-PHANTOM-1 | [~] measuring |
+| Hallway camera ghost: measured (one camera, today only, no actuator cost → no new URA code); temporary doorway mask applied 18:10; verify 12-21 11:00; remove on return | CENSUS-STATIONARY-CAMERA-PHANTOM-1 | [x] mask on, [ ] verify, [ ] remove on return |
 | Energy function isolation: re-check the residual at the charger ship; close if nothing matters | EC-FUNCTION-ISOLATION-1 | [ ] at A1 ship |
 
 ## Drift check 2026-12-20 18:05
