@@ -774,6 +774,18 @@ class _OptInCal:
         return True
 
 
+def _flat_schema(schema):
+    """GARAGE-ONE-STEP-TURN-ON-1: the Security step nests the hand-set garage
+    fields in the collapsed ``garage_advanced`` section; flatten it."""
+    out = {}
+    for k, v in schema.schema.items():
+        inner = getattr(v, "schema", None)
+        if str(k) == "garage_advanced" and inner is not None:
+            out.update(inner.schema)
+        else:
+            out[k] = v
+    return out
+
 def _flow(options=None, cal=None):
     cur = dict(options or {})
     return SimpleNamespace(
@@ -781,7 +793,7 @@ def _flow(options=None, cal=None):
         _config_entry=SimpleNamespace(options=dict(cur)),
         _get_current=lambda k, d=None: cur.get(k, d),
         async_create_entry=lambda title, data: {"type": "create_entry", "data": data},
-        async_show_form=lambda step_id, data_schema, errors=None: {
+        async_show_form=lambda step_id, data_schema, errors=None, **_kw: {
             "type": "form", "errors": errors, "schema": data_schema},
     )
 
@@ -790,13 +802,14 @@ def _flow(options=None, cal=None):
 async def test_options_flow_round_trips_the_auto_open_fields():
     step = _sec_step()
     form = await step(_flow())
-    keys = {str(k) for k in form["schema"].schema}
+    flat = _flat_schema(form["schema"])
+    keys = {str(k) for k in flat}
     for k in ("security_auto_open_persons", "person_in_car_entities",
               "garage_confirm_entities", "garage_open_required_signals",
               "garage_open_target_false_opens_per_month"):
         assert k in keys
     # default required evidence = in car
-    defaults = {str(k): k.default() for k in form["schema"].schema
+    defaults = {str(k): k.default() for k in flat
                 if hasattr(k, "default") and callable(k.default)}
     assert defaults["garage_open_required_signals"] == ["in_car"]
     assert defaults["garage_open_target_false_opens_per_month"] == 1.0

@@ -76,17 +76,13 @@ from .const import (
     AUTO_OPEN_VEHICLE_RECENT_S,
     CONF_AUTO_OPEN_APPROACH_RADIUS_M,
     CONF_ENTRY_TYPE,
-    CONF_PERSON_IN_CAR_ENTITIES,
     CONF_SECURITY_GARAGE_ENTITIES,
     DOMAIN,
     ENTRY_TYPE_COORDINATOR_MANAGER,
-    GARAGE_BLE_TRACKER_PLATFORMS,
     GARAGE_BT_CONNECTED_ATTR,
-    GARAGE_GPS_SKIPPED_PLATFORMS,
-    GARAGE_ICLOUD3_MIRROR_ATTR,
     GARAGE_IN_CAR_ON_STATES,
     GARAGE_INPUT_RESOLVE_TTL_S,
-    GARAGE_PROFILE_TRACKER_PLATFORMS,
+    GARAGE_PHONE_GPS_FRESHEST_ENABLED,
 )
 from .domain_coordinators.decision_calibration import naive_bayes_score
 
@@ -285,16 +281,24 @@ class ArrivalApproachProducer:
         entity_registry: Callable[[], Any] | None = None,
         vehicle_legs: Callable[[str], list[str]] | None = None,
         home_location: Callable[[], tuple[float, float] | None] | None = None,
+        learner: Callable[[], Any] | None = None,
+        boot_at: datetime | None = None,
     ) -> None:
         from homeassistant.util import dt as dt_util  # noqa: PLC0415
 
         self._hass = hass
         self._now = now or dt_util.utcnow
+        # Review A-1: tracker stamps near this instant are restored states.
+        self._boot_at = boot_at or self._now()
         self._track_state = track_state or _ha_track_state
         self._track_interval = track_interval or _ha_track_interval
         self._er_fn = entity_registry or self._default_er
         self._vehicle_legs_fn = vehicle_legs or self._default_vehicle_legs
         self._home_fn = home_location or self._default_home
+        # GARAGE-ONE-STEP-TURN-ON-1 D1: the consumer that persists learned
+        # inputs (sticky phones, door votes, car BT) for the derivation.
+        self._learner_fn = learner or self._default_learner
+        self._derived: dict[str, Any] = {}
         self._unsub_state: Any = None
         self._unsub_interval: Any = None
         self._tracked: set[str] = set()
@@ -333,6 +337,13 @@ class ArrivalApproachProducer:
             return list(ctrl.door_inputs(door).exterior_vehicle)
         except Exception:  # noqa: BLE001
             return []
+
+    def _default_learner(self) -> Any:
+        """The Security garage AutoOpenController (owner of the Store)."""
+        manager = (self._hass.data.get(DOMAIN) or {}).get("coordinator_manager")
+        sc = getattr(manager, "coordinators", {}).get("security") if manager else None
+        ctrl = getattr(sc, "garage_auto", None) if sc is not None else None
+        return getattr(ctrl, "auto_open", None) if ctrl is not None else None
 
     # ------------------------------------------------------------ config
 
@@ -388,76 +399,44 @@ class ArrivalApproachProducer:
         return v if v > 0 else float(AUTO_OPEN_APPROACH_RADIUS_M)
 
     def resolve(self, person: str) -> dict[str, list[str]]:
-        """Registry resolution of the person's evidence entities."""
-        from .person_profiles import (  # noqa: PLC0415
-            car_bluetooth, in_car_entities, phone_trackers,
-        )
+        """Registry resolution of the person's evidence entities, through the
+        ONE derivation (GARAGE-ONE-STEP-TURN-ON-1 D1, ``garage_derive``):
+        explicit profile values win; else phone-OS trackers on the person
+        (a phone only on their HA login is a pick, not theirs) with a fix within
+        GARAGE_PHONE_STALE_D, in-car app sensors by app key, learned car BT."""
+        from .garage_derive import derive_person_inputs  # noqa: PLC0415
 
-        st = self._hass.states.get(person)
-        trackers = list(((getattr(st, "attributes", None) or {}).get("device_trackers")) or [])
-        profile = self._profile(person)
-        reg = self._er_fn()
-        # B2a (orchestrator constraint): profile phone trackers are linked
-        # INSIDE URA, never added to the HA person; only a registry platform
-        # in GARAGE_PROFILE_TRACKER_PLATFORMS counts (no name guessing).
-        for tid in phone_trackers(profile):
-            if tid in trackers:
-                continue
+        learner = None
+        try:
+            learner = self._learner_fn()
+        except Exception:  # noqa: BLE001
+            learner = None
+        learned: dict[str, Any] = {}
+        if learner is not None:
             try:
-                ent = reg.async_get(tid)
+                learned = dict(learner.learned_for(person) or {})
             except Exception:  # noqa: BLE001
-                ent = None
-            if getattr(ent, "platform", None) in GARAGE_PROFILE_TRACKER_PLATFORMS:
-                trackers.append(tid)
-        gps: list[str] = []
-        ble: list[str] = []
-        devices: set[str] = set()
-        for tid in trackers:
+                learned = {}
+        d = derive_person_inputs(
+            self._hass, person, self._profile(person), self._cfg(), learned,
+            reg=self._er_fn(), now=self._now(), boot_at=self._boot_at,
+        )
+        if learner is not None and d.fixed_now:
             try:
-                ent = reg.async_get(tid)
+                learner.note_phones_seen(person, d.fixed_now)
             except Exception:  # noqa: BLE001
-                ent = None
-            platform = getattr(ent, "platform", None)
-            did = getattr(ent, "device_id", None)
-            if platform in GARAGE_BLE_TRACKER_PLATFORMS:
-                ble.append(tid)
-                continue
-            if platform in GARAGE_GPS_SKIPPED_PLATFORMS or platform is None:
-                continue
-            tst = self._hass.states.get(tid)
-            if (getattr(tst, "attributes", None) or {}).get("source_type") == "gps":
-                gps.append(tid)
-                if did:
-                    devices.add(did)
-        # Dedupe (B0 §0 finding 2): an iCloud3 tracker whose mirror attribute
-        # names an app tracker already in the set is the SAME evidence source.
-        mirrored: list[str] = []
-        for tid in gps:
-            tst = self._hass.states.get(tid)
-            mirror = (getattr(tst, "attributes", None) or {}).get(GARAGE_ICLOUD3_MIRROR_ATTR)
-            if isinstance(mirror, str) and mirror in gps and mirror != tid:
-                mirrored.append(tid)
-        gps = [t for t in gps if t not in mirrored]
-        in_car: list[str] = list(in_car_entities(profile))  # B2d: profile first
-        if not in_car:
-            raw = self._cfg().get(CONF_PERSON_IN_CAR_ENTITIES) or []
-            if isinstance(raw, dict):
-                mapped = raw.get(person) or []
-                in_car = [e for e in mapped if isinstance(e, str)]
-            else:
-                for eid in (raw if isinstance(raw, list) else [raw]):
-                    if not isinstance(eid, str):
-                        continue
-                    try:
-                        ent = reg.async_get(eid)
-                    except Exception:  # noqa: BLE001
-                        ent = None
-                    if getattr(ent, "device_id", None) in devices:
-                        in_car.append(eid)
-        out = {"gps": gps, "ble": ble, "in_car": in_car,
-               "car_bt": list(car_bluetooth(profile))}
+                _LOGGER.debug("Arrival approach: phones_seen note failed", exc_info=True)
+        self._derived[person] = d
+        out = {"gps": list(d.phones), "ble": list(d.ble), "in_car": list(d.in_car),
+               "car_bt": list(d.car_bt)}
         self._resolved[person] = out
         return out
+
+    def derived(self, person: str) -> Any:
+        """The last :class:`garage_derive.DerivedInputs` for the person, or
+        None before the first resolve. A pure read (review B-L3): no resolve,
+        no Store write; callers derive themselves or show "pending"."""
+        return self._derived.get(person)
 
     # --------------------------------------------------------- lifecycle
 
@@ -562,9 +541,20 @@ class ArrivalApproachProducer:
 
     def signals(self, person: str, door: str, now: datetime) -> dict[str, str]:
         r = self._resolved.get(person) or self.resolve(person)
-        gps_state = best_gps_state(
-            [self._tracker_gps_state(person, tid, now) for tid in r["gps"]]
-        )
+        if GARAGE_PHONE_GPS_FRESHEST_ENABLED:
+            # INV-O5: the freshest real reading among the phones (an iPad or
+            # a phone left at home reading `home` no longer wins).
+            from .garage_derive import freshest_gps_state  # noqa: PLC0415
+
+            gps_state = freshest_gps_state([
+                (self._tracker_gps_state(person, tid, now),
+                 getattr(self._hass.states.get(tid), "last_updated", None))
+                for tid in r["gps"]
+            ])
+        else:
+            gps_state = best_gps_state(
+                [self._tracker_gps_state(person, tid, now) for tid in r["gps"]]
+            )
         car = "unknown"
         if r["in_car"]:
             readings = [in_car_state_of(self._hass.states.get(e), r.get("car_bt"))

@@ -61,6 +61,9 @@ class FakeState:
         self.state = state
         self.attributes = dict(attributes or {})
         self.last_changed = last_changed
+        # HA core State: last_reported is bumped on every write (garage
+        # one-step reads it as the phone's fix time).
+        self.last_reported = last_changed
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<{self.entity_id}={self.state}>"

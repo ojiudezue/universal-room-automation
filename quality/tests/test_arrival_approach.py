@@ -91,9 +91,25 @@ def test_haversine_one_degree_latitude():
 class _Reg:
     def __init__(self, e):
         self.e = e
+        for k, v in e.items():
+            if not hasattr(v, "entity_id"):
+                v.entity_id = k
+
+    @property
+    def entities(self):
+        return self.e
 
     def async_get(self, k):
         return self.e.get(k)
+
+
+def _mobile_entry(entry_id, os_name, user_id=None, webhook_id=None):
+    """A mobile_app config entry (GARAGE-ONE-STEP-TURN-ON-1: phones are
+    recognised by the entry's `os_name`, a registry fact, never a name)."""
+    e = FakeEntry({"os_name": os_name, "user_id": user_id,
+                   "webhook_id": webhook_id or f"wh_{entry_id}"}, {}, entry_id=entry_id)
+    e.domain = "mobile_app"
+    return e
 
 
 class _Cal:
@@ -138,13 +154,18 @@ async def rig(opts=None, trackers=(GPS, BLE), ic3_attrs=None):
                                  "arrival_confidence_listeners": [
                                      lambda p, d: heard.append((p, d))]}
     reg = _Reg({
-        GPS: SimpleNamespace(platform="mobile_app", device_id="dev_phone"),
-        GPS2: SimpleNamespace(platform="mobile_app", device_id="dev_ipad"),
+        GPS: SimpleNamespace(platform="mobile_app", device_id="dev_phone",
+                             config_entry_id="ma_phone"),
+        GPS2: SimpleNamespace(platform="mobile_app", device_id="dev_ipad",
+                              config_entry_id="ma_ipad"),
         IC3: SimpleNamespace(platform="icloud3", device_id="dev_ic3"),
         BLE: SimpleNamespace(platform="bermuda", device_id="dev_bermuda"),
-        CAR: SimpleNamespace(platform="mobile_app", device_id="dev_phone"),
+        CAR: SimpleNamespace(platform="mobile_app", device_id="dev_phone",
+                             config_entry_id="ma_phone", unique_id="wh_ma_phone_carplay_x"),
         CAR_OTHER: SimpleNamespace(platform="mobile_app", device_id="dev_other"),
     })
+    w.extra_entries.extend([_mobile_entry("ma_phone", "iOS"),
+                            _mobile_entry("ma_ipad", "iPadOS")])
     away_since = T0 - timedelta(hours=3)
     w.seed(P, "not_home", {"device_trackers": list(trackers), "source": GPS}, away_since)
     w.seed(GPS, "not_home", {"source_type": "gps", "latitude": lat_at(5000),
@@ -162,6 +183,7 @@ async def rig(opts=None, trackers=(GPS, BLE), ic3_attrs=None):
         w.hass, now=w.clock, track_state=w.track_state,
         track_interval=lambda h, cb, d: (intervals.append((cb, d)), lambda: None)[1],
         entity_registry=lambda: reg, vehicle_legs=lambda door: [VEH],
+        boot_at=T0 - timedelta(days=30),  # seeded fixes are real, not restored
     )
     await prod.async_setup()
     return SimpleNamespace(w=w, prod=prod, cal=cal, heard=heard, intervals=intervals)
@@ -199,7 +221,9 @@ async def test_profile_phone_tracker_links_icloud3_inside_ura():
     r.prod._er_fn().e[bogus] = SimpleNamespace(platform="tesla", device_id="dev_car")
     r.w.seed(bogus, "not_home", {"source_type": "gps", "latitude": lat_at(50),
                                  "longitude": HOME[1]}, T0)
-    assert r.prod.resolve(P)["gps"] == [GPS, IC3]
+    # GARAGE-ONE-STEP-TURN-ON-1 INV-O1: the explicit list is used verbatim
+    # (it replaces the derived set), in its own order.
+    assert r.prod.resolve(P)["gps"] == [IC3, GPS]
     # The HA person's tracker list is untouched.
     assert r.w.hass.states.get(P).attributes["device_trackers"] == [GPS, BLE]
 
@@ -209,9 +233,10 @@ async def test_icloud3_mirroring_the_app_tracker_is_one_source():
     """B0 §0 finding 2: an iCloud3 tracker whose `mobile_app` attribute
     names an app tracker already in the set is dropped (same evidence);
     one that names none (Jaya / Ziri, iCloud only) stays."""
-    r = await rig(_opts(**_profile(phone_trackers=[IC3])), ic3_attrs={"mobile_app": GPS})
+    r = await rig(_opts(**_profile(phone_trackers=[GPS, IC3])), ic3_attrs={"mobile_app": GPS})
     assert r.prod.resolve(P)["gps"] == [GPS]
-    r2 = await rig(_opts(**_profile(phone_trackers=[IC3])), ic3_attrs={"mobile_app": "None"})
+    r2 = await rig(_opts(**_profile(phone_trackers=[GPS, IC3])),
+                   ic3_attrs={"mobile_app": "None"})
     assert r2.prod.resolve(P)["gps"] == [GPS, IC3]
 
 
@@ -416,9 +441,15 @@ async def test_in_car_from_bluetooth_attribute_needs_the_car_name():
     assert r2.prod.signals(P, DOOR, r2.w.now)["in_car"] == "off"
 
 
-def test_in_car_on_states_include_bluetooth_profiles():
-    assert AA.in_car_state(["bluetooth a2dp"]) == "on"
-    assert AA.in_car_state(["bluetooth hfp"]) == "on"
+def test_in_car_on_states_exclude_bluetooth_profiles():
+    """GARAGE-ONE-STEP-TURN-ON-1 §4.3: A2DP / HFP are earbuds as often as a
+    car (5 of 50 measured A2DP readings were driving); CarPlay stays on.
+    Driven through the production reader ``in_car_state_of``."""
+    st = lambda v: SimpleNamespace(state=v, attributes={})  # noqa: E731
+    assert AA.in_car_state_of(st("Bluetooth A2DP")) == "off"
+    assert AA.in_car_state_of(st("Bluetooth HFP")) == "off"
+    assert AA.in_car_state_of(st("CarPlay")) == "on"
+    assert AA.in_car_state(["bluetooth a2dp"]) == "off"
 
 
 @pytest.mark.asyncio

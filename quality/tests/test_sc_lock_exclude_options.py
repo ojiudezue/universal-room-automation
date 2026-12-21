@@ -41,7 +41,7 @@ def _fake(options=None):
         _config_entry=SimpleNamespace(options=dict(current)),
         _get_current=lambda k, d=None: current.get(k, d),
         async_create_entry=lambda title, data: {"type": "create_entry", "data": data},
-        async_show_form=lambda step_id, data_schema, errors=None: {
+        async_show_form=lambda step_id, data_schema, errors=None, **_kw: {
             "type": "form", "errors": errors, "schema": data_schema},
     )
 

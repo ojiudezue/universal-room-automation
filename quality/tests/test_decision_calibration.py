@@ -707,3 +707,49 @@ async def test_dropped_ura_command_is_not_attributed():
     assert rig.cal.attribute("garage_open", DOOR, "closed", "opening", rig.now) == "ura"
     rig.cal.drop_ura_command(DOOR, "open_cover", rig.now)
     assert rig.cal.attribute("garage_open", DOOR, "closed", "opening", rig.now) == "manual"
+
+
+# ---------------- one-step §4.3: one-time drop of A2DP-era in_car=on rows
+def _ep(i, in_car, seen=None):
+    return {"id": f"e{i}", "subject": P, "target": DOOR, "signals": {"in_car": in_car},
+            "seen": {"in_car": seen or [in_car]}, "label": "hit", "status": "closed"}
+
+
+def _a2dp_store():
+    return _Store({"decisions": {
+        "garage_open": {"episodes": [_ep(1, "on"), _ep(2, "off"), _ep(3, "off", ["off", "on"])],
+                        "misses": [_ep(4, "on")], "lr_table": {"x": 1}},
+        "other": {"episodes": [_ep(5, "on")]},
+    }})
+
+
+@pytest.mark.asyncio
+async def test_a2dp_migration_drops_in_car_on_rows_once_and_logs_the_count(caplog):
+    store = _a2dp_store()
+    cal = Rig(store=store).cal
+    caplog.set_level("INFO")
+    await cal.async_load()
+    g = cal._raw_loaded["garage_open"]
+    assert [e["id"] for e in g["episodes"]] == ["e2"]  # e1 on, e3 seen on: dropped
+    assert g["misses"] == [] and g["lr_table"] == {}
+    assert [e["id"] for e in cal._raw_loaded["other"]["episodes"]] == ["e5"]
+    assert "a2dp_in_car_v1 migration dropped 3 garage_open" in caplog.text
+    assert store.saves == 1 and store.data["migrations"] == ["a2dp_in_car_v1"]
+    # Idempotent: a later CarPlay-era in_car=on row survives every re-load.
+    store.data["decisions"]["garage_open"]["episodes"].append(_ep(9, "on"))
+    caplog.clear()
+    cal2 = Rig(store=store).cal
+    await cal2.async_load()
+    assert [e["id"] for e in cal2._raw_loaded["garage_open"]["episodes"]] == ["e2", "e9"]
+    assert "migration dropped" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a2dp_migration_zero_rows_still_marks_and_logs(caplog):
+    store = _Store({"decisions": {"garage_open": {"episodes": [_ep(2, "off")]}}})
+    cal = Rig(store=store).cal
+    caplog.set_level("INFO")
+    await cal.async_load()
+    assert "a2dp_in_car_v1 migration dropped 0 garage_open" in caplog.text
+    assert cal._payload()["migrations"] == ["a2dp_in_car_v1"]
+    assert store.saves == 1 and store.data["migrations"] == ["a2dp_in_car_v1"]  # B-L5
