@@ -78442,7 +78442,7 @@
        "variables": {
         "E": {
          "title": "Climate",
-         "sub": "URA climate control is off: thermostats run on their own schedules \u00b7 tap one to change it",
+         "sub": "URA is not controlling the thermostats yet: they run on their own settings \u00b7 tap one to change it",
          "note": ""
         },
         "OWNER": ""

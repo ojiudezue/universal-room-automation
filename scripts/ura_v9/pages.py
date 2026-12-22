@@ -217,7 +217,7 @@ def climate_stats(R):
     if out_t or wx:
         names.append("out")
         cards.append(tile("out", js.CL_OUTSIDE, E={"t": out_t, "h": out_h, "wx": wx}, tap={"action": "more-info", "entity": out_t or wx}))
-    sub = ("URA climate control is off: thermostats run on their own schedules · tap one to change it" if not H.enabled("hvac")
+    sub = ("URA is not controlling the thermostats yet: they run on their own settings · tap one to change it" if not H.enabled("hvac")
            else "Thermostats by zone · tap one to change it")
     hdr = header("hdr", "Climate", sub)
     n = max(len(names), 1)

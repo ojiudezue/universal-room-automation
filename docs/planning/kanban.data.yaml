@@ -33652,6 +33652,7 @@ cards:
   swept_2026_12_20: "NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item."
 
 - id: WIGTON-URA-REENABLE-1
+  operator_2026-12-21_dash_ecobee_text: "'There is mention of the ecobee state in the v9 dash that need to change after we hook up the thermostats. Don't forget it' -> the Climate subtitle is generated from the HVAC coordinator switch at generation time (pages.py:220). Reworded now (no false 'own schedules' claim). RE-ENABLE CHECKLIST STEP: after Wigton HVAC is re-enabled, regenerate + save /ura-wigton-v9 so the Climate tab shows the HVAC page (zone tiles, Holding range, Keep my changes) instead of the 'not controlling' line; Puppet-screenshot to verify."
   car_energy_merge_2026-12-21: "Car tab merged into Energy for charger-only houses (07c0d066b, merged 2568f01af); Car tab removed; price card shows supplier text. 133 v9 tests. Puppet screenshots 412/1280 clean. Builder notes: profile lists 2 car photos not 3; desktop 'What URA may do' rows indented (pre-existing?)."
   apply_2026-12-21_rolled_back: "18:54-19:02 HVAC enabled per plan; live check FAILED: ecobees went to their own comfort settings (Upstairs/Master 70/75) not Omonele's 72/77, because EcobeeHomeKitStrategy.set_preset_range drops a range equal to the baseline (hvac_strategy.py ~2045-2049) and selects the device comfort setting. Verified in code. Rolled back 19:02: coordinator off; thermostats in heat 72/72/71 (verified live 19:08). Options and switches stay saved. Fix planned with DPM-PER-ZONE-HEAT-1 in PLANNING_ecobee_hold_and_per_zone_heat.md."
   operator_2026-12-21_car_energy_merge: "'Merge her existing car tab with the energy tab for Wigton. But dedupe. Maybe enable puppet on her instance? So you can refine.' Puppet 2.6.3 already running at Wigton; builder dispatched to merge Car into Energy (charger-only houses), fix the raw rate-file path on the price card, iterate with Puppet screenshots."
@@ -33712,7 +33713,7 @@ cards:
   due_note: "Tonight's two checks PASSED (12-21 overnight). Remaining: add HVAC once Omonele marks the thermostat section done (plan steps 5-8)."
   tier: 1
   created: "2026-10-10 16:00"
-  updated: "2026-12-21 19:23"
+  updated: "2026-12-21 20:04"
   origin: "Operator 2026-10-10: 'Let's write the conditions checks to bring URA back online.'"
   why: "URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls)."
   superseded_next_2026_12_19: "Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone -> Stage 3 after Omonele enrolled."
