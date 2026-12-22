@@ -123,6 +123,8 @@ from ..const import (
     NM_SECURITY_ACK_HAZARDS,
     # NM-IMAGE-1 (2026-08-11): security-image force-immediate.
     NM_HAZARD_EXTERIOR_PERSON,
+    NM_REPEAT_SKIPPED_ONE_PER_VISIT,
+    PERIMETER_VISIT_GAP_S,
     NM_SECURITY_HAZARDS,
     NM_ROUTE_REASON_FORCE_IMMEDIATE_SECURITY_IMAGE,
     NM_ROUTE_REASON_DND_SUPPRESSED_SECURITY_IMAGE,
@@ -184,6 +186,14 @@ from .energy_pool import _parse_hhmm
 from .signals import SIGNAL_NM_ALERT_STATE_CHANGED, SIGNAL_NM_ENTITIES_UPDATE
 
 _LOGGER = logging.getLogger(__name__)
+
+# NM-ROUTING-FORM-UNREAD-1 D4: per-person keys the Coordinator Manager routing
+# form saves at the top level of the options as {person_id: value}.
+_NM_FORM_PERSON_KEYS = (
+    CONF_NM_PERSON_ROUTING_MATRIX,
+    CONF_NM_PERSON_HAZARD_OVERRIDES,
+    CONF_NM_PERSON_DND_BYPASS_SEVERITIES,
+)
 
 # NM-ACK-CLEARS-ALL: bulk-ack authority levels for async_acknowledge.
 BULK_ACK_TRUSTED = "trusted"
@@ -2246,7 +2256,8 @@ class NotificationManager:
                 person_id, hazard_type, severity,
             )
             _matrix_branch = self._route_branch_label(
-                person_cfg, hazard_type, severity,
+                self._get_person_cfg(person_id) or person_cfg,
+                hazard_type, severity,
             )
             # D-LOW: compute once per recipient decision — not
             # recomputed later inside the audit row. FIX 1 v5.36.1: reuse
@@ -3348,10 +3359,28 @@ class NotificationManager:
                 reason="repeat_skipped_home_budget", digest=False,
             )
             return
+        # PERIMETER-ALERT-STORM-AWAY-1 D3: one visit = one alert. An
+        # exterior_person CRITICAL keeps the slot (ack target, cooldown) but
+        # never starts a repeat chain. Keyed strictly on the hazard string;
+        # the life-safety slot hold above runs first and is unchanged.
+        if self._exterior_person_no_repeat(hazard_type):
+            await self._cap_repeat_home(
+                reason=NM_REPEAT_SKIPPED_ONE_PER_VISIT, digest=False,
+            )
+            return
 
         # Start repeat timer
         self._alert_state = AlertState.REPEATING
         self._schedule_repeat()
+
+    @staticmethod
+    def _exterior_person_no_repeat(hazard_type: str | None) -> bool:
+        """D3: True iff this hazard is exterior_person and the visit gate is
+        on (``PERIMETER_VISIT_GAP_S`` > 0; 0 = pre-cycle repeat behaviour)."""
+        return (
+            hazard_type == NM_HAZARD_EXTERIOR_PERSON
+            and PERIMETER_VISIT_GAP_S > 0
+        )
 
     def _life_safety_slot_holds_against(self, new_hazard_type: str | None) -> bool:
         """True iff the active slot holds an unacked life-safety alert and the
@@ -3730,6 +3759,13 @@ class NotificationManager:
         self._refresh_config()
 
         data = self._active_alert_data
+        # PERIMETER-ALERT-STORM-AWAY-1 D3: a REPEATING exterior_person slot
+        # (restored from a pre-ship chain) is capped before any send.
+        if self._exterior_person_no_repeat(data.get("hazard_type")):
+            await self._cap_repeat_home(
+                reason=NM_REPEAT_SKIPPED_ONE_PER_VISIT, digest=False,
+            )
+            return
         # NM-PERIMETER-REPEAT-STORM-1: home cap — decided BEFORE any send so
         # a restored (post-restart) page follows the same rule.
         if self._repeat_home_cap_reached():
@@ -5783,7 +5819,16 @@ class NotificationManager:
         persons = self._config.get(CONF_NM_PERSONS, []) or []
         for person_cfg in persons:
             if person_cfg.get(CONF_NM_PERSON_ENTITY, "") == recipient_id:
-                return person_cfg
+                # NM-ROUTING-FORM-UNREAD-1 D4: the routing form saves
+                # {person_id: value} at the TOP level of the options; overlay
+                # it on a COPY (never the aliased options dict). Form values
+                # win; inner keys stay a fallback.
+                merged = dict(person_cfg)
+                for key in _NM_FORM_PERSON_KEYS:
+                    top = self._config.get(key)
+                    if isinstance(top, dict) and recipient_id in top:
+                        merged[key] = top[recipient_id]
+                return merged
         return None
 
     def _mute_active(self, person_id: str, channel: str) -> bool:
@@ -6099,6 +6144,11 @@ class NotificationManager:
             bool(cfg.get(CONF_NM_LIGHTS_ENABLED, False)),
             str(cfg.get(CONF_NM_LIGHTS_SEVERITY, "")),
             person_ids,
+            # D4 (LOW-8): a form save of any per-person routing key must
+            # re-materialize (a form-saved matrix stops materialization).
+            repr(cfg.get(CONF_NM_PERSON_ROUTING_MATRIX)),
+            repr(cfg.get(CONF_NM_PERSON_HAZARD_OVERRIDES)),
+            repr(cfg.get(CONF_NM_PERSON_DND_BYPASS_SEVERITIES)),
         )
 
     def _migrate_legacy_severity_to_matrix(self) -> None:
@@ -6131,7 +6181,9 @@ class NotificationManager:
             pid = person_cfg.get(CONF_NM_PERSON_ENTITY, "")
             if not pid:
                 continue
-            if person_cfg.get(CONF_NM_PERSON_ROUTING_MATRIX):
+            if (self._get_person_cfg(pid) or person_cfg).get(
+                CONF_NM_PERSON_ROUTING_MATRIX
+            ):
                 # Explicit operator-authored matrix — never overwrite
                 # (per-person router already consults person_cfg first).
                 continue

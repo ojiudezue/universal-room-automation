@@ -162,6 +162,16 @@ _real_dt_util.utcnow = lambda: _dt_real.now(_tz_real.utc)
 _perimeter.dt_util = _real_dt_util
 
 
+@pytest.fixture
+def visit_gate_off(monkeypatch):
+    """PERIMETER-ALERT-STORM-AWAY-1: pin a per-camera inner limit with the
+    house-wide visit gate at its kill switch (PERIMETER_VISIT_GAP_S = 0)."""
+    monkeypatch.setitem(
+        PerimeterAlertManager._visit_gate_decide.__globals__,
+        "PERIMETER_VISIT_GAP_S", 0,
+    )
+
+
 # --- Test helpers -------------------------------------------------------------
 
 class _FakeResidencyPresence:
@@ -554,6 +564,7 @@ def test_MUTATION_snapshot_threading_load_bearing():
         Mgr._resolve_snapshot_url_and_delay = orig
 
 
+@pytest.mark.usefixtures("visit_gate_off")
 def test_MUTATION_cooldown_load_bearing():
     """Neuter the cooldown short-circuit (set const to 0) → 3 triggers = 3 dispatches."""
     orig = _perimeter.PERIMETER_ALERT_COOLDOWN_SECONDS
@@ -957,6 +968,7 @@ def test_INV_XT_walker_replay_one_track_all_events_dispatch_at_cooldown_bound():
     assert tr.alert_count == 4
 
 
+@pytest.mark.usefixtures("visit_gate_off")
 def test_DCRIT1_loiterer_cooldown_expired_repeat_dispatches():
     """D-CRIT-1: a loiterer on the SAME camera whose per-camera cooldown
     has expired MUST dispatch again. Under the deleted suppress-and-return
@@ -990,6 +1002,7 @@ def test_DCRIT1_loiterer_cooldown_expired_repeat_dispatches():
     )
 
 
+@pytest.mark.usefixtures("visit_gate_off")
 def test_DCRIT2_distinct_second_person_same_camera_dispatches():
     """D-CRIT-2: a distinct SECOND person on the same camera after the
     first alert dispatched must still dispatch (the linker cannot re-id,
@@ -1763,6 +1776,7 @@ def test_egress_base_dedup_guard(monkeypatch):
     )
 
 
+@pytest.mark.usefixtures("visit_gate_off")
 def test_MUTATION_camera_key_dedup_load_bearing(monkeypatch):
     """Neuter `_camera_key_for_sensor` (returns raw entity_id per sensor)
     → the triple-fire test goes RED (2+ alerts instead of 1)."""

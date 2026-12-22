@@ -33,3 +33,14 @@ Doing step 2 without step 1 makes the unit rewrite URA's narrower range, and the
 - **Test:** `test_hvac_zone_baseline.py::test_zm_save_gap_change_reaches_wire_range_without_restart` (gap 5 → 3
   after one full pass sends 71/74; 3 → 5 widens to 71/76; unchanged config is a no-op).
 - **Live:** the Zone → Thermostat form shows the gap field with min 3.
+
+## Validated 2026-12-22 15:07 (live, both houses restarted 15:02)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Installed at both houses | PASS | `update.universal_room_automation_update` installed v5.109.12 at Madrone and Wigton; `hvac_const.py:798` reads `HVAC_THERMOSTAT_MIN_DELTA_MIN_F: Final = 3.0` on both |
+| Wigton gap unchanged | PASS | Zone Manager options: Back hallway, Entertainment Zone, Master Suite, Upstairs Zone all `hvac_thermostat_min_delta_f` = 5.0 |
+| Held ranges unchanged | PASS | 15:07: Master Suite 71/76, Upstairs 72/77, Downstairs 72/77 (Home), same as before the restart |
+| Form accepts 3 | PASS | Master Suite → Thermostat form: number selector min 3.0, max 10.0, default 5.0 |
+| No new URA errors | PASS | Core log scan after restart at both houses: no `universal_room_automation` ERROR/Traceback lines |
+| Gap change applies without restart | In-suite only | `test_zm_save_gap_change_reaches_wire_range_without_restart`; live once Omonele lowers the ecobee minimum and the gap is set to 3 |

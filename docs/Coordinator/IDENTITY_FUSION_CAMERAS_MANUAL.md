@@ -588,6 +588,16 @@ Cycle-3 resolver-legs work, 2026-08-07). Alerts today say "person
 detected" — the identity-consuming version is the card
 `PERIMETER-ALERT-NAME-PERSON-1` (see §6).
 
+**v5.109.13 (PERIMETER-ALERT-STORM-AWAY-1) — one alert per visit.** Notification consumer class; consumes the F4-ish
+"person seen by an exterior camera at T" fact, produces nothing, never feeds the census, never acts on identity. A
+house-wide visit opens on the first exterior_person dispatch at >= HIGH (`PERIMETER_VISIT_MIN_SEVERITY`); later
+sightings at <= the visit's highest dispatched severity fold (gate row `gate: visit, suppressed: true`) until 900 s
+pass with no accepted sighting or the visit is 3600 s old; a strictly higher severity breaks through as "Person
+Escalated". The in-flight key is now reserved before the first await (the two NVR legs of one camera can no longer
+both dispatch). NM gives an exterior_person CRITICAL the ack slot but no repeat chain. Counters `visits_opened`,
+`sightings_folded`, `visit_breakthroughs`, `storm_tripwire_last` ride the exterior open-tracks diagnostic sensor.
+Intruder / life-safety paths are untouched (they never pass through `PerimeterAlertManager`).
+
 **v5.107.0 (PERIMETER-FP-STREET-NOISE-1) additions** — all demote-only (floor
 LOW, never silence), decisions on the exterior open-tracks diagnostic sensor
 under `gate_decisions_by_camera`:

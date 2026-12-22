@@ -368,7 +368,17 @@ def test_window_expires_and_emits_resumed_note():
         _now() - timedelta(seconds=1)
     )
     nm._perimeter_silence_last_notified_expiry = None
-    before_tasks = len(nm._pending_note_coros)
+    # PERIMETER-ALERT-STORM-AWAY-1 D3: an exterior_person CRITICAL now ends
+    # in the ack-equivalent COOLDOWN (its countdown task is also captured
+    # here), so count only the resumed-note coroutines.
+    def _resumed():
+        return len([
+            c for c in nm._pending_note_coros
+            if getattr(getattr(c, "cr_code", None), "co_name", "")
+            == "_emit_perimeter_window_resumed_note"
+        ])
+
+    before_tasks = _resumed()
     _run(nm.async_notify(
         coordinator_id="perimeter",
         severity=Severity.CRITICAL,
@@ -380,7 +390,7 @@ def test_window_expires_and_emits_resumed_note():
     # Window cleared.
     assert nm._perimeter_silence_until is None
     # Exactly one resumed-note task queued.
-    assert len(nm._pending_note_coros) == before_tasks + 1
+    assert _resumed() == before_tasks + 1
     # A second tick after expiry MUST NOT emit another resumed note
     # (idempotence via _perimeter_silence_last_notified_expiry).
     _run(nm.async_notify(
@@ -391,7 +401,7 @@ def test_window_expires_and_emits_resumed_note():
         hazard_type=NM_HAZARD_EXTERIOR_PERSON,
         location="front",
     ))
-    assert len(nm._pending_note_coros) == before_tasks + 1
+    assert _resumed() == before_tasks + 1
     # Drain queued coros so they don't warn on GC.
     for c in nm._pending_note_coros:
         c.close()

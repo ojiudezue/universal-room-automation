@@ -27,6 +27,7 @@ import pytest
 
 # Reuse the founding-case bootstrap (stub HA modules + module loader).
 from quality.tests.perimeter.test_circling_founding_case import (
+    _visit_gate_off,  # noqa: F401 — autouse: visit gate at kill switch
     CAMS,
     SENSORS,
     PerimeterAlertManager,

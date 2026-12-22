@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "469",
+  "author": "ojiudezue",
+  "session_id": "claude_20261222_220146_ship_v5_109_13",
+  "timestamp": "2026-12-22T22:01:46Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.13 shipped: One outdoor-person alert per visit; routing form now read",
+  "summary": "One outdoor-person alert per visit; routing form now read",
+  "why": "With the house away the Sonoff window camera paged all four channels at CRITICAL and NM re-sent every 5 minutes until acked: 194 repeat sends in 7 days, 73 alerts for one pool-service visit. The operator asked that one visit become one alert and outdoor-person alerts go only to push and WhatsApp. The visit gate sits only on the outdoor-person path so intrusion and severity raises are never held, and the routing half needed the router to read where the options form saves, which it never did.",
+  "implications": "Shipped PERIMETER-ALERT-STORM-AWAY-1, NM-ROUTING-FORM-UNREAD-1 at v5.109.13; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.13.md (Live criteria).",
+  "revisit_trigger": "If an away-house outdoor visit gets more than one page, or a real intrusion ever arrives during an open visit and is delayed, re-open; the kill switch is PERIMETER_VISIT_GAP_S=0.",
+  "refs": {
+    "cards": [
+      "PERIMETER-ALERT-STORM-AWAY-1",
+      "NM-ROUTING-FORM-UNREAD-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.13.md"
+    ],
+    "release_notes": "Outdoor-person alerts: one alert per visit across all cameras (a visit ends after 15 min with no sighting, re-alerts after 60 min); no 5-minute re-sends; two cameras firing together send once; a higher severity still breaks through; door/window intrusion alerts untouched. The per-person routing form (hazard overrides, routing matrix, DND) is now actually used by the router."
+  }
+}

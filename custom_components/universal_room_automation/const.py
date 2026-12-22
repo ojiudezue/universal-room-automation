@@ -1,6 +1,6 @@
 """Constants for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.12
+# Universal Room Automation vv5.109.13
 # Build: 2026-03-20
 # File: const.py
 # v3.3.5.1: Fixed OptionsFlow abort messages (no_zones_configured), expanded device sensors,
@@ -31,7 +31,7 @@ DOMAIN: Final = "universal_room_automation"
 
 # Integration info
 NAME: Final = "Universal Room Automation"
-VERSION: Final = "v5.109.12"
+VERSION: Final = "v5.109.13"
 
 # EC-LOADED-VS-INSTALLED-VERSION-1 — how often the on-disk manifest is re-read
 # to detect an installed-but-not-restarted deploy. Rung 1 (module constant):
@@ -2517,6 +2517,28 @@ DEFAULT_PERIMETER_ALERT_END: Final = 5      # 5 AM
 DEFAULT_PERIMETER_VEHICLE_HOURS_START: Final = DEFAULT_PERIMETER_ALERT_START
 DEFAULT_PERIMETER_VEHICLE_HOURS_END: Final = DEFAULT_PERIMETER_ALERT_END
 PERIMETER_ALERT_COOLDOWN_SECONDS: Final = 300  # 5 minutes
+
+# PERIMETER-ALERT-STORM-AWAY-1 (PLANNING_perimeter_alert_storm_and_routing.md
+# §6). Rung 1 (module const): these suppress security-adjacent alerts, so a
+# change must be a reviewed code change, never a live slider.
+# One house-wide "visit": after the first exterior_person dispatch at >=
+# PERIMETER_VISIT_MIN_SEVERITY, further sightings at <= the visit's highest
+# dispatched severity fold (no alert) until PERIMETER_VISIT_GAP_S passes
+# with no accepted sighting, or the visit is PERIMETER_VISIT_MAX_S old.
+# Kill switch: PERIMETER_VISIT_GAP_S = 0 -> no visit gate AND the NM
+# exterior_person no-repeat branch is skipped (byte-identical to pre-cycle).
+PERIMETER_VISIT_GAP_S: Final = 900  # §1 measured: curve flattens after 15 min
+PERIMETER_VISIT_MAX_S: Final = 3600  # 0 = no age cap
+PERIMETER_VISIT_MIN_SEVERITY: Final = "HIGH"  # producer-owned; "CRITICAL" = away/night only
+# D6 trip-wire: > this many >= HIGH exterior_person dispatches in
+# PERIMETER_VISIT_STORM_WINDOW_S sends one NM MEDIUM, at most once per
+# PERIMETER_VISIT_STORM_RENOTIFY_S. 0 = off.
+PERIMETER_VISIT_STORM_ALARM: Final = 6
+PERIMETER_VISIT_STORM_WINDOW_S: Final = 3600
+PERIMETER_VISIT_STORM_RENOTIFY_S: Final = 86400
+# NM outcome-row reason for an exterior_person CRITICAL that takes the ack
+# slot but starts no repeat chain (D3).
+NM_REPEAT_SKIPPED_ONE_PER_VISIT: Final = "repeat_skipped_one_per_visit"
 
 # ----------------------------------------------------------------------------
 # CONSOL-1 (v-next) — universal llmvision enrichment (D3 + D4).

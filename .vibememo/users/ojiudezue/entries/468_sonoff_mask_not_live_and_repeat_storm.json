@@ -1,0 +1,25 @@
+{
+  "format_version": "2.1",
+  "entry_id": "468",
+  "author": "ojiudezue",
+  "session_id": "claude_20261222_sonoff_alerts",
+  "timestamp": "2026-12-22T21:08:30Z",
+  "type": "pivot",
+  "weight": "significant",
+  "title": "Sonoff window alerts: the mask was never live, zones can't help URA, and the volume is URA's own 5-minute CRITICAL repeats",
+  "summary": "Corrected a probe claim that the 08:29 Frigate street mask had cut detections. Every detection after it sat inside the mask; Frigate 2 had not loaded the file edit. Restarted Frigate. Dropped the approved required-zone idea because zones don't filter the sensor URA reads. The alert-storm plan found CRITICAL exterior_person alerts re-sending every 5 minutes while away; ruled no repeats within a visit, per the operator's words.",
+  "why": "Read the events, not the rate. The probe compared hourly counts across days, and 12-21 was inflated by a pool-service visit. Reading each event's box showed feet at y 0.51-0.52 on every post-edit detection, inside the mask (y<0.56). The container had started 12-21 09:26, before the edit. Frigate's camera-level person_occupancy is not zone-limited, so a required zone would only change Frigate's review alerts. The operator said 'One visit becomes one alert', which rules out the planner's alternative of repeating while the person is still seen.",
+  "alternatives_considered": [
+    "Add a Frigate required zone (approved as option 1): doesn't reach URA's input",
+    "Drop the camera from perimeter_cameras: loses walk-in coverage",
+    "Repeat while the person is still seen: contradicts the operator's 'one alert'"
+  ],
+  "implications": "Any Frigate 2 config file edit needs a container restart, plus a detection check, before it counts as applied; the API config view isn't proof. Alert dedup must sit only on the exterior_person path, so door/window intrusion and severity rises stay unsuppressed.",
+  "confidence": "high",
+  "revisit_trigger": "If the 09:00 12-23 check shows street detections (feet y<0.56, x>0.19) after the 15:04 restart, the mask semantics differ from the docs in 0.18.4.",
+  "refs": [
+    "PERIMETER-ALERT-STORM-AWAY-1",
+    "docs/planning/PLANNING_perimeter_alert_storm_and_routing.md",
+    "homelab-automation docs/CONFIGS.md Frigate2 row"
+  ]
+}
