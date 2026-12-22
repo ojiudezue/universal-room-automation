@@ -65,8 +65,8 @@ looked, so no routing change could be made from the UI.
 2. **Sonoff window camera:** add a Frigate required zone (homelab side; outside this build).
 
 ## Acceptance criteria
-- **Test:** `test_perimeter_visit_gate.py` (14), `test_perimeter_inflight_race.py` (11 incl. 8 exit cases),
-  `test_nm_exterior_person_no_repeat.py` (7), `test_nm_routing_form_seam.py` (8). Every load-bearing site has a named
+- **Test:** `test_perimeter_visit_gate.py` (14), `test_perimeter_visit_gate_fixup.py` (20, review fix-up), `test_perimeter_inflight_race.py` (11 incl. 8 exit cases),
+  `test_nm_exterior_person_no_repeat.py` (9), `test_nm_routing_form_seam.py` (11). Every load-bearing site has a named
   test that goes red when that site is neutered (drill table in the build report).
 - **Live:** `notification_log` shows one `exterior_person` CRITICAL summary row per visit and no `[audit]` repeat rows
   for `exterior_person` after it; the slot's outcome row is `repeat_skipped_one_per_visit` with `acknowledged = 1`.
@@ -79,6 +79,8 @@ looked, so no routing change could be made from the UI.
 - **Live:** `storm_tripwire_last` attribute present (null expected).
 
 ## Not done / deferred
+- Accepted (review A-LOW): an outdoor-person CRITICAL that skips its repeat chain also ends any alert-lights pattern
+  the first notify started, as an ack does (`_cap_repeat_home`). Per plan D3 the slot ends in the ack-equivalent state.
 - Overrides widening past the global severity floor (HIGH to WhatsApp): parked per plan D5, config workaround documented
   there.
 - Registry lookup for `_camera_key_for_sensor`: REGISTRY-NOT-NAMES-1 (unchanged, no new name inference added).

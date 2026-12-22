@@ -3088,11 +3088,11 @@ class PerimeterAlertManager:
             self._visit_pending = None
             pending = None
         if pending is not None:
-            if severity > pending["severity"]:
+            if severity > self._visit_ceiling(pending, "severity"):
                 self._visit_record(cam_key, entity_id, now, "breakthrough_pending",
                                    severity, suppressed=False)
                 return {"action": "breakthrough",
-                        "token": self._visit_token("breakthrough", severity, now, cam_key)}
+                        "token": self._visit_raise_token(pending, severity, now, cam_key)}
             if pending.get("held") is not None:
                 # Newest wins; the displaced held sighting is folded.
                 self._visit_stats["sightings_folded"] += 1
@@ -3105,11 +3105,11 @@ class PerimeterAlertManager:
             return {"action": "hold"}
         if self._visit_is_open(now):
             v = self._visit
-            if severity > v["max_severity_sent"]:
+            if severity > self._visit_ceiling(v, "max_severity_sent"):
                 self._visit_record(cam_key, entity_id, now, "breakthrough",
                                    severity, suppressed=False)
                 return {"action": "breakthrough",
-                        "token": self._visit_token("breakthrough", severity, now, cam_key)}
+                        "token": self._visit_raise_token(v, severity, now, cam_key)}
             v["last_seen_at"] = now
             v["cameras_seen"].add(cam_key)
             v["folded_count"] += 1
@@ -3123,6 +3123,25 @@ class PerimeterAlertManager:
         return {"action": "open", "token": tok}
 
     @staticmethod
+    def _visit_ceiling(rec: dict[str, Any], key: str) -> Severity:
+        """Review A-MED: the comparison ceiling includes a raise still in
+        flight, so two concurrent raises cannot both break through."""
+        ceiling = rec[key]
+        raising = rec.get("raise_in_flight")
+        if raising is not None and raising > ceiling:
+            ceiling = raising
+        return ceiling
+
+    def _visit_raise_token(
+        self, rec: dict[str, Any], severity: Severity, now: datetime,
+        cam_key: str,
+    ) -> dict[str, Any]:
+        rec["raise_in_flight"] = severity
+        tok = self._visit_token("breakthrough", severity, now, cam_key)
+        tok["record"] = rec
+        return tok
+
+    @staticmethod
     def _visit_token(kind: str, severity: Severity, now: datetime,
                      cam_key: str) -> dict[str, Any]:
         return {"kind": kind, "severity": severity, "at": now,
@@ -3133,6 +3152,9 @@ class PerimeterAlertManager:
         v = self._visit
         if v is not None and self._visit_is_open(at):
             v["max_severity_sent"] = max(v["max_severity_sent"], severity)
+            # Review A-LOW: a late-resolving opener may predate the visit.
+            if at < v["opened_at"]:
+                v["opened_at"] = at
             if at > v["last_seen_at"]:
                 v["last_seen_at"] = at
             v["cameras_seen"].add(cam_key)
@@ -3154,6 +3176,11 @@ class PerimeterAlertManager:
         min_sev = self._visit_min_severity()
         accepted = bool(ok) and severity is not None and severity >= min_sev
         if token["kind"] == "breakthrough":
+            rec = token.get("record")
+            if rec is not None and rec.get("raise_in_flight") == token["severity"]:
+                # Success: the raise lands in max_severity_sent below (or the
+                # pending opener's accept). Failure: drop it.
+                rec["raise_in_flight"] = None
             if accepted:
                 self._visit_accept(token["at"], severity, token["camera"])
                 self._visit_stats["visit_breakthroughs"] += 1
@@ -3180,6 +3207,19 @@ class PerimeterAlertManager:
         if not self._active or getattr(self.hass, "is_stopping", False):
             return
         if (dt_util.now() - held["at"]).total_seconds() >= float(PERIMETER_VISIT_GAP_S):
+            return
+        # Review B-LOW-1: a break-through already opened the visit -> the
+        # held sighting folds into it instead of re-opening.
+        v = self._visit
+        if (
+            v is not None and self._visit_is_open(held["at"])
+            and held["severity"] <= v["max_severity_sent"]
+        ):
+            if held["at"] > v["last_seen_at"]:
+                v["last_seen_at"] = held["at"]
+            v["cameras_seen"].add(held["camera"])
+            v["folded_count"] += 1
+            self._visit_stats["sightings_folded"] += 1
             return
         if self._visit_pending is not None:
             # Another opening dispatch already holds the reservation; the

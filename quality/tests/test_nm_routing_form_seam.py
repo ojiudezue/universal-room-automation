@@ -240,3 +240,27 @@ async def test_notify_summary_row_shows_override_branch(make_flow):
     assert set((rows[0]["channel"] or "").split(",")) == {"companion", "whatsapp"}
     nm._send_pushover.assert_not_awaited()
     nm._send_imessage.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key,value", [
+    (CONF_NM_PERSON_HAZARD_OVERRIDES, OVERRIDE),
+    (CONF_NM_PERSON_DND_BYPASS_SEVERITIES, {P: ["MEDIUM"]}),
+])
+async def test_legacy_key_changes_on_override_and_dnd_save(make_flow, key, value):
+    opts0 = await _save(make_flow, _base_options(), {})
+    nm, entry = _nm(opts0)
+    key0 = nm._legacy_matrix_key()
+    entry.options = await _save(make_flow, opts0, {key: value})
+    nm._refresh_config()
+    assert nm._legacy_matrix_key() != key0
+
+
+def test_non_dict_top_level_value_ignored():
+    """A malformed top-level value (list) is ignored, not indexed."""
+    opts = dict(_base_options())
+    opts[CONF_NM_PERSON_HAZARD_OVERRIDES] = [P]
+    nm, _ = _nm(opts)
+    cfg = nm._get_person_cfg(P)
+    assert CONF_NM_PERSON_HAZARD_OVERRIDES not in cfg
+    assert nm._route_for_recipient(P, "exterior_person", Severity.CRITICAL) == ALL4

@@ -141,3 +141,31 @@ async def test_kill_switch_restores_repeats(monkeypatch):
     await rig.tick()
     assert rig.resends() == 1
     assert rig.rows(SKIP) == []
+
+
+def _digest_rows(rig):
+    return [r for r in rig.db.rows if r.get("channel") == "digest"]
+
+
+@pytest.mark.asyncio
+async def test_enter_alerting_skip_writes_no_digest(monkeypatch):
+    rig = _Rig(monkeypatch, "home_day")
+    await rig.arm("exterior_person")
+    assert len(rig.rows(SKIP)) == 1
+    assert _digest_rows(rig) == []
+
+
+@pytest.mark.asyncio
+async def test_restored_slot_skip_writes_no_digest(monkeypatch):
+    row = {
+        "id": 7,
+        "coordinator_id": "perimeter_alert", "title": "Perimeter Alert",
+        "message": "Person on porch", "hazard_type": "exterior_person",
+        "location": "front_yard", "timestamp": T0.isoformat(),
+    }
+    rig = _Rig(monkeypatch, "away", db=_FakeDB(active_row=row))
+    rig.now[0] = T0 + timedelta(seconds=600)
+    await rig.nm._recover_state_from_db()
+    await rig.tick()
+    assert len(rig.rows(SKIP)) == 1
+    assert _digest_rows(rig) == []
