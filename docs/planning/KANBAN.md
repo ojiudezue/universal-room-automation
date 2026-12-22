@@ -2066,7 +2066,8 @@ _created 2026-12-21 18:04 · updated 2026-12-21 18:36 · initial_
 
 ### `NM-DIGEST-TIME-HHMMSS-1` - NM digest never scheduled when the time was saved from the options form (HH:MM:SS) — _#2 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
 status: **shipped_organic** - approval: **implied**
-_created 2026-12-19 · updated 2026-12-22 02:32_
+_created 2026-12-19 · updated 2026-12-22 10:28_
+- **⏰ Due:** 2026-12-22 18:15 — v5.109.10 live: confirm Madrone evening digest row in notification_log after 18:00; then done
 - **Problem / Solution:**
   - Problem: when the person's digest time is saved through the URA options form, Home Assistant stores it with seconds ('08:00:00'), and the Notification Manager only understands '08:00', so it logs a warning and never sends that person's d...
 - **Why:** Found 12-19 enabling NM at Wigton: the persons step's TimeSelector returns '08:00:00'; NotificationManager does hour, minute = map(int, morning_time.split(':')) (notification_manager.py:6257, evening :6278), which raises ValueError on th...
