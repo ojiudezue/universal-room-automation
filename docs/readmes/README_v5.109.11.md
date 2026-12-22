@@ -73,3 +73,14 @@ Repair from this release.
   comfort-value save holds the device profile as it is until S10 rewrites it (same cadence as D-LOW-1).
 - C-G16: the startup audit's resolver-None branch is unreachable in production (the coordinator always wires the
   resolver); kept as the byte-identical fallback, tested directly.
+
+## Validated 2026-12-22 (post-restart, both houses, ~14:25 CT)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Installed at both houses | PASS | manifest `v5.109.11` at Madrone and Wigton after `update.install` |
+| Houses back in the right state | PASS | Madrone `sensor.universal_room_automation_house_state` = away; Wigton = home_day |
+| Unset path unchanged (INV-C) | PASS | every `sensor.ura_hvac_coordinator_*zone_*_status` `comfort_ranges` source = house for home/sleep/away/vacation at both houses; Wigton ecobees hold 72/77 (house Home), Madrone Carriers on away |
+| No new URA errors after restart | PASS | log scan: one Energy `switch.turn_on` failure on a Moes Wi-Fi smart plug (device offline, not this release); no hvac/config_flow tracebacks |
+| L1/L3/L3b Master Suite 71/76, 69/74, 67/77 | PENDING operator | needs the zone ranges entered (operator chose to enter them); then L1 read within minutes, L3 after Wigton Sleep, L3b on next Away |
+| House-value hints and preset-named errors in the form | PENDING operator | seen when the operator opens Zone comfort ranges |
