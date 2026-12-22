@@ -947,8 +947,10 @@ async def test_zm_refresh_sibling_disagreement_is_range_and_fast_run_skips(mods,
     coord, hass = _rig(mods, monkeypatch)
     coord.zone_manager.zones[ZONE].thermostat_hold_style = "select"
     zm = make_zone_manager_entry(
-        zones={"A": {"zone_thermostat": ENT, "zone_rooms": [], "hvac_thermostat_hold_style": "select"},
-               "B": {"zone_thermostat": ENT, "zone_rooms": []}},
+        # The `select` sibling comes LAST so a last-wins read (no sibling
+        # rule) would yield `select`: only the rule gives `range`.
+        zones={"A": {"zone_thermostat": ENT, "zone_rooms": []},
+               "B": {"zone_thermostat": ENT, "zone_rooms": [], "hvac_thermostat_hold_style": "select"}},
         entry_id="zm_eco",
     )
     hass.config_entries._entries.append(zm)
