@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T18:40:55-06:00_ - _Data commit: `1a87a5bb40a5`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T18:45:31-06:00_ - _Data commit: `346040a1fbaf`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -248,17 +248,18 @@ _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
 
 ### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#14 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **pre_planning** - approval: **unreviewed**
-_created 2026-12-20 12:48 · initial_
+_created 2026-12-20 12:48 · updated 2026-12-21 19:01 · refined_
 - **Problem / Solution:**
   - Problem: URA lets each zone have its own cooling range (Dynamic Preset Management) but every zone gets the same house-wide heating numbers, and DPM only runs inside the Energy coordinator, so a house without solar/battery gets no per-zon...
 - **Origin:** 2026-12-20 - Operator on Wigton climate: 'we built all this thermostat abstraction layer in URA for this purpose. Does it not work' / 'We have DPM' / 'It adjusts the range' / 'what is the most parsimonious and smallest change we can make...
 - **Why:** Verified 12-20: PresetOverride.heat_low/heat_high are 'reserved; not exposed' (preset_overrides.py:40-66); DPM emits only cool_low/cool_high (both cooling bounds) per zone per weather bucket (dynamic_preset.py:927-958); S10 always takes ...
-- **Next:** Me: plan after the garage + training arcs (operator order: Wigton, garage, training). Not started.
+- **Next:** Build after EC-SWITCH-RESTORE-ON-RELOAD-1 ships: plan (Tier 2, ura-planner) wiring heat_low/heat_high through preset_overrides.resolve_range -> S10 -> arrester reference; Wigton Master Suite 71/69/67 is the acceptance case.
 - **Tags:** tier-2db, institutional-context, numbers-get-knobs, hvac-state-of-play-required
 - **Parsimony:** [BUILD (portability), after the garage + training arcs per operator order; Wigton today: Omonele sets ecobee comfort settings.] No per-zone heating range anywhere in URA.
 - **Refs:** docs/planning/PLANNING_wigton_climate_stage.md
-- **Forensic keys (1):**
+- **Forensic keys (2):**
   - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
+  - `finding_2026-12-21_half_built`: Operator: 'I thought we built this already?' Half right. Per-zone overrides exist (domain_coordinators/preset_overrides.py: PresetOverride.zone_id, get_active_overrides, resolve_range) and drive guest mode + DPM per zone, but resolve onl...
 
 ### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#15 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **energy** - status: **pre_planning**
@@ -895,11 +896,12 @@ _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-21 18:45_
+_created 2026-10-10 16:00 · updated 2026-12-21 19:01_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** Planner writing PLANNING_wigton_hvac_enable.md (URA holds Omonele's per-preset temps itself via the ecobee-HomeKit adapter + arrester; HC switch diff vs Madrone; v9 HVAC tab). Then apply steps (config), live check, show HVAC tab. No ask ...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (50):**
+- **Forensic keys (51):**
+  - `climate_tab_2026-12-21`: v9 Climate tab now shows Wigton's HVAC page (3 zone tiles, behaviours, Keep my changes). Merged 32d85e66f, saved to /ura-wigton-v9 19:02 (37 views). VERIFY on a phone.
   - `operator_2026-12-21_hvac_without_her`: "Do it without her. Ura manages thermostats and actually has an arrester to manage changes. We should use that. Check hc things we should turn on please and show in the hvac tab as well. See madrone as reference"
   - `thermostat_probe_2026-12-21`: Operator OK ('Ok'). 18:39 select.game_room_ecobee_upstairs_current_mode -> home (HTTP 200, select reads home). climate.game_room_ecobee_upstairs heat target 67 -> 70, held at 70 a minute later (current 75). Omonele's doc says Upstairs Ho...
   - `correction_2026-12-21_homekit`: WRONG claim (mine, in chat 12-21 ~18:20): 'over HomeKit, URA can't switch these thermostats between Home, Sleep and Away'. Refuted by code + doc: EcobeeHomeKitStrategy (hvac_strategy.py:199-240, SHIPPED v5.103.40, never live-validated) h...
