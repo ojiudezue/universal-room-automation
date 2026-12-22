@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T16:10:09-06:00_ - _Data commit: `1bbfccccbb8d`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T16:23:08-06:00_ - _Data commit: `629c2e5838ef`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -46,14 +46,15 @@ _created 2026-12-22 03:24 · updated 2026-12-22 07:17 · initial_
 
 ### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **investigating** - approval: **explicit**
-_created 2026-12-22 16:23 · initial_
+_created 2026-12-22 16:23 · updated 2026-12-22 16:28 · refined ×1_
 - **Problem / Solution:**
   - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
 - **Origin:** 2026-12-22 - after the Sonoff alert storm and the routing-form gap
 - **Why:** 12-22: the Sonoff storm was 4 channels x 5-min repeats; the routing form had never been read by the router; WhatsApp alerts arrive silently; several HVAC notifications reach nobody (HVAC-S10-NOTIFY-UNDELIVERED-1). Model: PLANNING_garage_...
 - **Next:** Me: measurement probe (every alert at both houses, 30 days) + code/settings inventory in parallel -> AUDIT_nm_alerts_simplicity.md with a default per alert and a proposed minimal surface -> operator review.
-- **Forensic keys (1):**
+- **Forensic keys (2):**
   - `operator_2026_12_22_scope`: "Mere mortals with limited attention spans will use this. The simplicity work you did in the garage is a good example. We also need to make sure we understand what a good default looks like"
+  - `operator_2026_12_22_config_layer`: "Let's add the configuration layer to the simplification and how sprawling it is to set simple notifications for a house or person"
 
 ### `SUITE-ORDER-POLLUTION-1` - Presence tests fail order-dependently in large batches (suite hygiene) — _#3 · WSJF 1.9 · v8 tc3 u4 /e8_
 thread: **platform** - status: **investigating**
