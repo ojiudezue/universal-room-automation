@@ -41,7 +41,7 @@ PROFILES = {
         # device class or translation key). Each must be an entity of the device that owns the configured charger switch
         # (CM energy_evse_a_switch_entity) or it is dropped. car_photos: [phone, wide] images of the car it charges.
         "charger": {"status": "sensor.evipower_dfk9_status", "session_duration": "sensor.evipower_dfk9_session_duration",
-                    "car_photos": ["/local/ura/range_rover_1.jpg", "/local/ura/range_rover_2.jpg"]},
+                    "car_photos": ["/local/ura/range_rover_1.jpg", "/local/ura/range_rover_2.jpg", "/local/ura/range_rover_3.jpg"]},
         # Quick actions (no Security coordinator here, so the page is built from this house's own controls).
         # scripts: the house's whole-house scripts by role; each must exist in the registry or it is dropped.
         # switch_platforms / light_platforms: integrations whose switch / light entities are the room light (and fan)
