@@ -549,8 +549,12 @@ Process:
 ## 12. Open decisions (default in bold)
 
 - **O1** Flip the ecobee default to range, select opt-in. **Yes.**
-- **O2** Arrester ON at Wigton only after D0 shows no schedule steps, or after the account holder turns schedules off in
-  the app. **Default: wait.** D3 watches meanwhile, and S1 reclaims a schedule step on the next tick.
+- **O2** **Arrester ON at Wigton at re-enable (operator ruling).** The operator answered this before the plan was written:
+  "Trust it, watch the arrester", and "Ura manages thermostats and actually has an arrester to manage changes. We should
+  use that." D0 runs before re-enable as evidence only; if D0 or the arrester's own ledger shows ecobee schedule steps
+  booked as manual overrides, that is the signal to ask Omonele. D0 does not gate the arrester. (Restored 12-21: the
+  rev after the plan reviews dropped the ruling recorded in f9b9eadcc and reverted to "wait"; Build 1 review B caught
+  the mismatch.)
 - **O3** Per-zone values seasonal? **No.**
 - **O4** Carrier zone with per-zone values outside the rollout: **allow; raise Repair
   `zone_comfort_range_carrier_outside_rollout`.**
