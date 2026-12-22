@@ -1326,6 +1326,7 @@ MIRROR_KEYS_ZONE_HVAC: frozenset[str] = frozenset({
     "hvac_ac_ramp_zone_enabled",
     "zone_vacancy_sweep_enabled",  # tied to thermostat-level cooling decisions
     "hvac_thermostat_min_delta_f",  # W1-C P2: a property of the thermostat
+    "hvac_thermostat_hold_style",  # DPM-PER-ZONE-HEAT-1: a property of the thermostat
 })
 
 # zone_energy: physical AC sub-circuit power/energy sensors are tied to the
@@ -12142,9 +12143,12 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
         from .domain_coordinators.hvac_const import (
             CONF_HVAC_AC_LOAD_SENSOR,
             CONF_HVAC_AC_RAMP_ZONE_ENABLED,
+            CONF_HVAC_THERMOSTAT_HOLD_STYLE,
             CONF_HVAC_THERMOSTAT_MIN_DELTA_F,
             DEFAULT_HVAC_AC_RAMP_ZONE_ENABLED,
+            DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE,
             DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F,
+            HVAC_THERMOSTAT_HOLD_STYLES,
         )
 
         if zm_result:
@@ -12250,6 +12254,25 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                         min=5, max=10, step=1,
                         unit_of_measurement="°F",
                         mode=selector.NumberSelectorMode.BOX,
+                    )
+                ),
+                # DPM-PER-ZONE-HEAT-1 Build 1 (operator ruling O1): how URA
+                # holds a preset on a range-holding thermostat (ecobee).
+                # `range` (default) = URA's numbers; `select` = the
+                # thermostat's own comfort settings (option C). Mirrored.
+                vol.Optional(
+                    CONF_HVAC_THERMOSTAT_HOLD_STYLE,
+                    default=(
+                        _zmerged.get(CONF_HVAC_THERMOSTAT_HOLD_STYLE)
+                        if _zmerged.get(CONF_HVAC_THERMOSTAT_HOLD_STYLE)
+                        in HVAC_THERMOSTAT_HOLD_STYLES
+                        else DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE
+                    ),
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=list(HVAC_THERMOSTAT_HOLD_STYLES),
+                        translation_key="hvac_thermostat_hold_style",
+                        mode=selector.SelectSelectorMode.DROPDOWN,
                     )
                 ),
             }),

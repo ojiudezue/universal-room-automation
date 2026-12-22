@@ -1,6 +1,6 @@
 """Switch platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.8
+# Universal Room Automation vv5.109.9
 # Build: 2026-01-02
 # File: switch.py
 #
@@ -519,6 +519,9 @@ async def async_setup_entry(
             # OFF here = feature disabled at runtime; const False =
             # feature dead in the build.
             MemoryNMConditioningSwitch(hass, entry),
+            # DECISION-TRAINING-MODE-1 D5: v9 Setup page visibility
+            # (display only; no decision logic reads it).
+            ShowSetupPageSwitch(hass, entry),
         ])
         # v5.10.0 D5: per-person MF DND switches. Read tracked_persons
         # from the INTEGRATION entry (source of truth for persons).
@@ -1336,6 +1339,54 @@ class MemoryNMConditioningSwitch(SwitchEntity, RestoreEntity):
         if last_state is not None and last_state.state in ("on", "off"):
             self._is_on = last_state.state == "on"
 
+
+
+class ShowSetupPageSwitch(SwitchEntity, RestoreEntity):
+    """DECISION-TRAINING-MODE-1 D5: show the Setup page in the v9 dashboard.
+
+    Entity: switch.ura_coordinator_manager_show_setup_page
+    Device: URA: Coordinator Manager
+    Default: ON (rung 3, operator 2026-12-21). Display only: the v9 nav
+    button for Setup is conditional on this switch and the Setup page's
+    "Hide setup" control turns it off. Nothing in URA's decision logic
+    reads it.
+    """
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:school-outline"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self._entry = entry
+        self._attr_unique_id = f"{DOMAIN}_show_setup_page"
+        self._attr_name = "Show setup page"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, "coordinator_manager")},
+            name="URA: Coordinator Manager",
+            manufacturer="Universal Room Automation",
+            model="Coordinator Manager",
+            sw_version=VERSION,
+        )
+        self._is_on = True  # default ON
+
+    @property
+    def is_on(self) -> bool:
+        return self._is_on
+
+    async def async_turn_on(self, **kwargs) -> None:
+        self._is_on = True
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs) -> None:
+        self._is_on = False
+        self.async_write_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last_state = await self.async_get_last_state()
+        if last_state is not None and last_state.state in ("on", "off"):
+            self._is_on = last_state.state == "on"
 
 
 # =========================================================================

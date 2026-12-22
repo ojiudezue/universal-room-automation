@@ -149,6 +149,16 @@ def _w1c_is_manual(hass, entity_id, preset) -> bool:
     return is_manual_hold_for(hass, entity_id, preset)
 
 
+def _w1c_is_no_claim(hass, entity_id, preset) -> bool:
+    """DPM-PER-ZONE-HEAT-1 fix-up 3: the zone reads the no-claim value (an
+    ecobee under hold style `range` that URA holds nothing on). Carrier /
+    Generic: always False. Never raises."""
+    try:
+        return bool(_w1c_strategy(hass, entity_id).is_no_claim(hass, entity_id, preset))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _w1c_needs_reassert(hass, entity_id, preset, zone_id=None) -> bool:
     """W1-C P2 (INV-R / option C INV-R'): the zone already reads ``preset``
     — does the device still carry what URA holds for it (for THIS zone's
@@ -429,6 +439,9 @@ class HVACCoordinator(BaseCoordinator):
             freeze_active=self._w1c_freeze_active,
             min_delta_f=self._w1c_min_delta_f,
             on_change=self.schedule_zone_state_save,
+            # DPM-PER-ZONE-HEAT-1 Build 1 (E5): the per-thermostat hold
+            # style (`range` default, `select` = option C).
+            hold_style=self._w1c_hold_style,
         )
 
         # OVERRIDE-NOTIFY-1 (2026-08-08, operator-approved): pre-warn +
@@ -640,6 +653,9 @@ class HVACCoordinator(BaseCoordinator):
         # re-anchor; any applied non-away write clears it). RAM only: after
         # a restart the summary omits the time rather than invent one.
         self._zone_away_since: dict[str, datetime] = {}
+        # DPM-PER-ZONE-HEAT-1 D3: thermostat -> local date of its last
+        # `thermostat_not_holding` NM (one per thermostat per local day).
+        self._hold_mismatch_nm_day: dict[str, Any] = {}
         # HVAC Batch D: per-zone "thermostat unreadable" outage episodes
         # (`_climate_unreadable`) — one INFO line + one ledger row each.
         self._climate_unreadable_episodes: dict[str, dict[str, Any]] = {}
@@ -2800,6 +2816,14 @@ class HVACCoordinator(BaseCoordinator):
         if not self._house_state:
             return False
 
+        # DPM-PER-ZONE-HEAT-1 fix-up D-MEDIUM-1: a Zone -> Thermostat "ecobee
+        # hold" save reloads only the ZM entry; re-read the style on every
+        # full pass so the change lands on the next tick, no restart.
+        if zone_filter is None:
+            refresh = getattr(self._zone_manager, "refresh_hold_styles", None)
+            if refresh is not None:
+                refresh()
+
         # v4.7.15 D6: HVAC consensus defer gate.
         # v4.7.15 fix-up A5-H1: asymmetric hysteresis 0.5 / 0.7.
         # Engage when (consensus < 0.5 AND last transition < 30 s ago) — this
@@ -3670,6 +3694,12 @@ class HVACCoordinator(BaseCoordinator):
                             )
                 continue
 
+            # DPM-PER-ZONE-HEAT-1 D3 (E15): the INV-EH trip-wire — on every
+            # FULL pass, once the target preset is resolved (zone-scoped fast
+            # runs never count). Carrier / Generic: a no-op.
+            if zone_filter is None:
+                self._note_hold_mismatch(zone_id, zone, effective_preset)
+
             # --- Determine if preset change is needed ---
             # Bypass should_change_preset() manual guard for vacancy (RH3 fix)
             # Lockout episode discharges as soon as the zone is out of manual
@@ -3687,6 +3717,15 @@ class HVACCoordinator(BaseCoordinator):
             # old `preset_change_locked_out` row).
             _deferred_reason: str | None = None
             _deferred_snapshot: dict = {}
+            # DPM-PER-ZONE-HEAT-1 fix-up 3 (operator ruling 2026-12-21): a
+            # no-claim zone (URA holds nothing; first enable) gets URA's range
+            # only on a tick where the person-protection gates (a/b), (c),
+            # (e) are all clear — the R1 re-assert's gates. A person's hold
+            # always wins. (d) is irrelevant: the zone is not `manual`.
+            if _w1c_is_no_claim(
+                self.hass, zone.climate_entity, zone.preset_mode,
+            ) and self._reassert_refused(zone_id, ("a_b", "c", "e")):
+                continue
             if zi and (zone_vacant_past_grace or zone.runtime_exceeded) and effective_preset == "away":
                 if zone.preset_mode == "away" and (
                     not _w1c_needs_reassert(
@@ -7587,6 +7626,89 @@ class HVACCoordinator(BaseCoordinator):
         except Exception:  # noqa: BLE001
             return None
         return None
+
+    def _w1c_hold_style(self, entity_id: str) -> str:
+        """DPM-PER-ZONE-HEAT-1 Build 1: the Zone -> Thermostat "ecobee hold"
+        style of the zone that owns this thermostat; the default `range`
+        when no zone owns it (or on any error). Never raises."""
+        from .hvac_const import (  # noqa: PLC0415
+            DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE, HVAC_THERMOSTAT_HOLD_STYLES,
+        )
+        try:
+            for z in self._zone_manager.zones.values():
+                if getattr(z, "climate_entity", None) == entity_id:
+                    val = getattr(z, "thermostat_hold_style", None)
+                    if val in HVAC_THERMOSTAT_HOLD_STYLES:
+                        return val
+                    break
+        except Exception:  # noqa: BLE001
+            pass
+        return DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE
+
+    def _note_hold_mismatch(self, zone_id: str, zone: Any, preset: str) -> None:
+        """DPM-PER-ZONE-HEAT-1 D3 (E15) — the INV-EH trip-wire, called by S1
+        once per zone on every FULL pass, after the target preset is
+        resolved. `matched` = the adapter-read preset equals the target;
+        `gated` (evaluated by the adapter only when it counts) = any §9e
+        gate (a/b, c, e — the `_reassert_refused` read; NOT d: arrester-off is a cause the Repair reports), freeze, egress
+        pause, observation mode, an unreadable thermostat, or a mode other
+        than heat_cool (INV-EH precondition; B1 owns that drift). A new raise
+        sends ONE HIGH NM per thermostat per local day. Carrier / Generic
+        count nothing. Never raises."""
+        try:
+            ent = zone.climate_entity
+            if not ent:
+                return
+            st = self.hass.states.get(ent)
+            from .hvac_strategy import preset_of_for  # noqa: PLC0415
+            matched = preset_of_for(self.hass, ent, st) == preset
+
+            def _gated() -> bool:
+                state_val = getattr(st, "state", None) if st is not None else None
+                if st is None or state_val in HVAC_CLIMATE_UNREADABLE_STATES:
+                    return True
+                # INV-EH precondition: the mode is heat_cool. Off heat_cool
+                # B1 owns the drift (and its own Repair,
+                # `thermostat_heat_cool_not_reached`).
+                if state_val != "heat_cool":
+                    return True
+                if self._observation_mode or self._w1c_freeze_active():
+                    return True
+                egress = self._egress_manager
+                if egress is not None and egress.is_paused(zone_id):
+                    return True
+                # Fix-up B-HIGH-2: NOT gate (d). With the arrester off a
+                # mismatch that outlasts N ticks is exactly what the Repair
+                # is for (S1 may be refusing a `manual` read forever).
+                return self._reassert_refused(zone_id, ("a_b", "c", "e"))
+
+            raised = _w1c_strategy(self.hass, ent).note_hold_mismatch(
+                self.hass, ent, preset,
+                matched=matched, gated=_gated, full_tick=True,
+            )
+            if not raised:
+                return
+            today = dt_util.now().date()
+            sent = self._hold_mismatch_nm_day
+            if sent.get(ent) == today:
+                return
+            sent[ent] = today
+            from .hvac_const import ECOBEE_HOLD_MISMATCH_TICKS  # noqa: PLC0415
+            self._s10_notify(
+                title="Thermostat is not holding URA's setting",
+                message=(
+                    f"{getattr(zone, 'zone_name', zone_id)} ({ent}) has read "
+                    f"something other than URA's {preset} setting for "
+                    f"{ECOBEE_HOLD_MISMATCH_TICKS} decision ticks in a row. "
+                    f"Check the thermostat's own schedule and Hold Action. "
+                    f"If the override arrester is off, URA does not undo a "
+                    f"change made at the thermostat."
+                ),
+                hazard_type="thermostat_not_holding",
+                severity="HIGH",
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("hold-mismatch trip-wire call failed", exc_info=True)
 
     def _rehydrate_w1c_adapter(self, stored: Any) -> None:
         """§4.2a boot restore — never raises."""

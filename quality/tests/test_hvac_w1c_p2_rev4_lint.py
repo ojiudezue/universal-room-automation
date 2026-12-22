@@ -130,9 +130,10 @@ def test_m11_lint_catches_keyword_argument_calls():
 # --------------------------------------------------------------------------
 
 HELD_READERS = frozenset({
-    "preset_of",              # C.3 projection (+ lazy settle)
+    # DPM-PER-ZONE-HEAT-1 fix-up: `preset_of` (C.3) and `reference_setpoints`
+    # (C.5) read `_held` through the one style-aware read `_reference_held`.
+    "_reference_held",        # C.3 projection + C.5 arrester reference
     "hold_needs_reassert",    # C.4 truth table
-    "reference_setpoints",    # C.5 arrester reference
     "hold_preset",            # Branch-S / Branch-R no-op
     "_hold_range",            # Branch R stamp
     "_hold_select",           # Branch S stamp

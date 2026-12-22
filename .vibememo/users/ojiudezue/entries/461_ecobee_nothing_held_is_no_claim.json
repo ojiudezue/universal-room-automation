@@ -1,0 +1,19 @@
+{
+ "format_version": "2.1",
+ "entry_id": 461,
+ "author": "ojiudezue",
+ "session_id": "claude_20261222_032847_ship_v5_109_8",
+ "timestamp": "2026-12-22T03:36:41Z",
+ "type": "decision",
+ "weight": "significant",
+ "title": "Ecobee with nothing held = no claim, not a manual change; person holds still win",
+ "summary": "Under the new range hold, an ecobee URA has never held reads '' (no claim) instead of 'manual'. S1 writes URA's range on the first tick where gates a/b, c, e are clear; the arrester books nothing until URA's first write stamps held. Operator ruling O2 (arrester ON at Wigton) was restored to the plan after the post-review rewrite silently dropped it.",
+ "why": "Review B showed that at a first enable (Wigton tomorrow) every zone whose device comfort differs from URA's baseline would read 'manual': with the arrester off, gate (d) refuses the write forever; with it on, the arrester books phantom overrides on day one. Both defeat the operator's 'Ura manages thermostats... use the arrester'. Treating nothing-held as no-claim fixes both at one site (preset_of) that S1, the startup audit and the arrester classifier all share, instead of patching three readers. Immunity wins because a person's change must never be overwritten by a first write.",
+ "implications": "A wall change on an ecobee URA has never written is not arrested until URA's first write (accepted trade-off, in the plan). Option-C select style keeps the old 'manual' reading. The device-schedule fight stays invisible to the hold trip-wire; the signal is a one-shot read of the arrester ledger after re-enable. Lesson: plan rewrites must carry 'Operator rulings' blocks forward verbatim.",
+ "revisit_trigger": "Wigton arrester ledger shows overrides at ecobee schedule step times, or a first enable books an override anyway.",
+ "refs": [
+  "docs/planning/PLANNING_ecobee_hold_and_per_zone_heat.md",
+  "build/dpm-per-zone-heat-b1@82e6887e0",
+  "DPM-PER-ZONE-HEAT-1"
+ ]
+}

@@ -75,6 +75,7 @@ EXCLUSIONS: dict[str, str] = {
     f"{DOMAIN}_presence_house_state_override": "transient operator override; plan §12 (must not be re-asserted)",
     f"{DOMAIN}_egress_identity_face_failsafe_drill": "drill; plan §12 (persisting it is wrong)",
     f"{DOMAIN}_memory_nm_conditioning": "entity is the source of truth (consumers read the entity); no coordinator copy",
+    f"{DOMAIN}_show_setup_page": "display-only (v9 Setup tab visibility); the entity is the source of truth, no coordinator copy",
 }
 
 # Keys an entity moves that are bookkeeping, not its value (never compared).

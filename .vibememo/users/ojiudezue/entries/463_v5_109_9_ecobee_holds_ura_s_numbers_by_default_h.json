@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "463",
+  "author": "ojiudezue",
+  "session_id": "claude_20261222_075923_ship_v5_109_9",
+  "timestamp": "2026-12-22T07:59:23Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.9 shipped: ecobee holds URA's numbers by default + hold trip-wire; v9 Setup tab",
+  "summary": "ecobee holds URA's numbers by default + hold trip-wire; v9 Setup tab",
+  "why": "At Wigton, selecting the ecobee comfort setting left Upstairs and Master Suite on the thermostat's own 70/75 while URA believed it held Home 72/77, so heating could not be turned on safely. Holding URA's numbers as a range by default, and treating a thermostat URA holds nothing on as no claim rather than a person's change, lets Wigton heating go live with the arrester on and Omonele immune. The Setup tab gives training a home inside v9 instead of a separate sidebar page, organized by scope and hideable once it is 75% done.",
+  "implications": "Shipped DPM-PER-ZONE-HEAT-1, DECISION-TRAINING-MODE-1 at v5.109.9; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.9.md (Live criteria).",
+  "revisit_trigger": "Wigton L1-L3 right after heating re-enable; L6 arrester-ledger read at 24h; Build 2 per-zone comfort ranges for Master Suite; rename hold-style field if a second range-holding brand appears",
+  "refs": {
+    "cards": [
+      "DPM-PER-ZONE-HEAT-1",
+      "DECISION-TRAINING-MODE-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.9.md"
+    ],
+    "release_notes": "DPM-PER-ZONE-HEAT-1 Build 1: per-zone ecobee hold style (default range), first enable books no phantom manual change, trip-wire Repair thermostat_not_holding. DECISION-TRAINING-MODE-1 D5: v9 Setup tab + Show setup page switch. Tier 3, operator go 2026-12-22."
+  }
+}

@@ -1,0 +1,19 @@
+{
+ "format_version": "2.1",
+ "entry_id": 462,
+ "author": "ojiudezue",
+ "session_id": "claude_20261222_032847_ship_v5_109_8",
+ "timestamp": "2026-12-22T03:36:41Z",
+ "type": "decision",
+ "weight": "notable",
+ "title": "Training becomes a Setup tab organized by scope, hidden by one house switch",
+ "summary": "Operator picked prototype A (checklist) and reshaped it: sections Rooms, Zones, House, then each coordinator, each shown only when it has something to set up; 100% reads 'URA is set up.'; at >=75% a Hide checkbox turns off a house-level 'Show setup page' switch and the tab disappears.",
+ "why": "A flat list had 'no intrinsic organizing principle' (operator). URA's geometry (room/zone/house) plus coordinators is the model the operator already thinks in, and hiding empty sections keeps the page as short as the remaining work. The switch makes training fade into the background once setup is mostly done, matching 'we win no trophies by running training'. A tab in v9 (nav buttons are cards, so they can be conditional) beats the separate sidebar dashboard.",
+ "implications": "Reviews caught that conditional nav bars must cover unavailable/unknown states (boot) or the phone loses all navigation, that missing data must not read as 'set up', and that static audit verdicts must be scoped to the house they were measured at. The /ura-training sidebar dashboard retires once the tab is live.",
+ "revisit_trigger": "Operator finds the tab hidden when setup still needs them, or a second house shows another house's verdicts.",
+ "refs": [
+  "DECISION-TRAINING-MODE-1",
+  "setup-tab branch",
+  "docs/dashboard-prototypes/training/proto_a_checklist.html"
+ ]
+}

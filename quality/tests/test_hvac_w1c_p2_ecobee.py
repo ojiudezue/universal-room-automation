@@ -918,7 +918,9 @@ def _st(mode, low, high, ent=ENT):
     (("home", 70.0, 77.0), "cool", None, None, "home"),          # mode drift keeps the name
     (None, "heat_cool", 70.0, 76.0, "sleep"),                     # restart fallback, unique
     (None, "heat_cool", 60.0, 82.0, "away"),
-    (None, "heat_cool", 68.0, 72.0, "manual"),
+    # DPM-PER-ZONE-HEAT-1 fix-up 2 (operator ruling 2026-12-21): under hold
+    # style `range` (the default) nothing held = no claim -> "", not manual.
+    (None, "heat_cool", 68.0, 72.0, ""),
     (None, "cool", None, None, ""),
     (("home", 70.0, 77.0), "unavailable", None, None, "<default>"),
     (None, "unknown", None, None, "<default>"),
@@ -933,12 +935,13 @@ def test_preset_of_table(mods, monkeypatch, held, mode, low, high, expect):
 
 
 def test_preset_of_restart_fallback_rejects_two_near_candidates(mods, monkeypatch):
-    """Two candidate ranges both within tolerance -> no match (manual)."""
+    """Two candidate ranges both within tolerance -> no match: no claim ""
+    under hold style `range` (fix-up 2; `manual` under `select`)."""
     coord, hass = _rig(mods, monkeypatch)
     # The dict the coordinator's own PresetManager reads (robust to reloads).
     hc = sys.modules[type(coord._preset_manager).__module__]
     monkeypatch.setitem(hc.SEASONAL_DEFAULTS["summer"], "sleep", (77, 70))   # == home
-    assert _eco(mods, hass).preset_of(_st("heat_cool", 70.0, 77.0), "", hass=hass) == "manual"
+    assert _eco(mods, hass).preset_of(_st("heat_cool", 70.0, 77.0), "", hass=hass) == ""
 
 
 @pytest.mark.parametrize("sel_state,expect", [
@@ -952,9 +955,10 @@ def test_current_mode_select_is_a_read_fallback_and_unknown_is_never_away(
     hass.states.async_set(SEL, sel_state, {"options": ["home", "sleep", "away"]})
     # Nothing held, mode drifted -> the comfort select (if readable).
     assert _eco(mods, hass).preset_of(_st("cool", None, None), "", hass=hass) == expect
-    # In heat_cool an unexplained range is `manual` whatever the select says
-    # (a stale select must never hide a person's range from the arrester).
-    assert _eco(mods, hass).preset_of(_st("heat_cool", 68.0, 72.0), "", hass=hass) == "manual"
+    # In heat_cool an unexplained range is never the select's name (a stale
+    # select must never hide a person's range). Nothing held under hold style
+    # `range` = no claim -> "" (fix-up 2; `manual` under `select`).
+    assert _eco(mods, hass).preset_of(_st("heat_cool", 68.0, 72.0), "", hass=hass) == ""
 
 
 def test_r1_hub_reads_the_projection(mods, monkeypatch):
@@ -1048,9 +1052,12 @@ async def test_t1_rounded_echo_within_ecobee_tolerance_is_ura_echo(mods, monkeyp
 @pytest.mark.asyncio
 async def test_t1_within_manual_person_change_on_ecobee_is_booked(mods, monkeypatch):
     """R2: both states project to `manual` -> a person's fine-tune is
-    booked (a raw read would see None/None and never classify it)."""
+    booked (a raw read would see None/None and never classify it). URA holds
+    home 70/77 (fix-up 2: with nothing held under style `range` there is no
+    claim, so `manual` needs a hold to depart from)."""
     coord, hass = _rig(mods, monkeypatch, low=68.0, high=72.0)
     arr = coord._override_arrester
+    _hold(_eco(mods, hass), "home", 70.0, 77.0, ent=ENT)
     arr._handle_climate_change(_eco_ev(("heat_cool", 68.0, 72.0), ("heat_cool", 68.0, 71.0)))
     await H.drain(hass, rounds=6)
     rows = _ledger(hass, mods, "override_detected")

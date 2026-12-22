@@ -60,7 +60,9 @@ MOVED = {
     ("options", "zone_rooms"): ["zone_description"],
     ("options", "zone_media"): ["zone_player_mode"],
     ("options", "zone_hvac"): [
-        "hvac_ac_load_sensor", "hvac_ac_ramp_zone_enabled", "hvac_thermostat_min_delta_f"],
+        "hvac_ac_load_sensor", "hvac_ac_ramp_zone_enabled", "hvac_thermostat_min_delta_f",
+        # DPM-PER-ZONE-HEAT-1 Build 1 (plan D1): the ecobee hold style.
+        "hvac_thermostat_hold_style"],
     ("options", "zone_energy"): ["zone_power_sensors"],
     ("options", "zone_dynamic_preset"): [
         "zone_dynamic_preset_reset_offset_guest", "zone_dynamic_preset_sleep_enabled"],
@@ -78,7 +80,7 @@ MOVED = {
         "fan_speed_low_temp", "fan_speed_med_temp", "fan_speed_high_temp",
         "humidity_fan_max_runtime"],
 }
-assert sum(len(v) for v in MOVED.values()) == 62  # 48 A rows + 14 B rows (§13)
+assert sum(len(v) for v in MOVED.values()) == 63  # 48 A rows + 14 B rows (§13) + 1 DPM-PER-ZONE-HEAT-1 hold style
 
 # Advanced fields ADDED after Forms Release 1 (not moved; new knobs whose
 # home is the Advanced section). Crossing vision P2-D1 (rung 2).
