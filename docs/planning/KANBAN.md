@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T19:01:14-06:00_ - _Data commit: `7e0f9cb4433a`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T19:04:45-06:00_ - _Data commit: `f4f01ee0d740`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -896,11 +896,12 @@ _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-21 19:04_
+_created 2026-10-10 16:00 · updated 2026-12-21 19:08_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
-- **Next:** Planner writing PLANNING_wigton_hvac_enable.md (URA holds Omonele's per-preset temps itself via the ecobee-HomeKit adapter + arrester; HC switch diff vs Madrone; v9 HVAC tab). Then apply steps (config), live check, show HVAC tab. No ask ...
+- **Next:** Plan in progress (ecobee range hold + per-zone heat). Then plan review, build, re-enable Wigton HVAC and live-check all 3 zones hold her numbers.
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (53):**
+- **Forensic keys (54):**
+  - `apply_2026-12-21_rolled_back`: 18:54-19:02 HVAC enabled per plan; live check FAILED: ecobees went to their own comfort settings (Upstairs/Master 70/75) not Omonele's 72/77, because EcobeeHomeKitStrategy.set_preset_range drops a range equal to the baseline (hvac_strate...
   - `operator_2026-12-21_car_energy_merge`: 'Merge her existing car tab with the energy tab for Wigton. But dedupe. Maybe enable puppet on her instance? So you can refine.' Puppet 2.6.3 already running at Wigton; builder dispatched to merge Car into Energy (charger-only houses), f...
   - `operator_2026-12-21_madroneair`: 'device_tracker.madroneair Take it out it's an artifact from my devices' -> removed from person.omonele via person/update 19:03 (now omonele_android + master_closet_omonele). Left on person.oji (it is Oji's Mac).
   - `climate_tab_2026-12-21`: v9 Climate tab now shows Wigton's HVAC page (3 zone tiles, behaviours, Keep my changes). Merged 32d85e66f, saved to /ura-wigton-v9 19:02 (37 views). VERIFY on a phone.
