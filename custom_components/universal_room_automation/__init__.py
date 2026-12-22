@@ -2363,6 +2363,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Integration entry - store reference and set up aggregation sensors
         _LOGGER.info("Setting up Universal Room Automation integration entry")
         hass.data[DOMAIN]["integration"] = entry
+        # EC-SWITCH-RESTORE-ON-RELOAD-1: True only once coordinator_manager
+        # .async_start() returned in THIS setup (gates the CM rebind below).
+        _cm_coordinators_started = False
 
         # EC-LOADED-VS-INSTALLED-VERSION-1: loaded (const.VERSION) vs
         # installed (manifest.json on disk) -> repair issue while a restart
@@ -4640,6 +4643,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 # async_setup() on each coordinator, so the earlier publish is safe.
                 hass.data[DOMAIN]["coordinator_manager"] = coordinator_manager
                 await coordinator_manager.async_start()
+                _cm_coordinators_started = True
                 _LOGGER.info("Domain Coordinator Manager initialized and started")
 
                 # HVAC-TUNABLE-RUNTIME-NOT-SEEDED-1 zone-arm (2026-08-21):
@@ -4960,6 +4964,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.async_on_unload(_dwell_runner.async_stop)
         except Exception:  # noqa: BLE001 — diagnostic; never block setup
             _LOGGER.warning("Room dwell model setup failed (non-fatal)", exc_info=True)
+
+        # EC-SWITCH-RESTORE-ON-RELOAD-1 (option B): after a parent reload,
+        # reload the CM entry once so its entities re-apply their values onto
+        # the NEW coordinators. No-op on a cold boot (no flag). Scheduled as
+        # its own task, never awaited here.
+        from .cm_rebind import maybe_schedule_cm_rebind  # noqa: PLC0415
+        maybe_schedule_cm_rebind(hass, coordinators_started=_cm_coordinators_started)
 
         _LOGGER.info("Integration entry setup complete with aggregation sensors")
         return True
@@ -5762,6 +5773,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry_type = entry.data.get(CONF_ENTRY_TYPE)
     
     if entry_type == ENTRY_TYPE_INTEGRATION:
+        # EC-SWITCH-RESTORE-ON-RELOAD-1 (option B): the coordinators this
+        # unload stops are rebuilt by the next parent setup; flag the CM
+        # entities to rebind onto them (consumed at the parent setup end).
+        from .cm_rebind import mark_cm_rebind_pending  # noqa: PLC0415
+        mark_cm_rebind_pending(hass, entry)
         # v5.94.1 B3 (2026-09-03): tear down D-NEST sweep resources
         # (scheduled from INTEGRATION setup as well as CM). Idempotent —
         # whichever unload runs first drains the lists; the other no-ops.
@@ -6059,6 +6075,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # v3.6.0: Handle Coordinator Manager entry unload
     if entry_type == ENTRY_TYPE_COORDINATOR_MANAGER:
+        # EC-SWITCH-RESTORE-ON-RELOAD-1: re-assert the pre-parent-reload
+        # snapshot of every CM entity so the restore cache saves the operator
+        # value at removal (no await between here and async_unload_platforms).
+        from .cm_rebind import reassert_cm_snapshot  # noqa: PLC0415
+        reassert_cm_snapshot(hass)
         # NM Cycle A-2 fix-up (B1, 2026-07-20): flush the process-wide
         # NM knob cache on CM unload so a subsequent reload can't read
         # stale values before the setup-path flush lands.
