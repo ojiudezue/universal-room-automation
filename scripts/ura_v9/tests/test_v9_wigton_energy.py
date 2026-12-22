@@ -187,3 +187,87 @@ def test_madrone_energy_unchanged():
     cfg, R = generate.build_v9(ins, "madrone")
     assert R.house.has_battery and R.house.charger is None
     assert _view(cfg, "energy-draws") is not None
+
+
+# ---- V9-WIGTON-CAR-MERGE-1: the Car page folds into the charger-house Energy page (deduped)
+def _render(cfg, path, area, states_over):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    card = None
+
+    def walk(o):
+        nonlocal card
+        if isinstance(o, dict):
+            if (o.get("view_layout") or {}).get("grid-area") == area and "template" in o:
+                card = o
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(_view(cfg, path))
+    E = card["variables"]["E"]
+    body = cfg["button_card_templates"][card["template"][1]]["custom_fields"]["b"].strip()[3:-3]
+    js = ("const window={};const hass={config:{time_zone:'UTC'},callService(){}};const variables=" + json.dumps({"E": E, "OWNER": ""})
+          + ";const states=" + json.dumps(states_over) + ";const entity=null;process.stdout.write((function(){" + body + "})());")
+    return subprocess.run([node, "-e", js], capture_output=True, text=True, check=True).stdout
+
+
+def test_charger_house_has_no_car_page_or_nav():
+    cfg, R = generate.build_v9(_wigton_energy(), "wigton")
+    assert R.house.cars and R.house.charger_energy
+    assert "car" not in R.house.pages() and _view(cfg, "car") is None
+    s = json.dumps(cfg)
+    links = [m for m in ('"/ura-v9/car"', '"/ura-wigton-v9/car"') if m in s]   # list, so a failure prints short
+    assert links == []
+
+
+def test_home_car_tile_goes_to_energy_on_charger_house():
+    cfg, _ = generate.build_v9(_wigton_energy(), "wigton")
+    paths = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            if (o.get("view_layout") or {}).get("grid-area") == "cars":
+                paths.append((o.get("tap_action") or {}).get("navigation_path"))
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(_view(cfg, "home"))
+    assert paths and all(p and p.endswith("/energy") for p in paths), paths
+
+
+def test_wigton_without_charger_keeps_car_page():
+    ins = tuple(_raw("wigton").get(k, []) for k in KEYS)
+    cfg, R = generate.build_v9(ins, "wigton")
+    if not R.house.cars:
+        pytest.skip("fixture has no car")
+    assert not R.house.charger_energy and "car" in R.house.pages() and _view(cfg, "car") is not None
+
+
+def test_energy_car_tile_carries_only_facts_the_charger_card_lacks():
+    cfg, R = generate.build_v9(_wigton_energy(), "wigton")
+    car = R.house.cars[0]
+    E = _tile_E(_view(cfg, "energy"), "car")
+    assert E is not None
+    assert set(k for k in E if k not in ("name", "problems", "openings")) == {"fuel", "fuel_range", "odometer", "locked", "state", "location", "service", "updated"}
+    for k in ("fuel", "odometer", "locked"):
+        if car["roles"].get(k):
+            assert E[k] == car["roles"][k]
+    areas = re.findall(r'"grid-template-areas": "((?:[^"\\]|\\.)*)"', json.dumps(_view(cfg, "energy")))
+    assert any('\\"rail car chg chg\\"' in a for a in areas), areas   # desktop: left column under the price
+    assert any('\\"chg\\"\\n\\"car\\"' in a for a in areas), areas   # phone: right after the charger
+    C = _tile_E(_view(cfg, "energy"), "chg")   # battery %, electric + total range stay on the charger card only
+    assert C["bat"] == car["roles"].get("battery") and C["tr"] == car["roles"].get("range")
+
+
+def test_price_source_shows_supplier_text_only():
+    cfg, _ = generate.build_v9(_wigton_energy(), "wigton")
+    E = _tile_E(_view(cfg, "energy"), "price")
+    src = "universal_room_automation/tou_rates.json (Energy Texas (REP) + CenterPoint (TDU), effective 2026-07-16)"
+    html = _render(cfg, "energy", "price", {E["tou"]: {"state": "off_peak", "attributes": {"rate_source": src, "effective_import_rate": 0.138, "import_rate": 0.073}}})
+    assert "Energy Texas · CenterPoint, effective 2026-07-16" in html
+    assert "tou_rates.json" not in html and "(REP)" not in html
