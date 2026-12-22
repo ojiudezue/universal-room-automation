@@ -16,6 +16,9 @@ held their own Home comfort of 70/75, not URA's Home baseline of 72/77, and URA 
 - A persisted (or in-memory) comfort-select hold is kept under `range`, so the zone reads its preset and S1 re-holds a
   range on the first full tick. One style-aware read (`_reference_held`) keeps its device-comfort numbers out of the
   arrester reference: the arrester measures against URA's baseline, not the device's comfort.
+- First enable: an ecobee URA holds nothing on reads "no claim", never `manual`. URA writes its range on the first
+  full tick (even with the arrester off), and the arrester books no override, compromise or grace for it. After that
+  write a person's change at the wall is booked as before.
 - The hold style is re-read from the Zone Manager config on every full tick, so a change in the form takes effect
   on the next tick with no restart.
 - Trip-wire D3 (`note_hold_mismatch`):
@@ -28,14 +31,14 @@ held their own Home comfort of 70/75, not URA's Home baseline of 72/77, and URA 
   - A matched tick clears it. Setting the knob to 0 turns it off. Carrier and Generic do nothing.
 
 ## Tests
-`quality/tests/test_ecobee_hold_style.py` (62 tests). The option-C suite `test_hvac_w1c_p2_ecobee_rev4.py` now runs
+`quality/tests/test_ecobee_hold_style.py` (68 tests). The option-C suite `test_hvac_w1c_p2_ecobee_rev4.py` now runs
 under `select` style with all of its test bodies unchanged. The option-B suite and the 168 W1-C P1 Carrier goldens pass
 unedited.
 
 ## Live acceptance (Wigton, Build 1 alone; per plan §9)
 | # | One-shot read | Pass | Discriminates against |
 |---|---|---|---|
-| L1 | Climate states of Upstairs, Downstairs and Master Suite ≤ 10 min after enable, house Home | All three read 72/77 in `heat_cool` | the bug: Upstairs / Master Suite at 70/75 |
+| L1 | Climate states of Upstairs, Downstairs and Master Suite ≤ 10 min after enable, house Home | All three read 72/77 in `heat_cool`, and the arrester ledger has no `override_detected` / revert row for them in that window | the bug: Upstairs / Master Suite at 70/75; or a phantom first-enable override |
 | L2 | `climate_write` rows since enable | B1 `set_hvac_mode`, then S1 `set_temperature`; zero `select.select_option` | Branch S still live |
 | L3 | House Sleep + 15 min | Downstairs and Upstairs (and Master Suite) at the Sleep baseline 71/76 | Sleep on the device's own comfort |
 | L6 | 24 h after enable | No `thermostat_not_holding` or `thermostat_heat_cool_not_reached` Repair, AND a one-shot read of the arrester ledger (`ura_activity_log` arrester rows for the three Wigton zones) shows no override booked at a schedule time with no person at the thermostat | schedule fight. D3 cannot see a device schedule step under a range hold (the arrester books it as a person's change), so the arrester ledger, not the absence of a Repair, is the signal |

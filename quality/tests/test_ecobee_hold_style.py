@@ -466,7 +466,7 @@ def test_rehydrated_select_held_kept_under_range_but_not_a_reference(mods, monke
     assert (h.label, h.mode, h.settled) == ("home", "select", (71.0, 75.0))
     assert saves == []
     st = hass.states.get(ENT)
-    assert eco.preset_of(st, None, hass=hass, entity_id=ENT) == "home"
+    assert eco.preset_of(st, None, hass=hass, entity_id=ENT) == ""     # no claim, never manual
     assert coord._override_arrester._baseline_resolver(ZONE, "home") == ("home", 77, 70)
 
 
@@ -887,12 +887,14 @@ async def test_arrester_on_rehydrated_select_held_no_booking(mods, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_startup_audit_books_when_select_held_is_missing(mods, monkeypatch):
-    """Discriminator for the test above: with NO held (the dropped-hold
-    design), the same device comfort reads `manual` and the audit books a
-    revert, so the no-booking assertion above can fail."""
+async def test_select_style_no_held_reads_manual_and_audit_books(mods, monkeypatch):
+    """Option C unchanged: style `select`, nothing held, device 71/75 vs
+    baseline 70/77 -> `manual`, and the startup audit books a revert.
+    Also the discriminator for the no-booking tests under `range`."""
     _clock(monkeypatch, mods, T0 + 600)
-    coord, hass = _rig(mods, monkeypatch)
+    coord, hass = _rig(mods, monkeypatch, style="select")
+    eco = _eco(mods, hass)
+    assert eco.preset_of(hass.states.get(ENT), None, hass=hass, entity_id=ENT) == "manual"
     arr = coord._override_arrester
     await arr.async_startup_audit(coord._preset_manager, "home_day")
     await H.drain(hass)
@@ -969,3 +971,95 @@ def test_zm_refresh_reads_legacy_zone_entry(mods, monkeypatch):
     ))
     assert coord.zone_manager.refresh_hold_styles() == [ZONE]
     assert coord.zone_manager.zones[ZONE].thermostat_hold_style == "select"
+
+
+# ==========================================================================
+# Fix-up round 2 — first enable: nothing held under `range` = no claim
+# (operator ruling 2026-12-21). The harness's summer Home baseline is
+# 70/77; the device comfort 71/75 plays the Wigton 70/75-vs-72/77 shape.
+# ==========================================================================
+
+
+def _eco_event(old, new):
+    from datetime import datetime, timedelta, timezone
+
+    def _st(low, high):
+        return types.SimpleNamespace(entity_id=ENT, state="heat_cool", attributes={
+            "target_temp_low": low, "target_temp_high": high,
+            "hvac_modes": ["off", "heat", "cool", "heat_cool"]})
+    o = _st(*old)
+    o.last_updated = datetime.now(timezone.utc) - timedelta(seconds=1)
+    n = _st(*new)
+    n.last_updated = datetime.now(timezone.utc)
+    return types.SimpleNamespace(
+        data={"entity_id": ENT, "new_state": n, "old_state": o},
+        context=types.SimpleNamespace(user_id=None, parent_id=None, id="ctx"))
+
+
+def _booked(arr):
+    return bool(arr._override_active.get(ZONE)) or ZONE in arr._grace_timers \
+        or bool(arr._compromise_active.get(ZONE))
+
+
+@pytest.mark.asyncio
+async def test_first_enable_no_held_arrester_on_books_nothing_and_writes_range(mods, monkeypatch):
+    _clock(monkeypatch, mods, T0 + 600)
+    coord, hass = _rig(mods, monkeypatch)
+    arr = coord._override_arrester
+    eco = _eco(mods, hass)
+    assert ENT not in eco._held
+    assert eco.preset_of(hass.states.get(ENT), None, hass=hass, entity_id=ENT) == ""
+    await arr.async_startup_audit(coord._preset_manager, "home_day")
+    await H.drain(hass)
+    assert not _booked(arr)
+    await _tick(coord, hass)
+    assert _temps(hass) == [{"entity_id": ENT, "target_temp_low": 70.0, "target_temp_high": 77.0}]
+    assert _selects(hass) == []
+    assert _held3(eco) == ("home", "range", 70.0, 77.0)
+    assert not _booked(arr)
+
+
+@pytest.mark.asyncio
+async def test_first_enable_no_held_arrester_off_writes_range(mods, monkeypatch):
+    """Gate d (arrester off) refuses only a `manual` zone; a no-claim zone
+    is written on the first full tick."""
+    _clock(monkeypatch, mods, T0 + 600)
+    coord, hass = _rig(mods, monkeypatch)
+    coord._override_arrester.enabled = False
+    await _tick(coord, hass)
+    assert _temps(hass) == [{"entity_id": ENT, "target_temp_low": 70.0, "target_temp_high": 77.0}]
+    assert _held3(_eco(mods, hass)) == ("home", "range", 70.0, 77.0)
+
+
+@pytest.mark.asyncio
+async def test_after_first_write_a_human_change_is_booked(mods, monkeypatch):
+    """Control: once the range write stamped `held`, a person's 70/77 ->
+    74/77 at the wall reads `manual` and the arrester books it."""
+    _clock(monkeypatch, mods, T0 + 600)
+    coord, hass = _rig(mods, monkeypatch)
+    arr = coord._override_arrester
+    await _tick(coord, hass)
+    _set_eco(hass, low=70.0, high=77.0)
+    await _tick(coord, hass)
+    assert not _booked(arr)
+    _set_eco(hass, low=74.0, high=77.0)
+    assert _eco(mods, hass).preset_of(
+        hass.states.get(ENT), None, hass=hass, entity_id=ENT) == "manual"
+    arr._handle_climate_change(_eco_event((70.0, 77.0), (74.0, 77.0)))
+    await H.drain(hass, rounds=6)
+    assert _booked(arr)
+
+
+@pytest.mark.parametrize("style,want", [("range", ""), ("select", "manual")])
+def test_no_claim_read_is_range_style_only(mods, monkeypatch, style, want):
+    coord, hass = _rig(mods, monkeypatch, style=style)
+    eco = _eco(mods, hass)
+    assert eco.preset_of(hass.states.get(ENT), None, hass=hass, entity_id=ENT) == want
+
+
+def test_no_claim_read_unwired_context_is_manual(mods, monkeypatch):
+    coord, hass = _rig(mods, monkeypatch)
+    S = _S(mods)
+    monkeypatch.setattr(S._CTX, "hold_style", None)
+    eco = _eco(mods, hass)
+    assert eco.preset_of(hass.states.get(ENT), None, hass=hass, entity_id=ENT) == "manual"

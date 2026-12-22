@@ -184,6 +184,17 @@ against the stale `settled` device comfort while a §9e gate holds S1 off) is cl
 `reference_setpoints` returns the caller's baseline. That read applies equally to a hold restored from disk, one kept
 in memory across a CM reload, and one left by a runtime style change. Test with an immune hold active.
 
+**Nothing held = no claim (fix-up 2, operator ruling 2026-12-21).** Under style `range`, an ecobee with nothing held
+(no range or select `held`, or a select `held` that `_reference_held` ignores) reads `""` (no claim) from `preset_of`
+(`hvac_strategy.py`, the heat_cool fallback after the unique-range match), never `manual`. That is the normal
+first-enable state at a new ecobee house. `preset_of` is the one read both S1 (`update_zone_climate_state` →
+`zone.preset_mode`, then `_w1c_is_manual` at the S1 decision) and the arrester (`async_startup_audit` via
+`_w1c_preset_of` / `_w1c_is_manual`, and `_handle_climate_change`'s classifier) use, so they agree: S1 writes the
+effective range on the first ungated full tick (gate d refuses only a `manual` zone), and the arrester books no
+override, compromise or grace. The write stamps `held` (existing path); from then on a person's change reads `manual`
+and is booked as today. Style `select` or an unwired context: `manual`, option C unchanged. Carrier/Generic untouched.
+Trade-off accepted: a person's change on an ecobee URA has never held is not arrested until URA's first write.
+
 ### 3.2 Per-zone ranges: baseline layer, not the override engine
 
 - `resolve_range` has two callers: `_s10_desired` (`hvac.py:4661`) and `sensor.py:11680`. The arrester, startup audit,
@@ -478,6 +489,8 @@ excluded. The report is appended to this plan as evidence for O2.
     Repair) (A-L2). NOT gate (d): with the arrester off, a mismatch that outlasts N ticks is what the Repair is for
     (fix-up B-HIGH-2).
   - "Consecutive" means consecutive among ungated full ticks: a gated tick neither counts nor clears (A-L3).
+  - A no-claim read (`""`, nothing held under `range`) counts as a mismatch; the first full tick writes the range, so it
+    clears on the next tick.
   - On True, the coordinator sends one HIGH NM per entity per local day.
 - Counts any `preset_of != P`, whichever legs moved (orchestrator ruling).
 - **Known blind spot (D-MEDIUM-2, accepted):** a device schedule step under a range hold reads to the arrester as a

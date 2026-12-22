@@ -1426,7 +1426,9 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         if mode in (None, "unavailable", "unknown"):
             return default
         entity_id = entity_id or getattr(state, "entity_id", None)
-        held = self._held.get(entity_id) if entity_id else None
+        # DPM-PER-ZONE-HEAT-1 fix-up 2: the style-aware read — under hold
+        # style `range` a select `held` is no claim of URA's (as nothing held).
+        held = self._reference_held(entity_id)
         if held is not None and held.mode == HELD_SELECT:
             from .hvac_const import ECOBEE_SELECT_ECHO_TTL_S  # noqa: PLC0415
             live = self._live_pair(state)
@@ -1473,6 +1475,15 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             ]
             if len(hits) == 1:
                 return hits[0]
+            # DPM-PER-ZONE-HEAT-1 fix-up 2 (operator ruling 2026-12-21): under
+            # hold style `range`, nothing held = URA has no claim on the
+            # device (first enable at a new house) -> "" (no claim), NEVER
+            # `manual`: S1 writes the effective range on the first ungated
+            # full tick (gate d does not apply) and the arrester / startup
+            # audit book nothing. Once that write stamps `held`, a person's
+            # change reads `manual` again (branch above).
+            if self._no_claim_reads_unknown(entity_id):
+                return ""
             # The select is NOT consulted in heat_cool with nothing held: a
             # stale comfort name would hide a person's range from the
             # arrester (parent plan REV 3.2; HA core #84399 / #85715).
@@ -2273,6 +2284,14 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             # line) runs once, not on every boot until some other save.
             _ctx_changed("w1c_adapter_migrated")
         return True
+
+    @staticmethod
+    def _no_claim_reads_unknown(entity_id: Optional[str]) -> bool:
+        """Fix-up 2: True when an un-held heat_cool reading must be "" (no
+        claim) instead of `manual` — hold style `range`. Style `select` or
+        an unwired context: `manual`, option C unchanged."""
+        from .hvac_const import HOLD_STYLE_RANGE  # noqa: PLC0415
+        return _ctx_hold_style(entity_id) == HOLD_STYLE_RANGE
 
     def _reference_held(self, entity_id: Optional[str]) -> Optional[Held]:
         """DPM-PER-ZONE-HEAT-1 E14 (fix-up B-HIGH-1): the ONE style-aware
