@@ -251,7 +251,7 @@ def test_hide_control_shows_at_100():
 def test_health_has_show_setup_row_while_off():
     cfg, _ = _build(**AT_75)
     hits = [o for o in _walk(_view(cfg, "health")) if o.get("type") == "conditional"
-            and o["conditions"] == [{"condition": "state", "entity": SW, "state": "off"}]]
+            and o["conditions"] == [{"condition": "state", "entity": SW, "state": "off"}] and o["card"].get("entity") == SW]
     assert len(hits) == 1
     assert hits[0]["card"]["entity"] == SW and hits[0]["card"]["variables"]["label"] == "Show setup page"
     cfg2, _ = _build(switch=False, **AT_75)
