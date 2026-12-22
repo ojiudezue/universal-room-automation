@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T16:28:15-06:00_ - _Data commit: `daaa79ae982d`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T16:31:11-06:00_ - _Data commit: `e64dec5aa8e8`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2026-12-22T16:28:15-06:00_ - _Data commit: `daaa79ae982d`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 2 |
+| 🔬 Investigating | 3 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 31 |
 | 🔨 In progress | 4 |
@@ -26,7 +26,7 @@ _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (2)
+## 🔬 Investigating (3)
 _measuring; truth not yet known_
 
 ### `EC-CFG-NOT-APPLIED-1222-1` - Madrone 12-22 night: URA asked the battery to charge from the grid, the Enphase cloud never applied it, so the top-up didn't happen -> find why (restart at 02:06, cloud, or command path) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
@@ -44,7 +44,16 @@ _created 2026-12-22 03:24 · updated 2026-12-22 07:17 · initial_
   - `evidence_2026_12_22`: Log 02:46:35 energy_battery 'Attainability CHARGING: observed charge_from_grid ON->OFF after 4 ticks (operator manual flip or Enphase revert)'; 02:46:54 WriteVerifier MISMATCH commanded=True oracle=off. Recorder: switch.iq_battery_hacs_c...
   - `reload_2026_12_22`: 07:17 operator-asked reload of the enphase_ev entry (01KR1YNV...): returned 200, but sensor.enphase_cloud_hacs_service_status stays 'degraded' and sensor.site_5700967_gateway_last_reported is unavailable. Local Envoy also timing out (enp...
 
-### `SUITE-ORDER-POLLUTION-1` - Presence tests fail order-dependently in large batches (suite hygiene) — _#2 · WSJF 1.9 · v8 tc3 u4 /e8_
+### `HA-SPAN-SIM-1` - A SPAN panel simulator add-on floods Home Assistant with fake energy data: confirm nothing uses it, then remove it — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **ha-platform** - status: **investigating** - approval: **implied**
+_created 2026-12-22 16:51 · initial_
+- **Problem / Solution:**
+  - Problem: an installed SPAN Panel Simulator add-on creates 734 entities that change about 1,970 times a minute, the second-largest source of state changes in Home Assistant, which costs CPU, recorder writes and log noise. Solution: check ...
+- **Origin:** 2026-12-22 - hand-off from Homelab session (card closed there)
+- **Why:** Homelab measured 734 entities / 1,970 changes per minute. SPAN is URA-relevant: memory says the real SPAN feeds load data (SOC comes from Envoy, not SPAN), so a simulator could be confused with the real panel.
+- **Next:** Me: dependency probe (registry -> consumers) -> propose removal.
+
+### `SUITE-ORDER-POLLUTION-1` - Presence tests fail order-dependently in large batches (suite hygiene) — _#3 · WSJF 1.9 · v8 tc3 u4 /e8_
 thread: **platform** - status: **investigating**
 _created 2026-08-18 03:00 · updated 2026-12-22 13:39 · refined_
 - **Next:** Me: bisect the 62-file prefix (gw5 order, from the Build 2 builder's report) to the polluting file, fix at the polluter, one full run.
