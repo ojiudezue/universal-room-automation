@@ -6075,6 +6075,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # v3.6.0: Handle Coordinator Manager entry unload
     if entry_type == ENTRY_TYPE_COORDINATOR_MANAGER:
+        # EC-SWITCH-RESTORE-ON-RELOAD-1 discharge (i): release the EC switch
+        # state-write hold BEFORE platforms unload, so removal saves the held
+        # (operator) state into the restore cache.
+        from .cm_rebind import clear_cm_state_write_hold  # noqa: PLC0415
+        clear_cm_state_write_hold(hass)
         # NM Cycle A-2 fix-up (B1, 2026-07-20): flush the process-wide
         # NM knob cache on CM unload so a subsequent reload can't read
         # stale values before the setup-path flush lands.

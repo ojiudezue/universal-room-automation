@@ -49,6 +49,57 @@ CM_REBIND_DEADLINE_S: float = 30.0
 CM_REBIND_PENDING_KEY = "cm_rebind_pending"
 CM_REBIND_STATS_KEY = "cm_rebind_stats"
 _DEADLINE_UNSUB_KEY = "_cm_rebind_deadline_unsub"
+CM_STATE_WRITE_HOLD_KEY = "cm_state_write_hold"
+_HOLD_UNSUB_KEY = "_cm_state_write_hold_unsub"
+
+
+@callback
+def _cm_state_write_held(hass: HomeAssistant | None) -> bool:
+    """True while a rebind is pending: EC factory switches skip NON-operator
+    state writes so the state machine keeps the operator value until the
+    rebind removes the entity (HA saves hass.states at removal).
+    """
+    if hass is None:
+        return False
+    return bool(hass.data.get(DOMAIN, {}).get(CM_STATE_WRITE_HOLD_KEY, False))
+
+
+@callback
+def clear_cm_state_write_hold(hass: HomeAssistant) -> None:
+    """Discharge the hold (CM unload start, skipped rebind, backstop)."""
+    data = hass.data.get(DOMAIN)
+    if data is None:
+        return
+    data.pop(CM_STATE_WRITE_HOLD_KEY, None)
+    unsub = data.pop(_HOLD_UNSUB_KEY, None)
+    if unsub is not None:
+        unsub()
+
+
+@callback
+def _arm_hold(hass: HomeAssistant) -> None:
+    data = hass.data.setdefault(DOMAIN, {})
+    old = data.pop(_HOLD_UNSUB_KEY, None)
+    if old is not None:
+        old()
+    data[CM_STATE_WRITE_HOLD_KEY] = True
+
+    @callback
+    def _backstop(_now: Any) -> None:
+        data.pop(_HOLD_UNSUB_KEY, None)
+        if not data.pop(CM_STATE_WRITE_HOLD_KEY, False):
+            return
+        stats = cm_rebind_stats(hass)
+        stats["rebind_misses"] += 1
+        stats["last_rebind_miss_ts"] = time.time()
+        _LOGGER.warning(
+            "cm rebind: state-write hold released by the %ss backstop "
+            "(no CM unload followed the parent reload)", CM_REBIND_DEADLINE_S,
+        )
+
+    data[_HOLD_UNSUB_KEY] = async_call_later(
+        hass, CM_REBIND_DEADLINE_S, HassJob(_backstop, cancel_on_shutdown=True),
+    )
 
 
 def _cm_entry(hass: HomeAssistant) -> Any | None:
@@ -92,6 +143,7 @@ def mark_cm_rebind_pending(hass: HomeAssistant) -> None:
     if cm is None or cm.disabled_by is not None:
         return
     hass.data.setdefault(DOMAIN, {})[CM_REBIND_PENDING_KEY] = True
+    _arm_hold(hass)
 
 
 @callback
@@ -107,6 +159,15 @@ def maybe_schedule_cm_rebind(hass: HomeAssistant, *, coordinators_started: bool)
     data = hass.data.setdefault(DOMAIN, {})
     if not data.pop(CM_REBIND_PENDING_KEY, False):
         return False
+    if not _schedule_after_pop(hass, data, coordinators_started):
+        # Discharge (ii): no rebind will remove the entities.
+        clear_cm_state_write_hold(hass)
+        return False
+    return True
+
+
+@callback
+def _schedule_after_pop(hass: HomeAssistant, data: dict, coordinators_started: bool) -> bool:
     stats = cm_rebind_stats(hass)
     stats["parent_setups_after_unload"] += 1
     stats["last_parent_setup_after_unload_ts"] = time.time()

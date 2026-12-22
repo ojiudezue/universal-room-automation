@@ -30,7 +30,8 @@ Reload chain (verified this session):
 
 **Every path that reloads the parent** (the fix must cover all, so it cannot live at one caller):
 1. `_schedule_parent_reload` (CM listener, `__init__.py:8171`).
-2. `_cm_save_and_reload` (config_flow.py:4357, reload at `:4393`).
+2. `_cm_save_and_reload` (config_flow.py:4357): writes CM options at `:4369` (the CM listener may fall through to a CM
+   reload BEFORE the parent reloads) and schedules the parent reload at `:4392-4393`. Always races; see §5.
 3. Integration entry self-reload on its own options change (`__init__.py:9137`; minus
    `INTEGRATION_OPTIONS_RELOAD_SUPPRESS_KEYS`).
 4. Operator "Reload" on the integration entry in the HA UI / `homeassistant.reload_config_entry`.
@@ -66,6 +67,7 @@ entities restore onto the room coordinator, which is rebuilt in the same entry �
 | "CM must re-add after parent reload" flag | **NEW** one `hass.data[DOMAIN]` key (`cm_rebind_pending`). Grep of `const.py`, `__init__.py` for `rebind|cm_reload_pending|parent_reload` → no equivalent. `cm_last_applied_options` (`__init__.py:8227`) is a different concern (diff snapshot) |
 | Per-entity READY re-apply mixin | **REJECTED** (see §3, option C) |
 | Builder's EC instance tracking | **DROP** (see §3, D4) |
+| State-write hold marker + predicate | **NEW** `cm_state_write_hold` key, `_cm_state_write_held` in `cm_rebind.py` (build file); no equivalent after grep for `write_hold|state_hold` |
 | Kill switch | **NEW** module const `CM_REBIND_ON_PARENT_RELOAD_ENABLED` (rung 1) — no equivalent after grep of `const.py` |
 
 ### Prior plans consulted
@@ -130,21 +132,84 @@ marginal ingredient is new work inside the watchdog-hazard window.
   `parent_setups_after_unload_total` on the existing CM diagnostics surface (D3); an anomaly fires when a parent
   setup-after-unload is not followed by a rebind within the deadline.
 
-## 5. Site enumeration
+## 5. Site enumeration and hook rules
 
-Hook sites (both inside `__init__.py`, the only place parent unload/setup run — covers all four paths):
-- Parent unload branch (`entry_type == ENTRY_TYPE_INTEGRATION`, around `:5985`): set `cm_rebind_pending = True` iff a
-  CM entry exists and is `ConfigEntryState.LOADED`.
-- End of parent setup (after coordinators start and READY signals fire, before `return True`): if
-  `pop(cm_rebind_pending)` and the CM entry is LOADED and not already reloading → `hass.async_create_task(async_reload(cm))`
-  (untracked-ok, same rationale as `__init__.py:8170`). Parent setup FAILURE: flag stays set; the next successful parent
-  setup discharges it (Suppression-needs-discharge: the discharge is the next setup or a restart, which clears hass.data).
-- Callers 8171 / 9137 / config_flow 4393: unchanged.
-- Mixed save (`__init__.py:8999-9004`, `_rest` falls through to a CM reload): today that CM reload may run BEFORE the
-  scheduled parent reload, re-adding onto the OLD coordinators. With B the post-parent rebind supersedes it; D1 must
-  test that order (two CM reloads is acceptable; zero after the parent is not).
+**HA core behaviour the hook relies on (checked in the repo venv, HA 2026.2.3,
+`homeassistant/config_entries.py`; the builder MUST re-cite from the live HA 2026.12.x source and record the version):**
+- `ConfigEntries.async_reload` takes `entry.setup_lock` and runs unload, then setup, inside it (`config_entries.py:2285-2320`).
+  Two reloads of one entry therefore SERIALIZE: the second waits and then does a full unload and setup of its own.
+  A rebind scheduled while a CM reload is in flight is not lost. It runs after the in-flight one, against the coordinators
+  that exist at that point.
+- On HA stop, `_async_shutdown` (`config_entries.py:2176-2180`) calls `entry.async_shutdown()` per entry and does NOT
+  call `async_unload_entry`. So a stop never sets the flag. Guard anyway: no rebind is scheduled when `hass.is_stopping`.
 
-Entity classes: Appendix A (92, AST-derived, hypothesis). D0 turns it into the measured exposed list.
+**Hook rules (both in `__init__.py`; the only place parent unload/setup run, so all four §0 paths are covered):**
+1. **Set:** in the parent unload branch (`entry_type == ENTRY_TYPE_INTEGRATION`, around `:5985`), set
+   `hass.data[DOMAIN]["cm_rebind_pending"] = True` whenever a CM entry EXISTS and is not `disabled_by`, whatever its state
+   (LOADED, SETUP_IN_PROGRESS, mid-reload). Never test LOADED here.
+2. **Gate at parent setup end** (after coordinators start and their READY signals fire, before `return True`):
+   pop the flag. Schedule `hass.async_create_task(async_reload(cm_entry_id))` (untracked-ok, same rationale as `:8170`)
+   iff ALL of:
+   (a) coordinators actually STARTED: a local flag `_cm_coordinators_started` set only after the manager's `async_start`
+   returns (build `ee8e8c6ce`, `__init__.py:~4646`), passed to the setup-end helper. Do NOT test
+   `hass.data[DOMAIN]["coordinator_manager"]`: it is stored BEFORE `async_start` (`__init__.py:4641`), so it is present
+   when start raised and the error was swallowed (`~:4851`). The flag is False on master off and on a swallowed init/start
+   failure (corrected 2026-12-21 from build evidence);
+   (b) a CM entry exists and is not disabled;
+   (c) `not hass.is_stopping`;
+   (d) `CM_REBIND_ON_PARENT_RELOAD_ENABLED`.
+   It NEVER skips because a CM reload is in flight (serialization above). If (a) fails, the flag is popped and logged at
+   INFO (`cm rebind skipped: no coordinators`) and is NOT counted as a miss (D3). Parent setup that RAISES leaves the
+   flag set; the next successful parent setup discharges it, and a restart clears `hass.data`.
+3. Callers `:8171`, `:9137` and `config_flow.py:4392` stay unchanged.
+4. **Races, all covered by serialization:** the mixed save (`__init__.py:8999-9004`) and `_cm_save_and_reload` can both start a
+   CM reload BEFORE the parent reload. That reload re-adds the entities onto the OLD coordinators, and the post-setup
+   rebind then re-adds them onto the new ones. Two CM reloads are acceptable; zero CM reloads after the new coordinators
+   start is not.
+5. **No loop:** CM setup writes its own options (`:5080`, `_drop_retired_cm_option_keys` `:5469`) before its listener
+   is armed, and none of those keys are construction keys, so a rebind never schedules a parent reload. A test pins this.
+
+6. **State-write hold for the EC factory switches (build finding 2026-12-21, option (b) below).** Build `ee8e8c6ce`
+   D0 over 159 CM entities: 39 lose their value without the rebind and 10 still do with it. The 10 are the EC factory
+   switches (`battery_aware_ev_charging`, `energy_saver_pre_cool`, `evse_solar_aware_charging`, `evse_tou_management`,
+   `grid_arbitrage`, `grid_import_cap`, `load_shedding`, `occupancy_weighted_prediction`, `smart_battery_fill`,
+   `summer_peak_export`).
+   - **Mechanism:** their `is_on` reads the coordinator attribute live. The new EC's READY / entities-update signals make
+     them call `async_write_ha_state`, which publishes the NEW EC's default. HA saves that state when the rebind removes
+     the entity (`restore_state.py:251-266`), so the re-added entity restores the default.
+   - **Rule:** a marker `hass.data[DOMAIN]["cm_state_write_hold"]` is set in `mark_cm_rebind_pending` (parent unload).
+     While it is set, the factory's NON-operator write paths skip `async_write_ha_state`, so the state machine keeps
+     showing the operator's value until the rebind removes and re-adds the entity. The skipped paths are
+     `_handle_entities_update`, the non-deferred branch of `_handle_ec_ready`, and `_retry_restore`. One shared predicate
+     `_cm_state_write_held(hass)` in `cm_rebind.py` serves all three.
+   - **Not held:** `async_turn_on` / `async_turn_off`. An operator toggle inside the window is a new operator value: it
+     is written to the new EC and to state, and the rebind restores it. The restore landing inside `async_added_to_hass`
+     is also not held: it runs after the re-add, by which time the hold is discharged.
+   - **Discharge (suppression needs a discharge):** (i) at the START of the CM entry's unload (`__init__.py:6061`),
+     before platforms unload, so removal saves the held state; (ii) on the rebind-skipped path (rule 2 gate false);
+     (iii) a backstop `async_call_later(CM_REBIND_DEADLINE_S)` that clears it and counts a D3 miss. A test pins each one.
+     Cold boot never sets it.
+
+**Decision for the 10, options weighed:**
+| Option | Sites | Watchdog window | Verdict |
+|---|---|---|---|
+| (a) unload the CM entry at the START of parent unload (builder-tested: 0 mismatches) | 1 | Adds a CM platform unload INSIDE the parent unload, the hazardous window (memory 2026-09-06: the stall is parent teardown under live children) | Reject: it works, but it puts load in the one place we must not |
+| **(b) hold the factory's non-operator state writes while a rebind is pending** | 3 call sites + 1 predicate, one class (`_ec_switch_factory`) | No added work in the parent unload (setting a dict key) | **CHOSEN**: smallest safe site; the hold has three discharges |
+| (c1) save the operator value in options (option F for the EC factory only) | 12 keys x 4 sites | none | Reject now: it is the F missed-site surface, parked in §12 |
+| (c2) stop `is_on` reading live (cache the operator value in the entity) | factory `is_on` plus every setter | none | Reject: it changes the display-vs-truth contract for every path and hides real EC changes (the options in-place apply) |
+
+**Side effects of one extra CM reload (verdicts):**
+| Effect | Site | Verdict |
+|---|---|---|
+| Camera twin health torn down and rebuilt | `__init__.py:6106-6114`, `:5457-5459` | ACCEPT with a guard: while it is absent, rooms "page every device" (code comment). The test asserts that a rebind sends no NM/page; if it does, the builder adds a short hold, which is a plan amendment |
+| D-NEST device-tree sweep handles torn down and re-armed | `:6098` | ACCEPT: idempotent sweep. The test asserts no device-registry write on a rebind with an unchanged tree |
+| R1/R2 merge force-off flag popped | `:6086-6091` | ACCEPT: one-shot migration flag whose pop is its intended discharge |
+| NM knob cache invalidated | `:6066-6071` | ACCEPT: re-read from options |
+| `cm_last_applied_options` snapshot cleared, then re-seeded at setup end | `:6081-6083` | ACCEPT: the re-seed equals current options, so no spurious diff |
+| In-memory state of CM entities WITHOUT RestoreEntity or options seeding is reset | Appendix A rows `restore=0 opts=0` | PRE-EXISTING on every CM reload today; B adds more CM reloads. D0 runs a CM-reload-only variant. Every class that loses its value there is LISTED in D0's report and carded (not fixed here) |
+| Startup/boot notifications | CM setup | Test: a rebind sends no NM and no "restarted" message |
+
+The entity classes are in Appendix A (92 rows, AST-derived, a hypothesis only). D0's registry enumeration is the authority.
 
 ## 6. Deliverables
 
@@ -155,7 +220,11 @@ A test that sets up integration + CM entries on the real platforms (pattern from
 attribute it drives. Output: the exposed list (expected to confirm the 13 EC factory switches, the HVAC/Security/Safety switches + the Number/Select claims, and
 to show which "worse" Numbers are actually seeded by (2) and therefore safe, e.g. `_HVACTunableNumber` keys covered by
 `_seed_hvac_runtime_tunables_from_options`).
-- **Verify:** on develop (no fix) the harness reports ≥1 mismatch including `evse_tou_management`.
+- **Fail closed (#62):** enumerate the CM entry's switch/number/select/time entities from the ENTITY REGISTRY
+  (`er.async_entries_for_config_entry`). Every one must have either an entity→coordinator-attribute mapping in the
+  test table or an explicit, reasoned exclusion. An unmapped entity FAILS the test.
+- Two variants: after a parent reload, and after a CM-only reload (the pre-existing loss list, §5 table).
+- **Verify:** on develop (no fix) the harness reports ≥1 mismatch, including `evse_tou_management`.
 - **Test:** `test_cm_rebind_on_parent_reload.py::test_d0_exposure_matrix_pre_fix` (marked expected-fail on develop
   baseline, then flipped by D1).
 
@@ -167,8 +236,18 @@ behaviour); deadline const `CM_REBIND_DEADLINE_S = 30` (rung 1, trip-wire only).
   reload; under a different failure (CM reload ran BEFORE parent setup finished) the matrix still mismatches — the test
   asserts order: rebind starts after parent setup returned.
 - **Verify:** kill const False → matrix mismatches exactly as D0 baseline (proves the hook is load-bearing).
-- **Verify:** CM entry not LOADED → no reload, no error; master switch off → no coordinators, no rebind.
-- **Test:** `test_d1_all_four_parent_reload_paths` (options listener, `_cm_save_and_reload`, integration self-reload,
+- **Verify:** master switch off, or CM init failed → flag popped, INFO line, no reload, no miss counted. CM entry
+  disabled → no flag. A CM entry mid-reload at parent unload → flag set, and the rebind runs after (serialized).
+- **Verify (D0 is the proof):** the matrix over the registry's 159 CM entities shows 0 mismatches after a parent reload.
+  The Wigton repro (`evse_tou_management` off → parent reload → still off; strict-xfail in `ee8e8c6ce`) loses its xfail
+  marker and passes. Without the hold (mutation), exactly the 10 EC factory switches mismatch.
+- **Mutation anchors (hold):** remove the guard in each of `_handle_entities_update`, `_handle_ec_ready` and
+  `_retry_restore` → `test_d1_ec_factory_hold_<site>` goes RED for each; remove discharge (i) → a test asserting the
+  switch updates normally after the rebind goes RED; remove backstop (iii) → `test_d1_hold_backstop_discharges` goes RED.
+  Also `test_d1_toggle_during_window_survives_rebind` and `test_d1_gate_uses_started_flag_not_manager_presence`.
+- **Test:** `test_d1_cm_save_and_reload_race`, `test_d1_rebind_never_reloads_parent` (parent setup count stays 1 across a rebind),
+  `test_d1_no_rebind_when_cm_init_failed`, `test_d1_no_rebind_when_stopping`, `test_d1_flag_set_while_cm_reloading`,
+  `test_d1_rebind_sends_no_nm`, `test_d1_all_four_parent_reload_paths` (options listener, `_cm_save_and_reload`, integration self-reload,
   direct `async_reload`), `test_d1_mixed_save_order`, `test_d1_parent_setup_failure_keeps_flag`,
   `test_d1_back_to_back_parent_reloads_one_rebind_each`, `test_d1_cm_not_loaded_noop`,
   `test_d1_restart_path_unchanged` (cold setup: no rebind).
@@ -182,32 +261,41 @@ The rebind runs after parent setup returns, as its own task, never inside parent
   Wigton check; pass = no API gap > 2 s, container restarts unchanged.
 
 ### D3: Trip-wire
-Counters `parent_setups_after_unload` / `cm_rebinds` on the existing CM diagnostics sensor; anomaly to NM when a parent
-setup-after-unload has no rebind within `CM_REBIND_DEADLINE_S`.
-- **Test:** `test_d3_tripwire_fires_when_rebind_suppressed`.
+The counters live in `hass.data[DOMAIN]["cm_rebind_stats"]` (`parent_setups_after_unload`, `rebinds_scheduled`,
+`rebinds_skipped_no_coordinators`, `last_*_ts`). They reset only on restart, NOT on the CM reload they count.
+The CM diagnostics entity only DISPLAYS them. An anomaly goes to NM when a parent setup-after-unload with (a)-(d) true
+has no rebind scheduled within `CM_REBIND_DEADLINE_S`.
+- **Test:** `test_d3_tripwire_fires_when_rebind_suppressed`, `test_d3_counters_survive_cm_reload`.
 
 ### D4: Builder branch disposition (operator-confirmed 2026-12-21: DROP)
 The `switch.py` changes on `worktree-agent-adb0e698304bcb2bc` are not merged and not carried into this plan. Only its
 real-platform test harness idea is reused in D0. No parked revival; option F (§12) is the path if the window ever matters.
 
 ## 7. Live (MADRONE, operator 2026-12-21)
-Hazard: at Madrone a parent reload is the integration-entry reload with the watchdog history
-(`feedback_parent_entry_reload_watchdog_hazard`). This check therefore runs only while the house is awake, with the
-stall monitor running (`/home/okosisi/stallmon.py`) and the operator told first. It needs TWO saves (change, then revert),
-because an unchanged save does not trigger a reload (value-compare at `__init__.py:8960-8975`).
-- **Key:** `CONF_ENERGY_LIFETIME_BATTERY_DISCHARGED_ENTITY` (in `EC_CONSTRUCTION_ENTITY_KEYS`,
-  `energy_const.py:3224-3240`; read once into `_entity_lifetime_battery_discharged`, `energy.py:~346`). Builder verifies
-  before the check that its consumers are lifetime/analytics only (no reserve, drain or EVSE decision). Change it to its
-  sibling `..._battery_charged` sensor, save, wait 60 s, set it back, save.
-- **Before:** record UI value AND coordinator value for each D0-exposed entity. Hypothesis set from Appendix A (D0
-  replaces it): the 12 EC factory switches incl. `switch.ura_energy_coordinator_evse_tou_management`, EC EV-TOU,
-  Energy/HVAC/Safety/Security/Presence observation-mode switches, HVAC Dynamic Preset, Override Arrester, AC Reset,
-  AC Nudge, Consensus Defer Gate (HVAC + Compliance), Zone Intelligence, Zone Sweep, Solar Cover, Pre-Arrival,
-  Fast Room Response, Health Alerts, the 4 presence kill switches, Security Delegate Lights, and
-  `DrainPrecedenceHouseLoadSourceSelect`. Set at least `evse_tou_management` and one HVAC switch to non-default first.
-- **Pass:** INFO log shows parent reload then `CM rebind` for each save; within 30 s every listed entity's UI value =
-  coordinator value = the recorded value; stallmon no API gap > 2 s; container restarts unchanged; house state unchanged;
-  `sensor.ura_coordinator_manager_ura_setup_duration` shows two setups with no HA restart beside them.
+Hazard: at Madrone, a parent reload is the integration-entry reload with the watchdog history. Run it only while the
+house is awake, with `/home/okosisi/stallmon.py` running and the operator told first.
+
+**Key choice (fixes review M-8).** Every lifetime-counter key is persisted: `save_envoy_cache` (`energy.py:3280-3290`)
+and `save_midnight_snapshot` (`energy.py:3150-3162`, `database.py:5978-6054`) store them, and the RTE measure reads
+charged/discharged. So no lifetime key qualifies. Rule: before the check, the orchestrator reads Madrone's CM options and
+picks a key in `EC_CONSTRUCTION_ENTITY_KEYS` (`energy_const.py:3224-3245`) that satisfies all of:
+- its attribute is not read by `save_envoy_cache`, `save_midnight_snapshot`, `energy_rte_measure`, reserve, drain or EVSE logic (grep proof in the check record);
+- it is UNSET or unused at Madrone (candidate: `CONF_ENERGY_UTILITY_METER_ENTITY` when Madrone uses the utility
+  statistic-id path, which leaves the legacy meter branch dormant; verify that).
+If no key qualifies, use path 4 instead: the operator presses Reload on the integration entry. It runs the same unload and
+setup hook with no option change, and the D1 tests already cover the save paths. Record which one was used and why.
+
+**Steps:**
+1. Record the UI value AND the coordinator value of every D0-exposed entity (D0 report list). Set
+   `switch.ura_energy_coordinator_evse_tou_management` and one HVAC switch to non-default.
+2. Save 1 (change the chosen key), then wait 60 s.
+3. **Abort path:** if save 1 shows an API gap over 2 s, a watchdog miss or a container restart, do NOT do save 2 live.
+   Restore the key's value in options at the next planned restart (an options edit with HA down, or the first save after
+   boot, bundled with a deploy restart). Record a FAIL on D2.
+4. Otherwise do save 2 (revert).
+5. Pass: each save logs the parent reload, then `cm rebind scheduled`; within 30 s every listed entity's UI value =
+   coordinator value = the step-1 value; stallmon clean; house state unchanged; `cm_rebind_stats` counters equal; and
+   `sensor.ura_coordinator_manager_ura_setup_duration` shows the setups with no restart beside them.
 
 ## 8. Numbers and knobs
 | Name | Value | Rung | Why |
@@ -387,3 +475,18 @@ button.py:1873	MemoryCompactNowButton	restore=0	opts=0	ready=-
 button.py:1951	EVSEForceChargeButton	restore=0	opts=0	ready=ENERGY
 button.py:2161	_OptimizerCMButtonBase	restore=0	opts=1	ready=-
 ```
+
+## Build finding 2026-12-21 (build `ee8e8c6ce`) — resolved
+- 10 EC factory switches still lost their value after the rebind (state written from the new EC before removal): fixed by §5 rule 6 (option b) and the D1 hold tests.
+- The coordinator gate tested manager presence, which is set before `async_start`: fixed in §5 rule 2(a) (started flag).
+
+## Plan review 2026-12-21 (ura-reviewer, FIX-PLAN) — resolved ledger
+- HIGH-1 (LOADED / in-flight guards drop the rebind; `_cm_save_and_reload` path; HA serialization): fixed in §0 path 2, §5 HA-core block + rules 1/2/4, D1 tests `test_d1_cm_save_and_reload_race` / `test_d1_flag_set_while_cm_reloading`.
+- HIGH-2 (hook fires with no coordinators): fixed in §5 rule 2(a) and the D1 verify line `test_d1_no_rebind_when_cm_init_failed`.
+- HIGH-3 (counters reset by the reload they count): fixed in D3 (`hass.data` stats, `test_d3_counters_survive_cm_reload`).
+- MEDIUM-4 (CM reload side effects): fixed in the §5 side-effects table and `test_d1_rebind_sends_no_nm`.
+- MEDIUM-5 (loop): fixed in §5 rule 5 and `test_d1_rebind_never_reloads_parent`.
+- MEDIUM-6 (HA stop): fixed in the §5 HA-core block (stop does not unload, `config_entries.py:2176-2180`), rule 2(c), `test_d1_no_rebind_when_stopping`.
+- MEDIUM-7 (hollow D0): fixed in D0 (registry enumeration, fails closed).
+- MEDIUM-8 (live key not harmless; no abort): fixed in §7 (key rule + path-4 fallback + abort path).
+- LOW-9 (HA version): recorded in §5 (checked on 2026.2.3 in the venv; builder must re-cite from the live 2026.12.x source).

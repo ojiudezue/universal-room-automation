@@ -1344,6 +1344,9 @@ class MemoryNMConditioningSwitch(SwitchEntity, RestoreEntity):
 # Pattern: SwitchEntity + RestoreEntity, @callback def _retry_restore (NOT async def)
 
 
+from .cm_rebind import _cm_state_write_held  # noqa: E402  EC-SWITCH-RESTORE-ON-RELOAD-1
+
+
 def _ec_switch_factory(
     attr_name: str, unique_suffix: str, name: str, icon: str, default: bool = False,
     unique_id_override=None,  # Optional[str] — bare for Python 3.9 compat
@@ -1597,6 +1600,10 @@ def _ec_switch_factory(
             """
             if self.hass is None or getattr(self, "platform", None) is None:
                 return
+            # EC-SWITCH-RESTORE-ON-RELOAD-1: a rebind is pending, so is_on
+            # would publish the NEW EC's default; keep the operator value.
+            if _cm_state_write_held(self.hass):
+                return
             self.async_write_ha_state()
 
         @callback
@@ -1633,7 +1640,8 @@ def _ec_switch_factory(
                 energy.notify_sub_switch_restore_complete()
             except Exception:
                 pass
-            self.async_write_ha_state()
+            if not _cm_state_write_held(self.hass):
+                self.async_write_ha_state()
             _LOGGER.info(
                 "EC switch %s: deferred restore completed via SIGNAL_ENERGY_COORDINATOR_READY"
                 " (value=%s)",
@@ -1658,7 +1666,8 @@ def _ec_switch_factory(
                     energy.notify_sub_switch_restore_complete()
                 except Exception:
                     pass
-                self.async_write_ha_state()
+                if not _cm_state_write_held(self.hass):
+                    self.async_write_ha_state()
                 return
             # Coord still not ready — schedule the next retry if any
             # remain in the chain.  SIGNAL_ENERGY_COORDINATOR_READY is the
