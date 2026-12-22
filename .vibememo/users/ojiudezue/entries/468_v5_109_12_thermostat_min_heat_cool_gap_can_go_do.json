@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "468",
+  "author": "ojiudezue",
+  "session_id": "claude_20261222_205944_ship_v5_109_12",
+  "timestamp": "2026-12-22T20:59:44Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.12 shipped: Thermostat min heat/cool gap can go down to 3F",
+  "summary": "Thermostat min heat/cool gap can go down to 3F",
+  "why": "Omonele's Wigton questionnaire asked for heat/cool ranges 1-3 degrees apart; URA ran them 5 apart because the ecobees' installer Heat/Cool Min Delta is 5 and URA's gap setting floored at 5 (below the device minimum the unit rewrites the range and holds read as manual). The gap was already a setting, so only its floor moves to 3, matching URA's house-wide deadband; her 1-2 degree gaps would need the house-wide deadband lowered, which also guards Madrone's Carriers, so not worth one degree. Review LOW-1 fixed in-cycle so changes need no restart.",
+  "implications": "Shipped WIGTON-NARROW-RANGES-1 at v5.109.12; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.12.md (Live criteria).",
+  "revisit_trigger": "If Wigton's arrester logs manual changes at URA's own write times after the gap goes to 3, the unit's own Min Delta was not lowered on that thermostat.",
+  "refs": {
+    "cards": [
+      "WIGTON-NARROW-RANGES-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.12.md"
+    ],
+    "release_notes": "The per-thermostat Min heat/cool gap setting (Zone Manager > zone > Thermostat > Advanced) now accepts 3-10 F instead of 5-10; default stays 5, so nothing changes until a thermostat's gap is lowered. A gap change now applies on the next full HVAC pass instead of at restart. Lower the thermostat's own Heat/Cool Min Delta on the unit first."
+  }
+}

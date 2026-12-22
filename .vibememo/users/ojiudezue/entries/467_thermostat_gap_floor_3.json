@@ -1,0 +1,26 @@
+{
+  "format_version": "2.1",
+  "entry_id": "467",
+  "author": "ojiudezue",
+  "session_id": "claude_20261222_gap_floor_3",
+  "timestamp": "2026-12-22T20:58:23Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Thermostat gap floor 5 -> 3, applied only after each ecobee's own minimum is lowered",
+  "summary": "Omonele's questionnaire asked for 1-3 degree heat/cool ranges; URA ran 5-degree ranges. Lowered the existing per-thermostat gap setting's floor to 3 (default 5) and asked her to set Heat/Cool Min Delta = 3 on each ecobee.",
+  "why": "The operator remembered narrower ranges; the Wigton questionnaire (Q13-14) confirmed Upstairs day 72/74, Master Suite day 71/72. The 12-20 plan had widened cool to heat+5 because the ecobees' installer Heat/Cool Min Delta is 5 and URA's gap setting had a floor of 5: below the device minimum the unit rewrites URA's range and every hold reads as a manual change. The gap was already a setting (operator assumed hard-coded), so the change is only the floor. 3, not her 1-2: URA's house-wide BASELINE_MIN_DEADBAND is 3 and protects Madrone's Carriers too; lowering it is a different blast radius for one degree.",
+  "alternatives_considered": [
+    "Match her 1-2 degree gaps exactly: needs BASELINE_MIN_DEADBAND lowered house-wide; rejected for one degree of comfort",
+    "Leave at 5: ignores what she asked for",
+    "Set URA gap to 3 now: the unit would rewrite every narrower range and the arrester would log manual changes"
+  ],
+  "implications": "Ordering is load-bearing: the URA gap must never be lower than the device's own minimum. Wigton stays at 5 until Omonele writes 'done'. Review LOW-1 (gap only refreshed at discovery) fixed in-cycle so a gap change no longer needs a restart. Residual: arrival pre-heat and the funnel guard can still emit a 2-degree gap (pre-existing), harmless while pre-arrival is off at Wigton.",
+  "confidence": "high",
+  "revisit_trigger": "If Wigton's arrester logs 'manual' at URA's own write times after the gap goes to 3, the device minimum was not lowered on that unit.",
+  "refs": [
+    "WIGTON-NARROW-RANGES-1",
+    "DPM-PER-ZONE-HEAT-1",
+    "docs/readmes/README_v5.109.12.md",
+    "branch fix/thermostat-gap-floor-3 (1e42ea918, 7256e90c9)"
+  ]
+}
