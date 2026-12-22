@@ -125,20 +125,43 @@ def _rail_setup(cfg, path="home"):
     return out
 
 
+def _navs(o):
+    return [x for x in _walk(o) if x.get("type") == "custom:button-card"
+            and ((x.get("tap_action") or {}).get("navigation_path") or "").startswith("/ura-v9/")]
+
+
 def test_nav_button_is_conditional_on_the_switch():
     cfg, _ = _build(**AT_75)
-    wall = _rail_setup(cfg)
-    assert len(wall) == 1
-    assert wall[0]["conditions"] == [{"condition": "state", "entity": SW, "state": "on"}]
-    # no unconditional Setup button anywhere in the rail (wall or phone bar)
-    rail_cards = _view(cfg, "home")["cards"][0]["cards"][:2]
-    plain = [o for o in _walk(rail_cards) if o.get("type") == "custom:button-card"
-             and (o.get("tap_action") or {}).get("navigation_path") == "/ura-v9/setup"]
-    wrapped = [o["card"] for o in _walk(rail_cards) if o.get("type") == "conditional"
-               and (o["card"].get("tap_action") or {}).get("navigation_path") == "/ura-v9/setup"]
-    assert len(wrapped) == 2 and all(any(p is w for w in wrapped) for p in plain)
-    for c in (o for o in _walk(rail_cards) if o.get("type") == "conditional" and o["card"] in wrapped):
-        assert c["conditions"] == [{"condition": "state", "entity": SW, "state": "on"}]
+    grid = _view(cfg, "home")["cards"][0]["cards"]
+    wall = grid[0]
+    # wall rail: Setup is the LAST slot (after the exit button) and wrapped in the state condition
+    last = wall["cards"][-1]
+    assert last["type"] == "conditional"
+    assert last["conditions"] == [{"condition": "state", "entity": SW, "state": "on"}]
+    assert last["card"]["tap_action"]["navigation_path"] == "/ura-v9/setup"
+    assert all(c.get("type") != "conditional" or c["conditions"][0].get("condition") == "user" for c in wall["cards"][:-1])
+    # phone/tablet: one bar per switch state, so a hidden Setup leaves no empty slot
+    bars = [c for c in grid[1:3] if c.get("type") == "conditional"]
+    assert [b["conditions"] for b in bars] == [[{"condition": "state", "entity": SW, "state": "on"}],
+                                              [{"condition": "state", "entity": SW, "state": "off"}]]
+    on, off = (_navs(b["card"]) for b in bars)
+    assert [c["tap_action"]["navigation_path"] for c in on][-1] == "/ura-v9/setup"
+    assert "/ura-v9/setup" not in [c["tap_action"]["navigation_path"] for c in off]
+    n_on, n_off = len(bars[0]["card"]["cards"]), len(bars[1]["card"]["cards"])
+    assert n_on == n_off + 1
+    assert f"width:calc(100vw / {n_off})" in json.dumps(bars[1]) and f"100vw / {n_on}" not in json.dumps(bars[1])
+    assert all(b["view_layout"]["grid-area"] == "rail" for b in bars)
+
+
+def test_single_or_odd_last_section_spans_full_width():
+    cfg, st = _build(**AT_75)
+    html = _render(cfg, "secs", st)
+    assert re.search(r'data-sec="security" style="grid-column:1/-1;', html)
+    dec = _g(None, "not_opted_in")
+    dec["away_mode"] = {"point_t": None, "health": "not_opted_in"}
+    cfg, st = _build(decisions=dec, rows={})
+    html = _render(cfg, "secs", st)
+    assert 'data-sec="security" style="border-radius' in html and 'data-sec="other" style="border-radius' in html
 
 
 def test_no_setup_page_or_button_without_the_switch():
