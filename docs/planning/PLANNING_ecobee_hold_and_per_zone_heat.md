@@ -194,6 +194,9 @@ effective range on the first ungated full tick (gate d refuses only a `manual` z
 override, compromise or grace. The write stamps `held` (existing path); from then on a person's change reads `manual`
 and is booked as today. Style `select` or an unwired context: `manual`, option C unchanged. Carrier/Generic untouched.
 Trade-off accepted: a person's change on an ecobee URA has never held is not arrested until URA's first write.
+A person's hold always wins (fix-up 3): S1 writes a no-claim zone only on a tick where gates (a/b), (c) and (e) are all
+clear (`_w1c_is_no_claim` + `_reassert_refused(zone_id, ("a_b", "c", "e"))`, the R1 re-assert gates), checked before
+the S1 decision branches; (d) is irrelevant, the zone is not `manual`.
 
 ### 3.2 Per-zone ranges: baseline layer, not the override engine
 

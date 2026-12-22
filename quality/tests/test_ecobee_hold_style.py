@@ -1063,3 +1063,48 @@ def test_no_claim_read_unwired_context_is_manual(mods, monkeypatch):
     monkeypatch.setattr(S._CTX, "hold_style", None)
     eco = _eco(mods, hass)
     assert eco.preset_of(hass.states.get(ENT), None, hass=hass, entity_id=ENT) == "manual"
+
+
+@pytest.mark.asyncio
+async def test_first_enable_no_claim_waits_for_immune_hold_then_writes(mods, monkeypatch):
+    """Fix-up 3: a person's hold always wins. Nothing held, immune hold
+    active (gate a/b) -> no write over 3 full ticks; the hold expires ->
+    the range is written on the next full tick."""
+    _clock(monkeypatch, mods, T0 + 600)
+    coord, hass = _rig(mods, monkeypatch)
+    arr = coord._override_arrester
+    monkeypatch.setattr(arr, "_is_hold_immune", lambda z: z == ZONE)
+    for _ in range(3):
+        await _tick(coord, hass)
+    assert _temps(hass) == [] and _selects(hass) == []
+    monkeypatch.setattr(arr, "_is_hold_immune", lambda z: False)
+    await _tick(coord, hass)
+    assert _temps(hass) == [{"entity_id": ENT, "target_temp_low": 70.0, "target_temp_high": 77.0}]
+
+
+@pytest.mark.parametrize("gate", ["tao", "grace", "borrow"])
+@pytest.mark.asyncio
+async def test_first_enable_no_claim_waits_for_each_gate(mods, monkeypatch, gate):
+    """Gates (a/b) TAO, (c) grace, (e) borrow each hold the first write."""
+    _clock(monkeypatch, mods, T0 + 600)
+    coord, hass = _rig(mods, monkeypatch)
+    arr = coord._override_arrester
+    if gate == "tao":
+        arr._temp_arrester_override_active = True
+    elif gate == "grace":
+        arr._grace_timers[ZONE] = lambda: None
+    else:
+        arr._nudge_in_flight.add(ZONE)
+    await _tick(coord, hass)
+    assert _temps(hass) == []
+
+
+def test_is_no_claim_verb(mods, monkeypatch):
+    coord, hass = _rig(mods, monkeypatch)
+    S = _S(mods)
+    eco = _eco(mods, hass)
+    assert eco.is_no_claim(hass, ENT, "") is True
+    assert eco.is_no_claim(hass, ENT, "home") is False
+    eco._held[ENT] = S.Held("home", S.HELD_RANGE, 70.0, 77.0, T0, None)
+    assert eco.is_no_claim(hass, ENT, "") is False
+    assert S.strategy_for(hass, CAR).is_no_claim(hass, CAR, "") is False

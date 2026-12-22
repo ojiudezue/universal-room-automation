@@ -149,6 +149,16 @@ def _w1c_is_manual(hass, entity_id, preset) -> bool:
     return is_manual_hold_for(hass, entity_id, preset)
 
 
+def _w1c_is_no_claim(hass, entity_id, preset) -> bool:
+    """DPM-PER-ZONE-HEAT-1 fix-up 3: the zone reads the no-claim value (an
+    ecobee under hold style `range` that URA holds nothing on). Carrier /
+    Generic: always False. Never raises."""
+    try:
+        return bool(_w1c_strategy(hass, entity_id).is_no_claim(hass, entity_id, preset))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _w1c_needs_reassert(hass, entity_id, preset, zone_id=None) -> bool:
     """W1-C P2 (INV-R / option C INV-R'): the zone already reads ``preset``
     — does the device still carry what URA holds for it (for THIS zone's
@@ -3707,6 +3717,15 @@ class HVACCoordinator(BaseCoordinator):
             # old `preset_change_locked_out` row).
             _deferred_reason: str | None = None
             _deferred_snapshot: dict = {}
+            # DPM-PER-ZONE-HEAT-1 fix-up 3 (operator ruling 2026-12-21): a
+            # no-claim zone (URA holds nothing; first enable) gets URA's range
+            # only on a tick where the person-protection gates (a/b), (c),
+            # (e) are all clear — the R1 re-assert's gates. A person's hold
+            # always wins. (d) is irrelevant: the zone is not `manual`.
+            if _w1c_is_no_claim(
+                self.hass, zone.climate_entity, zone.preset_mode,
+            ) and self._reassert_refused(zone_id, ("a_b", "c", "e")):
+                continue
             if zi and (zone_vacant_past_grace or zone.runtime_exceeded) and effective_preset == "away":
                 if zone.preset_mode == "away" and (
                     not _w1c_needs_reassert(

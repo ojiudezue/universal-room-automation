@@ -440,6 +440,12 @@ class GenericStrategy:
         IS the hold — never (byte-identical: S1 skips as before)."""
         return False
 
+    def is_no_claim(self, hass: Any, entity_id: str, preset: Any) -> bool:
+        """DPM-PER-ZONE-HEAT-1 fix-up 3: True when ``preset`` is the
+        no-claim read (URA holds nothing on this device). Carrier / Generic:
+        never (byte-identical)."""
+        return False
+
     def reference_setpoints(
         self, hass: Any, entity_id: Optional[str], preset: str, baseline: Any,
     ) -> Any:
@@ -2284,6 +2290,18 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             # line) runs once, not on every boot until some other save.
             _ctx_changed("w1c_adapter_migrated")
         return True
+
+    def is_no_claim(self, hass: Any, entity_id: str, preset: Any) -> bool:
+        """Fix-up 3: the zone reads ``""`` because URA holds nothing under
+        hold style `range` (not a mode-drift ``""``). Never raises."""
+        try:
+            return (
+                preset == ""
+                and self._reference_held(entity_id) is None
+                and self._no_claim_reads_unknown(entity_id)
+            )
+        except Exception:  # noqa: BLE001
+            return False
 
     @staticmethod
     def _no_claim_reads_unknown(entity_id: Optional[str]) -> bool:

@@ -18,7 +18,8 @@ held their own Home comfort of 70/75, not URA's Home baseline of 72/77, and URA 
   arrester reference: the arrester measures against URA's baseline, not the device's comfort.
 - First enable: an ecobee URA holds nothing on reads "no claim", never `manual`. URA writes its range on the first
   full tick (even with the arrester off), and the arrester books no override, compromise or grace for it. After that
-  write a person's change at the wall is booked as before.
+  write a person's change at the wall is booked as before. A person's hold (immune hold, TAO, arrester grace, a live
+  borrow) always wins: the first write waits until those are clear.
 - The hold style is re-read from the Zone Manager config on every full tick, so a change in the form takes effect
   on the next tick with no restart.
 - Trip-wire D3 (`note_hold_mismatch`):
@@ -31,7 +32,7 @@ held their own Home comfort of 70/75, not URA's Home baseline of 72/77, and URA 
   - A matched tick clears it. Setting the knob to 0 turns it off. Carrier and Generic do nothing.
 
 ## Tests
-`quality/tests/test_ecobee_hold_style.py` (68 tests). The option-C suite `test_hvac_w1c_p2_ecobee_rev4.py` now runs
+`quality/tests/test_ecobee_hold_style.py` (73 tests). The option-C suite `test_hvac_w1c_p2_ecobee_rev4.py` now runs
 under `select` style with all of its test bodies unchanged. The option-B suite and the 168 W1-C P1 Carrier goldens pass
 unedited.
 
