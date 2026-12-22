@@ -153,7 +153,8 @@ def rail(active, owner):
         if path == "health":
             b = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": b}
         elif path == "setup":
-            b = {"type": "conditional", "conditions": [{"condition": "state", "entity": SETUP_SWITCH, "state": "on"}], "card": b}
+            b = {"type": "conditional", "conditions": [{"condition": "state", "entity": SETUP_SWITCH, "state": "on"},
+                                                       {"condition": "user", "users": [owner]}], "card": b}
         cards.append(b)
     # Way out of the kiosk: the same page with kiosk_mode switched off (?disable_km shows HA's header + sidebar).
     # Not "/": once v9 is the default dashboard, "/" lands back on v9 with the sidebar hidden, a loop with no way out.
@@ -206,12 +207,15 @@ def rail(active, owner):
         return [wall, phone]
     # Phone/tablet slots are 100vw/n wide, so a hidden Setup would leave an empty slot: two bars, one per switch state,
     # each sized for its own buttons; the conditional that is not met renders nothing.
-    on_cards = [c for c in cards if c is not setup_card] + [setup_card["card"]]
+    # the "on" bar keeps Setup owner-only; the bar itself follows the switch alone
+    on_cards = [c for c in cards if c is not setup_card] + [{"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}],
+                                                              "card": setup_card["card"]}]
     off_cards = [c for c in cards if c is not setup_card]
     bars = []
-    for state, src in (("on", on_cards), ("off", off_cards)):
+    # "off" bar = anything but on (off, unavailable, unknown, deleted): exactly one bar always shows.
+    for cond, src in (({"state": "on"}, on_cards), ({"state_not": "on"}, off_cards)):
         bar = {"type": "horizontal-stack", "cards": phone_bar(src), "card_mod": phone["card_mod"]}
-        bars.append({"type": "conditional", "conditions": [{"condition": "state", "entity": SETUP_SWITCH, "state": state}], "card": bar,
+        bars.append({"type": "conditional", "conditions": [dict({"condition": "state", "entity": SETUP_SWITCH}, **cond)], "card": bar,
                      "view_layout": phone["view_layout"]})
     return [wall] + bars
 

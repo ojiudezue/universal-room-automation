@@ -28,6 +28,7 @@ SW = "switch.ura_coordinator_manager_show_setup_page"
 DT = "sensor.ura_decision_training"
 SA = "sensor.ura_security_coordinator_security_armed_state"
 CM_DEV = "0a839889cb5ac3f42d2edc47ce2ab92a"
+OWNER = next(u["id"] for u in json.loads((FX / "madrone_inputs.json").read_text())["users"] if u.get("is_owner"))
 
 
 def _reg(eid, uid):
@@ -35,16 +36,22 @@ def _reg(eid, uid):
             "disabled_by": None, "device_class": None, "original_device_class": None, "translation_key": None}
 
 
-def _ins(decisions=None, rows=None, switch=True, sw_state="on"):
-    d = json.loads((FX / "madrone_inputs.json").read_text())
+def _ins(decisions=None, rows=None, switch=True, sw_state="on", house="madrone", dt_state="1", dt_attr=True, sa_attr=True,
+         drop_rooms=(), base=None, undo=False):
+    d = json.loads((FX / f"{house}_inputs.json").read_text()) if base is None else base
     if switch:
         d["entities"].append(_reg(SW, "universal_room_automation_show_setup_page"))
         d["states"].append({"entity_id": SW, "state": sw_state, "attributes": {}})
-    d["entities"].append(_reg(DT, "universal_room_automation_decision_training"))
-    d["states"].append({"entity_id": DT, "state": "1", "attributes": {"decisions": decisions or {}}})
+    if dt_state is not None:
+        d["entities"].append(_reg(DT, "universal_room_automation_decision_training"))
+        d["states"].append({"entity_id": DT, "state": dt_state, "attributes": {"decisions": decisions or {}} if dt_attr else {}})
     for s in d["states"]:
-        if s["entity_id"] == SA:
+        if s["entity_id"] == SA and sa_attr:
             s["attributes"]["garage_auto_open_setup"] = rows or {}
+    if undo:
+        d["entities"].append(_reg("button.ura_training_garage_open_undo", "universal_room_automation_training_garage_open_undo"))
+    if drop_rooms:
+        d["entries"] = [e for e in d["entries"] if e.get("title") not in drop_rooms]
     return tuple(d.get(k, []) for k in KEYS), {s["entity_id"]: s for s in d["states"]}
 
 
@@ -64,7 +71,10 @@ def _view(cfg, path):
 
 def _area(cfg, area):
     v = _view(cfg, "setup")
-    return next(o for o in _walk(v) if (o.get("view_layout") or {}).get("grid-area") == area and "template" in o)
+    for o in _walk(v):
+        if (o.get("view_layout") or {}).get("grid-area") == area:
+            return o["card"] if o.get("type") == "conditional" else o
+    raise AssertionError(area)
 
 
 def _node(body, card, states):
@@ -91,7 +101,7 @@ def _hide_display(cfg, states):
 
 def _build(**kw):
     ins, states = _ins(**kw)
-    cfg, R = generate.build_v9(ins, "madrone")
+    cfg, R = generate.build_v9(ins, kw.get("house", "madrone"))
     assert not R.missing()
     return cfg, states
 
@@ -137,13 +147,16 @@ def test_nav_button_is_conditional_on_the_switch():
     # wall rail: Setup is the LAST slot (after the exit button) and wrapped in the state condition
     last = wall["cards"][-1]
     assert last["type"] == "conditional"
-    assert last["conditions"] == [{"condition": "state", "entity": SW, "state": "on"}]
+    assert last["conditions"] == [{"condition": "state", "entity": SW, "state": "on"}, {"condition": "user", "users": [OWNER]}]
     assert last["card"]["tap_action"]["navigation_path"] == "/ura-v9/setup"
     assert all(c.get("type") != "conditional" or c["conditions"][0].get("condition") == "user" for c in wall["cards"][:-1])
     # phone/tablet: one bar per switch state, so a hidden Setup leaves no empty slot
     bars = [c for c in grid[1:3] if c.get("type") == "conditional"]
     assert [b["conditions"] for b in bars] == [[{"condition": "state", "entity": SW, "state": "on"}],
-                                              [{"condition": "state", "entity": SW, "state": "off"}]]
+                                              [{"condition": "state", "entity": SW, "state_not": "on"}]]
+    sc = [c for c in bars[0]["card"]["cards"] if c.get("type") == "conditional"
+          and c["card"].get("tap_action", {}).get("navigation_path") == "/ura-v9/setup"]
+    assert len(sc) == 1 and sc[0]["conditions"] == [{"condition": "user", "users": [OWNER]}]
     on, off = (_navs(b["card"]) for b in bars)
     assert [c["tap_action"]["navigation_path"] for c in on][-1] == "/ura-v9/setup"
     assert "/ura-v9/setup" not in [c["tap_action"]["navigation_path"] for c in off]
@@ -256,3 +269,80 @@ def test_health_has_show_setup_row_while_off():
     assert hits[0]["card"]["entity"] == SW and hits[0]["card"]["variables"]["label"] == "Show setup page"
     cfg2, _ = _build(switch=False, **AT_75)
     assert SW not in json.dumps(_view(cfg2, "health"))
+
+
+# ------------------------------------------------------------------ review fix-up (B HIGH, A MEDIUM/LOW)
+def _cond_true(c, state):
+    """HA conditional-card state condition, as the frontend evaluates it."""
+    if "state" in c:
+        return state == c["state"]
+    return state != c["state_not"]
+
+
+@pytest.mark.parametrize("state", ["on", "off", "unavailable", "unknown"])
+def test_exactly_one_phone_bar_for_every_switch_state(state):
+    cfg, _ = _build(**AT_75)
+    grid = _view(cfg, "home")["cards"][0]["cards"]
+    bars = [c for c in grid if c.get("type") == "conditional" and (c.get("view_layout") or {}).get("grid-area") == "rail"]
+    assert len(bars) == 2
+    shown = [b for b in bars if all(_cond_true(c, state) for c in b["conditions"])]
+    assert len(shown) == 1
+    has_setup = "/ura-v9/setup" in json.dumps(shown[0])
+    assert has_setup is (state == "on")
+
+
+@pytest.mark.parametrize("kw", [dict(dt_state="unavailable"), dict(dt_state="unknown"), dict(dt_state=None), dict(dt_attr=False),
+                                dict(sa_attr=False, decisions=_g(), rows=None)])
+def test_data_unavailable_is_not_set_up(kw):
+    cfg, st = _build(**dict(dict(decisions=_g(0.82, "ok", {"oji": {"done": True}}, True), rows={"oji": _row("Oji", "ready")}), **kw))
+    html = _render(cfg, "hero", st)
+    assert "Setup data unavailable." in html
+    assert "URA is set up." not in html and "%</span>" not in html and "No one is on the garage list" not in html
+    assert _hide_display(cfg, st) == "none"
+    assert _render(cfg, "secs", st) == _render(cfg, "secs", st) and "data-sec" not in _render(cfg, "secs", st)
+
+
+def test_room_rows_need_the_room():
+    cfg, st = _build(**ALL_DONE)
+    assert "Study A entry lights" in _render(cfg, "secs", st)
+    cfg, st = _build(drop_rooms=("Study A",), **ALL_DONE)
+    html = _render(cfg, "secs", st)
+    assert "Study A entry lights" not in html and "Master Closet light level" in html
+
+
+def test_lights_rows_carry_the_audited_figures():
+    cfg, st = _build(**ALL_DONE)
+    html = _render(cfg, "secs", st)
+    assert "2 of 273 turn-ons were undone" in html     # AUDIT_lights_on_darkness_s0.md
+    assert "0.7% turned back on within 2 minutes" in html   # AUDIT_training_candidates.md R2
+
+
+def test_wigton_charger_house_has_nothing_to_set_up():
+    cfg, st = _build(house="wigton", decisions={}, rows={})
+    assert "setup" in [v["path"] for v in cfg["views"]]
+    html = _render(cfg, "hero", st)
+    assert "Nothing to set up at this house yet." in html and "URA is set up." not in html
+    secs = _render(cfg, "secs", st)
+    for t in ("Lights on when dark", "Study A", "Perimeter alerts", "Away mode", "99.3%"):
+        assert t not in html + secs
+    assert _hide_display(cfg, st) == "none"
+
+
+def test_hide_and_undo_are_owner_only():
+    v = _view(_build(**AT_75)[0], "setup")
+    hide = next(o for o in _walk(v) if o.get("type") == "conditional" and (o.get("view_layout") or {}).get("grid-area") == "hide")
+    assert hide["conditions"] == [{"condition": "user", "users": [OWNER]}]
+    v = _view(_build(undo=True, **AT_75)[0], "setup")
+    u = [o for o in _walk(v) if o.get("type") == "conditional" and "button.ura_training_garage_open_undo" in json.dumps(o)]
+    assert u and u[-1]["conditions"] == [{"condition": "user", "users": [OWNER]}]
+    assert u[-1]["card"]["tap_action"]["target"] == {"entity_id": "button.ura_training_garage_open_undo"}
+
+
+def test_null_point_never_prints_null():
+    cfg, st = _build(decisions=_g("x", "ok", {"oji": {"done": True}}, True), rows={"oji": _row("Oji", "ready")})
+    assert "null" not in _render(cfg, "secs", st) and "NaN" not in _render(cfg, "secs", st)
+
+
+def test_set_up_headline_has_no_dead_button():
+    cfg, st = _build(**ALL_DONE)
+    assert "Review what was learned" not in _render(cfg, "hero", st)
