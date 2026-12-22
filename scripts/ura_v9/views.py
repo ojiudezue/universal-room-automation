@@ -581,7 +581,7 @@ def build(R):
     if "climate" in P:
         vs.append(pages.climate(R) if H.climate_style == "hvac" else pages.climate_stats(R))
     if "energy" in P:
-        vs += [pages.energy(R), pages.draws_view(R)]
+        vs += [pages.energy(R), pages.draws_view(R)] if H.has_battery else [pages.energy_charger(R)]
     if "security" in P:
         vs += pages.security(R)
     if "car" in P:

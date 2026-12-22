@@ -1259,3 +1259,95 @@ def _qa_caption_inline(text):
     c = tile("x", AREA_HDR, E={"t": text}, css=[{"background": "none"}, {"border": "none"}, {"padding": "4px 2px 0"}, {"height": "auto"}, {"min-height": "0"}])
     c.pop("view_layout", None)
     return c
+
+
+# ===================================================================== ENERGY (charger house: no home battery)
+# V9-WIGTON-ENERGY-TAB-1. The house's charger card follows the charger's own status sensor (house.House.charger).
+# Charge button by status state (Eviqo states seen 12-21: unplugged, plugged, charging, stopped). Any other state =
+# "start". No status sensor -> the charger switch decides (on = stop, off = start).
+CHARGE_BUTTON = {"unplugged": "plug", "unavailable": "offline", "unknown": "offline", "charging": "stop"}
+
+ENC_PRICE = r"""
+const eff=parseFloat(A(E.tou,'effective_import_rate')),imp=parseFloat(A(E.tou,'import_rate'));const c=x=>(x*100).toFixed(1)+'¢';
+const per=V(E.tou);const sch=A(E.tou,'schedule_today')||[];const nx=A(E.tou,'next_period');const hrs=parseFloat(A(E.tou,'hours_until_transition'));
+const multi=new Set(sch.map(r=>r.period)).size>1||(ok(nx)&&nx!==per);const PL={off_peak:'Off-peak',mid_peak:'Mid-peak',peak:'Peak'};
+const pill=multi?`${PL[per]||cap(per)} now`:'Same all day';
+const nxt=multi&&ok(nx)?`${PL[nx]||cap(nx)}${isNaN(hrs)?'':' in '+(hrs<1?Math.round(hrs*60)+' min':Math.round(hrs)+' h')}`:'Same price all day';
+const parts=!isNaN(imp)&&!isNaN(eff)?`${c(imp)} energy + ${c(eff-imp)} delivery`:'';const src=A(E.tou,'rate_source');
+return CSS+`<div class="row" style="align-items:flex-start"><div style="min-width:0"><div class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">Electricity now</div>
+<div style="font-size:24px;font-weight:700;color:#5fc4cf;margin-top:4px">${isNaN(eff)?'—':c(eff)+' per kWh'}</div>${parts?`<div class="sm" style="color:#aab2b8;margin-top:2px">${parts}</div>`:''}</div>
+<span style="background:#1f3033;color:#5fc4cf;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:600;white-space:nowrap">${pill}</span></div>
+<div class="sm" style="margin-top:10px">${nxt}</div><div class="grow"></div>${src?`<div class="xs dim" style="margin-top:8px;line-height:1.4">${src}</div>`:''}`;
+"""
+
+ENC_CHARGER = r"""
+const st=E.st?V(E.st):null;const swon=V(E.sw)==='on';const mode=E.st?(E.cb[st]||'start'):(swon?'stop':'start');
+const on=V(E.on)==='on';const b=parseFloat(V(E.bat));const er=N(V(E.er)),tr=N(V(E.tr));
+const W9=window.__v9chg=window.__v9chg||{};W9.h=hass;
+const lim=parseFloat(V(E.lim)),lmin=parseFloat(A(E.lim,'min')),lmax=parseFloat(A(E.lim,'max')),lst=parseFloat(A(E.lim,'step'))||1;
+if(!W9.go)W9.go=(id,v)=>{window.__v9chg.h.callService('number','set_value',{entity_id:id,value:v})};
+if(!W9.sw)W9.sw=(id,s)=>{window.__v9chg.h.callService('switch',s,{entity_id:id})};
+const nv=d=>{let v=lim+d*lst;if(!isNaN(lmin))v=Math.max(lmin,v);if(!isNaN(lmax))v=Math.min(lmax,v);return v};
+const R0=44,C=2*Math.PI*R0,f=isNaN(b)?0:Math.max(0,Math.min(1,b/100));const rc=b<30?'#f0a35a':'#7cc68d';
+const ring=`<svg width="104" height="104" viewBox="0 0 104 104" style="flex-shrink:0"><circle cx="52" cy="52" r="44" fill="none" stroke="#3a3f44" stroke-width="10"/><circle cx="52" cy="52" r="44" fill="none" stroke="${rc}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C*f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 52 52)"/><text x="52" y="56" text-anchor="middle" fill="#eceff1" font-size="22" font-weight="700" font-family="Open Sans,sans-serif">${isNaN(b)?'—':Math.round(b)+'%'}</text><text x="52" y="74" text-anchor="middle" fill="#8a9299" font-size="11" font-family="Open Sans,sans-serif">battery</text></svg>`;
+const SL={unplugged:'Not plugged in',plugged:'Plugged in',stopped:'Plugged in, stopped',charging:'Charging'};const head=ok(st)?(SL[st]||cap(st)):(swon?'Charging':'Idle');
+const bs='height:48px;border-radius:12px;font:600 14px Open Sans,sans-serif;display:flex;align-items:center;justify-content:center;width:100%;';
+const btn=mode==='plug'||mode==='offline'?`<button type="button" disabled style="${bs}border:1px dashed #5b6166;background:transparent;color:#aab2b8;cursor:default">${mode==='plug'?'Plug in to charge':'Charger offline'}</button>`
+ :`<button type="button" onclick="window.__v9chg.sw('${E.sw}','${mode==='stop'?'turn_off':'turn_on'}');event.stopPropagation()" style="${bs}pointer-events:auto;cursor:pointer;border:0;background:${mode==='stop'?'#3a2a1c':'#1f3033'};color:${mode==='stop'?'#f0a35a':'#5fc4cf'}">${mode==='stop'?'Stop charging':'Start charging'}</button>`;
+const pm=(d,l,a)=>`<button type="button" aria-label="${a}" onclick="window.__v9chg.go('${E.lim}',${nv(d)});event.stopPropagation()" style="pointer-events:auto;cursor:pointer;width:44px;height:40px;border:0;border-radius:10px;background:transparent;color:#eceff1;font-size:20px">${l}</button>`;
+const step=E.lim?`<div style="height:48px;border-radius:12px;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:space-between;padding:0 4px">${pm(-1,'−','Lower current limit')}<span style="font-size:15px;font-weight:600">${isNaN(lim)?'—':lim+' A'}</span>${pm(1,'+','Raise current limit')}</div>`:'';
+const du=String(V(E.du)||'').split(':').map(Number);const dur=du.length===3&&!du.some(isNaN)?`${du[0]?du[0]+' h ':''}${Math.round(du[1]+du[2]/60)} m`:'';
+const se=N(V(E.se),1);const pw=parseFloat(V(E.pw));const pu=A(E.pw,'unit_of_measurement');const kw=isNaN(pw)?'—':(pu==='kW'?pw:pw/1000).toFixed(1);const vo=N(V(E.vo));
+const li=(a,b)=>`<div class="row sm" style="padding-top:8px"><span class="dim">${a}</span><span>${b}</span></div>`;
+return CSS+`<div class="row"><span class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">Car charger</span>${E.on?`<span class="xs" style="display:flex;align-items:center;gap:6px;color:${on?'#7cc68d':'#e5645a'}"><span style="width:8px;height:8px;border-radius:50%;background:${on?'#7cc68d':'#e5645a'}"></span>${on?'Online':'Offline'}</span>`:''}</div>
+${E.ph?`<picture style="display:block;margin-top:12px"><source media="(min-width:701px)" srcset="${E.ph[1]||E.ph[0]}"><img src="${E.ph[0]}" alt="${E.name||'Car'}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;display:block"></picture>`:''}
+<div style="display:flex;align-items:center;gap:16px;margin-top:12px">${E.bat?ring:''}<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><span style="font-size:20px;font-weight:700">${head}</span>
+<span class="sm" style="color:#aab2b8">${er??'—'} mi electric · ${tr??'—'} mi total</span>${E.name?`<span class="xs dim">${E.name}</span>`:''}</div></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px">${btn}${step}</div>
+<div style="margin-top:12px;border-top:1px solid rgba(255,255,255,.06)">${E.se?li('Last session',`${se??'—'} kWh${dur?' · '+dur:''}`):''}${li('Supply',`${E.vo?(vo??'—')+' V · ':''}${kw} kW now`)}</div>`;
+"""
+
+ENC_TILES = r"""
+const st=(t,v,u,s)=>`<div style="border-radius:14px;background:#16181a;padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0"><span class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">${t}</span><span style="font-size:20px;font-weight:700">${v}${u}</span><span class="xs dim">${s}</span></div>`;
+const kwh=e=>{const n=N(V(e),1);return n??'—'};const co=parseFloat(V(E.cost));const mo=HD(new Date()).toLocaleString('en-US',{month:'long'});
+return CSS+`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${st('Today',kwh(E.td),' kWh','charged')}${st(mo,kwh(E.mo),' kWh','charged')}${st('Cost',isNaN(co)?'—':'$'+co.toFixed(2),'','today, whole house')}</div>`;
+"""
+
+ENC_DEC = r"""
+const d=(A(E.rd,'decisions')||[]).slice().sort((a,b)=>String(b.timestamp_iso).localeCompare(String(a.timestamp_iso))).slice(0,3);
+const rows=d.map(x=>`<div style="display:flex;gap:10px;font-size:14px;padding-top:8px"><span class="dim" style="width:72px;flex-shrink:0">${T12(x.timestamp_iso)}</span><span>${cap(x.reason||x.action)}${x.action&&x.reason?` <span class="dim">(${cap(x.action)})</span>`:''}</span></div>`).join('');
+return CSS+`<div class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">What the house did</div>${rows||'<div class="sm dim" style="padding-top:8px">Nothing yet today</div>'}`;
+"""
+
+
+def energy_charger(R):
+    """Energy page for a house whose energy coordinator runs a car charger and no home battery (house.House.charger)."""
+    H, owner, U = R.house, R.owner_id(), R.ura_entity
+    ch = H.charger
+    car = H.cars[0] if H.cars else {"roles": {}, "name": ""}
+    ro = lambda k: R.ext(car["roles"][k]) if car["roles"].get(k) else None
+    x = lambda e: R.ext(e) if e else None
+    tou = U("sensor.ura_energy_coordinator_tou_period")
+    price = tile("price", ENC_PRICE, E=dict(tou=tou), css=[{"height": "auto"}, {"min-height": "200px"}], tap={"action": "more-info", "entity": tou})
+    chg = tile("chg", ENC_CHARGER, E=dict(st=x(ch["status"]), sw=x(ch["switch"]), cb=CHARGE_BUTTON, on=x(ch["online"]), lim=x(ch["limit"]),
+                                         se=x(ch["session"]), du=x(ch["duration"]), pw=x(ch["power"]), vo=x(ch["voltage"]),
+                                         bat=ro("battery"), er=ro("battery_range"), tr=ro("range"), name=car.get("name") or "", ph=ch["photos"] or None),
+               css=[{"height": "auto"}])
+    tiles = tile("tiles", ENC_TILES, E=dict(td=x(ch["today"]), mo=x(ch["month"]), cost=U("sensor.ura_energy_coordinator_energy_cost_today")),
+                 css=[{"height": "auto"}, {"cursor": "default"}])
+    notes = [("Charge by rate", "switch.ura_energy_coordinator_evse_tou_management", "Times charging to the cheapest rate; nothing to time when the price is the same all day."),
+             ("Pre-cool before peak", "switch.ura_energy_coordinator_energy_saver_pre_cool", "Cools the house ahead of peak rates; idle when the plan has no peak."),
+             ("Battery fill", "switch.ura_energy_coordinator_smart_battery_fill", "Sizes the overnight home-battery fill; no home battery here, so it does nothing.")]
+    rows = []
+    for n, e, note in notes:
+        nt = tile("auto", r"""return `<div style="font-size:12.5px;color:#8a9299;line-height:1.35;padding:0 12px 6px">${E.t}</div>`;""", E={"t": note},
+                  css=[{"background": "none"}, {"border": "none"}, {"padding": "0"}, {"height": "auto"}, {"min-height": "0"}, {"cursor": "default"}])
+        nt.pop("view_layout")
+        nt["extra_styles"] = "ha-card { min-height: 0 !important; height: auto !important; }"
+        rows += [sw_row(U(e), n), nt]
+    sw = tile("sw", r"""return CSS+`<div class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">What URA may do</div>`;""",
+              extra={"g": (stack(rows, 8), [{"margin-top": "12px"}])}, css=[{"height": "auto"}, {"cursor": "default"}])
+    dec = tile("dec", ENC_DEC, E=dict(rd=U("sensor.ura_energy_coordinator_recent_decisions")), css=[{"height": "auto"}, {"cursor": "default"}])
+    hdr = header("hdr", "Energy", "Car charger · electricity price")
+    return view("energy", "Energy", ["hdr hdr hdr", "price chg chg", "tiles chg chg", "sw sw dec"], "1fr 1fr 1fr", "64px auto auto auto",
+                [hdr, price, chg, tiles, sw, dec], owner, scroll=True)
