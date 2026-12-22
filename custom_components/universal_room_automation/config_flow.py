@@ -1327,6 +1327,16 @@ MIRROR_KEYS_ZONE_HVAC: frozenset[str] = frozenset({
     "zone_vacancy_sweep_enabled",  # tied to thermostat-level cooling decisions
     "hvac_thermostat_min_delta_f",  # W1-C P2: a property of the thermostat
     "hvac_thermostat_hold_style",  # DPM-PER-ZONE-HEAT-1: a property of the thermostat
+    # DPM-PER-ZONE-HEAT-1 Build 2: per-zone comfort ranges (HVAC zone ==
+    # thermostat), `hvac_const.HVAC_ZONE_RANGE_ALL_KEYS`.
+    "hvac_zone_range_home_heat",
+    "hvac_zone_range_home_cool",
+    "hvac_zone_range_sleep_heat",
+    "hvac_zone_range_sleep_cool",
+    "hvac_zone_range_away_heat",
+    "hvac_zone_range_away_cool",
+    "hvac_zone_range_vacation_heat",
+    "hvac_zone_range_vacation_cool",
 })
 
 # zone_energy: physical AC sub-circuit power/energy sensors are tied to the
@@ -3952,8 +3962,14 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
         *,
         old_thermostat: str | None = None,
         rename_from: str | None = None,
+        clear_keys: frozenset = frozenset(),
     ) -> list[str]:
         """v4.7.5 D4 Option C: mirror mirror_keys into shared-thermostat siblings.
+
+        ``clear_keys`` (DPM-PER-ZONE-HEAT-1 §3.4): keys DELETED from the
+        saved zone and from every new-thermostat sibling in the same
+        ``async_update_entry`` (a cleared per-zone comfort field). Only keys
+        in ``mirror_keys`` are cleared on siblings.
 
         v4.7.5 post-review note (sync vs async): This helper is synchronous
         (`def`, not `async def`) because `async_update_entry` is itself sync
@@ -4063,10 +4079,24 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
         }
 
         all_mirrored: list[str] = []
+        # DPM-PER-ZONE-HEAT-1 §3.4: clearing a mirrored field deletes it on
+        # the saved zone AND its new-thermostat siblings (same write).
+        _clear = frozenset(clear_keys or ())
+        if _clear:
+            for k in _clear:
+                zones[saved_zone_name].pop(k, None)
+            _sib_clear = _clear & frozenset(mirror_keys or ())
+            if _sib_clear:
+                for sib in new_siblings:
+                    for k in _sib_clear:
+                        zones.setdefault(sib, {}).pop(k, None)
+                    if not mirror_payload and sib not in all_mirrored:
+                        all_mirrored.append(sib)
         if mirror_payload:
             for sib in new_siblings:
                 zones.setdefault(sib, {}).update(mirror_payload)
-                all_mirrored.append(sib)
+                if sib not in all_mirrored:
+                    all_mirrored.append(sib)
             for sib in old_siblings:
                 # Old siblings that are NOT also in new_siblings (the unlink
                 # case proper). If a zone is in both lists — e.g., thermostat
@@ -12149,7 +12179,19 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE,
             DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F,
             HVAC_THERMOSTAT_HOLD_STYLES,
+            HVAC_ZONE_RANGE_ALL_KEYS,
+            HVAC_ZONE_RANGE_COOL_MAX_F,
+            HVAC_ZONE_RANGE_COOL_MIN_F,
+            HVAC_ZONE_RANGE_HEAT_MAX_F,
+            HVAC_ZONE_RANGE_HEAT_MIN_F,
+            HVAC_ZONE_RANGE_KEYS,
+            HVAC_ZONE_RANGE_PRESETS,
+            ZONE_COMFORT_RANGES_SECTION,
         )
+        from .domain_coordinators.hvac_zones import zone_range_pair_error
+
+        errors: dict[str, str] = {}
+        _range_suggest: dict | None = None
 
         if zm_result:
             zm_entry, zone_name, zone_data = zm_result
@@ -12176,11 +12218,67 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 ),
             )
 
+        _stored_zone = (
+            zone_data if zm_result
+            else {**zone_entry.data, **zone_entry.options}
+        )
+
         if user_input is not None:
             user_input, _present = _flatten_sections(
-                user_input, (ADVANCED_SECTION,)
+                user_input, (ADVANCED_SECTION, ZONE_COMFORT_RANGES_SECTION)
             )
-            if zm_result:
+            # DPM-PER-ZONE-HEAT-1 §3.4: per-zone comfort ranges.
+            _clear: set[str] = set()
+            _new_th = user_input.get(CONF_ZONE_THERMOSTAT, current_thermostat)
+            _link_from = None
+            if zm_result and _new_th and _new_th != current_thermostat:
+                # Linking to a thermostat that already carries per-zone
+                # values: mirror them onto this zone in the same save.
+                _zm_zones = {**zm_entry.data, **zm_entry.options}.get("zones", {}) or {}
+                for _sib_name, _sib_cfg in _zm_zones.items():
+                    if _sib_name == zone_name or not isinstance(_sib_cfg, dict):
+                        continue
+                    if _sib_cfg.get(CONF_ZONE_THERMOSTAT) != _new_th:
+                        continue
+                    if any(k in _sib_cfg for k in HVAC_ZONE_RANGE_ALL_KEYS):
+                        _link_from = _sib_cfg
+                        break
+            if _link_from is not None:
+                for k in HVAC_ZONE_RANGE_ALL_KEYS:
+                    user_input.pop(k, None)
+                    if k in _link_from:
+                        user_input[k] = _link_from[k]
+                    else:
+                        _clear.add(k)
+            elif ZONE_COMFORT_RANGES_SECTION in _present:
+                _gap = user_input.get(
+                    CONF_HVAC_THERMOSTAT_MIN_DELTA_F,
+                    _stored_zone.get(
+                        CONF_HVAC_THERMOSTAT_MIN_DELTA_F,
+                        DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F,
+                    ),
+                )
+                for _preset in HVAC_ZONE_RANGE_PRESETS:
+                    _hk, _ck = HVAC_ZONE_RANGE_KEYS[_preset]
+                    _h = user_input.get(_hk)
+                    _c = user_input.get(_ck)
+                    _h_blank = _h is None or (isinstance(_h, str) and not _h.strip())
+                    _c_blank = _c is None or (isinstance(_c, str) and not _c.strip())
+                    if _h_blank and _c_blank:
+                        user_input.pop(_hk, None)
+                        user_input.pop(_ck, None)
+                        _clear.update((_hk, _ck))
+                        continue
+                    _err = (
+                        "zone_range_pair_incomplete" if (_h_blank or _c_blank)
+                        else zone_range_pair_error(_h, _c, _gap)
+                    )
+                    if _err is not None:
+                        errors["base"] = _err
+                        break
+            if errors:
+                _range_suggest = dict(user_input)
+            elif zm_result:
                 # v4.7.5 D4: HVAC fields tie to the shared thermostat. Auto-mirror
                 # to sibling house zones (Option C). Capture the OLD thermostat
                 # BEFORE the save so the unlink path (reassignment) can mirror
@@ -12190,10 +12288,14 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     zm_entry, zone_name, dict(user_input),
                     MIRROR_KEYS_ZONE_HVAC,
                     old_thermostat=old_thermostat,
+                    clear_keys=frozenset(_clear),
                 )
                 return await self.async_step_zone_config_menu()
             elif self._selected_zone_entry_id:
-                new_zone_options = {**zone_entry.options, **user_input}
+                new_zone_options = {
+                    k: v for k, v in {**zone_entry.options, **user_input}.items()
+                    if k not in _clear
+                }
                 self.hass.config_entries.async_update_entry(
                     zone_entry, options=new_zone_options
                 )
@@ -12201,7 +12303,10 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             else:
                 return self.async_create_entry(
                     title="",
-                    data={**zone_entry.options, **user_input},
+                    data={
+                        k: v for k, v in {**zone_entry.options, **user_input}.items()
+                        if k not in _clear
+                    },
                 )
 
         # Schema build: keep existing thermostat field; add v4.5.11 fields.
@@ -12277,11 +12382,42 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 ),
             }),
         }
+        # DPM-PER-ZONE-HEAT-1 Build 2 (§3.4): "Zone comfort ranges (every
+        # season)" — 8 whole-degree fields, collapsed, mirrored. A blank
+        # preset inherits the house Seasonal Baseline. `suggested_value`
+        # (never `default`) so an emptied field submits empty and clears.
+        _rs = _range_suggest if _range_suggest is not None else _zmerged
+        _range_fields: dict = {}
+        for _preset in HVAC_ZONE_RANGE_PRESETS:
+            for _k, _lo, _hi in (
+                (HVAC_ZONE_RANGE_KEYS[_preset][0], HVAC_ZONE_RANGE_HEAT_MIN_F, HVAC_ZONE_RANGE_HEAT_MAX_F),
+                (HVAC_ZONE_RANGE_KEYS[_preset][1], HVAC_ZONE_RANGE_COOL_MIN_F, HVAC_ZONE_RANGE_COOL_MAX_F),
+            ):
+                _v = _rs.get(_k)
+                _desc = (
+                    {"suggested_value": _v}
+                    if _v is not None and not (isinstance(_v, str) and not _v.strip())
+                    else None
+                )
+                _marker = (
+                    vol.Optional(_k, description=_desc) if _desc else vol.Optional(_k)
+                )
+                _range_fields[_marker] = selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=_lo, max=_hi, step=1,
+                        unit_of_measurement="°F",
+                        mode=selector.NumberSelectorMode.BOX,
+                    )
+                )
+        schema_fields[vol.Optional(ZONE_COMFORT_RANGES_SECTION)] = _ha_section(
+            vol.Schema(_range_fields), {"collapsed": True},
+        )
 
         data_schema = vol.Schema(schema_fields)
         return self.async_show_form(
             step_id="zone_hvac",
             data_schema=data_schema,
+            errors=errors,
         )
 
     async def async_step_zone_energy(self, user_input=None):

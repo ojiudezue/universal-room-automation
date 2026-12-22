@@ -82,6 +82,116 @@ def _hold_style_from(cfg: Any) -> str:
     return val if val in HVAC_THERMOSTAT_HOLD_STYLES else DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE
 
 
+def _blank(v: Any) -> bool:
+    return v is None or (isinstance(v, str) and not v.strip())
+
+
+def zone_range_raw(cfg: Any) -> dict[str, tuple[Any, Any]]:
+    """DPM-PER-ZONE-HEAT-1 D2: the per-zone comfort fields of one zone
+    config, ``{preset: (heat, cool)}`` raw, for every preset with at least
+    one non-blank leg (a blank leg is None). Never raises."""
+    from .hvac_const import HVAC_ZONE_RANGE_KEYS, HVAC_ZONE_RANGE_PRESETS  # noqa: PLC0415
+    out: dict[str, tuple[Any, Any]] = {}
+    try:
+        cfg = cfg or {}
+        for preset in HVAC_ZONE_RANGE_PRESETS:
+            hk, ck = HVAC_ZONE_RANGE_KEYS[preset]
+            h, c = cfg.get(hk), cfg.get(ck)
+            if _blank(h) and _blank(c):
+                continue
+            out[preset] = (None if _blank(h) else h, None if _blank(c) else c)
+    except Exception:  # noqa: BLE001
+        return {}
+    return out
+
+
+def zone_range_pair_error(heat: Any, cool: Any, min_gap: Any) -> str | None:
+    """DPM-PER-ZONE-HEAT-1 §3.4 validation of ONE preset pair; None = valid.
+    ``zone_range_pair_incomplete``: a leg missing or not a number;
+    ``zone_range_out_of_bounds``: not whole degrees or outside the house
+    editor's bounds; ``zone_range_gap_too_small``: cool - heat below
+    max(BASELINE_MIN_DEADBAND, min_gap). Shared by the form and the
+    read-time check (a hand-edited pair). Never raises."""
+    import math  # noqa: PLC0415
+    from .hvac_const import (  # noqa: PLC0415
+        BASELINE_MIN_DEADBAND, HVAC_ZONE_RANGE_COOL_MAX_F, HVAC_ZONE_RANGE_COOL_MIN_F,
+        HVAC_ZONE_RANGE_HEAT_MAX_F, HVAC_ZONE_RANGE_HEAT_MIN_F,
+    )
+    try:
+        h = float(heat)
+        c = float(cool)
+    except (TypeError, ValueError):
+        return "zone_range_pair_incomplete"
+    if not (math.isfinite(h) and math.isfinite(c)):
+        return "zone_range_pair_incomplete"
+    if h != round(h) or c != round(c):
+        return "zone_range_out_of_bounds"
+    if not (HVAC_ZONE_RANGE_HEAT_MIN_F <= h <= HVAC_ZONE_RANGE_HEAT_MAX_F):
+        return "zone_range_out_of_bounds"
+    if not (HVAC_ZONE_RANGE_COOL_MIN_F <= c <= HVAC_ZONE_RANGE_COOL_MAX_F):
+        return "zone_range_out_of_bounds"
+    try:
+        gap = float(min_gap) if min_gap is not None else float(DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F)
+    except (TypeError, ValueError):
+        gap = float(DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F)
+    if c - h < max(float(BASELINE_MIN_DEADBAND), gap):
+        return "zone_range_gap_too_small"
+    return None
+
+
+_ZONE_RANGE_INVALID_LOGGED: set[tuple] = set()
+
+
+def _finalize_preset_ranges(
+    thermostat: str, raws: list[dict[str, tuple[Any, Any]]], min_gap: float,
+) -> tuple[dict[str, tuple[float, float]], list[str]]:
+    """DPM-PER-ZONE-HEAT-1 §3.4 siblings + validation for ONE thermostat.
+    ``raws`` = one ``zone_range_raw`` per house zone on the thermostat.
+    A sibling with no keys for a preset does not disagree; two siblings
+    with DIFFERENT pairs for a preset = a conflict (that preset uses the
+    house value). An invalid agreed pair is ignored (house value) with one
+    INFO per (thermostat, preset, pair). Returns (preset -> (cool, heat),
+    sorted conflict presets). Never raises."""
+    ranges: dict[str, tuple[float, float]] = {}
+    conflicts: list[str] = []
+    try:
+        from .hvac_const import HVAC_ZONE_RANGE_PRESETS  # noqa: PLC0415
+        for preset in HVAC_ZONE_RANGE_PRESETS:
+            seen: list[tuple[Any, Any]] = [r[preset] for r in raws if preset in r]
+            if not seen:
+                continue
+            first = seen[0]
+            if any(not _same_pair(first, other) for other in seen[1:]):
+                conflicts.append(preset)
+                continue
+            heat, cool = first
+            err = zone_range_pair_error(heat, cool, min_gap)
+            if err is not None:
+                key = (thermostat, preset, str(heat), str(cool))
+                if key not in _ZONE_RANGE_INVALID_LOGGED:
+                    _ZONE_RANGE_INVALID_LOGGED.add(key)
+                    _LOGGER.info(
+                        "HVAC: %s per-zone %s range heat=%s cool=%s ignored "
+                        "(%s); using the house value", thermostat, preset,
+                        heat, cool, err,
+                    )
+                continue
+            ranges[preset] = (float(cool), float(heat))  # Bug Class #49: (cool, heat)
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("HVAC: per-zone range finalize failed", exc_info=True)
+        return {}, []
+    return ranges, sorted(conflicts)
+
+
+def _same_pair(a: tuple[Any, Any], b: tuple[Any, Any]) -> bool:
+    def _f(v: Any) -> Any:
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return v
+    return _f(a[0]) == _f(b[0]) and _f(a[1]) == _f(b[1])
+
+
 def _profile_attrs(hass: Any, entity_id: str | None) -> dict[str, Any]:
     """W1-C P2 D1 display attrs (never raises)."""
     try:
@@ -233,6 +343,13 @@ class ZoneState:
     # holds a preset — `range` (default, URA's numbers) or `select` (the
     # device's comfort setting). Zone -> Thermostat, rung 2, mirrored.
     thermostat_hold_style: str = DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE
+    # DPM-PER-ZONE-HEAT-1 Build 2 (D2): the per-zone comfort ranges of this
+    # thermostat, preset -> (cool, heat) (Bug Class #49), validated with the
+    # min gap; filled at discovery (§3.6). Read ONLY through
+    # `HVACCoordinator.zone_baseline`. Presets whose sibling house zones
+    # disagree are listed in `preset_range_conflicts` (house value + Repair).
+    preset_ranges: dict[str, tuple[float, float]] = field(default_factory=dict)
+    preset_range_conflicts: list[str] = field(default_factory=list)
     kwh_rate_threshold: float = 0.8
     ramp_zone_enabled: bool = True
     kwh_samples_above_threshold: int = 0
@@ -570,6 +687,9 @@ class ZoneManager:
         # there. The lockstep equivalence test in
         # test_v4513_1_zone_dedup.py asserts both code paths agree.
         thermostat_to_zone_id: dict[str, str] = {}
+        # DPM-PER-ZONE-HEAT-1 D2: per-zone comfort fields of every house zone
+        # on a thermostat, finalized (siblings + validation) after discovery.
+        range_raws: dict[str, list[dict[str, tuple[Any, Any]]]] = {}
         for entry in self.hass.config_entries.async_entries(DOMAIN):
             if entry.data.get(CONF_ENTRY_TYPE) != ENTRY_TYPE_ZONE_MANAGER:
                 continue
@@ -610,6 +730,7 @@ class ZoneManager:
                 )
                 min_delta_f = _min_delta_from(zone_cfg)
                 hold_style = _hold_style_from(zone_cfg)
+                range_raws.setdefault(thermostat, []).append(zone_range_raw(zone_cfg))
 
                 # If thermostat already assigned, merge rooms into existing zone
                 existing_zone_id = thermostat_to_zone_id.get(thermostat)
@@ -745,6 +866,7 @@ class ZoneManager:
                 DEFAULT_HVAC_AC_RAMP_ZONE_ENABLED,
             )
 
+            range_raws.setdefault(thermostat, []).append(zone_range_raw(merged))
             zone_state = ZoneState(
                 zone_id=zone_id,
                 zone_name=zone_name,
@@ -766,6 +888,19 @@ class ZoneManager:
                 zone_id, zone_name, thermostat,
                 len(room_names),
             )
+
+        # DPM-PER-ZONE-HEAT-1 D2 (§3.4, §3.6): per-zone comfort ranges, with
+        # the thermostat's FINAL min gap (max across siblings).
+        for z in self._zones.values():
+            z.preset_ranges, z.preset_range_conflicts = _finalize_preset_ranges(
+                z.climate_entity, range_raws.get(z.climate_entity, []),
+                z.thermostat_min_delta_f,
+            )
+            if z.preset_ranges or z.preset_range_conflicts:
+                _LOGGER.info(
+                    "HVAC: %s per-zone comfort ranges %s (conflicting: %s)",
+                    z.climate_entity, z.preset_ranges, z.preset_range_conflicts,
+                )
 
         _LOGGER.info("HVAC: Discovered %d zones with thermostats", len(self._zones))
         return len(self._zones)

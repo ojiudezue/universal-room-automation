@@ -47,8 +47,12 @@ class PresetOverride:
         preset: home | sleep | away | vacation
         cool_low: lower cooling target bound (°F), or None = no opinion
         cool_high: upper cooling target bound (°F), or None = no opinion
-        heat_low: reserved; not exposed in current UI
-        heat_high: reserved; not exposed in current UI
+        heat_low: reserved; not exposed in current UI (no producer). A static
+                  per-zone heat/cool comfort is NOT an override: it is the
+                  zone baseline (`HVACCoordinator.zone_baseline`, Zone ->
+                  Thermostat "Zone comfort ranges"; DPM-PER-ZONE-HEAT-1,
+                  docs/planning/PLANNING_ecobee_hold_and_per_zone_heat.md §3.2)
+        heat_high: reserved; not exposed in current UI (see heat_low)
         priority: higher wins; guest_mode=50, dynamic_preset=30, vacation=70, manual=100
         active_when: optional context-predicate identifier for filtering (Phase 1 uses
                      "house_state == 'guest'"; dynamic_preset uses own predicate)

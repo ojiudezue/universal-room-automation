@@ -410,7 +410,9 @@ class HVACCoordinator(BaseCoordinator):
             if not target:
                 return None
             season = pm.current_season or pm.determine_season()
-            sp = pm.get_seasonal_setpoints(target, season)
+            # DPM-PER-ZONE-HEAT-1 E6: the ZONE baseline (per-zone pair, else
+            # the house Seasonal Baseline).
+            sp = self.zone_baseline(zone_id, target, season)
             if sp is None:
                 return None
             # W1-C P2 fix (D MED-1): measure against the range URA actually
@@ -442,6 +444,10 @@ class HVACCoordinator(BaseCoordinator):
             # DPM-PER-ZONE-HEAT-1 Build 1 (E5): the per-thermostat hold
             # style (`range` default, `select` = option C).
             hold_style=self._w1c_hold_style,
+            # DPM-PER-ZONE-HEAT-1 Build 2 (E5): the zone baseline of the
+            # thermostat's zone (entity_id required; per-zone pair, else
+            # the house Seasonal Baseline). `baseline=` is left unchanged.
+            zone_baseline=self._w1c_zone_baseline,
         )
 
         # OVERRIDE-NOTIFY-1 (2026-08-08, operator-approved): pre-warn +
@@ -2823,6 +2829,8 @@ class HVACCoordinator(BaseCoordinator):
             refresh = getattr(self._zone_manager, "refresh_hold_styles", None)
             if refresh is not None:
                 refresh()
+            # DPM-PER-ZONE-HEAT-1 D2: the two per-zone comfort-range Repairs.
+            self._check_zone_comfort_repairs()
 
         # v4.7.15 D6: HVAC consensus defer gate.
         # v4.7.15 fix-up A5-H1: asymmetric hysteresis 0.5 / 0.7.
@@ -4686,7 +4694,9 @@ class HVACCoordinator(BaseCoordinator):
         comes from the override engine. Guards (freeze floor + deadband)
         are applied here so the compared/recorded value is the written one.
         """
-        baseline = self._preset_manager.get_seasonal_setpoints(preset)
+        # DPM-PER-ZONE-HEAT-1 E7: the zone baseline (per-zone pair, else
+        # the house Seasonal Baseline); DPM's cool_high composes on top.
+        baseline = self.zone_baseline(zone_id, preset)
         if baseline is None:
             return None
         # Bug Class #49: the pair is (cool_setpoint, heat_setpoint) — cool is
@@ -7644,6 +7654,155 @@ class HVACCoordinator(BaseCoordinator):
         except Exception:  # noqa: BLE001
             pass
         return DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE
+
+    # ------------------------------------------------------------------
+    # DPM-PER-ZONE-HEAT-1 Build 2 (D2) — the ONE zone baseline
+    # ------------------------------------------------------------------
+    def zone_baseline(
+        self, zone_id: str | None, preset: str, season: str | None = None,
+    ) -> tuple[float, float] | None:
+        """The (cool, heat) baseline of ``preset`` for HVAC zone
+        ``zone_id`` (Bug Class #49): the zone's per-zone comfort pair when
+        one is set and not in sibling conflict (not seasonal, O3), else the
+        house Seasonal Baseline ``get_seasonal_setpoints(preset, season)``.
+        Every baseline reader routes through here (plan §4.2 C1-C8). With
+        no per-zone values anywhere it is exactly the house read. Never
+        raises (a failed zone read falls back to the house value)."""
+        try:
+            zone = self._zone_manager.zones.get(zone_id) if zone_id else None
+            pair = (getattr(zone, "preset_ranges", None) or {}).get(preset)
+            if pair is not None and preset not in (
+                getattr(zone, "preset_range_conflicts", None) or ()
+            ):
+                return (float(pair[0]), float(pair[1]))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("HVAC: zone baseline read failed", exc_info=True)
+        return self._preset_manager.get_seasonal_setpoints(preset, season)
+
+    def _zone_id_for_entity(self, entity_id: str | None) -> str | None:
+        try:
+            for zid, z in self._zone_manager.zones.items():
+                if entity_id and getattr(z, "climate_entity", None) == entity_id:
+                    return zid
+        except Exception:  # noqa: BLE001
+            return None
+        return None
+
+    def _w1c_zone_baseline(
+        self, entity_id: str, preset: str, *, zone_only: bool = False,
+    ) -> tuple[float, float] | None:
+        """Adapter-context form of ``zone_baseline`` keyed by the
+        thermostat (entity_id REQUIRED): the zone that owns it, else the
+        house value. ``zone_only`` = the per-zone pair or None (the
+        `_branch_for` rung-2 question "does this zone carry its own pair
+        for the preset?"; never the house value)."""
+        zid = self._zone_id_for_entity(entity_id)
+        if zone_only:
+            try:
+                zone = self._zone_manager.zones.get(zid) if zid else None
+                pair = (getattr(zone, "preset_ranges", None) or {}).get(preset)
+                if pair is None or preset in (
+                    getattr(zone, "preset_range_conflicts", None) or ()
+                ):
+                    return None
+                return (float(pair[0]), float(pair[1]))
+            except Exception:  # noqa: BLE001
+                return None
+        return self.zone_baseline(zid, preset)
+
+    def zone_comfort_ranges(self, zone_id: str) -> dict[str, Any] | None:
+        """Display (C7): per preset ``{heat, cool, source: zone|house}``
+        as ``zone_baseline`` resolves it now. None for an unknown zone."""
+        from .hvac_const import HVAC_ZONE_RANGE_PRESETS  # noqa: PLC0415
+        zone = self._zone_manager.zones.get(zone_id)
+        if zone is None:
+            return None
+        out: dict[str, Any] = {}
+        conflicts = getattr(zone, "preset_range_conflicts", None) or ()
+        for preset in HVAC_ZONE_RANGE_PRESETS:
+            try:
+                pair = self.zone_baseline(zone_id, preset)
+            except Exception:  # noqa: BLE001
+                pair = None
+            if pair is None:
+                continue
+            own = (
+                preset in (getattr(zone, "preset_ranges", None) or {})
+                and preset not in conflicts
+            )
+            out[preset] = {
+                "heat": pair[1], "cool": pair[0],
+                "source": "zone" if own else "house",
+            }
+            if preset in conflicts:
+                out[preset]["conflict"] = True
+        return out
+
+    def _check_zone_comfort_repairs(self) -> None:
+        """DPM-PER-ZONE-HEAT-1 D2 Repairs, evaluated on every full S1 pass
+        (level-triggered: raised while the condition holds, deleted as soon
+        as it does not):
+        - ``zone_comfort_range_conflict`` per (thermostat, preset) whose
+          sibling house zones disagree (that preset uses the house value);
+        - ``zone_comfort_range_carrier_outside_rollout`` per thermostat
+          whose adapter holds presets as DEVICE profiles (Carrier) while
+          the zone has per-zone values and is not in the Custom Preset
+          Ranges rollout (O4: the device keeps its own profile while the
+          arrester measures against the zone pair). Never raises."""
+        from .hvac_const import (  # noqa: PLC0415
+            ZONE_COMFORT_RANGE_CONFLICT_REPAIR,
+            ZONE_COMFORT_RANGE_OUTSIDE_ROLLOUT_REPAIR,
+        )
+        try:
+            from homeassistant.helpers import issue_registry as ir  # noqa: PLC0415
+        except Exception:  # noqa: BLE001
+            return
+        raised: set[tuple[str, str]] = getattr(self, "_zone_range_repairs", None)
+        if raised is None:
+            raised = set()
+            self._zone_range_repairs = raised
+        want: dict[tuple[str, str], tuple[str, dict]] = {}
+        try:
+            rollout = self._s10_rollout_zone_ids()
+            for zid, z in list(self._zone_manager.zones.items()):
+                ent = getattr(z, "climate_entity", None)
+                if not ent:
+                    continue
+                for preset in getattr(z, "preset_range_conflicts", None) or ():
+                    want[(f"{ZONE_COMFORT_RANGE_CONFLICT_REPAIR}_{ent}_{preset}", ent)] = (
+                        ZONE_COMFORT_RANGE_CONFLICT_REPAIR,
+                        {"thermostat": ent, "preset": preset},
+                    )
+                if (
+                    getattr(z, "preset_ranges", None)
+                    and zid not in rollout
+                    and _w1c_strategy(self.hass, ent).preset_holds_device_profile()
+                ):
+                    want[(f"{ZONE_COMFORT_RANGE_OUTSIDE_ROLLOUT_REPAIR}_{ent}", ent)] = (
+                        ZONE_COMFORT_RANGE_OUTSIDE_ROLLOUT_REPAIR,
+                        {"thermostat": ent, "zone": zid},
+                    )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("HVAC: per-zone range repair check failed", exc_info=True)
+            return
+        for key, (tkey, ph) in want.items():
+            if key in raised:
+                continue
+            try:
+                ir.async_create_issue(
+                    self.hass, DOMAIN, key[0], is_fixable=False,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key=tkey, translation_placeholders=ph,
+                )
+                raised.add(key)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("HVAC: repair create failed", exc_info=True)
+        for key in [k for k in raised if k not in want]:
+            try:
+                ir.async_delete_issue(self.hass, DOMAIN, key[0])
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("HVAC: repair delete failed", exc_info=True)
+            raised.discard(key)
 
     def _note_hold_mismatch(self, zone_id: str, zone: Any, preset: str) -> None:
         """DPM-PER-ZONE-HEAT-1 D3 (E15) — the INV-EH trip-wire, called by S1

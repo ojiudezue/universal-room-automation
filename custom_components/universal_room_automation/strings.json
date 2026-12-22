@@ -599,6 +599,30 @@
               "hvac_thermostat_min_delta_f": "Must be at least the thermostat's own Heat/Cool Min Delta setting (ecobee: Installation Settings → Thresholds).",
               "hvac_thermostat_hold_style": "ecobee only. \"Hold URA's numbers\" writes URA's heat and cool targets (recommended). \"Use the thermostat's comfort settings\" picks its Home, Sleep or Away and it keeps its own numbers."
             }
+          },
+          "zone_comfort_ranges": {
+            "name": "Zone comfort ranges (every season)",
+            "description": "These replace the house Seasonal Baseline for this thermostat. Dynamic Preset weather adjustments still apply on top. Blank uses the house value. Zones sharing this thermostat get the same values. Takes effect after a restart.",
+            "data": {
+              "hvac_zone_range_home_heat": "Home heat to",
+              "hvac_zone_range_home_cool": "Home cool to",
+              "hvac_zone_range_sleep_heat": "Sleep heat to",
+              "hvac_zone_range_sleep_cool": "Sleep cool to",
+              "hvac_zone_range_away_heat": "Away heat to",
+              "hvac_zone_range_away_cool": "Away cool to",
+              "hvac_zone_range_vacation_heat": "Vacation heat to",
+              "hvac_zone_range_vacation_cool": "Vacation cool to"
+            },
+            "data_description": {
+              "hvac_zone_range_home_heat": "Heats to this in Home for this thermostat only. Leave both Home fields blank to use the house value.",
+              "hvac_zone_range_home_cool": "Cools to this in Home for this thermostat only. Set it with Home heat, at least the min heat/cool gap above it.",
+              "hvac_zone_range_sleep_heat": "Heats to this in Sleep for this thermostat only. Leave both Sleep fields blank to use the house value.",
+              "hvac_zone_range_sleep_cool": "Cools to this in Sleep for this thermostat only. Set it with Sleep heat, at least the min heat/cool gap above it.",
+              "hvac_zone_range_away_heat": "Heats to this in Away for this thermostat only. Leave both Away fields blank to use the house value.",
+              "hvac_zone_range_away_cool": "Cools to this in Away for this thermostat only. Set it with Away heat, at least the min heat/cool gap above it.",
+              "hvac_zone_range_vacation_heat": "Heats to this in Vacation for this thermostat only. Leave both Vacation fields blank to use the house value.",
+              "hvac_zone_range_vacation_cool": "Cools to this in Vacation for this thermostat only. Set it with Vacation heat, at least the min heat/cool gap above it."
+            }
           }
         }
       },
@@ -2628,7 +2652,10 @@
       "rule_unsupported": "This rule asks for something rules cannot do yet. See the note above.",
       "rule_automation_missing": "Pick an automation.",
       "people_garage_door_unknown": "One of the garage doors is no longer configured. Pick again.",
-      "people_garage_doors_stale": "The bound garage doors ({stale_doors}) are no longer configured. Pick the doors again; an empty pick would bind every door."
+      "people_garage_doors_stale": "The bound garage doors ({stale_doors}) are no longer configured. Pick the doors again; an empty pick would bind every door.",
+      "zone_range_pair_incomplete": "Set both heat and cool for a preset, or leave both blank.",
+      "zone_range_gap_too_small": "Cool must be at least the min heat/cool gap (and at least 3 °F) above heat.",
+      "zone_range_out_of_bounds": "Use whole degrees: heat 55-80 °F, cool 65-95 °F."
     },
     "abort": {
       "no_zones_configured": "No zones have been configured yet. Add a zone from the integration setup first.",
@@ -2693,6 +2720,14 @@
     "thermostat_not_holding": {
       "title": "Thermostat is not holding URA's setting",
       "description": "{thermostat} has read something other than the setting URA holds for several decision ticks in a row. Check that the thermostat's own schedule is off and its Hold Action is \"Until I change it\". If the HVAC override arrester is off, URA does not undo a change made at the thermostat: turn the arrester on, or set the thermostat back."
+    },
+    "zone_comfort_range_conflict": {
+      "title": "Zones on {thermostat} disagree on {preset}",
+      "description": "Two zones that share {thermostat} have different per-zone {preset} comfort ranges. URA uses the house value for {preset} until they match. Open Zone → Thermostat → Zone comfort ranges on either zone and save the values you want; they are copied to the other zone."
+    },
+    "zone_comfort_range_carrier_outside_rollout": {
+      "title": "Per-zone comfort ranges not sent to {thermostat}",
+      "description": "{thermostat} holds its own preset numbers, and its zone ({zone}) has per-zone comfort ranges but is not in Custom Preset Ranges. The thermostat keeps its own numbers while URA measures changes against the per-zone values. Add {zone} to Custom Preset Ranges (HVAC → Baseline Presets) or clear the per-zone values."
     }
   },
   "entity": {

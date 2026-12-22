@@ -826,6 +826,49 @@ DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE: Final = HOLD_STYLE_RANGE
 ECOBEE_HOLD_MISMATCH_TICKS: Final = 3
 ECOBEE_HOLD_MISMATCH_REPAIR: Final = "thermostat_not_holding"
 
+# DPM-PER-ZONE-HEAT-1 Build 2 (plan §3.4 / D2 / §8): per-zone comfort ranges.
+# RUNG 2: Zone -> Thermostat, own collapsed section `zone_comfort_ranges`,
+# mirrored to zones sharing the thermostat. Not seasonal (O3): a preset whose
+# two fields are blank inherits the house Seasonal Baseline (byte-identical).
+# A set pair REPLACES the house baseline for this thermostat for every
+# baseline reader (`HVACCoordinator.zone_baseline`); DPM adds on top.
+# Whole degrees; both legs or neither; cool - heat >=
+# max(BASELINE_MIN_DEADBAND, the thermostat's min gap); bounds as the house
+# editor (cool 65-95, heat 55-80). Kill / back-out: clear the fields.
+HVAC_ZONE_RANGE_PRESETS: Final = ("home", "sleep", "away", "vacation")
+CONF_HVAC_ZONE_RANGE_HOME_HEAT: Final = "hvac_zone_range_home_heat"
+CONF_HVAC_ZONE_RANGE_HOME_COOL: Final = "hvac_zone_range_home_cool"
+CONF_HVAC_ZONE_RANGE_SLEEP_HEAT: Final = "hvac_zone_range_sleep_heat"
+CONF_HVAC_ZONE_RANGE_SLEEP_COOL: Final = "hvac_zone_range_sleep_cool"
+CONF_HVAC_ZONE_RANGE_AWAY_HEAT: Final = "hvac_zone_range_away_heat"
+CONF_HVAC_ZONE_RANGE_AWAY_COOL: Final = "hvac_zone_range_away_cool"
+CONF_HVAC_ZONE_RANGE_VACATION_HEAT: Final = "hvac_zone_range_vacation_heat"
+CONF_HVAC_ZONE_RANGE_VACATION_COOL: Final = "hvac_zone_range_vacation_cool"
+# preset -> (heat key, cool key)
+HVAC_ZONE_RANGE_KEYS: Final = {
+    "home": (CONF_HVAC_ZONE_RANGE_HOME_HEAT, CONF_HVAC_ZONE_RANGE_HOME_COOL),
+    "sleep": (CONF_HVAC_ZONE_RANGE_SLEEP_HEAT, CONF_HVAC_ZONE_RANGE_SLEEP_COOL),
+    "away": (CONF_HVAC_ZONE_RANGE_AWAY_HEAT, CONF_HVAC_ZONE_RANGE_AWAY_COOL),
+    "vacation": (CONF_HVAC_ZONE_RANGE_VACATION_HEAT, CONF_HVAC_ZONE_RANGE_VACATION_COOL),
+}
+HVAC_ZONE_RANGE_ALL_KEYS: Final = tuple(
+    k for _p in HVAC_ZONE_RANGE_PRESETS for k in HVAC_ZONE_RANGE_KEYS[_p]
+)
+ZONE_COMFORT_RANGES_SECTION: Final = "zone_comfort_ranges"
+# Bounds = the house Seasonal Baseline editor's (`async_step_hvac_baseline_presets`).
+HVAC_ZONE_RANGE_COOL_MIN_F: Final = 65
+HVAC_ZONE_RANGE_COOL_MAX_F: Final = 95
+HVAC_ZONE_RANGE_HEAT_MIN_F: Final = 55
+HVAC_ZONE_RANGE_HEAT_MAX_F: Final = 80
+# Repairs (plan D2): siblings on one thermostat disagree for a preset (that
+# preset uses the house value), and a preset-profile thermostat (Carrier)
+# with per-zone values outside the Custom Preset Ranges rollout (O4: the
+# device holds its own profile while the arrester measures the zone pair).
+ZONE_COMFORT_RANGE_CONFLICT_REPAIR: Final = "zone_comfort_range_conflict"
+ZONE_COMFORT_RANGE_OUTSIDE_ROLLOUT_REPAIR: Final = (
+    "zone_comfort_range_carrier_outside_rollout"
+)
+
 # HVAC W1-C P2 option C (plan REV 4.1-G + operator ruling 6, 2026-10-05):
 # after URA selects an ecobee comfort setting (Current Mode select), the
 # thermostat's projected preset is the selected label for this long; the

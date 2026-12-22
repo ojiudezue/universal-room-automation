@@ -1058,7 +1058,16 @@ class HVACPredictor:
             target_preset = self._preset_manager.get_preset_for_house_state(house_state)
             if target_preset is None:
                 return None
-            baseline = self._preset_manager.get_seasonal_setpoints(target_preset)
+            # DPM-PER-ZONE-HEAT-1 E9: the ZONE baseline (per-zone pair, else
+            # the house Seasonal Baseline) — (cool, heat), swapped below to
+            # this helper's (heat, cool) ONCE (plan §3.5). Same PresetManager
+            # as the coordinator's, so the house read is identical. A
+            # coordinator without `zone_baseline` (unwired / a fake) keeps
+            # today's house read.
+            _zb = getattr(coord, "zone_baseline", None)
+            baseline = _zb(zone_id, target_preset) if callable(_zb) else None
+            if not (isinstance(baseline, tuple) and len(baseline) == 2):
+                baseline = self._preset_manager.get_seasonal_setpoints(target_preset)
             if baseline is None:
                 return None
             baseline_cool, baseline_heat = baseline
