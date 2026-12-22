@@ -1,0 +1,33 @@
+{
+  "format_version": "2.1",
+  "entry_id": "464",
+  "author": "ojiudezue",
+  "session_id": "claude_20261222_ship_v5_109_9_followup",
+  "timestamp": "2026-12-22T08:15:00Z",
+  "type": "decision",
+  "weight": "notable",
+  "title": "Brand separation held for ecobee Build 1; Wigton restart deferred; training-candidates parked on a dated trigger",
+  "summary": "The operator asked mid-deploy whether the ecobee code respected the brand abstraction. The diff confirms it does: the coordinator calls brand-neutral adapter hooks, and all the ecobee logic lives in EcobeeHomeKitStrategy.",
+  "why": "The rule since 2026-10-03 is that the thermostat brand layer is a thin command adapter and URA must behave the same on every brand. I checked the diff before deploying, not after. hvac.py and hvac_zones.py add no brand branch; they call is_no_claim and note_hold_mismatch. GenericStrategy returns no/does nothing, and Carrier inherits that. The coordinator-side gates (\u00a79e, freeze, observation mode, egress pause) apply the same way to every brand. The one leak is naming: the field label 'ecobee hold' and the constant ECOBEE_HOLD_MISMATCH_TICKS. I accepted it because only range-holding adapters read the setting. If a second such brand arrives, rename the field instead of adding one. Separately, ARC-CLOSE-GATE-1 refused the deploy over TRAINING-CANDIDATES-1. Its audit is done; what remains needs the house occupied and dark, so it was parked with a dated trigger (2027-01-02) rather than cut. Wigton was in Sleep at 02:00, so per the no-restart-while-asleep rule the install went ahead and the restart waits for 08:00.",
+  "alternatives_considered": [
+    "Rename the field to a brand-neutral 'thermostat hold style' before shipping (rejected: adds a churn cycle to a Tier-3 release for a naming-only issue)",
+    "Arc-cut TRAINING-CANDIDATES-1 (rejected: a cut reads as abandoned; the residual has a real, dated trigger)",
+    "Restart Wigton at 02:00 (rejected: the house was asleep; a restart drops Sleep)"
+  ],
+  "implications": "Build 2 (per-zone ranges) must keep the same shape: range values in the zone config, brand translation only in the adapter. The DPM-PER-ZONE-HEAT-1 card stays in_progress despite deploy.sh marking it shipped. The Madrone v9 save is blocked by an SSH tunnel reset (forwarding likely off in the Madrone SSH add-on).",
+  "confidence": "high",
+  "revisit_trigger": "A second range-holding thermostat brand; or Build 2 plan review finds brand logic leaking into hvac.py",
+  "refs": {
+    "cards": [
+      "DPM-PER-ZONE-HEAT-1",
+      "TRAINING-CANDIDATES-1",
+      "DECISION-TRAINING-MODE-1"
+    ],
+    "docs": [
+      "docs/reviews/code-review/v5.109.9_ecobee_hold_style_and_setup_tab.md"
+    ],
+    "related_entries": [
+      "463"
+    ]
+  }
+}
