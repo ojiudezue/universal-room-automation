@@ -21569,6 +21569,7 @@ cards:
   next: Fold into the next platform/coordinator cycle that already edits the target files.
   refs: AUDIT_roadmap_undone_worthwhile.md
 - id: SUITE-ORDER-POLLUTION-1
+  INSTANCE_2026_12_22_dispatcher_keyerror: "After the v5.109.10 polluter fix, full runs on develop 3f1c17b99 still order-flake: 2/2/7 failures across three runs (0 on another split). Failing: test_opt_health_sensor_double_unsub.py (both, KeyError 'dispatcher') and 5 in test_dp_drain_target_value_stamp.py. Both pass alone. Reproduced on untouched develop by replaying worker gw5's 62 preceding files in order (Build 2 builder, 12-22). Polluter not yet bisected: something before them removes hass.data['dispatcher'] or leaves a patched module."
   dispatched_2026_12_22: "Builder dispatched 08:4x (worktree, branch fix/suite-runtime-polluter-1222): bisect with test_hvac_decision_summary.py as detector, fix at the polluter, one full run."
   INSTANCE_2026_12_22_suite_unreliable: "THE FULL SUITE HAS NOT BEEN A USABLE GATE SINCE 12-21. Cached full runs: 17 failing on 12-21 ~02:20 (develop 3ccc8a3df), then 137-238 failing in all 7 runs from 11:45 on; five of the seven took over an hour. MECHANISM OF THE SLOW RUNS (measured tonight on develop 831fabc1a): not a hang. In a polluted worker each test of the crossing-vision family (seen: test_crossing_vision_p3_d2_d3.py, test_crossing_vision_shadow.py) waits about 60 s, while alone the files take 6-20 s (70, 78, 69 and 60 tests all pass). LIKELY cause, not proven: patched constants land on a different const module than crossing_vision reads, so repeat-wait timers (CROSSING_VISION_DIRECTION_REPEAT_WAIT_S=120) really run. RULED OUT as the runtime polluter, all green: the 11 test files added since 3ccc8a3df (405 tests), and 15 of the modified files in three groups, each run ahead of victims; the _excursion_harness change (old harness is worse, not better). Tonight candidate/overnight-1222 (develop + NM digest fix), all files except p3_d2_d3, was stopped at 99%: 25,300 passed, 63 failed, 133 errors, names NOT captured. Quick detector: test_hvac_decision_summary.py fails the same 26 tests in every polluted run and takes 0.4 s alone."
   INSTANCE_2026-12-21_namediff: "Full-suite name-diff for v5.109.8 (parallel -n 6 --dist loadfile, --timeout=120): develop 1a87a5bb4 baseline = 137 failing names (59 failed + 86 errors), cached suite_namediff 22c98843585cbdb047be.json. Branch run flipped 47 NEW / 32 GONE between runs; all 47 pass in isolation (files: test_hvac_cooling_kwh_per_cdh 23, test_hvac_w1b_persistence 14, test_hvac_fast_response_fixup1 3, test_cm_rebind 2, test_ev_offpeak_proactive 2, others 1 each); GONE: test_ec_forecast_build2 14, test_ec_stage_e_fixup 12, test_ec_stage_e_vocab_e0 5. A slow re-run had test_crossing_vision_shadow.py erroring after ~120 s timeouts on one worker (not in baseline or first branch run); a serial baseline run earlier hung 40 min with the loop idle in kqueue (test unidentified). Operator 12-21: 'Add fixing any tests that can be quickly updated to the work based on the test run'."
@@ -21654,10 +21655,10 @@ cards:
     parent:
     - TEST-STRATEGY-REARCH-1
   title: Presence tests fail order-dependently in large batches (suite hygiene)
-  status: shipped_organic
+  status: "investigating"
   shipped_version: v5.109.10
   dedupe_2026_09_13: 'MERGED into TEST-SUITE-ORDER-INDEP-PRODSTUBS-1 (survivor). Verified 2026-09-13: its still-open instance (test_override_arrester_ttl_suppression.py installs homeassistant.helpers.storage and never pops it) is literally one of the 10 reverse-order collection errors PRODSTUBS-1 owns; reboot_pickup_d2 instance already CLOSED (71a769cfb). CARVE-OUT: the INSTANCE_2026_08_26_WALLCLOCK subset (EVSE drain-precedence tests RED near 02:00 local) is a DAY-BOUNDARY/wall-clock-coupled family, NOT sys.modules order — folded into TEST-STRATEGY-REARCH-1, not PRODSTUBS-1. Closed as duplicate; forensic history preserved here + referenced from PRODSTUBS-1.'
-  updated: "2026-12-22 08:36"
+  updated: "2026-12-22 13:39"
   disposition_2026_09_12_sweep3: 'VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL: reboot_pickup_d2 instance CLOSED (71a769cfb) but family open — test_override_arrester_ttl_suppression.py installs homeassistant.helpers.storage and never pops it + wall-clock EVSE tests. Durable fix rolls into TEST-STRATEGY-REARCH-1 (87+ order-dep fails measured 2026-09-11).'
   thread: platform
   created: 2026-08-18 03:00
@@ -21668,7 +21669,7 @@ cards:
     suite baseline count noisy (contributes to the ~25 flaky failures) and can mask real regressions.
   origin: 2026-08-18 v5.81.0 pre-deploy gate — 6 batch failures traced to pre-existing order pollution,
     not the cycle
-  next: "FIRST attended test job, before the next release gate: bisect the run-time polluter with test_hvac_decision_summary.py as the detector (run halves of the alphabetical file list ahead of it in one process, keep the red half). Compare develop 3ccc8a3df vs a commit from 12-21 11:45 if halves do not reproduce. Until fixed, run the crossing-vision files in their own process."
+  next: "Me: bisect the 62-file prefix (gw5 order, from the Build 2 builder's report) to the polluting file, fix at the polluter, one full run."
   refs: UNLOAD-SYMMETRY-TASK-HYGIENE-1
   subsumed_note: Subsumed under TEST-STRATEGY-REARCH-1 (pollution = section B of that investigation).
     Keep as the concrete pollution instance; the broader re-arch owns the fix.
