@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T14:15:15-06:00_ - _Data commit: `6027757f3981`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T14:49:19-06:00_ - _Data commit: `c3592680682d`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -826,14 +826,16 @@ _being built_
 
 ### `WIGTON-NARROW-RANGES-1` - Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
 thread: **hvac** - status: **in_progress** - approval: **explicit**
-_created 2026-12-22 14:49 · initial_
+_created 2026-12-22 14:49 · updated 2026-12-22 14:52 · initial_
 - **Problem / Solution:**
   - Problem: Omonele asked for narrow day/night ranges (e.g. Upstairs day heat 72 / cool 74), but URA set cool 5 degrees above heat because the ecobees, and URA's gap setting, both require at least 5. Her heat numbers are right; only the coo...
 - **Origin:** 2026-12-22 - operator remembered narrower ranges; questionnaire PDF Q13-14 confirms
 - **Why:** Questionnaire Q13-14: Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73. 12-20 plan widened cool to heat+5 for the ecobee gap. The gap is already a per-thermostat setting (hvac_thermosta...
-- **Next:** Me: build floor 5->3 (constant, form min, helper text, test, state-of-play doc) and ship with the next release. Then DO (Omonele, on each ecobee): Installation Settings -> Thresholds -> Heat/Cool Min Delta = 3 -> I set gap 3 + narrower r...
+- **Next:** Me: build floor 5->3 (builder running) and ship. Waiting on Omonele's 'done' in the doc for the ecobee Heat/Cool Min Delta = 3 -> then I set URA gap 3 + narrower ranges and verify no 'manual' holds.
 - **Tags:** tier-1
 - **Parsimony:** [SIMPLIFY (floor 3, not her 1-2 degree gaps)] Wigton cool targets are 3 degrees wider than the household asked
+- **Forensic keys (1):**
+  - `omonele_doc_2026_12_22`: Added to Omonele's Wigton doc (section 2 Thermostats, after 'Done'), tagged @Omonele: change Heat/Cool Min Delta to 3F on all three ecobees; lists the resulting ranges; asks for 'done'.
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#2 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
