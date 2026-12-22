@@ -1,0 +1,18 @@
+{
+  "format_version": "2.0",
+  "author": "ojiudezue",
+  "session_id": "a8e9df0b",
+  "timestamp": "2026-12-21T19:21:24-06:00",
+  "entry_id": "459",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Per-zone comfort ranges: a set pair always forces a range hold, and DPM anchors on the zone",
+  "summary": "After two Tier-3 plan reviews, three rulings went into the ecobee/per-zone plan: (1) a per-zone pair for a preset forces Branch R even on a select-style ecobee; (2) Dynamic Preset builds its cool number from the zone baseline, not the house Home cool; (3) the hold-mismatch trip-wire counts any preset_of != P, and the D0 schedule probe gates nothing.",
+  "why": "(1) Both reviewers found per-zone values silently never reaching a select-style unit while the arrester measured against them: wire and reference disagreeing is the one-missed-site class. (2) A DPM carve-out would let a house-based DPM number override Master Suite's per-zone cool wherever DPM is on; anchoring is one read-only call with a fallback. (3) The operator already ruled 'Trust it, watch the arrester', so the probe is evidence, not a gate.",
+  "implications": "Per-zone values are authoritative everywhere they are set. DPM's meaning changes slightly at houses that use per-zone values (none yet; Madrone is unchanged with blank fields). The trip-wire may page on schedule steps if Wigton's ecobee schedules are still on, which is the signal to ask Omonele.",
+  "revisit_trigger": "A house wants the device comfort label with per-zone numbers; or DPM behaviour regresses at a per-zone house.",
+  "refs": [
+    "docs/planning/PLANNING_ecobee_hold_and_per_zone_heat.md (079396e60)",
+    "cards DPM-PER-ZONE-HEAT-1"
+  ]
+}
