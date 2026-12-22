@@ -590,12 +590,14 @@
             "data": {
               "hvac_ac_load_sensor": "AC power sensor",
               "hvac_ac_ramp_zone_enabled": "AC overrun fix",
-              "hvac_thermostat_min_delta_f": "Min heat/cool gap"
+              "hvac_thermostat_min_delta_f": "Min heat/cool gap",
+              "hvac_thermostat_hold_style": "ecobee hold"
             },
             "data_description": {
               "hvac_ac_load_sensor": "Sensor that measures this AC unit's power, such as a panel circuit. Leave empty to turn off the AC overrun fix for this zone.",
               "hvac_ac_ramp_zone_enabled": "Briefly eases or restarts the AC when it keeps running after reaching the set temperature. Needs the AC load sensor.",
-              "hvac_thermostat_min_delta_f": "Must be at least the thermostat's own Heat/Cool Min Delta setting (ecobee: Installation Settings → Thresholds)."
+              "hvac_thermostat_min_delta_f": "Must be at least the thermostat's own Heat/Cool Min Delta setting (ecobee: Installation Settings → Thresholds).",
+              "hvac_thermostat_hold_style": "ecobee only. \"Hold URA's numbers\" writes URA's heat and cool targets (recommended). \"Use the thermostat's comfort settings\" picks its Home, Sleep or Away and it keeps its own numbers."
             }
           }
         }
@@ -2687,6 +2689,10 @@
     "thermostat_hold_action_not_set": {
       "title": "Thermostat follows its own schedule",
       "description": "{thermostat} keeps leaving the comfort setting URA picked, so it is still running its own schedule. URA runs the schedule for you from the house state. On the thermostat: set Hold Action to \"Until I change it\", and turn off the thermostat's own schedule. Why: with \"Until next activity\", every schedule step looks like a person changing the thermostat. URA then books a change nobody made, picks the comfort setting again, and ends any pre-cool, pre-heat or banking it was running. With \"Until I change it\", if Home Assistant is down the thermostat simply keeps the last comfort setting URA picked."
+    },
+    "thermostat_not_holding": {
+      "title": "Thermostat is not holding URA's setting",
+      "description": "{thermostat} has read something other than the setting URA holds for several decision ticks in a row. Check that the thermostat's own schedule is off and its Hold Action is \"Until I change it\". If the HVAC override arrester is off, URA does not undo a change made at the thermostat: turn the arrester on, or set the thermostat back."
     }
   },
   "entity": {
@@ -2861,6 +2867,12 @@
       "options": {
         "red": "Red (recommended)",
         "warm_white": "Warm white"
+      }
+    },
+    "hvac_thermostat_hold_style": {
+      "options": {
+        "range": "Hold URA's numbers",
+        "select": "Use the thermostat's comfort settings"
       }
     }
   }

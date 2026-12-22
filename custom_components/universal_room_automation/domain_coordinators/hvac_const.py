@@ -803,6 +803,29 @@ HVAC_THERMOSTAT_MIN_DELTA_MAX_F: Final = 10.0
 # "no heat_cool mode" Repair is unconditional).
 ECOBEE_HEAT_COOL_STUCK_TICKS: Final = 3
 
+# DPM-PER-ZONE-HEAT-1 Build 1 (plan `PLANNING_ecobee_hold_and_per_zone_heat.md`
+# §3.1 / D1, operator ruling O1 2026-12-21): how URA holds a preset on a
+# range-holding thermostat (ecobee). RUNG 2: per-thermostat Zone ->
+# Thermostat field (Advanced), mirrored to zones sharing the thermostat.
+# `range` (default) = URA writes its own heat/cool numbers (Branch R, option B);
+# `select` = URA selects the thermostat's comfort setting (option C) and the
+# unit holds its OWN comfort numbers. Carrier / Generic never read it.
+# Kill / back-out: `select` = option C exactly.
+CONF_HVAC_THERMOSTAT_HOLD_STYLE: Final = "hvac_thermostat_hold_style"
+HOLD_STYLE_RANGE: Final = "range"
+HOLD_STYLE_SELECT: Final = "select"
+HVAC_THERMOSTAT_HOLD_STYLES: Final = (HOLD_STYLE_RANGE, HOLD_STYLE_SELECT)
+DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE: Final = HOLD_STYLE_RANGE
+
+# DPM-PER-ZONE-HEAT-1 D3 (invariant trip-wire): consecutive FULL S1 ticks an
+# ecobee may read something other than its S1 target preset, with no §9e
+# gate / freeze / egress / observation / unreadable state excusing it,
+# before the Repair `thermostat_not_holding` is raised (+ one HIGH NM per
+# thermostat per local day). RUNG 1 (detection threshold, review-gated).
+# 0 = trip-wire off.
+ECOBEE_HOLD_MISMATCH_TICKS: Final = 3
+ECOBEE_HOLD_MISMATCH_REPAIR: Final = "thermostat_not_holding"
+
 # HVAC W1-C P2 option C (plan REV 4.1-G + operator ruling 6, 2026-10-05):
 # after URA selects an ecobee comfort setting (Current Mode select), the
 # thermostat's projected preset is the selected label for this long; the

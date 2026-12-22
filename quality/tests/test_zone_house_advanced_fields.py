@@ -270,6 +270,7 @@ def test_zone_hvac_first_screen_is_thermostat_only():
     assert _adv_keys(res) == {
         CONF_HVAC_AC_LOAD_SENSOR, CONF_HVAC_AC_RAMP_ZONE_ENABLED,
         "hvac_thermostat_min_delta_f",
+        "hvac_thermostat_hold_style",  # DPM-PER-ZONE-HEAT-1 B1: per-zone ecobee hold style
     }
 
 
@@ -380,6 +381,7 @@ def test_zone_mirror_sets_unchanged():
         "zone_thermostat", "hvac_ac_load_sensor", "hvac_ac_ramp_zone_enabled",
         "zone_vacancy_sweep_enabled",
         "hvac_thermostat_min_delta_f",  # W1-C P2: a property of the thermostat
+        "hvac_thermostat_hold_style",  # DPM-PER-ZONE-HEAT-1 B1: a property of the thermostat
     })
     assert cf.MIRROR_KEYS_ZONE_ENERGY == frozenset({
         "zone_power_sensors", "zone_energy_sensors",

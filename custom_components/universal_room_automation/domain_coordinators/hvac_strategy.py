@@ -440,6 +440,12 @@ class GenericStrategy:
         IS the hold — never (byte-identical: S1 skips as before)."""
         return False
 
+    def is_no_claim(self, hass: Any, entity_id: str, preset: Any) -> bool:
+        """DPM-PER-ZONE-HEAT-1 fix-up 3: True when ``preset`` is the
+        no-claim read (URA holds nothing on this device). Carrier / Generic:
+        never (byte-identical)."""
+        return False
+
     def reference_setpoints(
         self, hass: Any, entity_id: Optional[str], preset: str, baseline: Any,
     ) -> Any:
@@ -449,6 +455,16 @@ class GenericStrategy:
         ``baseline`` returned unchanged (the device preset IS the range;
         byte-identical)."""
         return baseline
+
+    def note_hold_mismatch(
+        self, hass: Any, entity_id: str, preset: str, *,
+        matched: bool, gated: Any, full_tick: bool,
+    ) -> bool:
+        """DPM-PER-ZONE-HEAT-1 D3 trip-wire, called by S1 once per zone per
+        pass. True = a NEW ``thermostat_not_holding`` raise (the caller
+        sends the NM). Carrier / Generic: the device preset IS the hold —
+        nothing is counted and ``gated`` is never evaluated."""
+        return False
 
     # ---- W1-C P2: adapter state persistence (§4.2a) --------------------
     def export_state(self) -> dict[str, Any]:
@@ -1025,6 +1041,10 @@ class AdapterContext:
     min_delta_f: Optional[Callable[[str], Optional[float]]] = None
     # reason -> None (non-blocking zone-state save request)
     on_change: Optional[Callable[[str], None]] = None
+    # DPM-PER-ZONE-HEAT-1 Build 1: entity_id -> the thermostat's hold style
+    # (`range` | `select`, hvac_const.HOLD_STYLE_*). None = unwired: the
+    # option-C ladder unchanged (Carrier / Generic never read it).
+    hold_style: Optional[Callable[[str], Optional[str]]] = None
 
 
 _CTX = AdapterContext()
@@ -1064,6 +1084,22 @@ def _ctx_min_delta(entity_id: Optional[str]) -> float:
         return float(val) if val is not None else float(DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F)
     except (TypeError, ValueError):
         return float(DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F)
+
+
+def _ctx_hold_style(entity_id: Optional[str]) -> Optional[str]:
+    """The thermostat's hold style, or None when the context is unwired
+    (option-C ladder). A wired resolver that raises or returns junk reads
+    as the DEFAULT (`range`, plan O1): the safe direction for INV-EH."""
+    from .hvac_const import (  # noqa: PLC0415
+        DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE, HVAC_THERMOSTAT_HOLD_STYLES,
+    )
+    if _CTX.hold_style is None:
+        return None
+    try:
+        val = _CTX.hold_style(entity_id) if entity_id else None
+    except Exception:  # noqa: BLE001
+        val = None
+    return val if val in HVAC_THERMOSTAT_HOLD_STYLES else DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE
 
 
 def _ctx_changed(reason: str) -> None:
@@ -1215,6 +1251,11 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         # an unsettled select hold, so the lazy settle uses the state as of
         # the window END, never a later (possibly a person's) state.
         self._settle_obs: dict[str, tuple[float, tuple[float, float], Optional[float]]] = {}
+        # DPM-PER-ZONE-HEAT-1 D3 (RAM only): entity -> consecutive full S1
+        # ticks reading another preset than S1's target; entities whose
+        # `thermostat_not_holding` raise already returned True this episode.
+        self._hold_mismatch: dict[str, int] = {}
+        self._hold_mismatch_raised: set[str] = set()
 
     # ---- range arithmetic ---------------------------------------------
     @staticmethod
@@ -1348,10 +1389,19 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         freeze -> R (C.9); a stored composition -> R; vacation -> select
         `away` only when its effective numbers equal away's AND away itself
         is not composed, else R; unmapped -> R; no Current Mode select -> R
-        (option B); otherwise S."""
+        (option B); otherwise S.
+
+        DPM-PER-ZONE-HEAT-1 Build 1 (plan §3.1 rung 4, operator ruling O1):
+        hold style `range` (the default once the HVAC coordinator wires
+        it) -> R, after freeze and the stored composition. Only style
+        `select` (or an unwired context) reaches the option-C rungs below.
+        Rung 2 (a per-zone pair) lands in Build 2."""
         if _ctx_freeze():
             return HELD_RANGE, None, None
         if self._stored(entity_id, preset) is not None:
+            return HELD_RANGE, None, None
+        from .hvac_const import HOLD_STYLE_RANGE  # noqa: PLC0415
+        if _ctx_hold_style(entity_id) == HOLD_STYLE_RANGE:
             return HELD_RANGE, None, None
         if preset == ECOBEE_VACATION_PRESET:
             eff_v = self.effective_range(entity_id, ECOBEE_VACATION_PRESET)
@@ -1382,7 +1432,9 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         if mode in (None, "unavailable", "unknown"):
             return default
         entity_id = entity_id or getattr(state, "entity_id", None)
-        held = self._held.get(entity_id) if entity_id else None
+        # DPM-PER-ZONE-HEAT-1 fix-up 2: the style-aware read — under hold
+        # style `range` a select `held` is no claim of URA's (as nothing held).
+        held = self._reference_held(entity_id)
         if held is not None and held.mode == HELD_SELECT:
             from .hvac_const import ECOBEE_SELECT_ECHO_TTL_S  # noqa: PLC0415
             live = self._live_pair(state)
@@ -1429,6 +1481,15 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             ]
             if len(hits) == 1:
                 return hits[0]
+            # DPM-PER-ZONE-HEAT-1 fix-up 2 (operator ruling 2026-12-21): under
+            # hold style `range`, nothing held = URA has no claim on the
+            # device (first enable at a new house) -> "" (no claim), NEVER
+            # `manual`: S1 writes the effective range on the first ungated
+            # full tick (gate d does not apply) and the arrester / startup
+            # audit book nothing. Once that write stamps `held`, a person's
+            # change reads `manual` again (branch above).
+            if self._no_claim_reads_unknown(entity_id):
+                return ""
             # The select is NOT consulted in heat_cool with nothing held: a
             # stale comfort name would hide a person's range from the
             # arrester (parent plan REV 3.2; HA core #84399 / #85715).
@@ -1618,8 +1679,9 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         ``preset``; a hold of another preset (a pre-arrival Q7 reference, a
         startup audit in a new house state) measures against
         ``effective_range(entity, preset)`` as (cool, heat) — option B.
-        Never raises."""
-        held = self._held.get(entity_id) if entity_id else None
+        Never raises. DPM-PER-ZONE-HEAT-1: a SELECT hold under hold style
+        `range` counts as nothing held (``_reference_held``)."""
+        held = self._reference_held(entity_id)
         if held is None:
             return baseline
         if held.label != preset:
@@ -1641,6 +1703,48 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         if not pair:
             return baseline
         return (float(pair[0]), float(pair[1]))
+
+    def note_hold_mismatch(
+        self, hass: Any, entity_id: str, preset: str, *,
+        matched: bool, gated: Any, full_tick: bool,
+    ) -> bool:
+        """DPM-PER-ZONE-HEAT-1 D3 (INV-EH trip-wire). On a FULL S1 tick:
+        ``gated`` (bool, or a zero-arg callable evaluated only here) ->
+        neither count nor clear; ``matched`` (``preset_of == preset``) ->
+        reset the count and clear the Repair; otherwise count, and at
+        ``ECOBEE_HOLD_MISMATCH_TICKS`` raise Repair ``thermostat_not_holding``
+        and return True ONCE per episode (an episode ends on a matched
+        tick). Zone-scoped fast runs never count. Never raises."""
+        try:
+            from .hvac_const import (  # noqa: PLC0415
+                ECOBEE_HOLD_MISMATCH_REPAIR, ECOBEE_HOLD_MISMATCH_TICKS,
+            )
+            if not full_tick:
+                return False
+            is_gated = gated() if callable(gated) else bool(gated)
+            if is_gated:
+                return False
+            if matched:
+                self._hold_mismatch.pop(entity_id, None)
+                self._hold_mismatch_raised.discard(entity_id)
+                self._clear_repair(hass, entity_id, ECOBEE_HOLD_MISMATCH_REPAIR)
+                return False
+            if ECOBEE_HOLD_MISMATCH_TICKS <= 0:
+                return False  # knob 0 = trip-wire off
+            n = self._hold_mismatch.get(entity_id, 0) + 1
+            self._hold_mismatch[entity_id] = n
+            if n < ECOBEE_HOLD_MISMATCH_TICKS or entity_id in self._hold_mismatch_raised:
+                return False
+            self._hold_mismatch_raised.add(entity_id)
+            self._raise_repair(hass, entity_id, ECOBEE_HOLD_MISMATCH_REPAIR)
+            _LOGGER.warning(
+                "HVAC: %s has not held URA's %s setting for %d full decision "
+                "ticks (Repair %s)", entity_id, preset, n, ECOBEE_HOLD_MISMATCH_REPAIR,
+            )
+            return True
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("hold-mismatch trip-wire failed", exc_info=True)
+            return False
 
     # ---- preconditions (§4.2, §4.11) ------------------------------------
     @staticmethod
@@ -1668,10 +1772,14 @@ class EcobeeHomeKitStrategy(GenericStrategy):
 
     def _clear_repair(self, hass: Any, entity_id: str, key: Optional[str] = None) -> None:
         """Delete the entity's heat_cool Repair ``key`` (None = both). The
-        hold-action Repair is raised by behaviour, never cleared here."""
+        hold-action Repair is raised by behaviour, never cleared here. The
+        D3 ``thermostat_not_holding`` Repair is cleared only by name (a
+        matched trip-wire tick), never by the key=None heat_cool sweep."""
+        from .hvac_const import ECOBEE_HOLD_MISMATCH_REPAIR  # noqa: PLC0415
         keys = [
             k for (e, k) in self._repairs
             if e == entity_id and (key is None or k == key) and k != ECOBEE_HOLD_ACTION_REPAIR
+            and (key is not None or k != ECOBEE_HOLD_MISMATCH_REPAIR)
         ]
         for k in keys:
             try:
@@ -2151,6 +2259,12 @@ class EcobeeHomeKitStrategy(GenericStrategy):
                 h = self._held_from_persisted(
                     str(ent), h_raw, sl.get("_schema_version"),
                 )
+                # DPM-PER-ZONE-HEAT-1 E14 (fix-up B-HIGH-1): a persisted
+                # SELECT hold is KEPT under hold style `range` — `preset_of`
+                # reads its label (dropping it made a device comfort that
+                # differs from the baseline read `manual`), R1 re-holds a
+                # range on the first ungated tick, and `_reference_held`
+                # keeps its device-comfort `settled` out of the reference.
                 if h is not None:
                     self._held[str(ent)] = h
                     if not isinstance(h_raw, dict):
@@ -2177,6 +2291,40 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             _ctx_changed("w1c_adapter_migrated")
         return True
 
+    def is_no_claim(self, hass: Any, entity_id: str, preset: Any) -> bool:
+        """Fix-up 3: the zone reads ``""`` because URA holds nothing under
+        hold style `range` (not a mode-drift ``""``). Never raises."""
+        try:
+            return (
+                preset == ""
+                and self._reference_held(entity_id) is None
+                and self._no_claim_reads_unknown(entity_id)
+            )
+        except Exception:  # noqa: BLE001
+            return False
+
+    @staticmethod
+    def _no_claim_reads_unknown(entity_id: Optional[str]) -> bool:
+        """Fix-up 2: True when an un-held heat_cool reading must be "" (no
+        claim) instead of `manual` — hold style `range`. Style `select` or
+        an unwired context: `manual`, option C unchanged."""
+        from .hvac_const import HOLD_STYLE_RANGE  # noqa: PLC0415
+        return _ctx_hold_style(entity_id) == HOLD_STYLE_RANGE
+
+    def _reference_held(self, entity_id: Optional[str]) -> Optional[Held]:
+        """DPM-PER-ZONE-HEAT-1 E14 (fix-up B-HIGH-1): the ONE style-aware
+        read of ``held`` as "URA's numbers". A SELECT hold under hold style
+        `range` (restored from disk, kept in memory across a CM reload, or
+        left by a runtime style change) is treated as nothing held: its
+        ``settled`` legs are the DEVICE's comfort, not URA's. An unwired
+        context (None) keeps it (option C unchanged)."""
+        held = self._held.get(entity_id) if entity_id else None
+        if held is not None and held.mode == HELD_SELECT:
+            from .hvac_const import HOLD_STYLE_RANGE  # noqa: PLC0415
+            if _ctx_hold_style(entity_id) == HOLD_STYLE_RANGE:
+                return None
+        return held
+
     def flush_entity(self, entity_id: str) -> None:
         super().flush_entity(entity_id)
         self._held.pop(entity_id, None)
@@ -2188,6 +2336,8 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             self._recapture_pending.discard(k)
         self._recapture_times.pop(entity_id, None)
         self._settle_obs.pop(entity_id, None)
+        self._hold_mismatch.pop(entity_id, None)
+        self._hold_mismatch_raised.discard(entity_id)
 
 
 _STRATEGY_BY_PLATFORM: dict[str, GenericStrategy] = {}
