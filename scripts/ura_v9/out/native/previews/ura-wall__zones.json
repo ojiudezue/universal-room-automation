@@ -4,7 +4,8 @@
  "height": 1246.0,
  "ratio": 1.0,
  "uiScale": 1.0,
- "rev": "63481bbbc505",
+ "rev": "9d7dd1bd2b61",
+ "failures": [],
  "view": "zones",
  "views": [
   {
@@ -363,11 +364,11 @@
  ],
  "usable": 1088.0,
  "timing": {
-  "draw": 265,
-  "encode": 286,
-  "readback": 157,
+  "draw": 299,
+  "encode": 353,
+  "readback": 193,
   "pixelRatio": 1.0,
-  "bytes": 139364,
+  "bytes": 125043,
   "fresh": false
  }
 }
