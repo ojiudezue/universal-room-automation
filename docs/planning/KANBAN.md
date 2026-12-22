@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T19:09:04-06:00_ - _Data commit: `f21be4f63cc1`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T19:21:09-06:00_ - _Data commit: `b618c2ad4882`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -663,18 +663,19 @@ _created 2026-12-05 02:00 · updated 2026-12-10 02:09_
 
 ### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#26 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **planned** - approval: **implied**
-_created 2026-12-21 18:04 · updated 2026-12-21 18:37 · initial_
+_created 2026-12-21 18:04 · updated 2026-12-21 19:23 · initial_
 - **Problem / Solution:**
   - Problem: at Wigton, charge-by-rate (EVSE TOU management) was turned off, then a settings save reloaded the coordinator; history shows it restored to off at 18:02:14 and flipped back on 2 seconds later at 18:02:16. Any energy switch whose...
 - **Origin:** 2026-12-21 - Found while switching Wigton to its flat bill rate: charge-by-rate turned off, CM options save reloaded, switch came back on.
 - **Why:** With Wigton on a flat all-day rate, charge-by-rate ON makes URA re-start the Eviqo every tick whenever it is off, overriding a manual stop. The switch must stay off across reloads/restarts.
 - **Next:** Adversarial plan review running (Tier 2-DB); then build B in a worktree; then reviews; live check at Madrone (change + revert one energy construction key, house awake, stall monitor on).
 - **Tags:** tier-2, restart-resilience
-- **Forensic keys (4):**
+- **Forensic keys (5):**
   - `evidence`: Wigton recorder switch.ura_energy_coordinator_evse_tou_management 12-21: 18:01:56 off, 18:02:14 unavailable, 18:02:14 off, 18:02:16 on, 18:03:14 off (manual). Factory restore: switch.py _ec_switch_factory async_added_to_hass; EC default ...
   - `builder_2026-12-21`: Mechanism found (worktree-agent-adb0e698304bcb2bc fd7fecbe0 + 2faee91a5): CM options save that changes an energy construction key -> parent reload (__init__.py ~8987 -> _schedule_parent_reload ~8158) builds a NEW coordinator with constru...
   - `operator_2026-12-21_answers`: 'It's fine but let's see the effort level to fix is completely' (window acceptable; size the no-window fix F = options as sole source for switches, before choosing). 'Yes drop it' (builder's EC instance-tracking branch deleted 12-21). 'D...
   - `sizing_2026-12-21`: Planner sized both: B (reload the CM entry once after each parent reload) = Tier 2-DB, ~4-6 builder-hours. F (switch/select values stored in CM options, seeded at coordinator construction; closes the seconds window) = Tier 3, ~25-35 buil...
+  - `INSTANCE_2026-12-21_wigton_live`: Live repro at Wigton: the HVAC options save at 19:01:35 (parent reload) flipped evse_tou_management off->ON and energy_saver_pre_cool on->OFF (constructor defaults). Found via a Puppet screenshot ~19:40; restored by hand (tou off, pre_co...
 
 ### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#27 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
@@ -897,11 +898,12 @@ _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-21 19:08_
+_created 2026-10-10 16:00 · updated 2026-12-21 19:23_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** Plan in progress (ecobee range hold + per-zone heat). Then plan review, build, re-enable Wigton HVAC and live-check all 3 zones hold her numbers.
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (54):**
+- **Forensic keys (55):**
+  - `car_energy_merge_2026-12-21`: Car tab merged into Energy for charger-only houses (07c0d066b, merged 2568f01af); Car tab removed; price card shows supplier text. 133 v9 tests. Puppet screenshots 412/1280 clean. Builder notes: profile lists 2 car photos not 3; desktop ...
   - `apply_2026-12-21_rolled_back`: 18:54-19:02 HVAC enabled per plan; live check FAILED: ecobees went to their own comfort settings (Upstairs/Master 70/75) not Omonele's 72/77, because EcobeeHomeKitStrategy.set_preset_range drops a range equal to the baseline (hvac_strate...
   - `operator_2026-12-21_car_energy_merge`: 'Merge her existing car tab with the energy tab for Wigton. But dedupe. Maybe enable puppet on her instance? So you can refine.' Puppet 2.6.3 already running at Wigton; builder dispatched to merge Car into Energy (charger-only houses), f...
   - `operator_2026-12-21_madroneair`: 'device_tracker.madroneair Take it out it's an artifact from my devices' -> removed from person.omonele via person/update 19:03 (now omonele_android + master_closet_omonele). Left on person.oji (it is Oji's Mac).
