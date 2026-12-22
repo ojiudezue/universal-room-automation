@@ -621,15 +621,24 @@ _FAKE_NOW = datetime(2026, 12, 5, 18, 0, 0, tzinfo=timezone(timedelta(hours=-6))
 @_cm
 def _chicago():
     from homeassistant.util import dt as _dtu
-    orig_tz = _dtu.DEFAULT_TIME_ZONE
+    # TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1: in suite order other files' stubs
+    # replace homeassistant.util.dt, so _dtu may not be the object sensor.py
+    # bound as dt_util (which _db_ts_to_local_iso reads). Set the zone on
+    # every distinct binding (deduped by id) and restore each.
+    _mods = [_dtu]
+    if sensor_mod.dt_util is not _dtu:
+        _mods.append(sensor_mod.dt_util)
+    orig_tzs = [(m, m.DEFAULT_TIME_ZONE) for m in _mods]
     orig_now = sensor_mod.dt_util.now
-    _dtu.set_default_time_zone(_dtu.get_time_zone("America/Chicago"))
-    sensor_mod.dt_util.now = lambda: _FAKE_NOW
     try:
+        for m in _mods:
+            m.set_default_time_zone(m.get_time_zone("America/Chicago"))
+        sensor_mod.dt_util.now = lambda: _FAKE_NOW
         yield
     finally:
         sensor_mod.dt_util.now = orig_now
-        _dtu.set_default_time_zone(orig_tz)
+        for m, tz in orig_tzs:
+            m.set_default_time_zone(tz)
 
 
 def _make_entry_sensor(hass):
