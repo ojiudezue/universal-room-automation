@@ -596,7 +596,7 @@
             "data_description": {
               "hvac_ac_load_sensor": "Sensor that measures this AC unit's power, such as a panel circuit. Leave empty to turn off the AC overrun fix for this zone.",
               "hvac_ac_ramp_zone_enabled": "Briefly eases or restarts the AC when it keeps running after reaching the set temperature. Needs the AC load sensor.",
-              "hvac_thermostat_min_delta_f": "Must be at least the thermostat's own Heat/Cool Min Delta setting (ecobee: Installation Settings → Thresholds).",
+              "hvac_thermostat_min_delta_f": "3–10 °F. Must be at least the thermostat's own Heat/Cool Min Delta setting (ecobee: Installation Settings → Thresholds). Lower the setting on the unit first.",
               "hvac_thermostat_hold_style": "ecobee only. \"Hold URA's numbers\" writes URA's heat and cool targets (recommended). \"Use the thermostat's comfort settings\" picks its Home, Sleep or Away and it keeps its own numbers."
             }
           },

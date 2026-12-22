@@ -12188,6 +12188,8 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE,
             DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F,
             HVAC_THERMOSTAT_HOLD_STYLES,
+            HVAC_THERMOSTAT_MIN_DELTA_MAX_F,
+            HVAC_THERMOSTAT_MIN_DELTA_MIN_F,
             HVAC_ZONE_RANGE_ALL_KEYS,
             HVAC_ZONE_RANGE_COOL_MAX_F,
             HVAC_ZONE_RANGE_COOL_MIN_F,
@@ -12378,9 +12380,12 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 # HVAC W1-C P2 (operator on-site check 2026-10-05): the
                 # thermostat's own "Heat/Cool Min Delta" installer setting. A
                 # range URA would send narrower than this is widened first
-                # (heat kept, cool raised). Advanced; default 5 °F; 5–10 (fix
-                # D MED-2: below the device's own gap the unit would rewrite
-                # URA's range and every hold would read `manual`).
+                # (heat kept, cool raised). Advanced; default 5 °F; range
+                # HVAC_THERMOSTAT_MIN_DELTA_MIN_F..MAX_F = 3–10
+                # (WIGTON-NARROW-RANGES-1; was 5–10). Below the device's own
+                # gap the unit would rewrite URA's range and every hold would
+                # read `manual` (fix D MED-2), so the helper text tells the
+                # operator to lower the unit's setting first.
                 vol.Optional(
                     CONF_HVAC_THERMOSTAT_MIN_DELTA_F,
                     default=float(_zmerged.get(
@@ -12389,7 +12394,8 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     )),
                 ): selector.NumberSelector(
                     selector.NumberSelectorConfig(
-                        min=5, max=10, step=1,
+                        min=HVAC_THERMOSTAT_MIN_DELTA_MIN_F,
+                        max=HVAC_THERMOSTAT_MIN_DELTA_MAX_F, step=1,
                         unit_of_measurement="°F",
                         mode=selector.NumberSelectorMode.BOX,
                     )
