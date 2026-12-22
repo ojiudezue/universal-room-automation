@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T20:04:35-06:00_ - _Data commit: `3e30a8f95dfc`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T20:05:27-06:00_ - _Data commit: `96de076a9826`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -15,8 +15,8 @@ _Generated: 2026-12-21T20:04:35-06:00_ - _Data commit: `3e30a8f95dfc`_ - _last_r
 | 📝 Planned | 31 |
 | 🔨 In progress | 6 |
 | 🔍 Review | 3 |
-| ⏸️ Waiting on operator | 47 |
-| ⏳ Waiting on me (Claude) | 6 |
+| ⏸️ Waiting on operator | 48 |
+| ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 8 |
 | 🅿️ Parked | 163 |
 | ✅ Done | 551 |
@@ -1064,7 +1064,7 @@ _created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
   - `root_cause_2026_12_20`: Not a design gap: the v9 home header shows a mood photo chosen by sun elevation + weather (scripts/ura_v9/js.py:91, /local/wallpanel/moods/<mood>/nature_0N.jpg). Madrone has the set in /config/www/wallpanel/moods (8 moods x 6 nature phot...
   - `fix_2026_12_20`: Copied the 48 nature_0*.jpg mood photos (18 MB) from Madrone to Wigton /config/www/wallpanel/moods. No code change, no restart (/config/www existed at Wigton boot so /local is registered). Could not fetch /local from the ssh add-on (no r...
 
-## ⏸️ Waiting on operator (47)
+## ⏸️ Waiting on operator (48)
 _needs a human call — groomed first_
 
 ### `MB-SONOS-DELETED-ENTITY-REFS-1` - Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos — _#1 · WSJF 18.0 · v7 tc7 u4 /e1_
@@ -1956,7 +1956,25 @@ _created 2026-12-20 07:05 · updated 2026-12-20 11:09 · refined ×1_
   - `operator_2026_12_20_android`: Most of Wigton has Android
   - `swept_2026_12_20`: NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item.
 
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#43 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _#43 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **coordinator_manager** - status: **waiting_operator** - approval: **explicit**
+_created 2026-12-20 17:24 · updated 2026-12-21 20:10 · initial_
+- **Problem / Solution:**
+  - Problem: training mode can learn any yes/no decision's threshold per house, but only 'open the garage' uses it. Solution: go through every coordinator and list decisions that fit (a yes/no from a confidence score, an outcome we can check...
+- **Origin:** 2026-12-20 - Operator: 'Find candidate decisions for every coordinator. I generally want training to run for no more than a week so we can transition to value quickly... training should likely have a small URA dashboard that shows those ...
+- **Why:** Operator design parameters: training at most ~1 week, then value. A decision that can't reach enough labelled outcomes in a week is not a training candidate (ship-on with a kill switch instead, per no-shadow-mode).
+- **Next:** PICK: (A) add the Study A pucks to Study A's entry lights (recommended; reversible; house empty so no one notices until return) and leave the perimeter VLM gate off until a Real/False label exists, or (B) leave Study A as is -> on A I ap...
+- **Tags:** institutional-context, measure-before-build
+- **Parsimony:** [BUILD (audit first)] Only one decision uses training.
+- **Forensic keys (6):**
+  - `verdict_2026_12_20`: Audit done: docs/planning/AUDIT_training_candidates.md. 30 candidates: 3 fit a week (perimeter single-camera demote once a Real/False reply exists; light-on darkness, house-wide; light-off at vacancy, low value), 5 slow (egress name ~10 ...
+  - `livable_impact_rank_2026_12_20`: Operator: 'prioritize the training candidates based on real livable impact.' Ranked by what residents feel: 1 perimeter person alerts (740 of 889 notifications delivered at Madrone in 7 d; 207 CRITICAL on all four channels: alert fatigue...
+  - `reopened_2026_12_21`: Reopened by v5.109.3 goal review G finding 1: plan §11 assigned S0 here but no card owned it.
+  - `arc_cut_v5_109_5`: audit delivered
+  - `s0_result_2026-12-21`: S0 lights-on darkness probe (AUDIT_lights_on_darkness_s0.md, Madrone 12-14..12-20, 5.6 d window): NO-GO on calibration. 273 URA dark ons across ~20 rooms; 50 (18%) switched off within 10 min but only 2 (0.7%) while someone was still in t...
+  - `probe_2026-12-21_residuals`: AUDIT_training_residuals_and_perimeter.md (020e87c30). Study A pucks: CONFIG-ONLY, not in lights_on_entry (resolver.py:129-137 builds the entry set from it; dark-only only subtracts). Master Closet: NO CHANGE, dark gate works (on at medi...
+
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#44 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1976,7 +1994,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#44 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#45 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -1999,7 +2017,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#45 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#46 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -2019,7 +2037,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#46 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#47 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -2034,7 +2052,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#47 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#48 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
@@ -2048,7 +2066,7 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (6)
+## ⏳ Waiting on me (Claude) (5)
 _I owe something_
 
 ### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#1 · WSJF 6.5 · v6 tc5 u2 /e2_
@@ -2159,23 +2177,6 @@ _created 2026-12-20 17:47 · updated 2026-12-21 15:30 · refined ×2_
   - `revival_trigger_d1`: A second interior camera shows an all-away hold >=30 min with no area corroboration, or Master Hallway recurs on >=3 days with residents away, or a false arriving edge is shown to cost something (vacation clear / away actuator release).
   - `overnight_check_2026_12_21`: Partial, overnight only (HA recorder 02:15): binary_sensor.master_hallway_person_occupancy stayed off from 17:47:57 12-20 (one unavailable blip at the 19:55 restart), person_count 0, census people_around 0, house state away since 17:48:4...
   - `verify_2026-12-21`: 0 on-states for binary_sensor.master_hallway_person_detected / _person_occupancy since 12-20 18:10 CST (recorder); house state stayed away (only 60s post-restart 'arriving' blips at 15:13/15:20/15:26, see HOUSE-STATE-SLEEP-LOST-ON-RESTAR...
-
-### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **coordinator_manager** - status: **waiting_me** - approval: **explicit**
-_created 2026-12-20 17:24 · updated 2026-12-21 18:12 · initial_
-- **Problem / Solution:**
-  - Problem: training mode can learn any yes/no decision's threshold per house, but only 'open the garage' uses it. Solution: go through every coordinator and list decisions that fit (a yes/no from a confidence score, an outcome we can check...
-- **Origin:** 2026-12-20 - Operator: 'Find candidate decisions for every coordinator. I generally want training to run for no more than a week so we can transition to value quickly... training should likely have a small URA dashboard that shows those ...
-- **Why:** Operator design parameters: training at most ~1 week, then value. A decision that can't reach enough labelled outcomes in a week is not a training candidate (ship-on with a kill switch instead, per no-shadow-mode).
-- **Next:** Investigate the two room residuals (Study A pucks never on; Master Closet lux) as config checks. Next training candidate by livable impact: perimeter single-camera person alerts (rank 1) - decide settings vs calibration with a probe.
-- **Tags:** institutional-context, measure-before-build
-- **Parsimony:** [BUILD (audit first)] Only one decision uses training.
-- **Forensic keys (5):**
-  - `verdict_2026_12_20`: Audit done: docs/planning/AUDIT_training_candidates.md. 30 candidates: 3 fit a week (perimeter single-camera demote once a Real/False reply exists; light-on darkness, house-wide; light-off at vacancy, low value), 5 slow (egress name ~10 ...
-  - `livable_impact_rank_2026_12_20`: Operator: 'prioritize the training candidates based on real livable impact.' Ranked by what residents feel: 1 perimeter person alerts (740 of 889 notifications delivered at Madrone in 7 d; 207 CRITICAL on all four channels: alert fatigue...
-  - `reopened_2026_12_21`: Reopened by v5.109.3 goal review G finding 1: plan §11 assigned S0 here but no card owned it.
-  - `arc_cut_v5_109_5`: audit delivered
-  - `s0_result_2026-12-21`: S0 lights-on darkness probe (AUDIT_lights_on_darkness_s0.md, Madrone 12-14..12-20, 5.6 d window): NO-GO on calibration. 273 URA dark ons across ~20 rooms; 50 (18%) switched off within 10 min but only 2 (0.7%) while someone was still in t...
 
 ## 🚀 Shipped (organic open) (8)
 _live, awaiting proof_
