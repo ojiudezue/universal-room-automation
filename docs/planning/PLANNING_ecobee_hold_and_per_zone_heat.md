@@ -421,6 +421,11 @@ Tier 3 review set because it flips an operator ruling.
 
 ---
 
+
+### Operator rulings applied by the orchestrator (2026-12-21, from earlier operator answers)
+- **O1 YES, O3-O6 defaults taken.** Operator: "Do it without her. Ura manages thermostats" and "stop asking me silly questions"; the defaults follow that.
+- **O2 overridden:** the operator already answered this one: "Trust it, watch the arrester" (asked whether to trust Omonele's "Done" on Hold Action/schedule off). So the arrester goes ON at re-enable; D0 runs before re-enable as evidence, and if D0 or the arrester's own ledger shows ecobee schedule steps booked as overrides, that is the signal to ask her. D0 does not gate the arrester.
+
 ## 13. Plan Completion Tracking (filled at cycle close)
 
 | Item | Status | If not done: why, and where it is tracked |
