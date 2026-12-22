@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T18:04:30-06:00_ - _Data commit: `40c080fc33c1`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T18:05:14-06:00_ - _Data commit: `fe3dbabd6722`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -2213,22 +2213,7 @@ _created 2026-12-19 00:35 · updated 2026-12-21 02:26_
   - `deployed_2026_12_19`: v5.108.62 installed + restarted 06:41 CST, clean boot; p22_bed_exempt attr on all 47 room health sensors (Master Bedroom [] at deploy).
   - `organic_check_2026_12_21`: NOT YET EVALUABLE. Night 12-19/20: health only debouncing/normal (never stuck_sensor), but the longest bed run was ~64 min (right side cycles off about hourly), so the 4 h exemption never engaged; 12-20/21 house away. CARD-WAS-WRONG on t...
 
-### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **garage** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-21 03:17 · updated 2026-12-21 05:10 · refined_
-- **Problem / Solution:**
-  - Problem: to turn on garage auto-open for one person, the operator fills in eight or nine settings across two screens (people list, turn-on tick, door, phone trackers, in-car sensors, required evidence, approach cameras) and checks two ph...
-- **Origin:** 2026-12-21 - operator reacted to the Madrone guinea-pig settings list
-- **Why:** Setup friction kills the feature (no-shadow-mode doctrine: features die when not switched on). The training reframe already made allowlisting the opt-in; the remaining fields are derivable.
-- **Next:** Build running (ura-builder, worktree garage-one-step from release-v5.109.3 7187504be). Then 3 framing-disjoint reviews + goal fidelity, orchestrator mutation, ship as v5.109.4.
-- **Tags:** tier-2, institutional-context, measure-before-build, registry-not-names
-- **Refs:** docs/planning/PLANNING_garage_arc_completion.md; docs/planning/AUDIT_garage_completion_b0.md
-- **Forensic keys (3):**
-  - `reviews_2026_12_21`: Build a91f5738a (tag pre-review-v5.109.4). Reviews: A SHIP+3 MED, B FIX (3 MED), D FIX (HIGH: a login is not ownership - a login-linked iPhone 'Vulpo' on Oji's HA login would count as his phone + CarPlay in-car -> could open for Oji whil...
-  - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
-  - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
-
-### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
 - **Problem / Solution:**
@@ -2264,6 +2249,21 @@ _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
   - `smart_meter_texas_2026-12-21`: HA core integration smart_meter_texas exists (one sensor per meter = cumulative meter reading); forum reports mixed reliability (login/auth failures; a 2024 report of clean setup). Needs Omonele's SMT account (free, ESI ID from bill). Ca...
   - `operator_2026-12-21_rate_go`: "Your recommendation is fine" -> 18:01 charge-by-rate OFF; 18:02 CM options energy_rate_plan_source=rate_file (backup core.config_entries.bak-2026-12-21-rateplan). Live 18:03: rate_plan_source rate_file, tou_file_status ok, effective 0.1...
 
+### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **garage** - status: **shipped_organic** - approval: **explicit**
+_created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
+- **Problem / Solution:**
+  - Problem: to turn on garage auto-open for one person, the operator fills in eight or nine settings across two screens (people list, turn-on tick, door, phone trackers, in-car sensors, required evidence, approach cameras) and checks two ph...
+- **Origin:** 2026-12-21 - operator reacted to the Madrone guinea-pig settings list
+- **Why:** Setup friction kills the feature (no-shadow-mode doctrine: features die when not switched on). The training reframe already made allowlisting the opt-in; the remaining fields are derivable.
+- **Next:** Shipped in v5.109.5 and live-validated 12-21 (Madrone guinea-pig setup = one tick in Security -> Auto-open people + Garage A approach cameras). Dispose with the parent at the family's return (real drives, due 2027-01-02).
+- **Tags:** tier-2, institutional-context, measure-before-build, registry-not-names
+- **Refs:** docs/planning/PLANNING_garage_arc_completion.md; docs/planning/AUDIT_garage_completion_b0.md
+- **Forensic keys (3):**
+  - `reviews_2026_12_21`: Build a91f5738a (tag pre-review-v5.109.4). Reviews: A SHIP+3 MED, B FIX (3 MED), D FIX (HIGH: a login is not ownership - a login-linked iPhone 'Vulpo' on Oji's HA login would count as his phone + CarPlay in-car -> could open for Oji whil...
+  - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
+  - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
+
 ### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#5 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **unreviewed**
 _created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
@@ -2278,12 +2278,12 @@ _created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#6 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-21 05:05 · refined ×6_
+_created 2026-12-20 11:49 · updated 2026-12-21 18:06 · refined ×6_
 - **Problem / Solution:**
   - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
 - **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
 - **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
-- **Next:** Validator name-diff on the merged release (running, rerun with 180 s per-test timeout after a network hang). Then Tier-3 operator checkpoint, merge training + one-step + car-count, deploy, restart in the local morning, live-validate. The...
+- **Next:** Shipped v5.109.5, validated 12-21. Open: D5 setup-progress dashboard (operator: build when finishing training; mockups were deferred) and S0 lights-on probe (TRAINING-CANDIDATES-1, dispatched 12-21).
 - **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
 - **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
 - **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md

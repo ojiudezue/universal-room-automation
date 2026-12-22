@@ -68,3 +68,23 @@ CENSUS-STATIONARY-CAMERA-PHANTOM-1; restored in this pass.
 | Charger "drive to finish" | Charger release went through 3 fix rounds (battery-house turn-on mid grid-charge found by the 4th review) | Fixed 5fa536f75; full-suite run pending, then ship tonight | in progress |
 | Training next, in order | Training waited serially behind the garage build | Plan rewrite dispatched in parallel (planning only; no code collision) | fixed |
 | Registry, not names | v9 generator hand-maps iCloud3 trackers to people (house.py:31) | Derive from the new profile field after the garage ship; noted on the garage card | queued |
+
+## Status reconcile 2026-12-21 18:06 (operator asked "have you finished the arc")
+
+| # | Item | Status now | Evidence |
+|---|---|---|---|
+| A1 | Charger-only energy | [x] shipped v5.109.1; 12-21 Wigton switched to the bill rate (flat 13.8c, rate_file) with charge-by-rate off | WIGTON-EVSE-EVIQO-1 |
+| A2 | Dark Laundry entry + sleep | [x] PASS 12-20 night (three dark entries lit within 1-2 s; sleep 23:00:35) | WIGTON-URA-REENABLE-1 check_2026_12_21_overnight |
+| A3 | Wigton heating/cooling | [op] Omonele's thermostat section | WIGTON-URA-REENABLE-1 |
+| A4 | Wigton people + places | [op] phone steps | WIGTON-PEOPLE-PLACES-1 |
+| A5 | Wigton dashboard imagery | [op] look on a phone | V9-WIGTON-IMAGERY-1 |
+| B1-B3 | Exterior-only vehicle evidence, early open, shut-by close | [x] v5.109.2 | README_v5.109.2 |
+| B4 | Wigton garage enablement steps | [x] RUNBOOK_wigton_ura_reenable.md Stage 3b; [ ] step 5 still has the pre-one-step manual in-car pick, simplify | runbook |
+| B5 | Build, reviews, deploy, live check | [x] v5.109.2 + simplicity v5.109.4 + car count v5.109.5, fixes v5.109.6/7, live-validated 12-21; [op] real drives after return (due 2027-01-02) | GARAGE-ARRIVE-DEPART-AUTO-1 |
+| C | Training as setup | [x] v5.109.3 shipped; [~] S0 lights-on probe dispatched; [ ] D5 setup dashboard (operator: do it when finishing training) | DECISION-TRAINING-MODE-1, TRAINING-CANDIDATES-1 |
+| D | Hallway camera ghost | [x] no detections since the mask; [ ] remove mask on return (due 2027-01-02) | CENSUS-STATIONARY-CAMERA-PHANTOM-1 |
+| D | Energy function isolation | [ ] dispose now | EC-FUNCTION-ISOLATION-1 |
+| new | Wigton Energy tab | [~] builder running | V9-WIGTON-ENERGY-TAB-1 |
+| new | Energy switch reverts to on after a reload | [~] builder running | EC-SWITCH-RESTORE-ON-RELOAD-1 |
+
+Drift: the arc doc itself went stale for a day (last reconcile 12-20 20:30) while B and C shipped; two shipped cards (GARAGE-ONE-STEP-TURN-ON-1, DECISION-TRAINING-MODE-1) still carried pre-ship "next" text. Corrected in this pass.
