@@ -264,7 +264,8 @@ def test_zone_i2_non_default_value_forces_render(step, key, val):
 def test_zone_hvac_first_screen_is_thermostat_only():
     flow, _ = _zm_flow({ZONE: {CONF_ZONE_THERMOSTAT: THERMO}}, adv=False)
     res = render(flow, "zone_hvac")
-    assert _top(res) == {CONF_ZONE_THERMOSTAT, "advanced"}
+    # DPM-PER-ZONE-HEAT-1 Build 2: + the collapsed "Zone comfort ranges" section.
+    assert _top(res) == {CONF_ZONE_THERMOSTAT, "advanced", "zone_comfort_ranges"}
     assert "advanced_hint" not in (res.get("description_placeholders") or {})
     # W1-C P2 "Min heat/cool gap" + the two AC overrun fields.
     assert _adv_keys(res) == {
@@ -382,6 +383,11 @@ def test_zone_mirror_sets_unchanged():
         "zone_vacancy_sweep_enabled",
         "hvac_thermostat_min_delta_f",  # W1-C P2: a property of the thermostat
         "hvac_thermostat_hold_style",  # DPM-PER-ZONE-HEAT-1 B1: a property of the thermostat
+        # DPM-PER-ZONE-HEAT-1 B2: per-zone comfort ranges (a property of the thermostat).
+        "hvac_zone_range_home_heat", "hvac_zone_range_home_cool",
+        "hvac_zone_range_sleep_heat", "hvac_zone_range_sleep_cool",
+        "hvac_zone_range_away_heat", "hvac_zone_range_away_cool",
+        "hvac_zone_range_vacation_heat", "hvac_zone_range_vacation_cool",
     })
     assert cf.MIRROR_KEYS_ZONE_ENERGY == frozenset({
         "zone_power_sensors", "zone_energy_sensors",

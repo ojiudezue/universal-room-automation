@@ -427,8 +427,9 @@ excluded. The report is appended to this plan as evidence for O2.
 - `HVACCoordinator.zone_baseline`, `_w1c_zone_baseline(entity_id, preset)` (entity required).
 - E1 rung 2, E2-E10, E13; lints (a)-(c).
 - Repair `zone_comfort_range_conflict`.
-- Repair `zone_comfort_range_carrier_outside_rollout` (O4): raised while a Carrier zone has per-zone values and is not
-  in `hvac_s10_rollout_zone_ids`; cleared when either changes.
+- Repair `zone_comfort_range_carrier_outside_rollout` (O4): raised while a Carrier zone has per-zone values and Custom
+  Preset Ranges is not applying them: the zone is not in `hvac_s10_rollout_zone_ids`, OR switch 01 is not resolved True
+  (fix-up A-M3 / D-MED-1, 2026-12-22); cleared when that stops being true.
 - `preset_overrides.py:50-51` docstring points here.
 
 `strings.json` + `translations/en.json` keys:
@@ -453,8 +454,8 @@ excluded. The report is appended to this plan as evidence for O2.
   (76, 71).
 - **Verify:** DPM on, Master Suite per-zone Home 71/76 → DPM `home_high` anchors on 76; with no per-zone values →
   byte-identical DPM output.
-- **Verify:** Carrier zone in the rollout with per-zone values → `set_activity_setpoint` (71, 76); outside the rollout
-  → Repair raised, no S10 write.
+- **Verify:** Carrier zone in the rollout with per-zone values → `set_activity_setpoint` (71, 76); outside the rollout,
+  or in it with switch 01 off/unresolved → Repair raised, no S10 write.
 - **Verify (INV-C):** the listed suites pass with no test or fake edited.
 - **Test:** `quality/tests/test_hvac_zone_baseline.py::`
   - `test_unset_is_house_baseline_all_readers`

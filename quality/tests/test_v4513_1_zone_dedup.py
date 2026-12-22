@@ -133,6 +133,12 @@ def _load_helper():
     hvac_const.CONF_HVAC_THERMOSTAT_HOLD_STYLE = "hvac_thermostat_hold_style"
     hvac_const.DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE = "range"
     hvac_const.HVAC_THERMOSTAT_HOLD_STYLES = ("range", "select")
+    # DPM-PER-ZONE-HEAT-1 Build 2: hvac_zones reads the per-zone comfort keys.
+    hvac_const.HVAC_ZONE_RANGE_PRESETS = ("home", "sleep", "away", "vacation")
+    hvac_const.HVAC_ZONE_RANGE_KEYS = {
+        p: (f"hvac_zone_range_{p}_heat", f"hvac_zone_range_{p}_cool")
+        for p in hvac_const.HVAC_ZONE_RANGE_PRESETS
+    }
 
     sys.modules["ura_zd_pkg"] = pkg
     sys.modules["ura_zd_pkg.const"] = const

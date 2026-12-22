@@ -11668,8 +11668,9 @@ class HVACActivePresetOverridesSensor(AggregationEntity, SensorEntity):
                     for o in active
                 ]
 
-                # Get baseline from preset manager
-                baseline = hvac.preset_manager.get_seasonal_setpoints(target_preset)
+                # DPM-PER-ZONE-HEAT-1 E10: the ZONE baseline (per-zone
+                # pair, else the house Seasonal Baseline).
+                baseline = hvac.zone_baseline(zone_id, target_preset)
                 if baseline is not None:
                     # Fix-up D-LOW-3: the low side is the CONFIGURED heat
                     # (what S10 writes), not the retired `cool - 7`.
@@ -13897,6 +13898,11 @@ class HVACZoneStatusSensor(AggregationEntity, SensorEntity):
         if attrs:
             # URA-V9-DASHBOARD-1 D1.1: composed in the HVAC coordinator.
             attrs["decision_summary"] = hvac.zone_decision_summary(self._zone_id)
+            # DPM-PER-ZONE-HEAT-1 C7: per preset {heat, cool, source}.
+            try:
+                attrs["comfort_ranges"] = hvac.zone_comfort_ranges(self._zone_id)
+            except Exception:  # noqa: BLE001
+                attrs["comfort_ranges"] = None
         return attrs
 
     async def async_added_to_hass(self) -> None:

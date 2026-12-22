@@ -446,6 +446,29 @@ class GenericStrategy:
         never (byte-identical)."""
         return False
 
+    def preset_holds_device_profile(self) -> bool:
+        """DPM-PER-ZONE-HEAT-1 D2 (O4 Repair): True when holding a preset
+        hands the zone to the DEVICE's own profile numbers (Carrier), so a
+        per-zone comfort range reaches the device only through Custom Preset
+        Ranges. A read of this brand's command shape, not a feature gate."""
+        return self.capabilities.hold_via == "preset"
+
+    def preset_range_original_is_live(self) -> bool:
+        """DPM-PER-ZONE-HEAT-1 fix-up D-HIGH-1: True when this adapter's
+        Custom Preset Ranges "original" is not a device value but the LIVE
+        zone baseline (`preset_range_original` re-reads it every call). A
+        snapshot of it goes stale when the baseline moves, so S10 restores
+        to the current original, never the snapshot. False (Carrier,
+        Generic): the original is the device's own profile."""
+        return False
+
+    def forget_preset_ranges(self, entity_id: str) -> int:
+        """DPM-PER-ZONE-HEAT-1 fix-up D-HIGH-1: drop every URA-side Custom
+        Preset Ranges composition stored for ``entity_id`` (a zone S10 is
+        not applying). Returns how many were dropped. Nothing is stored
+        on the device side here: 0."""
+        return 0
+
     def reference_setpoints(
         self, hass: Any, entity_id: Optional[str], preset: str, baseline: Any,
     ) -> Any:
@@ -1045,6 +1068,11 @@ class AdapterContext:
     # (`range` | `select`, hvac_const.HOLD_STYLE_*). None = unwired: the
     # option-C ladder unchanged (Carrier / Generic never read it).
     hold_style: Optional[Callable[[str], Optional[str]]] = None
+    # DPM-PER-ZONE-HEAT-1 Build 2 (E11): (entity_id, preset) -> (cool, heat)
+    # | None — the zone baseline of the thermostat's zone (per-zone pair,
+    # else the house Seasonal Baseline); ``zone_only=True`` -> the per-zone
+    # pair or None. None = unwired: ``baseline`` (house) is used.
+    zone_baseline: Optional[Callable[..., Any]] = None
 
 
 _CTX = AdapterContext()
@@ -1100,6 +1128,33 @@ def _ctx_hold_style(entity_id: Optional[str]) -> Optional[str]:
     except Exception:  # noqa: BLE001
         val = None
     return val if val in HVAC_THERMOSTAT_HOLD_STYLES else DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE
+
+
+def _ctx_zone_baseline(entity_id: Optional[str], preset: str) -> Any:
+    """DPM-PER-ZONE-HEAT-1 E2/E3: the (cool, heat) baseline URA holds for
+    ``preset`` on THIS thermostat — its zone's per-zone pair (rung-2 read,
+    ``_ctx_zone_pair``), else the house Seasonal Baseline ``_CTX.baseline``
+    (unchanged signature: the house path is exactly today's read). The ONLY
+    reader of ``_CTX.baseline`` (lint). Never raises."""
+    pair = _ctx_zone_pair(entity_id, preset)
+    if pair is not None:
+        return pair
+    try:
+        return _CTX.baseline(preset) if _CTX.baseline is not None else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _ctx_zone_pair(entity_id: Optional[str], preset: str) -> Any:
+    """DPM-PER-ZONE-HEAT-1 rung 2: the thermostat zone's OWN per-zone pair
+    for ``preset`` (never the house value), or None (unwired / unset /
+    sibling conflict / error)."""
+    if _CTX.zone_baseline is None or not entity_id:
+        return None
+    try:
+        return _CTX.zone_baseline(entity_id, preset, zone_only=True)
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _ctx_changed(reason: str) -> None:
@@ -1292,10 +1347,8 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             _ctx_changed("w1c_adapter_season_rollover")
 
     def _baseline_wire(self, entity_id: str, preset: str) -> Optional[tuple[int, int]]:
-        try:
-            pair = _CTX.baseline(preset) if _CTX.baseline is not None else None
-        except Exception:  # noqa: BLE001
-            pair = None
+        # DPM-PER-ZONE-HEAT-1 E2: the thermostat's ZONE baseline.
+        pair = _ctx_zone_baseline(entity_id, preset)
         if not pair:
             return None
         cool, heat = pair  # Bug Class #49: (cool_setpoint, heat_setpoint)
@@ -1397,6 +1450,11 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         `select` (or an unwired context) reaches the option-C rungs below.
         Rung 2 (a per-zone pair) lands in Build 2."""
         if _ctx_freeze():
+            return HELD_RANGE, None, None
+        # DPM-PER-ZONE-HEAT-1 Build 2 rung 2 (orchestrator ruling): a
+        # per-zone pair for (this thermostat's zone, preset) -> R, whatever
+        # the hold style: the device's comfort setting cannot carry it.
+        if _ctx_zone_pair(entity_id, preset) is not None:
             return HELD_RANGE, None, None
         if self._stored(entity_id, preset) is not None:
             return HELD_RANGE, None, None
@@ -1696,13 +1754,14 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             return (float(held.hi), float(held.lo))
         if held.settled is not None:
             return (float(held.settled[1]), float(held.settled[0]))
-        try:
-            pair = _CTX.baseline(held.label) if _CTX.baseline is not None else None
-        except Exception:  # noqa: BLE001
-            pair = None
+        # DPM-PER-ZONE-HEAT-1 E3: the thermostat's ZONE baseline.
+        pair = _ctx_zone_baseline(entity_id, held.label)
         if not pair:
             return baseline
-        return (float(pair[0]), float(pair[1]))
+        try:
+            return (float(pair[0]), float(pair[1]))
+        except (TypeError, ValueError, IndexError):
+            return baseline
 
     def note_hold_mismatch(
         self, hass: Any, entity_id: str, preset: str, *,
@@ -2107,11 +2166,22 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         return WriteResult(WriteStatus.FAILED, "no_device_hold_release")
 
     # ---- Custom Preset Ranges (Batch C interface, §4.9) -----------------
+    def preset_range_original_is_live(self) -> bool:
+        return True
+
+    def forget_preset_ranges(self, entity_id: str) -> int:
+        drop = [k for k in self._ranges if k[0] == entity_id]
+        for k in drop:
+            self._ranges.pop(k, None)
+        if drop:
+            _ctx_changed("w1c_adapter_ranges")
+        return len(drop)
+
     def preset_range_original(
         self, hass: Any, entity_id: str, preset: str,
     ) -> Optional[tuple[int, int]]:
-        """§4.9: the ecobee "original" of every preset is its Seasonal
-        Baseline (as the adapter would write it). Never raises."""
+        """§4.9: the ecobee "original" of every preset is its ZONE baseline
+        (as the adapter would write it), read live. Never raises."""
         try:
             return self._baseline_wire(entity_id, preset)
         except Exception:  # noqa: BLE001
