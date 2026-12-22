@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T07:18:54-06:00_ - _Data commit: `70393ad3a0b2`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T08:30:15-06:00_ - _Data commit: `4e4fe50e5dcb`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -15,7 +15,7 @@ _Generated: 2026-12-22T07:18:54-06:00_ - _Data commit: `70393ad3a0b2`_ - _last_r
 | 📝 Planned | 30 |
 | 🔨 In progress | 8 |
 | 🔍 Review | 3 |
-| ⏸️ Waiting on operator | 46 |
+| ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 8 |
 | 🅿️ Parked | 164 |
@@ -1077,7 +1077,7 @@ _created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
   - `root_cause_2026_12_20`: Not a design gap: the v9 home header shows a mood photo chosen by sun elevation + weather (scripts/ura_v9/js.py:91, /local/wallpanel/moods/<mood>/nature_0N.jpg). Madrone has the set in /config/www/wallpanel/moods (8 moods x 6 nature phot...
   - `fix_2026_12_20`: Copied the 48 nature_0*.jpg mood photos (18 MB) from Madrone to Wigton /config/www/wallpanel/moods. No code change, no restart (/config/www existed at Wigton boot so /local is registered). Could not fetch /local from the ssh add-on (no r...
 
-## ⏸️ Waiting on operator (46)
+## ⏸️ Waiting on operator (47)
 _needs a human call — groomed first_
 
 ### `MB-SONOS-DELETED-ENTITY-REFS-1` - Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos — _#1 · WSJF 18.0 · v7 tc7 u4 /e1_
@@ -1959,7 +1959,19 @@ _created 2026-12-20 07:05 · updated 2026-12-20 11:09 · refined ×1_
   - `operator_2026_12_20_android`: Most of Wigton has Android
   - `swept_2026_12_20`: NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item.
 
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#42 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `PERIMETER-ALERT-STORM-AWAY-1` - One stranger walking the yard while away sends ~200 messages in an hour: alert once per visit, not per camera per NVR per channel — _#42 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **security** - status: **waiting_operator** - approval: **unreviewed**
+_created 2026-12-22 08:34 · initial_
+- **Problem / Solution:**
+  - Problem: while the house is away, every outdoor person detection is CRITICAL and goes to all four channels (Pushover, phone push, WhatsApp, iMessage). The same camera fires once from Protect and once from Frigate, the 5-minute cooldown i...
+- **Origin:** 2026-12-22 - Operator: 'Too much right? Recommendations?' on 4 messages per detection
+- **Next:** PICK: A (recommended: build the per-visit dedup, Tier 2, AND switch outdoor-person alerts to push + WhatsApp via the per-person hazard override) or B (channels change only, no build) -> I verify nm_person_hazard_overrides can route exter...
+- **Refs:** custom_components/universal_room_automation/const.py:2519; custom_components/universal_room_automation/const.py:5415
+- **Forensic keys (2):**
+  - `operator_2026_12_22`: Too much right? Recommendations?
+  - `evidence_2026_12_22`: notification_log 12-21 16:15-17:10Z: ~50 perimeter_alert audit rows routed companion,imessage,pushover,whatsapp; same-second pairs g5_bullet_person_detected + g5_bullet_person_occupancy_2, hot_tub, pool_equipment, front_side_ptz. Live kn...
+
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#43 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1979,7 +1991,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#43 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#44 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -2002,7 +2014,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#44 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#45 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -2022,7 +2034,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#45 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#46 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -2037,7 +2049,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#46 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#47 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
@@ -2981,24 +2993,7 @@ _created 2026-11-11 14:40_
   - `revisit_trigger`: Operator home after 11-16 and PERSON-OJI-HOME-FLAP-1 verified: re-run D0 on clean data; if 3 km still gives several minutes, operator drive test, fix plan per review, build.
   - `adjacency`: Swept HVAC pre-arrival (hvac.py:7211, CONF_PRE_ARRIVAL_SOURCES): NEW.
 
-### `FRIGATE-DOOR-FACE-TUNING-1` - Door and exterior cameras recognize few faces (garage 36, doorbell 33, entry 16, aerial 7 since 11-05; 9 cameras zero), capping egress identity near 40% — _#41 · WSJF 3.0 · v7 tc3 u2 /e4_
-thread: **identity** - status: **parked** - approval: **unreviewed**
-_created 2026-11-12 18:30 · updated 2026-11-16 02:05 · refined_
-- **Problem / Solution:**
-  - Problem: Frigate-side recognition at doors is weak (matcher, training images, threshold, angle/resolution). Solution: read-only probe of per-camera face scores and training sets, then agree changes with the homelab session; homelab appli...
-- **Origin:** 2026-11-12 - Operator: "yes on frigate but collaborate with homelab for final changes".
-- **Why:** AUDIT_face_production_after_nov_fixes.md.
-- **Next:** Parked on homelab (FRIG-TASKD-1). On its trigger: re-measure door named-rate per person.
-- **Forensic keys (7):**
-  - `status_change_2026_11_15`: waiting_operator -> waiting_me: the next is my hand-off to the homelab session, not an operator action. Homelab commits since 11-12 touch perimeter masks and status panels, none apply the door-face audit, so the hand-off has not landed.
-  - `tier`: 2
-  - `FINDING_2026-11-13`: AUDIT_frigate_door_face_2026_11_13.md: misses are distance/angle, not threshold. Doorbell 26% named (53% when person fills >45% of frame), garage A 29% (overhead), G6 entry 10% (71% tiny street boxes), aerial 14% (top-down). Scores 0.82-...
-  - `DONE_2026-11-13_frigate_yml`: Operator: file is stale (likely from the Frigate config integration); HA is reachable only through the auth-protected tunnel, so no one has seen it. Moved /config/www/frigate.yml to /config/www_moved_2026-11-13/frigate.yml; /local/frigat...
-  - `measured_2026_11_13_overnight`: Partial, read-only (ura-prober, HA recorder 11-05 10:00 to 11-13 02:00 CST + homelab config snapshot). Frigate2 API at 192.168.13.18:8971 returned 401; no read-only API credential exists in the homelab repo, port 5000 is container-only, ...
-  - `handoff_2026_11_16_overnight`: Handed off: appended ura_handoff_2026_11_16 to homelab card FRIG-TASKD-1 (the homelab face re-tune card, status investigating; homelab-automation commit 7dc8207, local on branch feat/homelab-kanban-board, not pushed because that branch c...
-  - `revival_trigger`: Homelab reports Frigate training counts or applies a face change (FRIG-TASKD-1), OR a read-only Frigate API credential appears -> I re-measure door named-rate per person on the recorder (same method as the 11-13 audit).
-
-### `HVAC-PRECOOL-FLOOR-BELOW-ARRIVAL-HEAT-1` - With Solar Banking Cool Floor below ~72, arrival pre-cool can cool a zone already inside Home's band down to the heat setpoint — _#42 · WSJF 3.0 · v3 tc1 u2 /e2_
+### `HVAC-PRECOOL-FLOOR-BELOW-ARRIVAL-HEAT-1` - With Solar Banking Cool Floor below ~72, arrival pre-cool can cool a zone already inside Home's band down to the heat setpoint — _#41 · WSJF 3.0 · v3 tc1 u2 /e2_
 thread: **hvac** - status: **parked** - approval: **unreviewed**
 _created 2026-11-12 20:00 · updated 2026-11-17 02:12 · initial_
 - **Problem / Solution:**
@@ -3009,6 +3004,24 @@ _created 2026-11-12 20:00 · updated 2026-11-17 02:12 · initial_
 - **Forensic keys (2):**
   - `tier`: 1
   - `verify_2026_11_17_overnight`: STILL-REAL in code, dormant live (AUDIT_inbox_verify_sweep_2026_11_17.md; code re-read by me). _precool_effective_high (hvac_predict.py:1667-1674) floors at max(solar_bank_floor, low + MIN_DEADBAND) with no cap at the arrival heat setpoi...
+
+### `FRIGATE-DOOR-FACE-TUNING-1` - Door and exterior cameras recognize few faces (garage 36, doorbell 33, entry 16, aerial 7 since 11-05; 9 cameras zero), capping egress identity near 40% — _#42 · WSJF 3.0 · v7 tc3 u2 /e4_
+thread: **identity** - status: **parked** - approval: **unreviewed**
+_created 2026-11-12 18:30 · updated 2026-12-22 08:34 · refined_
+- **Problem / Solution:**
+  - Problem: Frigate-side recognition at doors is weak (matcher, training images, threshold, angle/resolution). Solution: read-only probe of per-camera face scores and training sets, then agree changes with the homelab session; homelab appli...
+- **Origin:** 2026-11-12 - Operator: "yes on frigate but collaborate with homelab for final changes".
+- **Why:** AUDIT_face_production_after_nov_fixes.md.
+- **Next:** Parked on homelab (FRIG-TASKD-1). On its trigger: re-measure door named-rate per person.
+- **Forensic keys (8):**
+  - `instance_2026_12_22_false_family_names`: Nobody was at Madrone, yet Frigate put family names on an outside visitor 12-21 10:18-11:14 (Ziri, Ezinne, Oji) across SonoffWindow, rear_ptz, back_yard, utilities_ptz, doorbell_lite, front_door_aerial, madrone_g6_entry, front_side_ptz, ...
+  - `status_change_2026_11_15`: waiting_operator -> waiting_me: the next is my hand-off to the homelab session, not an operator action. Homelab commits since 11-12 touch perimeter masks and status panels, none apply the door-face audit, so the hand-off has not landed.
+  - `tier`: 2
+  - `FINDING_2026-11-13`: AUDIT_frigate_door_face_2026_11_13.md: misses are distance/angle, not threshold. Doorbell 26% named (53% when person fills >45% of frame), garage A 29% (overhead), G6 entry 10% (71% tiny street boxes), aerial 14% (top-down). Scores 0.82-...
+  - `DONE_2026-11-13_frigate_yml`: Operator: file is stale (likely from the Frigate config integration); HA is reachable only through the auth-protected tunnel, so no one has seen it. Moved /config/www/frigate.yml to /config/www_moved_2026-11-13/frigate.yml; /local/frigat...
+  - `measured_2026_11_13_overnight`: Partial, read-only (ura-prober, HA recorder 11-05 10:00 to 11-13 02:00 CST + homelab config snapshot). Frigate2 API at 192.168.13.18:8971 returned 401; no read-only API credential exists in the homelab repo, port 5000 is container-only, ...
+  - `handoff_2026_11_16_overnight`: Handed off: appended ura_handoff_2026_11_16 to homelab card FRIG-TASKD-1 (the homelab face re-tune card, status investigating; homelab-automation commit 7dc8207, local on branch feat/homelab-kanban-board, not pushed because that branch c...
+  - `revival_trigger`: Homelab reports Frigate training counts or applies a face change (FRIG-TASKD-1), OR a read-only Frigate API credential appears -> I re-measure door named-rate per person on the recorder (same method as the 11-13 audit).
 
 ### `DRAIN-TARGET-DAY-STALENESS-1` - Off-peak drain target reads CALENDAR-tomorrow (solcast_tomorrow) not the peak-anchored target day, so after local midnight in the cross-midnight off-peak window it forecasts a day too far — _#43 · WSJF 2.8 · v5 tc3 u6 /e5 ⚠_
 thread: **energy** - status: **parked** - approval: **explicit**
