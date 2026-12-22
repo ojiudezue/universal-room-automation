@@ -614,14 +614,14 @@
               "hvac_zone_range_vacation_cool": "Vacation cool to"
             },
             "data_description": {
-              "hvac_zone_range_home_heat": "Heats to this in Home for this thermostat only. Leave both Home fields blank to use the house value.",
-              "hvac_zone_range_home_cool": "Cools to this in Home for this thermostat only. Set it with Home heat, at least the min heat/cool gap above it.",
-              "hvac_zone_range_sleep_heat": "Heats to this in Sleep for this thermostat only. Leave both Sleep fields blank to use the house value.",
-              "hvac_zone_range_sleep_cool": "Cools to this in Sleep for this thermostat only. Set it with Sleep heat, at least the min heat/cool gap above it.",
-              "hvac_zone_range_away_heat": "Heats to this in Away for this thermostat only. Leave both Away fields blank to use the house value.",
-              "hvac_zone_range_away_cool": "Cools to this in Away for this thermostat only. Set it with Away heat, at least the min heat/cool gap above it.",
-              "hvac_zone_range_vacation_heat": "Heats to this in Vacation for this thermostat only. Leave both Vacation fields blank to use the house value.",
-              "hvac_zone_range_vacation_cool": "Cools to this in Vacation for this thermostat only. Set it with Vacation heat, at least the min heat/cool gap above it."
+              "hvac_zone_range_home_heat": "Heats to this in Home for this thermostat only. Blank uses the house value: {house_home}.",
+              "hvac_zone_range_home_cool": "Cools to this in Home, at least the min heat/cool gap above Home heat. Blank uses the house value: {house_home}.",
+              "hvac_zone_range_sleep_heat": "Heats to this in Sleep for this thermostat only. Blank uses the house value: {house_sleep}.",
+              "hvac_zone_range_sleep_cool": "Cools to this in Sleep, at least the min heat/cool gap above Sleep heat. Blank uses the house value: {house_sleep}.",
+              "hvac_zone_range_away_heat": "Heats to this in Away for this thermostat only. Blank uses the house value: {house_away}.",
+              "hvac_zone_range_away_cool": "Cools to this in Away, at least the min heat/cool gap above Away heat. Blank uses the house value: {house_away}.",
+              "hvac_zone_range_vacation_heat": "Heats to this in Vacation for this thermostat only. Blank uses the house value: {house_vacation}.",
+              "hvac_zone_range_vacation_cool": "Cools to this in Vacation, at least the min heat/cool gap above Vacation heat. Blank uses the house value: {house_vacation}."
             }
           }
         }
@@ -2653,9 +2653,9 @@
       "rule_automation_missing": "Pick an automation.",
       "people_garage_door_unknown": "One of the garage doors is no longer configured. Pick again.",
       "people_garage_doors_stale": "The bound garage doors ({stale_doors}) are no longer configured. Pick the doors again; an empty pick would bind every door.",
-      "zone_range_pair_incomplete": "Set both heat and cool for a preset, or leave both blank.",
-      "zone_range_gap_too_small": "Cool must be at least the min heat/cool gap (and at least 3 °F) above heat.",
-      "zone_range_out_of_bounds": "Use whole degrees: heat 55-80 °F, cool 65-95 °F."
+      "zone_range_pair_incomplete": "{preset}: set both heat and cool, or leave both blank.",
+      "zone_range_gap_too_small": "{preset}: cool must be at least the min heat/cool gap (and at least 3 °F) above heat.",
+      "zone_range_out_of_bounds": "{preset}: use whole degrees, heat 55-80 °F and cool 65-95 °F."
     },
     "abort": {
       "no_zones_configured": "No zones have been configured yet. Add a zone from the integration setup first.",
@@ -2727,7 +2727,7 @@
     },
     "zone_comfort_range_carrier_outside_rollout": {
       "title": "Per-zone comfort ranges not sent to {thermostat}",
-      "description": "{thermostat} holds its own preset numbers, and its zone ({zone}) has per-zone comfort ranges but is not in Custom Preset Ranges. The thermostat keeps its own numbers while URA measures changes against the per-zone values. Add {zone} to Custom Preset Ranges (HVAC → Baseline Presets) or clear the per-zone values."
+      "description": "{thermostat} holds its own preset numbers, and its zone ({zone}) has per-zone comfort ranges, but Custom Preset Ranges is not sending them (the zone is not in its rollout, or the Custom Preset Ranges switch is off). The thermostat keeps its own numbers while URA measures changes against the per-zone values. Turn Custom Preset Ranges on with {zone} in its rollout (HVAC → Baseline Presets), or clear the per-zone values."
     }
   },
   "entity": {

@@ -498,12 +498,18 @@ async def test_full_tick_evaluates_the_repairs(mods, monkeypatch):
         f"zone_comfort_range_conflict_{ENT}_home"]
 
 
-@pytest.mark.parametrize("rollout,want_raised", [([], True), (["zone_2"], False)])
-def test_carrier_outside_rollout_repair(mods, monkeypatch, rollout, want_raised):
-    """O4: a Carrier zone with per-zone values outside the S10 rollout ->
-    Repair; inside the rollout -> none. The ecobee zone (range-holding) with
-    per-zone values never raises it."""
+@pytest.mark.parametrize("rollout,switch,want_raised", [
+    ([], True, True),
+    (["zone_2"], True, False),
+    (["zone_2"], False, True),   # A-M3: in the rollout but switch 01 OFF
+    (["zone_2"], None, True),    # A-M3: switch 01 unresolved
+])
+def test_carrier_outside_rollout_repair(mods, monkeypatch, rollout, switch, want_raised):
+    """O4: a Carrier zone with per-zone values the S10 rollout does not
+    apply (outside it, or switch 01 not resolved True) -> Repair; applied ->
+    none. The ecobee zone (range-holding) never raises it."""
     coord, hass = _rig(mods, monkeypatch)
+    coord._guest_mode_actuation_enabled = switch
     _set_pair(coord, CAR_ZONE)
     _set_pair(coord, ZONE)
     monkeypatch.setattr(type(coord), "_s10_rollout_zone_ids", lambda self: frozenset(rollout))
@@ -846,3 +852,499 @@ async def test_carrier_zm_save_moves_s10_target_and_reference_together(mods, mon
     await E._tick(coord, hass)
     assert coord._s10_desired(CAR_ZONE, "home", OverrideEngine(), {})[0] == (71.0, 76.0)
     assert coord._override_arrester._resolve_reference(CAR_ZONE, "home") == ("home", 76.0, 71.0)
+
+
+# ==========================================================================
+# Fix-up: D-HIGH-1 stale S10 restore on a live-original adapter (ecobee)
+# ==========================================================================
+
+
+def _rollout(hass, zones=(ZONE,)):
+    cm = next(e for e in hass.config_entries.async_entries() if "zones" not in (e.options or {}))
+    cm.options = {**(cm.options or {}), "hvac_s10_rollout_zone_ids": list(zones)}
+
+
+async def _s10_edit_then_move_baseline(mods, monkeypatch, coord, hass):
+    """S10 edits Home 70/77 -> 72/76 (snapshot 70/77 captured), then the
+    zone's Home moves to per-zone 68/75."""
+    coord._zone_state_store = H.FakeStore()
+    _rollout(hass)
+    await E._tick(coord, hass)
+    E._set_eco(hass, low=70.0, high=77.0)
+    coord.zone_manager.update_zone_climate_state(ZONE)
+    coord._zones_written_this_cycle.clear()
+    coord.set_custom_ranges_enabled(True, source="user")
+    real = coord._s10_desired
+    monkeypatch.setattr(coord, "_s10_desired",
+                        lambda z, p, e, o: ((72.0, 76.0), "preset_range_dpm"))
+    await coord._async_apply_preset_overrides()
+    await H.drain(hass)
+    snap = coord._s10_snapshots[ZONE]["home"]
+    assert (snap["low"], snap["high"]) == (70.0, 77.0)
+    E._set_eco(hass, low=72.0, high=76.0)
+    monkeypatch.setattr(coord, "_s10_desired", real)
+    _set_pair(coord, pair=(75.0, 68.0))
+
+
+@pytest.mark.parametrize("how", ["switch_off", "out_of_rollout"])
+@pytest.mark.asyncio
+async def test_s10_restore_follows_live_zone_baseline_not_snapshot(mods, monkeypatch, how):
+    coord, hass = _rig(mods, monkeypatch, t=E.T0 + 600)
+    await _s10_edit_then_move_baseline(mods, monkeypatch, coord, hass)
+    eco = E._eco(mods, hass)
+    if how == "switch_off":
+        coord.set_custom_ranges_enabled(False, source="user")
+    else:
+        _rollout(hass, zones=())
+    hass.services.calls.clear()
+    await coord._async_apply_preset_overrides()
+    await H.drain(hass)
+    assert eco._ranges == {}
+    assert eco.effective_range(ENT, "home") == (68, 75)
+    assert E._temps(hass)[-1] == {"entity_id": ENT, "target_temp_low": 68.0, "target_temp_high": 75.0}
+    E._set_eco(hass, low=68.0, high=75.0)
+    await E._tick(coord, hass)
+    assert coord.zone_comfort_ranges(ZONE)["home"]["heat"] == 68.0
+    assert eco.effective_range(ENT, "home") == (68, 75)
+
+
+@pytest.mark.asyncio
+async def test_s10_restore_drops_entry_persisted_from_stale_replay(mods, monkeypatch):
+    """An entry an older build stored by replaying a stale snapshot (no
+    snapshot left) is dropped on the first restore pass; S1 then re-holds
+    the zone baseline."""
+    coord, hass = _rig(mods, monkeypatch, t=E.T0 + 600)
+    eco = E._eco(mods, hass)
+    S = E._S(mods)
+    await E._tick(coord, hass)
+    E._set_eco(hass, low=70.0, high=77.0)
+    season = S._ctx_season()
+    eco._ranges[(ENT, "home", season)] = (72.0, 76.0)
+    coord.set_custom_ranges_enabled(False, source="user")
+    await coord._async_apply_preset_overrides()
+    assert eco._ranges == {}
+    _set_pair(coord, pair=(75.0, 68.0))
+    hass.services.calls.clear()
+    await E._tick(coord, hass)
+    assert E._temps(hass) == [{"entity_id": ENT, "target_temp_low": 68.0, "target_temp_high": 75.0}]
+
+
+@pytest.mark.asyncio
+async def test_s10_forget_keeps_rollout_zone_while_on(mods, monkeypatch):
+    coord, hass = _rig(mods, monkeypatch, t=E.T0 + 600)
+    eco = E._eco(mods, hass)
+    season = E._S(mods)._ctx_season()
+    eco._ranges[(ENT, "home", season)] = (72.0, 76.0)
+    _rollout(hass)
+    coord.set_custom_ranges_enabled(True, source="user")
+    coord._s10_forget_live_ranges(coord._s10_rollout_zone_ids())
+    assert eco._ranges == {(ENT, "home", season): (72.0, 76.0)}
+    coord._guest_mode_actuation_enabled = None
+    coord._s10_forget_live_ranges(frozenset())
+    assert eco._ranges != {}
+
+
+def test_carrier_is_not_live_original(mods, monkeypatch):
+    coord, hass = _rig(mods, monkeypatch)
+    S = E._S(mods)
+    assert S.strategy_for(hass, CAR).preset_range_original_is_live() is False
+    assert S.strategy_for(hass, CAR).forget_preset_ranges(CAR) == 0
+    assert E._eco(mods, hass).preset_range_original_is_live() is True
+
+
+# ==========================================================================
+# Fix-up: relink rules (A-H1, A-M1, A-M2, C-G1, C-G2)
+# ==========================================================================
+
+OTHER = "climate.other_thermostat"
+_HOME = {"hvac_zone_range_home_heat": 71, "hvac_zone_range_home_cool": 76}
+_SLEEP = {"hvac_zone_range_sleep_heat": 69, "hvac_zone_range_sleep_cool": 74}
+
+
+def _relink(zones, *, typed=None, keep_section=True):
+    h, SIB, THERMO, ZM, _render, _zm_flow = _forms()
+    flow, entry, _ = _zm_flow(zones)
+    sub = h.frontend_submit(_render(flow, "zone_hvac")["data_schema"])
+    sub["zone_thermostat"] = OTHER
+    if typed is not None:
+        sub["zone_comfort_ranges"] = {**sub.get("zone_comfort_ranges", {}), **typed}
+    if not keep_section:
+        sub.pop("zone_comfort_ranges", None)
+    res = h.run(flow.async_step_zone_hvac(sub))
+    return res, entry.options["zones"], ZM, SIB, THERMO
+
+
+def _ranges_of(z):
+    return {k: v for k, v in z.items() if k.startswith("hvac_zone_range_")}
+
+
+def test_relink_to_thermostat_with_values_copies_and_old_untouched():
+    _h, SIB, THERMO, ZM, _r, _f = _forms()
+    zones = {ZM: {"zone_thermostat": THERMO, **_HOME, **_SLEEP},
+             SIB: {"zone_thermostat": THERMO, **_HOME, **_SLEEP},
+             "Far": {"zone_thermostat": OTHER, "hvac_zone_range_home_heat": 70,
+                     "hvac_zone_range_home_cool": 75}}
+    res, out, ZM, SIB, _ = _relink(zones)
+    assert _ranges_of(out[ZM]) == {"hvac_zone_range_home_heat": 70, "hvac_zone_range_home_cool": 75}
+    assert _ranges_of(out[SIB]) == {**_HOME, **_SLEEP}           # old thermostat unchanged
+    assert _ranges_of(out["Far"]) == {"hvac_zone_range_home_heat": 70, "hvac_zone_range_home_cool": 75}
+
+
+def test_relink_to_thermostat_without_values_clears_and_old_untouched():
+    _h, SIB, THERMO, ZM, _r, _f = _forms()
+    zones = {ZM: {"zone_thermostat": THERMO, **_HOME},
+             SIB: {"zone_thermostat": THERMO, **_HOME},
+             "Far": {"zone_thermostat": OTHER}}
+    res, out, ZM, SIB, _ = _relink(zones)
+    assert _ranges_of(out[ZM]) == {}
+    assert _ranges_of(out[SIB]) == _HOME
+    assert _ranges_of(out["Far"]) == {}
+
+
+def test_relink_sibling_lacking_a_preset_clears_that_preset():
+    _h, SIB, THERMO, ZM, _r, _f = _forms()
+    zones = {ZM: {"zone_thermostat": THERMO, **_HOME, **_SLEEP},
+             SIB: {"zone_thermostat": THERMO, **_HOME, **_SLEEP},
+             "Far": {"zone_thermostat": OTHER, **_HOME}}
+    res, out, ZM, SIB, _ = _relink(zones)
+    assert _ranges_of(out[ZM]) == _HOME
+    assert _ranges_of(out[SIB]) == {**_HOME, **_SLEEP}
+
+
+def test_relink_typed_values_win_and_mirror_to_new_siblings_only():
+    _h, SIB, THERMO, ZM, _r, _f = _forms()
+    zones = {ZM: {"zone_thermostat": THERMO, **_HOME},
+             SIB: {"zone_thermostat": THERMO, **_HOME},
+             "Far": {"zone_thermostat": OTHER, "hvac_zone_range_home_heat": 70,
+                     "hvac_zone_range_home_cool": 75}}
+    typed = {"hvac_zone_range_home_heat": 72, "hvac_zone_range_home_cool": 78}
+    res, out, ZM, SIB, _ = _relink(zones, typed=typed)
+    assert _ranges_of(out[ZM]) == typed
+    assert _ranges_of(out["Far"]) == typed
+    assert _ranges_of(out[SIB]) == _HOME
+
+
+def test_relink_typed_values_are_validated():
+    _h, SIB, THERMO, ZM, _r, _f = _forms()
+    zones = {ZM: {"zone_thermostat": THERMO}, "Far": {"zone_thermostat": OTHER}}
+    res, out, ZM, SIB, _ = _relink(
+        zones, typed={"hvac_zone_range_sleep_heat": 72, "hvac_zone_range_sleep_cool": 74})
+    assert res["type"] == "form"
+    assert res["errors"] == {"base": "zone_range_gap_too_small"}
+    assert res["description_placeholders"]["preset"] == "Sleep"
+    assert out[ZM].get("zone_thermostat") == THERMO              # nothing saved
+
+
+def test_relink_section_not_sent_follows_new_thermostat():
+    _h, SIB, THERMO, ZM, _r, _f = _forms()
+    zones = {ZM: {"zone_thermostat": THERMO, **_HOME},
+             "Far": {"zone_thermostat": OTHER, **_SLEEP}}
+    res, out, ZM, SIB, _ = _relink(zones, keep_section=False)
+    assert _ranges_of(out[ZM]) == _SLEEP
+
+
+def test_unlink_mirror_never_writes_ranges_to_old_siblings():
+    """A-H1 at the helper: an unlink mirror to the OLD thermostat's zones
+    carries the thermostat key etc., never a range key."""
+    h, SIB, THERMO, ZM, _render, _zm_flow = _forms()
+    flow, entry, _ = _zm_flow({ZM: {"zone_thermostat": THERMO},
+                               SIB: {"zone_thermostat": THERMO}})
+    import custom_components.universal_room_automation.config_flow as cf
+    flow._auto_mirror_to_siblings(
+        entry, ZM, {"zone_thermostat": OTHER, **_HOME}, cf.MIRROR_KEYS_ZONE_HVAC,
+        old_thermostat=THERMO,
+    )
+    assert _ranges_of(entry.options["zones"][SIB]) == {}
+
+
+# ==========================================================================
+# Fix-up: form details (G, A-L1, A-L2, C-G11..G15, nan/inf)
+# ==========================================================================
+
+
+def test_form_shows_house_values_and_names_the_preset(mods, monkeypatch):
+    h, SIB, THERMO, ZM, _render, _zm_flow = _forms()
+    flow, entry, _ = _zm_flow({ZM: {"zone_thermostat": THERMO}})
+    coord, _hass = _rig(mods, monkeypatch)
+    coord._preset_manager._current_season = "summer"
+    flow.hass.data = {mods["const"].DOMAIN: {"coordinator_manager": (
+        types.SimpleNamespace(coordinators={"hvac": coord}))}}
+    res = _render(flow, "zone_hvac")
+    ph = res["description_placeholders"]
+    assert ph["house_home"] == "70 heat / 77 cool"
+    assert ph["house_away"] == "60 heat / 82 cool"
+    sub = h.frontend_submit(res["data_schema"])
+    sub["zone_comfort_ranges"] = {"hvac_zone_range_away_heat": 67}
+    res = h.run(flow.async_step_zone_hvac(sub))
+    assert res["errors"] == {"base": "zone_range_pair_incomplete"}
+    assert res["description_placeholders"]["preset"] == "Away"
+
+
+def test_form_house_values_not_available_without_hvac():
+    h, SIB, THERMO, ZM, _render, _zm_flow = _forms()
+    flow, entry, _ = _zm_flow({ZM: {"zone_thermostat": THERMO}})
+    flow.hass.data = {}
+    ph = _render(flow, "zone_hvac")["description_placeholders"]
+    assert ph["house_sleep"] == "not available"
+
+
+def test_first_error_wins_in_preset_order():
+    h, SIB, THERMO, ZM, _render, _zm_flow = _forms()
+    flow, entry, _ = _zm_flow({ZM: {"zone_thermostat": THERMO}})
+    sub = h.frontend_submit(_render(flow, "zone_hvac")["data_schema"])
+    sub["zone_comfort_ranges"] = {
+        "hvac_zone_range_home_heat": 71, "hvac_zone_range_home_cool": 72,     # gap
+        "hvac_zone_range_sleep_heat": 69,                                     # incomplete
+    }
+    res = h.run(flow.async_step_zone_hvac(sub))
+    assert res["errors"] == {"base": "zone_range_gap_too_small"}
+    assert res["description_placeholders"]["preset"] == "Home"
+
+
+def test_range_error_keeps_other_submitted_fields():
+    """A-L2: the re-rendered form carries the submitted thermostat, the
+    advanced fields and the range values, not the stored ones."""
+    h, SIB, THERMO, ZM, _render, _zm_flow = _forms()
+    flow, entry, _ = _zm_flow({ZM: {"zone_thermostat": THERMO,
+                                    "hvac_thermostat_min_delta_f": 5}})
+    sub = h.frontend_submit(_render(flow, "zone_hvac")["data_schema"])
+    sub["advanced"]["hvac_thermostat_min_delta_f"] = 8
+    sub["zone_comfort_ranges"] = {"hvac_zone_range_home_heat": 71,
+                                  "hvac_zone_range_home_cool": 77}
+    res = h.run(flow.async_step_zone_hvac(sub))
+    assert res["errors"] == {"base": "zone_range_gap_too_small"}
+    again = h.frontend_submit(res["data_schema"])
+    assert again["advanced"]["hvac_thermostat_min_delta_f"] == 8
+    assert again["zone_comfort_ranges"] == {"hvac_zone_range_home_heat": 71,
+                                            "hvac_zone_range_home_cool": 77}
+
+
+def test_form_gap_reads_through_min_delta_from():
+    """A-L1: a stored min gap of 2 (below the 5 F floor) is clamped to 5
+    like discovery does, so 71/74 is rejected here exactly as discovery
+    would ignore it (the raw 2 would have passed at the 3 F deadband)."""
+    h, SIB, THERMO, ZM, _render, _zm_flow = _forms()
+    flow, entry, _ = _zm_flow({ZM: {"zone_thermostat": THERMO,
+                                    "hvac_thermostat_min_delta_f": 2}})
+    sub = h.frontend_submit(_render(flow, "zone_hvac")["data_schema"], omit_sections=True)
+    sub["zone_comfort_ranges"] = {"hvac_zone_range_home_heat": 71,
+                                  "hvac_zone_range_home_cool": 74}
+    res = h.run(flow.async_step_zone_hvac(sub))
+    assert res["errors"] == {"base": "zone_range_gap_too_small"}
+
+
+def test_blank_keys_are_not_saved():
+    """C-G11: a blank pair leaves no key (not even an empty string)."""
+    h, SIB, THERMO, ZM, _render, _zm_flow = _forms()
+    flow, entry, _ = _zm_flow({ZM: {"zone_thermostat": THERMO}})
+    sub = h.frontend_submit(_render(flow, "zone_hvac")["data_schema"])
+    sub["zone_comfort_ranges"] = {"hvac_zone_range_home_heat": "",
+                                  "hvac_zone_range_home_cool": None}
+    h.run(flow.async_step_zone_hvac(sub))
+    assert _ranges_of(entry.options["zones"][ZM]) == {}
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_form_nan_inf_is_an_error_not_a_raise(bad):
+    h, SIB, THERMO, ZM, _render, _zm_flow = _forms()
+    flow, entry, _ = _zm_flow({ZM: {"zone_thermostat": THERMO}})
+    sub = h.frontend_submit(_render(flow, "zone_hvac")["data_schema"])
+    sub["zone_comfort_ranges"] = {"hvac_zone_range_home_heat": bad,
+                                  "hvac_zone_range_home_cool": 76}
+    res = h.run(flow.async_step_zone_hvac(sub))
+    assert res["type"] == "form" and res["errors"]["base"] == "zone_range_pair_incomplete"
+
+
+def test_clear_only_save_reports_siblings_mirrored(monkeypatch):
+    """C-G15: a save whose only change is clearing a pair still counts the
+    siblings it cleared as mirrored."""
+    h, SIB, THERMO, ZM, _render, _zm_flow = _forms()
+    flow, entry, _ = _zm_flow({ZM: {"zone_thermostat": THERMO, **_HOME},
+                               SIB: {"zone_thermostat": THERMO, **_HOME}})
+    got = flow._auto_mirror_to_siblings(
+        entry, ZM, {}, frozenset(_HOME) | {"zone_thermostat"},
+        clear_keys=frozenset(_HOME),
+    )
+    assert got == [SIB]
+    assert _ranges_of(entry.options["zones"][SIB]) == {}
+
+
+def test_legacy_zone_entry_save_clears_key():
+    """Legacy ENTRY_TYPE_ZONE save path: a cleared pair is not in the saved
+    options; the other pair is kept."""
+    import _forms_harness as h
+    from custom_components.universal_room_automation.const import (
+        CONF_ENTRY_TYPE, ENTRY_TYPE_ZONE,
+    )
+    flow = h.options_flow("zm")
+    flow._config_entry = h.StubEntry(
+        data={CONF_ENTRY_TYPE: ENTRY_TYPE_ZONE},
+        options={"zone_thermostat": "climate.legacy", **_HOME, **_SLEEP},
+        entry_id="legacy1",
+    )
+    flow._selected_zone_name = None
+    flow._selected_zone_entry_id = None
+    res = h.run(flow.async_step_zone_hvac(None))
+    sub = h.frontend_submit(res["data_schema"])
+    for k in _HOME:
+        sub["zone_comfort_ranges"].pop(k, None)
+    res = h.run(flow.async_step_zone_hvac(sub))
+    assert res["type"] == "create_entry"
+    assert _ranges_of(res["data"]) == _SLEEP
+
+
+def test_comfort_ranges_conflict_flag(mods, monkeypatch):
+    """C-G14: a conflicting preset shows the house value with conflict=True."""
+    coord, hass = _rig(mods, monkeypatch)
+    _zone(coord).preset_range_conflicts = ["home"]
+    cr = coord.zone_comfort_ranges(ZONE)
+    assert cr["home"] == {"heat": 70, "cool": 77, "source": "house", "conflict": True}
+    assert "conflict" not in cr["sleep"]
+
+
+# ==========================================================================
+# Fix-up: discovery greens (C-G3..G10)
+# ==========================================================================
+
+
+def test_same_pair_one_leg_difference_is_conflict(mods):
+    zp = mods["hvac_zones"]
+    assert zp._same_pair((71, 76), (71.0, 76.0)) is True
+    assert zp._same_pair((71, 76), (71, 77)) is False
+    assert zp._same_pair((71, 76), (70, 76)) is False
+
+
+@pytest.mark.parametrize("order", ["strict_first", "strict_last"])
+@pytest.mark.asyncio
+async def test_sibling_min_gap_max_both_orders(mods, order):
+    a = _cfg(home=(71, 77))
+    b = {**_cfg(home=(71, 77)), "hvac_thermostat_min_delta_f": 7}
+    zones = {"A": b, "B": a} if order == "strict_first" else {"A": a, "B": b}
+    (z,) = await _discover(mods, zones)
+    assert z.preset_ranges == {}
+
+
+@pytest.mark.asyncio
+async def test_zm_and_legacy_claim_same_thermostat_zm_wins(mods):
+    from runtime_harness import (
+        StubConfigEntry, StubHass, make_coordinator_manager_entry, make_zone_manager_entry,
+    )
+    from custom_components.universal_room_automation.const import ENTRY_TYPE_ZONE
+    zm = make_zone_manager_entry(zones={"M": _cfg(home=(71, 76))})
+    legacy = StubConfigEntry(entry_id="lg", entry_type=ENTRY_TYPE_ZONE,
+                             options=_cfg(home=(70, 75)))
+    hass = StubHass(config_entries=[make_coordinator_manager_entry(), zm, legacy])
+    mgr = mods["hvac_zones"].ZoneManager(hass)
+    await mgr.async_discover_zones()
+    (z,) = mgr.zones.values()
+    assert z.preset_ranges == {"home": (76.0, 71.0)}
+    assert z.preset_range_conflicts == []
+
+
+@pytest.mark.asyncio
+async def test_legacy_zone_entry_discovery(mods):
+    from runtime_harness import StubConfigEntry, StubHass, make_coordinator_manager_entry
+    from custom_components.universal_room_automation.const import ENTRY_TYPE_ZONE
+    legacy = StubConfigEntry(entry_id="lg", entry_type=ENTRY_TYPE_ZONE,
+                             options=_cfg(home=(71, 76)))
+    hass = StubHass(config_entries=[make_coordinator_manager_entry(), legacy])
+    mgr = mods["hvac_zones"].ZoneManager(hass)
+    await mgr.async_discover_zones()
+    (z,) = mgr.zones.values()
+    assert z.preset_ranges == {"home": (76.0, 71.0)}
+
+
+@pytest.mark.parametrize("pair", [(81, 90), (60, 64), (float("nan"), 76), (71, float("inf"))])
+@pytest.mark.asyncio
+async def test_read_time_bounds_and_non_finite(mods, pair):
+    (z,) = await _discover(mods, {"M": _cfg(home=pair)})
+    assert z.preset_ranges == {}
+
+
+# ==========================================================================
+# Fix-up: B-M orphaned Repairs across a CM reload
+# ==========================================================================
+
+
+def test_repairs_orphaned_across_reload_are_deleted(mods, monkeypatch):
+    from homeassistant.helpers import issue_registry as ir
+    coord, hass = _rig(mods, monkeypatch)
+    _zone(coord).preset_range_conflicts = ["home"]
+    created, deleted = E._capture_issues(monkeypatch)
+    coord._check_zone_comfort_repairs()
+    iid = f"zone_comfort_range_conflict_{ENT}_home"
+    assert [a[2] for a, k in created] == [iid]
+    DOMAIN = mods["const"].DOMAIN
+    reg = types.SimpleNamespace(issues={
+        (DOMAIN, iid): object(),
+        (DOMAIN, "zone_comfort_range_carrier_outside_rollout_climate.gone"): object(),
+        (DOMAIN, "thermostat_not_holding_x"): object(),
+        ("other", f"zone_comfort_range_conflict_{ENT}_home"): object(),
+    })
+    monkeypatch.setattr(ir, "async_get", lambda h: reg)
+    coord2, hass2 = _rig(mods, monkeypatch)               # a CM reload: new instance
+    coord2.hass = hass
+    coord2._check_zone_comfort_repairs()
+    assert sorted(a[2] for a in deleted) == sorted([
+        iid, "zone_comfort_range_carrier_outside_rollout_climate.gone"])
+
+
+def test_reload_keeps_still_wanted_repair(mods, monkeypatch):
+    from homeassistant.helpers import issue_registry as ir
+    coord, hass = _rig(mods, monkeypatch)
+    _zone(coord).preset_range_conflicts = ["home"]
+    iid = f"zone_comfort_range_conflict_{ENT}_home"
+    created, deleted = E._capture_issues(monkeypatch)
+    monkeypatch.setattr(ir, "async_get", lambda h: types.SimpleNamespace(
+        issues={(mods["const"].DOMAIN, iid): object()}))
+    coord._check_zone_comfort_repairs()
+    assert deleted == []
+
+
+# ==========================================================================
+# Fix-up: D-MED-2 DPM Sleep anchored on the zone's own Sleep pair
+# ==========================================================================
+
+
+def _dpm_sleep(mods, coord, hass, adj=0.0):
+    from custom_components.universal_room_automation.domain_coordinators.dynamic_preset import (
+        DynamicPresetOverrideSource,
+    )
+    from custom_components.universal_room_automation.domain_coordinators.energy_const import (
+        CONF_ZONE_DYNAMIC_PRESET_OFFSET, CONF_ZONE_DYNAMIC_PRESET_SLEEP_ENABLED,
+    )
+    hass.data[mods["const"].DOMAIN]["coordinator_manager"] = types.SimpleNamespace(
+        coordinators={"hvac": coord})
+    src = DynamicPresetOverrideSource(hass=hass, get_options=lambda: {})
+    ovs, _r = src._build_overrides_with_reason(
+        zone_id=ZONE, zone_data={CONF_ZONE_DYNAMIC_PRESET_OFFSET: 0.0,
+                                 CONF_ZONE_DYNAMIC_PRESET_SLEEP_ENABLED: True},
+        bucket="hot", house_state="home_night", cool_high_adjustment_f=adj,
+        resolved_pm=coord._preset_manager,
+    )
+    return {o.preset: o for o in ovs}
+
+
+def test_dpm_sleep_anchors_on_own_sleep_pair(mods, monkeypatch):
+    """April repro: per-zone Sleep 66/73. DPM Sleep stays 73-based (no
+    Home-derived 74 floor); adjustment layered on top."""
+    coord, hass = _rig(mods, monkeypatch)
+    _set_pair(coord, preset="sleep", pair=(73.0, 66.0))
+    assert _dpm_sleep(mods, coord, hass)["sleep"].cool_high == 73.0
+    assert _dpm_sleep(mods, coord, hass, adj=-1.0)["sleep"].cool_high == 72.0
+
+
+def test_dpm_sleep_unset_is_byte_identical(mods, monkeypatch):
+    """No own Sleep pair: wired == the PM-only path (the old rule
+    max(74, home_high - 1)); with an own Home pair 76 -> max(74, 75) = 75;
+    an own Sleep pair in sibling conflict is ignored."""
+    coord, hass = _rig(mods, monkeypatch)
+    wired = _dpm_sleep(mods, coord, hass)["sleep"].cool_high
+    unwired = _dpm_sleep(mods, types.SimpleNamespace(
+        _preset_manager=coord._preset_manager), hass)["sleep"].cool_high
+    assert wired == unwired
+    _set_pair(coord, pair=(76.0, 71.0))
+    assert _dpm_sleep(mods, coord, hass)["sleep"].cool_high == 75.0
+    _set_pair(coord, preset="sleep", pair=(73.0, 66.0))
+    _zone(coord).preset_range_conflicts = ["sleep"]
+    assert _dpm_sleep(mods, coord, hass)["sleep"].cool_high == 75.0

@@ -893,6 +893,7 @@ class DynamicPresetOverrideSource:
 
         home_low: float | None = None
         home_high: float | None = None
+        _zown = None
         try:
             # DPM-PER-ZONE-HEAT-1 E13 (plan §3.3): anchor on the ZONE
             # baseline when the HVAC coordinator is reachable (per-zone Home
@@ -905,8 +906,10 @@ class DynamicPresetOverrideSource:
                 _cm = self.hass.data.get(_DOMAIN, {}).get("coordinator_manager")
                 _hvac = _cm.coordinators.get("hvac") if _cm is not None else None
                 _zb = getattr(_hvac, "zone_baseline", None) if _hvac is not None else None
+                _zown = getattr(_hvac, "zone_own_pair", None) if _hvac is not None else None
             except Exception:  # noqa: BLE001
                 _zb = None
+                _zown = None
             _zb_ok = False
             if callable(_zb):
                 try:
@@ -966,6 +969,20 @@ class DynamicPresetOverrideSource:
             effective_sleep_high = compute_sleep_high(
                 float(home_high) + cool_high_adjustment_f, zone_offset,
             )
+            # DPM-PER-ZONE-HEAT-1 fix-up D-MED-2: a zone with its OWN Sleep
+            # pair anchors Sleep on that pair's cool (the operator set it;
+            # no Home-derived floor), plus the same adjustment and offset.
+            # No own Sleep pair: unchanged (byte-identical).
+            _own_sleep = None
+            if callable(_zown):
+                try:
+                    _own_sleep = _zown(zone_id, "sleep")
+                except Exception:  # noqa: BLE001
+                    _own_sleep = None
+            if _own_sleep is not None:
+                effective_sleep_high = (
+                    float(_own_sleep[0]) + cool_high_adjustment_f + zone_offset
+                )
             effective_sleep_low = effective_home_low
 
             overrides.append(PresetOverride(

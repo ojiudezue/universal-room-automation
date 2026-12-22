@@ -453,6 +453,22 @@ class GenericStrategy:
         Ranges. A read of this brand's command shape, not a feature gate."""
         return self.capabilities.hold_via == "preset"
 
+    def preset_range_original_is_live(self) -> bool:
+        """DPM-PER-ZONE-HEAT-1 fix-up D-HIGH-1: True when this adapter's
+        Custom Preset Ranges "original" is not a device value but the LIVE
+        zone baseline (`preset_range_original` re-reads it every call). A
+        snapshot of it goes stale when the baseline moves, so S10 restores
+        to the current original, never the snapshot. False (Carrier,
+        Generic): the original is the device's own profile."""
+        return False
+
+    def forget_preset_ranges(self, entity_id: str) -> int:
+        """DPM-PER-ZONE-HEAT-1 fix-up D-HIGH-1: drop every URA-side Custom
+        Preset Ranges composition stored for ``entity_id`` (a zone S10 is
+        not applying). Returns how many were dropped. Nothing is stored
+        on the device side here: 0."""
+        return 0
+
     def reference_setpoints(
         self, hass: Any, entity_id: Optional[str], preset: str, baseline: Any,
     ) -> Any:
@@ -2150,11 +2166,22 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         return WriteResult(WriteStatus.FAILED, "no_device_hold_release")
 
     # ---- Custom Preset Ranges (Batch C interface, §4.9) -----------------
+    def preset_range_original_is_live(self) -> bool:
+        return True
+
+    def forget_preset_ranges(self, entity_id: str) -> int:
+        drop = [k for k in self._ranges if k[0] == entity_id]
+        for k in drop:
+            self._ranges.pop(k, None)
+        if drop:
+            _ctx_changed("w1c_adapter_ranges")
+        return len(drop)
+
     def preset_range_original(
         self, hass: Any, entity_id: str, preset: str,
     ) -> Optional[tuple[int, int]]:
-        """§4.9: the ecobee "original" of every preset is its Seasonal
-        Baseline (as the adapter would write it). Never raises."""
+        """§4.9: the ecobee "original" of every preset is its ZONE baseline
+        (as the adapter would write it), read live. Never raises."""
         try:
             return self._baseline_wire(entity_id, preset)
         except Exception:  # noqa: BLE001

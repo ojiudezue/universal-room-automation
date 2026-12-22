@@ -4740,6 +4740,8 @@ class HVACCoordinator(BaseCoordinator):
                 overrides = getattr(ec, "_dynamic_preset_overrides", {}) or {} if ec else {}
             except Exception:  # noqa: BLE001
                 overrides = {}
+        if mode == "restore":
+            self._s10_forget_live_ranges(rollout)
         # snapshot: zones dict may be pruned by _handle_zm_zones_updated mid-await
         for zone_id, zone in list(self._zone_manager.zones.items()):
             if mode == "apply":
@@ -4772,8 +4774,50 @@ class HVACCoordinator(BaseCoordinator):
                     continue
                 desired = (float(snap["low"]), float(snap["high"]))
                 reason = "restore_carrier_original"
+                _rs = _w1c_strategy(self.hass, zone.climate_entity)
+                if _rs.preset_range_original_is_live():
+                    # DPM-PER-ZONE-HEAT-1 fix-up D-HIGH-1: the original is
+                    # the LIVE zone baseline; the snapshot is stale once the
+                    # baseline moved. Restore to the current original (the
+                    # adapter then drops its stored entry, `== baseline`).
+                    live = _rs.preset_range_original(
+                        self.hass, zone.climate_entity, preset,
+                    )
+                    if live is None:
+                        continue
+                    desired = (float(live[0]), float(live[1]))
+                    reason = "restore_live_baseline"
                 site = "S10_preset_range_restore"
             await self._s10_write_one(zone_id, zone, preset, desired, reason, site, mode)
+
+    def _s10_forget_live_ranges(self, rollout: frozenset[str]) -> None:
+        """DPM-PER-ZONE-HEAT-1 fix-up D-HIGH-1: a live-original adapter
+        (ecobee) keeps no Custom Preset Ranges composition for a zone S10 is
+        not applying (switch OFF, or ON with the zone outside the rollout).
+        This also clears entries an older release persisted from a stale
+        snapshot replay. No wire write here: the held range then differs
+        from the effective one and S1 re-holds the zone baseline."""
+        if self._guest_mode_actuation_enabled is None:
+            return
+        for zone_id, zone in list(self._zone_manager.zones.items()):
+            if self._guest_mode_actuation_enabled is True and zone_id in rollout:
+                continue
+            ent = getattr(zone, "climate_entity", None)
+            if not ent:
+                continue
+            try:
+                strategy = _w1c_strategy(self.hass, ent)
+                if not strategy.preset_range_original_is_live():
+                    continue
+                n = strategy.forget_preset_ranges(ent)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("S10: forget stored ranges failed", exc_info=True)
+                continue
+            if n:
+                _LOGGER.info(
+                    "S10: dropped %d stored preset range(s) for %s (zone not "
+                    "under Custom Preset Ranges)", n, ent,
+                )
 
     def _s10_record(self, zone_id: str, preset: str, mode: str) -> dict[str, Any] | None:
         return (self._s10_records.get(zone_id) or {}).get(f"{preset}|{mode}")
@@ -7705,17 +7749,24 @@ class HVACCoordinator(BaseCoordinator):
         for the preset?"; never the house value)."""
         zid = self._zone_id_for_entity(entity_id)
         if zone_only:
-            try:
-                zone = self._zone_manager.zones.get(zid) if zid else None
-                pair = (getattr(zone, "preset_ranges", None) or {}).get(preset)
-                if pair is None or preset in (
-                    getattr(zone, "preset_range_conflicts", None) or ()
-                ):
-                    return None
-                return (float(pair[0]), float(pair[1]))
-            except Exception:  # noqa: BLE001
-                return None
+            return self.zone_own_pair(zid, preset)
         return self.zone_baseline(zid, preset)
+
+    def zone_own_pair(
+        self, zone_id: str | None, preset: str,
+    ) -> tuple[float, float] | None:
+        """The zone's OWN (cool, heat) pair for ``preset`` — set and not in
+        sibling conflict — else None (never the house value). Never raises."""
+        try:
+            zone = self._zone_manager.zones.get(zone_id) if zone_id else None
+            pair = (getattr(zone, "preset_ranges", None) or {}).get(preset)
+            if pair is None or preset in (
+                getattr(zone, "preset_range_conflicts", None) or ()
+            ):
+                return None
+            return (float(pair[0]), float(pair[1]))
+        except Exception:  # noqa: BLE001
+            return None
 
     def zone_comfort_ranges(self, zone_id: str) -> dict[str, Any] | None:
         """Display (C7): per preset ``{heat, cool, source: zone|house}``
@@ -7765,6 +7816,7 @@ class HVACCoordinator(BaseCoordinator):
         except Exception:  # noqa: BLE001
             return
         raised: set[tuple[str, str]] = getattr(self, "_zone_range_repairs", None)
+        first_eval = raised is None
         if raised is None:
             raised = set()
             self._zone_range_repairs = raised
@@ -7782,7 +7834,12 @@ class HVACCoordinator(BaseCoordinator):
                     )
                 if (
                     getattr(z, "preset_ranges", None)
-                    and zid not in rollout
+                    # fix-up A-M3 / D-MED-1: also while switch 01 is not
+                    # resolved True (in the rollout but S10 not applying).
+                    and (
+                        zid not in rollout
+                        or self._guest_mode_actuation_enabled is not True
+                    )
                     and _w1c_strategy(self.hass, ent).preset_holds_device_profile()
                 ):
                     want[(f"{ZONE_COMFORT_RANGE_OUTSIDE_ROLLOUT_REPAIR}_{ent}", ent)] = (
@@ -7804,6 +7861,24 @@ class HVACCoordinator(BaseCoordinator):
                 raised.add(key)
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("HVAC: repair create failed", exc_info=True)
+        if first_eval:
+            # fix-up B-M: a CM reload builds a new coordinator with an empty
+            # RAM set; issues the old instance raised would never clear.
+            # Adopt every registered zone-comfort issue not wanted now.
+            try:
+                _prefixes = (
+                    f"{ZONE_COMFORT_RANGE_CONFLICT_REPAIR}_",
+                    f"{ZONE_COMFORT_RANGE_OUTSIDE_ROLLOUT_REPAIR}_",
+                )
+                _wanted_ids = {k[0] for k in want}
+                for (_dom, _iid) in list(ir.async_get(self.hass).issues):
+                    if (
+                        _dom == DOMAIN and _iid.startswith(_prefixes)
+                        and _iid not in _wanted_ids
+                    ):
+                        raised.add((_iid, ""))
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("HVAC: repair adopt failed", exc_info=True)
         for key in [k for k in raised if k not in want]:
             try:
                 ir.async_delete_issue(self.hass, DOMAIN, key[0])
