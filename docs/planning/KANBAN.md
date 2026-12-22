@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T15:07:42-06:00_ - _Data commit: `b2df0d4cccef`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T15:08:02-06:00_ - _Data commit: `5f6b93ae08e6`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -12,8 +12,8 @@ _Generated: 2026-12-22T15:07:42-06:00_ - _Data commit: `b2df0d4cccef`_ - _last_r
 | 📥 Inbox | 0 |
 | 🔬 Investigating | 2 |
 | 🧭 Pre-planning | 15 |
-| 📝 Planned | 33 |
-| 🔨 In progress | 4 |
+| 📝 Planned | 31 |
+| 🔨 In progress | 6 |
 | 🔍 Review | 1 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 5 |
@@ -281,7 +281,7 @@ _updated 2026-10-21 22:05_
   - `verified_capabilities`: Per-room MQTT identity already fleet-safe: clientId wall-tablet-<room>, topics home/wallpanel/<room>/{led,sensors,status}; LWT availability; self-registers via MQTT Discovery (no YAML).
   - `orchestrator_assessment`: HIGHEST VALUE IS THE SENSORS, NOT THE CONTROL SURFACE. Per-room lux is a first-class input URA's lighting logic already consumes; a tablet in every room is a lux+temp+humidity fleet arriving for free. That likely beats the quick-action U...
 
-## 📝 Planned (33)
+## 📝 Planned (31)
 _has plan / acceptance_
 
 ### `DASH-ANOMALY-COVERAGE-BADGE-1` - PWA badge shows anomaly severity only: add coverage (e.g. HVAC 3/5 partial) so blind coordinators are visible without reading attributes — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
@@ -532,18 +532,7 @@ _created 2026-11-11 12:10_
   - `status_note`: build dispatched with forms release 1
   - `adjacency`: Swept board (SENSOR-FORM-PLAIN-TEXT-1 done, HVAC-KNOB-LABEL-PASS-1 done, FORM-CONDITIONAL-FIELDS-1): ADJACENT, sibling because acceptance differs (text accuracy, not save integrity).
 
-### `NM-ROUTING-FORM-UNREAD-1` - Per-person alert routing set in the settings form is saved where the alert router never looks, so it silently does nothing — _#16 · WSJF 2.4 · v5 tc3 u4 /e5 ⚠_
-thread: **notifications** - status: **planned** - approval: **implied**
-_created 2026-12-22 14:14 · initial_
-- **Problem / Solution:**
-  - Problem: the Notifications settings form lets you choose, per person, which channels get which alerts (and per alert type), but it saves those choices in one place while the part that actually sends alerts reads them from another. Anythi...
-- **Origin:** 2026-12-22 - found while applying PICK A routing (outdoor-person -> push + WhatsApp) as config-first
-- **Why:** Form writes options top-level {person_id: {...}} (config_flow.py ~10655-10670, _coerce_overrides ~10529); router reads person_cfg[CONF_NM_PERSON_HAZARD_OVERRIDES] / [CONF_NM_PERSON_ROUTING_MATRIX] inside CONF_NM_PERSONS entries (notifica...
-- **Next:** Me: fold into the PERIMETER-ALERT-STORM-AWAY-1 build (same NM surface); after ship, set Oji's exterior_person override (companion + whatsapp, all severities) through the form and verify one routed alert.
-- **Tags:** tier-2
-- **Parsimony:** [BUILD] Routing chosen in the NM form never changes which channels fire
-
-### `CAMERA-LIST-LIVE-REWIRE-1` - Saving perimeter/egress camera lists forces a full URA parent reload (watchdog hazard); rewire live instead (v5.107.0 plan D11) — _#17 · WSJF 2.2 · v5 tc2 u2 /e4_
+### `CAMERA-LIST-LIVE-REWIRE-1` - Saving perimeter/egress camera lists forces a full URA parent reload (watchdog hazard); rewire live instead (v5.107.0 plan D11) — _#16 · WSJF 2.2 · v5 tc2 u2 /e4_
 thread: **security** - status: **planned**
 _created 2026-11-09 00:30_
 - **Why:** perimeter_alert caches CONF_PERIMETER_CAMERAS / CONF_EGRESS_CAMERAS at setup with no refresh, and CameraIntegrationManager.async_discover clears maps before awaiting (camera_census.py:1057-1069), so a camera-list save must take the paren...
@@ -555,7 +544,7 @@ _created 2026-11-09 00:30_
   - `tier`: 3
   - `adjacency_2026_11_09`: Swept: RELOAD-WATCHDOG-HAZARD (done, fixed camera_person_entities only), EGRESS-CAMERA-LIST-STALE-5-NOT-3-1 (different: stale count), the reload-classification audit (parked #1). NEW card for the parked item.
 
-### `URAV8-ZONE-ENERGY-DISPLAY-1` - ura-v8: show energy on the zone chips under Rooms, and a house zone-energy breakdown card (pie/bar) on the Energy tab — _#18 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URAV8-ZONE-ENERGY-DISPLAY-1` - ura-v8: show energy on the zone chips under Rooms, and a house zone-energy breakdown card (pie/bar) on the Energy tab — _#17 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **planned**
 _created 2026-11-01 · updated 2026-11-03 02:02_
 - **Why:** Zone energy/power sensors exist (sensor.zone_<name>_energy_today / _total_power) and gain zone-level loads with ZONE-LIVE-POWER-ROLLUP-1. Caution: the Rooms view also renders on wall panels (URA-V8-PANEL-RENDER-SPIN-1, CPU spin) - chips ...
@@ -563,7 +552,7 @@ _created 2026-11-01 · updated 2026-11-03 02:02_
 - **Forensic keys (1):**
   - `tier`: 1
 
-### `LIGHT-CIRCUIT-MAP-1` - Match every light to the relay/dimmer that powers it; detach or smart-bulb-mode the circuits that feed smart bulbs so URA drives (and fades) the bulbs — _#19 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `LIGHT-CIRCUIT-MAP-1` - Match every light to the relay/dimmer that powers it; detach or smart-bulb-mode the circuits that feed smart bulbs so URA drives (and fades) the bulbs — _#18 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **lighting** - status: **planned** - approval: **approved**
 _created 2026-11-11 08:00 · initial_
 - **Why:** AUDIT_relay_bulb_detach_inventory.md (2026-10-13) found most Shelly/Sonoff channels feed dumb fixtures (steady single wattage), so detach would not help them. Real smart-bulb feeds: Tapo S515D kitchen (confirmed), Inovelli master (confir...
@@ -572,7 +561,7 @@ _created 2026-11-11 08:00 · initial_
 - **Forensic keys (1):**
   - `tier`: 2
 
-### `MEDIAROOM-FAN-LEFT-ON-STUCK-SENSORS-1` - Media room fan left running with stuck occupancy sensors and no failsafe turned it off; operator idea: a stuck sensor triggers the fan recheck (quiet the fan), and RF fans with unreliable on/off state — _#20 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `MEDIAROOM-FAN-LEFT-ON-STUCK-SENSORS-1` - Media room fan left running with stuck occupancy sensors and no failsafe turned it off; operator idea: a stuck sensor triggers the fan recheck (quiet the fan), and RF fans with unreliable on/off state — _#19 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **planned**
 _created 2026-11-15 14:20_
 - **Origin:** 2026-11-15 - Operator aside during the vision review.
@@ -594,7 +583,7 @@ _created 2026-11-15 14:20_
   - `INSTANCE_2026_11_15_upguest`: AUDIT_upguest_fan_held_occupancy_2026_11_15.md, folded here (same class). Guest Bedroom 2 held by one motion-class ZG-204ZV (registry model_id) on continuously since 13:51:48 with 1.5-4 s off pulses; nobody home since 13:09; house AWAY 1...
   - `related_finding`: Same stuck inputs block the crossing-ledger empty-house anchor (CENSUS-DECONFLICTION-LEDGER-1 INSTANCE_2026_11_15_ledger_unknown_since_boot: mediaroom Matter occupancy + Meross presence_motion held while the house is AWAY).
 
-### `DOOR-VISION-GROUP-UNDERCOUNT-1` - Door vision undercounts every group of 3+ and returns false blanks: frames are 4 evenly spaced samples of the whole Frigate event (5-466 s), not centred on the crossing — _#21 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `DOOR-VISION-GROUP-UNDERCOUNT-1` - Door vision undercounts every group of 3+ and returns false blanks: frames are 4 evenly spaced samples of the whole Frigate event (5-466 s), not centred on the crossing — _#20 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **planned**
 _created 2026-11-15 14:30_
 - **Origin:** 2026-11-15 - Door-vision accuracy evaluation (AUDIT_door_vision_accuracy_2026_11_14.md), operator central question "is it counting well?".
@@ -610,7 +599,7 @@ _created 2026-11-15 14:30_
   - `tier`: 2
   - `sweep_2026_11_15`: NEW. No card covers frame selection or group counts; evaluation recommended it. Folds in the LOW: error rows keep no llmvision error text (4 errors at ~2.2 s, cause unknown).
 
-### `EGRESS-TRACKER-DIRECTION-1` - The egress tracker labels door direction wrong on about a third of readable crossings and often emits both an exit and an entry for one pass; every synchronous reader (arrival notify, census egress-face union, entered/exited sensors, perimeter) inherits it — _#22 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EGRESS-TRACKER-DIRECTION-1` - The egress tracker labels door direction wrong on about a third of readable crossings and often emits both an exit and an entry for one pass; every synchronous reader (arrival notify, census egress-face union, entered/exited sensors, perimeter) inherits it — _#21 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **planned**
 _created 2026-11-15 15:10_
 - **Origin:** 2026-11-15 - Door-vision evaluation + crossing Phase 3 review G (G1 HIGH: deferring the tracker fix is drift on the operator's named direction issue).
@@ -627,7 +616,7 @@ _created 2026-11-15 15:10_
   - `operator_2026_11_15_direction`: The things we see not working have to be reasoned through and fed back into our new plans ie the direction issue
   - `sweep_2026_11_15`: NEW. EGRESS-DIRECTION-AWARE-IDENTITY-1 is identity attach by direction (who), not direction correctness. No card covers the tracker's direction source (interior-camera timing windows, transit_validator.py:2408-2423) or its direction-keye...
 
-### `CROSSING-LEDGER-NIGHT-ANCHOR-1` - Let the crossing ledger reset at night with guests present (residents + 1 per occupied non-resident bedroom, cap 2), not only when the house is empty — _#23 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `CROSSING-LEDGER-NIGHT-ANCHOR-1` - Let the crossing ledger reset at night with guests present (residents + 1 per occupied non-resident bedroom, cap 2), not only when the house is empty — _#22 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **vision** - status: **planned**
 _created 2026-11-29 16:00_
 - **Origin:** 2026-11-29 - Operator: 'find another reset option other than empty house e.g at night'; 'reset even with a guest... increment by an avg of 1. Usually 1 guest in a guest room, occasionally max is 2'; agreed motion check; 'reuse our machin...
@@ -637,7 +626,7 @@ _created 2026-11-29 16:00_
   - `arc_cut_v5_108_42`: Ship 2, Tier 3, planned
   - `tier`: 3
 
-### `EV-BATTERY-SOC-SETTINGS-NAMES-1` - EV home-battery settings (80/85/95): names that read right + help text so 85 and 95 aren't read as a pair (option A of the audit) — _#24 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EV-BATTERY-SOC-SETTINGS-NAMES-1` - EV home-battery settings (80/85/95): names that read right + help text so 85 and 95 aren't read as a pair (option A of the audit) — _#23 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **planned**
 _created 2026-12-02 19:30_
 - **Origin:** 2026-12-02 - Arc knob-parsimony pass flagged three EV battery-SOC settings; audit found them distinct but mislabeled.
@@ -655,7 +644,7 @@ _created 2026-12-02 19:30_
   - `name_eval_round4_2026_12_02`: Operator set R4: EV: Pause Until Battery 85 (3.0, 3/3), EV: Battery Drain Floor 80 (2.7), Spill to EV After 95 (3.7, 3/3) - best or tied on every rule. Residual: 'battery' not said to be home; 80/85 read as a stop/restart pair by 2 reade...
   - `operator_2026_12_02_names_approved`: Approved
 
-### `EV-L1-CHARGING-STATUS-1` - URA reports EV 'charging' and counts 1.44 kW per L1 socket whenever a Garage A plug socket is on, even with no car plugged in — _#25 · WSJF 2.0 · v5 tc3 u2 /e5_
+### `EV-L1-CHARGING-STATUS-1` - URA reports EV 'charging' and counts 1.44 kW per L1 socket whenever a Garage A plug socket is on, even with no car plugged in — _#24 · WSJF 2.0 · v5 tc3 u2 /e5_
 thread: **energy** - status: **planned**
 _created 2026-12-07 10:45 · updated 2026-12-08 02:10_
 - **Origin:** 2026-12-07 - Operator: 'L1 charger. Even though the max draw on the charger is below some thresholds we should be able to know when it's drawing separate from when it's free to charge ie it can be charge window open and the car full in w...
@@ -676,7 +665,7 @@ _created 2026-12-07 10:45 · updated 2026-12-08 02:10_
   - `operator_questions`: Q1: the 'L1 Charger Garage A' sensor is typed 'plugged in' but means 'a socket is on'. Keep, rename, or switch it to 'drawing'? (plan default: keep). Q2: after deploy, do you pick the circuit sensor in settings yourself, or should that s...
   - `plan_review_2026_12_08_overnight`: Adversarial plan review (ura-planner, framing: completeness + builder prediction): FIX-PLAN-FIRST on HIGH-1 (the EVSE status merge at energy_pool.py:3484-3490 would drop the new l1_circuit dict, so it never reaches the sensor). Reviewer ...
 
-### `V9-GENERATOR-REVIEW-RESIDUALS-1` - v9 generator: optional entity misses are silent, a few non-URA ids are built from strings, and the lights-on count scans every light — _#26 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `V9-GENERATOR-REVIEW-RESIDUALS-1` - v9 generator: optional entity misses are silent, a few non-URA ids are built from strings, and the lights-on count scans every light — _#25 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **planned**
 _created 2026-12-09 22:30_
 - **Problem / Solution:**
@@ -686,7 +675,7 @@ _created 2026-12-09 22:30_
 - **Forensic keys (1):**
   - `tier`: 1
 
-### `AV-CLOSET-UPS-BATTERY-1` - AV closet UPS battery is dead (reads 100%, collapses at transfer) so the network drops on every grid outage — _#27 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `AV-CLOSET-UPS-BATTERY-1` - AV closet UPS battery is dead (reads 100%, collapses at transfer) so the network drops on every grid outage — _#26 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **platform** - status: **planned**
 _created 2026-12-05 02:00 · updated 2026-12-10 02:09_
 - **Origin:** 2026-12-05 - Operator: 'the ups battery issues are mean we lose network when the grid goes. If it backstopped the AV equipment room properly there'd be no gaps in span and emporia.'
@@ -701,7 +690,7 @@ _created 2026-12-05 02:00 · updated 2026-12-10 02:09_
   - `recheck_2026_12_09_overnight`: Still waiting (HA REST ~02:03 CST): sensor.ups_battery_voltage 25.7 V, self-test 'No test initiated'. Not replaced.
   - `verified_2026_12_10_overnight`: HARDWARE DONE (recorder + HA REST, ~02:05 CST): sensor.ups_battery_voltage stepped up from 25.7 V to 26.1-26.5 V at 09:48-09:50 CST 12-09 (battery swapped), sensor.ups_self_test_result 'Done and passed' at 10:04 CST, float 27.0 V from 13...
 
-### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#28 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#27 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **planned** - approval: **explicit**
 _created 2026-12-22 14:12 · initial_
 - **Problem / Solution:**
@@ -713,26 +702,7 @@ _created 2026-12-22 14:12 · initial_
 - **Parsimony:** [BUILD] URA WhatsApp alerts never make the phone notify because they are self-chat
 - **Refs:** homelab-automation docs/CONFIGS.md (alert engine homelab-notify, WhatsApp 2 entry)
 
-### `PERIMETER-ALERT-STORM-AWAY-1` - One stranger walking the yard while away sends ~200 messages in an hour: alert once per visit, not per camera per NVR per channel — _#29 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **security** - status: **planned** - approval: **explicit**
-_created 2026-12-22 08:34 · updated 2026-12-22 15:07 · initial_
-- **⏰ Due:** 2026-12-23 09:00 — Read Frigate 2 SonoffWindow person events since 15:05 12-22 (docker exec frigate curl /api/events): any with feet y<0.56 and x>0.19 means the mask still is not applied.
-- **Problem / Solution:**
-  - Problem: while the house is away, every outdoor person detection is CRITICAL and goes to all four channels (Pushover, phone push, WhatsApp, iMessage). The same camera fires once from Protect and once from Frigate, the 5-minute cooldown i...
-- **Origin:** 2026-12-22 - Operator: 'Too much right? Recommendations?' on 4 messages per detection
-- **Next:** Me: (1) draw a walk-in required zone on Frigate 2 SonoffWindow from a snapshot, apply with backup, record in homelab CONFIGS.md; (2) Tier 2 plan for per-visit dedup + NM-ROUTING-FORM-UNREAD-1, then build.
-- **Refs:** custom_components/universal_room_automation/const.py:2519; custom_components/universal_room_automation/const.py:5415
-- **Forensic keys (8):**
-  - `operator_2026_12_22`: Too much right? Recommendations?
-  - `evidence_2026_12_22`: notification_log 12-21 16:15-17:10Z: ~50 perimeter_alert audit rows routed companion,imessage,pushover,whatsapp; same-second pairs g5_bullet_person_detected + g5_bullet_person_occupancy_2, hot_tub, pool_equipment, front_side_ptz. Live kn...
-  - `operator_decision_2026_12_22`: Operator: 'One visit becomes one alert, and outdoor-person alerts go only to push and WhatsApp. Yes' -> PICK A: per-visit dedup build (Tier 2) + outdoor-person alerts routed to push + WhatsApp only.
-  - `finding_2026_12_22_routing`: Config-first check for the routing half FAILED: the per-person routing form saves where the router never reads (NM-ROUTING-FORM-UNREAD-1). Folding that fix into this build; routing set via the form after ship.
-  - `INSTANCE_2026_12_22_sonoffwindow`: Probe 14:52: Sonoff window cam = top exterior_person source (316 of 72h rows; next G5 bullet 106). Vector = URA perimeter_alert on Frigate 2 binary_sensor.sonoffwindow_person_occupancy (camera.sonoffwindow in CM perimeter_cameras); Prote...
-  - `operator_2026_12_22_sonoff`: '1 + 2' = Frigate required zone on the Sonoff window camera (walk-in approach only) AND the alert-storm build (one alert per visit, outdoor-person to push + WhatsApp).
-  - `INSTANCE_2026_12_22_mask_not_live`: CORRECTION: the probe's 'mask cut edges 14/h -> 0-3/h' was WRONG. All 6 person events after the 08:29 street_band edit had feet at y 0.51-0.52, inside the mask; Frigate 2 (0.18.4) had run since 12-21 09:26 and never loaded the file edit ...
-  - `plan_2026_12_22`: docs/planning/PLANNING_perimeter_alert_storm_and_routing.md written; plan review running. Key finding: CRITICAL exterior_person alerts re-send to every channel every 5 min while away (194 repeats in 7 days, all delivered) - the main volu...
-
-### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#30 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#28 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
 _updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -749,7 +719,7 @@ _updated 2026-09-29 01:05_
   - `d0_impact_2026_08_17`: D0 probe impact: the gate ("D1 identity accurate") CANNOT be met via faces — face coverage at egress is ~7% even post-suffix-fix. So the identity-based interior-count reinforcement is not viable on current sensing. IF cycle 3 rescopes to...
   - `coverage_ceiling_2026_08_18`: CORRECTION 2026-08-18 (operator): the ~7% figure is NOT a coverage ceiling and must not be cited as one. It came from PROBE_protect_face_egress.md which measured the WRONG camera (front door madrone_g6_entry). Most family entries are via...
 
-### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#31 · WSJF 1.6 · v7 tc4 u2 /e8_
+### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#29 · WSJF 1.6 · v7 tc4 u2 /e8_
 thread: **platform** - status: **planned** - approval: **needs_operator**
 _updated 2026-10-15 02:14_
 - **Origin:** 2026-08-21 - Operator, on the governed-excursion primitive: "Especially the restartability. I almost want to generalize that. Ura is not universally restart safe." Correct, and this session produced four independent instances without loo...
@@ -769,7 +739,7 @@ _updated 2026-10-15 02:14_
   - `SCOPE_DECISION_NO_CARD_SPRAY_2026_08_21`: The audit recommends CHECKLIST + one narrow primitive, and I agree with that shape — the existing persistence mechanisms are diverse because each is fitted to its data shape, and a shared library would flatten correct choices. The real g...
   - `INSTANCE_2026_09_16_TEARDOWN_ONLY_BASELINES`: MEASURED INSTANCE of this card's general rule, found while confirming residual B on HVAC-ANOMALY-BLIND-1 (see its MEASURED_2026_09_16 for the evidence and the method, including the immutable=1 freshness validation). Filed here as an inst...
 
-### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#32 · WSJF 1.5 · v9 tc8 u2 /e13_
+### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#30 · WSJF 1.5 · v9 tc8 u2 /e13_
 thread: **platform** - status: **planned** - approval: **explicit**
 _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
 - **Next:** Epic, open: the next slice (what poisons test_v47x_weather_manager.py in suite order) is the same production-stub shadowing class carried by TEST-SUITE-ORDER-INDEP-PRODSTUBS-1; drive it there. Keep this card as the parent of the test-ord...
@@ -811,7 +781,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
 
-### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#33 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#31 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **planned** - approval: **unreviewed**
 _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -826,7 +796,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (4)
+## 🔨 In progress (6)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -862,7 +832,20 @@ _created 2026-12-07 14:10 · updated 2026-12-22 02:14_
   - `fixed_2026_12_19_regex_split`: Applied 08:20 (morning check): live /config/packages/ura_wall_aggregates.yaml line now {{ ew | regex_replace('[.;].*$', '') if ew else '' }} (backup .claude/scratch/ura_wall_aggregates.yaml.bak-20261219-regexsplit); same line committed o...
   - `gap_watch_2026_12_22`: Ran scripts/ura_v9/ks_release_watch.py: ks_version_seen 2026.12.6, 23 newer releases (to 2026.12.29). Keyword matches only, none verified on a panel: chart cards (12.8-12.27) -> home.tiles, energy.charts; popups/page depth (12.8-12.28) -...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NM-ROUTING-FORM-UNREAD-1` - Per-person alert routing set in the settings form is saved where the alert router never looks, so it silently does nothing — _#2 · WSJF 2.4 · v5 tc3 u4 /e5 ⚠_
+thread: **notifications** - status: **in_progress** - approval: **implied**
+_created 2026-12-22 14:14 · updated 2026-12-22 15:11 · initial_
+- **Problem / Solution:**
+  - Problem: the Notifications settings form lets you choose, per person, which channels get which alerts (and per alert type), but it saves those choices in one place while the part that actually sends alerts reads them from another. Anythi...
+- **Origin:** 2026-12-22 - found while applying PICK A routing (outdoor-person -> push + WhatsApp) as config-first
+- **Why:** Form writes options top-level {person_id: {...}} (config_flow.py ~10655-10670, _coerce_overrides ~10529); router reads person_cfg[CONF_NM_PERSON_HAZARD_OVERRIDES] / [CONF_NM_PERSON_ROUTING_MATRIX] inside CONF_NM_PERSONS entries (notifica...
+- **Next:** Build (ura-builder, worktree) -> 3 framing-disjoint reviews -> deploy -> live check (test button + notification_log one row per visit).
+- **Tags:** tier-2
+- **Parsimony:** [BUILD] Routing chosen in the NM form never changes which channels fire
+- **Forensic keys (1):**
+  - `plan_review_2026_12_22`: FIX-THE-PLAN (G-HIGH-1 repeats kept, HIGH-2 pending window, MED-3 exit list, MED-4 paging literal) -> all fixed in the clean rewrite; build dispatched.
+
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -897,7 +880,7 @@ _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
   - `INSTANCE_2026_12_21_android_tab_bar`: Operator screenshot (Wigton, Android phone, HA app): the phone bottom tab bar sat under Android's own navigation buttons (back / recents drawn over the icons). Cause: bar pinned at bottom:0, fixed 58px, ignoring the screen-edge inset. FI...
   - `INSTANCE_2026_12_21_charger_only_energy_page`: Found while saving: since Energy was switched on at Wigton for the car charger only (v5.109.1), the generator added Madrone's battery/solar Energy page and refused every Wigton save (UNRESOLVED: Envoy/SPAN/battery sensors). FIXED: the En...
 
-### `WIGTON-G5-BASELINE-WEEK-1` - Measure the Wigton presence re-trigger baseline over an ordinary week — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-G5-BASELINE-WEEK-1` - Measure the Wigton presence re-trigger baseline over an ordinary week — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
 _created 2026-11-28 23:45 · updated 2026-12-22 08:29_
 - **⏰ Due:** 2026-12-29 09:00 — One-shot recorder read: did any anti_interference switch go off from the device side again?
@@ -910,7 +893,7 @@ _created 2026-11-28 23:45 · updated 2026-12-22 08:29_
   - `measured_2026_12_07_overnight`: MEASURED (ura-prober, read-only, recorder 11-30 00:00..12-07 00:00 CST; full tables in docs/planning/AUDIT_wigton_g5_baseline_week_2026_12_07.md; runbook G5 row updated). Fleet median 2.4 re-triggers/unit/day (Thanksgiving 2.0), so the G...
   - `default_taken_2026_12_08_overnight`: Leg (1) default taken (recommend-don't-menu rule 2: Tier 1, reversible, docs only, no veto since 12-07 02:05): 11-30..12-06 accepted as the G5 baseline week (fleet 2.4/day, pass line ~1.2; Master Bath excluded as a burst). Added on the r...
 
-### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
 _created 2026-10-10 16:00 · updated 2026-12-22 14:12_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
@@ -975,6 +958,26 @@ _created 2026-10-10 16:00 · updated 2026-12-22 14:12_
   - `applied_2026_10_17`: Operator-approved, applied 2026-10-18 02:41 CDT via a one-shot token, read back OK. G4 retune: anti_interference ON for Chinenye (0xa4c138a55ceaf91b), Gym, Living Room, Master Bath; Gym static 10->6; Master Bath fading 60->120; Master Be...
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
+
+### `PERIMETER-ALERT-STORM-AWAY-1` - One stranger walking the yard while away sends ~200 messages in an hour: alert once per visit, not per camera per NVR per channel — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **security** - status: **in_progress** - approval: **explicit**
+_created 2026-12-22 08:34 · updated 2026-12-22 15:11 · initial_
+- **⏰ Due:** 2026-12-23 09:00 — Read Frigate 2 SonoffWindow person events since 15:05 12-22 (docker exec frigate curl /api/events): any with feet y<0.56 and x>0.19 means the mask still is not applied.
+- **Problem / Solution:**
+  - Problem: while the house is away, every outdoor person detection is CRITICAL and goes to all four channels (Pushover, phone push, WhatsApp, iMessage). The same camera fires once from Protect and once from Frigate, the 5-minute cooldown i...
+- **Origin:** 2026-12-22 - Operator: 'Too much right? Recommendations?' on 4 messages per detection
+- **Next:** Build (ura-builder, worktree) -> 3 framing-disjoint reviews -> deploy -> live check (test button + notification_log one row per visit).
+- **Refs:** custom_components/universal_room_automation/const.py:2519; custom_components/universal_room_automation/const.py:5415
+- **Forensic keys (9):**
+  - `operator_2026_12_22`: Too much right? Recommendations?
+  - `evidence_2026_12_22`: notification_log 12-21 16:15-17:10Z: ~50 perimeter_alert audit rows routed companion,imessage,pushover,whatsapp; same-second pairs g5_bullet_person_detected + g5_bullet_person_occupancy_2, hot_tub, pool_equipment, front_side_ptz. Live kn...
+  - `operator_decision_2026_12_22`: Operator: 'One visit becomes one alert, and outdoor-person alerts go only to push and WhatsApp. Yes' -> PICK A: per-visit dedup build (Tier 2) + outdoor-person alerts routed to push + WhatsApp only.
+  - `finding_2026_12_22_routing`: Config-first check for the routing half FAILED: the per-person routing form saves where the router never reads (NM-ROUTING-FORM-UNREAD-1). Folding that fix into this build; routing set via the form after ship.
+  - `INSTANCE_2026_12_22_sonoffwindow`: Probe 14:52: Sonoff window cam = top exterior_person source (316 of 72h rows; next G5 bullet 106). Vector = URA perimeter_alert on Frigate 2 binary_sensor.sonoffwindow_person_occupancy (camera.sonoffwindow in CM perimeter_cameras); Prote...
+  - `operator_2026_12_22_sonoff`: '1 + 2' = Frigate required zone on the Sonoff window camera (walk-in approach only) AND the alert-storm build (one alert per visit, outdoor-person to push + WhatsApp).
+  - `INSTANCE_2026_12_22_mask_not_live`: CORRECTION: the probe's 'mask cut edges 14/h -> 0-3/h' was WRONG. All 6 person events after the 08:29 street_band edit had feet at y 0.51-0.52, inside the mask; Frigate 2 (0.18.4) had run since 12-21 09:26 and never loaded the file edit ...
+  - `plan_2026_12_22`: docs/planning/PLANNING_perimeter_alert_storm_and_routing.md written; plan review running. Key finding: CRITICAL exterior_person alerts re-send to every channel every 5 min while away (194 repeats in 7 days, all delivered) - the main volu...
+  - `plan_review_2026_12_22`: FIX-THE-PLAN (G-HIGH-1 repeats kept, HIGH-2 pending window, MED-3 exit list, MED-4 paging literal) -> all fixed in the clean rewrite; build dispatched.
 
 ## 🔍 Review (1)
 _under review_
