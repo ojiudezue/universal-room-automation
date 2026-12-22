@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T02:32:27-06:00_ - _Data commit: `38fc145c3348`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T03:25:08-06:00_ - _Data commit: `730046430539`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -31,16 +31,18 @@ _measuring; truth not yet known_
 
 ### `EC-CFG-NOT-APPLIED-1222-1` - Madrone 12-22 night: URA asked the battery to charge from the grid, the Enphase cloud never applied it, so the top-up didn't happen -> find why (restart at 02:06, cloud, or command path) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **investigating** - approval: **implied**
-_created 2026-12-22 03:24 · initial_
+_created 2026-12-22 03:24 · updated 2026-12-22 07:17 · initial_
+- **⏰ Due:** 2026-12-23 03:00 — Did the cloud switch go on during tonight's arbitrage charge? Read switch.iq_battery_hacs_charge_battery_from_grid history + WriteVerifier log.
 - **Problem / Solution:**
   - Problem: overnight at Madrone, URA's arbitrage step turned battery grid-charging on so the battery would top up on cheap power. The Enphase cloud switch never went on (its last 'on' was 12-19), and at 02:46 the write check paged CRITICAL...
 - **Origin:** 2026-12-22 - Operator sent a screenshot of the CRITICAL page at 03:17 CST and asked what it is.
 - **Why:** An arbitrage charge that silently doesn't happen costs the next peak; the page was correct, so the cause needs finding.
-- **Next:** Probe (read-only): the full log from 02:06 to 02:50 for the charge_from_grid command and the HACS Enphase integration's response/errors; compare with 12-19 08:49Z when the cloud did go on. Verdict: cloud/integration fault vs URA command ...
+- **Next:** Check at tonight's off-peak charge window whether charge_from_grid applies; if the gateway link is still degraded, card the gateway connectivity (power-cycle the IQ Gateway is the operator action) and fold into EC-ENPHASE-CONNECTIVITY-RE...
 - **Refs:** custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
-- **Forensic keys (2):**
+- **Forensic keys (3):**
   - `tier`: 1
   - `evidence_2026_12_22`: Log 02:46:35 energy_battery 'Attainability CHARGING: observed charge_from_grid ON->OFF after 4 ticks (operator manual flip or Enphase revert)'; 02:46:54 WriteVerifier MISMATCH commanded=True oracle=off. Recorder: switch.iq_battery_hacs_c...
+  - `reload_2026_12_22`: 07:17 operator-asked reload of the enphase_ev entry (01KR1YNV...): returned 200, but sensor.enphase_cloud_hacs_service_status stays 'degraded' and sensor.site_5700967_gateway_last_reported is unavailable. Local Envoy also timing out (enp...
 
 ## 🧭 Pre-planning (15)
 _idea being decomposed_
@@ -986,8 +988,8 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 
 ### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#7 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **in_progress** - approval: **unreviewed**
-_created 2026-12-20 12:48 · updated 2026-12-22 02:08 · refined_
-- **⏰ Due:** 2026-12-22 08:00 — Wigton morning steps, in order: (1) check house state is no longer sleep, then restart Wigton (v5.109.9 already installed). (2) HVAC re-enable: coordinator on, observation off, arrester ON, Omonele immune. Right after that options save, ...
+_created 2026-12-20 12:48 · updated 2026-12-22 07:17 · refined_
+- **⏰ Due:** 2026-12-22 23:20 — L3: after Wigton Sleep (~23:00), Downstairs and Upstairs at 71/76 (read climate entities + ura_activity_log climate_write). Then L6 at 07:15 12-23 (arrester ledger one-shot, no hold Repairs). Then Build 2 (per-zone heat, Master Suite 71/...
 - **Problem / Solution:**
   - Problem: URA lets each zone have its own cooling range (Dynamic Preset Management) but every zone gets the same house-wide heating numbers, and DPM only runs inside the Energy coordinator, so a house without solar/battery gets no per-zon...
 - **Origin:** 2026-12-20 - Operator on Wigton climate: 'we built all this thermostat abstraction layer in URA for this purpose. Does it not work' / 'We have DPM' / 'It adjusts the range' / 'what is the most parsimonious and smallest change we can make...
@@ -996,12 +998,14 @@ _created 2026-12-20 12:48 · updated 2026-12-22 02:08 · refined_
 - **Tags:** tier-2db, institutional-context, numbers-get-knobs, hvac-state-of-play-required
 - **Parsimony:** [BUILD (portability), after the garage + training arcs per operator order; Wigton today: Omonele sets ecobee comfort settings.] No per-zone heating range anywhere in URA.
 - **Refs:** docs/planning/PLANNING_wigton_climate_stage.md
-- **Forensic keys (5):**
+- **Forensic keys (7):**
   - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
   - `finding_2026-12-21_half_built`: Operator: 'I thought we built this already?' Half right. Per-zone overrides exist (domain_coordinators/preset_overrides.py: PresetOverride.zone_id, get_active_overrides, resolve_range) and drive guest mode + DPM per zone, but resolve onl...
   - `plan_reviews_2026-12-21`: Tier 3 plan reviews: completeness FIX-PLAN (HIGH select-style x per-zone), build-prediction FIX-PLAN (H1 _CTX.baseline signature, H2 fields not clearable). All folded in 079396e60 as one clean doc; orchestrator rulings: per-zone pair for...
   - `progress_2026-12-21_b1_reviews`: Build 1 (ecobee range hold) on build/dpm-per-zone-heat-b1, head 8a42cbafd + develop merged (c8792580a). Reviews: A SHIP (4 LOW doc); B FIX-REQUIRED (no-claim mis-read as manual, trip-wire silent under gate d, O2 dropped) -> fixed in fix-...
   - `progress_2026-12-22_ship`: v5.109.9 shipped with Build 1 (Tier-3 operator go 2026-12-22). Installed at both houses. Madrone restarted at 02:06: setup 15.7 s, no URA errors, Show setup page switch on. Wigton restart held because the house is asleep. The card stays ...
+  - `live_2026_12_22_morning`: Wigton restart 07:06 (v5.109.9); HVAC settings save 07:08 (arrester ON, Omonele immune); enable switch; restart 07:10 (enable switch alone does not start the coordinator). L1 PASS (Upstairs/Downstairs 72/77 heat_cool; Master Suite 68/78 ...
+  - `residual_preset_sensor_lag`: 55_hvac_zone_preset_zone_N lags the zone decision on ecobee zones (zone_1 'home' while Away; zone_0 'none' after -> home). Dashboard reads zone status and is right. Fix with Build 2.
 
 ## 🔍 Review (3)
 _under review_
@@ -2282,8 +2286,8 @@ _created 2026-12-21 18:04 · updated 2026-12-21 19:23 · initial_
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#7 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-22 02:09 · refined ×6_
-- **⏰ Due:** 2026-12-22 08:30 — Setup tab live: (1) Madrone v9 generate --save failed at 02:12: an SSH tunnel to ha:supervisor:80 is reset by the peer, likely port forwarding off in the Madrone SSH add-on. Fix the access path (forwarding setting or a LAN URL), then sav...
+_created 2026-12-20 11:49 · updated 2026-12-22 07:17 · refined ×6_
+- **⏰ Due:** 2026-12-22 12:00 — Madrone v9 save still blocked: SSH -L to ha:supervisor:80 is reset by peer. Try the HA LAN URL with a long-lived token path, or the SSH add-on forwarding setting; then save, screenshot, retire /ura-training sidebar.
 - **Problem / Solution:**
   - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
 - **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
@@ -2292,7 +2296,7 @@ _created 2026-12-20 11:49 · updated 2026-12-22 02:09 · refined ×6_
 - **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
 - **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
 - **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (15):**
+- **Forensic keys (16):**
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
   - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
@@ -2308,6 +2312,7 @@ _created 2026-12-20 11:49 · updated 2026-12-22 02:09 · refined ×6_
   - `operator_2026-12-21_dashboard_structure`: 'URA has stepped back? vs URA is setup? I want to see the 5 in the desktop look / Also it feels like this should be focused on: Rooms, Zones, House (if something needs training, if not not no) and then each coordinator (only the ones tha...
   - `operator_2026-12-21_hide_setup`: 'After it hits 75%, a checkbox to hide the tab should show up so training can essentially fad einto the background. As setting in URA (house level?) should control visibility?' -> design: Setup becomes a v9 tab (nav buttons are cards and...
   - `progress_2026-12-22_ship`: Shipped in v5.109.9. Madrone after its 02:06 restart: switch.ura_coordinator_manager_show_setup_page = on (S1 PASS at Madrone). The dashboard save is pending (see due).
+  - `live_2026_12_22_wigton`: Wigton v9 saved 07:16 with the Setup tab and the zone Climate page; switch.ura_coordinator_manager_show_setup_page on at both houses.
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#8 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
