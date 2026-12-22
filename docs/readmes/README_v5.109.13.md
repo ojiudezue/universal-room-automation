@@ -85,3 +85,14 @@ looked, so no routing change could be made from the UI.
   there.
 - Registry lookup for `_camera_key_for_sensor`: REGISTRY-NOT-NAMES-1 (unchanged, no new name inference added).
 - In-visit "still there / now at X" updates: parked (revival: operator asks).
+
+## Validated 2026-12-22 16:09 (live; both houses restarted 16:04)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Installed at both houses | PASS | manifest v5.109.13 at Madrone and Wigton; `_exterior_person_no_repeat` present in installed notification_manager.py |
+| House states | PASS | Madrone `away`, Wigton `home_day` at restart |
+| No new URA errors | PASS | Core log after restart: only two `RuntimeError: Executor shutdown has been called` lines at 16:04:31 for a Garage A sensor, during shutdown (HA executor closing; not URA code) |
+| D5 routing override saved | PASS | CM options `nm_person_hazard_overrides` = person.oji_udezue → exterior_person CRITICAL {companion, whatsapp}, HIGH {companion}; all other channels false |
+| Test button | as-expected | `button.ura_notification_manager_send_test_perimeter_alert` at 16:08:55 logs MEDIUM exterior_person → digest (delivered 0), `matrix_branch=legacy_fallback` (no MEDIUM override). The test button is MEDIUM, so it cannot exercise CRITICAL routing |
+| One alert per visit, no 5-min repeats, CRITICAL to push + WhatsApp only | PENDING | Needs the next real away-house visit; check notification_log for one CRITICAL summary row per visit with `matrix_branch=hazard_override`, channel companion,whatsapp, and no `[audit]` repeat rows (due 12-23 09:00 on PERIMETER-ALERT-STORM-AWAY-1) |
