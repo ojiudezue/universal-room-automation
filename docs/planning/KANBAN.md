@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T14:53:34-06:00_ - _Data commit: `314916352fc7`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T14:54:09-06:00_ - _Data commit: `2f3b85a2b22c`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -715,18 +715,19 @@ _created 2026-12-22 14:12 · initial_
 
 ### `PERIMETER-ALERT-STORM-AWAY-1` - One stranger walking the yard while away sends ~200 messages in an hour: alert once per visit, not per camera per NVR per channel — _#29 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **security** - status: **planned** - approval: **explicit**
-_created 2026-12-22 08:34 · updated 2026-12-22 14:53 · initial_
+_created 2026-12-22 08:34 · updated 2026-12-22 14:58 · initial_
 - **Problem / Solution:**
   - Problem: while the house is away, every outdoor person detection is CRITICAL and goes to all four channels (Pushover, phone push, WhatsApp, iMessage). The same camera fires once from Protect and once from Frigate, the 5-minute cooldown i...
 - **Origin:** 2026-12-22 - Operator: 'Too much right? Recommendations?' on 4 messages per detection
-- **Next:** Me: Tier 2 plan + build: (1) one alert per visit across Protect/Frigate legs of the same camera and escalations, (2) NM-ROUTING-FORM-UNREAD-1 fix, then set Oji outdoor-person -> push + WhatsApp. Then NM-WHATSAPP-SECOND-LINE-SENDER-1.
+- **Next:** Me: (1) draw a walk-in required zone on Frigate 2 SonoffWindow from a snapshot, apply with backup, record in homelab CONFIGS.md; (2) Tier 2 plan for per-visit dedup + NM-ROUTING-FORM-UNREAD-1, then build.
 - **Refs:** custom_components/universal_room_automation/const.py:2519; custom_components/universal_room_automation/const.py:5415
-- **Forensic keys (5):**
+- **Forensic keys (6):**
   - `operator_2026_12_22`: Too much right? Recommendations?
   - `evidence_2026_12_22`: notification_log 12-21 16:15-17:10Z: ~50 perimeter_alert audit rows routed companion,imessage,pushover,whatsapp; same-second pairs g5_bullet_person_detected + g5_bullet_person_occupancy_2, hot_tub, pool_equipment, front_side_ptz. Live kn...
   - `operator_decision_2026_12_22`: Operator: 'One visit becomes one alert, and outdoor-person alerts go only to push and WhatsApp. Yes' -> PICK A: per-visit dedup build (Tier 2) + outdoor-person alerts routed to push + WhatsApp only.
   - `finding_2026_12_22_routing`: Config-first check for the routing half FAILED: the per-person routing form saves where the router never reads (NM-ROUTING-FORM-UNREAD-1). Folding that fix into this build; routing set via the form after ship.
   - `INSTANCE_2026_12_22_sonoffwindow`: Probe 14:52: Sonoff window cam = top exterior_person source (316 of 72h rows; next G5 bullet 106). Vector = URA perimeter_alert on Frigate 2 binary_sensor.sonoffwindow_person_occupancy (camera.sonoffwindow in CM perimeter_cameras); Prote...
+  - `operator_2026_12_22_sonoff`: '1 + 2' = Frigate required zone on the Sonoff window camera (walk-in approach only) AND the alert-storm build (one alert per visit, outdoor-person to push + WhatsApp).
 
 ### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#30 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
