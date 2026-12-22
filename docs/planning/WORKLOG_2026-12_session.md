@@ -31,3 +31,4 @@
 - 2026-12-22 10:17 **v5.109.10** — URA v5.109.10: notification digests accept the time the settings form saves (cards: NM-DIGEST-TIME-HHMMSS-1,SUITE-ORDER-POLLUTION-1,TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1)
 - 2026-12-22 14:15 **v5.109.11** — URA v5.109.11: per-zone comfort ranges (Wigton Master Suite runs its own numbers) (cards: DPM-PER-ZONE-HEAT-1)
 - 2026-12-22 14:59 **v5.109.12** — v5.109.12 — Thermostat min heat/cool gap may go down to 3 °F (cards: WIGTON-NARROW-RANGES-1)
+- 2026-12-22 16:01 **v5.109.13** — URA v5.109.13: one outdoor-person alert per visit, and the routing form now routes (cards: PERIMETER-ALERT-STORM-AWAY-1,NM-ROUTING-FORM-UNREAD-1)
