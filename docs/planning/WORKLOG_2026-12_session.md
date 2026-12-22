@@ -27,3 +27,4 @@
 - 2026-12-21 15:21 **v5.109.6** — v5.109.6 — Publish the garage controller snapshot (cards: GARAGE-ARRIVE-DEPART-AUTO-1)
 - 2026-12-21 15:35 **v5.109.7** — URA v5.109.7 — Garage: show the derived cameras right after start (cards: GARAGE-ARRIVE-DEPART-AUTO-1)
 - 2026-12-21 21:28 **v5.109.8** — URA v5.109.8: settings saves no longer reset switches to their defaults (cards: EC-SWITCH-RESTORE-ON-RELOAD-1)
+- 2026-12-22 01:59 **v5.109.9** — URA v5.109.9: ecobee holds URA's numbers by default, hold trip-wire, and the v9 Setup tab (cards: DPM-PER-ZONE-HEAT-1,DECISION-TRAINING-MODE-1)
