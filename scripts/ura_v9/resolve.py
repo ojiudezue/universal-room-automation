@@ -132,6 +132,42 @@ class Resolver:
             self._missing.append(f"ura_person:{person_key}:{suffix}")
         return None
 
+    # --- HVAC coordinator (registry unique_ids; entity ids differ per house, e.g. Wigton's numbered "..._50_zone_0_status")
+    HVAC_DEVICE_UID = "universal_room_automation_hvac_coordinator_mode"
+    _HVAC_ZONE_RE = re.compile(r"^universal_room_automation_hvac_coordinator_(zone_[a-z0-9_]+?)_status$")
+
+    def _hvac_device(self):
+        eid = self.by_uid.get(("universal_room_automation", self.HVAC_DEVICE_UID))
+        return (self.ent.get(eid) or {}).get("device_id") if eid else None
+
+    def hvac_uid(self, unique_id: str):
+        """Entity id of a URA HVAC coordinator entity by its exact unique_id (not recorded; callers pass the id through
+        ura_entity). An enabled entity on the HVAC coordinator's device when that device is known, else None."""
+        eid = self.by_uid.get(("universal_room_automation", unique_id))
+        e = self.ent.get(eid) if eid else None
+        if not e or e.get("disabled_by"):
+            return None
+        dev = self._hvac_device()
+        if dev and e.get("device_id") and e["device_id"] != dev:
+            return None
+        return eid
+
+    def hvac_zones(self):
+        """HVAC zones from the registry: [(zone_id, status entity, preset entity or None)], ordered by the zone number.
+        HVAC zone ids are the coordinator's own (Madrone zone_1..3, Wigton zone_0..2), never the house zones."""
+        found = []
+        for (plat, uid), _eid in self.by_uid.items():
+            m = self._HVAC_ZONE_RE.match(uid) if plat == "universal_room_automation" and isinstance(uid, str) else None
+            st = self.hvac_uid(uid) if m else None
+            if st:
+                zid = m.group(1)
+                found.append((zid, st, self.hvac_uid(f"universal_room_automation_hvac_zone_preset_{zid}")))
+
+        def key(z):
+            n = re.search(r"(\d+)$", z[0])
+            return (0, int(n.group(1)), z[0]) if n else (1, 0, z[0])
+        return sorted(found, key=key)
+
     def ura_entity(self, entity_id: str, required=True, record=True):
         """A URA house-level entity named explicitly; must be a URA-platform entity in the registry."""
         e = self.ent.get(entity_id)

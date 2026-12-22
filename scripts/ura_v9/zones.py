@@ -30,11 +30,12 @@ def zone_ents(R, zone, cfg, rooms):
     # HVAC zone by thermostat (registry unique ids, then the status attribute names the thermostat)
     E["hz"] = E["hst"] = E["hpre"] = None
     E["stat"] = R.ext(cfg["zone_thermostat"], required=False) if cfg.get("zone_thermostat") else None
-    for n in (1, 2, 3, 4, 5, 6):
-        st = R.ura(f"universal_room_automation_hvac_coordinator_zone_{n}_status", required=False)
+    # E.hz is a display number (1-based position): Madrone zone_1..3 -> 1..3, Wigton zone_0..2 -> 1..3 (0 would read as none)
+    for i, (zid, _st, _pre) in enumerate(R.hvac_zones(), 1):
+        st = R.ura(f"universal_room_automation_hvac_coordinator_{zid}_status", required=False)
         if st and E["stat"] and (R.state(st) or {}).get("attributes", {}).get("climate_entity") == E["stat"]:
-            E["hz"], E["hst"] = n, st
-            E["hpre"] = R.ura(f"universal_room_automation_hvac_zone_preset_zone_{n}", required=False)
+            E["hz"], E["hst"] = i, st
+            E["hpre"] = R.ura(f"universal_room_automation_hvac_zone_preset_{zid}", required=False)
             break
     E["cams"] = [c for c in (cfg.get("zone_cameras") or []) if R.ext(c, required=False)]
     E["ac"] = R.ext(cfg["hvac_ac_load_sensor"], required=False) if cfg.get("hvac_ac_load_sensor") else None
