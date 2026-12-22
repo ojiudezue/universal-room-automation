@@ -149,9 +149,7 @@ DOCS = [{"id": "ura-wall", "title": "URA wall"}, {"id": "ura-wall-probe", "title
 @pytest.fixture
 def zipf(tmp_path, monkeypatch):
     monkeypatch.setattr(PUSH, "in_quiet_window", lambda *a, **k: False)
-    z = tmp_path / "p.zip"
-    z.write_bytes(b"zipbytes")
-    return z
+    return _pkg(tmp_path, keys=())  # a real package with no cards: the registry check passes on any panel
 
 
 def test_push_installs_then_skips_when_unchanged(zipf):
@@ -189,8 +187,7 @@ def test_push_document_failure_raises(zipf, bad):
 
 def test_push_refuses_in_quiet_window(tmp_path, monkeypatch):
     monkeypatch.setattr(PUSH, "in_quiet_window", lambda *a, **k: True)
-    z = tmp_path / "p.zip"
-    z.write_bytes(b"x")
+    z = _pkg(tmp_path)
     ks = FakeKS()
     with pytest.raises(PUSH.PushError):
         PUSH.push(z, DOCS, "0.4.0", _call=ks)
@@ -202,3 +199,73 @@ def test_force_plugin_reinstalls(zipf):
     ks = FakeKS(version="0.4.0", enabled=True)
     PUSH.push(zipf, DOCS, "0.4.0", force_plugin=True, _call=ks)
     assert "installPlugin" in ks.calls
+
+
+# ------------------------------------------------------------------ 12-22 panel card registry lost kpi
+def _pkg(tmp_path, keys=("kpi", "room")):
+    import io
+    import json as _j
+    import zipfile as _z
+    buf = io.BytesIO()
+    with _z.ZipFile(buf, "w") as z:
+        z.writestr("kiosk-satellite-plugin.json", _j.dumps({"id": "ura-cards", "dashboard": {"cards": [{"key": k} for k in keys]}}))
+    p = tmp_path / "pkg.zip"
+    p.write_bytes(buf.getvalue())
+    return p
+
+
+class RegistryKS(FakeKS):
+    def __init__(self, registered, **kw):
+        super().__init__(**kw)
+        self.registered = registered
+
+    def __call__(self, cmd, body=None, panel="master", check_window=True):
+        if cmd == "dashboardPluginCards":
+            self.calls.append(cmd)
+            return {"ok": True, "data": [{"type": t} for t in self.registered]}
+        return super().__call__(cmd, body, panel, check_window)
+
+
+def test_push_refuses_when_registry_lacks_a_declared_card(tmp_path, monkeypatch):
+    monkeypatch.setattr(PUSH, "in_quiet_window", lambda *a, **k: False)
+    z = _pkg(tmp_path)
+    ks = RegistryKS(["plugin:ura-cards/room"], version="0.4.4", enabled=True)
+    with pytest.raises(PUSH.PushError, match="plugin:ura-cards/kpi"):
+        PUSH.push(z, DOCS, "0.4.4", _call=ks)
+    assert "dashboardPut" not in ks.calls
+
+
+def test_push_saves_when_registry_has_every_card(tmp_path, monkeypatch):
+    monkeypatch.setattr(PUSH, "in_quiet_window", lambda *a, **k: False)
+    z = _pkg(tmp_path)
+    ks = RegistryKS(["plugin:ura-cards/room", "plugin:ura-cards/kpi", "plugin:other/x"])
+    PUSH.push(z, DOCS, "0.4.4", _call=ks)
+    assert ks.calls.count("dashboardPut") == 2
+
+
+def test_manifest_card_types_of_the_real_package():
+    z = sorted((PUSH.Path(PUSH.__file__).resolve().parents[1] / "out" / "native").glob("ura-cards-*.zip"))[-1]
+    types = PUSH.manifest_card_types(z.read_bytes())
+    assert "plugin:ura-cards/kpi" in types and len(types) == 13
+
+
+def test_push_skips_install_when_panel_has_the_same_bytes_without_hash_file(tmp_path, monkeypatch):
+    import hashlib
+    monkeypatch.setattr(PUSH, "in_quiet_window", lambda *a, **k: False)
+    z = _pkg(tmp_path, keys=())
+    sha = hashlib.sha256(z.read_bytes()).hexdigest()
+
+    class ShaKS(FakeKS):
+        def __call__(self, cmd, body=None, panel="master", check_window=True):
+            if cmd == "listPlugins":
+                self.calls.append(cmd)
+                return {"ok": True, "data": [{"id": "ura-cards", "version": "0.4.4", "enabled": True, "sha256": sha}]}
+            return super().__call__(cmd, body, panel, check_window)
+
+    ks = ShaKS()
+    assert not (tmp_path / ".pushed_plugin_master").exists()
+    out = PUSH.push(z, DOCS, "0.4.4", _call=ks)
+    assert "installPlugin" not in ks.calls and out["plugin"].startswith("unchanged")
+    ks2 = ShaKS()
+    PUSH.push(z, DOCS, "0.4.5", _call=ks2)  # other version: install
+    assert "installPlugin" in ks2.calls

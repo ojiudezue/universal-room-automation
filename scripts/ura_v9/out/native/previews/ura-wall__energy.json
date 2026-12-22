@@ -302,11 +302,11 @@
  ],
  "usable": 1088.0,
  "timing": {
-  "draw": 330,
-  "encode": 270,
-  "readback": 171,
+  "draw": 239,
+  "encode": 409,
+  "readback": 201,
   "pixelRatio": 1.0,
-  "bytes": 90155,
+  "bytes": 105704,
   "fresh": false
  }
 }

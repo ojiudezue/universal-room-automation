@@ -362,9 +362,9 @@
  ],
  "usable": 1088.0,
  "timing": {
-  "draw": 229,
-  "encode": 337,
-  "readback": 175,
+  "draw": 305,
+  "encode": 303,
+  "readback": 161,
   "pixelRatio": 1.0,
   "bytes": 100770,
   "fresh": false

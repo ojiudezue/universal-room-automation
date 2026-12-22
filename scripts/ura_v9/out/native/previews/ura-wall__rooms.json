@@ -1285,11 +1285,11 @@
  ],
  "usable": 1088.0,
  "timing": {
-  "draw": 369,
-  "encode": 776,
-  "readback": 473,
+  "draw": 487,
+  "encode": 757,
+  "readback": 447,
   "pixelRatio": 1.0,
-  "bytes": 398432,
+  "bytes": 398858,
   "fresh": false
  }
 }

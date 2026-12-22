@@ -74,11 +74,26 @@ def _ok(r, what):
 
 
 def plugin_state(panel="master", _call=None):
-    """(version, enabled) of ura-cards on the panel, (None, False) when absent."""
+    """(version, enabled, sha256) of ura-cards on the panel, (None, False, None) when absent."""
     _call = _call or call
     r = _ok(_call("listPlugins", panel=panel, check_window=False), "listPlugins")
     p = next((p for p in r.get("data", []) if p.get("id") == PLUGIN_ID), None)
-    return (p.get("version"), bool(p.get("enabled"))) if p else (None, False)
+    return (p.get("version"), bool(p.get("enabled")), p.get("sha256")) if p else (None, False, None)
+
+
+def manifest_card_types(zip_bytes: bytes) -> list[str]:
+    import io
+    import zipfile
+    m = json.loads(zipfile.ZipFile(io.BytesIO(zip_bytes)).read("kiosk-satellite-plugin.json"))
+    return [f"plugin:{m['id']}/{c['key']}" for c in (m.get("dashboard") or {}).get("cards", [])]
+
+
+def registry_gaps(zip_bytes: bytes, panel="master", _call=None) -> list[str]:
+    """Card types the package declares that the panel's dashboardPluginCards does not list."""
+    _call = _call or call
+    r = _ok(_call("dashboardPluginCards", panel=panel, check_window=False), "dashboardPluginCards")
+    have = {c.get("type") for c in r.get("data", [])}
+    return [t for t in manifest_card_types(zip_bytes) if t not in have]
 
 
 def push(zip_path: Path, docs: list[dict], version: str, panel="master", force_plugin=False, state_dir: Path | None = None, _call=None,
@@ -99,8 +114,11 @@ def push(zip_path: Path, docs: list[dict], version: str, panel="master", force_p
     data = zip_path.read_bytes()
     h = hashlib.sha256(data).hexdigest()
     hf = (state_dir or zip_path.parent) / f".pushed_plugin_{panel}"
-    have_v, enabled = plugin_state(panel, _call)
-    unchanged = hf.exists() and hf.read_text().strip() == h and have_v == version and enabled
+    have_v, enabled, have_sha = plugin_state(panel, _call)
+    # the panel's own sha256 counts as well as the local hash file: a clean checkout has no hash file, and KS refuses
+    # to reinstall the same bytes (400 "This package is already installed", 12-22)
+    same_bytes = have_sha == h or (hf.exists() and hf.read_text().strip() == h)
+    unchanged = same_bytes and have_v == version and enabled
     if force_plugin or not unchanged:
         if hf.exists():
             hf.unlink()  # forget the old hash first: a failure below must lead to a retry, not a skip
@@ -111,6 +129,13 @@ def push(zip_path: Path, docs: list[dict], version: str, panel="master", force_p
         hf.write_text(h)
     else:
         out["plugin"] = f"unchanged {version}, enabled"
+    # 12-22: the panel listed ura-cards 0.4.4 as installed+enabled with kpi in its manifest, but kpi was missing from
+    # dashboardPluginCards, so every kpi drew as a grey box with its type name. Reinstalling the same bytes is refused,
+    # so "unchanged" said nothing about it. Check the card registry itself before saving any document.
+    missing = sorted(set(registry_gaps(data, panel, _call)))
+    if missing:
+        raise PushError(f"panel card registry is missing {missing} although {PLUGIN_ID} {version} is installed and enabled; "
+                        "no document saved. Installing any plugin package (a version bump) rebuilt it on 12-22")
     have = {d["id"] for d in _ok(_call("dashboardList", panel=panel, check_window=False), "dashboardList").get("data", [])}
     for d in docs:
         if d["id"] not in have:
