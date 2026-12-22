@@ -18451,6 +18451,11 @@ class URASetupDurationSensor(AggregationEntity, SensorEntity):
                 "completed_at": telem.get("completed"),
                 "coordinator_count": telem.get("coordinator_count"),
                 "room_count": telem.get("room_count"),
+                # EC-SWITCH-RESTORE-ON-RELOAD-1 D3: display only; the
+                # counters live in hass.data (cm_rebind.cm_rebind_stats).
+                "cm_rebind": dict(
+                    self.hass.data.get(DOMAIN, {}).get("cm_rebind_stats") or {}
+                ),
             }
         except Exception:
             _LOGGER.debug("URASetupDurationSensor: extra_state_attributes read failed", exc_info=True)

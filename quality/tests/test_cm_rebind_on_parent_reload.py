@@ -1,0 +1,637 @@
+"""EC-SWITCH-RESTORE-ON-RELOAD-1 (option B): CM entities rebind after a parent reload.
+
+PLANNING_cm_entity_restore_on_parent_reload.md. Every test here sets up the
+REAL integration + Coordinator Manager entries on a real HA core (real
+``async_setup_entry`` / ``async_unload_entry``, real platforms, real
+``hass.config_entries.async_reload``) and drives real parent reloads.
+
+D0 (fail closed, #62): the CM entry's switch/number/select/time entities are
+enumerated from the ENTITY REGISTRY. Each is set to a non-default value through
+its HA service; the coordinator/hass.data attributes that change ARE the
+mapping (observed, not hand-copied). Each entity must land in exactly one of:
+COORD (a coordinator attribute moved), OPTIONS (it wrote CM/parent options, the
+coordinator re-reads them at setup), or the reasoned EXCLUSIONS table. Anything
+else fails the test.
+"""
+from __future__ import annotations
+
+import asyncio
+import importlib
+import re
+from datetime import timedelta
+from enum import Enum
+from unittest.mock import AsyncMock
+
+import pytest
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
+from homeassistant.core import CoreState
+from homeassistant.util import dt as dt_util
+
+from test_sc_garage_lockout_real_ha import _real_core_globals, hass  # noqa: F401
+
+import custom_components.universal_room_automation as ura
+from custom_components.universal_room_automation import cm_rebind
+from custom_components.universal_room_automation.const import COORDINATOR_ENABLED_KEYS
+
+DOMAIN = "universal_room_automation"
+_PLATFORMS = ("sensor", "binary_sensor", "switch", "button", "number", "select", "time", "config_flow")
+_SETTABLE = ("switch", "number", "select", "time")
+
+# Reasoned exclusions (unique_id -> why it is not set in the matrix).
+EXCLUSIONS: dict[str, str] = {
+    **{
+        f"{DOMAIN}_{cid}_coordinator_enabled": "structural: decides which coordinators run (options-owned; a toggle reloads)"
+        for cid in COORDINATOR_ENABLED_KEYS
+    },
+    f"{DOMAIN}_cm_house_state_override": "transient operator override; plan §12 (must not be re-asserted)",
+    f"{DOMAIN}_house_state_override": "transient operator override; plan §12 (must not be re-asserted)",
+    f"{DOMAIN}_presence_house_state_override": "transient operator override; plan §12 (must not be re-asserted)",
+    f"{DOMAIN}_egress_identity_face_failsafe_drill": "drill; plan §12 (persisting it is wrong)",
+    f"{DOMAIN}_memory_nm_conditioning": "entity is the source of truth (consumers read the entity); no coordinator copy",
+}
+
+# Keys an entity moves that are bookkeeping, not its value (never compared).
+IGNORED_KEYS: dict[str, str] = {
+    "hvac._s10_records_gen": "S10 record generation counter; restarts at 0 on every new HVACCoordinator",
+    "cm.options[hvac_temp_arrester_override_was_active]": "restart marker; read and cleared by "
+    "HVACCoordinator._settle_tao_restart_marker at boot by design",
+}
+
+# Measured 2026-12-21 on this harness, option B as planned: these lose their
+# value across a parent reload even WITH the CM rebind. Mechanism: between the
+# new coordinators starting and the CM rebind, these switches write state
+# reading the NEW coordinator's default (is_on reads the coordinator live), and
+# HA's restore cache stores hass.states at entity removal
+# (homeassistant/helpers/restore_state.py:251-266), so the rebind restores the
+# polluted default. See the plan amendment request in the build report.
+B_RESIDUAL = frozenset({
+    "switch.ura_energy_coordinator_battery_aware_ev_charging",
+    "switch.ura_energy_coordinator_energy_saver_pre_cool",
+    "switch.ura_energy_coordinator_evse_solar_aware_charging",
+    "switch.ura_energy_coordinator_evse_tou_management",
+    "switch.ura_energy_coordinator_grid_arbitrage",
+    "switch.ura_energy_coordinator_grid_import_cap",
+    "switch.ura_energy_coordinator_load_shedding",
+    "switch.ura_energy_coordinator_occupancy_weighted_prediction",
+    "switch.ura_energy_coordinator_smart_battery_fill",
+    "switch.ura_energy_coordinator_summer_peak_export",
+})
+
+_ISO = re.compile(r"^\d{4}-\d\d-\d\dT")
+
+
+# --------------------------------------------------------------------------
+# Real-setup harness
+# --------------------------------------------------------------------------
+
+
+class _Env:
+    def __init__(self, hass, parent, cm, log):
+        self.hass, self.parent, self.cm, self.log = hass, parent, cm, log
+
+    def setups(self, kind):
+        return [x for x in self.log if x[0] == kind]
+
+
+async def _setup_env(hass, *, cm_options=None):
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    from pytest_homeassistant_custom_component.common import (
+        MockConfigEntry, MockModule, mock_integration, mock_platform,
+    )
+
+    await dr.async_load(hass)
+    await er.async_load(hass)
+    log: list[tuple] = []
+
+    async def _setup(h, entry):
+        et = entry.data.get("entry_type")
+        parent_state = None
+        for ce in h.config_entries.async_entries(DOMAIN):
+            if ce.data.get("entry_type") == "integration":
+                parent_state = ce.state
+        log.append((et, parent_state))
+        return await ura.async_setup_entry(h, entry)
+
+    mock_integration(hass, MockModule(
+        DOMAIN, async_setup_entry=_setup, async_unload_entry=ura.async_unload_entry,
+    ))
+    for p in _PLATFORMS:
+        mock_platform(hass, f"{DOMAIN}.{p}", importlib.import_module(
+            f"custom_components.universal_room_automation.{p}"))
+    parent = MockConfigEntry(
+        domain=DOMAIN, title="URA",
+        data={"entry_type": "integration", "domain_coordinators_enabled": True},
+    )
+    parent.add_to_hass(hass)
+    cm = MockConfigEntry(
+        domain=DOMAIN, title="CM",
+        data={"entry_type": "coordinator_manager", "integration_entry_id": parent.entry_id},
+        options=cm_options if cm_options is not None else {
+            "energy_coordinator_enabled": True,
+            "hvac_coordinator_enabled": True,
+            "notification_manager_enabled": True,
+        },
+    )
+    cm.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(parent.entry_id)
+    await hass.async_block_till_done()
+    return _Env(hass, parent, cm, log)
+
+
+async def _teardown(env):
+    h = env.hass
+    unsub = h.data.get(DOMAIN, {}).pop("_cm_rebind_deadline_unsub", None)
+    if unsub is not None:
+        unsub()
+    for e in (env.cm, env.parent):
+        if e.state is ConfigEntryState.LOADED:
+            await h.config_entries.async_unload(e.entry_id)
+    await h.async_block_till_done()
+
+
+def _ec(hass):
+    return hass.data[DOMAIN]["coordinator_manager"].coordinators["energy"]
+
+
+_LINGER = [
+    pytest.mark.parametrize("expected_lingering_tasks", [True]),
+    pytest.mark.parametrize("expected_lingering_timers", [True]),
+    pytest.mark.asyncio,
+]
+
+
+def _real(f):
+    for m in reversed(_LINGER):
+        f = m(f)
+    return f
+
+
+# --------------------------------------------------------------------------
+# D0 matrix
+# --------------------------------------------------------------------------
+
+
+def _walk(obj, prefix, out, depth, seen):
+    if id(obj) in seen or depth > 3:
+        return
+    seen.add(id(obj))
+    d = getattr(obj, "__dict__", None)
+    if not isinstance(d, dict):
+        return
+    for k, v in list(d.items()):
+        if k == "hass":
+            continue
+        p = f"{prefix}.{k}"
+        if isinstance(v, Enum):
+            out[p] = v.value
+        elif isinstance(v, (bool, int, float, str)) or v is None:
+            out[p] = v
+        elif isinstance(v, dict):
+            for kk, vv in list(v.items())[:50]:
+                if isinstance(vv, (bool, int, float, str)):
+                    out[f"{p}[{kk}]"] = vv
+                elif type(vv).__module__.startswith("custom_components"):
+                    _walk(vv, f"{p}[{kk}]", out, depth + 1, seen)
+        elif type(v).__module__.startswith("custom_components"):
+            _walk(v, p, out, depth + 1, seen)
+
+
+def _fingerprint(hass):
+    out: dict = {}
+    seen: set = set()
+    for cid, c in hass.data[DOMAIN]["coordinator_manager"].coordinators.items():
+        _walk(c, cid, out, 0, seen)
+    for k, v in list(hass.data[DOMAIN].items()):
+        if isinstance(v, (bool, int, str)) and not isinstance(v, Enum):
+            out[f"D:{k}"] = v
+        elif k != "coordinator_manager" and type(v).__module__.startswith("custom_components"):
+            _walk(v, f"D:{k}", out, 0, seen)
+    return out
+
+
+def _volatile(v):
+    return (isinstance(v, float) and abs(v) > 1e5) or (isinstance(v, str) and bool(_ISO.match(v)))
+
+
+async def _set_non_default(hass, entity_id, domain, st):
+    if domain == "switch":
+        svc = "turn_off" if st.state == "on" else "turn_on"
+        await hass.services.async_call("switch", svc, {"entity_id": entity_id}, blocking=True)
+    elif domain == "number":
+        cur = float(st.state)
+        step = float(st.attributes.get("step", 1))
+        nv = cur + step if cur + step <= float(st.attributes["max"]) else cur - step
+        await hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": nv}, blocking=True)
+    elif domain == "select":
+        opt = next(o for o in st.attributes["options"] if o != st.state)
+        await hass.services.async_call("select", "select_option", {"entity_id": entity_id, "option": opt}, blocking=True)
+    elif domain == "time":
+        await hass.services.async_call("time", "set_value", {"entity_id": entity_id, "time": "03:17:00"}, blocking=True)
+
+
+async def _run_matrix(env, reload_coro_factory):
+    """Return (mismatched entity ids, report) after the given reload."""
+    from homeassistant.helpers import entity_registry as er
+
+    hass, cm, parent = env.hass, env.cm, env.parent
+    reg = er.async_get(hass)
+    for e in er.async_entries_for_config_entry(reg, cm.entry_id):
+        if e.disabled_by is not None:
+            reg.async_update_entity(e.entity_id, disabled_by=None)
+    assert await hass.config_entries.async_reload(cm.entry_id)
+    await hass.async_block_till_done()
+
+    ents = [e for e in er.async_entries_for_config_entry(reg, cm.entry_id) if e.domain in _SETTABLE]
+    assert len(ents) > 100, "registry enumeration collapsed"
+    raw: dict[str, dict] = {}
+    optmap: dict[str, dict] = {}
+    unmapped: list[str] = []
+    for e in ents:
+        if e.unique_id in EXCLUSIONS:
+            continue
+        st = hass.states.get(e.entity_id)
+        if st is None or st.state == "unavailable":
+            unmapped.append(f"{e.entity_id} (state {st.state if st else None})")
+            continue
+        before = _fingerprint(hass)
+        bopts = (dict(cm.options), dict(parent.options))
+        await _set_non_default(hass, e.entity_id, e.domain, st)
+        await hass.async_block_till_done()
+        after = _fingerprint(hass)
+        raw[e.entity_id] = {k: after[k] for k in after if before.get(k) != after[k] and not _volatile(after[k])}
+        od = {("cm", k): v for k, v in cm.options.items() if bopts[0].get(k) != v}
+        od.update({("parent", k): v for k, v in parent.options.items() if bopts[1].get(k) != v})
+        optmap[e.entity_id] = od
+    # A key moved by 3+ different entities is shared churn (DB read counters,
+    # NM token buckets), not a value an entity drives.
+    hits: dict[str, int] = {}
+    for d in raw.values():
+        for k in d:
+            hits[k] = hits.get(k, 0) + 1
+    coord: dict[str, list[str]] = {}
+    for eid, d in raw.items():
+        keys = [k for k in d if hits[k] < 3]
+        if keys:
+            coord[eid] = keys
+        elif optmap[eid]:
+            pass
+        else:
+            unmapped.append(f"{eid} (no coordinator or options change)")
+    assert not unmapped, "D0 fails closed; map or exclude:\n" + "\n".join(unmapped)
+
+    shown = {e.entity_id: hass.states.get(e.entity_id).state for e in ents if hass.states.get(e.entity_id)}
+    oracle = _fingerprint(hass)
+    want_opts = {("cm", k): v for k, v in cm.options.items()}
+    want_opts.update({("parent", k): v for k, v in parent.options.items()})
+
+    await reload_coro_factory()
+    await hass.async_block_till_done()
+
+    new = _fingerprint(hass)
+    bad: dict[str, list] = {}
+    for eid in raw:
+        problems = [(k, oracle.get(k), new.get(k)) for k in coord.get(eid, [])
+                    if k not in IGNORED_KEYS and new.get(k) != oracle.get(k)]
+        for (src, k) in optmap[eid]:
+            cur = (cm.options if src == "cm" else parent.options).get(k)
+            if f"{src}.options[{k}]" not in IGNORED_KEYS and cur != want_opts[(src, k)]:
+                problems.append((f"{src}.options[{k}]", want_opts[(src, k)], cur))
+        s = hass.states.get(eid)
+        if s is None or s.state != shown[eid]:
+            problems.append(("SHOWN", shown[eid], s.state if s else None))
+        if problems:
+            bad[eid] = problems
+    return bad, {"coord": len(coord), "options": len(raw) - len(coord), "excluded": len(ents) - len(raw)}
+
+
+@_real
+async def test_d0_exposure_matrix_parent_reload(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        bad, counts = await _run_matrix(env, lambda: hass.config_entries.async_reload(env.parent.entry_id))
+        print("D0 parent-reload counts", counts, "extra", {k: v for k, v in bad.items() if k not in B_RESIDUAL})
+        assert counts["coord"] >= 90
+        # With the rebind, only the measured B residual still loses its value.
+        assert set(bad) == B_RESIDUAL, {k: v for k, v in bad.items()}
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d0_kill_switch_off_reproduces_pre_fix_exposure(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
+    monkeypatch.setattr(cm_rebind, "CM_REBIND_ON_PARENT_RELOAD_ENABLED", False)
+    env = await _setup_env(hass)
+    try:
+        bad, _ = await _run_matrix(env, lambda: hass.config_entries.async_reload(env.parent.entry_id))
+        print("D0 pre-fix mismatched", len(bad), sorted(bad))
+        # Rebind is load-bearing: without it far more entities lose their value,
+        # including HVAC/presence switches the rebind fixes.
+        assert B_RESIDUAL < set(bad)
+        assert "switch.ura_hvac_coordinator_20_override_arrester" in bad
+        assert "switch.ura_presence_coordinator_guest_detection" in bad
+        assert len(bad) >= 30
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d0_cm_only_reload_loses_nothing(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        bad, _ = await _run_matrix(env, lambda: hass.config_entries.async_reload(env.cm.entry_id))
+        assert bad == {}
+    finally:
+        await _teardown(env)
+
+
+# --------------------------------------------------------------------------
+# Wigton repro: evse_tou_management off -> construction-key save
+# --------------------------------------------------------------------------
+
+EVSE_TOU = "switch.ura_energy_coordinator_evse_tou_management"
+ARRESTER = "switch.ura_hvac_coordinator_20_override_arrester"
+
+
+@_real
+@pytest.mark.xfail(strict=True, reason="B residual: needs plan amendment (CM unload before coordinators stop)")
+async def test_wigton_repro_evse_tou_stays_off_after_construction_key_save(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        await hass.services.async_call("switch", "turn_off", {"entity_id": EVSE_TOU}, blocking=True)
+        await hass.async_block_till_done()
+        old_ec = _ec(hass)
+        assert old_ec._ev_tou_enabled is False
+        hass.config_entries.async_update_entry(
+            env.cm, options={**env.cm.options, "energy_utility_meter_entity": "sensor.meter_x"})
+        await hass.async_block_till_done()
+        assert len(env.setups("integration")) == 2, "construction-key save must reload the parent"
+        new_ec = _ec(hass)
+        assert new_ec is not old_ec
+        assert new_ec._ev_tou_enabled is False
+        assert hass.states.get(EVSE_TOU).state == "off"
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_construction_key_save_rebinds_hvac_switch(hass, expected_lingering_tasks, expected_lingering_timers):
+    """Same real save path as Wigton, on a class B does fix."""
+    env = await _setup_env(hass)
+    try:
+        await hass.services.async_call("switch", "turn_off", {"entity_id": ARRESTER}, blocking=True)
+        await hass.async_block_till_done()
+        old = hass.data[DOMAIN]["coordinator_manager"].coordinators["hvac"]
+        assert old._preset_manager._arrester._enabled is False
+        hass.config_entries.async_update_entry(
+            env.cm, options={**env.cm.options, "energy_utility_meter_entity": "sensor.meter_x"})
+        await hass.async_block_till_done()
+        new = hass.data[DOMAIN]["coordinator_manager"].coordinators["hvac"]
+        assert new is not old
+        assert new._preset_manager._arrester._enabled is False
+        assert hass.states.get(ARRESTER).state == "off"
+    finally:
+        await _teardown(env)
+
+
+# --------------------------------------------------------------------------
+# D1 hook behaviour
+# --------------------------------------------------------------------------
+
+
+@_real
+async def test_d1_rebind_runs_after_parent_loaded_and_never_reloads_parent(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        n_int, n_cm = len(env.setups("integration")), len(env.setups("coordinator_manager"))
+        assert await hass.config_entries.async_reload(env.parent.entry_id)
+        await hass.async_block_till_done()
+        assert len(env.setups("integration")) == n_int + 1  # the rebind never reloads the parent
+        cm_setups = env.setups("coordinator_manager")
+        assert len(cm_setups) == n_cm + 1
+        assert cm_setups[-1][1] is ConfigEntryState.LOADED  # started after parent LOADED
+        stats = hass.data[DOMAIN]["cm_rebind_stats"]
+        assert (stats["parent_setups_after_unload"], stats["rebinds_scheduled"], stats["rebinds_completed"]) == (1, 1, 1)
+        assert "cm_rebind_pending" not in hass.data[DOMAIN]
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d1_cold_setup_no_rebind(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        # Cold boot: every CM setup ran inside the parent setup, none after it.
+        assert env.setups("coordinator_manager")
+        assert all(st is ConfigEntryState.SETUP_IN_PROGRESS for _, st in env.setups("coordinator_manager"))
+        assert "cm_rebind_stats" not in hass.data[DOMAIN]
+        assert "cm_rebind_pending" not in hass.data[DOMAIN]
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d1_back_to_back_parent_reloads_one_rebind_each(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        n_cm = len(env.setups("coordinator_manager"))
+        for _ in range(2):
+            assert await hass.config_entries.async_reload(env.parent.entry_id)
+            await hass.async_block_till_done()
+        assert len(env.setups("coordinator_manager")) == n_cm + 2
+        stats = hass.data[DOMAIN]["cm_rebind_stats"]
+        assert (stats["rebinds_scheduled"], stats["rebinds_completed"]) == (2, 2)
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d1_cm_reload_in_flight_rebind_still_runs_last(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        n_cm = len(env.setups("coordinator_manager"))
+        await asyncio.gather(
+            hass.config_entries.async_reload(env.cm.entry_id),
+            hass.config_entries.async_reload(env.parent.entry_id),
+        )
+        await hass.async_block_till_done()
+        log = env.log
+        last_int = max(i for i, x in enumerate(log) if x[0] == "integration")
+        last_cm = max(i for i, x in enumerate(log) if x[0] == "coordinator_manager")
+        assert last_cm > last_int  # a CM setup happened after the new coordinators
+        assert len(env.setups("coordinator_manager")) >= n_cm + 2
+        assert hass.data[DOMAIN]["cm_rebind_stats"]["rebinds_completed"] == 1
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d1_flag_set_while_cm_reloading(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        async with env.cm.setup_lock:  # CM "mid-reload": state is still LOADED but locked
+            cm_rebind.mark_cm_rebind_pending(hass)
+            assert hass.data[DOMAIN]["cm_rebind_pending"] is True
+        hass.data[DOMAIN].pop("cm_rebind_pending")
+        env.cm.mock_state(hass, ConfigEntryState.SETUP_IN_PROGRESS)
+        cm_rebind.mark_cm_rebind_pending(hass)
+        assert hass.data[DOMAIN]["cm_rebind_pending"] is True  # LOADED is never tested
+        env.cm.mock_state(hass, ConfigEntryState.LOADED)
+        hass.data[DOMAIN].pop("cm_rebind_pending")
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d1_cm_disabled_no_flag_no_rebind(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        assert await hass.config_entries.async_set_disabled_by(env.cm.entry_id, ConfigEntryDisabler.USER)
+        await hass.async_block_till_done()
+        n_cm = len(env.setups("coordinator_manager"))
+        assert await hass.config_entries.async_reload(env.parent.entry_id)
+        await hass.async_block_till_done()
+        assert len(env.setups("coordinator_manager")) == n_cm
+        assert "cm_rebind_pending" not in hass.data[DOMAIN]
+        assert hass.data[DOMAIN].get("cm_rebind_stats", {}).get("parent_setups_after_unload", 0) == 0
+        # Disabled between parent unload and setup: the setup-end gate refuses too.
+        hass.data[DOMAIN]["cm_rebind_pending"] = True
+        assert cm_rebind.maybe_schedule_cm_rebind(hass, coordinators_started=True) is False
+        assert hass.data[DOMAIN]["cm_rebind_stats"]["rebinds_scheduled"] == 0
+    finally:
+        await _teardown(env)
+
+
+@pytest.mark.asyncio
+async def test_d1_cm_entry_missing_no_flag(hass):
+    cm_rebind.mark_cm_rebind_pending(hass)  # no URA entries at all
+    assert "cm_rebind_pending" not in hass.data.get(DOMAIN, {})
+    hass.data.setdefault(DOMAIN, {})["cm_rebind_pending"] = True
+    hass.data[DOMAIN]["coordinator_manager"] = object()
+    assert cm_rebind.maybe_schedule_cm_rebind(hass, coordinators_started=True) is False
+    assert "cm_rebind_pending" not in hass.data[DOMAIN]
+
+
+@_real
+async def test_d1_no_rebind_when_coordinators_failed_to_start(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        from custom_components.universal_room_automation.domain_coordinators import manager as mgr
+        monkeypatch.setattr(mgr.CoordinatorManager, "async_start", AsyncMock(side_effect=RuntimeError("boom")))
+        n_cm = len(env.setups("coordinator_manager"))
+        assert await hass.config_entries.async_reload(env.parent.entry_id)
+        await hass.async_block_till_done()
+        assert len(env.setups("coordinator_manager")) == n_cm
+        stats = hass.data[DOMAIN]["cm_rebind_stats"]
+        assert (stats["parent_setups_after_unload"], stats["rebinds_skipped_no_coordinators"], stats["rebinds_scheduled"]) == (1, 1, 0)
+        assert "cm_rebind_pending" not in hass.data[DOMAIN]
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d1_master_switch_off_no_rebind(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        hass.config_entries.async_update_entry(env.parent, options={"domain_coordinators_enabled": False})
+        await hass.async_block_till_done()
+        assert "coordinator_manager" not in hass.data[DOMAIN]
+        stats = hass.data[DOMAIN]["cm_rebind_stats"]
+        assert stats["rebinds_scheduled"] == 0
+        assert stats["rebinds_skipped_no_coordinators"] == stats["parent_setups_after_unload"] >= 1
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d1_no_rebind_when_stopping(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        hass.data[DOMAIN]["cm_rebind_pending"] = True
+        prev = hass.state
+        hass.set_state(CoreState.stopping)
+        try:
+            assert cm_rebind.maybe_schedule_cm_rebind(hass, coordinators_started=True) is False
+        finally:
+            hass.set_state(prev)
+        assert hass.data[DOMAIN]["cm_rebind_stats"]["rebinds_scheduled"] == 0
+        assert "cm_rebind_pending" not in hass.data[DOMAIN]
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d1_parent_setup_failure_keeps_flag(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        monkeypatch.setattr(ura, "_async_register_presence_services", AsyncMock(side_effect=RuntimeError("boom")))
+        await hass.config_entries.async_reload(env.parent.entry_id)
+        await hass.async_block_till_done()
+        assert env.parent.state is ConfigEntryState.SETUP_ERROR
+        assert hass.data[DOMAIN]["cm_rebind_pending"] is True
+    finally:
+        hass.data[DOMAIN].pop("cm_rebind_pending", None)
+        await _teardown(env)
+
+
+# --------------------------------------------------------------------------
+# D3 trip-wire + counters
+# --------------------------------------------------------------------------
+
+
+@_real
+async def test_d3_tripwire_fires_when_rebind_does_not_complete(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    env = await _setup_env(hass)
+    try:
+        async def _no_rebind(_h, _eid):
+            return None
+
+        monkeypatch.setattr(cm_rebind, "_async_run_rebind", _no_rebind)
+        nm = AsyncMock()
+        hass.data[DOMAIN]["notification_manager"] = nm
+        assert await hass.config_entries.async_reload(env.parent.entry_id)
+        await hass.async_block_till_done()
+        hass.data[DOMAIN]["notification_manager"] = nm
+        stats = hass.data[DOMAIN]["cm_rebind_stats"]
+        t0 = dt_util.utcnow()
+        async_fire_time_changed(hass, t0 + timedelta(seconds=29))
+        await hass.async_block_till_done()
+        assert stats["rebind_misses"] == 0
+        async_fire_time_changed(hass, t0 + timedelta(seconds=31))
+        await hass.async_block_till_done()
+        assert stats["rebind_misses"] == 1
+        assert nm.async_notify.await_count == 1
+        assert nm.async_notify.await_args.kwargs["hazard_type"] == "cm_rebind_missed"
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d3_no_tripwire_when_rebind_completes(hass, expected_lingering_tasks, expected_lingering_timers):
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    env = await _setup_env(hass)
+    try:
+        assert await hass.config_entries.async_reload(env.parent.entry_id)
+        await hass.async_block_till_done()
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+        await hass.async_block_till_done()
+        assert hass.data[DOMAIN]["cm_rebind_stats"]["rebind_misses"] == 0
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d3_counters_survive_cm_reload(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        assert await hass.config_entries.async_reload(env.parent.entry_id)
+        await hass.async_block_till_done()
+        stats = hass.data[DOMAIN]["cm_rebind_stats"]
+        snap = dict(stats)
+        assert await hass.config_entries.async_reload(env.cm.entry_id)
+        await hass.async_block_till_done()
+        assert hass.data[DOMAIN]["cm_rebind_stats"] == snap
+    finally:
+        await _teardown(env)
