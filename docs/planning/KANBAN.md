@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T21:54:13-06:00_ - _Data commit: `041f1b2a1a79`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-22T01:59:23-06:00_ - _Data commit: `831fabc1aa8a`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -983,7 +983,8 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 
 ### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#7 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **in_progress** - approval: **unreviewed**
-_created 2026-12-20 12:48 · updated 2026-12-21 21:54 · refined_
+_created 2026-12-20 12:48 · updated 2026-12-22 02:08 · refined_
+- **⏰ Due:** 2026-12-22 08:00 — Wigton morning steps, in order: (1) check house state is no longer sleep, then restart Wigton (v5.109.9 already installed). (2) HVAC re-enable: coordinator on, observation off, arrester ON, Omonele immune. Right after that options save, ...
 - **Problem / Solution:**
   - Problem: URA lets each zone have its own cooling range (Dynamic Preset Management) but every zone gets the same house-wide heating numbers, and DPM only runs inside the Energy coordinator, so a house without solar/battery gets no per-zon...
 - **Origin:** 2026-12-20 - Operator on Wigton climate: 'we built all this thermostat abstraction layer in URA for this purpose. Does it not work' / 'We have DPM' / 'It adjusts the range' / 'what is the most parsimonious and smallest change we can make...
@@ -992,11 +993,12 @@ _created 2026-12-20 12:48 · updated 2026-12-21 21:54 · refined_
 - **Tags:** tier-2db, institutional-context, numbers-get-knobs, hvac-state-of-play-required
 - **Parsimony:** [BUILD (portability), after the garage + training arcs per operator order; Wigton today: Omonele sets ecobee comfort settings.] No per-zone heating range anywhere in URA.
 - **Refs:** docs/planning/PLANNING_wigton_climate_stage.md
-- **Forensic keys (4):**
+- **Forensic keys (5):**
   - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
   - `finding_2026-12-21_half_built`: Operator: 'I thought we built this already?' Half right. Per-zone overrides exist (domain_coordinators/preset_overrides.py: PresetOverride.zone_id, get_active_overrides, resolve_range) and drive guest mode + DPM per zone, but resolve onl...
   - `plan_reviews_2026-12-21`: Tier 3 plan reviews: completeness FIX-PLAN (HIGH select-style x per-zone), build-prediction FIX-PLAN (H1 _CTX.baseline signature, H2 fields not clearable). All folded in 079396e60 as one clean doc; orchestrator rulings: per-zone pair for...
   - `progress_2026-12-21_b1_reviews`: Build 1 (ecobee range hold) on build/dpm-per-zone-heat-b1, head 8a42cbafd + develop merged (c8792580a). Reviews: A SHIP (4 LOW doc); B FIX-REQUIRED (no-claim mis-read as manual, trip-wire silent under gate d, O2 dropped) -> fixed in fix-...
+  - `progress_2026-12-22_ship`: v5.109.9 shipped with Build 1 (Tier-3 operator go 2026-12-22). Installed at both houses. Madrone restarted at 02:06: setup 15.7 s, no URA errors, Show setup page switch on. Wigton restart held because the house is asleep. The card stays ...
 
 ## 🔍 Review (3)
 _under review_
