@@ -186,19 +186,28 @@ Counters `parent_setups_after_unload` / `cm_rebinds` on the existing CM diagnost
 setup-after-unload has no rebind within `CM_REBIND_DEADLINE_S`.
 - **Test:** `test_d3_tripwire_fires_when_rebind_suppressed`.
 
-### D4: Builder branch disposition
-**Drop** `worktree-agent-adb0e698304bcb2bc` switch.py changes (a second writer of the EC attribute covering 13 of the
-exposed classes; B makes it redundant). **Keep and port** its real-platform test harness into D0. Park the instance
-tracking with revival trigger: "D0/live shows a coordinator decision acting on a default inside the rebind window".
+### D4: Builder branch disposition (operator-confirmed 2026-12-21: DROP)
+The `switch.py` changes on `worktree-agent-adb0e698304bcb2bc` are not merged and not carried into this plan. Only its
+real-platform test harness idea is reused in D0. No parked revival; option F (§12) is the path if the window ever matters.
 
-## 7. Live (Wigton, then Madrone)
-1. Read and record every D0-exposed entity's UI value and coordinator value (CM diagnostics / attributes).
-2. Set `switch.ura_energy_coordinator_evse_tou_management` off plus 2 non-default Numbers.
-3. Deliberate CM energy save that changes one `_EC_CONSTRUCTION_ENTITY_KEYS` key (then change it back in a second save).
-4. Pass: INFO log shows the parent reload then `CM rebind`; within 30 s every exposed entity's UI value equals the
-   coordinator value equals step 1/2; evse_tou_management stays off; stallmon clean; trip-wire counters equal.
-   Discriminator vs "no reload happened": `sensor.ura_coordinator_manager_ura_setup_duration` logs a new setup with no
-   HA restart beside it.
+## 7. Live (MADRONE, operator 2026-12-21)
+Hazard: at Madrone a parent reload is the integration-entry reload with the watchdog history
+(`feedback_parent_entry_reload_watchdog_hazard`). This check therefore runs only while the house is awake, with the
+stall monitor running (`/home/okosisi/stallmon.py`) and the operator told first. It needs TWO saves (change, then revert),
+because an unchanged save does not trigger a reload (value-compare at `__init__.py:8960-8975`).
+- **Key:** `CONF_ENERGY_LIFETIME_BATTERY_DISCHARGED_ENTITY` (in `EC_CONSTRUCTION_ENTITY_KEYS`,
+  `energy_const.py:3224-3240`; read once into `_entity_lifetime_battery_discharged`, `energy.py:~346`). Builder verifies
+  before the check that its consumers are lifetime/analytics only (no reserve, drain or EVSE decision). Change it to its
+  sibling `..._battery_charged` sensor, save, wait 60 s, set it back, save.
+- **Before:** record UI value AND coordinator value for each D0-exposed entity. Hypothesis set from Appendix A (D0
+  replaces it): the 12 EC factory switches incl. `switch.ura_energy_coordinator_evse_tou_management`, EC EV-TOU,
+  Energy/HVAC/Safety/Security/Presence observation-mode switches, HVAC Dynamic Preset, Override Arrester, AC Reset,
+  AC Nudge, Consensus Defer Gate (HVAC + Compliance), Zone Intelligence, Zone Sweep, Solar Cover, Pre-Arrival,
+  Fast Room Response, Health Alerts, the 4 presence kill switches, Security Delegate Lights, and
+  `DrainPrecedenceHouseLoadSourceSelect`. Set at least `evse_tou_management` and one HVAC switch to non-default first.
+- **Pass:** INFO log shows parent reload then `CM rebind` for each save; within 30 s every listed entity's UI value =
+  coordinator value = the recorded value; stallmon no API gap > 2 s; container restarts unchanged; house state unchanged;
+  `sensor.ura_coordinator_manager_ura_setup_duration` shows two setups with no HA restart beside them.
 
 ## 8. Numbers and knobs
 | Name | Value | Rung | Why |
@@ -218,11 +227,69 @@ B = lifecycle/races (concurrent reloads, setup failure, HA stop during reload, l
 C = test authority via per-site mutation on D1 anchors. Not Tier 3: one hook site pair, no per-emission-site threading.
 One adversarial plan review before build.
 
-## 11. Open questions (operator)
-1. Accept the seconds-long default window after a parent reload (same as boot), or require coordinators to hold actions
-   until CM rebind (larger, Tier 3)?
-2. OK to drop the builder's EC switch code (D4)?
-3. Live check at Wigton needs one deliberate CM energy save; any time window constraint?
+## 11. Operator decisions (2026-12-21)
+1. The seconds window is acceptable; the complete fix (option F) is sized in §12 before choosing.
+2. Builder EC switch code: dropped.
+3. Live check at Madrone (§7).
+
+## 12. Option F (complete fix) and B+F
+
+**F:** extend the v4.7.26/27 "entry.options is the sole source" pattern to every exposed switch/select: a toggle writes
+its value into CM options through the in-place-apply allowlist, and parent setup seeds the coordinator from `cm_config`
+at construction, so a rebuilt coordinator never runs a default (closes the window B accepts).
+
+**Count (AST-verified, Appendix A, this session; switch/select/time classes that push to a coordinator and read no
+options):** 27 switch classes + 3 select classes + 0 time (`EVChargeOnsetTimeEntity` `time.py:187` already reads
+options). Buttons are stateless and excluded. Of the 27 switches, `_ECSwitch` (`switch.py:1380`) is one factory class
+with 12 instances (12 option keys) and `_PresenceKillSwitchBase` (`switch.py:4055`) has 4 subclasses (4 keys).
+
+**Where F is wrong or impossible (excluded, 7 classes):**
+- `EgressIdentityFaceFailsafeDrillSwitch` (`switch.py:939`): a drill; persisting it is wrong.
+- `HVACGuestModeActuationSwitch` (`switch.py:2432`): deliberate tri-state, "no saved state → OFF" and the S10
+  restore semantics (HVAC STATE_OF_PLAY Batch C); an options seed would change that rule. Already re-lands on READY.
+- `_HouseStateOverrideSelectBase` / `CMHouseStateOverrideSelect` (`select.py:228`, `:313`): a transient operator
+  override; seeding it at construction would re-assert a stale override after every reload and restart.
+- `ZonePresenceModeSelect` (`select.py:359`): builder confirms entry ownership; if it is a Zone Manager entity it is
+  out of scope here.
+- Crossing/Interior vision shadow/authority switches (`switch.py:1056`, `:1119`, `:1194`): builder confirms whether
+  their coordinator is rebuilt by the parent (if they live on a singleton that survives, F is unnecessary).
+**Migrating set:** about 22 switch classes = about 37 option keys (12 EC + 4 presence + about 21 singles). The exact
+list is fixed by D0, which proves which are actually exposed.
+
+**Per-class work:** (1) a new `CONF_*` key in `const.py` / `energy_const.py` / `hvac_const.py`; (2) the toggle writes
+options BEFORE `async_write_ha_state` (the `OffPeakDrainNumber` setter pattern, `number.py:1349`); (3) drop
+RestoreEntity / deferred-restore / retry chain; (4) a seed line in parent setup for the owning coordinator (EC ctor
+kwargs `__init__.py:4219` or a setter after build; HVAC `_seed_hvac_runtime_tunables_from_options` `:7239`; Security,
+Safety, Presence, Compliance seeders do not exist and are NEW); (5) add the key to `OPTIONS_RELOAD_SUPPRESS_KEYS`
+(`__init__.py:7699-7925`) plus an `_apply_in_place` dispatch entry; (6) a one-time migration seeding options from the
+entity's last restored state, or the first boot after ship reverts every switch to default (the largest single risk).
+
+**Files:** `switch.py`, `select.py`, `__init__.py` (allowlist, apply dispatch, 5 seeders, migration), `const.py`,
+`energy_const.py`, `hvac_const.py`, the coordinators' ctors/setters (`energy.py`, `hvac.py`, `security.py`,
+`safety.py`, `presence.py`, compliance), tests. No `strings.json` (the keys are not form fields).
+
+**Risks:** options-write churn (every toggle = an `async_update_entry` and a listener fire; diffed and allowlisted, so
+no reload, but a missed allowlist key = a CM reload per toggle; an EC construction key collision = a PARENT reload per
+toggle, the Madrone watchdog hazard); Bug Class #53 by construction (about 37 keys x 4 sites: setter, allowlist, apply
+dispatch, seeder; one missed seeder = this bug again for that key); migration correctness; the toggle-vs-options race
+(entity write and listener apply on the same key).
+
+**Tests:** D0 matrix after a parent reload with B disabled (F alone must be zero-mismatch); per-key AST completeness lint
+(every migrated `CONF_*` appears in allowlist + dispatch + a seeder); migration test from restored state; per-site
+mutation for each seeder (Review C); cold-boot round trip.
+
+**Tier:** F = Tier 3 (one value threaded through 4 sites x about 37 keys, the missed-site failure mode). B = Tier 2-DB.
+
+**Size (builder-hours, estimate):** B about 4-6 h build + tests. F about 25-35 h build + about 37-key test matrix, plus
+4 Tier-3 reviews and two plan reviews.
+
+**B+F:** ship B now (closes the user-visible bug on all reload paths). Park F with revival trigger: "a coordinator
+decision measured acting on a constructor default inside the rebind window" (the D3 trip-wire is extended to record
+the first decision tick inside the window). B stays useful after F as the backstop for any key F misses.
+
+**Recommendation:** B now, F parked. F's marginal benefit is closing a seconds window the operator accepts and that boot
+already has. It costs about 6x the build plus Tier-3 review, a 37-key missed-site surface, and a migration that can
+revert every switch on its first boot.
 
 ## Appendix A: AST enumeration (hypothesis; D0 is authority)
 Columns: file:line, class, RestoreEntity/last-state read, reads entry.options, READY signals subscribed.
