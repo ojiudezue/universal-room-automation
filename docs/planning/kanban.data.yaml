@@ -36916,13 +36916,15 @@ cards:
   measuring_2026_11_17_overnight: 'Read-only measurement dispatched ~02:06 CST (ura-prober): how many perimeter alerts were lowered to LOW under ARRIVING in 14 days, and how many of those ARRIVING windows had no real resident arrival. Report -> docs/planning/AUDIT_exterior_alert_arriving_downgrade_2026_11_17.md.'
   disposition_2026_11_17_overnight: "ALREADY-DONE + premise stale, closed. Measured (AUDIT_exterior_alert_arriving_downgrade_2026_11_17.md, URA DB read-only, 14 days): 1,372 exterior_person alerts, 31 ARRIVING periods (1 min each), 6 alerts inside ARRIVING, all MEDIUM, none LOW; the 5 LOW alerts were in other house states. Since a0d590ef2 (house-state step 1a D5) ARRIVING with no resident evidence resolves CRITICAL, not LOW (const.py:2936-2946, knob EXTERIOR_SEVERITY_ARRIVING_NEEDS_RESIDENT=True at :2859, verified by me). 11 ARRIVING periods since, 0 alerts in them. Of the 5 ARRIVING periods with alerts, 3 were real arrivals and 2 (11-06) predate recorder history. No harm found; the rule now errs toward over-alerting. Gap noted, not carded: notification_log keeps no house_state or downgrade reason (the audit joined house_state_log by time)."
 - id: FRIGATE-DOOR-FACE-TUNING-1
+  confirmed_false_match_2026_12_22: "Operator confirmed the 12-21 10:18-11:14 visitor was the pool service: Frigate face matching put Ziri, Ezinne and Oji on a non-family person across 10 exterior cameras. Confirmed false family matches, not a hypothesis. Next (attended, Frigate UI): review the Face Library for each family member, delete any training images that are not them (look for pool-service frames added by auto-train), then re-test against the 12-21 events; raise recognition_threshold from 0.85 only if bad images are not the cause."
+  operator_2026_12_22_visitor: "Pool service"
   instance_2026_12_22_false_family_names: "Nobody was at Madrone, yet Frigate put family names on an outside visitor 12-21 10:18-11:14 (Ziri, Ezinne, Oji) across SonoffWindow, rear_ptz, back_yard, utilities_ptz, doorbell_lite, front_door_aerial, madrone_g6_entry, front_side_ptz, g5_bullet, hot_tub; and 'Ezinne' on madrone_g6_entry 12-22 07:42. recognition_threshold is already 0.85. The 12-20 01:54-04:43 indoor names are real (family leaving; house went away 04:53). Alerts were not suppressed by the names. Next: review the Face Library for bad training images, then raise recognition_threshold if needed; any URA consumer that trusts person_id while away must not."
   status_change_2026_11_15: 'waiting_operator -> waiting_me: the next is my hand-off to the homelab session, not an operator action. Homelab commits since 11-12 touch perimeter masks and status panels, none apply the door-face audit, so the hand-off has not landed.'
   title: Door and exterior cameras recognize few faces (garage 36, doorbell 33, entry 16, aerial 7 since 11-05; 9 cameras zero), capping egress identity near 40%
   thread: identity
-  status: "parked"
+  status: "planned"
   created: '2026-11-12 18:30'
-  updated: "2026-12-22 08:34"
+  updated: "2026-12-22 09:05"
   refinement_status: "refined"
   tier: 2
   approval: unreviewed
