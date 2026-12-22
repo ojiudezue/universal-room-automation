@@ -21563,6 +21563,7 @@ cards:
   next: Fold into the next platform/coordinator cycle that already edits the target files.
   refs: AUDIT_roadmap_undone_worthwhile.md
 - id: SUITE-ORDER-POLLUTION-1
+  INSTANCE_2026-12-21_namediff: "Full-suite name-diff for v5.109.8 (parallel -n 6 --dist loadfile, --timeout=120): develop 1a87a5bb4 baseline = 137 failing names (59 failed + 86 errors), cached suite_namediff 22c98843585cbdb047be.json. Branch run flipped 47 NEW / 32 GONE between runs; all 47 pass in isolation (files: test_hvac_cooling_kwh_per_cdh 23, test_hvac_w1b_persistence 14, test_hvac_fast_response_fixup1 3, test_cm_rebind 2, test_ev_offpeak_proactive 2, others 1 each); GONE: test_ec_forecast_build2 14, test_ec_stage_e_fixup 12, test_ec_stage_e_vocab_e0 5. A slow re-run had test_crossing_vision_shadow.py erroring after ~120 s timeouts on one worker (not in baseline or first branch run); a serial baseline run earlier hung 40 min with the loop idle in kqueue (test unidentified). Operator 12-21: 'Add fixing any tests that can be quickly updated to the work based on the test run'."
   INSTANCE_2026-12-21_release_v5_109_3: "Full-suite name-diff on release 77c3eede7 vs develop 2013963de: 108 NEW names in 7 files (test_crossing_ledger_wiring 60, test_hvac_w1b_persistence 14, test_ec_forecast_build2 13, test_ec_stage_e_fixup 12, test_security_lock_freshness 5, evse_drain_precedence_session_b2* 4), 69 GONE. All 108 pass alone (245 passed). Running each release-added test file, and all 10 release-modified test files, ahead of the polluted files: all green (830 passed) -> the pollutant is pre-existing elsewhere; the new names come from collection-order shift. Shipped on that basis (operator Tier-3 go)."
   INSTANCE_2026_12_21_charger_only_pages: "test_ec_charger_only_profile.py::test_charger_only_no_battery_pages fails after test_ec_[a-b]*.py (291 others pass): the force_battery_configured=True replay sends no 'Envoy Offline' (spy replaces coord._send_nm_alert directly, so either the envoy-unavailable count never reaches 3 or envoy_available reads True via state left by an earlier test). Production unaffected; it weakens the test's discriminator half. Not quick; next step: print decision['envoy_available'] per tick in the failing order."
   FIXED_2026_12_21: "Merged test-order cleanup (60eb332fb): _excursion_harness.bootstrap() purged the REAL homeassistant.util.dt / helpers.storage from sys.modules at collection, creating two live dt modules -> test_ec_export_zero_fire (12) and test_egress_display_reread_and_tz (5) failed in every full-directory run for weeks; harness now purges only its own tagged mocks. Onset wire-in tests bound energy_pool through the parent-package attribute (stale after a purge/reimport); now bind sys.modules[EVChargerController.__module__]. test_db_wait_episode_logging drill uses the 180 s default timeout."
@@ -21645,9 +21646,9 @@ cards:
     parent:
     - TEST-STRATEGY-REARCH-1
   title: Presence tests fail order-dependently in large batches (suite hygiene)
-  status: "inbox"
+  status: "planned"
   dedupe_2026_09_13: 'MERGED into TEST-SUITE-ORDER-INDEP-PRODSTUBS-1 (survivor). Verified 2026-09-13: its still-open instance (test_override_arrester_ttl_suppression.py installs homeassistant.helpers.storage and never pops it) is literally one of the 10 reverse-order collection errors PRODSTUBS-1 owns; reboot_pickup_d2 instance already CLOSED (71a769cfb). CARVE-OUT: the INSTANCE_2026_08_26_WALLCLOCK subset (EVSE drain-precedence tests RED near 02:00 local) is a DAY-BOUNDARY/wall-clock-coupled family, NOT sys.modules order — folded into TEST-STRATEGY-REARCH-1, not PRODSTUBS-1. Closed as duplicate; forensic history preserved here + referenced from PRODSTUBS-1.'
-  updated: "2026-12-21 15:30"
+  updated: "2026-12-21 21:36"
   disposition_2026_09_12_sweep3: 'VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL: reboot_pickup_d2 instance CLOSED (71a769cfb) but family open — test_override_arrester_ttl_suppression.py installs homeassistant.helpers.storage and never pops it + wall-clock EVSE tests. Durable fix rolls into TEST-STRATEGY-REARCH-1 (87+ order-dep fails measured 2026-09-11).'
   thread: platform
   created: 2026-08-18 03:00
@@ -21658,7 +21659,7 @@ cards:
     suite baseline count noisy (contributes to the ~25 flaky failures) and can mask real regressions.
   origin: 2026-08-18 v5.81.0 pre-deploy gate — 6 batch failures traced to pre-existing order pollution,
     not the cycle
-  next: "Investigate INSTANCE_2026_12_21_charger_only_pages (one probe in the failing order)."
+  next: "Triage the 137 baseline failing names into quick-fix (stale expectation / fixture drift, <30 LoC) vs real; fix the quick ones in one Tier-1 batch; identify the hanging test (crossing_vision_shadow candidate) with --timeout on a serial run."
   refs: UNLOAD-SYMMETRY-TASK-HYGIENE-1
   subsumed_note: Subsumed under TEST-STRATEGY-REARCH-1 (pollution = section B of that investigation).
     Keep as the concrete pollution instance; the broader re-arch owns the fix.
