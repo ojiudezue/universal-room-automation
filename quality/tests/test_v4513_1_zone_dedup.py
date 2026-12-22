@@ -129,6 +129,10 @@ def _load_helper():
     hvac_const.DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F = 5.0
     hvac_const.HVAC_THERMOSTAT_MIN_DELTA_MIN_F = 5.0
     hvac_const.HVAC_THERMOSTAT_MIN_DELTA_MAX_F = 10.0
+    # DPM-PER-ZONE-HEAT-1 Build 1: hvac_zones reads the thermostat hold style.
+    hvac_const.CONF_HVAC_THERMOSTAT_HOLD_STYLE = "hvac_thermostat_hold_style"
+    hvac_const.DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE = "range"
+    hvac_const.HVAC_THERMOSTAT_HOLD_STYLES = ("range", "select")
 
     sys.modules["ura_zd_pkg"] = pkg
     sys.modules["ura_zd_pkg.const"] = const

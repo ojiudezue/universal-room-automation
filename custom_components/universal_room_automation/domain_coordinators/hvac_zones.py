@@ -31,7 +31,10 @@ from ..const import (
 from .hvac_const import (
     CONF_HVAC_AC_LOAD_SENSOR,
     CONF_HVAC_AC_RAMP_ZONE_ENABLED,
+    CONF_HVAC_THERMOSTAT_HOLD_STYLE,
     CONF_HVAC_THERMOSTAT_MIN_DELTA_F,
+    DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE,
+    HVAC_THERMOSTAT_HOLD_STYLES,
     DEFAULT_HVAC_AC_RAMP_ZONE_ENABLED,
     DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F,
     HVAC_THERMOSTAT_MIN_DELTA_MAX_F,
@@ -67,6 +70,16 @@ def _min_delta_from(cfg: Any) -> float:
 
 
 _MIN_DELTA_CLAMP_LOGGED: set[float] = set()
+
+
+def _hold_style_from(cfg: Any) -> str:
+    """DPM-PER-ZONE-HEAT-1 Build 1: the configured thermostat hold style
+    (`range` | `select`); absent or malformed -> the default `range`."""
+    try:
+        val = (cfg or {}).get(CONF_HVAC_THERMOSTAT_HOLD_STYLE)
+    except AttributeError:
+        val = None
+    return val if val in HVAC_THERMOSTAT_HOLD_STYLES else DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE
 
 
 def _profile_attrs(hass: Any, entity_id: str | None) -> dict[str, Any]:
@@ -216,6 +229,10 @@ class ZoneState:
     # HVAC W1-C P2: the thermostat's own min heat/cool gap (Zone ->
     # Thermostat, rung 2). Read only by range-holding adapters (ecobee).
     thermostat_min_delta_f: float = DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F
+    # DPM-PER-ZONE-HEAT-1 Build 1: how a range-holding adapter (ecobee)
+    # holds a preset — `range` (default, URA's numbers) or `select` (the
+    # device's comfort setting). Zone -> Thermostat, rung 2, mirrored.
+    thermostat_hold_style: str = DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE
     kwh_rate_threshold: float = 0.8
     ramp_zone_enabled: bool = True
     kwh_samples_above_threshold: int = 0
@@ -547,6 +564,7 @@ class ZoneManager:
                     DEFAULT_HVAC_AC_RAMP_ZONE_ENABLED,
                 )
                 min_delta_f = _min_delta_from(zone_cfg)
+                hold_style = _hold_style_from(zone_cfg)
 
                 # If thermostat already assigned, merge rooms into existing zone
                 existing_zone_id = thermostat_to_zone_id.get(thermostat)
@@ -580,6 +598,19 @@ class ZoneManager:
                     existing.thermostat_min_delta_f = max(
                         existing.thermostat_min_delta_f, min_delta_f,
                     )
+                    # DPM-PER-ZONE-HEAT-1: one thermostat, one hold style.
+                    # Siblings that disagree (the field is mirrored, so only
+                    # a hand edit can) fall back to `range` + one INFO.
+                    if existing.thermostat_hold_style != hold_style:
+                        _LOGGER.info(
+                            "HVAC: zones on %s disagree on the hold style "
+                            "(%s vs %s); using %s", thermostat,
+                            existing.thermostat_hold_style, hold_style,
+                            DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE,
+                        )
+                        existing.thermostat_hold_style = (
+                            DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE
+                        )
                     _LOGGER.info(
                         "HVAC: Merged %s into %s (%s) — now %d rooms",
                         zm_zone_name, existing_zone_id,
@@ -605,6 +636,7 @@ class ZoneManager:
                     ac_load_sensor=ac_load_sensor,
                     ramp_zone_enabled=bool(ac_ramp_zone_enabled),
                     thermostat_min_delta_f=min_delta_f,
+                    thermostat_hold_style=hold_style,
                 )
                 # Initialize never-occupied zones as eligible for vacancy
                 zone_state.last_occupied_time = (
@@ -676,6 +708,7 @@ class ZoneManager:
                 ac_load_sensor=legacy_ac_load_sensor,
                 ramp_zone_enabled=bool(legacy_ramp_zone_enabled),
                 thermostat_min_delta_f=_min_delta_from(merged),
+                thermostat_hold_style=_hold_style_from(merged),
             )
             zone_state.last_occupied_time = (
                 dt_util.utcnow()

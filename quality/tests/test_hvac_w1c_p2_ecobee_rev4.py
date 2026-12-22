@@ -66,6 +66,18 @@ def mods():
     return H.load_real()
 
 
+@pytest.fixture(autouse=True)
+def _select_hold_style(mods, monkeypatch):
+    """DPM-PER-ZONE-HEAT-1 Build 1 (operator ruling O1, 2026-12-21): the
+    ecobee default hold style is now `range`. This suite pins option C,
+    which is hold style `select`; every test below runs unchanged under it
+    (plan D1 acceptance "select style is byte-identical to option C")."""
+    monkeypatch.setattr(
+        mods["hvac"].HVACCoordinator, "_w1c_hold_style",
+        lambda self, entity_id: "select",
+    )
+
+
 @pytest.fixture
 def expected_lingering_timers():
     return True
