@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T18:37:21-06:00_ - _Data commit: `be93bfcbc6f2`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T18:37:54-06:00_ - _Data commit: `5e7bc5748f09`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -895,11 +895,12 @@ _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-21 18:36_
+_created 2026-10-10 16:00 · updated 2026-12-21 18:38_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** Me: after Omonele writes 'done' on the thermostat section, add HVAC (plan steps 5-8). Auto-on dark-only for switch-walk-confirmed closets/hallways/laundry. Waiting on household: thermostat comfort settings, car test, phones, downstairs e...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (47):**
+- **Forensic keys (48):**
+  - `correction_2026-12-21_homekit`: WRONG claim (mine, in chat 12-21 ~18:20): 'over HomeKit, URA can't switch these thermostats between Home, Sleep and Away'. Refuted by code + doc: EcobeeHomeKitStrategy (hvac_strategy.py:199-240, SHIPPED v5.103.40, never live-validated) h...
   - `thermostat_check_2026-12-21`: Omonele wrote 'Done' on the thermostat section. Live 18:15: thermostats are HomeKit (homekit_controller; the cloud ecobee integration no longer works in HA per operator). HomeKit exposes select.*_current_mode (home/sleep/away) - state 'u...
   - `check_2026_12_21_overnight`: Both 12-20 night checks PASS (Wigton recorder via ssh wigton, read-only). (1) House state: home_evening 18:00 -> home_night 21:00:35 -> sleep 23:00:35 (two unavailable blips at the 20:01/20:03 restarts). (2) Laundry dark entries (room: e...
   - `master_suite_check_2026_12_20`: PASS 17:18: no URA turn-on/turn-off and no manual re-on in Formal Dining / Master Bedroom / Study / Study Hallway since 15:09. Only Master Bedroom has a light configured (light.shellydimmerg4us_acebe6e99ab0, on since 14:03, before automa...
