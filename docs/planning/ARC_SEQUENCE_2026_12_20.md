@@ -88,3 +88,18 @@ CENSUS-STATIONARY-CAMERA-PHANTOM-1; restored in this pass.
 | new | Energy switch reverts to on after a reload | [~] builder running | EC-SWITCH-RESTORE-ON-RELOAD-1 |
 
 Drift: the arc doc itself went stale for a day (last reconcile 12-20 20:30) while B and C shipped; two shipped cards (GARAGE-ONE-STEP-TURN-ON-1, DECISION-TRAINING-MODE-1) still carried pre-ship "next" text. Corrected in this pass.
+
+## Status reconcile 2026-12-21 20:05 (operator: "Be sure to finish the arc")
+
+| # | Item | Status now |
+|---|---|---|
+| A1 | Charger-only energy | [x]; live reload bug flipped charge-by-rate ON at 19:01, restored by hand; fix v5.109.8 in final full-suite run |
+| A3 | Wigton heating/cooling | [~] enable rolled back 19:02 (ecobee comfort-select gap); Tier-3 plan reviewed + revised (PLANNING_ecobee_hold_and_per_zone_heat.md); Build 1 (range hold) building as v5.109.9; Build 2 (per-zone, Master Suite) next; then re-enable + regenerate dashboard |
+| A4 | Wigton people + places | [op]; Omonele app location confirmed working; madroneair removed from person.omonele |
+| A5 | Wigton dashboard | [x] Energy+Car merged, Climate tab built, 3 car photos; [op] look on a phone |
+| B4 | Runbook step 5 | [x] rewritten to the one-step turn-on |
+| C | Training D5 setup dashboard | [ ] next free slot (operator: when finishing training; training shipped, S0 done) |
+| D | Energy function isolation | [x] disposed done (independent switches exist; pre-heat residual covered by switch 28) |
+| D | Ghost mask removal / real garage drives | [op] on return, due 2027-01-02 |
+
+Drift check: none against the operator's words. Two reviews caught real bugs before ship (reload poll bypass; snapshot scope). Card sprawl: no new cards this round (findings folded onto existing cards).

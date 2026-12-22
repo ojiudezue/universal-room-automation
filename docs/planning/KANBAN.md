@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T19:23:31-06:00_ - _Data commit: `b4f2932ea5ad`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T20:04:35-06:00_ - _Data commit: `3e30a8f95dfc`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -17,9 +17,9 @@ _Generated: 2026-12-21T19:23:31-06:00_ - _Data commit: `b4f2932ea5ad`_ - _last_r
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 6 |
-| 🚀 Shipped (organic open) | 9 |
+| 🚀 Shipped (organic open) | 8 |
 | 🅿️ Parked | 163 |
-| ✅ Done | 550 |
+| ✅ Done | 551 |
 
 ## 📥 Inbox (1)
 _raw capture_
@@ -2177,7 +2177,7 @@ _created 2026-12-20 17:24 · updated 2026-12-21 18:12 · initial_
   - `arc_cut_v5_109_5`: audit delivered
   - `s0_result_2026-12-21`: S0 lights-on darkness probe (AUDIT_lights_on_darkness_s0.md, Madrone 12-14..12-20, 5.6 d window): NO-GO on calibration. 273 URA dark ons across ~20 rooms; 50 (18%) switched off within 10 min but only 2 (0.7%) while someone was still in t...
 
-## 🚀 Shipped (organic open) (9)
+## 🚀 Shipped (organic open) (8)
 _live, awaiting proof_
 
 ### `V9-WIGTON-ENERGY-TAB-1` - Wigton v9 gets an Energy tab built around its car charger — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -2283,19 +2283,7 @@ _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
   - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
   - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
 
-### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#6 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
-thread: **energy** - status: **shipped_organic** - approval: **unreviewed**
-_created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
-- **Problem / Solution:**
-  - Problem: the energy coordinator is one block: turning it on for a charger also turns on battery logic, rate-based switching, heating/cooling shaping and their alerts, which is how Wigton would have got battery alerts without a battery. S...
-- **Origin:** 2026-12-20 - Operator on the Wigton battery-alert finding: 'Maybe more decoupling and isolation for key energy functionality? Toggles?'
-- **Why:** The in-flight charger-only fix (WIGTON-EVSE-EVIQO-1) derives battery presence and rate-plan source from config. That isolates the two worst couplings; an explicit per-function enable list generalises it for every new house. Marginal-bene...
-- **Next:** Me: at the charger-only ship, list which EC functions still cannot be switched off independently; close as delivered if none matter, else narrow to that residual.
-- **Tags:** tier-2db, portability, numbers-get-knobs
-- **Parsimony:** [BUILD after WIGTON-EVSE-EVIQO-1 ships (inventory existing switches first)] Energy functions are coupled, so a partial setup gets behaviour it has no equipment for.
-- **Refs:** docs/planning/PLANNING_ec_charger_only_profile.md
-
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#7 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#6 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 11:49 · updated 2026-12-21 18:06 · refined ×6_
 - **Problem / Solution:**
@@ -2319,7 +2307,7 @@ _created 2026-12-20 11:49 · updated 2026-12-21 18:06 · refined ×6_
   - `review_C_fixup_2026_12_21`: 1428183f4 (tests only): every HIGH/MEDIUM green row from review C now RED on revert; both 'decide' items were already correct (set_from_steps refused while off; result() never hands a threshold at target 0). Pair drills red. Accepted gap...
   - `orchestrator_verify_2026_12_21`: My drills on training-setup-calibration 1428183f4: refit undo hold removed -> RED; guided-fit undo hold removed -> RED; undo_hold not restored on load -> RED (2); baseline 153 passed, git clean.
 
-### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#8 · WSJF 0.8 · v5 tc3 u2 /e13_
+### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#7 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **shipped_organic** - approval: **approved**
 _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
 - **⏰ Due:** 2026-12-26 09:00
@@ -2344,7 +2332,7 @@ _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
   - `organic_check_2026_12_20_overnight`: PARTIAL, charge still running at read time (URA DB ura_activity_log + anomaly_log, 02:0x CST). Tonight's off-peak onset released at 06:03Z (00:03 CST) and both EV chargers were switched on; from then to 08:0xZ: 0 reserve_write rows (last...
   - `organic_check_2026_12_21`: NOT YET EVALUABLE: no real EV charge since the ship (SPAN garage A EVSE max 5.5 W, minute-average sensors 0, in the 00:00-05:00 windows of 12-19/20/21; house away). Partial: reserve_write rows <= 1/hour in the charge-intent windows; zero...
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#9 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#8 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 10:40 · updated 2026-12-21 15:41 · refined ×7_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: first real Garage A drive-in/out by Oji (allowlisted). Check garage_auto_car_last_gone path cross_agree, departure sources, no open from a car count; then disposition.
@@ -4761,8 +4749,22 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (550)
+## ✅ Done (551)
 _closed, evidence in refs_
+
+### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+thread: **energy** - status: **done** - approval: **unreviewed**
+_created 2026-12-20 17:24 · updated 2026-12-21 20:05 · initial_
+- **Problem / Solution:**
+  - Problem: the energy coordinator is one block: turning it on for a charger also turns on battery logic, rate-based switching, heating/cooling shaping and their alerts, which is how Wigton would have got battery alerts without a battery. S...
+- **Origin:** 2026-12-20 - Operator on the Wigton battery-alert finding: 'Maybe more decoupling and isolation for key energy functionality? Toggles?'
+- **Why:** The in-flight charger-only fix (WIGTON-EVSE-EVIQO-1) derives battery presence and rate-plan source from config. That isolates the two worst couplings; an explicit per-function enable list generalises it for every new house. Marginal-bene...
+- **Next:** none
+- **Tags:** tier-2db, portability, numbers-get-knobs
+- **Parsimony:** [BUILD after WIGTON-EVSE-EVIQO-1 ships (inventory existing switches first)] Energy functions are coupled, so a partial setup gets behaviour it has no equipment for.
+- **Refs:** docs/planning/PLANNING_ec_charger_only_profile.md
+- **Forensic keys (1):**
+  - `disposition_2026-12-21`: DONE (soak exit, one-shot check against ENERGY_COORDINATOR_MANUAL 'Charger-only house' + live Wigton). Independent today: battery functions + battery alerts (battery_configured, derived from config, all 13 keys), rate-driven actuation (e...
 
 ### `NIGHT-LIGHT-QUIET-HOURS-1` - Per-room night-light quiet hours: Kitchen Hallway Garage night light must stay OFF from 01:00 until the house wakes — _WSJF 4.0 · v4 tc2 u2 /e2_
 thread: **lighting** - status: **done**
