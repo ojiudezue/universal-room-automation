@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T02:14:49-06:00_ - _Data commit: `dd7a5d09901e`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T02:32:27-06:00_ - _Data commit: `38fc145c3348`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2026-12-22T02:14:49-06:00_ - _Data commit: `dd7a5d09901e`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 0 |
+| 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 30 |
 | 🔨 In progress | 7 |
@@ -26,10 +26,21 @@ _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (0)
+## 🔬 Investigating (1)
 _measuring; truth not yet known_
 
-_(none)_
+### `EC-CFG-NOT-APPLIED-1222-1` - Madrone 12-22 night: URA asked the battery to charge from the grid, the Enphase cloud never applied it, so the top-up didn't happen -> find why (restart at 02:06, cloud, or command path) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **investigating** - approval: **implied**
+_created 2026-12-22 03:24 · initial_
+- **Problem / Solution:**
+  - Problem: overnight at Madrone, URA's arbitrage step turned battery grid-charging on so the battery would top up on cheap power. The Enphase cloud switch never went on (its last 'on' was 12-19), and at 02:46 the write check paged CRITICAL...
+- **Origin:** 2026-12-22 - Operator sent a screenshot of the CRITICAL page at 03:17 CST and asked what it is.
+- **Why:** An arbitrage charge that silently doesn't happen costs the next peak; the page was correct, so the cause needs finding.
+- **Next:** Probe (read-only): the full log from 02:06 to 02:50 for the charge_from_grid command and the HACS Enphase integration's response/errors; compare with 12-19 08:49Z when the cloud did go on. Verdict: cloud/integration fault vs URA command ...
+- **Refs:** custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
+- **Forensic keys (2):**
+  - `tier`: 1
+  - `evidence_2026_12_22`: Log 02:46:35 energy_battery 'Attainability CHARGING: observed charge_from_grid ON->OFF after 4 ticks (operator manual flip or Enphase revert)'; 02:46:54 WriteVerifier MISMATCH commanded=True oracle=off. Recorder: switch.iq_battery_hacs_c...
 
 ## 🧭 Pre-planning (15)
 _idea being decomposed_
