@@ -180,6 +180,7 @@ from ..const import (
 )
 from .base import Severity
 from ._nm_cycle_a import is_life_safety_hazard
+from .energy_pool import _parse_hhmm
 from .signals import SIGNAL_NM_ALERT_STATE_CHANGED, SIGNAL_NM_ENTITIES_UPDATE
 
 _LOGGER = logging.getLogger(__name__)
@@ -6298,7 +6299,12 @@ class NotificationManager:
             # Morning digest
             morning_time = person_cfg.get(CONF_NM_PERSON_DIGEST_MORNING, "08:00")
             try:
-                hour, minute = map(int, morning_time.split(":"))
+                # HA TimeSelector stores "HH:MM:SS"; _parse_hhmm accepts both
+                # (NM-DIGEST-TIME-HHMMSS-1). None -> ValueError -> warn + skip.
+                parsed = _parse_hhmm(morning_time)
+                if parsed is None:
+                    raise ValueError(morning_time)
+                hour, minute = parsed
                 # Pass partial-bound coroutine function directly. The previous
                 # lambda + async_create_task pattern fired HA's frame helper
                 # warning "calls async_create_task from a thread other than the
@@ -6319,7 +6325,12 @@ class NotificationManager:
             if person_cfg.get(CONF_NM_PERSON_DIGEST_EVENING_ENABLED, False):
                 evening_time = person_cfg.get(CONF_NM_PERSON_DIGEST_EVENING, "18:00")
                 try:
-                    hour, minute = map(int, evening_time.split(":"))
+                    # HA TimeSelector stores "HH:MM:SS"; _parse_hhmm accepts both
+                    # (NM-DIGEST-TIME-HHMMSS-1). None -> ValueError -> warn + skip.
+                    parsed = _parse_hhmm(evening_time)
+                    if parsed is None:
+                        raise ValueError(evening_time)
+                    hour, minute = parsed
                     # Pass partial-bound coroutine directly — see morning-digest
                     # block above for rationale (frame-helper warning + never-
                     # awaited coroutine bug).
