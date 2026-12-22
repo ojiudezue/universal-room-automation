@@ -1,0 +1,19 @@
+{
+  "format_version": "2.0",
+  "author": "ojiudezue",
+  "session_id": "a8e9df0b",
+  "timestamp": "2026-12-21T19:01:41-06:00",
+  "entry_id": "457",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Wigton heating is run by URA itself, mirroring Madrone, without waiting on Omonele",
+  "summary": "URA drives Wigton's three ecobees over HomeKit (EcobeeHomeKitStrategy writes a heat_cool range per preset), with Custom Preset Ranges on all three zones, the arrester on with Omonele immune, Keep my changes available, empty-zone setback from room sensors and BLE, and pre-arrival on.",
+  "why": "Operator: 'Do it without her. Ura manages thermostats and actually has an arrester.' My earlier claim that URA can't switch ecobee modes over HomeKit was wrong (retracted); the adapter has done it since v5.103.40. Omonele's app already reports background location, so pre-arrival has its input. Setback needs no phone: zone occupancy comes from room sensors.",
+  "implications": "Master Suite runs 1-2 F warm until per-zone heat is wired. The per-zone override engine exists but resolves cooling only; its heat fields are reserved and unread. If the ecobee's own schedule is still on, the arrester will book its steps as manual changes, which is the signal to ask her.",
+  "revisit_trigger": "The arrester logs 'manual' changes at the ecobee schedule's step times; or per-zone heat ships.",
+  "refs": [
+    "docs/planning/PLANNING_wigton_hvac_enable.md",
+    "cards WIGTON-URA-REENABLE-1",
+    "cards DPM-PER-ZONE-HEAT-1"
+  ]
+}

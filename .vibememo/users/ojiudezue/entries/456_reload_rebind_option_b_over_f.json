@@ -1,0 +1,18 @@
+{
+  "format_version": "2.0",
+  "author": "ojiudezue",
+  "session_id": "a8e9df0b",
+  "timestamp": "2026-12-21T19:01:41-06:00",
+  "entry_id": "456",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Fix the reload-default drift by rebinding the CM entry, not by moving switch state into options",
+  "summary": "When a parent reload rebuilds coordinators, URA now reloads the Coordinator Manager entry once so its entities rebind to the new instances, and EC factory switches hold state writes while the rebind is pending. Option F (store every switch/select value in options) is parked.",
+  "why": "F costs ~25-35 builder-hours across ~22 classes and needs a migration, and it is wrong for 4 classes (face drill, guest mode, 2 house-state overrides) whose state must not persist as config. B closes the same window by reusing the existing restore path. The builder's D0 showed B alone still left 10 EC switches broken, because they wrote defaults before removal and HA saved them; amendment (b) closes that. Final D0 is 0 mismatches over 159 entities.",
+  "implications": "Every parent reload now costs one extra CM reload (~1-2 s, measured safe). The 'few seconds on defaults' window that remains matches startup, and the operator accepted it.",
+  "revisit_trigger": "The D3 trip-wire sees a coordinator act on a default inside the window -> revive F.",
+  "refs": [
+    "docs/planning/PLANNING_cm_entity_restore_on_parent_reload.md",
+    "cards EC-SWITCH-RESTORE-ON-RELOAD-1"
+  ]
+}
