@@ -99,6 +99,7 @@ def import_scope(prefixes=DEFAULT_PREFIXES, attrs=False, guard=False):
     before = {k: v for k, v in list(sys.modules.items()) if _matches(k, prefixes)}
     before_vars = {k: _vars(m) for k, m in before.items()} if attrs else {}
     containers = _container_snapshot(before) if guard else {}
+    parents_before = _parent_attr_snapshot(before)
     installed = Installed()
     try:
         yield installed
@@ -130,7 +131,7 @@ def import_scope(prefixes=DEFAULT_PREFIXES, attrs=False, guard=False):
         for k, v in before.items():
             if sys.modules.get(k) is not v:
                 sys.modules[k] = v
-        _restore_parent_attrs(before, after)
+        _restore_parent_attrs(before, after, parents_before)
         if mutated:
             raise RuntimeError(
                 "import_scope(guard=True): in-place mutation of a pre-existing "
@@ -139,7 +140,32 @@ def import_scope(prefixes=DEFAULT_PREFIXES, attrs=False, guard=False):
             )
 
 
-def _restore_parent_attrs(before: dict, after: dict) -> None:
+def _parent_attr_snapshot(mods: dict) -> dict:
+    """For every module key ``a.b`` resident at scope entry, record what the
+    PARENT's ``b`` attribute was (``_MISSING`` if absent).
+
+    SUITE-ORDER-POLLUTION-1: the parent attribute and ``sys.modules['a.b']``
+    are not always the same object -- a collection-time stub can sit in
+    ``sys.modules['homeassistant.util.dt']`` while ``homeassistant.util.dt``
+    (the attribute) is still the real module. Restoring the attribute from
+    the sys.modules snapshot then installed the STUB on the parent, so every
+    later ``from homeassistant.util import dt`` in the worker got a module
+    without DEFAULT_TIME_ZONE / get_default_time_zone.
+    """
+    snap = {}
+    for k in mods:
+        parent_name, _, child = k.rpartition(".")
+        parent = sys.modules.get(parent_name)
+        if parent is None or not child:
+            continue
+        try:
+            snap[k] = vars(parent).get(child, _MISSING)
+        except TypeError:
+            continue
+    return snap
+
+
+def _restore_parent_attrs(before: dict, after: dict, parents_before=None) -> None:
     """Undo the submodule attribute the import system binds on a parent.
 
     ``import a.b`` sets ``a.b`` as an attribute of package ``a``. Restoring
@@ -162,7 +188,10 @@ def _restore_parent_attrs(before: dict, after: dict) -> None:
             continue
         if current is not v:
             continue
-        old = before.get(k, _MISSING)
+        if parents_before is not None and k in parents_before:
+            old = parents_before[k]
+        else:
+            old = before.get(k, _MISSING)
         try:
             if old is _MISSING:
                 delattr(parent, child)
