@@ -84,7 +84,7 @@ IGNORED_KEYS: dict[str, str] = {
     "HVACCoordinator._settle_tao_restart_marker at boot by design",
 }
 
-# Measured 2026-12-21 on this harness, option B as planned: these lose their
+# HISTORICAL (build ee8e8c6ce, before the snapshot): measured with option B alone, these lose their
 # value across a parent reload even WITH the CM rebind. Mechanism: between the
 # new coordinators starting and the CM rebind, these switches write state
 # reading the NEW coordinator's default (is_on reads the coordinator live), and
@@ -332,13 +332,14 @@ async def _run_matrix(env, reload_coro_factory):
 
 
 @_real
-async def test_d0_exposure_matrix_parent_reload(hass, expected_lingering_tasks, expected_lingering_timers):
+async def test_d0_exposure_matrix_parent_reload(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
     env = await _setup_env(hass)
     try:
+        polled = _inject_window(monkeypatch, hass, env.cm.entry_id)
         bad, counts = await _run_matrix(env, lambda: hass.config_entries.async_reload(env.parent.entry_id))
-        print("D0 parent-reload counts", counts, "extra", {k: v for k, v in bad.items() if k not in B_RESIDUAL})
+        print("D0 parent-reload (polls injected:", polled, ") counts", counts, "mismatched", bad)
+        assert polled and polled[0] > 100
         assert counts["coord"] >= 90
-        # With the rebind, only the measured B residual still loses its value.
         assert bad == {}
     finally:
         await _teardown(env)
@@ -522,7 +523,8 @@ async def test_d1_cm_disabled_no_flag_no_rebind(hass, expected_lingering_tasks, 
         # Disabled between parent unload and setup: the setup-end gate refuses too.
         hass.data[DOMAIN]["cm_rebind_pending"] = True
         assert cm_rebind.maybe_schedule_cm_rebind(hass, coordinators_started=True) is False
-        assert hass.data[DOMAIN]["cm_rebind_stats"]["rebinds_scheduled"] == 0
+        st = hass.data[DOMAIN]["cm_rebind_stats"]
+        assert (st["rebinds_scheduled"], st["rebinds_skipped_cm_unavailable"]) == (0, 1)
     finally:
         await _teardown(env)
 
@@ -579,7 +581,9 @@ async def test_d1_no_rebind_when_stopping(hass, expected_lingering_tasks, expect
             assert cm_rebind.maybe_schedule_cm_rebind(hass, coordinators_started=True) is False
         finally:
             hass.set_state(prev)
-        assert hass.data[DOMAIN]["cm_rebind_stats"]["rebinds_scheduled"] == 0
+        st = hass.data[DOMAIN]["cm_rebind_stats"]
+        assert (st["rebinds_scheduled"], st["rebinds_skipped_stopping"]) == (0, 1)
+        assert st["parent_setups_after_unload"] == 1
         assert "cm_rebind_pending" not in hass.data[DOMAIN]
     finally:
         await _teardown(env)
@@ -610,7 +614,7 @@ async def test_d3_tripwire_fires_when_rebind_does_not_complete(hass, monkeypatch
 
     env = await _setup_env(hass)
     try:
-        async def _no_rebind(_h, _eid):
+        async def _no_rebind(_h, _eid, _seq):
             return None
 
         monkeypatch.setattr(cm_rebind, "_async_run_rebind", _no_rebind)
@@ -626,9 +630,7 @@ async def test_d3_tripwire_fires_when_rebind_does_not_complete(hass, monkeypatch
         assert stats["rebind_misses"] == 0
         async_fire_time_changed(hass, t0 + timedelta(seconds=31))
         await hass.async_block_till_done()
-        # Deadline miss + the hold backstop (no CM unload followed) both count.
-        assert stats["rebind_misses"] == 2
-        assert "cm_state_write_hold" not in hass.data[DOMAIN]
+        assert stats["rebind_misses"] == 1
         assert nm.async_notify.await_count == 1
         assert nm.async_notify.await_args.kwargs["hazard_type"] == "cm_rebind_missed"
     finally:
@@ -685,121 +687,168 @@ async def _evse_on(hass):
     assert hass.states.get(EVSE_TOU).state == "on"
 
 
-@_real
-async def test_d1_ec_factory_hold_entities_update(hass, expected_lingering_tasks, expected_lingering_timers):
-    env = await _setup_env(hass)
-    try:
-        await _evse_on(hass)
-        hass.data[DOMAIN]["cm_state_write_hold"] = True
-        _ec(hass)._ev_tou_enabled = False  # a new EC's default
-        async_dispatcher_send(hass, SIG_UPDATE)
-        await hass.async_block_till_done()
-        assert hass.states.get(EVSE_TOU).state == "on"
-        cm_rebind.clear_cm_state_write_hold(hass)
-        async_dispatcher_send(hass, SIG_UPDATE)
-        await hass.async_block_till_done()
-        assert hass.states.get(EVSE_TOU).state == "off"
-    finally:
-        await _teardown(env)
+async def _poll_cm_entities(hass, cm_entry_id):
+    """Inject a poll tick: what the 30 s platform poll does to each entity."""
+    from homeassistant.helpers import entity_registry as er
+
+    n = 0
+    for e in er.async_entries_for_config_entry(er.async_get(hass), cm_entry_id):
+        comp = hass.data.get(e.domain)
+        ent = comp.get_entity(e.entity_id) if comp is not None else None
+        if ent is not None and ent.should_poll and ent.hass is not None:
+            await ent.async_update_ha_state(True)
+            n += 1
+    return n
+
+
+def _inject_window(monkeypatch, hass, cm_entry_id, before=None):
+    """Run polls (and an optional action) inside the window: after the new
+    coordinators exist, before the CM rebind removes the entities."""
+    orig = cm_rebind._async_run_rebind
+    polled = []
+
+    async def _wrapped(h, eid, seq):
+        if before is not None:
+            await before()
+        polled.append(await _poll_cm_entities(h, cm_entry_id))
+        await orig(h, eid, seq)
+
+    monkeypatch.setattr(cm_rebind, "_async_run_rebind", _wrapped)
+    return polled
+
+
+POLLED_SAMPLE = {
+    EVSE_TOU: "off",
+    "switch.ura_energy_coordinator_observation_mode": "on",
+    "switch.ura_hvac_coordinator_45_solar_cover_management": "off",
+    "switch.ura_hvac_coordinator_31_fast_room_response": "off",
+    "switch.ura_presence_coordinator_guest_detection": "off",
+}
 
 
 @_real
-async def test_d1_ec_factory_hold_ec_ready(hass, expected_lingering_tasks, expected_lingering_timers):
+async def test_d1_snapshot_survives_poll_in_window(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
     env = await _setup_env(hass)
     try:
-        await _evse_on(hass)
-        ent = _entity(hass, EVSE_TOU)
-        hass.data[DOMAIN]["cm_state_write_hold"] = True
-        ent._deferred_restore, ent._deferred_value = True, False
-        async_dispatcher_send(hass, SIG_READY)
+        for eid, val in POLLED_SAMPLE.items():
+            await hass.services.async_call("switch", f"turn_{val}", {"entity_id": eid}, blocking=True)
         await hass.async_block_till_done()
-        assert _ec(hass)._ev_tou_enabled is False  # value still applied
-        assert hass.states.get(EVSE_TOU).state == "on"  # state write held
-    finally:
-        hass.data[DOMAIN].pop("cm_state_write_hold", None)
-        await _teardown(env)
-
-
-@_real
-async def test_d1_ec_factory_hold_retry_restore(hass, expected_lingering_tasks, expected_lingering_timers):
-    env = await _setup_env(hass)
-    try:
-        await _evse_on(hass)
-        ent = _entity(hass, EVSE_TOU)
-        hass.data[DOMAIN]["cm_state_write_hold"] = True
-        ent._deferred_restore, ent._deferred_value = True, False
-        ent._retry_restore()
-        assert _ec(hass)._ev_tou_enabled is False
-        assert hass.states.get(EVSE_TOU).state == "on"
-    finally:
-        hass.data[DOMAIN].pop("cm_state_write_hold", None)
-        await _teardown(env)
-
-
-@_real
-async def test_d1_toggle_during_window_survives_rebind(hass, expected_lingering_tasks, expected_lingering_timers):
-    env = await _setup_env(hass)
-    try:
-        await _evse_on(hass)
-        hass.data[DOMAIN]["cm_state_write_hold"] = True
-        await hass.services.async_call("switch", "turn_off", {"entity_id": EVSE_TOU}, blocking=True)
-        await hass.async_block_till_done()
-        assert hass.states.get(EVSE_TOU).state == "off"  # operator writes are never held
-        hass.data[DOMAIN].pop("cm_state_write_hold")
+        polled = _inject_window(monkeypatch, hass, env.cm.entry_id)
         assert await hass.config_entries.async_reload(env.parent.entry_id)
         await hass.async_block_till_done()
+        assert polled and polled[0] >= 5
+        assert {e: hass.states.get(e).state for e in POLLED_SAMPLE} == POLLED_SAMPLE
+        assert _ec(hass)._ev_tou_enabled is False
+        assert hass.data[DOMAIN]["cm_rebind_stats"]["snapshot_reasserted"] > 100
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d1_toggle_during_window_survives_rebind(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        await _evse_on(hass)
+
+        async def _toggle():
+            await hass.services.async_call("switch", "turn_off", {"entity_id": EVSE_TOU}, blocking=True)
+
+        _inject_window(monkeypatch, hass, env.cm.entry_id, before=_toggle)
+        assert await hass.config_entries.async_reload(env.parent.entry_id)
+        await hass.async_block_till_done()
+        # The snapshot said "on"; the operator's in-window "off" wins.
         assert _ec(hass)._ev_tou_enabled is False
         assert hass.states.get(EVSE_TOU).state == "off"
     finally:
         await _teardown(env)
 
 
+@pytest.mark.asyncio
+async def test_d1_snapshot_not_consumed_while_parent_reload_pending(hass):
+    hass.data.setdefault(DOMAIN, {})["cm_rebind_pending"] = True
+    hass.data[DOMAIN]["cm_rebind_snapshot"] = {"switch.x": ("on", {})}
+    assert cm_rebind.reassert_cm_snapshot(hass) == 0
+    assert hass.states.get("switch.x") is None
+    assert "cm_rebind_snapshot" in hass.data[DOMAIN]
+    hass.data[DOMAIN].pop("cm_rebind_pending")
+    assert cm_rebind.reassert_cm_snapshot(hass) == 1
+    assert hass.states.get("switch.x").state == "on"
+    assert "cm_rebind_snapshot" not in hass.data[DOMAIN]
+
+
 @_real
-async def test_d1_hold_discharged_at_cm_unload_then_updates_normally(hass, expected_lingering_tasks, expected_lingering_timers):
+async def test_d1_second_parent_unload_keeps_first_snapshot(hass, expected_lingering_tasks, expected_lingering_timers):
     env = await _setup_env(hass)
     try:
-        assert await hass.config_entries.async_reload(env.parent.entry_id)
-        await hass.async_block_till_done()
-        assert "cm_state_write_hold" not in hass.data[DOMAIN]
         await _evse_on(hass)
-        _ec(hass)._ev_tou_enabled = False
-        async_dispatcher_send(hass, SIG_UPDATE)
-        await hass.async_block_till_done()
-        assert hass.states.get(EVSE_TOU).state == "off"
+        cm_rebind.mark_cm_rebind_pending(hass)
+        hass.states.async_set(EVSE_TOU, "off")  # window pollution
+        cm_rebind.mark_cm_rebind_pending(hass)
+        assert hass.data[DOMAIN]["cm_rebind_snapshot"][EVSE_TOU][0] == "on"
     finally:
+        cm_rebind._drop_snapshot(hass)
+        hass.data[DOMAIN].pop("cm_rebind_pending", None)
         await _teardown(env)
 
 
 @_real
-async def test_d1_hold_discharged_on_skipped_rebind(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
+async def test_d1_kill_switch_off_sets_nothing(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
     env = await _setup_env(hass)
     try:
         monkeypatch.setattr(cm_rebind, "CM_REBIND_ON_PARENT_RELOAD_ENABLED", False)
-        assert await hass.config_entries.async_reload(env.parent.entry_id)
-        await hass.async_block_till_done()
-        assert "cm_state_write_hold" not in hass.data[DOMAIN]
-        assert "_cm_state_write_hold_unsub" not in hass.data[DOMAIN]
+        cm_rebind.mark_cm_rebind_pending(hass)
+        assert "cm_rebind_pending" not in hass.data[DOMAIN]
+        assert "cm_rebind_snapshot" not in hass.data[DOMAIN]
     finally:
         await _teardown(env)
 
 
 @_real
-async def test_d1_hold_backstop_discharges(hass, expected_lingering_tasks, expected_lingering_timers):
+async def test_d1_skipped_rebind_drops_snapshot(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        cm_rebind.mark_cm_rebind_pending(hass)
+        assert "_cm_rebind_touch_unsub" in hass.data[DOMAIN]
+        assert cm_rebind.maybe_schedule_cm_rebind(hass, coordinators_started=False) is False
+        assert "cm_rebind_snapshot" not in hass.data[DOMAIN]
+        assert "_cm_rebind_touch_unsub" not in hass.data[DOMAIN]
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_d3_deadline_keyed_to_schedule_sequence(hass, expected_lingering_tasks, expected_lingering_timers):
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
     env = await _setup_env(hass)
     try:
-        t0 = dt_util.utcnow()
-        cm_rebind.mark_cm_rebind_pending(hass)  # parent unload with no setup after it
-        async_fire_time_changed(hass, t0 + timedelta(seconds=29))
+        stats = cm_rebind.cm_rebind_stats(hass)
+        stats["rebinds_completed"], stats["last_completed_seq"] = 1, 1
+        cm_rebind._arm_deadline(hass, 2)  # rebind #2 scheduled; #1's late completion must not satisfy it
+        stats["rebinds_completed"] = 2  # e.g. an unrelated completion counted
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
         await hass.async_block_till_done()
-        assert hass.data[DOMAIN]["cm_state_write_hold"] is True
-        async_fire_time_changed(hass, t0 + timedelta(seconds=31))
-        await hass.async_block_till_done()
-        assert "cm_state_write_hold" not in hass.data[DOMAIN]
-        assert hass.data[DOMAIN]["cm_rebind_stats"]["rebind_misses"] == 1
+        assert stats["rebind_misses"] == 1
     finally:
-        hass.data[DOMAIN].pop("cm_rebind_pending", None)
+        await _teardown(env)
+
+
+@_real
+async def test_d3_deadline_check_skips_when_stopping(hass, expected_lingering_tasks, expected_lingering_timers):
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    env = await _setup_env(hass)
+    try:
+        cm_rebind._arm_deadline(hass, 1)
+        prev = hass.state
+        hass.set_state(CoreState.stopping)
+        try:
+            async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+            await hass.async_block_till_done()
+        finally:
+            hass.set_state(prev)
+        assert cm_rebind.cm_rebind_stats(hass)["rebind_misses"] == 0
+    finally:
         await _teardown(env)
 
 
