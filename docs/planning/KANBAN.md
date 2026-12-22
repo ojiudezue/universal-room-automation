@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T10:17:49-06:00_ - _Data commit: `93efebdf13d1`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T10:28:40-06:00_ - _Data commit: `8abc335a6e3c`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -2235,17 +2235,16 @@ _created 2026-08-18 03:00 · updated 2026-12-22 08:36 · refined_
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#10 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-22 07:17 · refined ×6_
-- **⏰ Due:** 2026-12-22 12:00 — Madrone v9 save still blocked: SSH -L to ha:supervisor:80 is reset by peer. Try the HA LAN URL with a long-lived token path, or the SSH add-on forwarding setting; then save, screenshot, retire /ura-training sidebar.
+_created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
 - **Problem / Solution:**
   - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
 - **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
 - **Why:** Split out of GARAGE-ARRIVE-DEPART-AUTO-1 because calibration is reusable: any decision that fuses weak evidence and gates on confidence (garage open, occupancy trust, arrival prediction) has the same need for per-house, self-labelled thr...
-- **Next:** Build D5: Setup tab in v9 (prototype A structure, real data by scope), the Show-setup switch, conditional nav button, hide checkbox at >=75%; retire the /ura-training sidebar dashboard after the tab is live.
+- **Next:** Setup tab is live at /ura-v9/setup (Madrone) and the old /ura-training dashboard is hidden. Remaining: visual check of the Setup tab on desktop/phone when a browser is available; then close.
 - **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
 - **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
 - **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (16):**
+- **Forensic keys (17):**
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
   - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
@@ -2262,6 +2261,7 @@ _created 2026-12-20 11:49 · updated 2026-12-22 07:17 · refined ×6_
   - `operator_2026-12-21_hide_setup`: 'After it hits 75%, a checkbox to hide the tab should show up so training can essentially fad einto the background. As setting in URA (house level?) should control visibility?' -> design: Setup becomes a v9 tab (nav buttons are cards and...
   - `progress_2026-12-22_ship`: Shipped in v5.109.9. Madrone after its 02:06 restart: switch.ura_coordinator_manager_show_setup_page = on (S1 PASS at Madrone). The dashboard save is pending (see due).
   - `live_2026_12_22_wigton`: Wigton v9 saved 07:16 with the Setup tab and the zone Climate page; switch.ura_coordinator_manager_show_setup_page on at both houses.
+  - `save_fix_2026_12_22`: Madrone v9 save was failing because the document (4.28 MB as sent) exceeded HA's 4 MiB websocket frame limit once the Setup tab landed (HA log: 'Message size 4276892 exceeds limit 4194304'). It was not the SSH tunnel. Fix in scripts/ura_...
 
 ### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#11 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
