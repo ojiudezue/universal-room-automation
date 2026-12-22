@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T20:19:15-06:00_ - _Data commit: `5fa3fd6beab6`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T20:20:53-06:00_ - _Data commit: `f0dcc0bb0b76`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -2287,7 +2287,7 @@ _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#6 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 11:49 · updated 2026-12-21 20:19 · refined ×6_
+_created 2026-12-20 11:49 · updated 2026-12-21 20:24 · refined ×6_
 - **Problem / Solution:**
   - Problem: decisions that combine many weak signals (garage open on arrival first, later others) need a confidence threshold, and every house is different, so a typed-in default is wrong somewhere and operators should not have to guess. So...
 - **Origin:** 2026-12-20 - Operator: 'We have to set a reasonable default. Maybe measured per house during training mode. We don't want operators to have to guess.' Then: training mode is its own feature, linked to the garage, a key feature of the coo...
@@ -2296,7 +2296,7 @@ _created 2026-12-20 11:49 · updated 2026-12-21 20:19 · refined ×6_
 - **Tags:** tier-3, institutional-context, numbers-get-knobs, measure-before-build, shared-primitive
 - **Parsimony:** [BUILD as a shared primitive, first consumer = garage open; plan decides the minimal generic surface.] A confidence-gated decision has no per-house threshold except a guess.
 - **Refs:** docs/planning/research/REPORT_companion_app_sensors.md; docs/Coordinator/CM_MANUAL.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (12):**
+- **Forensic keys (13):**
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `operator_decision_2026_12_20_unshard`: Folded into the garage arc build (operator: no sharding, get to done, measure after). T1+T2 core + T3 Madrone prior built together with garage D3/D4.
   - `arc_sequence`: docs/planning/ARC_SEQUENCE_2026_12_20.md
@@ -2309,6 +2309,7 @@ _created 2026-12-20 11:49 · updated 2026-12-21 20:19 · refined ×6_
   - `review_C_fixup_2026_12_21`: 1428183f4 (tests only): every HIGH/MEDIUM green row from review C now RED on revert; both 'decide' items were already correct (set_from_steps refused while off; result() never hands a threshold at target 0). Pair drills red. Accepted gap...
   - `orchestrator_verify_2026_12_21`: My drills on training-setup-calibration 1428183f4: refit undo hold removed -> RED; guided-fit undo hold removed -> RED; undo_hold not restored on load -> RED (2); baseline 153 passed, git clean.
   - `operator_2026-12-21_dashboard_pick`: 'A for training. Although important to see the initial state of the page, a quarterpoint, a mid point, a 3/4 point and a final point' -> prototype A (setup checklist) chosen; prototype shows 5 states (0/25/50/75/100%) via one state switc...
+  - `operator_2026-12-21_dashboard_structure`: 'URA has stepped back? vs URA is setup? I want to see the 5 in the desktop look / Also it feels like this should be focused on: Rooms, Zones, House (if something needs training, if not not no) and then each coordinator (only the ones tha...
 
 ### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#7 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **shipped_organic** - approval: **approved**
