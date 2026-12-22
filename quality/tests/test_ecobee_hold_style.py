@@ -451,18 +451,23 @@ async def test_carrier_ignores_hold_style(mods, monkeypatch):
 # ==========================================================================
 
 
-def test_rehydrated_select_held_dropped_under_range(mods, monkeypatch, caplog):
+def test_rehydrated_select_held_kept_under_range_but_not_a_reference(mods, monkeypatch):
+    """Fix-up B-HIGH-1: the persisted select hold is KEPT under `range` (so
+    the zone reads `home`, not `manual`) but its settled device comfort is
+    never the reference: the arrester measures against the baseline."""
+    _clock(monkeypatch, mods, T0 + 600)
     coord, hass = _rig(mods, monkeypatch)
     S = _S(mods)
     saves: list[str] = []
     monkeypatch.setattr(S._CTX, "on_change", saves.append)
-    import logging
-    caplog.set_level(logging.INFO)
     coord._rehydrate_w1c_adapter(_select_held_blob(mods))
-    assert ENT not in _eco(mods, hass)._held
-    assert saves == ["w1c_adapter_select_held_dropped"]
-    assert sum("dropped the persisted comfort-select hold" in r.getMessage()
-               for r in caplog.records) == 1
+    eco = _eco(mods, hass)
+    h = eco._held[ENT]
+    assert (h.label, h.mode, h.settled) == ("home", "select", (71.0, 75.0))
+    assert saves == []
+    st = hass.states.get(ENT)
+    assert eco.preset_of(st, None, hass=hass, entity_id=ENT) == "home"
+    assert coord._override_arrester._baseline_resolver(ZONE, "home") == ("home", 77, 70)
 
 
 def test_rehydrated_select_held_kept_under_select(mods, monkeypatch):
@@ -545,7 +550,7 @@ async def test_mismatch_tripwire_raises_after_n_full_ticks(mods, monkeypatch):
 
 
 @pytest.mark.parametrize("gate", [
-    "tao", "immune", "grace", "arrester_disabled", "borrow", "freeze", "observation",
+    "tao", "immune", "grace", "borrow", "freeze", "observation",
     "unreadable", "mode_cool",
 ])
 @pytest.mark.asyncio
@@ -815,3 +820,152 @@ async def test_helper_gates_egress_pause(mods, monkeypatch):
     for _ in range(3):
         coord._note_hold_mismatch(ZONE, zone, "home")
     assert len(_not_holding(created)) == 1
+
+
+# ==========================================================================
+# Fix-up round 1 (B-HIGH-1, B-HIGH-2, D-MEDIUM-1)
+# ==========================================================================
+
+
+@pytest.mark.asyncio
+async def test_arrester_off_raises_after_n(mods, monkeypatch):
+    """B-HIGH-2: arrester off is NOT an excuse. The device keeps its own
+    71/75 (reads `manual`, so gate d keeps S1 off): tick 3 raises the
+    Repair and the NM."""
+    _clock(monkeypatch, mods)
+    coord, hass = _rig(mods, monkeypatch)
+    created, _deleted = _capture_issues(monkeypatch)
+    coord._override_arrester.enabled = False
+    for _ in range(2):
+        await _tick(coord, hass)
+    assert _not_holding(created) == []
+    await _tick(coord, hass)
+    assert len(_not_holding(created)) == 1
+    assert len(_nm(hass, mods)) == 1
+
+
+@pytest.mark.asyncio
+async def test_arrester_off_rehydrated_select_held_writes_range_within_two_ticks(mods, monkeypatch):
+    """B-HIGH-1, arrester OFF: a persisted select hold settled at the
+    device comfort 71/75 (baseline Home 70/77). The zone reads `home`, R1
+    re-holds the range on the first full tick; by tick 2 the legs are
+    URA's and nothing more is written. (Dropping the hold made the zone
+    read `manual` and gate d refused S1 forever.)"""
+    _clock(monkeypatch, mods, T0 + 600)
+    coord, hass = _rig(mods, monkeypatch)
+    created, _deleted = _capture_issues(monkeypatch)
+    coord._override_arrester.enabled = False
+    coord._rehydrate_w1c_adapter(_select_held_blob(mods))
+    await _tick(coord, hass)
+    assert _temps(hass) == [{"entity_id": ENT, "target_temp_low": 70.0, "target_temp_high": 77.0}]
+    assert _selects(hass) == []
+    _set_eco(hass, low=70.0, high=77.0)
+    await _tick(coord, hass)
+    assert len(_temps(hass)) == 1
+    assert _held3(_eco(mods, hass)) == ("home", "range", 70.0, 77.0)
+    assert _not_holding(created) == []
+
+
+@pytest.mark.asyncio
+async def test_arrester_on_rehydrated_select_held_no_booking(mods, monkeypatch):
+    """B-HIGH-1, arrester ON: the startup audit and the first tick book
+    no override and no compromise for the restored select hold, and the
+    range lands on the first full tick."""
+    _clock(monkeypatch, mods, T0 + 600)
+    coord, hass = _rig(mods, monkeypatch)
+    arr = coord._override_arrester
+    coord._rehydrate_w1c_adapter(_select_held_blob(mods))
+    await arr.async_startup_audit(coord._preset_manager, "home_day")
+    await H.drain(hass)
+    assert not arr._override_active.get(ZONE)
+    assert not arr._compromise_active.get(ZONE)
+    assert ZONE not in arr._grace_timers
+    await _tick(coord, hass)
+    assert _temps(hass) == [{"entity_id": ENT, "target_temp_low": 70.0, "target_temp_high": 77.0}]
+    assert not arr._override_active.get(ZONE)
+    assert not arr._compromise_active.get(ZONE)
+
+
+@pytest.mark.asyncio
+async def test_startup_audit_books_when_select_held_is_missing(mods, monkeypatch):
+    """Discriminator for the test above: with NO held (the dropped-hold
+    design), the same device comfort reads `manual` and the audit books a
+    revert, so the no-booking assertion above can fail."""
+    _clock(monkeypatch, mods, T0 + 600)
+    coord, hass = _rig(mods, monkeypatch)
+    arr = coord._override_arrester
+    await arr.async_startup_audit(coord._preset_manager, "home_day")
+    await H.drain(hass)
+    assert arr._override_active.get(ZONE)
+
+
+def test_in_memory_select_held_not_a_reference_after_reload_or_style_change(mods, monkeypatch):
+    """D-LOW-1 / runtime style change: a select hold left in memory (a CM
+    reload keeps the adapter instance) is the reference only while the
+    style is `select`; flip the zone's style to `range` and the same hold
+    stops being one, with no rehydrate."""
+    _clock(monkeypatch, mods, T0 + 600)
+    coord, hass = _rig(mods, monkeypatch)
+    S = _S(mods)
+    _eco(mods, hass)._held[ENT] = S.Held("home", S.HELD_SELECT, None, None, T0, (71.0, 75.0))
+    zone = coord.zone_manager.zones[ZONE]
+    zone.thermostat_hold_style = "select"
+    assert coord._override_arrester._baseline_resolver(ZONE, "home") == ("home", 75.0, 71.0)
+    zone.thermostat_hold_style = "range"
+    assert coord._override_arrester._baseline_resolver(ZONE, "home") == ("home", 77, 70)
+
+
+@pytest.mark.asyncio
+async def test_zm_options_save_flips_style_without_restart(mods, monkeypatch):
+    """D-MEDIUM-1: the ZM entry's zone config is re-read on every full
+    pass. `select` -> the next tick selects; edit it to `range` -> the
+    next tick writes the range. No rediscovery, no restart."""
+    from runtime_harness import make_zone_manager_entry
+    _clock(monkeypatch, mods)
+    coord, hass = _rig(mods, monkeypatch)
+    zm = make_zone_manager_entry(
+        zones={"Eco": {"zone_thermostat": ENT, "zone_rooms": [],
+                       "hvac_thermostat_hold_style": "select"}},
+        entry_id="zm_eco",
+    )
+    hass.config_entries._entries.append(zm)
+    await _tick(coord, hass)
+    assert coord.zone_manager.zones[ZONE].thermostat_hold_style == "select"
+    assert _selects(hass) == [{"entity_id": SEL, "option": "home"}]
+    assert _temps(hass) == []
+    zm.options["zones"]["Eco"]["hvac_thermostat_hold_style"] = "range"
+    await _tick(coord, hass)
+    assert coord.zone_manager.zones[ZONE].thermostat_hold_style == "range"
+    assert _temps(hass) == [{"entity_id": ENT, "target_temp_low": 70.0, "target_temp_high": 77.0}]
+
+
+@pytest.mark.asyncio
+async def test_zm_refresh_sibling_disagreement_is_range_and_fast_run_skips(mods, monkeypatch):
+    from runtime_harness import make_zone_manager_entry
+    coord, hass = _rig(mods, monkeypatch)
+    coord.zone_manager.zones[ZONE].thermostat_hold_style = "select"
+    zm = make_zone_manager_entry(
+        zones={"A": {"zone_thermostat": ENT, "zone_rooms": [], "hvac_thermostat_hold_style": "select"},
+               "B": {"zone_thermostat": ENT, "zone_rooms": []}},
+        entry_id="zm_eco",
+    )
+    hass.config_entries._entries.append(zm)
+    await _tick(coord, hass, zone_filter={ZONE})
+    assert coord.zone_manager.zones[ZONE].thermostat_hold_style == "select"   # fast run: no refresh
+    assert coord.zone_manager.refresh_hold_styles() == [ZONE]
+    assert coord.zone_manager.zones[ZONE].thermostat_hold_style == "range"
+    assert coord.zone_manager.refresh_hold_styles() == []
+
+
+def test_zm_refresh_reads_legacy_zone_entry(mods, monkeypatch):
+    """The refresh reads a legacy ENTRY_TYPE_ZONE entry for a thermostat no
+    ZM zone claims (Bug Class #33: both discovery paths)."""
+    from runtime_harness import StubConfigEntry
+    from custom_components.universal_room_automation.const import ENTRY_TYPE_ZONE
+    coord, hass = _rig(mods, monkeypatch)
+    hass.config_entries._entries.append(StubConfigEntry(
+        entry_id="legacy_eco", entry_type=ENTRY_TYPE_ZONE,
+        options={"zone_thermostat": ENT, "hvac_thermostat_hold_style": "select"},
+    ))
+    assert coord.zone_manager.refresh_hold_styles() == [ZONE]
+    assert coord.zone_manager.zones[ZONE].thermostat_hold_style == "select"

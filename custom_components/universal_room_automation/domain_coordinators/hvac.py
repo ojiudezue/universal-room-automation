@@ -2806,6 +2806,14 @@ class HVACCoordinator(BaseCoordinator):
         if not self._house_state:
             return False
 
+        # DPM-PER-ZONE-HEAT-1 fix-up D-MEDIUM-1: a Zone -> Thermostat "ecobee
+        # hold" save reloads only the ZM entry; re-read the style on every
+        # full pass so the change lands on the next tick, no restart.
+        if zone_filter is None:
+            refresh = getattr(self._zone_manager, "refresh_hold_styles", None)
+            if refresh is not None:
+                refresh()
+
         # v4.7.15 D6: HVAC consensus defer gate.
         # v4.7.15 fix-up A5-H1: asymmetric hysteresis 0.5 / 0.7.
         # Engage when (consensus < 0.5 AND last transition < 30 s ago) — this
@@ -7623,7 +7631,7 @@ class HVACCoordinator(BaseCoordinator):
         once per zone on every FULL pass, after the target preset is
         resolved. `matched` = the adapter-read preset equals the target;
         `gated` (evaluated by the adapter only when it counts) = any §9e
-        gate (a/b, c, d, e — the `_reassert_refused` read), freeze, egress
+        gate (a/b, c, e — the `_reassert_refused` read; NOT d: arrester-off is a cause the Repair reports), freeze, egress
         pause, observation mode, an unreadable thermostat, or a mode other
         than heat_cool (INV-EH precondition; B1 owns that drift). A new raise
         sends ONE HIGH NM per thermostat per local day. Carrier / Generic
@@ -7650,7 +7658,10 @@ class HVACCoordinator(BaseCoordinator):
                 egress = self._egress_manager
                 if egress is not None and egress.is_paused(zone_id):
                     return True
-                return self._reassert_refused(zone_id, ("a_b", "c", "d", "e"))
+                # Fix-up B-HIGH-2: NOT gate (d). With the arrester off a
+                # mismatch that outlasts N ticks is exactly what the Repair
+                # is for (S1 may be refusing a `manual` read forever).
+                return self._reassert_refused(zone_id, ("a_b", "c", "e"))
 
             raised = _w1c_strategy(self.hass, ent).note_hold_mismatch(
                 self.hass, ent, preset,
@@ -7670,8 +7681,9 @@ class HVACCoordinator(BaseCoordinator):
                     f"{getattr(zone, 'zone_name', zone_id)} ({ent}) has read "
                     f"something other than URA's {preset} setting for "
                     f"{ECOBEE_HOLD_MISMATCH_TICKS} decision ticks in a row. "
-                    f"URA keeps sending it. Check the thermostat's own "
-                    f"schedule and Hold Action."
+                    f"Check the thermostat's own schedule and Hold Action. "
+                    f"If the override arrester is off, URA does not undo a "
+                    f"change made at the thermostat."
                 ),
                 hazard_type="thermostat_not_holding",
                 severity="HIGH",

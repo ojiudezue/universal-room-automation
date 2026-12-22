@@ -489,6 +489,51 @@ class ZoneManager:
             n += 1
         return f"zone_{n}"
 
+    def refresh_hold_styles(self) -> list[str]:
+        """DPM-PER-ZONE-HEAT-1 fix-up D-MEDIUM-1: re-read the hold style of
+        every known zone from config, with the discovery rules (ZM zones
+        first, siblings that disagree -> `range`; a legacy ENTRY_TYPE_ZONE
+        entry only for a thermostat no ZM zone claims). A ZM options save
+        reloads only the ZM entry, never this coordinator, so without this
+        a style change waited for a restart. Changes nothing else. Returns
+        the zone_ids whose style changed. Never raises."""
+        changed: list[str] = []
+        try:
+            styles: dict[str, str] = {}
+            for entry in self.hass.config_entries.async_entries(DOMAIN):
+                if entry.data.get(CONF_ENTRY_TYPE) != ENTRY_TYPE_ZONE_MANAGER:
+                    continue
+                merged = {**entry.data, **entry.options}
+                for zone_cfg in (merged.get("zones", {}) or {}).values():
+                    if not isinstance(zone_cfg, dict):
+                        continue
+                    th = zone_cfg.get(CONF_ZONE_THERMOSTAT)
+                    if not th:
+                        continue
+                    s = _hold_style_from(zone_cfg)
+                    if th in styles and styles[th] != s:
+                        s = DEFAULT_HVAC_THERMOSTAT_HOLD_STYLE
+                    styles[th] = s
+            for entry in self.hass.config_entries.async_entries(DOMAIN):
+                if entry.data.get(CONF_ENTRY_TYPE) != ENTRY_TYPE_ZONE:
+                    continue
+                merged = {**entry.data, **entry.options}
+                th = merged.get(CONF_ZONE_THERMOSTAT)
+                if th and th not in styles:
+                    styles[th] = _hold_style_from(merged)
+            for zid, z in self._zones.items():
+                new = styles.get(z.climate_entity)
+                if new is not None and new != z.thermostat_hold_style:
+                    _LOGGER.info(
+                        "HVAC: %s hold style %s -> %s (zone config changed)",
+                        z.climate_entity, z.thermostat_hold_style, new,
+                    )
+                    z.thermostat_hold_style = new
+                    changed.append(zid)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("HVAC: hold-style refresh failed", exc_info=True)
+        return changed
+
     async def async_discover_zones(self) -> int:
         """Discover HVAC zones from zone config entries.
 

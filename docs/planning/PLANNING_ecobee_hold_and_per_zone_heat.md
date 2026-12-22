@@ -174,11 +174,15 @@ platforms, `domain_coordinators/*.py`, `docs/planning/*`:
 Rung 2 sits beside rung 3 so a `select`-style unit still holds per-zone numbers. The style × per-zone matrix is tested
 (D1).
 
-**Rehydrated select holds (completeness M4).** Under `range` style, `rehydrate_adapter_state` DROPS a `held` entry whose
-`mode == select`. One INFO per entity; zone-state save requested. Why drop it: `reference_setpoints` would otherwise
-return its stale `settled` legs while a §9e gate holds S1 off (for example Omonele's immune hold), and the arrester would
-measure against the device comfort. With no `held`, the arrester reference is the zone baseline (nothing-held branch,
-`:1622-1624`). S1 writes a range at the first ungated tick. Test with an immune hold active.
+**Rehydrated select holds (completeness M4; REVISED by Build 1 fix-up B-HIGH-1).** A `held` entry with `mode == select`
+is KEPT under `range` style; it is never dropped. Dropping it (the first build) made a device comfort that differs from
+the baseline read `manual` through `preset_of`: with the arrester off, gate (d) then refused S1 forever; with it on, the
+startup audit booked an override no one made. Kept, `preset_of` reads the held label and R1 (`hold_needs_reassert`,
+branch R vs `held.mode == select`) writes a range on the first ungated full tick. The M4 hazard (the arrester measuring
+against the stale `settled` device comfort while a §9e gate holds S1 off) is closed by ONE style-aware read,
+`EcobeeHomeKitStrategy._reference_held`: a select `held` under style `range` counts as nothing held, so
+`reference_setpoints` returns the caller's baseline. That read applies equally to a hold restored from disk, one kept
+in memory across a CM reload, and one left by a runtime style change. Test with an immune hold active.
 
 ### 3.2 Per-zone ranges: baseline layer, not the override engine
 
@@ -310,7 +314,7 @@ helper's pair.
 | E11 `AdapterContext` | new fields `zone_baseline: Optional[Callable[[str, str], Any]]`, `hold_style: Optional[Callable[[str], str]]`; `set_adapter_context` accepts them; teardown resets them |
 | E12 Carrier/Generic `reference_setpoints` | unchanged; receive the zone pair from E6 |
 | E13 `dynamic_preset.py:895-903` | zone anchor (§3.3) |
-| E14 `rehydrate_adapter_state` | drop select-mode `held` under `range` style (§3.1) |
+| E14 `reference_setpoints` (`_reference_held`) | a select-mode `held` under `range` style is not a reference; it stays held (§3.1, fix-up B-HIGH-1) |
 | E15 `hvac.py` S1 per-zone pass | call `note_hold_mismatch` (D3) |
 
 **Lints** (`quality/tests/test_hvac_zone_baseline_lint.py`):
@@ -331,7 +335,9 @@ composition for (E, P, season) if any, else of `zb(zone(E), P)` → (low, high).
 - E is readable (not `unavailable`/`unknown`) and its mode is `heat_cool` (B1 reaches it);
 - freeze is off and Z is not egress-paused;
 - no §9e gate is active on Z: (a/b) person-protected hold, (c) arrester grace/compromise, (d) arrester disabled,
-  (e) live borrow.
+  (e) live borrow;
+- S1 reaches Z's preset decision on that tick: not skipped by the D7 night-trust `continue`, a row-1 transient hold or a
+  pending-arm hold (those `continue`s precede the decision, and the trip-wire, D-LOW-2).
 
 Then within **2 full S1 ticks** E's (`target_temp_low`, `target_temp_high`) equals `eff(E, P)` within 0.5 °F, whatever
 the device comfort settings are. This holds under hold style `range` (any P), and under style `select` whenever Z has a
@@ -346,12 +352,14 @@ returns today's values. Carve-outs:
   against the per-zone pair (O4; surfaced by a Repair).
 - (ii) A conflicting preset uses the house pair, by rule.
 
-**INV-AR.** On a range-held ecobee, `reference_setpoints(E, P)` = held legs = `eff(E, P)`. With nothing held (incl. after
-E14 drops a select `held`), it equals `zb(Z, P)`. A wall change of d °F on one leg books `delta_f = d` against that.
+**INV-AR.** On a range-held ecobee, `reference_setpoints(E, P)` = held legs = `eff(E, P)`. With nothing held (incl. a select `held`
+under style `range`, which E14 treats as nothing held), it equals `zb(Z, P)`. A wall change of d °F on one leg books `delta_f = d` against that.
 
 **INV-C.** Carrier/Generic with no per-zone fields: every write, reference and ledger row is unchanged.
 - The 168 W1-C P1 goldens (`quality/tests/golden/w1c_p1_goldens.json`), Batch C, option C, pre-arrival and DPM suites
-  pass with NO test or fake edited.
+  pass with NO test or fake edited, except that the option-C suite (`test_hvac_w1c_p2_ecobee_rev4.py`) gains an autouse
+  `select` hold-style pin (its test bodies unchanged), and two hand-made stubs/oracles gain the new field
+  (`test_v4513_1_zone_dedup.py` hvac_const stub, `test_forms_release1.py` moved-field list) (A-L1).
 - `AdapterContext.baseline` keeps its signature, and the new fields default to None.
 - Carrier/Generic never read `hold_style`, and `note_hold_mismatch` is a no-op for them.
 
@@ -382,13 +390,16 @@ excluded. The report is appended to this plan as evidence for O2.
 **Acceptance**
 - **Verify:** `range`, device comfort 70/75, baseline 72/77 → `hold_preset(home)` sends one `set_temperature` 72/77 and
   zero `select.select_option`; `held = (home, range, 72, 77)`. Under the bug: one select row, no `set_temperature`.
-- **Verify:** `select` style, no per-zone values → byte-identical to option C (its suite unchanged).
-- **Verify:** a rehydrated select `held` under `range` is dropped. With an immune hold active (gate a/b),
+- **Verify:** `select` style, no per-zone values → byte-identical to option C (its suite unchanged except an autouse
+  `select` pin, A-L1).
+- **Verify:** a rehydrated select `held` under `range` is kept (the zone reads its label) but is not a reference. With
+  arrester off it is re-held as a range within 2 full ticks; with arrester on, no override or compromise is booked.
+  With an immune hold active (gate a/b),
   `reference_setpoints` returns the zone baseline, not the stale `settled`. After the gate clears, a range lands within
   2 ticks.
 - **Verify:** every `pin_preset` site writes a range under `range` (parametrized).
 - **Test:** `quality/tests/test_ecobee_hold_style.py::{test_range_default_writes_numbers_not_select,
-  test_select_style_byte_identical, test_rehydrated_select_held_dropped_under_range,
+  test_select_style_byte_identical, test_rehydrated_select_held_kept_under_range_but_not_a_reference,
   test_reference_ignores_stale_select_under_immune_hold, test_pin_sites_range_under_range_style,
   test_vacation_rung_range_style, test_carrier_ignores_hold_style, test_build1_range_held_reasserts_to_zone_pair}`.
   - The last test (written in Build 1 against the house baseline, re-pointed in Build 2) proves `hold_needs_reassert`
@@ -462,10 +473,16 @@ excluded. The report is appended to this plan as evidence for O2.
     `matched` tick clears the counter and the Repair. `gated` ticks neither count nor clear.
 - **Call site:** `hvac.py` S1 per-zone pass, after the target preset P is resolved, on every full tick:
   - `matched = preset_of_for(...) == P`
-  - `gated` = any §9e gate (the `_reassert_refused` read) OR freeze OR egress-paused OR observation mode OR the entity
-    is unreadable
+  - `gated` = §9e gates (a/b), (c), (e) (the `_reassert_refused` read) OR freeze OR egress-paused OR observation mode
+    OR the entity is unreadable OR its mode is not `heat_cool` (INV-EH precondition; B1 owns that drift and its own
+    Repair) (A-L2). NOT gate (d): with the arrester off, a mismatch that outlasts N ticks is what the Repair is for
+    (fix-up B-HIGH-2).
+  - "Consecutive" means consecutive among ungated full ticks: a gated tick neither counts nor clears (A-L3).
   - On True, the coordinator sends one HIGH NM per entity per local day.
 - Counts any `preset_of != P`, whichever legs moved (orchestrator ruling).
+- **Known blind spot (D-MEDIUM-2, accepted):** a device schedule step under a range hold reads to the arrester as a
+  person's change, so it is booked as an override (or absorbed) and D3 never sees a mismatch. No detector in this build;
+  the signal is the arrester ledger, checked one-shot after the Wigton enable (operator: "watch the arrester").
 - **Test:** `test_ecobee_hold_style.py::{test_mismatch_tripwire_raises_after_n_full_ticks, test_tripwire_quiet_under_gate,
   test_tripwire_clears, test_carrier_never_counts, test_s1_calls_note_hold_mismatch}`. Wire-in anchor: neutering the S1
   call (replace it with `pass`) turns `test_s1_calls_note_hold_mismatch` and

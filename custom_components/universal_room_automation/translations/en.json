@@ -2692,7 +2692,7 @@
     },
     "thermostat_not_holding": {
       "title": "Thermostat is not holding URA's setting",
-      "description": "{thermostat} has read something other than the setting URA holds for several decision ticks in a row, with nothing in URA excusing it. URA keeps sending it. Check that the thermostat's own schedule is off and its Hold Action is \"Until I change it\"."
+      "description": "{thermostat} has read something other than the setting URA holds for several decision ticks in a row. Check that the thermostat's own schedule is off and its Hold Action is \"Until I change it\". If the HVAC override arrester is off, URA does not undo a change made at the thermostat: turn the arrester on, or set the thermostat back."
     }
   },
   "entity": {

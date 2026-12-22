@@ -1662,8 +1662,9 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         ``preset``; a hold of another preset (a pre-arrival Q7 reference, a
         startup audit in a new house state) measures against
         ``effective_range(entity, preset)`` as (cool, heat) — option B.
-        Never raises."""
-        held = self._held.get(entity_id) if entity_id else None
+        Never raises. DPM-PER-ZONE-HEAT-1: a SELECT hold under hold style
+        `range` counts as nothing held (``_reference_held``)."""
+        held = self._reference_held(entity_id)
         if held is None:
             return baseline
         if held.label != preset:
@@ -2233,7 +2234,6 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             return True
         season = _ctx_season()
         migrated = False
-        dropped = False
         for ent, sl in blob.items():
             if not isinstance(sl, dict):
                 continue
@@ -2242,16 +2242,13 @@ class EcobeeHomeKitStrategy(GenericStrategy):
                 h = self._held_from_persisted(
                     str(ent), h_raw, sl.get("_schema_version"),
                 )
-                if h is not None and h.mode == HELD_SELECT and self._drop_select_held(str(ent)):
-                    # DPM-PER-ZONE-HEAT-1 E14 (plan §3.1, completeness M4):
-                    # under hold style `range` a persisted SELECT hold is
-                    # dropped — its `settled` legs are the DEVICE comfort, and
-                    # `reference_setpoints` would measure a person's change
-                    # against them while a §9e gate holds S1 off. With nothing
-                    # held the reference is the caller's baseline; S1 writes
-                    # a range at the first ungated tick.
-                    dropped = True
-                elif h is not None:
+                # DPM-PER-ZONE-HEAT-1 E14 (fix-up B-HIGH-1): a persisted
+                # SELECT hold is KEPT under hold style `range` — `preset_of`
+                # reads its label (dropping it made a device comfort that
+                # differs from the baseline read `manual`), R1 re-holds a
+                # range on the first ungated tick, and `_reference_held`
+                # keeps its device-comfort `settled` out of the reference.
+                if h is not None:
                     self._held[str(ent)] = h
                     if not isinstance(h_raw, dict):
                         migrated = True
@@ -2275,24 +2272,21 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             # B-L3: persist the v2 form now, so the migration (and its INFO
             # line) runs once, not on every boot until some other save.
             _ctx_changed("w1c_adapter_migrated")
-        if dropped:
-            _ctx_changed("w1c_adapter_select_held_dropped")
         return True
 
-    @staticmethod
-    def _drop_select_held(entity_id: str) -> bool:
-        """E14: True (+ one INFO) when a persisted SELECT hold must not be
-        restored because the thermostat's hold style is `range`. An unwired
+    def _reference_held(self, entity_id: Optional[str]) -> Optional[Held]:
+        """DPM-PER-ZONE-HEAT-1 E14 (fix-up B-HIGH-1): the ONE style-aware
+        read of ``held`` as "URA's numbers". A SELECT hold under hold style
+        `range` (restored from disk, kept in memory across a CM reload, or
+        left by a runtime style change) is treated as nothing held: its
+        ``settled`` legs are the DEVICE's comfort, not URA's. An unwired
         context (None) keeps it (option C unchanged)."""
-        from .hvac_const import HOLD_STYLE_RANGE  # noqa: PLC0415
-        if _ctx_hold_style(entity_id) != HOLD_STYLE_RANGE:
-            return False
-        _LOGGER.info(
-            "W1-C adapter: %s hold style is range; dropped the persisted "
-            "comfort-select hold (URA holds its own numbers from the next tick)",
-            entity_id,
-        )
-        return True
+        held = self._held.get(entity_id) if entity_id else None
+        if held is not None and held.mode == HELD_SELECT:
+            from .hvac_const import HOLD_STYLE_RANGE  # noqa: PLC0415
+            if _ctx_hold_style(entity_id) == HOLD_STYLE_RANGE:
+                return None
+        return held
 
     def flush_entity(self, entity_id: str) -> None:
         super().flush_entity(entity_id)
