@@ -1318,7 +1318,7 @@ const per=V(E.tou);const sch=A(E.tou,'schedule_today')||[];const nx=A(E.tou,'nex
 const multi=new Set(sch.map(r=>r.period)).size>1||(ok(nx)&&nx!==per);const PL={off_peak:'Off-peak',mid_peak:'Mid-peak',peak:'Peak'};
 const pill=multi?`${PL[per]||cap(per)} now`:'Same all day';
 const nxt=multi&&ok(nx)?`${PL[nx]||cap(nx)}${isNaN(hrs)?'':' in '+(hrs<1?Math.round(hrs*60)+' min':Math.round(hrs)+' h')}`:'Same price all day';
-const parts=!isNaN(imp)&&!isNaN(eff)?`${c(imp)} energy + ${c(eff-imp)} delivery`:'';const src=A(E.tou,'rate_source');
+const parts=!isNaN(imp)&&!isNaN(eff)?`${c(imp)} energy + ${c(eff-imp)} delivery`:'';const src=String(A(E.tou,'rate_source')||'').replace(/^[^(]*\.json\s*\((.*)\)\s*$/,'$1').replace(/\s*\([A-Z]{2,5}\)/g,'').replace(/\s\+\s/g,' · ');
 return CSS+`<div class="row" style="align-items:flex-start"><div style="min-width:0"><div class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">Electricity now</div>
 <div style="font-size:24px;font-weight:700;color:#5fc4cf;margin-top:4px">${isNaN(eff)?'—':c(eff)+' per kWh'}</div>${parts?`<div class="sm" style="color:#aab2b8;margin-top:2px">${parts}</div>`:''}</div>
 <span style="background:#1f3033;color:#5fc4cf;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:600;white-space:nowrap">${pill}</span></div>
@@ -1347,10 +1347,33 @@ const li=(a,b)=>`<div class="row sm" style="padding-top:8px"><span class="dim">$
 return CSS+`<div class="row"><span class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">Car charger</span>${E.on?`<span class="xs" style="display:flex;align-items:center;gap:6px;color:${on?'#7cc68d':'#e5645a'}"><span style="width:8px;height:8px;border-radius:50%;background:${on?'#7cc68d':'#e5645a'}"></span>${on?'Online':'Offline'}</span>`:''}</div>
 ${E.ph?`<picture style="display:block;margin-top:12px"><source media="(min-width:701px)" srcset="${E.ph[1]||E.ph[0]}"><img src="${E.ph[0]}" alt="${E.name||'Car'}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;display:block"></picture>`:''}
 <div style="display:flex;align-items:center;gap:16px;margin-top:12px">${E.bat?ring:''}<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><span style="font-size:20px;font-weight:700">${head}</span>
-<span class="sm" style="color:#aab2b8">${er??'—'} mi electric · ${tr??'—'} mi total</span>${E.name?`<span class="xs dim">${E.name}</span>`:''}</div></div>
+<span class="sm" style="color:#aab2b8">${er??'—'} mi electric · ${tr??'—'} mi total</span></div></div>
 <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px">${btn}${step}</div>
 <div style="margin-top:12px;border-top:1px solid rgba(255,255,255,.06)">${E.se?li('Last session',`${se??'—'} kWh${dur?' · '+dur:''}`):''}${li('Supply',`${E.vo?(vo??'—')+' V · ':''}${kw} kW now`)}</div>`;
 """
+
+# The car's own facts the charger card does not show (the charger card already has battery %, electric and total
+# range, and plug/charge state, so those are left out here). Was the separate Car page; merged 12-21.
+ENC_CAR = r"""
+const v=e=>e?V(e):null;const n=(e,d=0)=>e?N(V(e),d):null;const u=e=>A(e,'unit_of_measurement')||'';
+const cell=(a,b,c='')=>`<div style="border-radius:12px;background:#16181a;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0"><span class="xs dim">${a}</span><span style="font-size:17px;font-weight:600" class="${c}">${b}</span></div>`;
+const lk=v(E.locked);const st=v(E.state);const loc=v(E.location);const fr=n(E.fuel_range);
+const pr=E.problems.filter(e=>V(e)==='on');const op=E.openings.filter(e=>V(e)==='on');const fn=e=>(A(e,'friendly_name')||e).replace(E.name,'').trim();
+const row=(c,t,s)=>`<div class="row sm" style="padding-top:8px"><span class="dim">${t}</span><span class="${c}">${s}</span></div>`;
+const cells=[E.fuel?cell('Fuel',(n(E.fuel)??'—')+'%'+(E.fuel_range?` · ${fr??'—'} ${u(E.fuel_range)}`:'')):'',
+ E.locked?cell('Doors',lk==='off'?'Locked':(lk==='on'?'Unlocked':'—'),lk==='on'?'orange':'green'):'',
+ E.location?cell('Where',loc==='home'?'Home':(ok(loc)?cap(loc.replace('not_home','away')):'—')):'',
+ E.odometer?cell('Odometer',(Number(v(E.odometer))||0).toLocaleString()+' '+u(E.odometer)):'',
+ E.service?cell('Service in',(ok(v(E.service))?Math.round(Number(v(E.service))).toLocaleString():'—')+' '+u(E.service)):''].filter(Boolean).join('');
+return CSS+`<div class="row"><span class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">${E.name||'Car'}</span>${ok(st)?`<span class="xs dim">${cap(String(st).toLowerCase())}</span>`:''}</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">${cells}</div>
+<div style="margin-top:10px;border-top:1px solid rgba(255,255,255,.06)">${pr.map(e=>row('orange',fn(e),'warning')).join('')}${op.map(e=>row('orange',fn(e),'open')).join('')}
+${row(pr.length?'orange':'green','Warnings',pr.length?pr.length+' on':`${E.problems.length} checks clear`)}${row(op.length?'orange':'green','Doors + windows',op.length?op.length+' open':'all shut')}</div>
+<div class="grow"></div>${E.updated&&ok(v(E.updated))?`<div class="xs dim" style="margin-top:8px">Car reported ${T12(v(E.updated))}</div>`:''}`;
+"""
+
+# Shown on the charger-house Energy page's car tile (the rest of CAR_ROLES_SHOWN is on the charger card).
+ENC_CAR_ROLES = ("fuel", "fuel_range", "odometer", "locked", "state", "location", "service", "updated")
 
 ENC_TILES = r"""
 const st=(t,v,u,s)=>`<div style="border-radius:14px;background:#16181a;padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0"><span class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">${t}</span><span style="font-size:20px;font-weight:700">${v}${u}</span><span class="xs dim">${s}</span></div>`;
@@ -1393,6 +1416,14 @@ def energy_charger(R):
     sw = tile("sw", r"""return CSS+`<div class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">What URA may do</div>`;""",
               extra={"g": (stack(rows, 8), [{"margin-top": "12px"}])}, css=[{"height": "auto"}, {"cursor": "default"}])
     dec = tile("dec", ENC_DEC, E=dict(rd=U("sensor.ura_energy_coordinator_recent_decisions")), css=[{"height": "auto"}, {"cursor": "default"}])
-    hdr = header("hdr", "Energy", "Car charger · electricity price")
-    return view("energy", "Energy", ["hdr hdr hdr", "price chg chg", "tiles chg chg", "sw sw dec"], "1fr 1fr 1fr", "64px auto auto auto",
-                [hdr, price, chg, tiles, sw, dec], owner, scroll=True)
+    ctile = None
+    if H.cars:
+        bins = [e for e in car["entities"] if e.startswith("binary_sensor.")]
+        CE = {k: ro(k) for k in ENC_CAR_ROLES}
+        CE.update(name=car["name"], problems=[R.ext(e) for e in bins if R.device_class(e) == "problem"],
+                  openings=[R.ext(e) for e in bins if R.device_class(e) in ("door", "window")])
+        ctile = tile("car", ENC_CAR, E=CE, css=[{"height": "auto"}], tap={"action": "more-info", "entity": ro("range") or car["entities"][0]})
+    hdr = header("hdr", "Energy", "Car charger · car · electricity price" if ctile else "Car charger · electricity price")
+    areas = ["hdr hdr hdr", "price chg chg"] + (["car chg chg"] if ctile else []) + ["tiles chg chg", "sw sw dec"]
+    return view("energy", "Energy", areas, "1fr 1fr 1fr", "64px" + " auto" * (len(areas) - 1),
+                [hdr, price, chg] + ([ctile] if ctile else []) + [tiles, sw, dec], owner, scroll=True)

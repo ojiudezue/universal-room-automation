@@ -251,7 +251,7 @@ class House:
             p.append("energy")
         if sec:
             p.append("security")
-        if self.cars:
+        if self.cars and not self.charger_energy:  # charger houses show the car on their Energy page
             p.append("car")
         if self.cameras and not sec:  # with security on, cameras live on the Security page
             p.append("cameras")
@@ -259,6 +259,11 @@ class House:
             p.append("people")
         p.append("health")
         return p
+
+    @property
+    def charger_energy(self) -> bool:
+        """The Energy page is the charger-house view (energy on, no home battery, a charger): it also carries the car."""
+        return self.charger is not None   # charger already requires energy on and no home battery
 
     @property
     def has_battery(self) -> bool:
