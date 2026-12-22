@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T17:59:18-06:00_ - _Data commit: `5901d6d12acb`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T18:04:30-06:00_ - _Data commit: `40c080fc33c1`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -2230,16 +2230,16 @@ _created 2026-12-21 03:17 · updated 2026-12-21 05:10 · refined_
 
 ### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 16:14 · updated 2026-12-21 17:59 · refined_
+_created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
 - **Problem / Solution:**
   - Problem: URA's energy coordinator assumes Madrone's setup (Pedernales time-of-day rates and a home battery). Turned on at Wigton, which has only a car charger, it would switch the charger off in the evening on a rate plan Wigton does not...
 - **Origin:** 2026-12-20 - Operator: install tsightler/eviqo at Wigton and connect the charger; 'the first real energy device'.
 - **Why:** Operator wants Wigton's EVIPOWER charger in URA. The charger itself is live in HA via the Eviqo add-on (MQTT discovery). The EC is not portable to a charger-only house: it assumes the PEC rate plan and a battery. Portability is imperativ...
-- **Next:** PICK: A (recommended) switch Wigton to the bill rate (rate_plan_source=rate_file) AND turn charge-by-rate off -> correct prices/costs, charger left alone; or B keep rates display-only (stay on none) -> I fix nothing else.
+- **Next:** Watch charge-by-rate stays off until EC-SWITCH-RESTORE-ON-RELOAD-1 ships; bill service dates + Smart Meter Texas from Omonele's doc.
 - **Tags:** config-first, institutional-context, no-fabrication-verify
 - **Parsimony:** [BUILD as config (verify fit first)] URA at Wigton cannot see or manage the only energy device.
 - **Refs:** https://github.com/tsightler/eviqo; docs/planning/PLANNING_ec_charger_only_profile.md
-- **Forensic keys (22):**
+- **Forensic keys (23):**
   - `fit_check_2026_12_20`: Discovery: MQTT auto-discovery by the Eviqo add-on (cloud login to the Eviqo account, publishes HA discovery to Mosquitto via auto_* broker creds); working as designed. URA side: EC options have EVSE slots A/B = power sensor (device_clas...
   - `operator_decision_2026_12_20`: PICK A: turn on the energy coordinator at Wigton for the charger only ('Yes'). Rate plan: ask in the questionnaire (added as Garage Q7).
   - `scope_probe_2026_12_20`: Read-only probe (ura-prober 17:14, key sites re-read by me): enabling EC as-is at Wigton would fight manual control. (1) No rate file -> the built-in PEC table applies (energy_tou.py:66 'rate_table or PEC_TOU_RATES'); December mid_peak 0...
@@ -2262,6 +2262,7 @@ _created 2026-12-20 16:14 · updated 2026-12-21 17:59 · refined_
   - `operator_2026-12-21_energy_tab_unplugged`: "Not plugged in state. The charger should respect that and maybe not say 'start charging', literally impossible if not plugged in" -> Energy tab rule: the charge button follows sensor.evipower_dfk9_status; unplugged = disabled 'Plug in t...
   - `bill_cycle_and_prediction_2026-12-21`: Wigton energy_bill_cycle_day=23 is Madrone's default, not from Wigton's bill (photo cropped above service dates). predicted_bill unknown/learning; total_consumption + net_consumption unknown: no whole-house meter feeds URA at Wigton. for...
   - `smart_meter_texas_2026-12-21`: HA core integration smart_meter_texas exists (one sensor per meter = cumulative meter reading); forum reports mixed reliability (login/auth failures; a 2024 report of clean setup). Needs Omonele's SMT account (free, ESI ID from bill). Ca...
+  - `operator_2026-12-21_rate_go`: "Your recommendation is fine" -> 18:01 charge-by-rate OFF; 18:02 CM options energy_rate_plan_source=rate_file (backup core.config_entries.bak-2026-12-21-rateplan). Live 18:03: rate_plan_source rate_file, tou_file_status ok, effective 0.1...
 
 ### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#5 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **unreviewed**
