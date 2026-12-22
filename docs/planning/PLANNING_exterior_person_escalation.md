@@ -42,6 +42,13 @@
 
 > **INV-XP:** Under any legal config, when `PerimeterAlertManager` observes a person-detection ON transition on a configured perimeter sensor AND the alert-hours window is open AND no egress crossing occurred inside `EGRESS_SUPPRESSION_WINDOW_SECONDS` AND the per-camera cooldown has expired AND `house_state ∈ {AWAY, VACATION, SLEEP}` AND `NotificationManager.enabled` AND not `messaging_suppressed`, then `NotificationManager.async_notify` is invoked exactly once with `severity ≥ CRITICAL` and a snapshot URL threaded through — and no phone-channel path can fire more than once per camera per `PERIMETER_ALERT_COOLDOWN_SECONDS` regardless of what NM's internal dedup / bucket / boot-settle machinery decides on top.
 
+> **SUPERSEDED IN PART (v5.109.13, PERIMETER-ALERT-STORM-AWAY-1, `PLANNING_perimeter_alert_storm_and_routing.md` §2).**
+> "Exactly once per camera per cooldown" is now an INNER limit. The outer rule is INV-VISIT: one house-wide alert per
+> visit (`PERIMETER_VISIT_GAP_S` 900 s since the last accepted sighting, `PERIMETER_VISIT_MAX_S` 3600 s age), plus
+> severity break-throughs, and an exterior_person CRITICAL no longer starts an NM repeat chain (it takes the ack slot
+> and ends in the ack-equivalent cooldown, outcome row `repeat_skipped_one_per_visit`). Kill switch
+> `PERIMETER_VISIT_GAP_S = 0` restores the INV-XP behaviour above, repeats included.
+
 Reviewer D falsifies by enumerating legal-config combinations (cooldown 60s + NM bucket empty; global DND on + no per-recipient bypass; NM dry-run; legacy `perimeter_alert_notify_service` set; boot-settle window open at first detection; house_state=GUEST; snapshot offset large enough to race the cooldown).
 
 ---

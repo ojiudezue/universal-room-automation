@@ -49,6 +49,18 @@ from custom_components.universal_room_automation.domain_coordinators.notificatio
 from custom_components.universal_room_automation.domain_coordinators.base import Severity
 
 
+@pytest.fixture(autouse=True)
+def _exterior_no_repeat_off(monkeypatch):
+    """PERIMETER-ALERT-STORM-AWAY-1 D3: an exterior_person CRITICAL no longer
+    repeats. The re-page image machinery (all repeating hazards) is pinned with D3 at its kill switch
+    (PERIMETER_VISIT_GAP_S = 0); D3 itself is pinned in
+    test_nm_exterior_person_no_repeat.py."""
+    monkeypatch.setitem(
+        NotificationManager._exterior_person_no_repeat.__globals__,
+        "PERIMETER_VISIT_GAP_S", 0,
+    )
+
+
 SNAP_URL = "https://ha.local/api/media_proxy/cam_front.jpg"
 
 

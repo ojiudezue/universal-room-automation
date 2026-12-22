@@ -39,6 +39,18 @@ from custom_components.universal_room_automation.domain_coordinators.notificatio
 from custom_components.universal_room_automation.domain_coordinators.base import Severity
 
 
+@pytest.fixture(autouse=True)
+def _exterior_no_repeat_off(monkeypatch):
+    """PERIMETER-ALERT-STORM-AWAY-1 D3: an exterior_person CRITICAL no longer
+    repeats. These delivery-truth tests use an exterior_person CRITICAL only as a vehicle; they are pinned with D3 at its kill switch
+    (PERIMETER_VISIT_GAP_S = 0); D3 itself is pinned in
+    test_nm_exterior_person_no_repeat.py."""
+    monkeypatch.setitem(
+        NotificationManager._exterior_person_no_repeat.__globals__,
+        "PERIMETER_VISIT_GAP_S", 0,
+    )
+
+
 def _nm(hass, cfg=None, status="connected", bridges=True):
     if bridges:
         hass.data["wa_bridge"] = {"e1": SimpleNamespace(connection_status=status)}

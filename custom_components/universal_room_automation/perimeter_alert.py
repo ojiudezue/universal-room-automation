@@ -90,6 +90,12 @@ from .const import (
     DEFAULT_PERIMETER_VEHICLE_HOURS_START,
     DEFAULT_PERIMETER_VEHICLE_HOURS_END,
     PERIMETER_ALERT_COOLDOWN_SECONDS,
+    PERIMETER_VISIT_GAP_S,
+    PERIMETER_VISIT_MAX_S,
+    PERIMETER_VISIT_MIN_SEVERITY,
+    PERIMETER_VISIT_STORM_ALARM,
+    PERIMETER_VISIT_STORM_WINDOW_S,
+    PERIMETER_VISIT_STORM_RENOTIFY_S,
     ENTRY_TYPE_INTEGRATION,
     CONF_ENTRY_TYPE,
     CAMERA_PLATFORM_FRIGATE,
@@ -394,6 +400,21 @@ class PerimeterAlertManager:
         self._pending_dispatches: list[Any] = []
         # A-M1 / C-mut-a: in-flight guard (per person-sensor entity_id)
         self._dispatch_in_flight: set[str] = set()
+        # PERIMETER-ALERT-STORM-AWAY-1 D1: one house-wide visit record, the
+        # pending-dispatch reservation of the visit's opening alert, counters
+        # (display), and the D6 storm trip-wire ring. In memory only: after a
+        # restart the next sighting opens a new visit (one extra alert max).
+        self._visit: dict[str, Any] | None = None
+        self._visit_pending: dict[str, Any] | None = None
+        self._visit_stats: dict[str, int] = {
+            "visits_opened": 0,
+            "sightings_folded": 0,
+            "visit_breakthroughs": 0,
+            "visit_pending_transfers": 0,
+        }
+        self._visit_tasks: set[Any] = set()
+        self._storm_dispatch_times: list[datetime] = []
+        self._storm_tripwire_last: datetime | None = None
         # Fix-up (2026-08-06, A-H3/B-HIGH-1/D-M1): vehicle path mirror.
         # Add BEFORE any await/scheduling so 2 edges (base + `_2`) 5ms apart
         # produce exactly ONE emit even when snapshot resolution defers.
@@ -1376,6 +1397,17 @@ class PerimeterAlertManager:
                 pass
         self._pending_dispatches.clear()
         self._dispatch_in_flight.clear()
+        # D1: drop the visit state and cancel any pending-transfer / storm
+        # notify task (nothing is persisted; nothing outlives teardown).
+        for _t in list(self._visit_tasks):
+            try:
+                if not _t.done():
+                    _t.cancel()
+            except Exception:  # noqa: BLE001
+                pass
+        self._visit_tasks.clear()
+        self._visit = None
+        self._visit_pending = None
 
         # PERIMETER-FP D5/D10.5: discharge every pending hold (the waiting
         # handler wakes, sees `_active` False and drops its dispatch), the
@@ -1452,6 +1484,7 @@ class PerimeterAlertManager:
 
     async def _async_handle_perimeter_trigger(
         self, entity_id: str, egress_realert: bool = False,
+        visit_transfer: dict[str, Any] | None = None,
     ) -> None:
         """Evaluate a perimeter person detection and escalate if warranted.
 
@@ -1459,7 +1492,30 @@ class PerimeterAlertManager:
         scoped mute dropped, after a non-qualifying crossing landed inside
         its window. The mute was already decided against, so step 2 is
         skipped; cooldown and every later gate apply as for a fresh edge.
+
+        ``visit_transfer`` (PERIMETER-ALERT-STORM-AWAY-1 D1): the visit's
+        opening dispatch failed and its reservation moved to this held
+        sighting. Whatever exit this run takes, an unresolved transfer
+        token is resolved as failed (INV-NO-SILENCE 4: it may move on to a
+        newer held sighting; it never strands the reservation).
         """
+        if visit_transfer is None:
+            await self._async_handle_perimeter_trigger_impl(
+                entity_id, egress_realert, None,
+            )
+            return
+        try:
+            await self._async_handle_perimeter_trigger_impl(
+                entity_id, egress_realert, visit_transfer,
+            )
+        finally:
+            if not visit_transfer.get("handed_off"):
+                self._visit_resolve(visit_transfer, ok=False, severity=None)
+
+    async def _async_handle_perimeter_trigger_impl(
+        self, entity_id: str, egress_realert: bool,
+        visit_transfer: dict[str, Any] | None,
+    ) -> None:
         now = dt_util.now()
 
         # --- 1. (CONSOL-1 §D2) Alert-hours existence gate REMOVED for the
@@ -1571,7 +1627,38 @@ class PerimeterAlertManager:
                 cooldown_key=cooldown_key, cls=exempted_class, now=now,
             )
             return
+        # PERIMETER-ALERT-STORM-AWAY-1 D2 (INV-RACE): reserve the in-flight
+        # key in the SAME synchronous step as the check above (no await in
+        # between), so a second NVR leg arriving during snapshot/enrichment
+        # awaits is the loser above. This trigger owns the key from here;
+        # the finally below releases it on every exit unless a scheduled
+        # `_do_dispatch` took ownership (its own finally releases it then).
+        self._dispatch_in_flight.add(cooldown_key)
+        owner: dict[str, Any] = {
+            "handed_off": False, "visit_token": None,
+            "egress_realert": egress_realert,
+        }
+        try:
+            await self._async_handle_reserved_trigger(
+                entity_id=entity_id, now=now, cooldown_key=cooldown_key,
+                exempted_class=exempted_class,
+                exemption_active=exemption_active,
+                visit_transfer=visit_transfer, owner=owner,
+            )
+        finally:
+            if not owner["handed_off"]:
+                self._dispatch_in_flight.discard(cooldown_key)
+                _tok = owner["visit_token"]
+                if _tok is not None:
+                    self._visit_resolve(_tok, ok=False, severity=None)
 
+    async def _async_handle_reserved_trigger(
+        self, *, entity_id: str, now: datetime, cooldown_key: str,
+        exempted_class: str | None, exemption_active: bool,
+        visit_transfer: dict[str, Any] | None, owner: dict[str, Any],
+    ) -> None:
+        """Steps 3b-6 of the trigger, run with the in-flight key reserved
+        by ``_async_handle_perimeter_trigger_impl`` (D2)."""
         # --- 3b. Redesign (Tier 3 fix-up): NO same-track suppression path.
         # Every event that passes the per-camera cooldown gate DISPATCHES.
         # Same-track continuations may be severity-DEMOTED (only when
@@ -1758,11 +1845,31 @@ class PerimeterAlertManager:
                 cooldown_key=cooldown_key, cls=exempted_class, now=now,
             )
             return
+        # --- 4e. PERIMETER-ALERT-STORM-AWAY-1 D1: one alert per visit.
+        # Synchronous decide-and-reserve (no await inside). Placed after the
+        # demote-only gates and BEFORE snapshot / LLM enrichment, so a folded
+        # sighting spends no LLM call.
+        _visit = self._visit_gate_decide(
+            cooldown_key, entity_id, now, severity,
+            egress_realert=bool(owner.get("egress_realert")),
+            transfer=visit_transfer,
+        )
+        if _visit["action"] in ("fold", "hold"):
+            # Fold/hold: no dispatch, so nothing is stamped (cooldown, burst,
+            # follow-up, linker ledger); release the exemption seed. The
+            # in-flight key is released by the caller's finally.
+            self._rollback_transition_exemption(
+                cooldown_key=cooldown_key, cls=exempted_class, now=now,
+            )
+            return
+        owner["visit_token"] = _visit.get("token")
         try:
             await self._async_finish_perimeter_dispatch(
                 entity_id=entity_id, now=now, severity=severity,
                 cooldown_key=cooldown_key, exempted_class=exempted_class,
                 exemption_active=exemption_active, held=_held,
+                owner=owner,
+                breakthrough=_visit["action"] == "breakthrough",
             )
         except BaseException:
             if _held:
@@ -1773,6 +1880,8 @@ class PerimeterAlertManager:
         self, *, entity_id: str, now: datetime, severity: Severity,
         cooldown_key: str, exempted_class: str | None,
         exemption_active: bool, held: bool,
+        owner: dict[str, Any] | None = None,
+        breakthrough: bool = False,
     ) -> None:
         """Snapshot -> message -> enrichment (+D6) -> dispatch.
 
@@ -1817,7 +1926,9 @@ class PerimeterAlertManager:
         # transition-exemption dispatch (e.g. circling hop 3) collided with
         # the baseline hop 1 on the same camera and was dropped. Exemption
         # dispatches get their own title; every other dispatch is unchanged.
-        if exemption_active:
+        # PERIMETER-ALERT-STORM-AWAY-1 D1: an in-visit severity break-through
+        # is the "Person Escalated" alert (same title, same dedup split).
+        if exemption_active or breakthrough:
             title = PERIMETER_EXEMPTION_TITLE
         message = PERIMETER_ENRICHMENT_BASE_TEMPLATE_PERSON.format(
             entity_id=entity_id,
@@ -1996,7 +2107,9 @@ class PerimeterAlertManager:
             except Exception:  # noqa: BLE001
                 route_reason = None
 
+        # D2: idempotent — the key was reserved at the in-flight check.
         self._dispatch_in_flight.add(cooldown_key)
+        _visit_token = (owner or {}).get("visit_token")
 
         async def _do_dispatch(_now: Any = None) -> None:
             # A-M3: don't run after teardown / during HA shutdown
@@ -2006,6 +2119,8 @@ class PerimeterAlertManager:
                 self._rollback_transition_exemption(
                     cooldown_key=cooldown_key, cls=exempted_class, now=now,
                 )
+                if _visit_token is not None:
+                    self._visit_resolve(_visit_token, ok=False, severity=None)
                 return
             dispatched_ok = False
             try:
@@ -2045,6 +2160,8 @@ class PerimeterAlertManager:
                 if dispatched_ok:
                     # Cycle 2: reserve cooldown by camera_key (fused-sourcing).
                     self._last_alert[cooldown_key] = now
+                    # D6: storm trip-wire, counted on dispatch.
+                    self._note_storm_dispatch(now, severity)
                     # XCORR-1: record dispatched alert timestamp for the
                     # burst-count denominator. Failed dispatches never
                     # count (they don't reach this branch).
@@ -2107,6 +2224,12 @@ class PerimeterAlertManager:
                             )
             finally:
                 self._dispatch_in_flight.discard(cooldown_key)
+                # D1: resolve the visit reservation with the FINAL severity
+                # (post-VLM). A failed dispatch never opens or raises a visit.
+                if _visit_token is not None:
+                    self._visit_resolve(
+                        _visit_token, ok=dispatched_ok, severity=severity,
+                    )
                 # B-LOW-1: dispatch failed (or NM was absent inside the
                 # closure) — release the optimistic exemption seed so
                 # the ledger slot is available for a future legitimate
@@ -2131,6 +2254,12 @@ class PerimeterAlertManager:
             # A-M3: track handle so teardown can cancel.
             unsub = async_call_later(self.hass, delay_s, _scheduled_dispatch)
             self._pending_dispatches.append(unsub)
+            # D2: the scheduled `_do_dispatch` now owns the in-flight key and
+            # the visit reservation (its finally releases / resolves them).
+            if owner is not None:
+                owner["handed_off"] = True
+            if _visit_token is not None:
+                _visit_token["handed_off"] = True
         else:
             await _do_dispatch()
 
@@ -2905,6 +3034,274 @@ class PerimeterAlertManager:
         decision["demoted"] = True
         decision["reason"] = "burst_isolated"
         return True, decision
+
+    # ------------------------------------------------------------------
+    # PERIMETER-ALERT-STORM-AWAY-1 D1 / D6: one alert per visit.
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _visit_min_severity() -> Severity:
+        try:
+            return Severity[str(PERIMETER_VISIT_MIN_SEVERITY).upper()]
+        except KeyError:
+            return Severity.HIGH
+
+    def _visit_is_open(self, now: datetime) -> bool:
+        """Lazy expiry: open iff the last accepted sighting is < GAP ago and
+        (MAX = 0 or) the visit is < MAX old. No close timer exists."""
+        v = self._visit
+        if v is None:
+            return False
+        if (now - v["last_seen_at"]).total_seconds() >= float(PERIMETER_VISIT_GAP_S):
+            return False
+        if PERIMETER_VISIT_MAX_S > 0 and (
+            (now - v["opened_at"]).total_seconds() >= float(PERIMETER_VISIT_MAX_S)
+        ):
+            return False
+        return True
+
+    def _visit_gate_decide(
+        self, cam_key: str, entity_id: str, now: datetime,
+        severity: Severity, *, egress_realert: bool = False,
+        transfer: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Decide and reserve in ONE synchronous step (no await).
+
+        Returns {"action": "bypass"|"open"|"breakthrough"|"fold"|"hold",
+        "token": reservation for open/breakthrough}. Only the
+        exterior_person trigger path calls this (INV-NO-SILENCE 3).
+        """
+        if PERIMETER_VISIT_GAP_S <= 0:
+            return {"action": "bypass"}
+        min_sev = self._visit_min_severity()
+        if severity < min_sev:
+            # Digest-level alerts neither open, extend nor get gated.
+            return {"action": "bypass"}
+        if transfer is not None and self._visit_pending is transfer:
+            transfer["severity"] = severity
+            transfer["camera"] = cam_key
+            return {"action": "open", "token": transfer}
+        pending = self._visit_pending
+        if pending is not None and (
+            (now - pending["at"]).total_seconds() >= float(PERIMETER_VISIT_GAP_S)
+        ):
+            # Backstop: a reservation older than the gap never blocks.
+            self._visit_pending = None
+            pending = None
+        if pending is not None:
+            if severity > pending["severity"]:
+                self._visit_record(cam_key, entity_id, now, "breakthrough_pending",
+                                   severity, suppressed=False)
+                return {"action": "breakthrough",
+                        "token": self._visit_token("breakthrough", severity, now, cam_key)}
+            if pending.get("held") is not None:
+                # Newest wins; the displaced held sighting is folded.
+                self._visit_stats["sightings_folded"] += 1
+            pending["held"] = {
+                "entity_id": entity_id, "at": now, "severity": severity,
+                "camera": cam_key, "egress_realert": egress_realert,
+            }
+            self._visit_record(cam_key, entity_id, now, "held_pending",
+                               severity, suppressed=True)
+            return {"action": "hold"}
+        if self._visit_is_open(now):
+            v = self._visit
+            if severity > v["max_severity_sent"]:
+                self._visit_record(cam_key, entity_id, now, "breakthrough",
+                                   severity, suppressed=False)
+                return {"action": "breakthrough",
+                        "token": self._visit_token("breakthrough", severity, now, cam_key)}
+            v["last_seen_at"] = now
+            v["cameras_seen"].add(cam_key)
+            v["folded_count"] += 1
+            self._visit_stats["sightings_folded"] += 1
+            self._visit_record(cam_key, entity_id, now, "folded",
+                               severity, suppressed=True)
+            return {"action": "fold"}
+        self._visit = None  # closed (gap / age) or never opened
+        tok = self._visit_token("open", severity, now, cam_key)
+        self._visit_pending = tok
+        return {"action": "open", "token": tok}
+
+    @staticmethod
+    def _visit_token(kind: str, severity: Severity, now: datetime,
+                     cam_key: str) -> dict[str, Any]:
+        return {"kind": kind, "severity": severity, "at": now,
+                "camera": cam_key, "held": None, "resolved": False,
+                "handed_off": False}
+
+    def _visit_accept(self, at: datetime, severity: Severity, cam_key: str) -> None:
+        v = self._visit
+        if v is not None and self._visit_is_open(at):
+            v["max_severity_sent"] = max(v["max_severity_sent"], severity)
+            if at > v["last_seen_at"]:
+                v["last_seen_at"] = at
+            v["cameras_seen"].add(cam_key)
+            return
+        self._visit = {
+            "opened_at": at, "last_seen_at": at,
+            "max_severity_sent": severity, "first_camera": cam_key,
+            "cameras_seen": {cam_key}, "folded_count": 0,
+        }
+        self._visit_stats["visits_opened"] += 1
+
+    def _visit_resolve(
+        self, token: dict[str, Any], *, ok: bool, severity: Severity | None,
+    ) -> None:
+        """Resolve a reservation exactly once (idempotent)."""
+        if token.get("resolved"):
+            return
+        token["resolved"] = True
+        min_sev = self._visit_min_severity()
+        accepted = bool(ok) and severity is not None and severity >= min_sev
+        if token["kind"] == "breakthrough":
+            if accepted:
+                self._visit_accept(token["at"], severity, token["camera"])
+                self._visit_stats["visit_breakthroughs"] += 1
+            return
+        if self._visit_pending is token:
+            self._visit_pending = None
+        held = token.get("held")
+        token["held"] = None
+        if accepted:
+            self._visit_accept(token["at"], severity, token["camera"])
+            if held is not None:
+                v = self._visit
+                if held["at"] > v["last_seen_at"]:
+                    v["last_seen_at"] = held["at"]
+                v["cameras_seen"].add(held["camera"])
+                v["folded_count"] += 1
+                self._visit_stats["sightings_folded"] += 1
+            return
+        # Failed (or demoted below the visit threshold): the visit does not
+        # open; the newest held sighting takes the reservation (INV-NO-
+        # SILENCE 4) when it is still fresh and the manager is live.
+        if held is None:
+            return
+        if not self._active or getattr(self.hass, "is_stopping", False):
+            return
+        if (dt_util.now() - held["at"]).total_seconds() >= float(PERIMETER_VISIT_GAP_S):
+            return
+        if self._visit_pending is not None:
+            # Another opening dispatch already holds the reservation; the
+            # held sighting is covered by it.
+            self._visit_pending.setdefault("held", None)
+            if self._visit_pending["held"] is None:
+                self._visit_pending["held"] = held
+            return
+        new_tok = self._visit_token("open", held["severity"], held["at"], held["camera"])
+        self._visit_pending = new_tok
+        self._visit_stats["visit_pending_transfers"] += 1
+        try:
+            task = self.hass.async_create_task(
+                self._async_handle_perimeter_trigger(
+                    held["entity_id"],
+                    egress_realert=bool(held.get("egress_realert")),
+                    visit_transfer=new_tok,
+                )
+            )
+            self._visit_tasks.add(task)
+            task.add_done_callback(self._visit_tasks.discard)
+        except Exception:  # noqa: BLE001
+            # Could not schedule: free the reservation so the next sighting
+            # opens a visit (never strand it).
+            if self._visit_pending is new_tok:
+                self._visit_pending = None
+            _LOGGER.debug("PerimeterAlertManager: visit transfer failed",
+                          exc_info=True)
+
+    def _visit_record(
+        self, cam_key: str, entity_id: str, now: datetime, reason: str,
+        severity: Severity, *, suppressed: bool,
+    ) -> None:
+        """Gate-decision row ``gate: visit`` (in-memory + episode writer)."""
+        v = self._visit
+        d: dict[str, Any] = {
+            "gate": "visit",
+            "at": now.isoformat(),
+            "reason": reason,
+            "suppressed": suppressed,
+            "entity_id": entity_id,
+            "severity_before": severity.name,
+            "severity_after": severity.name,
+            "inputs": {
+                "visit_opened_at": (
+                    v["opened_at"].isoformat() if v is not None else None
+                ),
+                "visit_max_severity": (
+                    v["max_severity_sent"].name if v is not None else None
+                ),
+                "visit_folded_count": v["folded_count"] if v is not None else 0,
+            },
+        }
+        self._record_gate(cam_key, d)
+
+    def _note_storm_dispatch(self, now: datetime, severity: Severity) -> None:
+        """D6: count a successful >= HIGH dispatch; page once (MEDIUM) when
+        more than PERIMETER_VISIT_STORM_ALARM land within the window, at most
+        once per PERIMETER_VISIT_STORM_RENOTIFY_S. Counted on dispatch, no
+        timer."""
+        try:
+            if PERIMETER_VISIT_STORM_ALARM <= 0:
+                return
+            if severity < self._visit_min_severity():
+                return
+            window = float(PERIMETER_VISIT_STORM_WINDOW_S)
+            times = [
+                t for t in self._storm_dispatch_times
+                if (now - t).total_seconds() < window
+            ]
+            times.append(now)
+            self._storm_dispatch_times = times[-256:]
+            if len(times) <= int(PERIMETER_VISIT_STORM_ALARM):
+                return
+            last = self._storm_tripwire_last
+            if last is not None and (
+                (now - last).total_seconds() < float(PERIMETER_VISIT_STORM_RENOTIFY_S)
+            ):
+                return
+            self._storm_tripwire_last = now
+            n = len(times)
+            nm = self.hass.data.get(DOMAIN, {}).get("notification_manager")
+            if nm is None:
+                return
+            task = self.hass.async_create_task(nm.async_notify(
+                coordinator_id="perimeter_alert",
+                severity=Severity.MEDIUM,
+                title="Perimeter alert storm",
+                message=(
+                    f"perimeter alert storm: {n} alerts in 1 h "
+                    "(one-alert-per-visit gate may have failed)"
+                ),
+                hazard_type=None,
+                location="house",
+            ))
+            self._visit_tasks.add(task)
+            task.add_done_callback(self._visit_tasks.discard)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("PerimeterAlertManager: storm trip-wire failed",
+                          exc_info=True)
+
+    def visit_stats(self) -> dict[str, Any]:
+        """D1/D6 diagnostic surface (display only)."""
+        v = self._visit
+        return {
+            **self._visit_stats,
+            "visit_open": (
+                {
+                    "opened_at": v["opened_at"].isoformat(),
+                    "last_seen_at": v["last_seen_at"].isoformat(),
+                    "max_severity_sent": v["max_severity_sent"].name,
+                    "first_camera": v["first_camera"],
+                    "cameras_seen": sorted(v["cameras_seen"]),
+                    "folded_count": v["folded_count"],
+                }
+                if v is not None else None
+            ),
+            "storm_tripwire_last": (
+                self._storm_tripwire_last.isoformat()
+                if self._storm_tripwire_last is not None else None
+            ),
+        }
 
     def _record_suppression(
         self, cam_key: str, reason: str, **detail: Any
@@ -4873,6 +5270,8 @@ class PerimeterAlertManager:
         counters. Display only."""
         out = {
             "gate_decisions_by_camera": dict(self._last_gate_decisions),
+            # PERIMETER-ALERT-STORM-AWAY-1 D1/D6 counters (display only).
+            **self.visit_stats(),
             "agreement_by_camera": self._agreement.stats(),
             "agreement_store_loaded": self._agreement_load_ok,
             "frigate_bus_by_camera": self.frigate_bus_stats(),

@@ -55,6 +55,17 @@ from test_perimeter_alert_nm_routing import (  # noqa: E402
 )
 
 
+
+@pytest.fixture(autouse=True)
+def _visit_gate_off(monkeypatch):
+    """PERIMETER-ALERT-STORM-AWAY-1: these tests pin the per-camera inner
+    limits (cooldown, exemption, demote gates, mute) as they behave with the
+    house-wide visit gate at its kill switch (PERIMETER_VISIT_GAP_S = 0).
+    Visit behaviour is pinned in test_perimeter_visit_gate.py."""
+    monkeypatch.setitem(
+        PerimeterAlertManager._visit_gate_decide.__globals__, "PERIMETER_VISIT_GAP_S", 0,
+    )
+
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------

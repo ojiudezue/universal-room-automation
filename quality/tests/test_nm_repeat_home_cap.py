@@ -34,6 +34,18 @@ from custom_components.universal_room_automation.domain_coordinators.notificatio
 )
 from custom_components.universal_room_automation.domain_coordinators.base import Severity
 
+
+@pytest.fixture(autouse=True)
+def _exterior_no_repeat_off(monkeypatch):
+    """PERIMETER-ALERT-STORM-AWAY-1 D3: an exterior_person CRITICAL no longer
+    repeats. The home cap / home budget machinery (all non-life-safety hazards) is pinned with D3 at its kill switch
+    (PERIMETER_VISIT_GAP_S = 0); D3 itself is pinned in
+    test_nm_exterior_person_no_repeat.py."""
+    monkeypatch.setitem(
+        NotificationManager._exterior_person_no_repeat.__globals__,
+        "PERIMETER_VISIT_GAP_S", 0,
+    )
+
 T0 = datetime(2026, 11, 16, 0, 0, 18, tzinfo=timezone.utc)
 
 

@@ -23,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 # via importlib. All names below are safe to import — the module-level
 # setup runs exactly once per test session.
 from quality.tests.perimeter.test_circling_founding_case import (
+    _visit_gate_off,  # noqa: F401 — autouse: visit gate at kill switch
     CAMS,
     SENSORS,
     PerimeterAlertManager,
