@@ -790,9 +790,12 @@ DEFAULT_HVAC_AC_RAMP_ZONE_ENABLED: Final = True
 CONF_HVAC_THERMOSTAT_MIN_DELTA_F: Final = "hvac_thermostat_min_delta_f"
 DEFAULT_HVAC_THERMOSTAT_MIN_DELTA_F: Final = 5.0
 # Operator ruling 2026-10-05: a STORED min gap is clamped to this range when
-# read (the field enforces it on save). RUNG 1 — the ecobee floor is 5 °F;
-# a narrower gap would be rewritten by the device and read as `manual`.
-HVAC_THERMOSTAT_MIN_DELTA_MIN_F: Final = 5.0
+# read (the field enforces it on save). RUNG 1. WIGTON-NARROW-RANGES-1
+# (2026-12-22): floor lowered 5 -> 3 so a unit whose own Heat/Cool Min Delta
+# is set to 3 can hold narrower ranges; the default stays 5. The gap must be
+# at least the device's own setting (else the unit rewrites URA's range and
+# the hold reads `manual`), and must not go below BASELINE_MIN_DEADBAND (3).
+HVAC_THERMOSTAT_MIN_DELTA_MIN_F: Final = 3.0
 HVAC_THERMOSTAT_MIN_DELTA_MAX_F: Final = 10.0
 
 # HVAC W1-C P2 §4.11 — FULL S1 decision ticks (zone-scoped fast runs do not

@@ -1119,18 +1119,29 @@ def test_range_error_keeps_other_submitted_fields():
                                             "hvac_zone_range_home_cool": 77}
 
 
-def test_form_gap_reads_through_min_delta_from():
-    """A-L1: a stored min gap of 2 (below the 5 F floor) is clamped to 5
-    like discovery does, so 71/74 is rejected here exactly as discovery
-    would ignore it (the raw 2 would have passed at the 3 F deadband)."""
+@pytest.mark.parametrize("gap,heat,cool,err", [
+    (3, 72, 75, None),                        # WIGTON-NARROW-RANGES-1: 3 F accepted
+    (3, 72, 74, "zone_range_gap_too_small"),  # below the 3 F gap
+    (5, 72, 75, "zone_range_gap_too_small"),  # the default 5 F gap still rejects
+    (2, 72, 75, None),                        # stored 2 clamps to 3 (A-L1), not raw
+    (2, 72, 74, "zone_range_gap_too_small"),
+])
+def test_form_gap_reads_through_min_delta_from(gap, heat, cool, err):
+    """A-L1 + WIGTON-NARROW-RANGES-1: the form validates a per-zone pair
+    against the STORED gap read through `_min_delta_from` (floor 3)."""
     h, SIB, THERMO, ZM, _render, _zm_flow = _forms()
     flow, entry, _ = _zm_flow({ZM: {"zone_thermostat": THERMO,
-                                    "hvac_thermostat_min_delta_f": 2}})
+                                    "hvac_thermostat_min_delta_f": gap}})
     sub = h.frontend_submit(_render(flow, "zone_hvac")["data_schema"], omit_sections=True)
-    sub["zone_comfort_ranges"] = {"hvac_zone_range_home_heat": 71,
-                                  "hvac_zone_range_home_cool": 74}
+    sub["zone_comfort_ranges"] = {"hvac_zone_range_home_heat": heat,
+                                  "hvac_zone_range_home_cool": cool}
     res = h.run(flow.async_step_zone_hvac(sub))
-    assert res["errors"] == {"base": "zone_range_gap_too_small"}
+    if err is None:
+        assert res["type"] != "form", res.get("errors")  # saved, back to the menu
+        assert _ranges_of(entry.options["zones"][ZM]) == {
+            "hvac_zone_range_home_heat": heat, "hvac_zone_range_home_cool": cool}
+    else:
+        assert res["errors"] == {"base": err}
 
 
 def test_blank_keys_are_not_saved():

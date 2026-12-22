@@ -828,7 +828,7 @@ async def test_zone_discovery_reads_the_min_delta_and_shared_thermostats_take_th
     zmgr = mods["hvac_zones"].ZoneManager(hass)
     await zmgr.async_discover_zones()
     by_ent = {z.climate_entity: z.thermostat_min_delta_f for z in zmgr.zones.values()}
-    assert by_ent == {"climate.eco_up": 5.0, "climate.eco_ms": 6.0, "climate.eco_dn": 5.0}
+    assert by_ent == {"climate.eco_up": 3.0, "climate.eco_ms": 6.0, "climate.eco_dn": 5.0}
 
 
 # ---- §4.11 deferral reporting ---------------------------------------------
@@ -1814,31 +1814,33 @@ async def test_fix_a_m1_post_await_recheck_uses_the_thermostats_own_gap(mods, mo
 
 
 @pytest.mark.parametrize("stored,expect", [
-    (2, 5.0), (4.9, 5.0), (5, 5.0), (10, 10.0), (10.1, 10.0), (15, 10.0), (0, 5.0), ("x", 5.0),
+    (2, 3.0), (2.9, 3.0), (3, 3.0), (4, 4.0), (5, 5.0), (10, 10.0), (10.1, 10.0), (15, 10.0),
+    (0, 5.0), ("x", 5.0),
 ])
-def test_fix_min_delta_stored_value_is_clamped_to_5_to_10(mods, stored, expect):
-    """Operator ruling 2026-10-05: a stored gap outside 5-10 °F is clamped
-    on read (boundaries as literals)."""
+def test_fix_min_delta_stored_value_is_clamped_to_3_to_10(mods, stored, expect):
+    """Operator ruling 2026-10-05, floor lowered by WIGTON-NARROW-RANGES-1:
+    a stored gap outside 3-10 °F is clamped on read (boundaries as
+    literals); 0 / junk -> the default 5."""
     hz = mods["hvac_zones"]
     assert hz._min_delta_from({"hvac_thermostat_min_delta_f": stored}) == expect
 
 
 def test_fix_min_delta_clamp_logs_one_info_per_value(mods, caplog):
     hz = mods["hvac_zones"]
-    hz._MIN_DELTA_CLAMP_LOGGED.discard(3.0)
+    hz._MIN_DELTA_CLAMP_LOGGED.discard(2.0)
     caplog.set_level(logging.INFO)
     for _ in range(3):
-        hz._min_delta_from({"hvac_thermostat_min_delta_f": 3})
-    assert sum("outside 5-10 F" in m for m in caplog.messages) == 1
+        hz._min_delta_from({"hvac_thermostat_min_delta_f": 2})
+    assert sum("outside 3-10 F" in m for m in caplog.messages) == 1
 
 
 @pytest.mark.asyncio
 async def test_fix_min_delta_clamp_reaches_the_zone_through_discovery(mods):
-    """Wire-in: a stored 3 °F gap reaches the ZoneState as 5 °F."""
+    """Wire-in: a stored 2 °F gap reaches the ZoneState as 3 °F."""
     from runtime_harness import StubHass, make_coordinator_manager_entry, make_zone_manager_entry
     zm = make_zone_manager_entry(zones={
         "Up": {"zone_thermostat": "climate.eco_up", "zone_rooms": [],
-               "hvac_thermostat_min_delta_f": 3.0},
+               "hvac_thermostat_min_delta_f": 2.0},
         "Big": {"zone_thermostat": "climate.eco_big", "zone_rooms": [],
                 "hvac_thermostat_min_delta_f": 12.0},
     })
@@ -1846,4 +1848,28 @@ async def test_fix_min_delta_clamp_reaches_the_zone_through_discovery(mods):
     zmgr = mods["hvac_zones"].ZoneManager(hass)
     await zmgr.async_discover_zones()
     by_ent = {z.climate_entity: z.thermostat_min_delta_f for z in zmgr.zones.values()}
-    assert by_ent == {"climate.eco_up": 5.0, "climate.eco_big": 10.0}
+    assert by_ent == {"climate.eco_up": 3.0, "climate.eco_big": 10.0}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stored,expect", [
+    (3.0, (71, 74)),   # WIGTON-NARROW-RANGES-1: a 3 F gap is sent as asked
+    (None, (71, 76)),  # key absent: default 5 F still widens
+    (5.0, (71, 76)),
+])
+async def test_narrow_gap_3_reaches_the_ecobee_wire_range(mods, monkeypatch, stored, expect):
+    """WIGTON-NARROW-RANGES-1 end to end: the stored gap goes through
+    discovery (`_min_delta_from`, the clamp) into the ZoneState the adapter
+    context reads, and `wire_range` sends 71/74 unwidened at gap 3."""
+    from runtime_harness import StubHass, make_coordinator_manager_entry, make_zone_manager_entry
+    zcfg = {"zone_thermostat": ENT, "zone_rooms": []}
+    if stored is not None:
+        zcfg["hvac_thermostat_min_delta_f"] = stored
+    zm = make_zone_manager_entry(zones={"Z": zcfg})
+    hass = StubHass(config_entries=[make_coordinator_manager_entry(), zm])
+    zmgr = mods["hvac_zones"].ZoneManager(hass)
+    await zmgr.async_discover_zones()
+    coord, _h = _rig(mods, monkeypatch)
+    (zs,) = [z for z in zmgr.zones.values() if z.climate_entity == ENT]
+    coord.zone_manager.zones[ZONE].thermostat_min_delta_f = zs.thermostat_min_delta_f
+    assert _S(mods).EcobeeHomeKitStrategy.wire_range(71, 74, entity_id=ENT) == expect
