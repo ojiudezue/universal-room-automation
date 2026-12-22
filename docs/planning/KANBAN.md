@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T03:25:08-06:00_ - _Data commit: `730046430539`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T07:18:24-06:00_ - _Data commit: `d4469e5c2898`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -874,11 +874,12 @@ _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-21 20:04_
+_created 2026-10-10 16:00 · updated 2026-12-22 07:18_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
-- **Next:** Plan in progress (ecobee range hold + per-zone heat). Then plan review, build, re-enable Wigton HVAC and live-check all 3 zones hold her numbers.
+- **Next:** Remaining Wigton light-up: L3 at tonight's Sleep and L6 at 07:15 12-23 (on DPM-PER-ZONE-HEAT-1); Build 2 per-zone heat for Master Suite; AI Automation still off (Stage 3, after a day of person.omonele home vs house state); cleanup: profi...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (56):**
+- **Forensic keys (57):**
+  - `hvac_live_2026_12_22`: HVAC coordinator ON at Wigton 07:10 (v5.109.9 range hold, arrester ON, Omonele immune, observation off). L1/L2 pass; details on DPM-PER-ZONE-HEAT-1.
   - `operator_2026-12-21_dash_ecobee_text`: 'There is mention of the ecobee state in the v9 dash that need to change after we hook up the thermostats. Don't forget it' -> the Climate subtitle is generated from the HVAC coordinator switch at generation time (pages.py:220). Reworded...
   - `car_energy_merge_2026-12-21`: Car tab merged into Energy for charger-only houses (07c0d066b, merged 2568f01af); Car tab removed; price card shows supplier text. 133 v9 tests. Puppet screenshots 412/1280 clean. Builder notes: profile lists 2 car photos not 3; desktop ...
   - `apply_2026-12-21_rolled_back`: 18:54-19:02 HVAC enabled per plan; live check FAILED: ecobees went to their own comfort settings (Upstairs/Master 70/75) not Omonele's 72/77, because EcobeeHomeKitStrategy.set_preset_range drops a range equal to the baseline (hvac_strate...
