@@ -13,11 +13,11 @@ _Generated: 2026-12-21T18:12:34-06:00_ - _Data commit: `69554902b3e8`_ - _last_r
 | 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 17 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 7 |
+| 🔨 In progress | 6 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 6 |
-| 🚀 Shipped (organic open) | 8 |
+| 🚀 Shipped (organic open) | 9 |
 | 🅿️ Parked | 163 |
 | ✅ Done | 550 |
 
@@ -222,16 +222,17 @@ _updated 2026-10-21 22:05_
 
 ### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#12 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **pre_planning** - approval: **implied**
-_created 2026-12-21 18:04 · updated 2026-12-21 18:12 · initial_
+_created 2026-12-21 18:04 · updated 2026-12-21 18:36 · initial_
 - **Problem / Solution:**
   - Problem: at Wigton, charge-by-rate (EVSE TOU management) was turned off, then a settings save reloaded the coordinator; history shows it restored to off at 18:02:14 and flipped back on 2 seconds later at 18:02:16. Any energy switch whose...
 - **Origin:** 2026-12-21 - Found while switching Wigton to its flat bill rate: charge-by-rate turned off, CM options save reloaded, switch came back on.
 - **Why:** With Wigton on a flat all-day rate, charge-by-rate ON makes URA re-start the Eviqo every tick whenever it is off, overriding a manual stop. The switch must stay off across reloads/restarts.
-- **Next:** Planner writing PLANNING_cm_entity_restore_on_parent_reload.md (Tier 2-DB). Until shipped: after any CM energy save, restart the house.
+- **Next:** Planner sizing option F vs B in PLANNING_cm_entity_restore_on_parent_reload.md; then one adversarial plan review; then build.
 - **Tags:** tier-2, restart-resilience
-- **Forensic keys (2):**
+- **Forensic keys (3):**
   - `evidence`: Wigton recorder switch.ura_energy_coordinator_evse_tou_management 12-21: 18:01:56 off, 18:02:14 unavailable, 18:02:14 off, 18:02:16 on, 18:03:14 off (manual). Factory restore: switch.py _ec_switch_factory async_added_to_hass; EC default ...
   - `builder_2026-12-21`: Mechanism found (worktree-agent-adb0e698304bcb2bc fd7fecbe0 + 2faee91a5): CM options save that changes an energy construction key -> parent reload (__init__.py ~8987 -> _schedule_parent_reload ~8158) builds a NEW coordinator with constru...
+  - `operator_2026-12-21_answers`: 'It's fine but let's see the effort level to fix is completely' (window acceptable; size the no-window fix F = options as sole source for switches, before choosing). 'Yes drop it' (builder's EC instance-tracking branch deleted 12-21). 'D...
 
 ### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#13 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **pre_planning**
@@ -781,19 +782,10 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (7)
+## 🔨 In progress (6)
 _being built_
 
-### `V9-WIGTON-ENERGY-TAB-1` - Wigton v9 gets an Energy tab built around its car charger — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
-thread: **dashboard** - status: **in_progress** - approval: **explicit**
-_created 2026-12-21 18:04 · initial_
-- **Problem / Solution:**
-  - Problem: the v9 generator only gives a house an Energy page when it has a home battery, so Wigton (charger-only energy) has none. Solution: a charger-house Energy page: flat electricity price card, car charger card with the car photo, ba...
-- **Origin:** 2026-12-21 - Operator: make the Energy dashboard tab for Wigton; approved mockup https://claude.ai/artifact/G8n7v4YaLDY7CU57rkteYC
-- **Next:** Builder in worktree; then generate + push to Wigton and look at it.
-- **Tags:** tier-1, dashboard
-
-### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#2 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-07 14:10 · updated 2026-12-19 08:20_
 - **⏰ Due:** 2026-12-22 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
@@ -825,7 +817,7 @@ _created 2026-12-07 14:10 · updated 2026-12-19 08:20_
   - `recheck_2026_12_19_overnight`: The wall aggregates energy template still errors: HA system_log shows 'No filter named regex_split' x19 since 12-18 09:31 CST (template on sensor.ura_energy_coordinator_battery_strategy). The one-line regex_replace fix recorded 12-12 is ...
   - `fixed_2026_12_19_regex_split`: Applied 08:20 (morning check): live /config/packages/ura_wall_aggregates.yaml line now {{ ew | regex_replace('[.;].*$', '') if ew else '' }} (backup .claude/scratch/ura_wall_aggregates.yaml.bak-20261219-regexsplit); same line committed o...
 
-### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
 _created 2026-11-01 · updated 2026-11-05 02:40_
 - **Why:** Already decided in VISION_optimization_coordinator_self_fixing_house.md:157 ('Knowledge, loaded fresh every run': HA concepts; URA_ARCHITECTURE_MAP, HVAC + presence state-of-play, SENSOR_FLEET_CLASSES, DEVICE_TREE; live config snapshot; ...
@@ -835,7 +827,7 @@ _created 2026-11-01 · updated 2026-11-05 02:40_
   - `tier`: 2
   - `eval_round_2026_11_07`: Operator-funded iteration ($50 cap, spent $40.31; worktree agent-a657e58090fb1df32 commits e1b08b13 b0d29379 12ac1780; ITERATIONS_2026_11_07.md, LEDGER_2026_11_07.md, RUBRIC.md). NOT PASSING: Sonnet 5.5 3/15 runs, 0 cases by majority; he...
 
-### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#4 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#3 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **in_progress**
 _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
 - **Why:** 6.0.0 consumers (arrival/departure keyed to person_id, guest gate) need to know what a known person's arrival should DO. Today nothing records which rooms belong to whom or a person's preferences, so person-keyed actions have no target.
@@ -865,13 +857,49 @@ _created 2026-11-08 20:30 · updated 2026-11-12 17:01_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **dashboard** - status: **in_progress**
+_created 2026-12-05 02:10 · updated 2026-12-21 14:20_
+- **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
+- **Next:** Me: (1) D4 CPU gate on the real build (harness per reference_panel_cpu_gate_harness; Master, Study A, Media; Homelab pauses ks-watchdog first; Master in daytime only); (2) build reviews A + B (plan Reviews) on the v9 generator; (3) READM...
+- **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
+- **Forensic keys (27):**
+  - `tier`: 2
+  - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
+  - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
+  - `prototypes`: https://claude.ai/artifact/1ubNiWTy8Q6FXrs6eXN1uu v8 (12-05 12:00 live): direction B replacement pass - Home, Quick actions, Rooms, Room page (Guest Bedroom 1), Climate, Energy, Security, People. Reference DNA D1-D14 added to plan §6.3a;...
+  - `operator_2026_12_05_direction_b`: Operator: 'Go back to the seen images I shared with you on the inspo. Write down what is special about them. Then add that to the plan if missing. From there remake the new dash prototypes. Assume we will go with the B direction. Instead...
+  - `gap1_finding_2026_12_05`: No HVAC sentence attribute exists; facts exist: hvac_zone_intelligence zones_away_override/pre_arrival/energy_precool/runtime_limited + zone status occupied_rooms/hvac_empty_since + preset retreat_reason. Build adds a URA-side decision_s...
+  - `operator_2026_12_05_draft1_feedback`: Operator: 'Rooms - make sure the quick controls that pop for each room can be accessed. So that a full room page can be optional. Also room state is communicated by chips in URA-8... Climate - What may URA do - the switches should have m...
+  - `operator_2026_12_05_place_privacy`: Operator: 'only for my account. No map location for other accounts. Kiosks don't run my account.' -> place names/distance/map gated to Oji's HA user (plan §5.2); all other accounts and all kiosks see 'Away'.
+  - `operator_2026_12_05_cpu_adaptive`: Operator: 'Media panel and my study panel and the Master panel. They have diff specs and my panel runs KS with a camera on... Maybe we can dynamically adjust the dashboard based on a lightweight CPU test on load that will tell us which s...
+  - `cpu_gate_2026_12_05`: v9-style tiles+chips+statistics-graph at baseline on all 3 panels; apexcharts +15-25 pts (phone-only); v8 /now 75-83%. One full wall tier; dynamic switch dropped for a CPU trip-wire. Images uploaded to canvas (evening hero, CX-90).
+  - `operator_2026_12_05_cars_weather`: Operator: 'Assume a second vehicle... BMW X5... block out its placeholder' / 'There should be no hierarchy' / 'energy cost today with, not just what was saved' / 'combine the time with weather elegantly on HOME... Check the detail in URA...
+  - `operator_2026_12_05_final_round`: Operator: 'Do it. And look for opportunities to add the most critical items missing from v8 into the pages that already exist... tell me what you decided and then do the final mockup round all the pages with the new pages'. Final round (...
+  - `operator_2026_12_05_final_feedback`: Operator final feedback: Climate vacation house-wide, behaviour explainers removed; People less fine text, 'how URA knows', census added, kiosk view; bigger text; Rooms occupancy + sensor agreement + egress + ranges; simplification: Quic...
+  - `plan`: docs/planning/PLANNING_ura_v9_dashboard_build.md (Tier 2); design history archived to ARCHIVE_ura_v9_dashboard_design_history.md; FINAL boards = artifact v16 (genF.py).
+  - `plan_review_2026_12_05`: ura-planner: 0C/7H/9M/4L, all folded into PLANNING_ura_v9_dashboard_build.md. Defaults taken (operator may overrule): P1 zone presets/ranges display + tap to thermostat (per-zone URA control carded HVAC-ZONE-PRESET-CONTROL-1); P2 Vacatio...
+  - `operator_2026_12_05_rooms_ranges`: Operator: 'ROOMS - sorry no hum and temp slider. That was for the ROOM detail view. Restore the same version you had before + any feedback I gave minus the sliders. Update it in place' -> Rooms cards back to the temp·humidity pill (keepi...
+  - `operator_2026_12_05_room_detail_people_names`: Operator: 'For People you can use names in the non Oji Mode' / 'add Hum and Temp range to the Room detail page... comfort ranges set of the room if set... sensor view of occupancy - mmwave, motion, ble. Optional additions, adjacent rooms...
+  - `d1_shipped_v5_108_51`: Only D1 (display attrs) shipped; card stays open for remaining sheets, D4 CPU gate + trip-wire, D5 phone, D6 Master rollout. All wall views live on ura-v9 (generator scripts/ura_v9).
+  - `audit_2026_12_06`: Operator asked for an audit (design match, glanceable fonts at any size, nav/flow, spacing). Done in 3 commits 89bf6e3ca/5d6386b32/740685876 + revert of thermostat mode buttons: every wall view now exactly 1280x720 (was 752: 100vh + 32px...
+  - `operator_2026_12_07_zones`: Operator: 'The room occupancy timers on the room cards are useful. Add them. The scroll on the room grid is off. I can see it on the right hand side. There is no zone detail. Look at URA 8 and design zone detail that does this new design...
+  - `operator_2026_12_07_timer_occupancy_hvac`: Operator: 'Room occupancy timer: "Empty in 7m" is too much text. A simple count down timer fed by our existing signals is fine and more flexible and simple. In the room view focus in presence occupancy data. In the climate tab, in Ura v8...
+  - `operator_2026_12_07_energy_home_tz`: Operator: 'We have a third car charger the L1 chargers that run off mains. Often used to charge the Mazda when parked with the bmw in garage A... We need to represent it. Check for the energy ground truth doc... The energy synthesis at t...
+  - `energy_2026_12_07`: Energy page (facts: docs/planning/AUDIT_v9_energy_page_facts.md): posture sentence removed; top card = chips + Rate now / Spent (today, cycle, bill forecast) / Saved vs grid prices (today, cycle, all time). 'Saved' is NOT cost avoided vs...
+  - `status_2026_12_09`: Live on HA (generator scripts/ura_v9, 64 views). Start page ura-v9/home on Master, Study A and Study B (select.*_panel_dashboard_view); Media, Kitchen, Entry and Up Hallway still on v8. 12-09 evening: lock-tile template error fixed (V9-L...
+  - `d4_tripwire_test_2026_12_09`: Forced test (knob 70 -> 10, then back to 70): traces show entry_way 04:00Z, study_a 04:04Z and media_room 04:05Z stopped at the screen-on condition (screens off, correct); kitchen 04:05:14Z (screen on) ran the Pushover action to finish. ...
+  - `INSTANCE_2026_12_21_android_tab_bar`: Operator screenshot (Wigton, Android phone, HA app): the phone bottom tab bar sat under Android's own navigation buttons (back / recents drawn over the icons). Cause: bar pinned at bottom:0, fixed 58px, ignoring the screen-edge inset. FI...
+  - `INSTANCE_2026_12_21_charger_only_energy_page`: Found while saving: since Energy was switched on at Wigton for the car charger only (v5.109.1), the generator added Madrone's battery/solar Energy page and refused every Wigton save (UNRESOLVED: Envoy/SPAN/battery sensors). FIXED: the En...
+
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-21 02:24_
+_created 2026-10-10 16:00 · updated 2026-12-21 18:36_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
 - **Next:** Me: after Omonele writes 'done' on the thermostat section, add HVAC (plan steps 5-8). Auto-on dark-only for switch-walk-confirmed closets/hallways/laundry. Waiting on household: thermostat comfort settings, car test, phones, downstairs e...
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (46):**
+- **Forensic keys (47):**
+  - `thermostat_check_2026-12-21`: Omonele wrote 'Done' on the thermostat section. Live 18:15: thermostats are HomeKit (homekit_controller; the cloud ecobee integration no longer works in HA per operator). HomeKit exposes select.*_current_mode (home/sleep/away) - state 'u...
   - `check_2026_12_21_overnight`: Both 12-20 night checks PASS (Wigton recorder via ssh wigton, read-only). (1) House state: home_evening 18:00 -> home_night 21:00:35 -> sleep 23:00:35 (two unavailable blips at the 20:01/20:03 restarts). (2) Laundry dark entries (room: e...
   - `master_suite_check_2026_12_20`: PASS 17:18: no URA turn-on/turn-off and no manual re-on in Formal Dining / Master Bedroom / Study / Study Hallway since 15:09. Only Master Bedroom has a light configured (light.shellydimmerg4us_acebe6e99ab0, on since 14:03, before automa...
   - `stage3_master_suite_2026_12_20`: ON 15:09: switch.formal_dining_automation, master_bedroom_automation, study_automation, study_hallway_automation (registry-resolved by config entry + original_name 'Automation'). Master Bathroom stays OFF by plan.
@@ -919,42 +947,7 @@ _created 2026-10-10 16:00 · updated 2026-12-21 02:24_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **dashboard** - status: **in_progress**
-_created 2026-12-05 02:10 · updated 2026-12-21 14:20_
-- **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
-- **Next:** Me: (1) D4 CPU gate on the real build (harness per reference_panel_cpu_gate_harness; Master, Study A, Media; Homelab pauses ks-watchdog first; Master in daytime only); (2) build reviews A + B (plan Reviews) on the v9 generator; (3) READM...
-- **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (27):**
-  - `tier`: 2
-  - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
-  - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
-  - `prototypes`: https://claude.ai/artifact/1ubNiWTy8Q6FXrs6eXN1uu v8 (12-05 12:00 live): direction B replacement pass - Home, Quick actions, Rooms, Room page (Guest Bedroom 1), Climate, Energy, Security, People. Reference DNA D1-D14 added to plan §6.3a;...
-  - `operator_2026_12_05_direction_b`: Operator: 'Go back to the seen images I shared with you on the inspo. Write down what is special about them. Then add that to the plan if missing. From there remake the new dash prototypes. Assume we will go with the B direction. Instead...
-  - `gap1_finding_2026_12_05`: No HVAC sentence attribute exists; facts exist: hvac_zone_intelligence zones_away_override/pre_arrival/energy_precool/runtime_limited + zone status occupied_rooms/hvac_empty_since + preset retreat_reason. Build adds a URA-side decision_s...
-  - `operator_2026_12_05_draft1_feedback`: Operator: 'Rooms - make sure the quick controls that pop for each room can be accessed. So that a full room page can be optional. Also room state is communicated by chips in URA-8... Climate - What may URA do - the switches should have m...
-  - `operator_2026_12_05_place_privacy`: Operator: 'only for my account. No map location for other accounts. Kiosks don't run my account.' -> place names/distance/map gated to Oji's HA user (plan §5.2); all other accounts and all kiosks see 'Away'.
-  - `operator_2026_12_05_cpu_adaptive`: Operator: 'Media panel and my study panel and the Master panel. They have diff specs and my panel runs KS with a camera on... Maybe we can dynamically adjust the dashboard based on a lightweight CPU test on load that will tell us which s...
-  - `cpu_gate_2026_12_05`: v9-style tiles+chips+statistics-graph at baseline on all 3 panels; apexcharts +15-25 pts (phone-only); v8 /now 75-83%. One full wall tier; dynamic switch dropped for a CPU trip-wire. Images uploaded to canvas (evening hero, CX-90).
-  - `operator_2026_12_05_cars_weather`: Operator: 'Assume a second vehicle... BMW X5... block out its placeholder' / 'There should be no hierarchy' / 'energy cost today with, not just what was saved' / 'combine the time with weather elegantly on HOME... Check the detail in URA...
-  - `operator_2026_12_05_final_round`: Operator: 'Do it. And look for opportunities to add the most critical items missing from v8 into the pages that already exist... tell me what you decided and then do the final mockup round all the pages with the new pages'. Final round (...
-  - `operator_2026_12_05_final_feedback`: Operator final feedback: Climate vacation house-wide, behaviour explainers removed; People less fine text, 'how URA knows', census added, kiosk view; bigger text; Rooms occupancy + sensor agreement + egress + ranges; simplification: Quic...
-  - `plan`: docs/planning/PLANNING_ura_v9_dashboard_build.md (Tier 2); design history archived to ARCHIVE_ura_v9_dashboard_design_history.md; FINAL boards = artifact v16 (genF.py).
-  - `plan_review_2026_12_05`: ura-planner: 0C/7H/9M/4L, all folded into PLANNING_ura_v9_dashboard_build.md. Defaults taken (operator may overrule): P1 zone presets/ranges display + tap to thermostat (per-zone URA control carded HVAC-ZONE-PRESET-CONTROL-1); P2 Vacatio...
-  - `operator_2026_12_05_rooms_ranges`: Operator: 'ROOMS - sorry no hum and temp slider. That was for the ROOM detail view. Restore the same version you had before + any feedback I gave minus the sliders. Update it in place' -> Rooms cards back to the temp·humidity pill (keepi...
-  - `operator_2026_12_05_room_detail_people_names`: Operator: 'For People you can use names in the non Oji Mode' / 'add Hum and Temp range to the Room detail page... comfort ranges set of the room if set... sensor view of occupancy - mmwave, motion, ble. Optional additions, adjacent rooms...
-  - `d1_shipped_v5_108_51`: Only D1 (display attrs) shipped; card stays open for remaining sheets, D4 CPU gate + trip-wire, D5 phone, D6 Master rollout. All wall views live on ura-v9 (generator scripts/ura_v9).
-  - `audit_2026_12_06`: Operator asked for an audit (design match, glanceable fonts at any size, nav/flow, spacing). Done in 3 commits 89bf6e3ca/5d6386b32/740685876 + revert of thermostat mode buttons: every wall view now exactly 1280x720 (was 752: 100vh + 32px...
-  - `operator_2026_12_07_zones`: Operator: 'The room occupancy timers on the room cards are useful. Add them. The scroll on the room grid is off. I can see it on the right hand side. There is no zone detail. Look at URA 8 and design zone detail that does this new design...
-  - `operator_2026_12_07_timer_occupancy_hvac`: Operator: 'Room occupancy timer: "Empty in 7m" is too much text. A simple count down timer fed by our existing signals is fine and more flexible and simple. In the room view focus in presence occupancy data. In the climate tab, in Ura v8...
-  - `operator_2026_12_07_energy_home_tz`: Operator: 'We have a third car charger the L1 chargers that run off mains. Often used to charge the Mazda when parked with the bmw in garage A... We need to represent it. Check for the energy ground truth doc... The energy synthesis at t...
-  - `energy_2026_12_07`: Energy page (facts: docs/planning/AUDIT_v9_energy_page_facts.md): posture sentence removed; top card = chips + Rate now / Spent (today, cycle, bill forecast) / Saved vs grid prices (today, cycle, all time). 'Saved' is NOT cost avoided vs...
-  - `status_2026_12_09`: Live on HA (generator scripts/ura_v9, 64 views). Start page ura-v9/home on Master, Study A and Study B (select.*_panel_dashboard_view); Media, Kitchen, Entry and Up Hallway still on v8. 12-09 evening: lock-tile template error fixed (V9-L...
-  - `d4_tripwire_test_2026_12_09`: Forced test (knob 70 -> 10, then back to 70): traces show entry_way 04:00Z, study_a 04:04Z and media_room 04:05Z stopped at the screen-on condition (screens off, correct); kitchen 04:05:14Z (screen on) ran the Pushover action to finish. ...
-  - `INSTANCE_2026_12_21_android_tab_bar`: Operator screenshot (Wigton, Android phone, HA app): the phone bottom tab bar sat under Android's own navigation buttons (back / recents drawn over the icons). Cause: bar pinned at bottom:0, fixed 58px, ignoring the screen-edge inset. FI...
-  - `INSTANCE_2026_12_21_charger_only_energy_page`: Found while saving: since Energy was switched on at Wigton for the car charger only (v5.109.1), the generator added Madrone's battery/solar Energy page and refused every Wigton save (UNRESOLVED: Envoy/SPAN/battery sensors). FIXED: the En...
-
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#6 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -2171,10 +2164,21 @@ _created 2026-12-20 17:24 · updated 2026-12-21 18:12 · initial_
   - `arc_cut_v5_109_5`: audit delivered
   - `s0_result_2026-12-21`: S0 lights-on darkness probe (AUDIT_lights_on_darkness_s0.md, Madrone 12-14..12-20, 5.6 d window): NO-GO on calibration. 273 URA dark ons across ~20 rooms; 50 (18%) switched off within 10 min but only 2 (0.7%) while someone was still in t...
 
-## 🚀 Shipped (organic open) (8)
+## 🚀 Shipped (organic open) (9)
 _live, awaiting proof_
 
-### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#1 · WSJF 3.0 · v2 tc2 u2 /e2_
+### `V9-WIGTON-ENERGY-TAB-1` - Wigton v9 gets an Energy tab built around its car charger — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
+thread: **dashboard** - status: **shipped_organic** - approval: **explicit**
+_created 2026-12-21 18:04 · updated 2026-12-21 18:36 · initial_
+- **Problem / Solution:**
+  - Problem: the v9 generator only gives a house an Energy page when it has a home battery, so Wigton (charger-only energy) has none. Solution: a charger-house Energy page: flat electricity price card, car charger card with the car photo, ba...
+- **Origin:** 2026-12-21 - Operator: make the Energy dashboard tab for Wigton; approved mockup https://claude.ai/artifact/G8n7v4YaLDY7CU57rkteYC
+- **Next:** VERIFY: operator opens URA Wigton -> Energy on a phone and on a desktop: price card 13.8c, charger card shows 'Plug in to charge' while unplugged, car photo, three tiles, switches with notes.
+- **Tags:** tier-1, dashboard
+- **Forensic keys (1):**
+  - `saved_2026-12-21`: Merged c9a0d8b76 (+ed689b372: cost tile = car kWh today x effective rate; decisions show reason only). Generated and saved to Wigton /ura-wigton-v9 at 18:2x: pages home,actions,rooms,climate,energy,car,cameras,people,health (37 views). M...
+
+### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#2 · WSJF 3.0 · v2 tc2 u2 /e2_
 thread: **platform** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-15 02:03 · updated 2026-12-20 02:04 · initial_
 - **⏰ Due:** 2026-12-26 02:00 — Soak exit: Loki dispatcher-warning count + URA reload count since v5.108.61 restart.
@@ -2193,7 +2197,7 @@ _created 2026-12-15 02:03 · updated 2026-12-20 02:04 · initial_
   - `validated_2026_12_18`: VALIDATED 2026-12-18 (attended): candidate/overnight-1218 f56b9c3b2 full-suite name-diff vs develop 29741d48d = 0 new failures (17 vs 19 failed; the 2 gone are EVSE b2c2 order flakes outside the delta); URA_D7_HYGIENE=1 test_d7_donor_hyg...
   - `organic_check_2026_12_20_overnight`: PENDING, not testable yet (Loki {job=haos,container=homeassistant}, read 02:0x CST). Shipped v5.108.61, restart 12-19 06:39 CST. Since then: 0 'Unable to remove unknown dispatcher' lines, but also 0 URA reload lines, so the removal path ...
 
-### `BED-SENSOR-P22-STILL-HOLDER-1` - The 4-hour stuck-sensor rule drops the Master Bedroom bed sensor from occupancy while someone sleeps on it — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `BED-SENSOR-P22-STILL-HOLDER-1` - The 4-hour stuck-sensor rule drops the Master Bedroom bed sensor from occupancy while someone sleeps on it — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **shipped_organic**
 _created 2026-12-19 00:35 · updated 2026-12-21 02:26_
 - **⏰ Due:** 2026-12-26 09:00
@@ -2215,7 +2219,7 @@ _created 2026-12-19 00:35 · updated 2026-12-21 02:26_
   - `deployed_2026_12_19`: v5.108.62 installed + restarted 06:41 CST, clean boot; p22_bed_exempt attr on all 47 room health sensors (Master Bedroom [] at deploy).
   - `organic_check_2026_12_21`: NOT YET EVALUABLE. Night 12-19/20: health only debouncing/normal (never stuck_sensor), but the longest bed run was ~64 min (right side cycles off about hourly), so the 4 h exemption never engaged; 12-20/21 house away. CARD-WAS-WRONG on t...
 
-### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
 - **Problem / Solution:**
@@ -2251,7 +2255,7 @@ _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
   - `smart_meter_texas_2026-12-21`: HA core integration smart_meter_texas exists (one sensor per meter = cumulative meter reading); forum reports mixed reliability (login/auth failures; a 2024 report of clean setup). Needs Omonele's SMT account (free, ESI ID from bill). Ca...
   - `operator_2026-12-21_rate_go`: "Your recommendation is fine" -> 18:01 charge-by-rate OFF; 18:02 CM options energy_rate_plan_source=rate_file (backup core.config_entries.bak-2026-12-21-rateplan). Live 18:03: rate_plan_source rate_file, tou_file_status ok, effective 0.1...
 
-### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **garage** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
 - **Problem / Solution:**
@@ -2266,7 +2270,7 @@ _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
   - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
   - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
 
-### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#5 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _#6 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **unreviewed**
 _created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
 - **Problem / Solution:**
@@ -2278,7 +2282,7 @@ _created 2026-12-20 17:24 · updated 2026-12-20 18:05 · initial_
 - **Parsimony:** [BUILD after WIGTON-EVSE-EVIQO-1 ships (inventory existing switches first)] Energy functions are coupled, so a partial setup gets behaviour it has no equipment for.
 - **Refs:** docs/planning/PLANNING_ec_charger_only_profile.md
 
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#6 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#7 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 11:49 · updated 2026-12-21 18:06 · refined ×6_
 - **Problem / Solution:**
@@ -2302,7 +2306,7 @@ _created 2026-12-20 11:49 · updated 2026-12-21 18:06 · refined ×6_
   - `review_C_fixup_2026_12_21`: 1428183f4 (tests only): every HIGH/MEDIUM green row from review C now RED on revert; both 'decide' items were already correct (set_from_steps refused while off; result() never hands a threshold at target 0). Pair drills red. Accepted gap...
   - `orchestrator_verify_2026_12_21`: My drills on training-setup-calibration 1428183f4: refit undo hold removed -> RED; guided-fit undo hold removed -> RED; undo_hold not restored on load -> RED (2); baseline 153 passed, git clean.
 
-### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#7 · WSJF 0.8 · v5 tc3 u2 /e13_
+### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#8 · WSJF 0.8 · v5 tc3 u2 /e13_
 thread: **energy** - status: **shipped_organic** - approval: **approved**
 _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
 - **⏰ Due:** 2026-12-26 09:00
@@ -2327,7 +2331,7 @@ _created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
   - `organic_check_2026_12_20_overnight`: PARTIAL, charge still running at read time (URA DB ura_activity_log + anomaly_log, 02:0x CST). Tonight's off-peak onset released at 06:03Z (00:03 CST) and both EV chargers were switched on; from then to 08:0xZ: 0 reserve_write rows (last...
   - `organic_check_2026_12_21`: NOT YET EVALUABLE: no real EV charge since the ship (SPAN garage A EVSE max 5.5 W, minute-average sensors 0, in the 00:00-05:00 windows of 12-19/20/21; house away). Partial: reserve_write rows <= 1/hour in the charge-intent windows; zero...
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#8 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#9 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 10:40 · updated 2026-12-21 15:41 · refined ×7_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: first real Garage A drive-in/out by Oji (allowlisted). Check garage_auto_car_last_gone path cross_agree, departure sources, no open from a car count; then disposition.
