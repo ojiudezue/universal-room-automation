@@ -782,6 +782,28 @@ async def test_zm_save_applies_without_restart_and_is_not_booked(mods, monkeypat
 
 
 @pytest.mark.asyncio
+async def test_zm_save_gap_change_reaches_wire_range_without_restart(mods, monkeypatch):
+    """WIGTON-NARROW-RANGES-1 (closes A-L3): a ZM save that changes the min
+    gap reaches the ecobee wire range on the next FULL pass (no restart);
+    a fast run does not refresh. 5 -> 3 sends 71/74; 3 -> 5 widens again."""
+    coord, hass = _rig(mods, monkeypatch, t=E.T0 + 600)
+    _zone(coord).thermostat_min_delta_f = 5.0           # as discovered
+    zm = _zm_entry({"Master Suite": {"zone_thermostat": ENT, "zone_rooms": [],
+                                     "hvac_thermostat_min_delta_f": 3}})
+    hass.config_entries._entries.append(zm)
+    wire = mods["hvac_strategy"].EcobeeHomeKitStrategy.wire_range
+    await E._tick(coord, hass, zone_filter={ZONE})
+    assert wire(71, 74, entity_id=ENT) == (71, 76)       # fast run: no refresh
+    await E._tick(coord, hass)
+    assert _zone(coord).thermostat_min_delta_f == 3.0
+    assert wire(71, 74, entity_id=ENT) == (71, 74)
+    assert coord.zone_manager.refresh_preset_ranges() == []   # unchanged: no-op
+    zm.options["zones"]["Master Suite"]["hvac_thermostat_min_delta_f"] = 5
+    assert coord.zone_manager.refresh_preset_ranges() == [ZONE]
+    assert wire(71, 74, entity_id=ENT) == (71, 76)
+
+
+@pytest.mark.asyncio
 async def test_zm_save_clear_returns_to_house_and_fast_run_skips(mods, monkeypatch):
     coord, hass = _rig(mods, monkeypatch, t=E.T0 + 600)
     zm = _zm_entry({"Master Suite": {"zone_thermostat": ENT, "zone_rooms": [],

@@ -9,6 +9,9 @@ Card: WIGTON-NARROW-RANGES-1 (Tier 1).
   never go below `BASELINE_MIN_DEADBAND` (3). The form selector now reads the min/max constants instead of literals.
 - A stored value below 3 is clamped to 3 when read (was 5). The per-zone comfort range check and the ecobee wire range
   use the stored gap, so with a 3 °F gap a 72/75 pair is accepted and a 71/74 range is sent as 71/74.
+- A Zone Manager save that changes the gap now takes effect on the next full HVAC pass (about 5 min) instead of at
+  the next restart: `ZoneManager.refresh_preset_ranges` re-reads it with the discovery rule (widest gap across zones
+  sharing the thermostat). Review LOW-1; closes the A-L3 residual from v5.109.11.
 - Helper text: "3–10 °F. Must be at least the thermostat's own Heat/Cool Min Delta setting (ecobee: Installation
   Settings → Thresholds). Lower the setting on the unit first."
 
@@ -27,4 +30,6 @@ Doing step 2 without step 1 makes the unit rewrite URA's narrower range, and the
   72/75 rejected), `test_zone_house_advanced_fields.py::test_zone_hvac_min_delta_field_range_is_3_to_10_default_5`.
 - **Live:** after restart, every Wigton zone still reads gap 5 (no stored value changed) and the held ranges do not
   change (no new `climate_write` rows caused by this release).
+- **Test:** `test_hvac_zone_baseline.py::test_zm_save_gap_change_reaches_wire_range_without_restart` (gap 5 → 3
+  after one full pass sends 71/74; 3 → 5 widens to 71/76; unchanged config is a no-op).
 - **Live:** the Zone → Thermostat form shows the gap field with min 3.

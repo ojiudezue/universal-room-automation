@@ -694,6 +694,17 @@ class ZoneManager:
                 th = z.climate_entity
                 if th not in raws:
                     continue
+                # WIGTON-NARROW-RANGES-1 (closes A-L3): the min gap follows a
+                # ZM save too, same rule as discovery (clamped, widest across
+                # the thermostat's siblings). Unchanged value = no write.
+                _g = gaps.get(th)
+                if _g is not None and _g != z.thermostat_min_delta_f:
+                    _LOGGER.info(
+                        "HVAC: %s min heat/cool gap %.1f -> %.1f F "
+                        "(zone config changed)", th, z.thermostat_min_delta_f, _g,
+                    )
+                    z.thermostat_min_delta_f = _g
+                    changed.append(zid)
                 ranges, conflicts = _finalize_preset_ranges(
                     th, raws[th], gaps.get(th, z.thermostat_min_delta_f),
                 )
@@ -704,7 +715,8 @@ class ZoneManager:
                         th, z.preset_ranges, ranges, conflicts,
                     )
                     z.preset_ranges, z.preset_range_conflicts = ranges, conflicts
-                    changed.append(zid)
+                    if zid not in changed:
+                        changed.append(zid)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("HVAC: per-zone range refresh failed", exc_info=True)
         return changed
