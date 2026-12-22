@@ -1,4 +1,4 @@
-# URA v5.109.9 (DRAFT) — ecobee holds URA's numbers by default + hold trip-wire
+# URA v5.109.9: ecobee holds URA's numbers by default, hold trip-wire, and the v9 Setup tab
 
 Card DPM-PER-ZONE-HEAT-1, Build 1 of `docs/planning/PLANNING_ecobee_hold_and_per_zone_heat.md` (Tier 3). Build 2
 (per-zone comfort ranges) is not in this release.
@@ -31,6 +31,39 @@ held their own Home comfort of 70/75, not URA's Home baseline of 72/77, and URA 
     per local day.
   - A matched tick clears it. Setting the knob to 0 turns it off. Carrier and Generic do nothing.
 
+## Also in this release: v9 Setup tab (DECISION-TRAINING-MODE-1 D5)
+- A Setup tab in the v9 dashboard replaces the separate `/ura-training` page. It is organized by Rooms, Zones, House and
+  then coordinators, and lists only the items that need training. It shows five progress states (0, 25, 50, 75, 100%),
+  and at 100% reads "URA is set up".
+- New switch "Show setup page" (`switch.ura_coordinator_manager_show_setup_page`, unique_id
+  `universal_room_automation_show_setup_page`): default ON, restores across restarts, display-only. From 75% the page
+  offers a hide control that turns it off, and the phone bar then drops the Setup button.
+- The Setup button, the hide tile and Undo show for the owner only. If setup data is unavailable, the page says
+  "Setup data unavailable." with no percentage and no hide control. A house with nothing to train (Wigton today) says
+  "Nothing to set up at this house yet."
+- Static verdict rows are scoped by house and by whether the room exists, and they carry the measured figures (lights on
+  when dark: 2 of 273 turn-ons undone, 99.3% right; lights off when empty: 0.7% re-entered within 2 min).
+- The D0 exposure matrix in `test_cm_rebind_on_parent_reload.py` lists the switch as display-only (no coordinator copy).
+
+## Review
+- Ecobee Build 1 is Tier 3. Plan reviews ran first (completeness, then adversarial build-prediction, plus goal fidelity).
+  The build then had four framing-disjoint reviews:
+  - A (local correctness): SHIP.
+  - B (integration and state machine): findings fixed in fix-ups 1 to 3.
+  - C (per-site source mutation, 79 sites): 73 sites went RED. Five were test gaps, now covered by tests and RED. One
+    GREEN site is provably equivalent, a duplicate unreadable check in the trip-wire gate.
+  - D (adversarial completeness): SHIP.
+- Orchestrator check: narrowing the first-enable gate to `("c","e")` (dropping `a_b`) made 3 named tests fail. The source
+  was then restored.
+- Full-suite name-diff against develop: 28 new names. 26 pass in isolation (the run crossed local midnight, and these
+  tests depend on the clock or on run order). 2 were stale field-set pins in `test_zone_house_advanced_fields.py`, updated
+  for the new per-zone field.
+- Setup tab: Tier 2, reviews A and B. The fixes are in `b2f244363`: the off bar uses `state_not: "on"`, plus the
+  data-unavailable and nothing-to-set-up states, the scoped verdicts, owner-only controls, and the null point guard. Of
+  12 mutation drills, 11 went RED. The 1 GREEN is a duplicate `pct != null` guard.
+- Operator Tier-3 go: 2026-12-22, "Go: Madrone now, Wigton ~08:00".
+- Review record: `docs/reviews/code-review/v5.109.9_ecobee_hold_style_and_setup_tab.md`.
+
 ## Tests
 `quality/tests/test_ecobee_hold_style.py` (78 tests). The option-C suite `test_hvac_w1c_p2_ecobee_rev4.py` now runs
 under `select` style with all of its test bodies unchanged. The option-B suite and the 168 W1-C P1 Carrier goldens pass
@@ -46,3 +79,8 @@ unedited.
 
 Madrone: a one-shot read after deploy. Zone 1-3 `climate_write` rows in the first hour have the same shape as the same
 hour on the day before. No Repair from this release.
+
+Setup tab, live:
+- S1: `switch.ura_coordinator_manager_show_setup_page` exists at both houses and reads on.
+- S2: the v9 dashboard, regenerated and saved, shows the Setup tab at Madrone and "Nothing to set up at this house yet."
+  at Wigton (Puppet screenshot).
