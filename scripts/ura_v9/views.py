@@ -22,7 +22,10 @@ TILE_CSS = [
 ]
 NAV_ITEMS = {"home": ("home", "Home"), "actions": ("power", "Quick actions"), "rooms": ("door", "Rooms"), "climate": ("thermo", "Climate"),
              "energy": ("bolt", "Energy"), "security": ("shield", "Security"), "car": ("car", "Car"), "cameras": ("eye", "Cameras"),
-             "people": ("users", "People"), "health": ("heart", "House health")}
+             "people": ("users", "People"), "health": ("heart", "House health"),
+             "setup": ("check", "Setup")}
+# Setup (DECISION-TRAINING-MODE-1 D5): its nav button shows only while this switch is on (set by build()).
+SETUP_SWITCH = None
 # The rail for the house being built: house.House.pages() order (set by build()). Default = Madrone's full set.
 NAV = [(p, *NAV_ITEMS[p]) for p in ("home", "actions", "rooms", "climate", "energy", "security", "people", "health")]
 
@@ -149,6 +152,9 @@ def rail(active, owner):
         }
         if path == "health":
             b = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": b}
+        elif path == "setup":
+            b = {"type": "conditional", "conditions": [{"condition": "state", "entity": SETUP_SWITCH, "state": "on"},
+                                                       {"condition": "user", "users": [owner]}], "card": b}
         cards.append(b)
     # Way out of the kiosk: the same page with kiosk_mode switched off (?disable_km shows HA's header + sidebar).
     # Not "/": once v9 is the default dashboard, "/" lands back on v9 with the sidebar hidden, a loop with no way out.
@@ -158,28 +164,38 @@ def rail(active, owner):
     ex["tap_action"] = {"action": "javascript", "javascript": f"[[[ window.location.assign('/ura-v9/{active}?disable_km') ]]]"}
     ex["styles"]["card"] = [x for x in ex["styles"]["card"] if "background" not in x] + [{"background": "transparent"}]
     ex["styles"]["custom_fields"]["b"] = [x for x in ex["styles"]["custom_fields"]["b"] if "color" not in x] + [{"color": "#7c858c"}]
+    # Setup sits AFTER the exit button: hidden, its wall slot is the last one, so nothing visible moves (no gap).
+    setup_card = next((c for c in cards if c.get("type") == "conditional" and SETUP_SWITCH and
+                       c["conditions"][0].get("entity") == SETUP_SWITCH), None)
+    if setup_card:
+        cards.remove(setup_card)
     cards.append(ex)
+    if setup_card:
+        cards.append(setup_card)
     # layout-card root carries the CSS: sticky keeps the rail on screen on long (scrolling) views
     wall = {"type": "custom:layout-card", "layout_type": "custom:grid-layout", "cards": cards,
             "layout": {"grid-template-columns": "1fr", "grid-gap": "10px", "align-content": "start", "margin": "0", "padding-top": "6px",
                        "position": "sticky", "top": "16px", "z-index": "5"},
             "view_layout": {"grid-area": "rail", "show": {"mediaquery": WALL}}, "v9_keep_cols": True}
-    pcards = json.loads(json.dumps(cards))
-    for b in pcards:
-        bb = b.get("card", b)
-        bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "width" not in x and "height" not in x] + [{"width": "100%"}, {"min-width": "0"}, {"height": "38px"}]
-    # Phone/tablet: a fixed bottom tab bar, so navigation stays reachable on long scrolling views.
-    n = len(pcards)
-    for i, b in enumerate(pcards):
-        bb = b.get("card", b)
-        bb.pop("extra_styles", None)
-        bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "border-radius" not in x and "height" not in x and not ("background" in x and x["background"] == "transparent")] + [{"border-radius": "0"}, {"height": "58px"}] + ([] if any(x.get("background") == TEAL for x in bb["styles"]["card"]) else [{"background": "rgba(18,20,21,.97)"}])
-        # The bar's background runs to the screen edge, but the buttons sit above the phone's own navigation bar
-        # (Android back/recents were drawn over them, 12-21): pad by the bottom inset. HA's page is viewport-fit=cover.
-        bb["extra_styles"] = (f":host{{position:fixed !important;bottom:0 !important;left:calc({i} * 100vw / {n}) !important;width:calc(100vw / {n}) !important;"
-                              f"height:calc(58px + {SAFE_BOTTOM}) !important;padding-bottom:{SAFE_BOTTOM} !important;box-sizing:border-box !important;"
-                              f"max-width:none !important;z-index:6 !important;background:rgba(18,20,21,.97);display:block !important;"
-                              f"border-top:1px solid rgba(255,255,255,.06)}}")
+    def phone_bar(src):
+        pcards = json.loads(json.dumps(src))
+        for b in pcards:
+            bb = b.get("card", b)
+            bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "width" not in x and "height" not in x] + [{"width": "100%"}, {"min-width": "0"}, {"height": "38px"}]
+        # Phone/tablet: a fixed bottom tab bar, so navigation stays reachable on long scrolling views.
+        n = len(pcards)
+        for i, b in enumerate(pcards):
+            bb = b.get("card", b)
+            bb.pop("extra_styles", None)
+            bb["styles"]["card"] = [x for x in bb["styles"]["card"] if "border-radius" not in x and "height" not in x and not ("background" in x and x["background"] == "transparent")] + [{"border-radius": "0"}, {"height": "58px"}] + ([] if any(x.get("background") == TEAL for x in bb["styles"]["card"]) else [{"background": "rgba(18,20,21,.97)"}])
+            # The bar's background runs to the screen edge, but the buttons sit above the phone's own navigation bar
+            # (Android back/recents were drawn over them, 12-21): pad by the bottom inset. HA's page is viewport-fit=cover.
+            bb["extra_styles"] = (f":host{{position:fixed !important;bottom:0 !important;left:calc({i} * 100vw / {n}) !important;width:calc(100vw / {n}) !important;"
+                                  f"height:calc(58px + {SAFE_BOTTOM}) !important;padding-bottom:{SAFE_BOTTOM} !important;box-sizing:border-box !important;"
+                                  f"max-width:none !important;z-index:6 !important;background:rgba(18,20,21,.97);display:block !important;"
+                                  f"border-top:1px solid rgba(255,255,255,.06)}}")
+        return pcards
+    pcards = phone_bar(cards)
     # Wall rail stays put while long views (Energy, All rooms, Cameras, room pages) scroll: each button is pinned to
     # the viewport at its own slot; the grid's 64 px rail column keeps the space.
     for i, b in enumerate(cards):
@@ -187,7 +203,21 @@ def rail(active, owner):
         bb["extra_styles"] = f":host{{position:fixed !important;top:{22 + i * 54}px !important;left:10px !important;width:44px !important;z-index:6 !important}}"
     phone = {"type": "horizontal-stack", "cards": pcards, "view_layout": {"grid-area": "rail", "show": {"mediaquery": COMPACT}},
              "card_mod": {"style": "#root { gap: 2px !important; justify-content: space-between; }"}}
-    return [wall, phone]
+    if not setup_card:
+        return [wall, phone]
+    # Phone/tablet slots are 100vw/n wide, so a hidden Setup would leave an empty slot: two bars, one per switch state,
+    # each sized for its own buttons; the conditional that is not met renders nothing.
+    # the "on" bar keeps Setup owner-only; the bar itself follows the switch alone
+    on_cards = [c for c in cards if c is not setup_card] + [{"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}],
+                                                              "card": setup_card["card"]}]
+    off_cards = [c for c in cards if c is not setup_card]
+    bars = []
+    # "off" bar = anything but on (off, unavailable, unknown, deleted): exactly one bar always shows.
+    for cond, src in (({"state": "on"}, on_cards), ({"state_not": "on"}, off_cards)):
+        bar = {"type": "horizontal-stack", "cards": phone_bar(src), "card_mod": phone["card_mod"]}
+        bars.append({"type": "conditional", "conditions": [dict({"condition": "state", "entity": SETUP_SWITCH}, **cond)], "card": bar,
+                     "view_layout": phone["view_layout"]})
+    return [wall] + bars
 
 
 def _phone_areas(areas):
@@ -567,9 +597,13 @@ def _stat_name(R, t):
 def build(R):
     import rooms
     import pages
-    global NAV
+    import setup_page
+    global NAV, SETUP_SWITCH
     H = R.house
     P = H.pages()
+    SETUP_SWITCH = R.ura(setup_page.SWITCH_UID, required=False)
+    if SETUP_SWITCH:
+        P = P + ["setup"]
     NAV = [(p, *NAV_ITEMS[p]) for p in P]
     vs = [home(R)]
     if "actions" in P:
@@ -591,6 +625,8 @@ def build(R):
     if "people" in P:
         vs.append(pages.people(R))
     vs += (lambda h: h if isinstance(h, list) else [h])(pages.health(R))
+    if SETUP_SWITCH:
+        vs.append(setup_page.setup(R))
     phoneify(vs)
     return {"kiosk_mode": {"hide_header": True, "hide_sidebar": True}, "button_card_templates": TEMPLATES, "views": vs}
 
