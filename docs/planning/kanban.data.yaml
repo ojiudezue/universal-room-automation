@@ -33600,15 +33600,18 @@ cards:
   next: "None."
 
 - id: WIGTON-G5-BASELINE-WEEK-1
+  due_note: "One-shot recorder read: did any anti_interference switch go off from the device side again?"
+  due: "2026-12-29 09:00"
+  anti_interference_2026_12_22: "Turned ON at 08:2x: Living Room, Guest Room Upstairs (0xa4c138500115ac92), Kelechi Rm (0xa4c1386323f3a289), Master Bath; all 20 now on. Who flips them: not HA. Recorder 12-16..12-22: each on->off (Living Room 12-19 20:28, Guest Up + Kelechi 12-21 08:40:55 same second, Master Bath 12-21 11:40) has no user and no parent context, so it came from the device over MQTT. URA never writes it (const.py:2059 only marks it a config switch; radar_tuning.py:37 defers it) and no Wigton automation or script names it. The Living Room flip arrived with a battery and temperature burst, which looks like the sensor rebooting and coming back on its default (off). Likely cause: brown-out or rejoin resets the setting on these units."
+  operator_2026_12_22_anti_interference: "Turn it on. Is anything flipping these ?"
   title: "Measure the Wigton presence re-trigger baseline over an ordinary week"
   thread: wigton
-  status: 'waiting_operator'
+  status: "in_progress"
   tier: 1
   origin: "Operator 2026-11-28: 'Yes let's use as the new baseline' (the first ordinary week after Thanksgiving guests leave)."
   why: "G5 in RUNBOOK_wigton_ura_reenable.md is now re-triggers per unit per day against a baseline week. Thanksgiving week (11-21..11-28) had a full house, so it is not the baseline. Anti-interference went ON on the last five units 2026-11-28 ~23:40."
-  next: 'DO: on Wigton, turn Living Room anti-interference back ON (or tell me it was switched off on purpose). ANSWER only if guests WERE present 11-30..12-06 (I took the default that they were gone). -> I re-baseline Living Room alone and re-run G5 after G4 is green.'
-
-  updated: '2026-12-08 02:03'
+  next: "VERIFY 12-29: one-shot recorder read of the 20 anti_interference switches; any device-side on->off again -> card a Z2M-side fix (a Z2M `device_options`/reapply-on-announce for anti_interference) rather than flipping by hand. Then re-run G5 for Living Room after a clean week."
+  updated: "2026-12-22 08:29"
   created: '2026-11-28 23:45'
   measured_2026_12_07_overnight: 'MEASURED (ura-prober, read-only, recorder 11-30 00:00..12-07 00:00 CST; full tables in docs/planning/AUDIT_wigton_g5_baseline_week_2026_12_07.md; runbook G5 row updated). Fleet median 2.4 re-triggers/unit/day (Thanksgiving 2.0), so the G5 pass line is ~1.2. Game room 3.9 (pass line 1.95), Grandma 6.7 (3.35); neither is over 10/day now. Master Bath had a 3-day burst (83/77/65 re-triggers 11-30..12-02, then 0-2/day), cause unknown, not usable as a baseline value. Sub-5 s flaps max 7.3/day and longest on 3.9 h: both clear. NEW G4 regression: Living Room anti-interference OFF since 12-01 11:41:44 (recorder + Z2M state.json agree), actor unknown. Unbound spare Scullery flaps 33/day (no URA effect). Z2M availability now enabled (the 11-28 audit said not configured). Not asked first whether guests were gone (overnight, no operator); the transition drop after 12-02 suggests the house emptied, which is an inference.'
   default_taken_2026_12_08_overnight: 'Leg (1) default taken (recommend-don''t-menu rule 2: Tier 1, reversible, docs only, no veto since 12-07 02:05): 11-30..12-06 accepted as the G5 baseline week (fleet 2.4/day, pass line ~1.2; Master Bath excluded as a burst). Added on the runbook G5 row: Living Room''s week is not a valid baseline value, because the runbook definition needs anti-interference ON and it was OFF from 12-01 11:41. Leg (2) still open.'
