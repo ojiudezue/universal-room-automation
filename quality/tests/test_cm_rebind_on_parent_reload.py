@@ -590,14 +590,17 @@ async def test_d1_no_rebind_when_stopping(hass, expected_lingering_tasks, expect
 
 
 @_real
-async def test_d1_parent_setup_failure_keeps_flag(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
+async def test_d1_parent_setup_failure_drops_flag_snapshot_listeners(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
     env = await _setup_env(hass)
     try:
+        n_listen = hass.bus.async_listeners().get("call_service", 0)
         monkeypatch.setattr(ura, "_async_register_presence_services", AsyncMock(side_effect=RuntimeError("boom")))
         await hass.config_entries.async_reload(env.parent.entry_id)
         await hass.async_block_till_done()
         assert env.parent.state is ConfigEntryState.SETUP_ERROR
-        assert hass.data[DOMAIN]["cm_rebind_pending"] is True
+        assert "cm_rebind_pending" not in hass.data[DOMAIN]
+        assert "cm_rebind_snapshot" not in hass.data[DOMAIN]
+        assert hass.bus.async_listeners().get("call_service", 0) == n_listen
     finally:
         hass.data[DOMAIN].pop("cm_rebind_pending", None)
         await _teardown(env)
@@ -739,7 +742,7 @@ async def test_d1_snapshot_survives_poll_in_window(hass, monkeypatch, expected_l
         assert polled and polled[0] >= 5
         assert {e: hass.states.get(e).state for e in POLLED_SAMPLE} == POLLED_SAMPLE
         assert _ec(hass)._ev_tou_enabled is False
-        assert hass.data[DOMAIN]["cm_rebind_stats"]["snapshot_reasserted"] > 100
+        assert hass.data[DOMAIN]["cm_rebind_stats"]["snapshot_reasserted"] >= len(POLLED_SAMPLE)
     finally:
         await _teardown(env)
 
@@ -763,17 +766,22 @@ async def test_d1_toggle_during_window_survives_rebind(hass, monkeypatch, expect
         await _teardown(env)
 
 
-@pytest.mark.asyncio
-async def test_d1_snapshot_not_consumed_while_parent_reload_pending(hass):
-    hass.data.setdefault(DOMAIN, {})["cm_rebind_pending"] = True
-    hass.data[DOMAIN]["cm_rebind_snapshot"] = {"switch.x": ("on", {})}
-    assert cm_rebind.reassert_cm_snapshot(hass) == 0
-    assert hass.states.get("switch.x") is None
-    assert "cm_rebind_snapshot" in hass.data[DOMAIN]
-    hass.data[DOMAIN].pop("cm_rebind_pending")
-    assert cm_rebind.reassert_cm_snapshot(hass) == 1
-    assert hass.states.get("switch.x").state == "on"
-    assert "cm_rebind_snapshot" not in hass.data[DOMAIN]
+@_real
+async def test_d1_snapshot_not_consumed_while_parent_reload_pending(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        await _evse_on(hass)
+        cm_rebind.mark_cm_rebind_pending(hass)
+        hass.states.async_set(EVSE_TOU, "off")  # window pollution
+        assert cm_rebind.reassert_cm_snapshot(hass) == 0  # parent reload still pending
+        assert hass.states.get(EVSE_TOU).state == "off"
+        assert "cm_rebind_snapshot" in hass.data[DOMAIN]
+        hass.data[DOMAIN].pop("cm_rebind_pending")
+        assert cm_rebind.reassert_cm_snapshot(hass) >= 1
+        assert hass.states.get(EVSE_TOU).state == "on"
+        assert "cm_rebind_snapshot" not in hass.data[DOMAIN]
+    finally:
+        await _teardown(env)
 
 
 @_real
@@ -784,7 +792,7 @@ async def test_d1_second_parent_unload_keeps_first_snapshot(hass, expected_linge
         cm_rebind.mark_cm_rebind_pending(hass)
         hass.states.async_set(EVSE_TOU, "off")  # window pollution
         cm_rebind.mark_cm_rebind_pending(hass)
-        assert hass.data[DOMAIN]["cm_rebind_snapshot"][EVSE_TOU][0] == "on"
+        assert hass.data[DOMAIN]["cm_rebind_snapshot"]["states"][EVSE_TOU][0] == "on"
     finally:
         cm_rebind._drop_snapshot(hass)
         hass.data[DOMAIN].pop("cm_rebind_pending", None)
@@ -808,10 +816,10 @@ async def test_d1_skipped_rebind_drops_snapshot(hass, monkeypatch, expected_ling
     env = await _setup_env(hass)
     try:
         cm_rebind.mark_cm_rebind_pending(hass)
-        assert "_cm_rebind_touch_unsub" in hass.data[DOMAIN]
+        assert "_cm_rebind_snapshot_cleanups" in hass.data[DOMAIN]
         assert cm_rebind.maybe_schedule_cm_rebind(hass, coordinators_started=False) is False
         assert "cm_rebind_snapshot" not in hass.data[DOMAIN]
-        assert "_cm_rebind_touch_unsub" not in hass.data[DOMAIN]
+        assert "_cm_rebind_snapshot_cleanups" not in hass.data[DOMAIN]
     finally:
         await _teardown(env)
 
@@ -908,5 +916,181 @@ async def test_d3_counters_shown_on_setup_duration_sensor(hass, expected_lingeri
         attrs = ent.extra_state_attributes
         assert attrs["cm_rebind"]["rebinds_scheduled"] == 1
         assert attrs["cm_rebind"]["rebinds_completed"] == 1
+    finally:
+        await _teardown(env)
+
+
+# --------------------------------------------------------------------------
+# Fix-up 2: scope, target resolution, staleness, HA stop, restore-cache fallback
+# --------------------------------------------------------------------------
+
+
+@_real
+async def test_snapshot_scope_excludes_sensors_and_binary_sensors(hass, expected_lingering_tasks, expected_lingering_timers):
+    from homeassistant.helpers import entity_registry as er
+
+    env = await _setup_env(hass)
+    try:
+        ents = er.async_entries_for_config_entry(er.async_get(hass), env.cm.entry_id)
+        sensor = next(e.entity_id for e in ents if e.domain == "sensor" and hass.states.get(e.entity_id))
+        bsensor = next(e.entity_id for e in ents if e.domain == "binary_sensor" and hass.states.get(e.entity_id))
+        cm_rebind.mark_cm_rebind_pending(hass)
+        snap = hass.data[DOMAIN]["cm_rebind_snapshot"]["states"]
+        assert sensor not in snap and bsensor not in snap
+        assert {e.split(".", 1)[0] for e in snap} <= {"switch", "number", "select", "time"}
+        assert EVSE_TOU in snap
+        hass.states.async_set(sensor, "fresh_value_x")
+        hass.states.async_set(bsensor, "on")
+        await hass.async_block_till_done()
+        seen = []
+        unsub = hass.bus.async_listen(
+            "state_changed",
+            lambda ev: seen.append(ev.data["entity_id"]) if ev.data["entity_id"] in (sensor, bsensor) else None,
+        )
+        hass.data[DOMAIN].pop("cm_rebind_pending")
+        cm_rebind.reassert_cm_snapshot(hass)
+        await hass.async_block_till_done()
+        unsub()
+        assert seen == []
+        assert hass.states.get(sensor).state == "fresh_value_x"
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_snapshot_only_restore_entities(hass, expected_lingering_tasks, expected_lingering_timers):
+    """A number that is not a RestoreEntity (options-sourced) is never snapshotted."""
+    from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers.restore_state import RestoreEntity
+
+    env = await _setup_env(hass)
+    try:
+        cm_rebind.mark_cm_rebind_pending(hass)
+        snap = hass.data[DOMAIN]["cm_rebind_snapshot"]["states"]
+        plain = [
+            e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), env.cm.entry_id)
+            if e.domain == "number" and hass.states.get(e.entity_id)
+            and not isinstance(hass.data["number"].get_entity(e.entity_id), RestoreEntity)
+        ]
+        assert plain
+        assert not set(plain) & set(snap)
+    finally:
+        cm_rebind._drop_pending(hass)
+        await _teardown(env)
+
+
+@_real
+async def test_operator_touch_by_device_id_in_window(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
+    from homeassistant.helpers import entity_registry as er
+
+    env = await _setup_env(hass)
+    try:
+        reg = er.async_get(hass)
+        cm_rebind.mark_cm_rebind_pending(hass)
+        snap = hass.data[DOMAIN]["cm_rebind_snapshot"]["states"]
+        # HA's device targeting skips config/diagnostic/hidden entities, so
+        # pick one it would actually reach.
+        target = next(
+            eid for eid in snap
+            if (r := reg.async_get(eid)).entity_category is None and r.hidden_by is None and r.device_id
+        )
+        dev = reg.async_get(target).device_id
+        # The bus event a device-targeted service call fires (not executed:
+        # it would toggle every switch on that device).
+        hass.bus.async_fire("call_service", {
+            "domain": target.split(".")[0], "service": "turn_off", "service_data": {"device_id": dev},
+        })
+        await hass.async_block_till_done()
+        assert target not in snap
+    finally:
+        cm_rebind._drop_pending(hass)
+        await _teardown(env)
+
+
+@_real
+async def test_stale_snapshot_not_reasserted(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        await _evse_on(hass)
+        cm_rebind.mark_cm_rebind_pending(hass)
+        hass.data[DOMAIN].pop("cm_rebind_pending")
+        hass.data[DOMAIN]["cm_rebind_snapshot"]["ts"] -= 601  # older than 600 s
+        hass.states.async_set(EVSE_TOU, "off")
+        assert cm_rebind.reassert_cm_snapshot(hass) == 0
+        assert hass.states.get(EVSE_TOU).state == "off"
+        assert "cm_rebind_snapshot" not in hass.data[DOMAIN]
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_fresh_snapshot_just_inside_bound_reasserted(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        await _evse_on(hass)
+        cm_rebind.mark_cm_rebind_pending(hass)
+        hass.data[DOMAIN].pop("cm_rebind_pending")
+        hass.data[DOMAIN]["cm_rebind_snapshot"]["ts"] -= 599
+        hass.states.async_set(EVSE_TOU, "off")
+        assert cm_rebind.reassert_cm_snapshot(hass) >= 1
+        assert hass.states.get(EVSE_TOU).state == "on"
+    finally:
+        await _teardown(env)
+
+
+@_real
+async def test_ha_stop_in_window_dumps_snapshot(hass, monkeypatch, expected_lingering_tasks, expected_lingering_timers):
+    from homeassistant.helpers import restore_state as rs
+
+    env = await _setup_env(hass)
+    try:
+        await _evse_on(hass)
+        cm_rebind.mark_cm_rebind_pending(hass)
+        hass.states.async_set(EVSE_TOU, "off")  # window pollution
+        dumped = []
+        data = rs.async_get(hass)
+
+        async def _dump():
+            dumped.append(hass.states.get(EVSE_TOU).state)
+
+        monkeypatch.setattr(data, "async_dump_states", _dump)
+        hass.bus.async_fire("homeassistant_stop")
+        await hass.async_block_till_done()
+        assert dumped and dumped[-1] == "on"
+        assert "cm_rebind_snapshot" not in hass.data[DOMAIN]
+    finally:
+        hass.data[DOMAIN].pop("cm_rebind_pending", None)
+        await _teardown(env)
+
+
+@_real
+async def test_second_unload_falls_back_to_restore_cache(hass, expected_lingering_tasks, expected_lingering_timers):
+    from homeassistant.core import State
+    from homeassistant.helpers import restore_state as rs
+
+    env = await _setup_env(hass)
+    try:
+        hass.states.async_set(EVSE_TOU, "unavailable")  # mid CM setup
+        rs.async_get(hass).last_states[EVSE_TOU] = rs.StoredState(State(EVSE_TOU, "off"), None, dt_util.utcnow())
+        cm_rebind.mark_cm_rebind_pending(hass)
+        assert hass.data[DOMAIN]["cm_rebind_snapshot"]["states"][EVSE_TOU][0] == "off"
+    finally:
+        cm_rebind._drop_pending(hass)
+        await _teardown(env)
+
+
+@_real
+async def test_reassert_skips_entity_removed_from_registry(hass, expected_lingering_tasks, expected_lingering_timers):
+    env = await _setup_env(hass)
+    try:
+        await _evse_on(hass)
+        cm_rebind.mark_cm_rebind_pending(hass)
+        hass.data[DOMAIN].pop("cm_rebind_pending")
+        await hass.config_entries.async_unload(env.cm.entry_id)  # consumes; re-mark below
+        await hass.async_block_till_done()
+        hass.data[DOMAIN]["cm_rebind_snapshot"] = {"ts": __import__("time").monotonic(),
+                                                    "states": {"switch.ura_ghost_x": ("on", {})}}
+        cm_rebind.reassert_cm_snapshot(hass)
+        assert hass.states.get("switch.ura_ghost_x") is None
     finally:
         await _teardown(env)

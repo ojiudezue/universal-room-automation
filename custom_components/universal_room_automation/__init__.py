@@ -5777,7 +5777,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # unload stops are rebuilt by the next parent setup; flag the CM
         # entities to rebind onto them (consumed at the parent setup end).
         from .cm_rebind import mark_cm_rebind_pending  # noqa: PLC0415
-        mark_cm_rebind_pending(hass)
+        mark_cm_rebind_pending(hass, entry)
         # v5.94.1 B3 (2026-09-03): tear down D-NEST sweep resources
         # (scheduled from INTEGRATION setup as well as CM). Idempotent —
         # whichever unload runs first drains the lists; the other no-ops.

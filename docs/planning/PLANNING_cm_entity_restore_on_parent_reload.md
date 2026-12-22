@@ -490,3 +490,22 @@ button.py:2161	_OptimizerCMButtonBase	restore=0	opts=1	ready=-
 - MEDIUM-7 (hollow D0): fixed in D0 (registry enumeration, fails closed).
 - MEDIUM-8 (live key not harmless; no abort): fixed in §7 (key rule + path-4 fallback + abort path).
 - LOW-9 (HA version): recorded in §5 (checked on 2026.2.3 in the venv; builder must re-cite from the live 2026.12.x source).
+
+
+## Build fix-ups 1-2 (2026-12-21, builder): snapshot replaces the EC-factory hold
+Rule 6's write hold is superseded. Review A/B found the 30 s platform poll
+(`should_poll` default True) writes past any per-class guard. The parent unload now snapshots the
+operator-set, restorable CM entities (registry domain in switch/number/select/time AND the live entity is
+a `RestoreEntity`; sensors/binary_sensors are coordinator outputs and are never re-asserted), and the CM
+unload re-asserts them immediately before its platforms unload, so HA's restore cache saves the operator
+value. Operator service calls in the window (entity/device/area/label targets via
+`async_extract_referenced_entity_ids`, plus `all`) drop their entities from the snapshot. A failed parent
+setup (SETUP_ERROR, via `entry.async_on_state_change`) drops flag, snapshot and listeners; a snapshot older
+than `CM_REBIND_SNAPSHOT_MAX_AGE_S` (600 s) is never re-asserted; on HA stop inside the window the snapshot
+is re-asserted and the restore cache dumped again (restore_state's own stop listener runs first);
+entities unavailable/restored at snapshot time fall back to the restore cache's `last_states`.
+
+**Accepted residual:** a signal-driven `async_write_ha_state` that lands during the yields inside the CM
+platform unload (between the re-assert and that entity's own removal) can still overwrite a re-asserted
+value. HA removes entities in series and most removals do not yield, so the window is a few loop turns; a
+fix would need per-entity hooks in every class, which is the missed-site surface this design avoids.
