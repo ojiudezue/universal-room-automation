@@ -69,6 +69,20 @@ held their own Home comfort of 70/75, not URA's Home baseline of 72/77, and URA 
 under `select` style with all of its test bodies unchanged. The option-B suite and the 168 W1-C P1 Carrier goldens pass
 unedited.
 
+## Validated 2026-12-22 (Madrone restart 02:06 CST; Wigton restart 07:06, heating on 07:08, restart 07:10)
+
+| # | Result | Evidence |
+|---|---|---|
+| L1 | PASS | 07:14: `climate.game_room_ecobee_upstairs` and `climate.master_closet_ecobee_downstairs` `heat_cool` 72/77 (both zones occupied). `climate.study_hallway_ecobee_master_suite` 68/78: Master Suite empty since 06:54, URA logged `preset_change home -> away reason=vacant_past_grace`, the Away baseline (68/78), as designed. No arrester override row; arrester status `monitoring`, Manual changes today 0. |
+| L2 | PASS | `ura_activity_log` 13:11:15Z: `set_hvac_mode site=B1_heat_cool_enforcer` for zone_0/1/2, then `set_temperature site=S1_reason_ladder` for each. Zero `select_option` in the log since boot. |
+| L3 | PENDING | Next Wigton Sleep (~23:00 12-22): Downstairs and Upstairs at 71/76. |
+| L6 | PENDING | 24 h after enable (07:10 12-23): no hold Repairs; arrester ledger has no override at an ecobee schedule step. |
+| S1 | PASS | `switch.ura_coordinator_manager_show_setup_page` on at both houses after restart. |
+| S2 | PARTIAL | Wigton v9 saved 07:16 (37 views); Climate flipped to the zone/range page (`Holding 72–77°` per zone, Puppet screenshot 430x1600). Madrone save still blocked by the SSH tunnel reset (DECISION-TRAINING-MODE-1). |
+| Madrone no-change | PASS | Madrone HVAC kept running Carrier presets after 02:06; no Repair; no Carrier code path touched. |
+
+Seen, not a failure: the `55_hvac_zone_preset_zone_N` sensors lag the zone decision on ecobee zones (zone_1 shows `home` while the zone is Away; zone_0 shows `none` after `-> home`). The dashboard reads the zone status sensor and is correct. Recorded on DPM-PER-ZONE-HEAT-1.
+
 ## Live acceptance (Wigton, Build 1 alone; per plan §9)
 | # | One-shot read | Pass | Discriminates against |
 |---|---|---|---|
