@@ -50,3 +50,12 @@ each red on a named test.
 - Wigton: `switch.ura_energy_coordinator_evse_tou_management` stays off and `energy_saver_pre_cool` stays on across a
   CM options save.
 - No CM sensor shows a state change at the re-assert moment (recorder).
+
+## Validated 2026-12-21 (restart 21:35 CST, both houses)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Installed and running | PASS | `update.universal_room_automation_update` install `v5.109.8` at both; manifest `v5.109.8`; core `RUNNING` after restart |
+| Wigton energy switches survive restart | PASS | `switch.ura_energy_coordinator_evse_tou_management` off, `energy_saver_pre_cool` on, `smart_battery_fill` on (the values restored by hand after the 19:01 flip) |
+| Rebind on a real parent reload | PENDING (organic) | No parent reload since boot (`sensor.ura_coordinator_manager_ura_setup_duration` has no `cm_rebind` stats yet). A forced parent reload on the live instance is avoided (watchdog hazard memo). The first organic one is the Wigton HVAC options save at heating re-enable (DPM-PER-ZONE-HEAT-1); that save is the exact trigger of the 12-21 flip, and the three switches above are checked immediately after it. |
+| Full suite | as-expected | Name-diff vs develop 1a87a5bb4: 47 NEW / 32 GONE, all 47 pass in isolation and the 8 files pass together (244); the two rebind tests passed in a re-run (40/40). `test_crossing_vision_shadow.py` errored after timeouts only in a slow re-run (not in baseline or first branch run): carded as a test-hang item. |
