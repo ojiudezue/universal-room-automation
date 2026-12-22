@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T18:05:14-06:00_ - _Data commit: `fe3dbabd6722`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T18:07:09-06:00_ - _Data commit: `4348f5a85b08`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -11,9 +11,9 @@ _Generated: 2026-12-21T18:05:14-06:00_ - _Data commit: `fe3dbabd6722`_ - _last_r
 |---|---:|
 | 📥 Inbox | 1 |
 | 🔬 Investigating | 1 |
-| 🧭 Pre-planning | 16 |
+| 🧭 Pre-planning | 17 |
 | 📝 Planned | 29 |
-| 🔨 In progress | 8 |
+| 🔨 In progress | 7 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 6 |
@@ -58,7 +58,7 @@ _created 2026-09-29 03:20 · updated 2026-12-21 15:30_
   - `organic_evidence_2026_10_03`: DISPOSED (soak exit): MET. HA restarted 00:37 CDT 10-03 with the house asleep; sensor.ura_coordinator_manager_house_state read 'sleep' on every recorder row 05:30-07:10Z including the first post-boot row (05:37:35Z) - no away/arriving pl...
   - `evidence_2026_09_29_1917`: Second data point, awake house: restart at ~19:17 (v5.103.25) with house state home_evening; after boot the house read away, then returned to home_evening at 19:21:56 (about 4 min). So the boot transient is not sleep-specific: any restar...
 
-## 🧭 Pre-planning (16)
+## 🧭 Pre-planning (17)
 _idea being decomposed_
 
 ### `EC-TOU-TRANSITION-DOUBLE-CONSUME-1` - Manager and timer both consume the TOU-period change; if the manager wins, the arbitrage chunk reset and transition-into-peak check are skipped for that boundary — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -220,7 +220,20 @@ _updated 2026-10-21 22:05_
   - `adjacency_2026_10_16`: ADJACENT to ROADMAP-STALE-AGENTIC-LAYER-1 (rooms as agents): same vision surface (goals, tools, memory, loops). One vision doc covers both; separate cards for the OC redesign vs room agents.
   - `residual_2026_10_21_never_fires_restart_repeat`: From OC-STUCK-SENSOR-GENERALIZE-1 disposal: the (sensor_never_fires, eid) dedup is in memory and resets each HA restart, so the same silent sensor is re-reported ~18 min after every start. Belongs in the first slice (persistent problem d...
 
-### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#12 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#12 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **pre_planning** - approval: **implied**
+_created 2026-12-21 18:04 · updated 2026-12-21 18:12 · initial_
+- **Problem / Solution:**
+  - Problem: at Wigton, charge-by-rate (EVSE TOU management) was turned off, then a settings save reloaded the coordinator; history shows it restored to off at 18:02:14 and flipped back on 2 seconds later at 18:02:16. Any energy switch whose...
+- **Origin:** 2026-12-21 - Found while switching Wigton to its flat bill rate: charge-by-rate turned off, CM options save reloaded, switch came back on.
+- **Why:** With Wigton on a flat all-day rate, charge-by-rate ON makes URA re-start the Eviqo every tick whenever it is off, overriding a manual stop. The switch must stay off across reloads/restarts.
+- **Next:** Planner writing PLANNING_cm_entity_restore_on_parent_reload.md (Tier 2-DB). Until shipped: after any CM energy save, restart the house.
+- **Tags:** tier-2, restart-resilience
+- **Forensic keys (2):**
+  - `evidence`: Wigton recorder switch.ura_energy_coordinator_evse_tou_management 12-21: 18:01:56 off, 18:02:14 unavailable, 18:02:14 off, 18:02:16 on, 18:03:14 off (manual). Factory restore: switch.py _ec_switch_factory async_added_to_hass; EC default ...
+  - `builder_2026-12-21`: Mechanism found (worktree-agent-adb0e698304bcb2bc fd7fecbe0 + 2faee91a5): CM options save that changes an energy construction key -> parent reload (__init__.py ~8987 -> _schedule_parent_reload ~8158) builds a NEW coordinator with constru...
+
+### `VISITORS-PRESENT-EPISODE-RATE-1` - visitors_present opened ~13 episodes on 11-11 and ~9 on 11-12 against the README's 0-3/day; measure whether they were real visitors — _#13 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **pre_planning**
 _created 2026-11-16 00:20 · updated 2026-11-16 02:25 · refined_
 - **Problem / Solution:**
@@ -231,7 +244,7 @@ _created 2026-11-16 00:20 · updated 2026-11-16 02:25 · refined_
   - `tier`: 1
   - `measured_2026_11_16_overnight`: SPURIOUS, measured (ura-prober, recorder metadata_id 28987 + URA DB, read-only). Episodes CST: 11-11 = 11 (08:45-13:52, median 3 min, longest 25 min); 11-12 = 8 (07:42-12:56, median 6 min, one 112 min 11:04-12:56); 11-10 = 1 (13 min). Gr...
 
-### `OC-SHADOW-SAMPLES-EMPTY-1` - Optimization Coordinator shadow track record never accumulates: optimizer_shadow_samples has 0 rows while OC logged 6,822 findings in 14 days (~90% tier-1 noise), so the v2 promotion gate can never be met — _#13 · WSJF 1.4 · v6 tc3 u2 /e8_
+### `OC-SHADOW-SAMPLES-EMPTY-1` - Optimization Coordinator shadow track record never accumulates: optimizer_shadow_samples has 0 rows while OC logged 6,822 findings in 14 days (~90% tier-1 noise), so the v2 promotion gate can never be met — _#14 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **optimization** - status: **pre_planning**
 _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
 - **Problem / Solution:**
@@ -246,7 +259,7 @@ _created 2026-10-16 · updated 2026-11-09 02:09 · refined_
   - `measured_2026_10_16_overnight`: CONFIRMED, with mechanism (read-only, live URA DB ~02:10 CDT + code trace; orchestrator re-read the key lines). optimizer_shadow_samples: 0 rows ever. optimization_findings: 6,886 rows 09-18..10-16, ~550-576 house + 160-500 room per day;...
   - `verify_2026_11_09_overnight`: STILL-REAL: optimizer_shadow_samples = 0 rows (URA DB, 02:09 CST). CARD-WAS-WRONG on next: it still showed the A/B PICK that was settled 10-17; corrected.
 
-### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#14 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#15 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **pre_planning** - approval: **unreviewed**
 _created 2026-12-20 12:48 · initial_
 - **Problem / Solution:**
@@ -260,7 +273,7 @@ _created 2026-12-20 12:48 · initial_
 - **Forensic keys (1):**
   - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
 
-### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#15 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `APPLIANCE-COST-DEFERRAL-1` - Appliance cost-deferral — LG ThinQ + Rainbird start-deferral/skip — _#16 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **energy** - status: **pre_planning**
 _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
 - **Next:** NOT greenfield — ready Tier 2-DB v3 spec exists (PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md supersedes v1.1/v2; BACKLOG B5: P7 strictness, D2 options-flow, D8 Rainbird kill switch). Run marginal-benefit decomposition AGAINST that plan's...
@@ -271,7 +284,7 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
   - `disposition_2026_09_12_sweep4`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL greenfield (~30-40h): no appliance/thinq/rainbird coordinator exists (0 files). Ready v3 spec at PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md. Run marginal-benefit d...
   - `problem`: No appliance_coordinator exists (thinq/rainbird->0 files). Deferring washer/dishwasher starts and skipping sprinkler runs to off-peak/solar windows is recurring-$ value but ~30-40h of work.
 
-### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#16 · WSJF 0.6 · v2 tc1 u2 /e8_
+### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#17 · WSJF 0.6 · v2 tc1 u2 /e8_
 thread: **tablets** - status: **pre_planning** - approval: **unreviewed**
 _updated 2026-10-21 22:05_
 - **Origin:** 2026-08-08 - operator: master tablet upgrades tested and working (sensors, lights, all over MQTT); thinking house-device tablet control, wake on URA room occupancy, conditional room quick-actions. NO ACTION YET - thoughts requested.
@@ -768,7 +781,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (8)
+## 🔨 In progress (7)
 _being built_
 
 ### `V9-WIGTON-ENERGY-TAB-1` - Wigton v9 gets an Energy tab built around its car charger — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -941,19 +954,7 @@ _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
   - `INSTANCE_2026_12_21_android_tab_bar`: Operator screenshot (Wigton, Android phone, HA app): the phone bottom tab bar sat under Android's own navigation buttons (back / recents drawn over the icons). Cause: bar pinned at bottom:0, fixed 58px, ignoring the screen-edge inset. FI...
   - `INSTANCE_2026_12_21_charger_only_energy_page`: Found while saving: since Energy was switched on at Wigton for the car charger only (v5.109.1), the generator added Madrone's battery/solar Energy page and refused every Wigton save (UNRESOLVED: Envoy/SPAN/battery sensors). FIXED: the En...
 
-### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **energy** - status: **in_progress** - approval: **implied**
-_created 2026-12-21 18:04 · initial_
-- **Problem / Solution:**
-  - Problem: at Wigton, charge-by-rate (EVSE TOU management) was turned off, then a settings save reloaded the coordinator; history shows it restored to off at 18:02:14 and flipped back on 2 seconds later at 18:02:16. Any energy switch whose...
-- **Origin:** 2026-12-21 - Found while switching Wigton to its flat bill rate: charge-by-rate turned off, CM options save reloaded, switch came back on.
-- **Why:** With Wigton on a flat all-day rate, charge-by-rate ON makes URA re-start the Eviqo every tick whenever it is off, overriding a manual stop. The switch must stay off across reloads/restarts.
-- **Next:** Builder: find the writer at +2s, fix so restored value wins, reload test; then live-check at Wigton with a reload.
-- **Tags:** tier-2, restart-resilience
-- **Forensic keys (1):**
-  - `evidence`: Wigton recorder switch.ura_energy_coordinator_evse_tou_management 12-21: 18:01:56 off, 18:02:14 unavailable, 18:02:14 off, 18:02:16 on, 18:03:14 off (manual). Factory restore: switch.py _ec_switch_factory async_added_to_hass; EC default ...
-
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#8 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#7 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **in_progress**
 _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
 - **Origin:** 2026-11-12 - Operator: watch arrivals with AI vision; time-lapse; fast first frames; counting is easy, naming is hard; guests are the census problem; OpenAI models (GPT-6 Luna/Sol); deconflict with camera counts until trusted (100 crossi...
@@ -2128,23 +2129,7 @@ _created 2026-12-16 · updated 2026-12-21 02:25_
   - `pushed_2026_12_19`: Native ura-wall + ura-cards 0.4.4 pushed to Master 06:5x (EV_WHY in cards.py:366-374 is in the pushed plugin). Preview at 07:00 shows the EV tile as Not charging while HA reads paused: the panel kept stale state for entities unchanged si...
   - `probe_2026_12_20`: sensor.ura_energy_coordinator_ev_charging_status changed ~13 times since the 12-19 06:43 restart (paused/charging/idle with pause_reason_human per charger); paused since 12-20 05:00:46 with TOU peak/mid-peak pause on both garages. The pr...
 
-### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **coordinator_manager** - status: **waiting_me** - approval: **explicit**
-_created 2026-12-20 17:24 · updated 2026-12-21 03:10 · initial_
-- **Problem / Solution:**
-  - Problem: training mode can learn any yes/no decision's threshold per house, but only 'open the garage' uses it. Solution: go through every coordinator and list decisions that fit (a yes/no from a confidence score, an outcome we can check...
-- **Origin:** 2026-12-20 - Operator: 'Find candidate decisions for every coordinator. I generally want training to run for no more than a week so we can transition to value quickly... training should likely have a small URA dashboard that shows those ...
-- **Why:** Operator design parameters: training at most ~1 week, then value. A decision that can't reach enough labelled outcomes in a week is not a training candidate (ship-on with a kill switch instead, per no-shadow-mode).
-- **Next:** S0 probe (ura-prober, read-only): measure from history whether the lights-on-when-dark decision is already right per room (operator default: 'lights-on decided by probe'); per room: settings only, or calibrate. Then perimeter single-came...
-- **Tags:** institutional-context, measure-before-build
-- **Parsimony:** [BUILD (audit first)] Only one decision uses training.
-- **Forensic keys (4):**
-  - `verdict_2026_12_20`: Audit done: docs/planning/AUDIT_training_candidates.md. 30 candidates: 3 fit a week (perimeter single-camera demote once a Real/False reply exists; light-on darkness, house-wide; light-off at vacancy, low value), 5 slow (egress name ~10 ...
-  - `livable_impact_rank_2026_12_20`: Operator: 'prioritize the training candidates based on real livable impact.' Ranked by what residents feel: 1 perimeter person alerts (740 of 889 notifications delivered at Madrone in 7 d; 207 CRITICAL on all four channels: alert fatigue...
-  - `reopened_2026_12_21`: Reopened by v5.109.3 goal review G finding 1: plan §11 assigned S0 here but no card owned it.
-  - `arc_cut_v5_109_5`: audit delivered
-
-### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **waiting_me** - approval: **unreviewed**
 _created 2026-12-20 17:47 · updated 2026-12-21 15:30 · refined ×2_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: watch for the hallway ghost under normal occupancy; decide on any temp mask removal.
@@ -2168,6 +2153,23 @@ _created 2026-12-20 17:47 · updated 2026-12-21 15:30 · refined ×2_
   - `revival_trigger_d1`: A second interior camera shows an all-away hold >=30 min with no area corroboration, or Master Hallway recurs on >=3 days with residents away, or a false arriving edge is shown to cost something (vacation clear / away actuator release).
   - `overnight_check_2026_12_21`: Partial, overnight only (HA recorder 02:15): binary_sensor.master_hallway_person_occupancy stayed off from 17:47:57 12-20 (one unavailable blip at the 19:55 restart), person_count 0, census people_around 0, house state away since 17:48:4...
   - `verify_2026-12-21`: 0 on-states for binary_sensor.master_hallway_person_detected / _person_occupancy since 12-20 18:10 CST (recorder); house state stayed away (only 60s post-restart 'arriving' blips at 15:13/15:20/15:26, see HOUSE-STATE-SLEEP-LOST-ON-RESTAR...
+
+### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **coordinator_manager** - status: **waiting_me** - approval: **explicit**
+_created 2026-12-20 17:24 · updated 2026-12-21 18:12 · initial_
+- **Problem / Solution:**
+  - Problem: training mode can learn any yes/no decision's threshold per house, but only 'open the garage' uses it. Solution: go through every coordinator and list decisions that fit (a yes/no from a confidence score, an outcome we can check...
+- **Origin:** 2026-12-20 - Operator: 'Find candidate decisions for every coordinator. I generally want training to run for no more than a week so we can transition to value quickly... training should likely have a small URA dashboard that shows those ...
+- **Why:** Operator design parameters: training at most ~1 week, then value. A decision that can't reach enough labelled outcomes in a week is not a training candidate (ship-on with a kill switch instead, per no-shadow-mode).
+- **Next:** Investigate the two room residuals (Study A pucks never on; Master Closet lux) as config checks. Next training candidate by livable impact: perimeter single-camera person alerts (rank 1) - decide settings vs calibration with a probe.
+- **Tags:** institutional-context, measure-before-build
+- **Parsimony:** [BUILD (audit first)] Only one decision uses training.
+- **Forensic keys (5):**
+  - `verdict_2026_12_20`: Audit done: docs/planning/AUDIT_training_candidates.md. 30 candidates: 3 fit a week (perimeter single-camera demote once a Real/False reply exists; light-on darkness, house-wide; light-off at vacancy, low value), 5 slow (egress name ~10 ...
+  - `livable_impact_rank_2026_12_20`: Operator: 'prioritize the training candidates based on real livable impact.' Ranked by what residents feel: 1 perimeter person alerts (740 of 889 notifications delivered at Madrone in 7 d; 207 CRITICAL on all four channels: alert fatigue...
+  - `reopened_2026_12_21`: Reopened by v5.109.3 goal review G finding 1: plan §11 assigned S0 here but no card owned it.
+  - `arc_cut_v5_109_5`: audit delivered
+  - `s0_result_2026-12-21`: S0 lights-on darkness probe (AUDIT_lights_on_darkness_s0.md, Madrone 12-14..12-20, 5.6 d window): NO-GO on calibration. 273 URA dark ons across ~20 rooms; 50 (18%) switched off within 10 min but only 2 (0.7%) while someone was still in t...
 
 ## 🚀 Shipped (organic open) (8)
 _live, awaiting proof_
