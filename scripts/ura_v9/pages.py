@@ -103,55 +103,100 @@ return CSS+`${hd('pulse','Watch','Manual changes + anomalies','o')}<div class="g
 """
 
 
+# Behaviour rows by registry unique_id (entity ids differ per house). (key, label, switch uid, stat 1 uid, stat 2 uid)
+HVAC_BEHAVIOURS = [
+    ("fast", "Quick room response", "hvac_fast_room_response", None, None),
+    ("presets", "Presets follow the house", "energy_dynamic_preset_enabled", "hvac_coordinator_active_preset_overrides", None),
+    ("sweep", "Empty-zone setback", "hvac_zone_sweep", None, None),
+    ("prearr", "Pre-arrival", "hvac_pre_arrival", None, None),
+    ("precool", "Pre-cool (energy)", "hvac_pre_conditioning_enabled", None, None),
+    ("nudge", "AC nudge", "hvac_ac_nudge", "hvac_ac_nudges_today", "hvac_ac_resets_today"),
+    ("ease", "AC ease-off at peak", "hvac_ac_ramp_master", "hvac_ac_kwh_avoided_billing_cycle", None),
+    ("keep", "Keep my changes", "hvac_temp_arrester_override", "hvac_coordinator_compliance", None),
+    ("fans", "Fan assist", "hvac_fan_control", None, None),
+    ("covers", "Solar covers", "hvac_solar_cover", None, None)]
+# battery-house behaviours (AC ease-off at peak + the AC savings tile price kWh against a battery TOU strategy; solar
+# covers bank solar for the battery): shown only where a home battery is configured
+HVAC_BATTERY_ONLY = ("ease", "covers")
+
+# Zone tile extra for thermostats without presets (ecobee over HomeKit): the held range is read from the thermostat
+# itself, since the zone status sensor carries no legs there; URA's preset sensor still names the preset.
+CL_ZONE_HELD = CL_ZONE.replace(
+    "const lo=parseFloat(A(E.z,'target_temp_low')),hi=parseFloat(A(E.z,'target_temp_high'));",
+    "const lo=parseFloat(A(E.z,'target_temp_low')??A(E.c,'target_temp_low')),hi=parseFloat(A(E.z,'target_temp_high')??A(E.c,'target_temp_high'));"
+    "const one=parseFloat(A(E.c,'temperature'));const held=!isNaN(lo)&&!isNaN(hi)?`${lo}–${hi}°`:(!isNaN(one)?`${one}°`:'');").replace(
+    "${HV()}<div class=\"grow\"></div>",
+    "${held?`<div class=\"sm\" style=\"margin:6px 6px 0\"><b>Holding</b> ${held}</div>`:''}${HV()}<div class=\"grow\"></div>")
+assert CL_ZONE_HELD.count("Holding") == 1 and "E.c," in CL_ZONE_HELD
+
+
+def _has_presets(R, climate_entity):
+    """The thermostat takes presets (HA ClimateEntityFeature.PRESET_MODE = 16, or it lists preset_modes)."""
+    a = (R.state(climate_entity) or {}).get("attributes", {}) if climate_entity else {}
+    return bool(a.get("preset_modes")) or bool(int(a.get("supported_features") or 0) & 16)
+
+
 def climate(R):
+    H = R.house
     owner = R.owner_id()
-    hv = R.ura_entity("sensor.ura_hvac_coordinator_mode")
-    sel = R.ura_entity("select.ura_presence_coordinator_house_state_override")
+    def U(uid, required=True):
+        e = R.hvac_uid("universal_room_automation_" + uid)
+        return R.ura_entity(e) if e else R.ura("universal_room_automation_" + uid, required=required)
+    hv = U("hvac_coordinator_mode")
+    sel = R.ura("universal_room_automation_presence_house_state_override", required=False)
+    sel = R.ura_entity(sel) if sel and H.enabled("presence") else None
     zones = []
     import rooms as _rooms
-    # room -> HVAC zone by config (room zone -> zone manager zone_thermostat -> zone_N_status.climate_entity), never by name
+    # room -> HVAC zone by config (room zone -> zone manager zone_thermostat -> zone status climate_entity), never by name
     zcfg = next((o for o in R.entry_opts.values() if isinstance(o.get("zones"), dict)), {}).get("zones", {})
     HR = [[r["title"], R.room(r["entry_id"], "hvac_occupied"), _rooms.short(r["title"]), (zcfg.get(r["zone"] or "", {}) or {}).get("zone_thermostat")]
           for r in R.rooms() if R.room(r["entry_id"], "hvac_occupied")]
-    BW = R.ura_entity("sensor.ura_hvac_coordinator_governed_thermostat_borrows", required=False)
-    for n in (1, 2, 3):
-        z = R.ura_entity(f"sensor.ura_hvac_coordinator_zone_{n}_status")
-        p = R.ura_entity(f"sensor.ura_hvac_coordinator_hvac_zone_preset_zone_{n}")
+    BW = U("hvac_coordinator_thermostat_borrows", required=False)
+    hz = R.hvac_zones()
+    for i, (zid, st, pre) in enumerate(hz, 1):
+        z = R.ura_entity(st)
+        p = R.ura_entity(pre) if pre else None
         clim = (R.state(z) or {}).get("attributes", {}).get("climate_entity")
-        zones.append(tile(f"z{n}", CL_HVOCC + CL_ZONE, E={"z": z, "p": p, "hr": [h[:3] for h in HR if clim and h[3] == clim], "bw": BW}, tap={"action": "more-info", "entity": R.ext(clim) if clim else z}))
-    B = [("fast", "Quick room response", "switch.ura_hvac_coordinator_31_fast_room_response", None, None),
-         ("presets", "Presets follow the house", "switch.ura_energy_coordinator_dynamic_preset_overrides", "sensor.ura_hvac_coordinator_active_preset_overrides", None),
-         ("sweep", "Empty-zone setback", "switch.ura_hvac_coordinator_zone_sweep", None, None),
-         ("prearr", "Pre-arrival", "switch.ura_hvac_coordinator_pre_arrival_conditioning", None, None),
-         ("precool", "Pre-cool (energy)", "switch.ura_hvac_coordinator_hvac_pre_conditioning", None, None),
-         ("nudge", "AC nudge", "switch.ura_hvac_coordinator_26_ac_nudge", "sensor.ura_hvac_coordinator_ac_nudges_today", "sensor.ura_hvac_coordinator_ac_hard_resets_today"),
-         ("ease", "AC ease-off at peak", "switch.ura_hvac_coordinator_ac_ramp_down_energy_aware", "sensor.ura_hvac_coordinator_75_ac_kwh_avoided_this_cycle", None),
-         ("keep", "Keep my changes", "switch.ura_hvac_coordinator_temp_arrester_override", "sensor.ura_hvac_coordinator_hvac_compliance", None),
-         ("fans", "Fan assist", "switch.ura_hvac_coordinator_fan_control", None, None),
-         ("covers", "Solar covers", "switch.ura_hvac_coordinator_solar_cover_management", None, None)]
+        E = {"z": z, "p": p, "hr": [h[:3] for h in HR if clim and h[3] == clim], "bw": BW}
+        body = CL_HVOCC + CL_ZONE
+        if clim and not _has_presets(R, clim):
+            E["c"] = R.ext(clim)
+            body = CL_HVOCC + CL_ZONE_HELD
+        zones.append(tile(f"z{i}", body, E=E, tap={"action": "more-info", "entity": R.ext(clim) if clim else z}))
+    battery = H.has_battery
     bcards = []
-    for k, name, swe, s1, s2 in B:
-        e = {"kind": k, "name": name, "sw": R.ura_entity(swe), "hvac": hv, "s1": R.ura_entity(s1) if s1 else None, "s2": R.ura_entity(s2) if s2 else None}
+    for k, name, swu, s1, s2 in HVAC_BEHAVIOURS:
+        if k in HVAC_BATTERY_ONLY and not battery:
+            continue
+        sw = U(swu, required=battery)
+        if not sw:
+            continue
+        e = {"kind": k, "name": name, "sw": sw, "hvac": hv, "s1": U(s1, required=battery) if s1 else None, "s2": U(s2, required=battery) if s2 else None}
         c = tile("auto", CL_BEHAV, E=e, tap={"action": "toggle", "entity": e["sw"]}, entity=e["sw"],
                  css=[{"background": "#16181a"}, {"border": "none"}, {"padding": "10px 12px"}, {"border-radius": "14px"}])
         c.pop("view_layout")
         bcards.append(c)
-    feats = tile("feat", r"""return CSS+`${hd('auto','What URA does for comfort','10 behaviours')}`;""",
+    feats = tile("feat", r"""return CSS+`${hd('auto','What URA does for comfort','""" + f"{len(bcards)} behaviours" + r"""')}`;""",
                  extra={"g": (stack(bcards, 6, 5), at("68px", bottom=None))}, css=[{"cursor": "default"}])
-    saved = tile("saved", CL_SAVED, E={"cyc": R.ura_entity("sensor.ura_hvac_coordinator_77_ac_ramp_savings_this_cycle"),
-                                       "day": R.ura_entity("sensor.ura_hvac_coordinator_76_ac_ramp_savings_today"),
-                                       "kwh": R.ura_entity("sensor.ura_hvac_coordinator_ac_kwh_avoided_total")})
-    keep = sw_row(R.ura_entity("switch.ura_hvac_coordinator_temp_arrester_override"), "Keep my changes")
-    watch = tile("watch", CL_WATCH, E={"comp": R.ura_entity("sensor.ura_hvac_coordinator_hvac_compliance"), "anom": R.ura_entity("sensor.ura_hvac_coordinator_hvac_anomaly")},
+    saved = None
+    if battery:
+        saved = tile("saved", CL_SAVED, E={"cyc": U("hvac_ac_ramp_savings_billing_cycle"), "day": U("hvac_ac_ramp_savings_today"),
+                                           "kwh": U("hvac_ac_kwh_avoided_total")})
+    keep = sw_row(U("hvac_temp_arrester_override"), "Keep my changes")
+    watch = tile("watch", CL_WATCH, E={"comp": U("hvac_coordinator_compliance"), "anom": U("hvac_coordinator_anomaly")},
                  extra={"k": (keep, at(None, bottom="18px"))})
-    vac = small_btn("Vacation · whole house (hold)", {"action": "none"},
-                    hold={"action": "perform-action", "perform_action": "select.select_option", "target": {"entity_id": sel}, "data": {"option": "vacation"},
-                          "confirmation": {"text": "Put the whole house in Vacation? This also locks out the garage remotes."}},
-                    pressed_js=f"states['{sel}'].state==='vacation'", h="44px", radius="12px")
-    vac = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": vac, "view_layout": {"grid-area": "vac"}}
+    cards = []
+    if sel:
+        vac = small_btn("Vacation · whole house (hold)", {"action": "none"},
+                        hold={"action": "perform-action", "perform_action": "select.select_option", "target": {"entity_id": sel}, "data": {"option": "vacation"},
+                              "confirmation": {"text": "Put the whole house in Vacation? This also locks out the garage remotes."}},
+                        pressed_js=f"states['{sel}'].state==='vacation'", h="44px", radius="12px")
+        cards.append({"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": vac, "view_layout": {"grid-area": "vac"}})
     hdr = header("hdr", "Climate", "Zones run on presets and ranges · tap a zone for its thermostat")
-    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "64px minmax(252px, auto) 1fr",
-                [hdr, vac] + zones + [saved, feats, watch], owner, tablet_full=("vac",))
+    zn = [f"z{i}" for i in range(1, len(hz) + 1)]
+    areas = [" ".join(["hdr"] * len(zn) + ["vac" if sel else "hdr"]), " ".join(zn + ["saved" if saved else "watch"]), " ".join(["feat"] * len(zn) + ["watch"])]
+    return view("climate", "Climate", areas, " ".join(["1fr"] * len(zn) + ["280px"]), "64px minmax(252px, auto) 1fr",
+                [hdr] + cards + zones + ([saved] if saved else []) + [feats, watch], owner, tablet_full=("vac",) if sel else ())
 
 
 def climate_stats(R):
@@ -172,7 +217,7 @@ def climate_stats(R):
     if out_t or wx:
         names.append("out")
         cards.append(tile("out", js.CL_OUTSIDE, E={"t": out_t, "h": out_h, "wx": wx}, tap={"action": "more-info", "entity": out_t or wx}))
-    sub = ("URA climate control is off: thermostats run on their own schedules · tap one to change it" if not H.enabled("hvac")
+    sub = ("URA is not controlling the thermostats yet: they run on their own settings · tap one to change it" if not H.enabled("hvac")
            else "Thermostats by zone · tap one to change it")
     hdr = header("hdr", "Climate", sub)
     n = max(len(names), 1)
@@ -1259,3 +1304,126 @@ def _qa_caption_inline(text):
     c = tile("x", AREA_HDR, E={"t": text}, css=[{"background": "none"}, {"border": "none"}, {"padding": "4px 2px 0"}, {"height": "auto"}, {"min-height": "0"}])
     c.pop("view_layout", None)
     return c
+
+
+# ===================================================================== ENERGY (charger house: no home battery)
+# V9-WIGTON-ENERGY-TAB-1. The house's charger card follows the charger's own status sensor (house.House.charger).
+# Charge button by status state (Eviqo states seen 12-21: unplugged, plugged, charging, stopped). Any other state =
+# "start". No status sensor -> the charger switch decides (on = stop, off = start).
+CHARGE_BUTTON = {"unplugged": "plug", "unavailable": "offline", "unknown": "offline", "charging": "stop"}
+
+ENC_PRICE = r"""
+const eff=parseFloat(A(E.tou,'effective_import_rate')),imp=parseFloat(A(E.tou,'import_rate'));const c=x=>(x*100).toFixed(1)+'¢';
+const per=V(E.tou);const sch=A(E.tou,'schedule_today')||[];const nx=A(E.tou,'next_period');const hrs=parseFloat(A(E.tou,'hours_until_transition'));
+const multi=new Set(sch.map(r=>r.period)).size>1||(ok(nx)&&nx!==per);const PL={off_peak:'Off-peak',mid_peak:'Mid-peak',peak:'Peak'};
+const pill=multi?`${PL[per]||cap(per)} now`:'Same all day';
+const nxt=multi&&ok(nx)?`${PL[nx]||cap(nx)}${isNaN(hrs)?'':' in '+(hrs<1?Math.round(hrs*60)+' min':Math.round(hrs)+' h')}`:'Same price all day';
+const parts=!isNaN(imp)&&!isNaN(eff)?`${c(imp)} energy + ${c(eff-imp)} delivery`:'';const src=String(A(E.tou,'rate_source')||'').replace(/^[^(]*\.json\s*\((.*)\)\s*$/,'$1').replace(/\s*\([A-Z]{2,5}\)/g,'').replace(/\s\+\s/g,' · ');
+return CSS+`<div class="row" style="align-items:flex-start"><div style="min-width:0"><div class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">Electricity now</div>
+<div style="font-size:24px;font-weight:700;color:#5fc4cf;margin-top:4px">${isNaN(eff)?'—':c(eff)+' per kWh'}</div>${parts?`<div class="sm" style="color:#aab2b8;margin-top:2px">${parts}</div>`:''}</div>
+<span style="background:#1f3033;color:#5fc4cf;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:600;white-space:nowrap">${pill}</span></div>
+<div class="sm" style="margin-top:10px">${nxt}</div><div class="grow"></div>${src?`<div class="xs dim" style="margin-top:8px;line-height:1.4">${src}</div>`:''}`;
+"""
+
+ENC_CHARGER = r"""
+const st=E.st?V(E.st):null;const swon=V(E.sw)==='on';const mode=E.st?(E.cb[st]||'start'):(swon?'stop':'start');
+const on=V(E.on)==='on';const b=parseFloat(V(E.bat));const er=N(V(E.er)),tr=N(V(E.tr));
+const W9=window.__v9chg=window.__v9chg||{};W9.h=hass;
+const lim=parseFloat(V(E.lim)),lmin=parseFloat(A(E.lim,'min')),lmax=parseFloat(A(E.lim,'max')),lst=parseFloat(A(E.lim,'step'))||1;
+if(!W9.go)W9.go=(id,v)=>{window.__v9chg.h.callService('number','set_value',{entity_id:id,value:v})};
+if(!W9.sw)W9.sw=(id,s)=>{window.__v9chg.h.callService('switch',s,{entity_id:id})};
+const nv=d=>{let v=lim+d*lst;if(!isNaN(lmin))v=Math.max(lmin,v);if(!isNaN(lmax))v=Math.min(lmax,v);return v};
+const R0=44,C=2*Math.PI*R0,f=isNaN(b)?0:Math.max(0,Math.min(1,b/100));const rc=b<30?'#f0a35a':'#7cc68d';
+const ring=`<svg width="104" height="104" viewBox="0 0 104 104" style="flex-shrink:0"><circle cx="52" cy="52" r="44" fill="none" stroke="#3a3f44" stroke-width="10"/><circle cx="52" cy="52" r="44" fill="none" stroke="${rc}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C*f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 52 52)"/><text x="52" y="56" text-anchor="middle" fill="#eceff1" font-size="22" font-weight="700" font-family="Open Sans,sans-serif">${isNaN(b)?'—':Math.round(b)+'%'}</text><text x="52" y="74" text-anchor="middle" fill="#8a9299" font-size="11" font-family="Open Sans,sans-serif">battery</text></svg>`;
+const SL={unplugged:'Not plugged in',plugged:'Plugged in',stopped:'Plugged in, stopped',charging:'Charging'};const head=ok(st)?(SL[st]||cap(st)):(swon?'Charging':'Idle');
+const bs='height:48px;border-radius:12px;font:600 14px Open Sans,sans-serif;display:flex;align-items:center;justify-content:center;width:100%;';
+const btn=mode==='plug'||mode==='offline'?`<button type="button" disabled style="${bs}border:1px dashed #5b6166;background:transparent;color:#aab2b8;cursor:default">${mode==='plug'?'Plug in to charge':'Charger offline'}</button>`
+ :`<button type="button" onclick="window.__v9chg.sw('${E.sw}','${mode==='stop'?'turn_off':'turn_on'}');event.stopPropagation()" style="${bs}pointer-events:auto;cursor:pointer;border:0;background:${mode==='stop'?'#3a2a1c':'#1f3033'};color:${mode==='stop'?'#f0a35a':'#5fc4cf'}">${mode==='stop'?'Stop charging':'Start charging'}</button>`;
+const pm=(d,l,a)=>`<button type="button" aria-label="${a}" onclick="window.__v9chg.go('${E.lim}',${nv(d)});event.stopPropagation()" style="pointer-events:auto;cursor:pointer;width:44px;height:40px;border:0;border-radius:10px;background:transparent;color:#eceff1;font-size:20px">${l}</button>`;
+const step=E.lim?`<div style="height:48px;border-radius:12px;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:space-between;padding:0 4px">${pm(-1,'−','Lower current limit')}<span style="font-size:15px;font-weight:600">${isNaN(lim)?'—':lim+' A'}</span>${pm(1,'+','Raise current limit')}</div>`:'';
+const du=String(V(E.du)||'').split(':').map(Number);const dur=du.length===3&&!du.some(isNaN)?`${du[0]?du[0]+' h ':''}${Math.round(du[1]+du[2]/60)} m`:'';
+const se=N(V(E.se),1);const pw=parseFloat(V(E.pw));const pu=A(E.pw,'unit_of_measurement');const kw=isNaN(pw)?'—':(pu==='kW'?pw:pw/1000).toFixed(1);const vo=N(V(E.vo));
+const li=(a,b)=>`<div class="row sm" style="padding-top:8px"><span class="dim">${a}</span><span>${b}</span></div>`;
+return CSS+`<div class="row"><span class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">Car charger</span>${E.on?`<span class="xs" style="display:flex;align-items:center;gap:6px;color:${on?'#7cc68d':'#e5645a'}"><span style="width:8px;height:8px;border-radius:50%;background:${on?'#7cc68d':'#e5645a'}"></span>${on?'Online':'Offline'}</span>`:''}</div>
+${E.ph?`<picture style="display:block;margin-top:12px"><source media="(min-width:701px)" srcset="${E.ph[1]||E.ph[0]}"><img src="${E.ph[0]}" alt="${E.name||'Car'}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;display:block"></picture>`:''}
+<div style="display:flex;align-items:center;gap:16px;margin-top:12px">${E.bat?ring:''}<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><span style="font-size:20px;font-weight:700">${head}</span>
+<span class="sm" style="color:#aab2b8">${er??'—'} mi electric · ${tr??'—'} mi total</span></div></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px">${btn}${step}</div>
+<div style="margin-top:12px;border-top:1px solid rgba(255,255,255,.06)">${E.se?li('Last session',`${se??'—'} kWh${dur?' · '+dur:''}`):''}${li('Supply',`${E.vo?(vo??'—')+' V · ':''}${kw} kW now`)}</div>`;
+"""
+
+# The car's own facts the charger card does not show (the charger card already has battery %, electric and total
+# range, and plug/charge state, so those are left out here). Was the separate Car page; merged 12-21.
+ENC_CAR = r"""
+const v=e=>e?V(e):null;const n=(e,d=0)=>e?N(V(e),d):null;const u=e=>A(e,'unit_of_measurement')||'';
+const cell=(a,b,c='')=>`<div style="border-radius:12px;background:#16181a;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0"><span class="xs dim">${a}</span><span style="font-size:17px;font-weight:600" class="${c}">${b}</span></div>`;
+const lk=v(E.locked);const st=v(E.state);const loc=v(E.location);const fr=n(E.fuel_range);
+const pr=E.problems.filter(e=>V(e)==='on');const op=E.openings.filter(e=>V(e)==='on');const fn=e=>(A(e,'friendly_name')||e).replace(E.name,'').trim();
+const row=(c,t,s)=>`<div class="row sm" style="padding-top:8px"><span class="dim">${t}</span><span class="${c}">${s}</span></div>`;
+const cells=[E.fuel?cell('Fuel',(n(E.fuel)??'—')+'%'+(E.fuel_range?` · ${fr??'—'} ${u(E.fuel_range)}`:'')):'',
+ E.locked?cell('Doors',lk==='off'?'Locked':(lk==='on'?'Unlocked':'—'),lk==='on'?'orange':'green'):'',
+ E.location?cell('Where',loc==='home'?'Home':(ok(loc)?cap(loc.replace('not_home','away')):'—')):'',
+ E.odometer?cell('Odometer',(Number(v(E.odometer))||0).toLocaleString()+' '+u(E.odometer)):'',
+ E.service?cell('Service in',(ok(v(E.service))?Math.round(Number(v(E.service))).toLocaleString():'—')+' '+u(E.service)):''].filter(Boolean).join('');
+return CSS+`<div class="row"><span class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">${E.name||'Car'}</span>${ok(st)?`<span class="xs dim">${cap(String(st).toLowerCase())}</span>`:''}</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">${cells}</div>
+<div style="margin-top:10px;border-top:1px solid rgba(255,255,255,.06)">${pr.map(e=>row('orange',fn(e),'warning')).join('')}${op.map(e=>row('orange',fn(e),'open')).join('')}
+${row(pr.length?'orange':'green','Warnings',pr.length?pr.length+' on':`${E.problems.length} checks clear`)}${row(op.length?'orange':'green','Doors + windows',op.length?op.length+' open':'all shut')}</div>
+<div class="grow"></div>${E.updated&&ok(v(E.updated))?`<div class="xs dim" style="margin-top:8px">Car reported ${T12(v(E.updated))}</div>`:''}`;
+"""
+
+# Shown on the charger-house Energy page's car tile (the rest of CAR_ROLES_SHOWN is on the charger card).
+ENC_CAR_ROLES = ("fuel", "fuel_range", "odometer", "locked", "state", "location", "service", "updated")
+
+ENC_TILES = r"""
+const st=(t,v,u,s)=>`<div style="border-radius:14px;background:#16181a;padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0"><span class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">${t}</span><span style="font-size:20px;font-weight:700">${v}${u}</span><span class="xs dim">${s}</span></div>`;
+const kwh=e=>{const n=N(V(e),1);return n??'—'};const eff=parseFloat(A(E.tou,'effective_import_rate'));const tk=parseFloat(V(E.td));const co=tk*eff;const mo=HD(new Date()).toLocaleString('en-US',{month:'long'});
+return CSS+`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${st('Today',kwh(E.td),' kWh','charged')}${st(mo,kwh(E.mo),' kWh','charged')}${st('Cost',isNaN(co)?'—':'$'+co.toFixed(2),'','car today')}</div>`;
+"""
+
+ENC_DEC = r"""
+const d=(A(E.rd,'decisions')||[]).slice().sort((a,b)=>String(b.timestamp_iso).localeCompare(String(a.timestamp_iso))).slice(0,3);
+const rows=d.map(x=>`<div style="display:flex;gap:10px;font-size:14px;padding-top:8px"><span class="dim" style="width:72px;flex-shrink:0">${T12(x.timestamp_iso)}</span><span>${cap(x.reason||String(x.action||'').replace(/_/g,' '))}</span></div>`).join('');
+return CSS+`<div class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">What the house did</div>${rows||'<div class="sm dim" style="padding-top:8px">Nothing yet today</div>'}`;
+"""
+
+
+def energy_charger(R):
+    """Energy page for a house whose energy coordinator runs a car charger and no home battery (house.House.charger)."""
+    H, owner, U = R.house, R.owner_id(), R.ura_entity
+    ch = H.charger
+    car = H.cars[0] if H.cars else {"roles": {}, "name": ""}
+    ro = lambda k: R.ext(car["roles"][k]) if car["roles"].get(k) else None
+    x = lambda e: R.ext(e) if e else None
+    tou = U("sensor.ura_energy_coordinator_tou_period")
+    price = tile("price", ENC_PRICE, E=dict(tou=tou), css=[{"height": "auto"}, {"min-height": "200px"}], tap={"action": "more-info", "entity": tou})
+    chg = tile("chg", ENC_CHARGER, E=dict(st=x(ch["status"]), sw=x(ch["switch"]), cb=CHARGE_BUTTON, on=x(ch["online"]), lim=x(ch["limit"]),
+                                         se=x(ch["session"]), du=x(ch["duration"]), pw=x(ch["power"]), vo=x(ch["voltage"]),
+                                         bat=ro("battery"), er=ro("battery_range"), tr=ro("range"), name=car.get("name") or "", ph=ch["photos"] or None),
+               css=[{"height": "auto"}])
+    tiles = tile("tiles", ENC_TILES, E=dict(td=x(ch["today"]), mo=x(ch["month"]), tou=tou),
+                 css=[{"height": "auto"}, {"cursor": "default"}])
+    notes = [("Charge by rate", "switch.ura_energy_coordinator_evse_tou_management", "Times charging to the cheapest rate; nothing to time when the price is the same all day."),
+             ("Pre-cool before peak", "switch.ura_energy_coordinator_energy_saver_pre_cool", "Cools the house ahead of peak rates; idle when the plan has no peak."),
+             ("Battery fill", "switch.ura_energy_coordinator_smart_battery_fill", "Sizes the overnight home-battery fill; no home battery here, so it does nothing.")]
+    rows = []
+    for n, e, note in notes:
+        nt = tile("auto", r"""return `<div style="font-size:12.5px;color:#8a9299;line-height:1.35;padding:0 12px 6px">${E.t}</div>`;""", E={"t": note},
+                  css=[{"background": "none"}, {"border": "none"}, {"padding": "0"}, {"height": "auto"}, {"min-height": "0"}, {"cursor": "default"}])
+        nt.pop("view_layout")
+        nt["extra_styles"] = "ha-card { min-height: 0 !important; height: auto !important; }"
+        rows += [sw_row(U(e), n), nt]
+    sw = tile("sw", r"""return CSS+`<div class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">What URA may do</div>`;""",
+              extra={"g": (stack(rows, 8), [{"margin-top": "12px"}])}, css=[{"height": "auto"}, {"cursor": "default"}])
+    dec = tile("dec", ENC_DEC, E=dict(rd=U("sensor.ura_energy_coordinator_recent_decisions")), css=[{"height": "auto"}, {"cursor": "default"}])
+    ctile = None
+    if H.cars:
+        bins = [e for e in car["entities"] if e.startswith("binary_sensor.")]
+        CE = {k: ro(k) for k in ENC_CAR_ROLES}
+        CE.update(name=car["name"], problems=[R.ext(e) for e in bins if R.device_class(e) == "problem"],
+                  openings=[R.ext(e) for e in bins if R.device_class(e) in ("door", "window")])
+        ctile = tile("car", ENC_CAR, E=CE, css=[{"height": "auto"}], tap={"action": "more-info", "entity": ro("range") or car["entities"][0]})
+    hdr = header("hdr", "Energy", "Car charger · car · electricity price" if ctile else "Car charger · electricity price")
+    areas = ["hdr hdr hdr", "price chg chg"] + (["car chg chg"] if ctile else []) + ["tiles chg chg", "sw sw dec"]
+    return view("energy", "Energy", areas, "1fr 1fr 1fr", "64px" + " auto" * (len(areas) - 1),
+                [hdr, price, chg] + ([ctile] if ctile else []) + [tiles, sw, dec], owner, scroll=True)

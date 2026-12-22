@@ -1,0 +1,18 @@
+{
+  "format_version": "2.0",
+  "author": "ojiudezue",
+  "session_id": "a8e9df0b",
+  "timestamp": "2026-12-21T19:01:41-06:00",
+  "entry_id": "455",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Wigton on its bill's flat rate; charge-by-rate stays off",
+  "summary": "Wigton's bill is a flat 13.8c/kWh (energy + delivery; ~14.3c with taxes). URA now prices Wigton from a one-period rate file (rate_plan_source=rate_file), and EVSE TOU Management is off there. Pre-cool and battery fill stay on at the operator's say-so ('NO leave it on').",
+  "why": "A flat plan reads as off_peak all day. At off_peak the energy coordinator calls the charger ensure-on every tick, so with charge-by-rate on, URA would restart the charger within ~5 min every time Omonele stopped it, and a flat price gives no night saving to buy that with. Rate file over none: cost sensors then show the real price instead of Madrone's PEC.",
+  "implications": "Wigton's car charging is manual or Eviqo-scheduled; URA reports it only. A time-of-use plan would make charge-by-rate worth turning on.",
+  "revisit_trigger": "Wigton moves to a time-of-use plan, or the household asks URA to manage charging.",
+  "refs": [
+    "cards WIGTON-EVSE-EVIQO-1",
+    "docs/Coordinator/ENERGY_COORDINATOR_MANUAL.md#charger-only-house"
+  ]
+}

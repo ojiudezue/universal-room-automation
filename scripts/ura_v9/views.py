@@ -536,7 +536,7 @@ def home_house(R):
     if H.cars:
         c = H.cars[0]
         CE = dict(name=c["name"], **{k: R.ext(c["roles"][k]) if c["roles"].get(k) else None for k in ("range", "fuel", "battery", "locked", "state")})
-        car = tile("cars", js.HOME_CAR_P, E=CE, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/car"})
+        car = tile("cars", js.HOME_CAR_P, E=CE, OWNER=owner, tap={"action": "navigate", "navigation_path": "/ura-v9/car" if "car" in pages else "/ura-v9/energy"})
     sf = int((((R.state(wx) or {}).get("attributes") or {}).get("supported_features") or 0)) if wx else 0
     wedits = []
     inside = U(UID["inside"], required=False)  # exists only where rooms report temperature: without it the Inside line goes
@@ -581,7 +581,7 @@ def build(R):
     if "climate" in P:
         vs.append(pages.climate(R) if H.climate_style == "hvac" else pages.climate_stats(R))
     if "energy" in P:
-        vs += [pages.energy(R), pages.draws_view(R)]
+        vs += [pages.energy(R), pages.draws_view(R)] if H.has_battery else [pages.energy_charger(R)]
     if "security" in P:
         vs += pages.security(R)
     if "car" in P:

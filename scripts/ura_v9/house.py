@@ -37,6 +37,11 @@ PROFILES = {
         # The one account that sees where people are (People page places, person more-info): this person's HA login.
         # Houses without it use the owner account.
         "places_account": "person.omonele",
+        # Car charger roles the registry cannot tell apart (the Eviqo MQTT bridge gives status and session duration no
+        # device class or translation key). Each must be an entity of the device that owns the configured charger switch
+        # (CM energy_evse_a_switch_entity) or it is dropped. car_photos: [phone, wide] images of the car it charges.
+        "charger": {"status": "sensor.evipower_dfk9_status", "session_duration": "sensor.evipower_dfk9_session_duration",
+                    "car_photos": ["/local/ura/range_rover_1.jpg", "/local/ura/range_rover_2.jpg", "/local/ura/range_rover_3.jpg"]},
         # Quick actions (no Security coordinator here, so the page is built from this house's own controls).
         # scripts: the house's whole-house scripts by role; each must exist in the registry or it is dropped.
         # switch_platforms / light_platforms: integrations whose switch / light entities are the room light (and fan)
@@ -179,7 +184,7 @@ class House:
     def climate_style(self) -> str:
         """'hvac' = the HVAC coordinator page (zone presets, behaviours); 'thermostats' = one tile per Zone Manager
         thermostat. The HVAC page needs the coordinator on AND its zone status sensors in the registry."""
-        if self.enabled("hvac") and self._R.ura_entity("sensor.ura_hvac_coordinator_zone_1_status", required=False, record=False):
+        if self.enabled("hvac") and self._R.hvac_zones():
             return "hvac"
         return "thermostats" if self.thermostats else ""
 
@@ -242,11 +247,11 @@ class House:
         p.append("rooms")
         if self.climate_style:
             p.append("climate")
-        if self.enabled("energy") and self.has_battery:  # the Energy page is the battery/solar house view
+        if self.enabled("energy") and (self.has_battery or self.charger):  # battery/solar view, or the charger-house view
             p.append("energy")
         if sec:
             p.append("security")
-        if self.cars:
+        if self.cars and not self.charger_energy:  # charger houses show the car on their Energy page
             p.append("car")
         if self.cameras and not sec:  # with security on, cameras live on the Security page
             p.append("cameras")
@@ -256,10 +261,42 @@ class House:
         return p
 
     @property
+    def charger_energy(self) -> bool:
+        """The Energy page is the charger-house view (energy on, no home battery, a charger): it also carries the car."""
+        return self.charger is not None   # charger already requires energy on and no home battery
+
+    @property
     def has_battery(self) -> bool:
         """A home battery is configured (energy_const.battery_configured_from). Wigton runs Energy for its car charger
         alone (charger-only profile, v5.109.1): it has no battery, so it gets no Energy page or energy Home tiles."""
         return any(bool(self.cm_cfg.get(k)) for k in BATTERY_PRESENCE_KEYS)
+
+    @property
+    def charger(self):
+        """Charger-house Energy page source: energy on, no home battery, and a charger switch configured (CM
+        energy_evse_a_switch_entity) that is in the registry. Roles come from the CM options, then from the registry
+        device that owns the switch (device class), then the profile's "charger" ids checked against that device.
+        None when there is no such charger."""
+        if "_charger" in self.__dict__:
+            return self._charger
+        self._charger = None
+        R, cm = self._R, self.cm_cfg
+        sw = cm.get("energy_evse_a_switch_entity")
+        if not (self.enabled("energy") and not self.has_battery and sw and sw in R.ent):
+            return None
+        dev, plat = R.ent[sw].get("device_id"), R.ent[sw].get("platform")
+        sib = sorted(e["entity_id"] for e in R.ent.values() if dev and e.get("device_id") == dev and not e.get("disabled_by")
+                     and e.get("platform") == plat)
+        by_dc = lambda dom, dc: next((x for x in sib if x.split(".", 1)[0] == dom and R.device_class(x) == dc), None)
+        prof = self.profile.get("charger") or {}
+        own = lambda x: x if x and (R.ent.get(x) or {}).get("device_id") == dev and dev else None
+        opt = lambda k: cm.get(k) if cm.get(k) and (cm.get(k) in R.ent or cm.get(k) in R.states) else None
+        self._charger = {"switch": sw, "power": opt("energy_evse_a_entity"), "limit": opt("energy_evse_a_current_limit_entity"),
+                         "today": opt("energy_evse_a_energy_today_entity"), "month": opt("energy_evse_a_energy_month_entity"),
+                         "online": by_dc("binary_sensor", "connectivity"), "voltage": by_dc("sensor", "voltage"),
+                         "session": by_dc("sensor", "energy"), "status": own(prof.get("status")),
+                         "duration": own(prof.get("session_duration")), "photos": list(prof.get("car_photos") or [])}
+        return self._charger
 
     @property
     def full_home(self) -> bool:

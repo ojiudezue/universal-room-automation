@@ -1,0 +1,20 @@
+{
+  "utility": "Energy Texas (REP) + CenterPoint (TDU)",
+  "plan": "Come & Take It 12",
+  "effective_date": "2026-07-16",
+  "contract_end": "2027-07-16",
+  "note": "Fixed-rate 12-month plan, same price all day. From the Nov 29 2026 bill: energy 7.308 c/kWh; CenterPoint delivery $114.89 over 1764.494 kWh = 6.511 c/kWh; CenterPoint $4.81/month. Taxes not modelled (~3.2%: gross receipts 2.0%, city sales 1.0%, PUC 0.165%). No solar, so export 0. Renew or update before 2027-07-16 (rolls to variable rate).",
+  "seasons": {
+    "all_year": {
+      "months": [1,2,3,4,5,6,7,8,9,10,11,12],
+      "periods": {
+        "off_peak": {"hours": [[0, 24]], "import_rate": 0.07308, "export_rate": 0.0}
+      }
+    }
+  },
+  "fixed_charges": {
+    "service_availability_monthly": 4.81,
+    "delivery_per_kwh": 0.065112,
+    "transmission_per_kwh": 0.0
+  }
+}

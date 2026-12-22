@@ -60,15 +60,16 @@ Nothing here is code; every step is a form or a device setting.
    `switch.ura_security_garage_auto_close` OFF** (D1 empty-close off). The shut-by close is independent of that switch.
    Sweep interval (`security_lock_check_interval`, minutes) per the household's answer.
 4. Opener device: Closing Delay 5-10 s; calibrate "Vehicle distance target" with the car parked.
-5. CM → People → Omonele → My garage: `garage_doors` = the cover; `in_car_entities` =
-   `binary_sensor.omonele_android_android_auto` and/or her phone's Bluetooth-connection sensor with `car_bluetooth` =
-   the car's Bluetooth name as B0 read it; `phone_trackers` only if her phone location is on a tracker that is NOT already
-   on `person.omonele` (platform must be `icloud3` or `mobile_app`; others are dropped). Phone: Nearby devices + Physical
-   activity permissions; High Accuracy Mode ring ~1500 m AND car Bluetooth.
+5. CM → Security → **Auto-open people**: tick Omonele and save (one step since v5.109.4, GARAGE-ONE-STEP-TURN-ON-1).
+   URA derives her phone (`device_tracker.omonele_android`, the mobile_app tracker on `person.omonele`), her in-car
+   sensor (`binary_sensor.omonele_android_android_auto`, by app key) and the door (the only door), and the same screen
+   lists what it found and what is missing. Only if the screen says so: pick her car's Bluetooth name (offered after 2
+   voted arrivals) or fix a disabled app sensor. Phone: Nearby devices + Physical activity permissions; High Accuracy
+   Mode ring ~1500 m.
 6. Shut-by time: the "Garage Shut-By Time" time entity on the Security Coordinator device (unique id
    `universal_room_automation_garage_shut_by_time`), or the Security form. Blank = off. Fires once per local day, retries for
    60 min on the 30 s tick, alerts once after 15 min with a Close button, never re-closes a door opened after the run.
-7. Auto-open: Security form → "Turn on garage auto-open now" (T12; records the opt-in, acts at 0.80). Ask prompt:
+7. Auto-open: after step 5, check the Security form shows Omonele as ready (acts at 0.80). Ask prompt:
    T9 says ask confidence 0 at Wigton = `garage_ask_min_confidence` 0 in the same form (config, no code).
 8. Live checks when fitted: cover resolves as discrete; first close (empty or schedule) in the decision log through the
    helper; `garage_auto_vehicle_sources` lists the laser and `arrival_exterior_vehicle_sources` does not; a parked car

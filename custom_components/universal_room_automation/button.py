@@ -1,6 +1,6 @@
 """Button platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.7
+# Universal Room Automation vv5.109.8
 # Build: 2026-01-04
 # File: button.py
 #
