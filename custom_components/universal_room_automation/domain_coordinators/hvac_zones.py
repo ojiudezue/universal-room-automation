@@ -651,6 +651,64 @@ class ZoneManager:
             _LOGGER.debug("HVAC: hold-style refresh failed", exc_info=True)
         return changed
 
+    def refresh_preset_ranges(self) -> list[str]:
+        """DPM-PER-ZONE-HEAT-1 D2 refresh: re-read every zone's per-zone
+        comfort ranges from config with the discovery rules (ZM zones first,
+        siblings that disagree on a preset -> conflict; a legacy
+        ENTRY_TYPE_ZONE entry only for a thermostat no ZM zone claims; gap
+        check against the max min gap across the siblings' config). Same
+        pattern as `refresh_hold_styles`: a ZM options save reloads only the
+        ZM entry, so without this a change waited for a restart. A zone whose
+        thermostat no config entry names is left as it is. Changes nothing
+        else. Returns the zone_ids whose ranges or conflicts changed. Never
+        raises."""
+        changed: list[str] = []
+        try:
+            raws: dict[str, list[dict[str, tuple[Any, Any]]]] = {}
+            gaps: dict[str, float] = {}
+
+            def _add(th: str, cfg: dict) -> None:
+                raws.setdefault(th, []).append(zone_range_raw(cfg))
+                g = _min_delta_from(cfg)
+                gaps[th] = max(gaps.get(th, g), g)
+
+            for entry in self.hass.config_entries.async_entries(DOMAIN):
+                if entry.data.get(CONF_ENTRY_TYPE) != ENTRY_TYPE_ZONE_MANAGER:
+                    continue
+                merged = {**entry.data, **entry.options}
+                for zone_cfg in (merged.get("zones", {}) or {}).values():
+                    if not isinstance(zone_cfg, dict):
+                        continue
+                    th = zone_cfg.get(CONF_ZONE_THERMOSTAT)
+                    if th:
+                        _add(th, zone_cfg)
+            zm_claimed = set(raws)
+            for entry in self.hass.config_entries.async_entries(DOMAIN):
+                if entry.data.get(CONF_ENTRY_TYPE) != ENTRY_TYPE_ZONE:
+                    continue
+                merged = {**entry.data, **entry.options}
+                th = merged.get(CONF_ZONE_THERMOSTAT)
+                if th and th not in zm_claimed and th not in raws:
+                    _add(th, merged)
+            for zid, z in self._zones.items():
+                th = z.climate_entity
+                if th not in raws:
+                    continue
+                ranges, conflicts = _finalize_preset_ranges(
+                    th, raws[th], gaps.get(th, z.thermostat_min_delta_f),
+                )
+                if ranges != z.preset_ranges or conflicts != z.preset_range_conflicts:
+                    _LOGGER.info(
+                        "HVAC: %s per-zone comfort ranges %s -> %s "
+                        "(conflicting: %s; zone config changed)",
+                        th, z.preset_ranges, ranges, conflicts,
+                    )
+                    z.preset_ranges, z.preset_range_conflicts = ranges, conflicts
+                    changed.append(zid)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("HVAC: per-zone range refresh failed", exc_info=True)
+        return changed
+
     async def async_discover_zones(self) -> int:
         """Discover HVAC zones from zone config entries.
 

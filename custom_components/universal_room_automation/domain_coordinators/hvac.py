@@ -2829,6 +2829,13 @@ class HVACCoordinator(BaseCoordinator):
             refresh = getattr(self._zone_manager, "refresh_hold_styles", None)
             if refresh is not None:
                 refresh()
+            # DPM-PER-ZONE-HEAT-1 D2: per-zone comfort ranges re-read on the
+            # same full pass, BEFORE this tick's S1/S10 targets and the
+            # arrester reference are computed — both read `zone_baseline`
+            # live, so the reference and the target move together.
+            refresh_ranges = getattr(self._zone_manager, "refresh_preset_ranges", None)
+            if refresh_ranges is not None:
+                refresh_ranges()
             # DPM-PER-ZONE-HEAT-1 D2: the two per-zone comfort-range Repairs.
             self._check_zone_comfort_repairs()
 

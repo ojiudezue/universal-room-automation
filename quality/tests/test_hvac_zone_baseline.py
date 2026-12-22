@@ -735,3 +735,114 @@ def test_dpm_falls_back_to_pm_when_zone_baseline_raises(mods, monkeypatch):
     got, reason = _dpm_build(mods, coord, hass, wire_hvac=True)
     assert reason is None
     assert [o.cool_high for o in got] == [o.cool_high for o in ref]
+
+
+# ==========================================================================
+# Refresh on a Zone Manager options save (no restart)
+# ==========================================================================
+
+
+def _zm_entry(zones):
+    from runtime_harness import make_zone_manager_entry
+    return make_zone_manager_entry(zones=zones, entry_id="zm_zb")
+
+
+@pytest.mark.asyncio
+async def test_zm_save_applies_without_restart_and_is_not_booked(mods, monkeypatch):
+    """Held 70/77 (house Home), matched. The Zone Manager save adds Home
+    71/76: the next FULL pass re-holds 71/76; the arrester reference moved in
+    the same pass, so the device's echo 70/77 -> 71/76 books nothing."""
+    coord, hass = _rig(mods, monkeypatch, t=E.T0 + 600)
+    zm = _zm_entry({"Master Suite": {"zone_thermostat": ENT, "zone_rooms": []}})
+    hass.config_entries._entries.append(zm)
+    arr = coord._override_arrester
+    await E._tick(coord, hass)
+    E._set_eco(hass, low=70.0, high=77.0)
+    await E._tick(coord, hass)
+    hass.services.calls.clear()
+    zm.options["zones"]["Master Suite"].update(
+        {"hvac_zone_range_home_heat": 71, "hvac_zone_range_home_cool": 76})
+    await E._tick(coord, hass)
+    assert _zone(coord).preset_ranges == {"home": (76.0, 71.0)}
+    assert E._temps(hass) == [{"entity_id": ENT, "target_temp_low": 71.0, "target_temp_high": 76.0}]
+    assert arr._resolve_reference(ZONE, "home") == ("home", 76.0, 71.0)
+    E._set_eco(hass, low=71.0, high=76.0)
+    arr._handle_climate_change(E._eco_event((70.0, 77.0), (71.0, 76.0)))
+    await H.drain(hass, rounds=6)
+    rows = [r for r in hass.data[mods["const"].DOMAIN]["activity_logger"].actions("override_detected")
+            if r.get("entity_id") == ENT]
+    assert rows == []
+    assert not E._booked(arr)
+
+
+@pytest.mark.asyncio
+async def test_zm_save_clear_returns_to_house_and_fast_run_skips(mods, monkeypatch):
+    coord, hass = _rig(mods, monkeypatch, t=E.T0 + 600)
+    zm = _zm_entry({"Master Suite": {"zone_thermostat": ENT, "zone_rooms": [],
+                                     "hvac_zone_range_home_heat": 71,
+                                     "hvac_zone_range_home_cool": 76}})
+    hass.config_entries._entries.append(zm)
+    await E._tick(coord, hass, zone_filter={ZONE})
+    assert _zone(coord).preset_ranges == {}                      # fast run: no refresh
+    await E._tick(coord, hass)
+    assert _zone(coord).preset_ranges == {"home": (76.0, 71.0)}
+    for k in ("hvac_zone_range_home_heat", "hvac_zone_range_home_cool"):
+        del zm.options["zones"]["Master Suite"][k]
+    assert coord.zone_manager.refresh_preset_ranges() == [ZONE]
+    assert _zone(coord).preset_ranges == {}
+    assert tuple(coord.zone_baseline(ZONE, "home")) == (77, 70)
+    assert coord.zone_manager.refresh_preset_ranges() == []
+
+
+def test_refresh_sibling_conflict_and_repair(mods, monkeypatch):
+    coord, hass = _rig(mods, monkeypatch)
+    zm = _zm_entry({"A": _cfg(home=(71, 76)), "B": _cfg(home=(70, 76))})
+    hass.config_entries._entries.append(zm)
+    assert coord.zone_manager.refresh_preset_ranges() == [ZONE]
+    assert _zone(coord).preset_range_conflicts == ["home"]
+    assert _zone(coord).preset_ranges == {}
+
+
+def test_refresh_unset_is_byte_identical(mods, monkeypatch):
+    """No per-zone keys in config: nothing changes, and a zone whose
+    thermostat no entry names keeps its state."""
+    coord, hass = _rig(mods, monkeypatch)
+    _set_pair(coord, CAR_ZONE)
+    hass.config_entries._entries.append(
+        _zm_entry({"Master Suite": {"zone_thermostat": ENT, "zone_rooms": []}}))
+    assert coord.zone_manager.refresh_preset_ranges() == []
+    assert _zone(coord).preset_ranges == {}
+    assert _zone(coord, CAR_ZONE).preset_ranges == {"home": ZPAIR}
+
+
+def test_refresh_gap_uses_sibling_min_gap(mods, monkeypatch):
+    coord, hass = _rig(mods, monkeypatch)
+    hass.config_entries._entries.append(_zm_entry({
+        "A": _cfg(home=(71, 77)),
+        "B": {**_cfg(home=(71, 77)), "hvac_thermostat_min_delta_f": 7}}))
+    coord.zone_manager.refresh_preset_ranges()
+    assert _zone(coord).preset_ranges == {}
+
+
+def test_refresh_reads_legacy_zone_entry(mods, monkeypatch):
+    from runtime_harness import StubConfigEntry
+    from custom_components.universal_room_automation.const import ENTRY_TYPE_ZONE
+    coord, hass = _rig(mods, monkeypatch)
+    hass.config_entries._entries.append(StubConfigEntry(
+        entry_id="legacy_eco", entry_type=ENTRY_TYPE_ZONE, options=_cfg(home=(71, 76))))
+    assert coord.zone_manager.refresh_preset_ranges() == [ZONE]
+    assert _zone(coord).preset_ranges == {"home": (76.0, 71.0)}
+
+
+@pytest.mark.asyncio
+async def test_carrier_zm_save_moves_s10_target_and_reference_together(mods, monkeypatch):
+    from custom_components.universal_room_automation.domain_coordinators.preset_overrides import (
+        OverrideEngine,
+    )
+    coord, hass = _rig(mods, monkeypatch)
+    zm = _zm_entry({"Z2": {"zone_thermostat": CAR, "zone_rooms": [],
+                           "hvac_zone_range_home_heat": 71, "hvac_zone_range_home_cool": 76}})
+    hass.config_entries._entries.append(zm)
+    await E._tick(coord, hass)
+    assert coord._s10_desired(CAR_ZONE, "home", OverrideEngine(), {})[0] == (71.0, 76.0)
+    assert coord._override_arrester._resolve_reference(CAR_ZONE, "home") == ("home", 76.0, 71.0)

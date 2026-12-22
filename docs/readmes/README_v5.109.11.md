@@ -10,7 +10,9 @@ Wigton's Master Suite should run Omonele's numbers (Home 71/76, Sleep 69/74, Awa
 ## What
 - New Zone → Thermostat section, collapsed: "Zone comfort ranges (every season)". Eight fields, a heat-to and a
   cool-to per preset (Home, Sleep, Away, Vacation). Blank means the house value. Values apply in every season,
-  are mirrored to zones that share the thermostat, and take effect after a restart.
+  are mirrored to zones that share the thermostat, and take effect on the next full HVAC pass after
+  saving (no restart). The arrester reference and the held target move in the same pass, so the change is not
+  booked as a wall change.
 - Form checks: both or neither in a pair; heat 55-80 and cool 65-95; cool minus heat at least the larger of 3 °F
   and the thermostat's min heat/cool gap. Clearing both fields of a pair removes it here and on sibling zones.
   Linking a zone to a thermostat that already has values copies them.
@@ -31,22 +33,21 @@ No per-zone values anywhere = byte-identical to v5.109.10 (Madrone).
 sites were drilled by source mutation; each goes red on a named test.
 
 ## Live validation (prospective, plan §9; Wigton)
-Setup: set Master Suite Home 71/76, Sleep 69/74, Away 67/77, Vacation 67/77; leave hold style at `range`; restart
-(not while the house sleeps).
+Setup: set Master Suite Home 71/76, Sleep 69/74, Away 67/77, Vacation 67/77; leave hold style at `range`. No restart
+needed (the values apply on the next full HVAC pass).
 
 | # | Check | Pass |
 |---|---|---|
 | L1 | 3 climate states within 10 min, house Home | Downstairs 72/77, Upstairs 72/77, Master Suite 71/76, all `heat_cool` |
-| L2 | `climate_write` rows since restart | S1 `set_temperature`; zero `select.select_option` |
+| L2 | `climate_write` rows since the save | S1 `set_temperature`; zero `select.select_option` |
 | L3 | house Sleep + 15 min | Downstairs/Upstairs 71/76; Master Suite 69/74 |
 | L4 | Master Suite zone status sensor attr `comfort_ranges` (resolve through the registry by unique_id) | `home: {heat 71, cool 76, source zone}`; Upstairs shows `source house` |
 | L5 | first dial change on Master Suite | `override_detected` `delta_f` against 71/76 or 69/74 |
+| L5b | the save itself | no `override_detected` row for Master Suite in the pass that moved 72/77 to 71/76 |
 | L6 | 24 h after enable | no `thermostat_not_holding`, `thermostat_heat_cool_not_reached` or `zone_comfort_range_conflict` Repair |
 
 Madrone: zones 1-3 `climate_write` rows in the first hour have the same shape as the same hour the day before; no
 Repair from this release.
 
 ## Not in this release
-- Per-zone values are read at discovery only; a refresh on options save (like Build 1's hold-style refresh) is not
-  built. Change needs a restart.
 - No adapter-context teardown was added (none exists; carded earlier as D LOW-3).

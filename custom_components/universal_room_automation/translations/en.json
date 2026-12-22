@@ -602,7 +602,7 @@
           },
           "zone_comfort_ranges": {
             "name": "Zone comfort ranges (every season)",
-            "description": "These replace the house Seasonal Baseline for this thermostat. Dynamic Preset weather adjustments still apply on top. Blank uses the house value. Zones sharing this thermostat get the same values. Takes effect after a restart.",
+            "description": "These replace the house Seasonal Baseline for this thermostat. Dynamic Preset weather adjustments still apply on top. Blank uses the house value. Zones sharing this thermostat get the same values. Takes effect within a few minutes of saving.",
             "data": {
               "hvac_zone_range_home_heat": "Home heat to",
               "hvac_zone_range_home_cool": "Home cool to",
