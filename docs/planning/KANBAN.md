@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T02:08:42-06:00_ - _Data commit: `904a46bccb3a`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T02:09:33-06:00_ - _Data commit: `604803d19859`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -10,36 +10,26 @@ _Generated: 2026-12-22T02:08:42-06:00_ - _Data commit: `904a46bccb3a`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 1 |
+| 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 30 |
 | 🔨 In progress | 7 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 5 |
-| 🚀 Shipped (organic open) | 9 |
+| 🚀 Shipped (organic open) | 8 |
 | 🅿️ Parked | 164 |
-| ✅ Done | 551 |
+| ✅ Done | 553 |
 
 ## 📥 Inbox (0)
 _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (1)
+## 🔬 Investigating (0)
 _measuring; truth not yet known_
 
-### `HOUSE-STATE-SLEEP-LOST-ON-RESTART-1` - An HA restart at night loses the house Sleep state (it comes back Away, then Home Night), so HVAC switches bedrooms' zones from Sleep to Home — _#1 · WSJF 5.0 · v7 tc6 u2 /e3_
-thread: **presence** - status: **investigating**
-_created 2026-09-29 03:20 · updated 2026-12-21 15:30_
-- **Origin:** 2026-09-29 - observed after the 03:01 v5.103.23 deploy restart (orchestrator restarted during sleep, against the hostile-timing rule; memory feedback_no_restart_during_sleep)
-- **Why:** Recorder: sensor.ura_coordinator_manager_house_state went sleep (since 00:09:28) -> away at 03:03:40 (boot) -> arriving 03:07:08 -> home_night 03:08:08, and stayed home_night. HVAC then wrote zone_1 and zone_2 sleep -> home at 03:07:41 (...
-- **Next:** Measure the three 12-21 blips: which input set arriving, and whether HVAC/fan/NM acted in those windows; card a fix only if a consumer acted.
-- **Tags:** presence, house-state, restart, hvac-impact, live-incident
-- **Forensic keys (3):**
-  - `INSTANCE_2026-12-21_away_arriving_blip`: Madrone, everyone abroad, house state away: after each restart / CM options save the presence house state went away -> arriving (~60 s) -> away (15:13:36, 15:20:49, 15:26:32 CST 12-21). Pre-restart arriving blips are normal 60 s holds be...
-  - `organic_evidence_2026_10_03`: DISPOSED (soak exit): MET. HA restarted 00:37 CDT 10-03 with the house asleep; sensor.ura_coordinator_manager_house_state read 'sleep' on every recorder row 05:30-07:10Z including the first post-boot row (05:37:35Z) - no away/arriving pl...
-  - `evidence_2026_09_29_1917`: Second data point, awake house: restart at ~19:17 (v5.103.25) with house state home_evening; after boot the house read away, then returned to home_evening at 19:21:56 (about 4 min). So the boot transient is not sleep-specific: any restar...
+_(none)_
 
 ## 🧭 Pre-planning (15)
 _idea being decomposed_
@@ -762,11 +752,11 @@ _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
-_created 2026-12-07 14:10 · updated 2026-12-19 08:20_
-- **⏰ Due:** 2026-12-22 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
+_created 2026-12-07 14:10 · updated 2026-12-22 02:14_
+- **⏰ Due:** 2026-12-29 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
 - **Origin:** 2026-12-07 - Operator: 'read latest update to kiosk satellite and see if v9 can be ported to kiosk satellite as a native dashboard. And if not the ura v8 Lovelace version' (https://kiosksatellite.com/docs/native-dashboards/)
 - **Next:** Task 3: operator reviews device shots (sent 19:03). Then: 15.6in check on Master (daytime), merge ks-native-fidelity to develop, Tier 2 reviews A+B, D0/D3/D4/D5 (Homelab told). V9-PANEL-LOAD-FLAKE-1 investigation in parallel.
-- **Forensic keys (24):**
+- **Forensic keys (25):**
   - `tier`: 1
   - `findings_2026_12_07`: KS 2026.12.3 (07 Dec) introduced native dashboards, 2026.12.4 added Gauge/Stack + on-screen-only entity reads. Vendor numbers, Echo Show 8, one dashboard: open 14.3 s vs 0.6 s, CPU 69.5% vs 2.4%, memory 556 vs 215 MB. Model = HA sections...
   - `ha_config_2026_12_08_aggregates`: [23:55 update: package regenerated with energy, energy_raw (5-min trigger), energy_series, security and climate sensors; installed via template.reload; attribute sizes 66-2700 B.] RESIDUAL: add a recorder exclude for sensor.ura_wall_* (d...
@@ -791,6 +781,7 @@ _created 2026-12-07 14:10 · updated 2026-12-19 08:20_
   - `ks_gap_watch_2026_12_15`: Ran ks_release_watch.py 02:2x CST (rc 10): ks_version_seen 2026.12.6, 13 newer releases (2026.12.7-2026.12.19). Keyword matches: chart_card (12.8, 12.12, 12.13 Mini graph history up to a year, 12.14 Statistic card from long-term statisti...
   - `recheck_2026_12_19_overnight`: The wall aggregates energy template still errors: HA system_log shows 'No filter named regex_split' x19 since 12-18 09:31 CST (template on sensor.ura_energy_coordinator_battery_strategy). The one-line regex_replace fix recorded 12-12 is ...
   - `fixed_2026_12_19_regex_split`: Applied 08:20 (morning check): live /config/packages/ura_wall_aggregates.yaml line now {{ ew | regex_replace('[.;].*$', '') if ew else '' }} (backup .claude/scratch/ura_wall_aggregates.yaml.bak-20261219-regexsplit); same line committed o...
+  - `gap_watch_2026_12_22`: Ran scripts/ura_v9/ks_release_watch.py: ks_version_seen 2026.12.6, 23 newer releases (to 2026.12.29). Keyword matches only, none verified on a panel: chart cards (12.8-12.27) -> home.tiles, energy.charts; popups/page depth (12.8-12.28) -...
 
 ### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **in_progress**
@@ -2127,16 +2118,16 @@ _created 2026-12-16 · updated 2026-12-21 02:25_
 
 ### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **waiting_me** - approval: **unreviewed**
-_created 2026-12-20 17:47 · updated 2026-12-21 15:30 · refined ×2_
+_created 2026-12-20 17:47 · updated 2026-12-22 02:14 · refined ×2_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: watch for the hallway ghost under normal occupancy; decide on any temp mask removal.
 - **Problem / Solution:**
   - Problem: with every resident away, Madrone stays 'home' because the Master Hallway camera (Frigate) has reported one person since 17:10 and the census counts it as one unidentified person inside; a snapshot at 17:46 shows an empty hallwa...
 - **Origin:** 2026-12-20 - Operator: 'Why is Ezinne showing at home. What's sticking her?' -> her stale tracker removed; the house then stayed home_day on a camera census of 1.
 - **Why:** Live 12-20 17:46: person.ezinne not_home after removing the stale mobile_app tracker; sensor.ura_presence_coordinator_presence_house_state home_day (inferred), census_count 1, residents_home 0, all_tracked_persons_away True; sensor.ura_c...
-- **Next:** Me: 12-21 11:00 verify the mask holds; at return remove it.
+- **Next:** Me, at the family return (due 01-02): remove the temporary hallway mask. Before then, one re-count of all-away camera flips since 12-21; if HVAC reacts more than about once a day, plan a require-corroboration-before-home_day rule (Tier 2...
 - **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
 - **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
-- **Forensic keys (12):**
+- **Forensic keys (14):**
   - `prior_art_2026_12_20`: Prior-art probe (ura-prober): the guard EXISTS and did not fail. Stuck-Signal D1 (v5.35.0 0192ac2c3, never-zero rule v5.36.1) in camera_census.py:3035-3221 discounts an interior Frigate count held >0 for DEFAULT_STUCK_CAMERA_HOURS=3.0 (c...
   - `root_cause`: D1's 3 h/6 h windows were tuned for the 11 h foyer hold and have no fast path for an interior, single-source, non-active detection while every tracked resident is away; it holds the trust census and therefore the house state for up to 3 h.
   - `fix_plan`: Extend D1 (not a new guard): fast path when count>0 AND the same Frigate device's active count (resolved via registry device, not suffix) has been 0 for N min (knob, e.g. 15-20) AND no area corroboration AND all_tracked_persons_away -> d...
@@ -2149,8 +2140,10 @@ _created 2026-12-20 17:47 · updated 2026-12-21 15:30 · refined ×2_
   - `revival_trigger_d1`: A second interior camera shows an all-away hold >=30 min with no area corroboration, or Master Hallway recurs on >=3 days with residents away, or a false arriving edge is shown to cost something (vacation clear / away actuator release).
   - `overnight_check_2026_12_21`: Partial, overnight only (HA recorder 02:15): binary_sensor.master_hallway_person_occupancy stayed off from 17:47:57 12-20 (one unavailable blip at the 19:55 restart), person_count 0, census people_around 0, house state away since 17:48:4...
   - `verify_2026-12-21`: 0 on-states for binary_sensor.master_hallway_person_detected / _person_occupancy since 12-20 18:10 CST (recorder); house state stayed away (only 60s post-restart 'arriving' blips at 15:13/15:20/15:26, see HOUSE-STATE-SLEEP-LOST-ON-RESTAR...
+  - `INSTANCE_2026_12_22_other_cameras`: Same class on two OTHER cameras on 12-21, family away. (1) Game Room (Frigate playroom, 0.78): event 15:38:58-15:45:43, census 1 from 15:43:26 -> house arriving -> home_day 15:44:34 -> away 15:46:34; HVAC zone_1 went away -> home -> away...
+  - `correction_2026_12_22`: The 12-20 audit line "Master Hallway is the ONLY camera with an all-away hold" was true for its window but no longer: Game Room did it on 12-21. The "no HVAC writes" cost finding also no longer holds (one 2-minute zone_1 Home).
 
-## 🚀 Shipped (organic open) (9)
+## 🚀 Shipped (organic open) (8)
 _live, awaiting proof_
 
 ### `V9-WIGTON-ENERGY-TAB-1` - Wigton v9 gets an Energy tab built around its car charger — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -2301,32 +2294,7 @@ _created 2026-12-20 11:49 · updated 2026-12-22 02:09 · refined ×6_
   - `operator_2026-12-21_hide_setup`: 'After it hits 75%, a checkbox to hide the tab should show up so training can essentially fad einto the background. As setting in URA (house level?) should control visibility?' -> design: Setup becomes a v9 tab (nav buttons are cards and...
   - `progress_2026-12-22_ship`: Shipped in v5.109.9. Madrone after its 02:06 restart: switch.ura_coordinator_manager_show_setup_page = on (S1 PASS at Madrone). The dashboard save is pending (see due).
 
-### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _#8 · WSJF 0.8 · v5 tc3 u2 /e13_
-thread: **energy** - status: **shipped_organic** - approval: **approved**
-_created 2026-12-18 02:06 · updated 2026-12-21 02:26 · initial_
-- **⏰ Due:** 2026-12-26 09:00
-- **Problem / Solution:**
-  - Problem: when an EV is charging, URA holds the home battery reserve so the battery is not drained into the car. It does this by sending the reserve value to Enphase on every 5-minute decision tick, even when the battery already holds tha...
-- **Origin:** 2026-12-18 - Overnight 12-18: anomaly_log battery_write_churn reserve_soc 13 writes/h at 01:19 CST; traced in recorder call_service events.
-- **Next:** Dispose by 12-26 (one query after any real overnight EV charge): reserve_write activity rows <= 2 per charging hour, zero churn anomaly rows since 12-19 12:39Z, and EV power > 1 kW in the window (SPAN sensor.span_panel_garage_a_evse_powe...
-- **Tags:** tier-3, measure-before-build, no-fabrication-verify
-- **Parsimony:** [AMBIGUOUS - operator pick (Tier 3)] During an EVSE hold URA dispatches an unchanged reserve value to Enphase every tick.
-- **Refs:** custom_components/universal_room_automation/domain_coordinators/energy.py; custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
-- **Forensic keys (12):**
-  - `tier`: 3
-  - `evidence_2026_12_18`: Recorder events (read-only, 02:0x CST): number.set_value value=48 on number.iq_battery_hacs_battery_reserve at 00:09:03 and every 5 min after (17 calls 00:09-01:29; 24 on 12-18 by 02:00, all value 48). Live entity already reads 48, pendi...
-  - `gate_2026_12_18`: (1) VALIDITY: STILL-REAL, measured tonight. (1b) CONFIG-FIRST: no knob - raising the churn limit only hides it; the EVSE hold enable switch would drop the protection. (2) PRIOR-ART: REUSE the pre-write hardware read already taken for the...
-  - `paged_2026_12_18_overnight`: Paged 02:08 CST in one quiet notification (notify.madronehapushover via HA REST, priority -1).
-  - `build_2026_12_18`: Built 2026-12-18 on fix/evse-hold-reserve-dedupe (931dffda7 + fix-up 6caeed251 + docs fa7423901). Operator: 'Yes fix this but first find out why' -> audit AUDIT_evse_hold_reserve_resend_prior_art.md (accident: v3.11.0 overlay append neve...
-  - `validated_suite_2026_12_18`: Full-suite name-diff 6caeed251 vs 6a27cf0b0 (URA_SOURCE_MUTATION=1): 0 new failures (18 vs 23 failed; 5 gone in test_dp_drain_target_value_stamp.py, mechanism not verified); isolated changed files 0/0; new file 85 passed; D7 hygiene 58 p...
-  - `operator_2026_12_19_deploy`: Deploy the battery reserve fix at the next morning window
-  - `validated_suite_2026_12_19`: Full-suite name-diff 12-19: candidate/rel-1219-morning 6ff683bc3 vs develop 7c181ba64 = 17->19 failed; the 2 NEW are b2b_ii order flakes (isolated PASS on both trees), none GONE. candidate/rel-1219-followup bf9884953 = exactly develop's ...
-  - `evidence_2026_12_19_overnight`: HA system_log (websocket read 2026-12-19 02:02 CST): 'Energy: failed to execute number.set_value on number.iq_battery_hacs_battery_reserve' x2, first 12-18 21:04 CST (energy.py:8729). Real reserve-write failures in the field, consistent ...
-  - `deployed_2026_12_19`: v5.108.61 installed + restarted 06:35 CST, clean boot (0 URA ERROR in Loki).
-  - `organic_check_2026_12_20_overnight`: PARTIAL, charge still running at read time (URA DB ura_activity_log + anomaly_log, 02:0x CST). Tonight's off-peak onset released at 06:03Z (00:03 CST) and both EV chargers were switched on; from then to 08:0xZ: 0 reserve_write rows (last...
-  - `organic_check_2026_12_21`: NOT YET EVALUABLE: no real EV charge since the ship (SPAN garage A EVSE max 5.5 W, minute-average sensors 0, in the 00:00-05:00 windows of 12-19/20/21; house away). Partial: reserve_write rows <= 1/hour in the charge-intent windows; zero...
-
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#9 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#8 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 10:40 · updated 2026-12-21 15:41 · refined ×7_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: first real Garage A drive-in/out by Oji (allowlisted). Check garage_auto_car_last_gone path cross_agree, departure sources, no open from a car count; then disposition.
@@ -4764,8 +4732,47 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (551)
+## ✅ Done (553)
 _closed, evidence in refs_
+
+### `HOUSE-STATE-SLEEP-LOST-ON-RESTART-1` - An HA restart at night loses the house Sleep state (it comes back Away, then Home Night), so HVAC switches bedrooms' zones from Sleep to Home — _WSJF 5.0 · v7 tc6 u2 /e3_
+thread: **presence** - status: **done**
+_created 2026-09-29 03:20 · updated 2026-12-22 02:14_
+- **Origin:** 2026-09-29 - observed after the 03:01 v5.103.23 deploy restart (orchestrator restarted during sleep, against the hostile-timing rule; memory feedback_no_restart_during_sleep)
+- **Why:** Recorder: sensor.ura_coordinator_manager_house_state went sleep (since 00:09:28) -> away at 03:03:40 (boot) -> arriving 03:07:08 -> home_night 03:08:08, and stayed home_night. HVAC then wrote zone_1 and zone_2 sleep -> home at 03:07:41 (...
+- **Next:** None. Restart question answered: no consumer acted. The camera-driven blips are tracked on CENSUS-STATIONARY-CAMERA-PHANTOM-1.
+- **Tags:** presence, house-state, restart, hvac-impact, live-incident
+- **Forensic keys (4):**
+  - `measured_2026_12_22_overnight`: Measured from ura_activity_log, notification_log and the recorder. The three blips right after restarts (12-21 15:13:36, 15:20:49, 15:26:32 CST, trigger=occupancy_change) each followed the Master Closet radar (binary_sensor.mmwave_lux_te...
+  - `INSTANCE_2026-12-21_away_arriving_blip`: Madrone, everyone abroad, house state away: after each restart / CM options save the presence house state went away -> arriving (~60 s) -> away (15:13:36, 15:20:49, 15:26:32 CST 12-21). Pre-restart arriving blips are normal 60 s holds be...
+  - `organic_evidence_2026_10_03`: DISPOSED (soak exit): MET. HA restarted 00:37 CDT 10-03 with the house asleep; sensor.ura_coordinator_manager_house_state read 'sleep' on every recorder row 05:30-07:10Z including the first post-boot row (05:37:35Z) - no away/arriving pl...
+  - `evidence_2026_09_29_1917`: Second data point, awake house: restart at ~19:17 (v5.103.25) with house state home_evening; after boot the house read away, then returned to home_evening at 19:21:56 (about 4 min). So the boot transient is not sleep-specific: any restar...
+
+### `EC-EVSE-HOLD-RESERVE-RESEND-1` - While an EV charges, URA re-sends the same battery reserve to Enphase every 5 minutes (12 cloud writes an hour), which also trips the write-churn alarm — _WSJF 0.8 · v5 tc3 u2 /e13_
+thread: **energy** - status: **done** - approval: **approved**
+_created 2026-12-18 02:06 · updated 2026-12-22 02:14 · initial_
+- **Problem / Solution:**
+  - Problem: when an EV is charging, URA holds the home battery reserve so the battery is not drained into the car. It does this by sending the reserve value to Enphase on every 5-minute decision tick, even when the battery already holds tha...
+- **Origin:** 2026-12-18 - Overnight 12-18: anomaly_log battery_write_churn reserve_soc 13 writes/h at 01:19 CST; traced in recorder call_service events.
+- **Next:** None. Closed by the overnight pass 12-22: discriminator met on a real charge.
+- **Tags:** tier-3, measure-before-build, no-fabrication-verify
+- **Parsimony:** [AMBIGUOUS - operator pick (Tier 3)] During an EVSE hold URA dispatches an unchanged reserve value to Enphase every tick.
+- **Refs:** custom_components/universal_room_automation/domain_coordinators/energy.py; custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
+- **Forensic keys (14):**
+  - `tier`: 3
+  - `evidence_2026_12_18`: Recorder events (read-only, 02:0x CST): number.set_value value=48 on number.iq_battery_hacs_battery_reserve at 00:09:03 and every 5 min after (17 calls 00:09-01:29; 24 on 12-18 by 02:00, all value 48). Live entity already reads 48, pendi...
+  - `gate_2026_12_18`: (1) VALIDITY: STILL-REAL, measured tonight. (1b) CONFIG-FIRST: no knob - raising the churn limit only hides it; the EVSE hold enable switch would drop the protection. (2) PRIOR-ART: REUSE the pre-write hardware read already taken for the...
+  - `paged_2026_12_18_overnight`: Paged 02:08 CST in one quiet notification (notify.madronehapushover via HA REST, priority -1).
+  - `build_2026_12_18`: Built 2026-12-18 on fix/evse-hold-reserve-dedupe (931dffda7 + fix-up 6caeed251 + docs fa7423901). Operator: 'Yes fix this but first find out why' -> audit AUDIT_evse_hold_reserve_resend_prior_art.md (accident: v3.11.0 overlay append neve...
+  - `validated_suite_2026_12_18`: Full-suite name-diff 6caeed251 vs 6a27cf0b0 (URA_SOURCE_MUTATION=1): 0 new failures (18 vs 23 failed; 5 gone in test_dp_drain_target_value_stamp.py, mechanism not verified); isolated changed files 0/0; new file 85 passed; D7 hygiene 58 p...
+  - `operator_2026_12_19_deploy`: Deploy the battery reserve fix at the next morning window
+  - `validated_suite_2026_12_19`: Full-suite name-diff 12-19: candidate/rel-1219-morning 6ff683bc3 vs develop 7c181ba64 = 17->19 failed; the 2 NEW are b2b_ii order flakes (isolated PASS on both trees), none GONE. candidate/rel-1219-followup bf9884953 = exactly develop's ...
+  - `evidence_2026_12_19_overnight`: HA system_log (websocket read 2026-12-19 02:02 CST): 'Energy: failed to execute number.set_value on number.iq_battery_hacs_battery_reserve' x2, first 12-18 21:04 CST (energy.py:8729). Real reserve-write failures in the field, consistent ...
+  - `deployed_2026_12_19`: v5.108.61 installed + restarted 06:35 CST, clean boot (0 URA ERROR in Loki).
+  - `organic_check_2026_12_20_overnight`: PARTIAL, charge still running at read time (URA DB ura_activity_log + anomaly_log, 02:0x CST). Tonight's off-peak onset released at 06:03Z (00:03 CST) and both EV chargers were switched on; from then to 08:0xZ: 0 reserve_write rows (last...
+  - `organic_check_2026_12_21`: NOT YET EVALUABLE: no real EV charge since the ship (SPAN garage A EVSE max 5.5 W, minute-average sensors 0, in the 00:00-05:00 windows of 12-19/20/21; house away). Partial: reserve_write rows <= 1/hour in the charge-intent windows; zero...
+  - `organic_evidence_2026_12_22`: MET (URA DB + HA recorder/statistics). Real charge 12-19 12:53:57-13:47:55 CST at up to 12.2 kW (sensor.span_panel_garage_a_evse_power, 216 samples above 1 kW). The EV hold ran 12:58:56-13:53:59 CST and wrote the reserve ONCE (65 -> 85, ...
+  - `correction_2026_12_22`: WRONG on this card (organic_check_2026_12_21): "no real EV charge since the ship". That pass only read the 00:00-05:00 windows and missed the 12-19 midday charge.
 
 ### `EC-FUNCTION-ISOLATION-1` - Split the energy coordinator into separately switchable functions so one missing piece can't drag the others in — _WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **energy** - status: **done** - approval: **unreviewed**
