@@ -82,5 +82,7 @@ Repair from this release.
 | Houses back in the right state | PASS | Madrone `sensor.universal_room_automation_house_state` = away; Wigton = home_day |
 | Unset path unchanged (INV-C) | PASS | every `sensor.ura_hvac_coordinator_*zone_*_status` `comfort_ranges` source = house for home/sleep/away/vacation at both houses; Wigton ecobees hold 72/77 (house Home), Madrone Carriers on away |
 | No new URA errors after restart | PASS | log scan: one Energy `switch.turn_on` failure on a Moes Wi-Fi smart plug (device offline, not this release); no hvac/config_flow tracebacks |
-| L1/L3/L3b Master Suite 71/76, 69/74, 67/77 | PENDING operator | needs the zone ranges entered (operator chose to enter them); then L1 read within minutes, L3 after Wigton Sleep, L3b on next Away |
-| House-value hints and preset-named errors in the form | PENDING operator | seen when the operator opens Zone comfort ranges |
+| L1 Master Suite Home 71/76 | PASS | ranges entered 14:36 via the Zone Manager options flow (operator asked me to); `climate.study_hallway_ecobee_master_suite` target 71/76 at 14:41 (next pass); `sensor.ura_hvac_coordinator_50_zone_1_status` comfort_ranges home/sleep/away source=zone, vacation house; other ecobees stayed 72/77; no manual/override log line, no zone_comfort Repairs |
+| Explicit ranges on the other zones | PASS (saved) | Upstairs and Downstairs set to Omonele's doc picks 72/77, 71/76, 68/78 (same as house); Downstairs value mirrored to Entertainment Zone (shared thermostat) |
+| L3 Sleep 69/74 Master Suite, 71/76 others; L3b Away 67/77 | PENDING | Sleep check 23:20 tonight (card due); Away on next Wigton away |
+| House-value hints in the form | PASS | form placeholders returned `house_home` 72 heat / 77 cool etc. for Master Suite |
