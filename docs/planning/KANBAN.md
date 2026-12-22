@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-21T21:28:47-06:00_ - _Data commit: `ba5576951244`_ - _last_reconciled: 2026-12-21_
+_Generated: 2026-12-21T21:36:13-06:00_ - _Data commit: `2255439a59d5`_ - _last_reconciled: 2026-12-21_
 
 
 ## Columns
@@ -12,8 +12,8 @@ _Generated: 2026-12-21T21:28:47-06:00_ - _Data commit: `ba5576951244`_ - _last_r
 | 📥 Inbox | 0 |
 | 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 15 |
-| 📝 Planned | 31 |
-| 🔨 In progress | 6 |
+| 📝 Planned | 30 |
+| 🔨 In progress | 7 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 6 |
@@ -255,7 +255,7 @@ _updated 2026-10-21 22:05_
   - `verified_capabilities`: Per-room MQTT identity already fleet-safe: clientId wall-tablet-<room>, topics home/wallpanel/<room>/{led,sensors,status}; LWT availability; self-registers via MQTT Discovery (no YAML).
   - `orchestrator_assessment`: HIGHEST VALUE IS THE SENSORS, NOT THE CONTROL SURFACE. Per-room lux is a first-class input URA's lighting logic already consumes; a tablet in every room is a lux+temp+humidity fleet arriving for free. That likely beats the quick-action U...
 
-## 📝 Planned (31)
+## 📝 Planned (30)
 _has plan / acceptance_
 
 ### `DASH-ANOMALY-COVERAGE-BADGE-1` - PWA badge shows anomaly severity only: add coverage (e.g. HVAC 3/5 partial) so blind coordinators are visible without reading attributes — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
@@ -742,23 +742,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
 
-### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#30 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
-thread: **hvac** - status: **planned** - approval: **unreviewed**
-_created 2026-12-20 12:48 · updated 2026-12-21 19:21 · refined_
-- **Problem / Solution:**
-  - Problem: URA lets each zone have its own cooling range (Dynamic Preset Management) but every zone gets the same house-wide heating numbers, and DPM only runs inside the Energy coordinator, so a house without solar/battery gets no per-zon...
-- **Origin:** 2026-12-20 - Operator on Wigton climate: 'we built all this thermostat abstraction layer in URA for this purpose. Does it not work' / 'We have DPM' / 'It adjusts the range' / 'what is the most parsimonious and smallest change we can make...
-- **Why:** Verified 12-20: PresetOverride.heat_low/heat_high are 'reserved; not exposed' (preset_overrides.py:40-66); DPM emits only cool_low/cool_high (both cooling bounds) per zone per weather bucket (dynamic_preset.py:927-958); S10 always takes ...
-- **Next:** Dispatch Build 1 (hold_style range default + note_hold_mismatch trip-wire) to ura-super-builder when a builder slot frees (cap 2); then Build 2 (zone_baseline + 8 fields + E2-E13); 4 code reviews A/B/C/D each; re-enable Wigton HVAC; live...
-- **Tags:** tier-2db, institutional-context, numbers-get-knobs, hvac-state-of-play-required
-- **Parsimony:** [BUILD (portability), after the garage + training arcs per operator order; Wigton today: Omonele sets ecobee comfort settings.] No per-zone heating range anywhere in URA.
-- **Refs:** docs/planning/PLANNING_wigton_climate_stage.md
-- **Forensic keys (3):**
-  - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
-  - `finding_2026-12-21_half_built`: Operator: 'I thought we built this already?' Half right. Per-zone overrides exist (domain_coordinators/preset_overrides.py: PresetOverride.zone_id, get_active_overrides, resolve_range) and drive guest mode + DPM per zone, but resolve onl...
-  - `plan_reviews_2026-12-21`: Tier 3 plan reviews: completeness FIX-PLAN (HIGH select-style x per-zone), build-prediction FIX-PLAN (H1 _CTX.baseline signature, H2 fields not clearable). All folded in 079396e60 as one clean doc; orchestrator rulings: per-zone pair for...
-
-### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#31 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#30 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **planned** - approval: **unreviewed**
 _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -773,7 +757,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (6)
+## 🔨 In progress (7)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -996,6 +980,23 @@ _created 2026-11-12 22:00 · updated 2026-11-17 02:07_
   - `operator_2026_11_14_names_and_window`: Switch label: Vision Assisted Census (helper: Show people counts that include AI vision of door crossings. Off uses sensors only. Never affects Away, security or locks.). Checkpoint window: 15 mins (CROSSING_VISION_LEDGER_EMPTY_RESET_S =...
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
+
+### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#7 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+thread: **hvac** - status: **in_progress** - approval: **unreviewed**
+_created 2026-12-20 12:48 · updated 2026-12-21 21:54 · refined_
+- **Problem / Solution:**
+  - Problem: URA lets each zone have its own cooling range (Dynamic Preset Management) but every zone gets the same house-wide heating numbers, and DPM only runs inside the Energy coordinator, so a house without solar/battery gets no per-zon...
+- **Origin:** 2026-12-20 - Operator on Wigton climate: 'we built all this thermostat abstraction layer in URA for this purpose. Does it not work' / 'We have DPM' / 'It adjusts the range' / 'what is the most parsimonious and smallest change we can make...
+- **Why:** Verified 12-20: PresetOverride.heat_low/heat_high are 'reserved; not exposed' (preset_overrides.py:40-66); DPM emits only cool_low/cool_high (both cooling bounds) per zone per weather bucket (dynamic_preset.py:927-958); S10 always takes ...
+- **Next:** Full-suite name-diff (no NEW failing names) -> operator Tier-3 go -> deploy v5.109.9 -> Wigton HVAC on (observation off, arrester ON, Omonele immune) + v9 Climate regenerate + live L1-L3 + arrester-ledger one-shot -> Build 2 (per-zone he...
+- **Tags:** tier-2db, institutional-context, numbers-get-knobs, hvac-state-of-play-required
+- **Parsimony:** [BUILD (portability), after the garage + training arcs per operator order; Wigton today: Omonele sets ecobee comfort settings.] No per-zone heating range anywhere in URA.
+- **Refs:** docs/planning/PLANNING_wigton_climate_stage.md
+- **Forensic keys (4):**
+  - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
+  - `finding_2026-12-21_half_built`: Operator: 'I thought we built this already?' Half right. Per-zone overrides exist (domain_coordinators/preset_overrides.py: PresetOverride.zone_id, get_active_overrides, resolve_range) and drive guest mode + DPM per zone, but resolve onl...
+  - `plan_reviews_2026-12-21`: Tier 3 plan reviews: completeness FIX-PLAN (HIGH select-style x per-zone), build-prediction FIX-PLAN (H1 _CTX.baseline signature, H2 fields not clearable). All folded in 079396e60 as one clean doc; orchestrator rulings: per-zone pair for...
+  - `progress_2026-12-21_b1_reviews`: Build 1 (ecobee range hold) on build/dpm-per-zone-heat-b1, head 8a42cbafd + develop merged (c8792580a). Reviews: A SHIP (4 LOW doc); B FIX-REQUIRED (no-claim mis-read as manual, trip-wire silent under gate d, O2 dropped) -> fixed in fix-...
 
 ## 🔍 Review (3)
 _under review_
