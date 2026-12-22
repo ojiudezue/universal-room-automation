@@ -5,6 +5,7 @@ import re
 
 from views import tile, view, small_btn, TEMPLATES, vscale, back_bar
 import js
+import setup_page
 
 
 def sw_row(entity, label, tap=None, conf=None, icon=None, txt=None):
@@ -1020,7 +1021,8 @@ def health(R):
                                                           "target": {"entity_id": U("button.ura_hvac_coordinator_rebaseline_airflow", required=False)},
                                                           "confirmation": {"text": "Re-baseline airflow? Use only after a filter change or duct work: the airflow check re-learns its normal static pressure from the next runs."}},
                                   w="100%", h="44px", radius="12px")]
-                  if hv_on and U("button.ura_hvac_coordinator_rebaseline_airflow", required=False) else []), 6)
+                  if hv_on and U("button.ura_hvac_coordinator_rebaseline_airflow", required=False) else [])
+               + [c for c in [setup_page.health_show(R, sw_row)] if c], 6)
     ctl = tile("ctl", r"""return CSS+`${hd('heart','Owner controls','URA systems')}`;""", vis=vis, extra={"s": (sw, at("74px"))}, css=[{"cursor": "default"}, {"height": "calc(100vh - 32px)"}])
     deny = tile("rows", r"""return CSS+`<div class="mid dim">House health is on Oji’s account only.</div>`;""".replace("Oji’s", f"{first}’s"),
                 vis=[{"condition": "user", "users": [u["id"] for u in R.users if u["id"] != owner and not u.get("system_generated")]}])

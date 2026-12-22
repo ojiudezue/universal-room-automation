@@ -30,6 +30,7 @@ PAGES = {
     "people": ["people.persons"],
     "health": ["health.overview", "health.devices_offline"],
     "actions": ["actions.page"],
+    "setup": ["setup.page"],
 }
 
 # v9 page path -> native view path (§6 step 5); anything unmapped goes to "home".

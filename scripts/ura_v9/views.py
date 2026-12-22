@@ -22,7 +22,10 @@ TILE_CSS = [
 ]
 NAV_ITEMS = {"home": ("home", "Home"), "actions": ("power", "Quick actions"), "rooms": ("door", "Rooms"), "climate": ("thermo", "Climate"),
              "energy": ("bolt", "Energy"), "security": ("shield", "Security"), "car": ("car", "Car"), "cameras": ("eye", "Cameras"),
-             "people": ("users", "People"), "health": ("heart", "House health")}
+             "people": ("users", "People"), "health": ("heart", "House health"),
+             "setup": ("check", "Setup")}
+# Setup (DECISION-TRAINING-MODE-1 D5): its nav button shows only while this switch is on (set by build()).
+SETUP_SWITCH = None
 # The rail for the house being built: house.House.pages() order (set by build()). Default = Madrone's full set.
 NAV = [(p, *NAV_ITEMS[p]) for p in ("home", "actions", "rooms", "climate", "energy", "security", "people", "health")]
 
@@ -149,6 +152,8 @@ def rail(active, owner):
         }
         if path == "health":
             b = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": b}
+        elif path == "setup":
+            b = {"type": "conditional", "conditions": [{"condition": "state", "entity": SETUP_SWITCH, "state": "on"}], "card": b}
         cards.append(b)
     # Way out of the kiosk: the same page with kiosk_mode switched off (?disable_km shows HA's header + sidebar).
     # Not "/": once v9 is the default dashboard, "/" lands back on v9 with the sidebar hidden, a loop with no way out.
@@ -567,9 +572,13 @@ def _stat_name(R, t):
 def build(R):
     import rooms
     import pages
-    global NAV
+    import setup_page
+    global NAV, SETUP_SWITCH
     H = R.house
     P = H.pages()
+    SETUP_SWITCH = R.ura(setup_page.SWITCH_UID, required=False)
+    if SETUP_SWITCH:
+        P = P + ["setup"]
     NAV = [(p, *NAV_ITEMS[p]) for p in P]
     vs = [home(R)]
     if "actions" in P:
@@ -591,6 +600,8 @@ def build(R):
     if "people" in P:
         vs.append(pages.people(R))
     vs += (lambda h: h if isinstance(h, list) else [h])(pages.health(R))
+    if SETUP_SWITCH:
+        vs.append(setup_page.setup(R))
     phoneify(vs)
     return {"kiosk_mode": {"hide_header": True, "hide_sidebar": True}, "button_card_templates": TEMPLATES, "views": vs}
 
