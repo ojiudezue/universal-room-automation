@@ -232,6 +232,12 @@ features:
     desktop: full
     tablet: full
     phone: full
+  setup.page:
+    page: setup
+    native: {status: none, blocked_on: design, why: "the Setup checklist is an owner-facing v9 page shown while the Show-setup switch is on; the wall panel does not carry it"}
+    desktop: full
+    tablet: full
+    phone: full
 
 # native view -> features it carries; every view of the native document must appear here.
 native_views:

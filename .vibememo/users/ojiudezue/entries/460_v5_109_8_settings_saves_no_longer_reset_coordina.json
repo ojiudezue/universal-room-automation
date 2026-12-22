@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "460",
+  "author": "ojiudezue",
+  "session_id": "claude_20261222_032847_ship_v5_109_8",
+  "timestamp": "2026-12-22T03:28:47Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.8 shipped: Settings saves no longer reset Coordinator Manager switches to defaults (CM rebind after parent reload)",
+  "summary": "Settings saves no longer reset Coordinator Manager switches to defaults (CM rebind after parent reload)",
+  "why": "A live Wigton HVAC save flipped charge-by-rate ON under a flat rate. Reviews found a per-switch write hold missed the 30 s entity poll on ~14 switch classes, so the fix moved to one snapshot-and-reassert at the lifecycle seam; review D then narrowed it to restorable operator entities so sensors never get phantom state changes.",
+  "implications": "Shipped EC-SWITCH-RESTORE-ON-RELOAD-1 at v5.109.8; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.8.md (Live criteria).",
+  "revisit_trigger": "If a CM entity still restores a default after a settings save, check rebind_misses on the setup-duration sensor and whether the change was area/device targeted mid-window.",
+  "refs": {
+    "cards": [
+      "EC-SWITCH-RESTORE-ON-RELOAD-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.8.md"
+    ],
+    "release_notes": "A CM options save that rebuilds the coordinators no longer flips operator switches back to defaults: URA snapshots every restorable CM switch/number/select/time at parent unload and re-asserts it before the CM entry saves restore state, then reloads the CM entry once so entities rebind to the new coordinators. Operator changes in the window win. Fixes the 12-21 Wigton charge-by-rate flip."
+  }
+}

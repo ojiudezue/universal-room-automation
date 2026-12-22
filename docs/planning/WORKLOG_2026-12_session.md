@@ -26,3 +26,4 @@
 - 2026-12-21 15:08 **v5.109.5** — v5.109.5: the garage camera confirms a car came or went (cards: DECISION-TRAINING-MODE-1,GARAGE-ONE-STEP-TURN-ON-1,GARAGE-ARRIVE-DEPART-AUTO-1)
 - 2026-12-21 15:21 **v5.109.6** — v5.109.6 — Publish the garage controller snapshot (cards: GARAGE-ARRIVE-DEPART-AUTO-1)
 - 2026-12-21 15:35 **v5.109.7** — URA v5.109.7 — Garage: show the derived cameras right after start (cards: GARAGE-ARRIVE-DEPART-AUTO-1)
+- 2026-12-21 21:28 **v5.109.8** — URA v5.109.8: settings saves no longer reset switches to their defaults (cards: EC-SWITCH-RESTORE-ON-RELOAD-1)

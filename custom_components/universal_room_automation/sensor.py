@@ -1,6 +1,6 @@
 """Sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.7
+# Universal Room Automation vv5.109.8
 # Build: 2026-01-04
 # File: sensor.py
 # v3.3.1.3: Fixed PersonLikelyNextRoomSensor/PersonCurrentPathSensor __init__ signature
@@ -18451,6 +18451,11 @@ class URASetupDurationSensor(AggregationEntity, SensorEntity):
                 "completed_at": telem.get("completed"),
                 "coordinator_count": telem.get("coordinator_count"),
                 "room_count": telem.get("room_count"),
+                # EC-SWITCH-RESTORE-ON-RELOAD-1 D3: display only; the
+                # counters live in hass.data (cm_rebind.cm_rebind_stats).
+                "cm_rebind": dict(
+                    self.hass.data.get(DOMAIN, {}).get("cm_rebind_stats") or {}
+                ),
             }
         except Exception:
             _LOGGER.debug("URASetupDurationSensor: extra_state_attributes read failed", exc_info=True)
