@@ -1,0 +1,19 @@
+{
+  "format_version": "2.0",
+  "author": "ojiudezue",
+  "session_id": "a8e9df0b",
+  "timestamp": "2026-12-21T19:14:32-06:00",
+  "entry_id": "458",
+  "type": "pivot",
+  "weight": "critical",
+  "title": "ecobee: hold URA's range by default, stop trusting the thermostat's own comfort settings",
+  "summary": "Tonight's Wigton enable failed live: URA selected each ecobee's own Home/Sleep comfort setting (70/75), not Omonele's numbers (72/77), because the adapter deletes a range equal to the baseline and falls back to comfort-select. The plan flips the ecobee default to a range hold (per-thermostat hold-style knob to opt back) and moves per-zone numbers into one zone_baseline() helper that every reader uses, instead of resolve_range.",
+  "why": "Comfort-select only works if someone has made the device comfort settings equal URA's baseline, and HomeKit cannot edit them while the ecobee cloud integration is dead. The operator's rule is portability: no one hand-tunes thermostats. Select-then-upgrade was rejected: a timed state machine plus double write and up to 3 min on wrong numbers, just to keep a nicer label on the thermostat. Per-zone values went into the baseline because resolve_range feeds only S10 and one sensor; wiring heat there would leave the arrester, startup audit and pre-arrival each needing their own lookup, the one-missed-site bug class.",
+  "implications": "Every ecobee preset write becomes a heat_cool range hold; the thermostat screen shows a hold, not 'Home'. The arrester measures wall changes against URA's held legs. Madrone (Carrier) stays byte-identical. Tier 3: two builds, hold style first (fixes Upstairs/Downstairs), zone baseline second (Master Suite).",
+  "revisit_trigger": "An ecobee house where the device comfort settings are kept in sync (cloud integration back), or operators asking for the comfort label on the thermostat.",
+  "refs": [
+    "docs/planning/PLANNING_ecobee_hold_and_per_zone_heat.md",
+    "docs/Coordinator/HVAC_ARCHITECTURE_STATE_OF_PLAY.md C40/C41",
+    "cards DPM-PER-ZONE-HEAT-1, WIGTON-URA-REENABLE-1"
+  ]
+}
