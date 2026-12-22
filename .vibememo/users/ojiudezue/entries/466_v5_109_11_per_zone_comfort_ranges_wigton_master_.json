@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "466",
+  "author": "ojiudezue",
+  "session_id": "claude_20261222_201515_ship_v5_109_11",
+  "timestamp": "2026-12-22T20:15:15Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.11 shipped: Per-zone comfort ranges (Wigton Master Suite heat)",
+  "summary": "Per-zone comfort ranges (Wigton Master Suite heat)",
+  "why": "Omonele picked lower heat for the Master Suite than the rest of Wigton, but URA took heat from one house-wide setting, so Master Suite ran 1-2 degrees warm. Build 2 gives each zone its own range per preset. Tier-3 review found a stale ecobee restore and a relink that wrote to the wrong thermostat; both fixed, mutation-verified, D re-run SHIP, operator go 12-22.",
+  "implications": "Shipped DPM-PER-ZONE-HEAT-1 at v5.109.11; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.11.md (Live criteria).",
+  "revisit_trigger": "Master Suite ecobee holds 71/76 at Home within minutes of the operator entering zone ranges, other Wigton zones unchanged",
+  "refs": {
+    "cards": [
+      "DPM-PER-ZONE-HEAT-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.11.md"
+    ],
+    "release_notes": "Zones can carry their own heat/cool range per preset (Home, Sleep, Away); zones without values keep the house ranges. Ecobee restore and relink fixes from Tier-3 review."
+  }
+}

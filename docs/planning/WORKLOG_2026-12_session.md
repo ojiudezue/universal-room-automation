@@ -29,3 +29,4 @@
 - 2026-12-21 21:28 **v5.109.8** — URA v5.109.8: settings saves no longer reset switches to their defaults (cards: EC-SWITCH-RESTORE-ON-RELOAD-1)
 - 2026-12-22 01:59 **v5.109.9** — URA v5.109.9: ecobee holds URA's numbers by default, hold trip-wire, and the v9 Setup tab (cards: DPM-PER-ZONE-HEAT-1,DECISION-TRAINING-MODE-1)
 - 2026-12-22 10:17 **v5.109.10** — URA v5.109.10: notification digests accept the time the settings form saves (cards: NM-DIGEST-TIME-HHMMSS-1,SUITE-ORDER-POLLUTION-1,TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1)
+- 2026-12-22 14:15 **v5.109.11** — URA v5.109.11: per-zone comfort ranges (Wigton Master Suite runs its own numbers) (cards: DPM-PER-ZONE-HEAT-1)

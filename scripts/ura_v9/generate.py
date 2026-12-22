@@ -53,6 +53,43 @@ def ha_conn():
     return url, tok or cfg["HOMEASSISTANT_TOKEN"]
 
 
+def _compact(o) -> str:
+    return json.dumps(o, separators=(",", ":"), ensure_ascii=False)
+
+
+HA_WS_MAX_BYTES = 4 * 1024 * 1024   # HA websocket_api inbound limit ("Message size ... exceeds limit 4194304")
+SAVE_HEADROOM = 0.90                # refuse a save above 90% of it, so growth is caught before HA drops the socket
+
+
+def hoist_styles(cfg):
+    """Save-time only: move each button-card's extra_styles into a shared button_card_templates entry and reference
+    it by name. The same few CSS blocks repeat on thousands of cards (12-22: 36 strings, 2185 copies, ~700 KB), which
+    pushed the Madrone save past HA's 4 MiB websocket limit. The template goes LAST in the card's template list, so it
+    keeps the precedence the card's own extra_styles had over its other templates. Builds and tests see the unhoisted
+    config; only the saved document and out/ura_v9.json carry the hoisted form."""
+    import copy
+    cfg = copy.deepcopy(cfg)
+    tpls = cfg.setdefault("button_card_templates", {})
+
+    def walk(o):
+        if isinstance(o, dict):
+            xs = o.get("extra_styles")
+            if o.get("type") == "custom:button-card" and isinstance(xs, str):
+                name = "v9_xs_" + hashlib.sha1(xs.encode()).hexdigest()[:10]
+                tpls.setdefault(name, {"extra_styles": xs})
+                del o["extra_styles"]
+                t = o.get("template")
+                o["template"] = ([t] if isinstance(t, str) else list(t or [])) + [name]
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    walk(cfg["views"])
+    return cfg
+
+
 async def ws_run(msgs):
     import aiohttp
     url, tok = ha_conn()
@@ -62,7 +99,7 @@ async def ws_run(msgs):
         await ws.send_json({"type": "auth", "access_token": tok})
         await ws.receive_json()
         for i, m in enumerate(msgs, 1):
-            await ws.send_json(dict(m, id=i))
+            await ws.send_json(dict(m, id=i), dumps=_compact)  # compact: HA caps an inbound frame at 4 MiB
             while True:
                 r = await ws.receive_json()
                 if r.get("id") == i:
@@ -169,6 +206,12 @@ async def save_v9(cfg, force, out=None):
             if chash(live) != state_file.read_text().strip():
                 print(f"REFUSING: live {URL_PATH} config was edited since the last generator save (use --force).")
                 sys.exit(3)
+    size = len(_compact({"type": "lovelace/config/save", "url_path": URL_PATH, "config": cfg, "id": 9}).encode())
+    print(f"save size {size} bytes ({size / HA_WS_MAX_BYTES:.0%} of HA's websocket limit)")
+    if size > HA_WS_MAX_BYTES * SAVE_HEADROOM:
+        print(f"REFUSING: {size} bytes is over {SAVE_HEADROOM:.0%} of HA's {HA_WS_MAX_BYTES}-byte websocket limit; "
+              "shrink the config (hoist more repeated strings into button_card_templates).")
+        sys.exit(6)
     r = await ws_run([{"type": "lovelace/config/save", "url_path": URL_PATH, "config": cfg}])
     print("save", r[0].get("success"), r[0].get("error"))
     if not r[0].get("success"):
@@ -232,7 +275,8 @@ async def main():
         sys.exit(2)
     if a.only != "native":
         out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "ura_v9.json").write_text(json.dumps(cfg, indent=1))
+        saved_cfg = hoist_styles(cfg)
+        (out_dir / "ura_v9.json").write_text(json.dumps(saved_cfg, indent=1))
         (out_dir / "entity_map.json").write_text(json.dumps(R.used_map(), indent=1, sort_keys=True))
     print(f"v9[{HOUSE} /{URL_PATH}]: views={len(cfg['views'])} entities={len(R.used_map())} pages={','.join(R.house.pages())}")
     native_err = None
@@ -244,7 +288,7 @@ async def main():
         except nb.NativeBuildError as e:
             native_err = str(e)
     if a.save and a.only != "native":
-        await save_v9(cfg, a.force, out_dir)  # v9 first: a panel problem never holds back the v9 release
+        await save_v9(saved_cfg, a.force, out_dir)  # v9 first: a panel problem never holds back the v9 release
     if art and a.save and not native_err:
         from native import push
         try:

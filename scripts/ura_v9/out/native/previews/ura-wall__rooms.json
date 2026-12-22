@@ -4,7 +4,8 @@
  "height": 2974.0,
  "ratio": 1.0,
  "uiScale": 1.0,
- "rev": "63481bbbc505",
+ "rev": "9d7dd1bd2b61",
+ "failures": [],
  "view": "rooms",
  "views": [
   {
@@ -1284,11 +1285,11 @@
  ],
  "usable": 1088.0,
  "timing": {
-  "draw": 533,
-  "encode": 667,
-  "readback": 394,
+  "draw": 487,
+  "encode": 757,
+  "readback": 447,
   "pixelRatio": 1.0,
-  "bytes": 431157,
+  "bytes": 398858,
   "fresh": false
  }
 }

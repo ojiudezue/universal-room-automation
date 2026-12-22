@@ -2620,12 +2620,19 @@ class OverrideArrester:
 
         season = preset_manager.current_season or preset_manager.determine_season()
         target_preset = preset_manager.get_preset_for_house_state(house_state) or "home"
-        setpoints = preset_manager.get_seasonal_setpoints(target_preset, season)
-        if setpoints is None:
-            _LOGGER.debug("Startup audit: no seasonal setpoints for %s/%s", target_preset, season)
-            return
-
-        expected_cool, expected_heat = setpoints
+        # DPM-PER-ZONE-HEAT-1 E8: with the HVAC resolver wired, each zone is
+        # measured against ITS zone baseline inside the loop (the resolver
+        # already applies the adapter's `reference_setpoints` once). Unwired
+        # (None): today's path — one house pair, then `reference_setpoints`
+        # per zone.
+        _resolver_wired = self._baseline_resolver is not None
+        expected_cool = expected_heat = None
+        if not _resolver_wired:
+            setpoints = preset_manager.get_seasonal_setpoints(target_preset, season)
+            if setpoints is None:
+                _LOGGER.debug("Startup audit: no seasonal setpoints for %s/%s", target_preset, season)
+                return
+            expected_cool, expected_heat = setpoints
         tolerance_bonus = OVERRIDE_COAST_TOLERANCE_BONUS if self._energy_coast else 0.0
         normal_threshold = OVERRIDE_NORMAL_DELTA + tolerance_bonus
 
@@ -2676,12 +2683,24 @@ class OverrideArrester:
             # W1-C P2 fix (D MED-1): the range URA holds on THIS thermostat
             # for the target preset (adapter verb; Carrier / Generic return
             # the Seasonal Baseline unchanged — byte-identical).
-            _ref_cool, _ref_heat = _w1c_strategy(
-                self.hass, zone.climate_entity,
-            ).reference_setpoints(
-                self.hass, zone.climate_entity, target_preset,
-                (expected_cool, expected_heat),
-            )
+            if _resolver_wired:
+                # DPM-PER-ZONE-HEAT-1 E8: the zone's own reference, ONE
+                # `reference_setpoints` (inside the resolver).
+                _res = self._resolve_reference(zone.zone_id, target_preset)
+                if _res is None:
+                    _LOGGER.debug(
+                        "Startup audit: no reference for %s/%s",
+                        zone.zone_id, target_preset,
+                    )
+                    continue
+                _p_unused, _ref_cool, _ref_heat = _res
+            else:
+                _ref_cool, _ref_heat = _w1c_strategy(
+                    self.hass, zone.climate_entity,
+                ).reference_setpoints(
+                    self.hass, zone.climate_entity, target_preset,
+                    (expected_cool, expected_heat),
+                )
 
             delta = self._compute_override_delta(
                 current_high, current_low,

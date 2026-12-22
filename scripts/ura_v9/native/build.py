@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -22,6 +23,7 @@ from . import emit, plugin  # noqa: E402
 from .caps import PANEL_KS_VERSION  # noqa: E402
 
 OUT = HERE.parent / "out" / "native"
+PREVIEW_SETTLE_S = 6  # module const: seconds between the warm-up draw and the kept one (states of a view not on screen)
 ENTITY_RE = re.compile(r"\b(?:sensor|binary_sensor|switch|light|cover|lock|climate|select|number|button|weather|sun|person|fan|media_player|camera|script|input_boolean)\.[a-z0-9_]+\b")
 
 
@@ -55,7 +57,10 @@ def previews(docs, panel):
         for v in d["views"]:
             p = pv / f"{d['id']}__{v['path']}.png"
             # the first draw after installPlugin can still use the previous templates (seen 12-08): draw twice
+            # 12-22: an offscreen draw subscribes to the entities it reads but draws before their states arrive, so a
+            # view the panel is not showing came back all dashes even on the second, back-to-back draw. Wait between.
             push.preview(d["id"], v["path"], p, panel)
+            time.sleep(PREVIEW_SETTLE_S)
             r = push.preview(d["id"], v["path"], p, panel)
             if "error" in r or r.get("ok") is False:
                 res[p.name] = r

@@ -397,7 +397,8 @@ async def test_build1_range_held_reasserts_to_zone_pair(mods, monkeypatch):
     """R3: a range held at 70/77 whose effective pair moves (a baseline edit
     to cool 76 / heat 71) is re-held by S1 at 71/76 — the zone reads `home`
     (legs = held), `hold_needs_reassert` says the device no longer carries
-    URA's numbers. Build 2 re-points this at the per-zone pair."""
+    URA's numbers. Build 2 (D2): the move is the zone's per-zone Home pair
+    (Master Suite 71/76), not a house baseline edit."""
     _clock(monkeypatch, mods)
     coord, hass = _rig(mods, monkeypatch)                     # device comfort 71/75
     await _tick(coord, hass)                                  # S1 holds 70/77
@@ -407,12 +408,7 @@ async def test_build1_range_held_reasserts_to_zone_pair(mods, monkeypatch):
     await _tick(coord, hass)
     assert _temps(hass) == []                                 # holding, matched
     assert coord.zone_manager.zones[ZONE].preset_mode == "home"
-    S = _S(mods)
-    real = S._CTX.baseline
-    monkeypatch.setattr(
-        S._CTX, "baseline",
-        lambda p: (76, 71) if p == "home" else real(p),
-    )
+    coord.zone_manager.zones[ZONE].preset_ranges = {"home": (76.0, 71.0)}
     await _tick(coord, hass)
     assert _temps(hass) == [{"entity_id": ENT, "target_temp_low": 71.0, "target_temp_high": 76.0}]
     assert _selects(hass) == []

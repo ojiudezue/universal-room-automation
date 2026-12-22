@@ -63,7 +63,8 @@
   "rooms-z-entertainment",
   "rooms-z-master-suite",
   "rooms-z-upstairs",
-  "security"
+  "security",
+  "setup"
  ],
  "entities": [
   "binary_sensor.0xa4c1382e60e05225_presence",
@@ -401,6 +402,7 @@
   "button.ura_hvac_coordinator_rebaseline_airflow",
   "button.ura_notification_manager_acknowledge_alert",
   "button.ura_presence_coordinator_guest_left",
+  "button.ura_training_garage_open_undo",
   "camera.back_yard_high_resolution_channel",
   "camera.balcony_amcrest_ip5m_t1277eb_ai_high_resolution_channel",
   "camera.foyer_fisheye_high_resolution_channel",
@@ -1384,6 +1386,7 @@
   "sensor.ura_coordinator_manager_devices_offline",
   "sensor.ura_coordinator_manager_last_activity",
   "sensor.ura_coordinator_manager_memory_usage",
+  "sensor.ura_decision_training",
   "sensor.ura_energy_coordinator_arbitrage_savings_this_cycle",
   "sensor.ura_energy_coordinator_arbitrage_savings_today",
   "sensor.ura_energy_coordinator_arbitrage_savings_total",
@@ -1761,6 +1764,7 @@
   "switch.switch_sonoffm4rm_matter_ziribedroom",
   "switch.switch_sonoffmini4rm_matter_mastertoilet",
   "switch.switch_tapo_wifi_kitchenrange",
+  "switch.turn_off",
   "switch.up_guestbedroom_closet_automation",
   "switch.up_guestbedroom_closet_manual_mode",
   "switch.up_guestbedroom_closet_override_occupied",
@@ -1770,6 +1774,7 @@
   "switch.upstairs_hallway_override_occupied",
   "switch.upstairs_hallway_override_vacant",
   "switch.upstairs_hallway_switch_sonoffm4rm_matter_upstairshallway",
+  "switch.ura_coordinator_manager_show_setup_page",
   "switch.ura_energy_coordinator_battery_aware_ev_charging",
   "switch.ura_energy_coordinator_dynamic_preset_overrides",
   "switch.ura_energy_coordinator_energy_saver_pre_cool",
