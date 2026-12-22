@@ -1309,13 +1309,13 @@ ${E.ph?`<picture style="display:block;margin-top:12px"><source media="(min-width
 
 ENC_TILES = r"""
 const st=(t,v,u,s)=>`<div style="border-radius:14px;background:#16181a;padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0"><span class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">${t}</span><span style="font-size:20px;font-weight:700">${v}${u}</span><span class="xs dim">${s}</span></div>`;
-const kwh=e=>{const n=N(V(e),1);return n??'—'};const co=parseFloat(V(E.cost));const mo=HD(new Date()).toLocaleString('en-US',{month:'long'});
-return CSS+`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${st('Today',kwh(E.td),' kWh','charged')}${st(mo,kwh(E.mo),' kWh','charged')}${st('Cost',isNaN(co)?'—':'$'+co.toFixed(2),'','today, whole house')}</div>`;
+const kwh=e=>{const n=N(V(e),1);return n??'—'};const eff=parseFloat(A(E.tou,'effective_import_rate'));const tk=parseFloat(V(E.td));const co=tk*eff;const mo=HD(new Date()).toLocaleString('en-US',{month:'long'});
+return CSS+`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${st('Today',kwh(E.td),' kWh','charged')}${st(mo,kwh(E.mo),' kWh','charged')}${st('Cost',isNaN(co)?'—':'$'+co.toFixed(2),'','car today')}</div>`;
 """
 
 ENC_DEC = r"""
 const d=(A(E.rd,'decisions')||[]).slice().sort((a,b)=>String(b.timestamp_iso).localeCompare(String(a.timestamp_iso))).slice(0,3);
-const rows=d.map(x=>`<div style="display:flex;gap:10px;font-size:14px;padding-top:8px"><span class="dim" style="width:72px;flex-shrink:0">${T12(x.timestamp_iso)}</span><span>${cap(x.reason||x.action)}${x.action&&x.reason?` <span class="dim">(${cap(x.action)})</span>`:''}</span></div>`).join('');
+const rows=d.map(x=>`<div style="display:flex;gap:10px;font-size:14px;padding-top:8px"><span class="dim" style="width:72px;flex-shrink:0">${T12(x.timestamp_iso)}</span><span>${cap(x.reason||String(x.action||'').replace(/_/g,' '))}</span></div>`).join('');
 return CSS+`<div class="xs dim" style="text-transform:uppercase;letter-spacing:.05em">What the house did</div>${rows||'<div class="sm dim" style="padding-top:8px">Nothing yet today</div>'}`;
 """
 
@@ -1333,7 +1333,7 @@ def energy_charger(R):
                                          se=x(ch["session"]), du=x(ch["duration"]), pw=x(ch["power"]), vo=x(ch["voltage"]),
                                          bat=ro("battery"), er=ro("battery_range"), tr=ro("range"), name=car.get("name") or "", ph=ch["photos"] or None),
                css=[{"height": "auto"}])
-    tiles = tile("tiles", ENC_TILES, E=dict(td=x(ch["today"]), mo=x(ch["month"]), cost=U("sensor.ura_energy_coordinator_energy_cost_today")),
+    tiles = tile("tiles", ENC_TILES, E=dict(td=x(ch["today"]), mo=x(ch["month"]), tou=tou),
                  css=[{"height": "auto"}, {"cursor": "default"}])
     notes = [("Charge by rate", "switch.ura_energy_coordinator_evse_tou_management", "Times charging to the cheapest rate; nothing to time when the price is the same all day."),
              ("Pre-cool before peak", "switch.ura_energy_coordinator_energy_saver_pre_cool", "Cools the house ahead of peak rates; idle when the plan has no peak."),
