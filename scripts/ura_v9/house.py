@@ -184,7 +184,7 @@ class House:
     def climate_style(self) -> str:
         """'hvac' = the HVAC coordinator page (zone presets, behaviours); 'thermostats' = one tile per Zone Manager
         thermostat. The HVAC page needs the coordinator on AND its zone status sensors in the registry."""
-        if self.enabled("hvac") and self._R.ura_entity("sensor.ura_hvac_coordinator_zone_1_status", required=False, record=False):
+        if self.enabled("hvac") and self._R.hvac_zones():
             return "hvac"
         return "thermostats" if self.thermostats else ""
 

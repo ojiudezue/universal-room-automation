@@ -103,55 +103,100 @@ return CSS+`${hd('pulse','Watch','Manual changes + anomalies','o')}<div class="g
 """
 
 
+# Behaviour rows by registry unique_id (entity ids differ per house). (key, label, switch uid, stat 1 uid, stat 2 uid)
+HVAC_BEHAVIOURS = [
+    ("fast", "Quick room response", "hvac_fast_room_response", None, None),
+    ("presets", "Presets follow the house", "energy_dynamic_preset_enabled", "hvac_coordinator_active_preset_overrides", None),
+    ("sweep", "Empty-zone setback", "hvac_zone_sweep", None, None),
+    ("prearr", "Pre-arrival", "hvac_pre_arrival", None, None),
+    ("precool", "Pre-cool (energy)", "hvac_pre_conditioning_enabled", None, None),
+    ("nudge", "AC nudge", "hvac_ac_nudge", "hvac_ac_nudges_today", "hvac_ac_resets_today"),
+    ("ease", "AC ease-off at peak", "hvac_ac_ramp_master", "hvac_ac_kwh_avoided_billing_cycle", None),
+    ("keep", "Keep my changes", "hvac_temp_arrester_override", "hvac_coordinator_compliance", None),
+    ("fans", "Fan assist", "hvac_fan_control", None, None),
+    ("covers", "Solar covers", "hvac_solar_cover", None, None)]
+# battery-house behaviours (AC ease-off at peak + the AC savings tile price kWh against a battery TOU strategy; solar
+# covers bank solar for the battery): shown only where a home battery is configured
+HVAC_BATTERY_ONLY = ("ease", "covers")
+
+# Zone tile extra for thermostats without presets (ecobee over HomeKit): the held range is read from the thermostat
+# itself, since the zone status sensor carries no legs there; URA's preset sensor still names the preset.
+CL_ZONE_HELD = CL_ZONE.replace(
+    "const lo=parseFloat(A(E.z,'target_temp_low')),hi=parseFloat(A(E.z,'target_temp_high'));",
+    "const lo=parseFloat(A(E.z,'target_temp_low')??A(E.c,'target_temp_low')),hi=parseFloat(A(E.z,'target_temp_high')??A(E.c,'target_temp_high'));"
+    "const one=parseFloat(A(E.c,'temperature'));const held=!isNaN(lo)&&!isNaN(hi)?`${lo}–${hi}°`:(!isNaN(one)?`${one}°`:'');").replace(
+    "${HV()}<div class=\"grow\"></div>",
+    "${held?`<div class=\"sm\" style=\"margin:6px 6px 0\"><b>Holding</b> ${held}</div>`:''}${HV()}<div class=\"grow\"></div>")
+assert CL_ZONE_HELD.count("Holding") == 1 and "E.c," in CL_ZONE_HELD
+
+
+def _has_presets(R, climate_entity):
+    """The thermostat takes presets (HA ClimateEntityFeature.PRESET_MODE = 16, or it lists preset_modes)."""
+    a = (R.state(climate_entity) or {}).get("attributes", {}) if climate_entity else {}
+    return bool(a.get("preset_modes")) or bool(int(a.get("supported_features") or 0) & 16)
+
+
 def climate(R):
+    H = R.house
     owner = R.owner_id()
-    hv = R.ura_entity("sensor.ura_hvac_coordinator_mode")
-    sel = R.ura_entity("select.ura_presence_coordinator_house_state_override")
+    def U(uid, required=True):
+        e = R.hvac_uid("universal_room_automation_" + uid)
+        return R.ura_entity(e) if e else R.ura("universal_room_automation_" + uid, required=required)
+    hv = U("hvac_coordinator_mode")
+    sel = R.ura("universal_room_automation_presence_house_state_override", required=False)
+    sel = R.ura_entity(sel) if sel and H.enabled("presence") else None
     zones = []
     import rooms as _rooms
-    # room -> HVAC zone by config (room zone -> zone manager zone_thermostat -> zone_N_status.climate_entity), never by name
+    # room -> HVAC zone by config (room zone -> zone manager zone_thermostat -> zone status climate_entity), never by name
     zcfg = next((o for o in R.entry_opts.values() if isinstance(o.get("zones"), dict)), {}).get("zones", {})
     HR = [[r["title"], R.room(r["entry_id"], "hvac_occupied"), _rooms.short(r["title"]), (zcfg.get(r["zone"] or "", {}) or {}).get("zone_thermostat")]
           for r in R.rooms() if R.room(r["entry_id"], "hvac_occupied")]
-    BW = R.ura_entity("sensor.ura_hvac_coordinator_governed_thermostat_borrows", required=False)
-    for n in (1, 2, 3):
-        z = R.ura_entity(f"sensor.ura_hvac_coordinator_zone_{n}_status")
-        p = R.ura_entity(f"sensor.ura_hvac_coordinator_hvac_zone_preset_zone_{n}")
+    BW = U("hvac_coordinator_thermostat_borrows", required=False)
+    hz = R.hvac_zones()
+    for i, (zid, st, pre) in enumerate(hz, 1):
+        z = R.ura_entity(st)
+        p = R.ura_entity(pre) if pre else None
         clim = (R.state(z) or {}).get("attributes", {}).get("climate_entity")
-        zones.append(tile(f"z{n}", CL_HVOCC + CL_ZONE, E={"z": z, "p": p, "hr": [h[:3] for h in HR if clim and h[3] == clim], "bw": BW}, tap={"action": "more-info", "entity": R.ext(clim) if clim else z}))
-    B = [("fast", "Quick room response", "switch.ura_hvac_coordinator_31_fast_room_response", None, None),
-         ("presets", "Presets follow the house", "switch.ura_energy_coordinator_dynamic_preset_overrides", "sensor.ura_hvac_coordinator_active_preset_overrides", None),
-         ("sweep", "Empty-zone setback", "switch.ura_hvac_coordinator_zone_sweep", None, None),
-         ("prearr", "Pre-arrival", "switch.ura_hvac_coordinator_pre_arrival_conditioning", None, None),
-         ("precool", "Pre-cool (energy)", "switch.ura_hvac_coordinator_hvac_pre_conditioning", None, None),
-         ("nudge", "AC nudge", "switch.ura_hvac_coordinator_26_ac_nudge", "sensor.ura_hvac_coordinator_ac_nudges_today", "sensor.ura_hvac_coordinator_ac_hard_resets_today"),
-         ("ease", "AC ease-off at peak", "switch.ura_hvac_coordinator_ac_ramp_down_energy_aware", "sensor.ura_hvac_coordinator_75_ac_kwh_avoided_this_cycle", None),
-         ("keep", "Keep my changes", "switch.ura_hvac_coordinator_temp_arrester_override", "sensor.ura_hvac_coordinator_hvac_compliance", None),
-         ("fans", "Fan assist", "switch.ura_hvac_coordinator_fan_control", None, None),
-         ("covers", "Solar covers", "switch.ura_hvac_coordinator_solar_cover_management", None, None)]
+        E = {"z": z, "p": p, "hr": [h[:3] for h in HR if clim and h[3] == clim], "bw": BW}
+        body = CL_HVOCC + CL_ZONE
+        if clim and not _has_presets(R, clim):
+            E["c"] = R.ext(clim)
+            body = CL_HVOCC + CL_ZONE_HELD
+        zones.append(tile(f"z{i}", body, E=E, tap={"action": "more-info", "entity": R.ext(clim) if clim else z}))
+    battery = H.has_battery
     bcards = []
-    for k, name, swe, s1, s2 in B:
-        e = {"kind": k, "name": name, "sw": R.ura_entity(swe), "hvac": hv, "s1": R.ura_entity(s1) if s1 else None, "s2": R.ura_entity(s2) if s2 else None}
+    for k, name, swu, s1, s2 in HVAC_BEHAVIOURS:
+        if k in HVAC_BATTERY_ONLY and not battery:
+            continue
+        sw = U(swu, required=battery)
+        if not sw:
+            continue
+        e = {"kind": k, "name": name, "sw": sw, "hvac": hv, "s1": U(s1, required=battery) if s1 else None, "s2": U(s2, required=battery) if s2 else None}
         c = tile("auto", CL_BEHAV, E=e, tap={"action": "toggle", "entity": e["sw"]}, entity=e["sw"],
                  css=[{"background": "#16181a"}, {"border": "none"}, {"padding": "10px 12px"}, {"border-radius": "14px"}])
         c.pop("view_layout")
         bcards.append(c)
-    feats = tile("feat", r"""return CSS+`${hd('auto','What URA does for comfort','10 behaviours')}`;""",
+    feats = tile("feat", r"""return CSS+`${hd('auto','What URA does for comfort','""" + f"{len(bcards)} behaviours" + r"""')}`;""",
                  extra={"g": (stack(bcards, 6, 5), at("68px", bottom=None))}, css=[{"cursor": "default"}])
-    saved = tile("saved", CL_SAVED, E={"cyc": R.ura_entity("sensor.ura_hvac_coordinator_77_ac_ramp_savings_this_cycle"),
-                                       "day": R.ura_entity("sensor.ura_hvac_coordinator_76_ac_ramp_savings_today"),
-                                       "kwh": R.ura_entity("sensor.ura_hvac_coordinator_ac_kwh_avoided_total")})
-    keep = sw_row(R.ura_entity("switch.ura_hvac_coordinator_temp_arrester_override"), "Keep my changes")
-    watch = tile("watch", CL_WATCH, E={"comp": R.ura_entity("sensor.ura_hvac_coordinator_hvac_compliance"), "anom": R.ura_entity("sensor.ura_hvac_coordinator_hvac_anomaly")},
+    saved = None
+    if battery:
+        saved = tile("saved", CL_SAVED, E={"cyc": U("hvac_ac_ramp_savings_billing_cycle"), "day": U("hvac_ac_ramp_savings_today"),
+                                           "kwh": U("hvac_ac_kwh_avoided_total")})
+    keep = sw_row(U("hvac_temp_arrester_override"), "Keep my changes")
+    watch = tile("watch", CL_WATCH, E={"comp": U("hvac_coordinator_compliance"), "anom": U("hvac_coordinator_anomaly")},
                  extra={"k": (keep, at(None, bottom="18px"))})
-    vac = small_btn("Vacation · whole house (hold)", {"action": "none"},
-                    hold={"action": "perform-action", "perform_action": "select.select_option", "target": {"entity_id": sel}, "data": {"option": "vacation"},
-                          "confirmation": {"text": "Put the whole house in Vacation? This also locks out the garage remotes."}},
-                    pressed_js=f"states['{sel}'].state==='vacation'", h="44px", radius="12px")
-    vac = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": vac, "view_layout": {"grid-area": "vac"}}
+    cards = []
+    if sel:
+        vac = small_btn("Vacation · whole house (hold)", {"action": "none"},
+                        hold={"action": "perform-action", "perform_action": "select.select_option", "target": {"entity_id": sel}, "data": {"option": "vacation"},
+                              "confirmation": {"text": "Put the whole house in Vacation? This also locks out the garage remotes."}},
+                        pressed_js=f"states['{sel}'].state==='vacation'", h="44px", radius="12px")
+        cards.append({"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": vac, "view_layout": {"grid-area": "vac"}})
     hdr = header("hdr", "Climate", "Zones run on presets and ranges · tap a zone for its thermostat")
-    return view("climate", "Climate", ["hdr hdr hdr vac", "z1 z2 z3 saved", "feat feat feat watch"], "1fr 1fr 1fr 280px", "64px minmax(252px, auto) 1fr",
-                [hdr, vac] + zones + [saved, feats, watch], owner, tablet_full=("vac",))
+    zn = [f"z{i}" for i in range(1, len(hz) + 1)]
+    areas = [" ".join(["hdr"] * len(zn) + ["vac" if sel else "hdr"]), " ".join(zn + ["saved" if saved else "watch"]), " ".join(["feat"] * len(zn) + ["watch"])]
+    return view("climate", "Climate", areas, " ".join(["1fr"] * len(zn) + ["280px"]), "64px minmax(252px, auto) 1fr",
+                [hdr] + cards + zones + ([saved] if saved else []) + [feats, watch], owner, tablet_full=("vac",) if sel else ())
 
 
 def climate_stats(R):
