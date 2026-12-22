@@ -621,6 +621,49 @@ def test_import_scope_restores_parent_attr_of_replaced_child(_d7_tmp_pkg):
     assert parent.child is real
 
 
+def _diverge_then_reimport(name, parent):
+    """SUITE-ORDER-POLLUTION-1 shape: the parent attribute is the REAL child
+    while sys.modules holds a collection-time STUB; a test inside the scope
+    pops the stub and imports the real child afresh (new object, parent attr
+    rebound to it)."""
+    real = importlib.import_module(f"{name}.child")
+    stub = types.ModuleType(f"{name}.child")
+    sys.modules[f"{name}.child"] = stub
+    assert parent.child is real
+    return real, stub
+
+
+def test_import_scope_parent_attr_returns_to_its_own_original_not_the_stub(_d7_tmp_pkg):
+    from _d7_isolation import import_scope
+
+    name, parent = _d7_tmp_pkg
+    real, stub = _diverge_then_reimport(name, parent)
+    with import_scope(prefixes=(name,)):
+        del sys.modules[f"{name}.child"]
+        fresh = importlib.import_module(f"{name}.child")
+        assert fresh is not real and parent.child is fresh
+    assert sys.modules[f"{name}.child"] is stub
+    assert parent.child is real
+
+
+def test_attrs_scope_repinning_the_real_child_leaves_parent_on_real_not_stub(_d7_tmp_pkg):
+    """The exact live shape (_sighting_rig.import_real_modules): inside an
+    attrs=True scope the block pins sys.modules[child] (and the parent attr)
+    to the REAL module the parent already held. On exit sys.modules must go
+    back to the stub, but the parent attribute must stay the real module --
+    before the fix it was set to the stub, which is what broke
+    ``from homeassistant.util import dt`` for every later file in a worker."""
+    from _d7_isolation import import_scope
+
+    name, parent = _d7_tmp_pkg
+    real, stub = _diverge_then_reimport(name, parent)
+    with import_scope(prefixes=(name,), attrs=True):
+        sys.modules[f"{name}.child"] = real
+        parent.child = real
+    assert sys.modules[f"{name}.child"] is stub
+    assert parent.child is real
+
+
 def test_parent_attr_residue_detects_stale_child(_d7_tmp_pkg):
     name, _parent = _d7_tmp_pkg
     importlib.import_module(f"{name}.child")
@@ -691,7 +734,7 @@ _ISOLATION = _TESTS / "_d7_isolation.py"
 def test_drill_parent_attr_restore_neutered_goes_red():
     apply_mutation_in_sandbox(
         _ISOLATION,
-        swap_from="        _restore_parent_attrs(before, after)\n",
+        swap_from="        _restore_parent_attrs(before, after, parents_before)\n",
         swap_to="",
         anchor_test_file=_HERE,
         anchor_test_name="test_import_scope_removes_parent_attr_of_popped_child",

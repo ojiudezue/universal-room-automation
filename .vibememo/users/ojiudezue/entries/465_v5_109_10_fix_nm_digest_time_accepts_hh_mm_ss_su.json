@@ -1,0 +1,25 @@
+{
+  "format_version": "2.1",
+  "entry_id": "465",
+  "author": "ojiudezue",
+  "session_id": "claude_20261222_161749_ship_v5_109_10",
+  "timestamp": "2026-12-22T16:17:49Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.10 shipped: fix(nm): digest time accepts HH:MM:SS; suite polluter fixed",
+  "summary": "fix(nm): digest time accepts HH:MM:SS; suite polluter fixed",
+  "why": "Digest times from the TimeSelector are HH:MM:SS and the scheduler split on ':' expecting two parts, so digests never scheduled; reuse the existing _parse_hhmm. The suite had been unusable since 12-21 because _restore_parent_attrs restored a parent attribute from a sys.modules snapshot that held a collection-time stub; snapshot parent attrs on scope entry instead.",
+  "implications": "Shipped NM-DIGEST-TIME-HHMMSS-1, SUITE-ORDER-POLLUTION-1, TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1 at v5.109.10; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.10.md (Live criteria).",
+  "revisit_trigger": "notification_log has a digest row for a person with HH:MM:SS digest time after its next scheduled time; no digest time-parse warning in the HA log at either house",
+  "refs": {
+    "cards": [
+      "NM-DIGEST-TIME-HHMMSS-1",
+      "SUITE-ORDER-POLLUTION-1",
+      "TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.10.md"
+    ],
+    "release_notes": "Per-person digests now parse the HH:MM:SS time the settings form saves, so they get scheduled. Tests only: the import-scope helper no longer leaks a stub dt module (suite back to 0 failures)."
+  }
+}
