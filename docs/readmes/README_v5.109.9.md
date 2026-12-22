@@ -32,7 +32,7 @@ held their own Home comfort of 70/75, not URA's Home baseline of 72/77, and URA 
   - A matched tick clears it. Setting the knob to 0 turns it off. Carrier and Generic do nothing.
 
 ## Tests
-`quality/tests/test_ecobee_hold_style.py` (73 tests). The option-C suite `test_hvac_w1c_p2_ecobee_rev4.py` now runs
+`quality/tests/test_ecobee_hold_style.py` (78 tests). The option-C suite `test_hvac_w1c_p2_ecobee_rev4.py` now runs
 under `select` style with all of its test bodies unchanged. The option-B suite and the 168 W1-C P1 Carrier goldens pass
 unedited.
 

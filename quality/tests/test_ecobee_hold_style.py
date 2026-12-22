@@ -1110,3 +1110,106 @@ def test_is_no_claim_verb(mods, monkeypatch):
     eco._held[ENT] = S.Held("home", S.HELD_RANGE, 70.0, 77.0, T0, None)
     assert eco.is_no_claim(hass, ENT, "") is False
     assert S.strategy_for(hass, CAR).is_no_claim(hass, CAR, "") is False
+
+
+# ==========================================================================
+# Framing C test gaps (fix-up 4)
+# ==========================================================================
+
+
+def _hold_style_selector(schema):
+    for key, val in schema.schema.items():
+        inner = getattr(val, "schema", None)
+        if inner is None:
+            continue
+        inner = getattr(inner, "schema", inner)
+        for k2, v2 in inner.items():
+            if str(k2) == "hvac_thermostat_hold_style":
+                return k2, v2
+    raise AssertionError("hold-style selector not found")
+
+
+def _zm_hvac_flow(stored):
+    from test_forms_release1 import SIBLING, THERMO, ZONE as ZM_ZONE, _zm_flow
+    from custom_components.universal_room_automation.const import CONF_ZONE_THERMOSTAT
+    z = {CONF_ZONE_THERMOSTAT: THERMO}
+    if stored is not None:
+        z["hvac_thermostat_hold_style"] = stored
+    flow, entry, _ = _zm_flow({ZM_ZONE: dict(z), SIBLING: dict(z)})
+    return flow, entry, ZM_ZONE
+
+
+def test_stored_select_is_the_form_default_and_survives_another_edit():
+    """C-1: stored `select` renders as the default, and a save that edits a
+    different field keeps it (never silently flipped to `range`)."""
+    import _forms_harness as h
+    from test_forms_release1 import _render
+    flow, entry, zname = _zm_hvac_flow("select")
+    res = _render(flow, "zone_hvac")
+    key, _sel = _hold_style_selector(res["data_schema"])
+    assert key.default() == "select"
+    sub = h.frontend_submit(res["data_schema"])
+    assert sub["advanced"]["hvac_thermostat_hold_style"] == "select"
+    sub["advanced"]["hvac_ac_load_sensor"] = "sensor.ac_power"
+    h.run(flow.async_step_zone_hvac(sub))
+    z = entry.options["zones"][zname]
+    assert z["hvac_ac_load_sensor"] == "sensor.ac_power"
+    assert z["hvac_thermostat_hold_style"] == "select"
+
+
+def test_hold_style_selector_offers_exactly_range_and_select():
+    """C-2: the selector offers both styles, in order, with the translation key."""
+    from test_forms_release1 import _render
+    flow, _entry, _z = _zm_hvac_flow(None)
+    res = _render(flow, "zone_hvac")
+    key, sel = _hold_style_selector(res["data_schema"])
+    cfg = sel.config
+    assert list(cfg["options"]) == ["range", "select"]
+    assert cfg["translation_key"] == "hvac_thermostat_hold_style"
+    assert key.default() == "range"
+
+
+def test_refresh_zm_zone_wins_over_legacy_entry(mods, monkeypatch):
+    """C-3: a ZM zone (`range`) and a legacy entry (`select`) on one
+    thermostat -> the ZM value wins (discovery's rule)."""
+    from runtime_harness import StubConfigEntry, make_zone_manager_entry
+    from custom_components.universal_room_automation.const import ENTRY_TYPE_ZONE
+    coord, hass = _rig(mods, monkeypatch)
+    coord.zone_manager.zones[ZONE].thermostat_hold_style = "select"
+    hass.config_entries._entries.append(make_zone_manager_entry(
+        zones={"Eco": {"zone_thermostat": ENT, "zone_rooms": [],
+                       "hvac_thermostat_hold_style": "range"}},
+        entry_id="zm_eco",
+    ))
+    hass.config_entries._entries.append(StubConfigEntry(
+        entry_id="legacy_eco", entry_type=ENTRY_TYPE_ZONE,
+        options={"zone_thermostat": ENT, "hvac_thermostat_hold_style": "select"},
+    ))
+    assert coord.zone_manager.refresh_hold_styles() == [ZONE]
+    assert coord.zone_manager.zones[ZONE].thermostat_hold_style == "range"
+
+
+def test_flush_entity_clears_the_tripwire_state(mods, monkeypatch):
+    """C-4: a profile switch (`flush_entity`) forgets the trip-wire count
+    and the raised latch."""
+    coord, hass = _rig(mods, monkeypatch)
+    _capture_issues(monkeypatch)
+    eco = _eco(mods, hass)
+    assert [_verb(eco, hass) for _ in range(3)] == [False, False, True]
+    assert eco._hold_mismatch.get(ENT) == 3 and ENT in eco._hold_mismatch_raised
+    eco.flush_entity(ENT)
+    assert ENT not in eco._hold_mismatch
+    assert ENT not in eco._hold_mismatch_raised
+
+
+def test_is_no_claim_wrapper_fails_closed_to_false(mods, monkeypatch):
+    """C-5: a raising strategy -> `_w1c_is_no_claim` is False (S1 takes its
+    normal path; never a spurious gate skip)."""
+    coord, hass = _rig(mods, monkeypatch)
+    hvac = mods["hvac"]
+
+    class _Boom:
+        def is_no_claim(self, *a, **k):
+            raise RuntimeError("x")
+    monkeypatch.setattr(hvac, "_w1c_strategy", lambda h, e: _Boom())
+    assert hvac._w1c_is_no_claim(hass, ENT, "") is False
