@@ -22,7 +22,12 @@ scheduled for that person.
   holds.
 - Full suite on merged develop: 25731 passed, 122 skipped, 2 xfailed, 0 failed, 0 errors (3 min 53 s).
 
-## Live validation (prospective)
-- After restart, no `digest` time-parse warning from `notification_manager` in the log at either house.
-- Each person with digests enabled has a morning digest listener scheduled (NM diagnostics / no warning).
-- Oji's next morning digest arrives at the configured time.
+## Validated 2026-12-22 (installed and restarted at both houses ~10:25 CST)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Installed version | PASS | `manifest.json` reads v5.109.10 at Madrone and Wigton; `update.install` returned 200 at both |
+| House state after restart | PASS | Madrone `away`, Wigton `home_day` (`sensor.universal_room_automation_house_state`) |
+| No digest time-parse warning | PASS | 6000-line core log at each house after restart: zero lines containing "digest" |
+| HH:MM:SS path live | in-suite only | Both houses' saved digest times are `08:00` / `18:00` (HH:MM, no seconds), so the new path is not exercised live until someone re-saves the time from the form. Covered by the cycle tests |
+| Digest still delivers | pending | Madrone evening digest is enabled for 18:00 today; check `notification_log` after 18:00 (card due) |
