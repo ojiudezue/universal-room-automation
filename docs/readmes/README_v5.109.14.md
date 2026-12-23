@@ -1,6 +1,6 @@
 # URA v5.109.14: NM alerts cycle 1 (life-safety floor, no void, page once, quiet home-awake security)
 
-Plan: `docs/planning/PLANNING_nm_alerts_cycle1_noise_and_no_void.md` (the contract). Tier 3. Probe:
+Card: NM-ALERTS-SIMPLICITY-1 (cycle 1 of 3; follow-up NM-MULTI-ALARM-REPEAT-1 ships as v5.109.15). Plan: `docs/planning/PLANNING_nm_alerts_cycle1_noise_and_no_void.md` (the contract). Tier 3. Probe:
 `docs/planning/AUDIT_envoy_write_verify_convergence.md` (D7a answer NO: ladder only, no settle timer).
 
 ## What
