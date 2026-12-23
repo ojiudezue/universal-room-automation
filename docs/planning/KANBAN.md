@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T18:02:01-06:00_ - _Data commit: `666b13e637e4`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T18:03:24-06:00_ - _Data commit: `4f39ab5b7301`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -704,19 +704,20 @@ _created 2026-12-22 14:12 · initial_
 
 ### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#28 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **planned** - approval: **explicit**
-_created 2026-12-22 16:23 · updated 2026-12-22 18:01 · refined ×1_
+_created 2026-12-22 16:23 · updated 2026-12-22 18:03 · refined ×1_
 - **Problem / Solution:**
   - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
 - **Origin:** 2026-12-22 - after the Sonoff alert storm and the routing-form gap
 - **Why:** 12-22: the Sonoff storm was 4 channels x 5-min repeats; the routing form had never been read by the router; WhatsApp alerts arrive silently; several HVAC notifications reach nobody (HVAC-S10-NOTIFY-UNDELIVERED-1). Model: PLANNING_garage_...
 - **Next:** Plan cycle 1 (noise + no undelivered alerts + channels-default-off) with ura-planner against the amended audit; Tier 2-DB plan review; then build.
 - **Refs:** docs/planning/AUDIT_nm_alerts_simplicity.md; docs/planning/AUDIT_nm_alerts_usage_2026_12_22.md
-- **Forensic keys (5):**
+- **Forensic keys (6):**
   - `operator_2026_12_22_scope`: "Mere mortals with limited attention spans will use this. The simplicity work you did in the garage is a good example. We also need to make sure we understand what a good default looks like"
   - `operator_2026_12_22_config_layer`: "Let's add the configuration layer to the simplification and how sprawling it is to set simple notifications for a house or person"
   - `audit_2026_12_22`: About 80 alert kinds from about 25 files; 7 life-safety; about 38 diagnostics that should never page. About 95 settings (NM alone 61 fields); about 12 choosable by a normal person. Every channel defaults OFF (config_flow.py:9706-9780): a...
   - `operator_2026-12-22_defaults`: 1 operator gets alerts by default. Only life safety goes to others by default / 2 recommendations is fine
   - `decision_2026-12-22`: Q1 = house owner (HA owner/admin person) gets every alert class by default; other residents get LIFE SAFETY ONLY by default (they can be opted in to more per person). Q2 = A: security while someone is home and awake = one quiet push, no ...
+  - `INSTANCE_2026-12-22_wigton_kitchen_overheat`: Wigton notification_log 16:15-17:24 local: four Kitchen 'Overheat warning' rows (100.2, 114.4, 105.3 F) plus low humidity, all channel=digest delivered=0 (reached nobody). Likely a sensor near the cooktop during cooking: a noise source A...
 
 ### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#29 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
