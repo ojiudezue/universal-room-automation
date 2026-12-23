@@ -135,8 +135,11 @@ K leaves the repeat set **only** when one of these holds, and in no other reacha
 1. **Ack.** An ack write sets `acknowledged=1` on all of K's non-dry-run rows. That happens only through an ack path
    whose authority covers K (section 7).
 2. **Kill.** Messaging suppressed (kill switch) or NM `enabled` False. On resume, K re-enters (D4).
-3. **Boot staleness ack.** At boot, K's newest row is older than `NM_RECOVERY_MAX_AGE_H` (0 = no bound): recovery acks
-   K's rows once and writes one pre-acked audit row (`route_reason="stale_on_boot"`). This is an ack write, so DB truth
+3. **Boot staleness ack (verified clear only; amended 2026-12-23, review D-M1, orchestrator decision).** At boot, K's
+   newest row is older than `NM_RECOVERY_MAX_AGE_H` (0 = no bound) **and Safety's clear verdict for K is "cleared"**:
+   recovery acks K's rows once and writes one pre-acked audit row (`route_reason="stale_on_boot"`). An old K whose
+   verdict is "active" or "unknown" (including Safety not ready yet at boot, and every latch-only class: water leak,
+   intruder, fire, freeze, extras) is NOT acked: it stays unacked and loads / repeats like any other alarm (fail-safe). This is an ack write, so DB truth
    equals alarm truth afterwards. There is one freshness rule: it applies at boot only, and every run-time derive
    (round, ack promote, trip-wire) uses the DB as-is.
 
@@ -435,7 +438,8 @@ the verdict counters (display). No other caller; the builder pastes `grep -n ls_
 
 One authority: **recovery** (NM:1875, at setup, before the sensor restore). First, the **stale sweep**: for every LS key
 whose `last_ts` is older than `NM_RECOVERY_MAX_AGE_H` (0 = off; an unparseable timestamp counts as fresh, as at
-NM:8096-8100), ack its rows via `acknowledge_matching_notifications` and write one pre-acked `[audit]` row
+NM:8096-8100) **and whose Safety clear verdict is "cleared"** (amended for review D-M1; otherwise the key is kept and
+treated as fresh), ack its rows via `acknowledge_matching_notifications` and write one pre-acked `[audit]` row
 (`route_reason="stale_on_boot"`, `acknowledged=1`) per key. This replaces today's skip-only behaviour (NM:8086-8095),
 which left stale rows unacked (the NM:8066-8069 comment records 326 of them). After that sweep, every remaining unacked
 LS row is an alarm, so the round, ack promote, trip-wire and live counts share one rule. If the stale-sweep derive
@@ -741,3 +745,66 @@ Open decisions (build proceeds on the stated default unless overruled):
 | Hazard-clear rev3 HIGH-1 re-raise response | Safety raise path untouched (§4); non-goal |
 | Refire F1 blast radius | `is_hazard_active` and post-ACK path unchanged; `test_is_hazard_active_unchanged` |
 | Operator dead-sensor rule | §7A rule 5; D7 dead test; `nm.ls_clear_unknown_persistent` |
+
+## Appendix: D0 / D0b probe results (builder, 2026-12-23, read-only)
+
+Method: `ssh ha|wigton "sudo python3 -"` with `mode=ro` URIs on the URA DB and the recorder. HA MCP and the
+supervisor token were unavailable, so the Safety contributor list was rebuilt from `core.config_entries`
+(room `water_leak_sensor`, CM `global_smoke_sensors` / `global_leak_sensors` / `global_aq_sensors` with
+device_class `carbon_monoxide`), mirroring `_discover_sensors` (S:1388-1470).
+
+**D0 (gate PASS).**
+
+| | Madrone | Wigton |
+|---|---|---|
+| `notification_log` rows | 8897 | 666 |
+| CRITICAL `acknowledged=0` (of which `dry_run=1`) | 296 (0) | 7 (0) |
+| ... of which `message='[audit]'` | 296 (all) | all |
+| distinct unacked non-audit non-dry-run keys (any hazard) | 0 | 0 |
+| unacked **LS** keys by age band <1 h / 1-24 h / >24 h | 0 / 0 / 0 | 0 / 0 / 0 |
+| exact grouped D1 query, 10 runs, max (≥ p95) | 1.79 ms | 0.05 ms |
+
+Gate p95 < 50 ms: PASS, no per-round cache. The first boot stale sweep will ack **0** keys (README states it).
+Observation: every unacked CRITICAL row live is a per-round `[audit]` row (written `acknowledged=0`), so the
+`message != '[audit]'` filter is load-bearing in the DAO, not cosmetic.
+
+**D0b (gate: not triggered; `NM_LS_CLEAR_HOLD_S` stays 300).** Recorder window ≈ 7.9 days (Madrone).
+
+| Contributor (class, location) | hazard→clear | relapse gaps <60 / 60-300 / >300 s | unavailable spells (max s) | now |
+|---|---|---|---|---|
+| `binary_sensor.gas_zigbee_kitchen_gas` (smoke, global) | 0 | - | 16 (286) | off |
+| `binary_sensor.kitchen_smoke_heiman_matter_kitchen_smoke` (smoke, global) | 0 | - | 1 (1) | **unavailable** |
+| `binary_sensor.master_bathroom_waterleak_shellyfloodg4_...` (leak, Master Bath Toilet) | 2 | 1 / 0 / 0 | 0 | off |
+| `binary_sensor.waterleak_hob_zigbee_kitchen_water_leak` (leak, Kitchen) | 0 | - | 16 (286) | off |
+| `binary_sensor.waterleak_hob_zigbee_laundry_water_leak` (leak, Laundry) | 0 | - | 0 | **unavailable** |
+| `binary_sensor.waterleak_hob_zigbee_powder_water_leak` (leak, Powder) | 0 | - | 17 (68012) | off |
+| `binary_sensor.waterleak_sonoff_zigbee_dnguestbathroom_water_leak` | 0 | - | 17 (39162) | off |
+| `binary_sensor.waterleak_sonoff_zigbee_jayabathroom_water_leak` (Jaya Bedroom) | 0 | - | 0 | **unavailable** |
+| `binary_sensor.waterleak_sonoff_zigbee_jayabathroom_water_leak_2` (Jaya Bathroom) | 0 | - | 17 (39463) | off |
+| `binary_sensor.waterleak_sonoff_zigbee_upguestbathroom_water_leak` | 0 | - | 17 (5009) | off |
+| `binary_sensor.waterleak_sonoff_zigbee_ziribathroom_water_leak` (Ziri Bedroom) | 0 | - | 0 | **unknown** |
+| `binary_sensor.waterleak_sonoff_zigbee_ziribathroom_water_leak_2` (global leak) | no recorder states (entity absent) | | | none |
+| `sensor.apollo_air_1_a87420_carbon_monoxide` (co) | 0 | - | 5 (53) | ~4 ppm |
+
+Wigton: 0 smoke / leak / CO contributors (confirmed), so every clearable key there is C empty → `unknown`; the
+trip-wire skips latch-only classes and Wigton has no clearable-class rows. LS CRITICAL rows in retention: 0 at both
+houses (time-to-ack not measurable). Unacked LS keys with all contributors clear now: **0** (README states it).
+
+Max relapse after a >300 s clear: 0/day (gate >3/day not met). Q7 hold 300 s unchanged.
+
+Findings for the operator (no plan change made): (1) 4 of 12 binary contributors and the kitchen smoke detector read
+`unavailable`/`unknown` right now, so a `smoke:Kitchen` alarm, a Laundry/Jaya Bedroom/Ziri single-room flooding
+alarm, and every joined-form (house-wide) flooding alarm would verdict `unknown` and latch until ack, with the
+`nm.ls_clear_unknown_persistent` trip-wire firing after 1800 s. This is the dead-sensor doctrine working as designed.
+(2) A CM global leak entity with no recorder history is configured (`..._ziribathroom_water_leak_2`): `hass.states`
+returns None → `unknown` for any key it contributes to.
+
+
+## Accepted limit (orchestrator, 2026-12-23, review D2 L2)
+Safety's record of which sensors raised a clearable alarm is kept in memory only. After a restart or a Safety reload it is
+empty, so the clear verdict for an alarm that survived the restart is decided by the CURRENT sensor-to-room mapping (as before
+this cycle). The moved/removed-detector check (`raiser_moved`) therefore only protects alarms raised since the last setup. The
+residual repro needs an operator config change in the middle of a live alarm (remove a smoke sensor in options while it is
+alarming). Alternative (latch every alarm that survives a restart until ack) was rejected: it would turn every normal
+restart-then-clear into an ack-only alarm. Revisit if alarms ever survive restarts routinely: seed raisers from the persisted
+row `sensor_id`.

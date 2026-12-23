@@ -136,6 +136,10 @@ class _Rig:
         self.handles: list[MagicMock] = []
 
         def _call_later(_hass, delay, _cb):
+            # NM multi-alarm §9: the LS trip-wire check armed on every
+            # COOLDOWN/IDLE entry is not a repeat or cooldown timer.
+            if getattr(_cb, "__name__", "") == "_check_ls_unrepeated":
+                return MagicMock()
             self.delays.append(delay)
             self.handles.append(MagicMock())
             return self.handles[-1]
