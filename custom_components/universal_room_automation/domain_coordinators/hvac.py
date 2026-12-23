@@ -8026,8 +8026,8 @@ class HVACCoordinator(BaseCoordinator):
             THERMOSTAT_COMFORT_RECHECK_S,
             THERMOSTAT_COMFORT_VERIFY_DEADLINE_S,
         )
-        verdicts = self._comfort_verdicts
         try:
+            verdicts = self._comfort_verdicts
             zones = list(self._zone_manager.zones.items())
         except Exception:  # noqa: BLE001
             return
