@@ -260,3 +260,21 @@ async def test_owner_fallback_episode_cleared_on_ack(real_schema_db, monkeypatch
     assert OJI in nm._ls_owner_fallback_ids
     await nm.async_acknowledge(acked_by_person=OJI, acked_by_channel="companion")
     assert nm._ls_owner_fallback_ids == set()
+
+
+@pytest.mark.asyncio
+async def test_floor_fallback_not_when_routed_channel_fired(real_schema_db):
+    """Companion floor HIGH fires normally: no extra fallback send."""
+    nm, db, sends = build(real_schema_db, live_cfg([person()]))
+    await notify(nm, "water_leak", Severity.HIGH, "leak")
+    assert sends.channels() == ["companion"]
+
+
+@pytest.mark.asyncio
+async def test_floor_fallback_skips_failed_channel(real_schema_db):
+    """Companion attempted and failed: the fallback takes the next channel
+    with a handle (WhatsApp), never the one that just failed."""
+    nm, db, sends = build(real_schema_db, live_cfg([person()]),
+                          ok={"companion": False})
+    await notify(nm, "water_leak", Severity.HIGH, "leak")
+    assert sends.channels() == ["companion", "whatsapp"]

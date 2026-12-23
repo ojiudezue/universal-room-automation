@@ -396,3 +396,29 @@ async def test_held_tripwire(real_schema_db, monkeypatch):
     real_schema_db.execute("UPDATE notification_log SET delivered=2")
     await nm._check_held_tripwire(force=True)
     assert fired == []
+
+
+@pytest.mark.asyncio
+async def test_v2_held_when_other_recipient_bypasses(real_schema_db):
+    """V2 proper: one recipient bypasses DND (so V1 does not fire), the
+    other is in quiet hours with immediate pref -> held at V2."""
+    other = person(SHIRLEY)
+    other[CONF_NM_PERSON_DND_BYPASS_SEVERITIES] = ["HIGH", "CRITICAL"]
+    nm, db, sends = build(real_schema_db, live_cfg([person(), other]), quiet=True)
+    await notify(nm, "lock_unverified", Severity.HIGH, "lock")
+    assert len(held(real_schema_db, OJI)) == 1
+    assert held(real_schema_db, SHIRLEY) == []
+
+
+@pytest.mark.asyncio
+async def test_deliver_digest_companion_failure_marks_nothing(real_schema_db):
+    from custom_components.universal_room_automation.const import (
+        CONF_NM_PERSON_DIGEST_CHANNELS,
+    )
+    p = person(whatsapp=False)
+    p[CONF_NM_PERSON_DIGEST_CHANNELS] = ["companion"]
+    nm, db, sends = build(real_schema_db, live_cfg([p]), ok={"companion": False})
+    _ins(real_schema_db, "HIGH", "digest")
+    await nm._fire_digest(OJI, p)
+    assert sends.channels() == ["companion"]
+    assert held(real_schema_db)[0]["delivered"] == 0

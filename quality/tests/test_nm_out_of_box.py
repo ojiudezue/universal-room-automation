@@ -237,3 +237,35 @@ async def test_describe_access_excludes_ls_only(real_schema_db, monkeypatch):
     nm, db, sends = await _derived_nm(real_schema_db, cfg)
     await nm._handle_describe_command(db, SHIRLEY, "companion", "describe kitchen", "kitchen")
     assert seen["residents"] == [OJI]
+
+
+@pytest.mark.asyncio
+async def test_all_channels_off_extreme(real_schema_db):
+    """Config extreme: recipients saved, every channel stored off. Non-life
+    safety reaches no phone; life safety still reaches the owner (fallback),
+    and the status suggests the configuration."""
+    from custom_components.universal_room_automation.const import (
+        CONF_NM_WHATSAPP_ENABLED,
+    )
+    cfg = live_cfg([])
+    cfg[CONF_NM_COMPANION_ENABLED] = False
+    cfg[CONF_NM_WHATSAPP_ENABLED] = False
+    nm, db, sends = await _derived_nm(real_schema_db, cfg)
+    assert nm.derive_status()["derivation_suggestion"]
+    await notify(nm, "lock_unverified", Severity.HIGH, "lock")
+    assert sends.calls == []
+    await notify(nm, "smoke", Severity.CRITICAL, "smoke")
+    assert [c[1][3] for c in sends.for_channel("companion")] == [
+        "notify.mobile_app_oji_phone"]
+
+
+@pytest.mark.asyncio
+async def test_digest_pref_high_promoted_extreme(real_schema_db):
+    """Config extreme: digest-pref recipient, a HIGH alert outside quiet
+    hours (promoted to immediate) still sends, and is not also held."""
+    from nm_cycle1_harness import NM_DELIVERY_DIGEST
+    nm, db, sends = build(real_schema_db,
+                          live_cfg([person(pref=NM_DELIVERY_DIGEST)]))
+    await notify(nm, "lock_unverified", Severity.HIGH, "lock")
+    assert sends.channels() == ["companion"]
+    assert held(real_schema_db) == []

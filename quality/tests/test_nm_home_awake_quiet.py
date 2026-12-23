@@ -107,3 +107,39 @@ async def test_push_order_empty_quiet_without_cap(real_schema_db, monkeypatch):
     await notify(nm, "exterior_person", Severity.CRITICAL, "porch")
     assert sends.channels() == ["companion", "whatsapp"]
     assert all(c[2].get("quiet", True) for c in sends.for_channel("companion"))
+
+
+@pytest.mark.asyncio
+async def test_loop_cap_per_person_when_gate_admits_other_channel(real_schema_db):
+    """The gate admits Pushover because a Pushover-only resident's capped set
+    is Pushover; the loop cap still holds the owner (override companion +
+    Pushover) to one push."""
+    from nm_cycle1_harness import SHIRLEY
+    both = {"exterior_person": {
+        sev: {"companion": True, "pushover": True, "whatsapp": False,
+              "imessage": False}
+        for sev in ("LOW", "MEDIUM", "HIGH", "CRITICAL")}}
+    owner = person(overrides=both, pushover=True, whatsapp=False)
+    owner["nm_person_pushover_key"] = "pk-owner"
+    res = person(SHIRLEY, companion=False, whatsapp=False, pushover=True,
+                 overrides=both)
+    res["nm_person_pushover_key"] = "pk-res"
+    cfg = live_cfg([owner, res], nm_pushover_enabled=True,
+                   nm_pushover_severity="LOW")
+    nm, db, sends = build(real_schema_db, cfg, house_state="home_day")
+    await notify(nm, "exterior_person", Severity.CRITICAL, "porch")
+    assert [c[1][3] for c in sends.for_channel("pushover")] == ["pk-res"]
+    assert len(sends.for_channel("companion")) == 1
+
+
+@pytest.mark.asyncio
+async def test_gate_cap_burns_no_token_on_capped_channel(real_schema_db):
+    """The gate applies the same cap: the WhatsApp token is not taken for a
+    channel the home-awake cap removes."""
+    nm, db, sends = build(real_schema_db, _madrone(), house_state="home_day")
+    nm._bucket_refill()
+    nm._bucket_refill = lambda *a, **k: None
+    before = nm._bucket_tokens["whatsapp"]
+    await notify(nm, "exterior_person", Severity.CRITICAL, "porch")
+    assert sends.channels() == ["companion"]
+    assert nm._bucket_tokens["whatsapp"] == before

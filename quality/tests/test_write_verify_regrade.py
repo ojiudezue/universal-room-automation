@@ -91,9 +91,10 @@ async def test_persistent_high_then_critical_same_day(hass, clock):
     await _sweep_at(v, coord, clock, 3599)
     assert _sev(coord) == [("reverted", "high")]
     await _sweep_at(v, coord, clock, 3600)
-    await _sweep_at(v, coord, clock, 3700)
     assert _sev(coord) == [("reverted", "high"),
                            ("persistent_mismatch", "critical")]
+    await _sweep_at(v, coord, clock, 3700)   # same-day latch: once
+    assert len(_sev(coord)) == 2
 
 
 @pytest.mark.asyncio
