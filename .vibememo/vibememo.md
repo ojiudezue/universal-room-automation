@@ -147,3 +147,6 @@ The garage build moved to Fable once the operator confirmed it had tokens for ha
 Shipped v5.109.13 the same evening: one outdoor alert per visit with no repeats, and the routing form is finally read by the router, so 'push + WhatsApp only' is now a saved setting. The mutation review earned its keep by finding a stranded-reservation path that would have silently muted sightings → [469](users/ojiudezue/entries/469_v5_109_13_one_alert_per_visit.json).
 
 **12-23 synthesis.** Alerts simplicity moved from audit to a Tier-3 plan: owner-only default with life safety for all, page-once outside life safety, energy alerts graded by whether they self-converge. Wigton comfort now follows resident behavior (override rows read as a ranges signal).
+
+
+**12-23 (overnight).** The missed battery top-ups are Enphase reverting accepted changes, not URA failing to send them (8 episodes since 11-24). A parked card's trigger had caught each one, unnoticed, so parked triggers get a machine check. First step is the gateway, not code → [472](users/ojiudezue/entries/472_enphase_rollback_and_unwatched_triggers.json).
