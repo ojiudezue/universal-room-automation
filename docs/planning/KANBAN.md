@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-23T02:06:47-06:00_ - _Data commit: `5ed8e0eb9846`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-23T02:11:05-06:00_ - _Data commit: `3c892f635fbf`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -933,7 +933,7 @@ _under review_
 
 ### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **kanban-infra** - status: **review**
-_created 2026-11-30 12:00 · updated 2026-12-23 02:20_
+_created 2026-11-30 12:00 · updated 2026-12-23 02:10_
 - **Origin:** 2026-11-30 - Cross-session from Factotum 1126: Oji had it run Google's Modern Web Guidance audit on its board (derived from Homelab's renderer) and asked URA to absorb and adjust. Audit: ~/Code/Factotum/docs/reviews/board-web-standards-a...
 - **Why:** Candidate items, each to be checked against scripts/kanban_render.py before porting: (1) controls with only placeholder/aria-label need <label for>; (2) tap targets <24px, 44px under pointer:coarse; (3) dark mode only on [data-theme=dark...
 - **Next:** Merge fix/overnight-1223-kanban-web-standards to develop in an attended session (merging re-renders the hosted board), re-render, spot-check the board on a phone, then done.
@@ -2090,15 +2090,15 @@ _created 2026-12-21 18:04 · updated 2026-12-21 18:36 · initial_
 
 ### `WIGTON-NARROW-RANGES-1` - Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers — _#2 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
 thread: **hvac** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-22 14:49 · updated 2026-12-23 01:23 · initial_
+_created 2026-12-22 14:49 · updated 2026-12-23 02:11 · initial_
 - **Problem / Solution:**
   - Problem: Omonele asked for narrow day/night ranges (e.g. Upstairs day heat 72 / cool 74), but URA set cool 5 degrees above heat because the ecobees, and URA's gap setting, both require at least 5. Her heat numbers are right; only the coo...
 - **Origin:** 2026-12-22 - operator remembered narrower ranges; questionnaire PDF Q13-14 confirms
 - **Why:** Questionnaire Q13-14: Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73. 12-20 plan widened cool to heat+5 for the ecobee gap. The gap is already a per-thermostat setting (hvac_thermosta...
-- **Next:** PICK: lower URA's 3 F floor so her exact bands (2 F, Master day 1 F) can be held -> small code change (both constants + form/validation), or keep the 3 F midpoints. Also remove the Min Delta ask from her doc.
+- **Next:** Me, morning: one Wigton read: each zone still on its 3 F band (Upstairs/Downstairs 71/74 Home, Master 70/73), no new override_detected rows from URA's own pre-heat/funnel writes since 01:20 -> done; any URA-caused manual reading -> card ...
 - **Tags:** tier-1
 - **Parsimony:** [SIMPLIFY (floor 3, not her 1-2 degree gaps)] Wigton cool targets are 3 degrees wider than the household asked
-- **Forensic keys (12):**
+- **Forensic keys (13):**
   - `omonele_doc_2026_12_22`: Added to Omonele's Wigton doc (section 2 Thermostats, after 'Done'), tagged @Omonele: change Heat/Cool Min Delta to 3F on all three ecobees; lists the resulting ranges; asks for 'done'.
   - `review_2026_12_22`: Tier-1 review SHIP (1e42ea918). LOW-1 gap refreshed only at discovery -> fixing in-cycle. LOW-2 (pre-existing): arrival pre-heat low = live high - MIN_DEADBAND 2 (hvac_predict.py:1765) and funnel guard 2 (hvac_setpoint.py:159) can send a...
   - `residual_low2`: Pre-heat/funnel 2F gap vs ecobee min delta 3: make those writes honour max(3, per-thermostat gap) before Wigton goes to gap 3.
@@ -2111,6 +2111,7 @@ _created 2026-12-22 14:49 · updated 2026-12-23 01:23 · initial_
   - `correction_2026-12-23`: WRONG earlier: I used the 3-degree-gap numbers from my Dec 22 doc update (cool 75/74) as her picks. Her original answers (Q13-14): Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73.
   - `thermostat_test_2026-12-23`: Direct HomeKit writes held 70/73 and 71/73 on Upstairs and 71/72 on Master Suite for 30-60 s: the ecobees accept bands down to 1 F, so the Min Delta ask to Omonele is not needed. The limit is URA's own 3 F floor (BASELINE_MIN_DEADBAND, H...
   - `config_2026-12-23_0120`: Gap 3 on all zones. Bands = her midpoints at 3 F, rounded cooler: Upstairs/Downstairs Home 71/74 Sleep 70/73; Master Suite Home 70/73 Sleep 69/73 (exact). Away unchanged. House baseline (CM hvac_baseline_presets, summer/shoulder/winter) ...
+  - `groom_2026_12_23_overnight`: The PICK in 'next' is answered: operator 12-23 ('match her desire as exactly as possible... midpoint with a 3 degree gap') and config_2026-12-23_0120 applied it (gap 3, her midpoints). Next rewritten to the dispose step. OPEN RISK carrie...
 
 ### `TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1` - 17 tests fail only inside the full suite (EC export zero-fire + egress display), so every release gate carries 17 known failures — _#3 · WSJF 4.5 · v4 tc3 u2 /e2_
 thread: **quality** - status: **shipped_organic** - approval: **implied**
@@ -2224,23 +2225,7 @@ _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
   - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
   - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
 
-### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **energy** - status: **shipped_organic** - approval: **implied**
-_created 2026-12-21 18:04 · updated 2026-12-21 19:23 · initial_
-- **Problem / Solution:**
-  - Problem: at Wigton, charge-by-rate (EVSE TOU management) was turned off, then a settings save reloaded the coordinator; history shows it restored to off at 18:02:14 and flipped back on 2 seconds later at 18:02:16. Any energy switch whose...
-- **Origin:** 2026-12-21 - Found while switching Wigton to its flat bill rate: charge-by-rate turned off, CM options save reloaded, switch came back on.
-- **Why:** With Wigton on a flat all-day rate, charge-by-rate ON makes URA re-start the Eviqo every tick whenever it is off, overriding a manual stop. The switch must stay off across reloads/restarts.
-- **Next:** Adversarial plan review running (Tier 2-DB); then build B in a worktree; then reviews; live check at Madrone (change + revert one energy construction key, house awake, stall monitor on).
-- **Tags:** tier-2, restart-resilience
-- **Forensic keys (5):**
-  - `evidence`: Wigton recorder switch.ura_energy_coordinator_evse_tou_management 12-21: 18:01:56 off, 18:02:14 unavailable, 18:02:14 off, 18:02:16 on, 18:03:14 off (manual). Factory restore: switch.py _ec_switch_factory async_added_to_hass; EC default ...
-  - `builder_2026-12-21`: Mechanism found (worktree-agent-adb0e698304bcb2bc fd7fecbe0 + 2faee91a5): CM options save that changes an energy construction key -> parent reload (__init__.py ~8987 -> _schedule_parent_reload ~8158) builds a NEW coordinator with constru...
-  - `operator_2026-12-21_answers`: 'It's fine but let's see the effort level to fix is completely' (window acceptable; size the no-window fix F = options as sole source for switches, before choosing). 'Yes drop it' (builder's EC instance-tracking branch deleted 12-21). 'D...
-  - `sizing_2026-12-21`: Planner sized both: B (reload the CM entry once after each parent reload) = Tier 2-DB, ~4-6 builder-hours. F (switch/select values stored in CM options, seeded at coordinator construction; closes the seconds window) = Tier 3, ~25-35 buil...
-  - `INSTANCE_2026-12-21_wigton_live`: Live repro at Wigton: the HVAC options save at 19:01:35 (parent reload) flipped evse_tou_management off->ON and energy_saver_pre_cool on->OFF (constructor defaults). Found via a Puppet screenshot ~19:40; restored by hand (tou off, pre_co...
-
-### `PERIMETER-ALERT-STORM-AWAY-1` - One stranger walking the yard while away sends ~200 messages in an hour: alert once per visit, not per camera per NVR per channel — _#9 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `PERIMETER-ALERT-STORM-AWAY-1` - One stranger walking the yard while away sends ~200 messages in an hour: alert once per visit, not per camera per NVR per channel — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-22 08:34 · updated 2026-12-23 02:05 · initial_
 - **⏰ Due:** 2026-12-23 09:00 — (1) Frigate 2 SonoffWindow person events since 15:05 12-22: any feet y<0.56,x>0.19 = mask still not applied. (2) notification_log since 16:05 12-22: each away-house visit = one CRITICAL exterior_person summary row, matrix_branch=hazard_o...
@@ -2263,6 +2248,23 @@ _created 2026-12-22 08:34 · updated 2026-12-23 02:05 · initial_
   - `organic_evidence_mask_2026-12-23`: 00:40 read: Frigate 2 SonoffWindow person events since 12-22 15:05 = 2 (15:05 box x0.22 feet y0.57; 15:07 x0.19 feet y0.56), both on the mask edge in the minutes after the 15:04 restart, none inside the mask, none since. Check (1) PASS.
   - `pending_2026-12-23`: Check (2) not yet provable: no real away-house visit since 16:05 (only the 16:08 test, MEDIUM, digest + forced image push). Re-read at 09:00.
   - `pending_2026_12_23_0205`: Check (2) re-read 02:05: notification_log since 22:05Z 12-22 has only the 22:08:55Z TEST rows (MEDIUM, digest + legacy_fallback); still no real away-house visit. Re-read at 09:00 as due.
+
+### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#9 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **shipped_organic** - approval: **implied**
+_created 2026-12-21 18:04 · updated 2026-12-23 02:11 · initial_
+- **Problem / Solution:**
+  - Problem: at Wigton, charge-by-rate (EVSE TOU management) was turned off, then a settings save reloaded the coordinator; history shows it restored to off at 18:02:14 and flipped back on 2 seconds later at 18:02:16. Any energy switch whose...
+- **Origin:** 2026-12-21 - Found while switching Wigton to its flat bill rate: charge-by-rate turned off, CM options save reloaded, switch came back on.
+- **Why:** With Wigton on a flat all-day rate, charge-by-rate ON makes URA re-start the Eviqo every tick whenever it is off, overriding a manual stop. The switch must stay off across reloads/restarts.
+- **Next:** Me, attended daytime at Madrone (house awake, stall monitor on): change and revert one energy construction key in CM options with a non-default EC switch set; pass = switch keeps the operator value AND cm_rebind shows rebinds_completed +...
+- **Tags:** tier-2, restart-resilience
+- **Forensic keys (6):**
+  - `evidence`: Wigton recorder switch.ura_energy_coordinator_evse_tou_management 12-21: 18:01:56 off, 18:02:14 unavailable, 18:02:14 off, 18:02:16 on, 18:03:14 off (manual). Factory restore: switch.py _ec_switch_factory async_added_to_hass; EC default ...
+  - `builder_2026-12-21`: Mechanism found (worktree-agent-adb0e698304bcb2bc fd7fecbe0 + 2faee91a5): CM options save that changes an energy construction key -> parent reload (__init__.py ~8987 -> _schedule_parent_reload ~8158) builds a NEW coordinator with constru...
+  - `operator_2026-12-21_answers`: 'It's fine but let's see the effort level to fix is completely' (window acceptable; size the no-window fix F = options as sole source for switches, before choosing). 'Yes drop it' (builder's EC instance-tracking branch deleted 12-21). 'D...
+  - `sizing_2026-12-21`: Planner sized both: B (reload the CM entry once after each parent reload) = Tier 2-DB, ~4-6 builder-hours. F (switch/select values stored in CM options, seeded at coordinator construction; closes the seconds window) = Tier 3, ~25-35 buil...
+  - `INSTANCE_2026-12-21_wigton_live`: Live repro at Wigton: the HVAC options save at 19:01:35 (parent reload) flipped evse_tou_management off->ON and energy_saver_pre_cool on->OFF (constructor defaults). Found via a Puppet screenshot ~19:40; restored by hand (tou off, pre_co...
+  - `groom_2026_12_23_overnight`: Lane check: the old 'next' (plan review running, then build B) was stale; B shipped in v5.109.8 and the README carries a Validated 12-21 table (switches held at Wigton across the 12-22 07:08 HVAC save + restart). Still unexercised: the r...
 
 ### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#10 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **shipped_organic** - approval: **unreviewed**
@@ -4487,7 +4489,7 @@ _created 2026-11-09 12:00_
 
 ### `LOCK-REGIME-BOOT-REALLY-AWAY-1` - After a restart the lock regime treats every resident as 'really away' until their first real state change, so a face sighting can release the garage lockout for someone who never left — _#147 · WSJF 1.8 · v5 tc2 u2 /e5_
 thread: **security** - status: **parked** - approval: **unreviewed**
-_created 2026-11-11 02:05 · updated 2026-12-23 02:12 · initial_
+_created 2026-11-11 02:05 · updated 2026-12-23 02:08 · initial_
 - **Problem / Solution:**
   - Problem: the garage-lockout release only counts a face-camera arrival if the person was really away. After a restart, the code has not yet seen anyone leave, so it assumes everyone was away. For the first stretch after a restart, a resid...
 - **Why:** security_lock_regime.py _really_away (:1145-1157 on develop 1bfefa71): returns True inside the boot arrival window (:1149-1150) and when no real transition has been seen since setup (:1152-1153). It only matters while the garage lockout ...
