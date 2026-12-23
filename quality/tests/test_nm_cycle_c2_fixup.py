@@ -416,14 +416,20 @@ def test_helper_call_count_at_all_eight_sites():
     (test_nm_page_once::test_restore_drops_non_ls_slot). The D3 page-once
     gate in `_enter_alerting` is a multi-line call and is not counted here
     (anchored by test_nm_page_once::test_non_ls_critical_no_slot_no_repeat).
+
+    NM multi-alarm (2026-12-23): 25->28. The round's `_ls_multi` gate
+    (test_nm_multi_alarm::test_round_lists_other_ls_once_per_channel) and
+    the LS-over-LS preempt pair in `_enter_alerting`
+    (test_nm_multi_alarm::test_preempt_ls_over_ls_keeps_old_lease,
+    test_non_ls_slot_released_under_repeat_all).
     """
     import pathlib
     src = (pathlib.Path(__file__).resolve().parents[2]
            / "custom_components/universal_room_automation/domain_coordinators"
            / "notification_manager.py").read_text()
     calls = src.count("is_life_safety_hazard(self.hass,")
-    assert calls == 25, (
-        f"Expected 25 helper call sites, found {calls}. A grep-evading "
+    assert calls == 28, (
+        f"Expected 28 helper call sites, found {calls}. A grep-evading "
         "inline-literal bypass has likely been introduced at one of the "
         "sites (I-C2-LS invariant regression)."
     )
