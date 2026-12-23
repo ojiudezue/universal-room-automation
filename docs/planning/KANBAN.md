@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T18:03:24-06:00_ - _Data commit: `4f39ab5b7301`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-22T18:03:41-06:00_ - _Data commit: `2e60c1617058`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -704,20 +704,23 @@ _created 2026-12-22 14:12 · initial_
 
 ### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#28 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **planned** - approval: **explicit**
-_created 2026-12-22 16:23 · updated 2026-12-22 18:03 · refined ×1_
+_created 2026-12-22 16:23 · updated 2026-12-23 00:25 · refined ×1_
 - **Problem / Solution:**
   - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
 - **Origin:** 2026-12-22 - after the Sonoff alert storm and the routing-form gap
 - **Why:** 12-22: the Sonoff storm was 4 channels x 5-min repeats; the routing form had never been read by the router; WhatsApp alerts arrive silently; several HVAC notifications reach nobody (HVAC-S10-NOTIFY-UNDELIVERED-1). Model: PLANNING_garage_...
-- **Next:** Plan cycle 1 (noise + no undelivered alerts + channels-default-off) with ura-planner against the amended audit; Tier 2-DB plan review; then build.
+- **Next:** Plan revision in progress (planner) -> re-review the changed sections -> build (ura-super-builder, worktree) -> four code reviews -> operator checkpoint before deploy.
 - **Refs:** docs/planning/AUDIT_nm_alerts_simplicity.md; docs/planning/AUDIT_nm_alerts_usage_2026_12_22.md
-- **Forensic keys (6):**
+- **Forensic keys (9):**
   - `operator_2026_12_22_scope`: "Mere mortals with limited attention spans will use this. The simplicity work you did in the garage is a good example. We also need to make sure we understand what a good default looks like"
   - `operator_2026_12_22_config_layer`: "Let's add the configuration layer to the simplification and how sprawling it is to set simple notifications for a house or person"
   - `audit_2026_12_22`: About 80 alert kinds from about 25 files; 7 life-safety; about 38 diagnostics that should never page. About 95 settings (NM alone 61 fields); about 12 choosable by a normal person. Every channel defaults OFF (config_flow.py:9706-9780): a...
   - `operator_2026-12-22_defaults`: 1 operator gets alerts by default. Only life safety goes to others by default / 2 recommendations is fine
   - `decision_2026-12-22`: Q1 = house owner (HA owner/admin person) gets every alert class by default; other residents get LIFE SAFETY ONLY by default (they can be opted in to more per person). Q2 = A: security while someone is home and awake = one quiet push, no ...
   - `INSTANCE_2026-12-22_wigton_kitchen_overheat`: Wigton notification_log 16:15-17:24 local: four Kitchen 'Overheat warning' rows (100.2, 114.4, 105.3 F) plus low humidity, all channel=digest delivered=0 (reached nobody). Likely a sensor near the cooktop during cooking: a noise source A...
+  - `operator_2026-12-23_answers`: build go after reviews; noisy two capped to push+WhatsApp AND "we should also cap repeats for this category and tier them to only the most critical. Routine write divergences that usually converge (check if and when it does) might not qu...
+  - `config_2026-12-23`: Madrone CM nm_person_hazard_overrides person.oji_udezue: envoy_write_verification and generator added (CRITICAL companion+whatsapp, HIGH companion), saved and read back from .storage.
+  - `plan_review_2026-12-23`: Two Tier-3 plan reviews: completeness 2C/5H/6M/3L, build-prediction 2C/4H/4M/2L. Both found the fix keyed on stored not effective delivery preference (would change nothing live). Plan sent back for revision with the operator answers.
 
 ### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#29 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
@@ -2251,8 +2254,8 @@ _created 2026-12-22 08:34 · updated 2026-12-22 16:09 · initial_
 
 ### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#9 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **shipped_organic** - approval: **unreviewed**
-_created 2026-12-20 12:48 · updated 2026-12-22 12:54 · refined_
-- **⏰ Due:** 2026-12-22 23:20 — L3: after Wigton Sleep (~23:00), Downstairs and Upstairs at 71/76 (read climate entities + ura_activity_log climate_write). Then L6 at 07:15 12-23 (arrester ledger one-shot, no hold Repairs). Then Build 2 (per-zone heat, Master Suite 71/...
+_created 2026-12-20 12:48 · updated 2026-12-23 00:24 · refined_
+- **⏰ Due:** 2026-12-23 07:15 — L6: arrester ledger one-shot (no manual-change rows at ecobee schedule step times, no hold Repairs).
 - **Problem / Solution:**
   - Problem: URA lets each zone have its own cooling range (Dynamic Preset Management) but every zone gets the same house-wide heating numbers, and DPM only runs inside the Energy coordinator, so a house without solar/battery gets no per-zon...
 - **Origin:** 2026-12-20 - Operator on Wigton climate: 'we built all this thermostat abstraction layer in URA for this purpose. Does it not work' / 'We have DPM' / 'It adjusts the range' / 'what is the most parsimonious and smallest change we can make...
@@ -2261,7 +2264,7 @@ _created 2026-12-20 12:48 · updated 2026-12-22 12:54 · refined_
 - **Tags:** tier-2db, institutional-context, numbers-get-knobs, hvac-state-of-play-required
 - **Parsimony:** [BUILD (portability), after the garage + training arcs per operator order; Wigton today: Omonele sets ecobee comfort settings.] No per-zone heating range anywhere in URA.
 - **Refs:** docs/planning/PLANNING_wigton_climate_stage.md
-- **Forensic keys (8):**
+- **Forensic keys (9):**
   - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
   - `finding_2026-12-21_half_built`: Operator: 'I thought we built this already?' Half right. Per-zone overrides exist (domain_coordinators/preset_overrides.py: PresetOverride.zone_id, get_active_overrides, resolve_range) and drive guest mode + DPM per zone, but resolve onl...
   - `plan_reviews_2026-12-21`: Tier 3 plan reviews: completeness FIX-PLAN (HIGH select-style x per-zone), build-prediction FIX-PLAN (H1 _CTX.baseline signature, H2 fields not clearable). All folded in 079396e60 as one clean doc; orchestrator rulings: per-zone pair for...
@@ -2270,6 +2273,7 @@ _created 2026-12-20 12:48 · updated 2026-12-22 12:54 · refined_
   - `live_2026_12_22_morning`: Wigton restart 07:06 (v5.109.9); HVAC settings save 07:08 (arrester ON, Omonele immune); enable switch; restart 07:10 (enable switch alone does not start the coordinator). L1 PASS (Upstairs/Downstairs 72/77 heat_cool; Master Suite 68/78 ...
   - `residual_preset_sensor_lag`: 55_hvac_zone_preset_zone_N lags the zone decision on ecobee zones (zone_1 'home' while Away; zone_0 'none' after -> home). Dashboard reads zone status and is right. Fix with Build 2.
   - `build2_dispatched_2026_12_22`: Build 2 (D2 per-zone baseline) dispatched to ura-super-builder on branch feat/per-zone-heat-build2 at 2026-12-22 12:54; suite usable again (v5.109.10). L3 tonight and L6 07:15 12-23 still run against Build 1; Build 2 deploy waits for the...
+  - `organic_evidence_L3_2026-12-23`: 00:24 read: house_state sleep; climate.study_hallway_ecobee_master_suite heat_cool 69/74; game_room_ecobee_upstairs 71/76; master_closet_ecobee_downstairs 71/76 (all current 76). PASS: Master Suite per-zone Sleep range, others house Slee...
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#10 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
