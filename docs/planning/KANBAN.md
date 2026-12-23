@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-23T01:44:27-06:00_ - _Data commit: `c294ede7635b`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-23T02:06:06-06:00_ - _Data commit: `f77e29a8b7cc`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -14,8 +14,8 @@ _Generated: 2026-12-23T01:44:27-06:00_ - _Data commit: `c294ede7635b`_ - _last_r
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 29 |
 | 🔨 In progress | 5 |
-| 🔍 Review | 2 |
-| ⏸️ Waiting on operator | 46 |
+| 🔍 Review | 1 |
+| ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 12 |
 | 🅿️ Parked | 166 |
@@ -939,7 +939,7 @@ _created 2026-10-10 16:00 · updated 2026-12-22 14:12_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-## 🔍 Review (2)
+## 🔍 Review (1)
 _under review_
 
 ### `V9-WIGTON-IMAGERY-1` - Wigton's v9 home dashboard is bland: add room and header imagery (placeholders OK) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
@@ -957,28 +957,7 @@ _created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
   - `root_cause_2026_12_20`: Not a design gap: the v9 home header shows a mood photo chosen by sun elevation + weather (scripts/ura_v9/js.py:91, /local/wallpanel/moods/<mood>/nature_0N.jpg). Madrone has the set in /config/www/wallpanel/moods (8 moods x 6 nature phot...
   - `fix_2026_12_20`: Copied the 48 nature_0*.jpg mood photos (18 MB) from Madrone to Wigton /config/www/wallpanel/moods. No code change, no restart (/config/www existed at Wigton boot so /local is registered). Could not fetch /local from the ssh add-on (no r...
 
-### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **notifications** - status: **review** - approval: **explicit**
-_created 2026-12-22 16:23 · updated 2026-12-23 01:44 · refined ×1_
-- **Problem / Solution:**
-  - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
-- **Origin:** 2026-12-22 - after the Sonoff alert storm and the routing-form gap
-- **Why:** 12-22: the Sonoff storm was 4 channels x 5-min repeats; the routing form had never been read by the router; WhatsApp alerts arrive silently; several HVAC notifications reach nobody (HVAC-S10-NOTIFY-UNDELIVERED-1). Model: PLANNING_garage_...
-- **Next:** Fix review findings -> orchestrator re-grep + own mutation -> full suite name-diff -> operator checkpoint before deploy.
-- **Refs:** docs/planning/AUDIT_nm_alerts_simplicity.md; docs/planning/AUDIT_nm_alerts_usage_2026_12_22.md
-- **Forensic keys (10):**
-  - `operator_2026_12_22_scope`: "Mere mortals with limited attention spans will use this. The simplicity work you did in the garage is a good example. We also need to make sure we understand what a good default looks like"
-  - `operator_2026_12_22_config_layer`: "Let's add the configuration layer to the simplification and how sprawling it is to set simple notifications for a house or person"
-  - `audit_2026_12_22`: About 80 alert kinds from about 25 files; 7 life-safety; about 38 diagnostics that should never page. About 95 settings (NM alone 61 fields); about 12 choosable by a normal person. Every channel defaults OFF (config_flow.py:9706-9780): a...
-  - `operator_2026-12-22_defaults`: 1 operator gets alerts by default. Only life safety goes to others by default / 2 recommendations is fine
-  - `decision_2026-12-22`: Q1 = house owner (HA owner/admin person) gets every alert class by default; other residents get LIFE SAFETY ONLY by default (they can be opted in to more per person). Q2 = A: security while someone is home and awake = one quiet push, no ...
-  - `INSTANCE_2026-12-22_wigton_kitchen_overheat`: Wigton notification_log 16:15-17:24 local: four Kitchen 'Overheat warning' rows (100.2, 114.4, 105.3 F) plus low humidity, all channel=digest delivered=0 (reached nobody). Likely a sensor near the cooktop during cooking: a noise source A...
-  - `operator_2026-12-23_answers`: build go after reviews; noisy two capped to push+WhatsApp AND "we should also cap repeats for this category and tier them to only the most critical. Routine write divergences that usually converge (check if and when it does) might not qu...
-  - `config_2026-12-23`: Madrone CM nm_person_hazard_overrides person.oji_udezue: envoy_write_verification and generator added (CRITICAL companion+whatsapp, HIGH companion), saved and read back from .storage.
-  - `plan_review_2026-12-23`: Two Tier-3 plan reviews: completeness 2C/5H/6M/3L, build-prediction 2C/4H/4M/2L. Both found the fix keyed on stored not effective delivery preference (would change nothing live). Plan sent back for revision with the operator answers.
-  - `build_2026-12-23`: feat/nm-alerts-cycle1 (5 commits, 42 files), tag pre-review-v5.109.14. D7a probe: only 1 of 4 Envoy divergence episodes settled on its own -> severity ladder only, no settle timer. Builder: 40 mutation sites red; one full suite 13 failed...
-
-## ⏸️ Waiting on operator (46)
+## ⏸️ Waiting on operator (47)
 _needs a human call — groomed first_
 
 ### `MB-SONOS-DELETED-ENTITY-REFS-1` - Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos — _#1 · WSJF 18.0 · v7 tc7 u4 /e1_
@@ -1835,7 +1814,30 @@ _created 2026-12-20 07:05 · updated 2026-12-20 11:09 · refined ×1_
   - `operator_2026_12_20_android`: Most of Wigton has Android
   - `swept_2026_12_20`: NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item.
 
-### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#41 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#41 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **notifications** - status: **waiting_operator** - approval: **explicit**
+_created 2026-12-22 16:23 · updated 2026-12-23 02:06 · refined ×1_
+- **Problem / Solution:**
+  - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
+- **Origin:** 2026-12-22 - after the Sonoff alert storm and the routing-form gap
+- **Why:** 12-22: the Sonoff storm was 4 channels x 5-min repeats; the routing form had never been read by the router; WhatsApp alerts arrive silently; several HVAC notifications reach nobody (HVAC-S10-NOTIFY-UNDELIVERED-1). Model: PLANNING_garage_...
+- **Next:** APPROVE: deploy v5.109.14 (alerts change 1) and restart Madrone now (empty house), Wigton later in the day -> deploy, live-validate, write README. PICK on Envoy mismatch: A one phone push (as built) or B morning summary first, page only ...
+- **Refs:** docs/planning/AUDIT_nm_alerts_simplicity.md; docs/planning/AUDIT_nm_alerts_usage_2026_12_22.md
+- **Forensic keys (12):**
+  - `operator_2026_12_22_scope`: "Mere mortals with limited attention spans will use this. The simplicity work you did in the garage is a good example. We also need to make sure we understand what a good default looks like"
+  - `operator_2026_12_22_config_layer`: "Let's add the configuration layer to the simplification and how sprawling it is to set simple notifications for a house or person"
+  - `audit_2026_12_22`: About 80 alert kinds from about 25 files; 7 life-safety; about 38 diagnostics that should never page. About 95 settings (NM alone 61 fields); about 12 choosable by a normal person. Every channel defaults OFF (config_flow.py:9706-9780): a...
+  - `operator_2026-12-22_defaults`: 1 operator gets alerts by default. Only life safety goes to others by default / 2 recommendations is fine
+  - `decision_2026-12-22`: Q1 = house owner (HA owner/admin person) gets every alert class by default; other residents get LIFE SAFETY ONLY by default (they can be opted in to more per person). Q2 = A: security while someone is home and awake = one quiet push, no ...
+  - `INSTANCE_2026-12-22_wigton_kitchen_overheat`: Wigton notification_log 16:15-17:24 local: four Kitchen 'Overheat warning' rows (100.2, 114.4, 105.3 F) plus low humidity, all channel=digest delivered=0 (reached nobody). Likely a sensor near the cooktop during cooking: a noise source A...
+  - `operator_2026-12-23_answers`: build go after reviews; noisy two capped to push+WhatsApp AND "we should also cap repeats for this category and tier them to only the most critical. Routine write divergences that usually converge (check if and when it does) might not qu...
+  - `config_2026-12-23`: Madrone CM nm_person_hazard_overrides person.oji_udezue: envoy_write_verification and generator added (CRITICAL companion+whatsapp, HIGH companion), saved and read back from .storage.
+  - `plan_review_2026-12-23`: Two Tier-3 plan reviews: completeness 2C/5H/6M/3L, build-prediction 2C/4H/4M/2L. Both found the fix keyed on stored not effective delivery preference (would change nothing live). Plan sent back for revision with the operator answers.
+  - `build_2026-12-23`: feat/nm-alerts-cycle1 (5 commits, 42 files), tag pre-review-v5.109.14. D7a probe: only 1 of 4 Envoy divergence episodes settled on its own -> severity ladder only, no settle timer. Builder: 40 mutation sites red; one full suite 13 failed...
+  - `reviews_2026-12-23`: A local FIX (owner repeats skipped when owner is stored; home-awake channel ignored floors; trip-wire scope; cloud leg HIGH). B lifecycle FIX (trip-wire held behind dead channels -> HIGH; restart/teardown LOWs). C mutation FIX (~20 untes...
+  - `fixup_2026-12-23`: af24268dd: 15/17 fixed, 1 not needed (HA issue registry does not restore non-persistent issues), item 16 (second LS alarm evicts unacked one; pre-existing) needs operator. 50 fix drills red. Full suite 26095 passed 0 failed. Orchestrator...
+
+### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#42 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **waiting_operator**
 _created 2026-11-15 20:10 · updated 2026-12-23 02:06_
 - **Origin:** 2026-11-15 - Operator: ship the People screen first. Split for the v5.108.29 deploy; parent keeps D2/D3/D4/D6/D7.
@@ -1863,7 +1865,7 @@ _created 2026-11-15 20:10 · updated 2026-12-23 02:06_
   - `recheck_2026_12_12_overnight`: Still waiting (core.config_entries 02:02 CST 12-12): the Coordinator Manager entry was saved 12-11 18:00 CST, but all four people still carry one bedroom + one bathroom pick, so no pick was cleared. Rolling line - replaces the 12-11 rech...
   - `recheck_2026_12_14_overnight`: Still waiting (core.config_entries 02:0x CST 12-14): CM entry saved again 12-14 03:32Z (21:32 CST, the deploy), but all four people still carry one bedroom + one bathroom pick; no pick cleared. DO stands.
 
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#42 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#43 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1883,7 +1885,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#43 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#44 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -1906,7 +1908,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#44 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#45 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -1926,7 +1928,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#45 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#46 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1941,7 +1943,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#46 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#47 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
