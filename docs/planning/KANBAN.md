@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-23T03:19:13-06:00_ - _Data commit: `65edf44f8722`_ - _last_reconciled: 2026-12-23_
+_Generated: 2026-12-23T03:42:32-06:00_ - _Data commit: `87e174a81f04`_ - _last_reconciled: 2026-12-23_
 
 
 ## Columns
