@@ -400,14 +400,30 @@ def test_helper_call_count_at_all_eight_sites():
     anchored by test_nm_repeat_home_cap.py::test_budget_never_applies_to_life_safety.
     15→16: the first-hour cap exclusion in ``_repeat_home_cap_reached`` now
     on one line (anchored by test_life_safety_never_capped_at_home).
+
+    NM alerts cycle 1 (2026-12-23): 16→25. Nine new single-line consumers,
+    each with its own behavioural anchor:
+    async_notify silence exemption (test_nm_ls_floor::test_silence_exempts_ls_high);
+    async_notify per-recipient `_ls_high` (test_nm_ls_floor::
+    test_floor_fallback_ls_high_when_floor_empty); router class filter and
+    branch-label class filter (test_nm_out_of_box::
+    test_class_filter_first_even_if_person_cfg_none); `_queue_summary_row`
+    life-safety refusal (test_nm_no_void::test_ls_never_held); home-awake
+    exclusion (test_nm_home_awake_quiet::test_ls_never_quieted); restored-slot
+    owner membership (test_nm_ls_floor::test_restart_restores_owner_membership);
+    grouped-digest urgent ordering (test_nm_digest_grouping::
+    test_ls_group_is_urgent); boot-restore drop of a non-life-safety slot
+    (test_nm_page_once::test_restore_drops_non_ls_slot). The D3 page-once
+    gate in `_enter_alerting` is a multi-line call and is not counted here
+    (anchored by test_nm_page_once::test_non_ls_critical_no_slot_no_repeat).
     """
     import pathlib
     src = (pathlib.Path(__file__).resolve().parents[2]
            / "custom_components/universal_room_automation/domain_coordinators"
            / "notification_manager.py").read_text()
     calls = src.count("is_life_safety_hazard(self.hass,")
-    assert calls == 16, (
-        f"Expected 16 helper call sites, found {calls}. A grep-evading "
+    assert calls == 25, (
+        f"Expected 25 helper call sites, found {calls}. A grep-evading "
         "inline-literal bypass has likely been introduced at one of the "
         "sites (I-C2-LS invariant regression)."
     )

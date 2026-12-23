@@ -39,6 +39,19 @@ from custom_components.universal_room_automation.domain_coordinators.notificatio
 from custom_components.universal_room_automation.domain_coordinators.base import Severity
 
 
+
+@pytest.fixture(autouse=True)
+def _nm_cycle1_pre_cycle_gates(monkeypatch):
+    """NM alerts cycle 1: these tests pin the pre-cycle per-channel fan-out
+    of security alerts. D4 (home-awake one quiet push) is off via its kill
+    switch NM_HOME_AWAKE_STATES=frozenset(); D4 is covered in
+    test_nm_home_awake_quiet.py. Scoped, auto-restored."""
+    from custom_components.universal_room_automation.domain_coordinators import (
+        notification_manager as _nm_c1,
+    )
+    monkeypatch.setattr(_nm_c1, "NM_HOME_AWAKE_STATES", frozenset())
+    yield
+
 @pytest.fixture(autouse=True)
 def _exterior_no_repeat_off(monkeypatch):
     """PERIMETER-ALERT-STORM-AWAY-1 D3: an exterior_person CRITICAL no longer

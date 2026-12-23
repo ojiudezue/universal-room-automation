@@ -8485,15 +8485,7 @@ class EnergyCoordinator(BaseCoordinator):
                 await self._emit_circuit_anomaly_event(anomaly)
 
             # E3: Generator alerts
-            gen_alerts = self._generator.check_alerts()
-            for alert in gen_alerts:
-                await self._send_nm_alert(
-                    title="Generator Running",
-                    message=alert.get("message", "Generator status change"),
-                    severity=alert.get("severity", "high"),
-                    hazard_type="generator",
-                    location="generator",
-                )
+            await self._dispatch_generator_alerts()
 
             # E4: Cost accumulation
             self._billing.accumulate()
@@ -11980,6 +11972,56 @@ class EnergyCoordinator(BaseCoordinator):
             dispatch_result.exc_type, dispatch_result.translation_key,
         )
         return True
+
+    async def _dispatch_generator_alerts(self) -> None:
+        """E3: generator alerts. NM alerts cycle 1 D7b: graded ONCE here, at
+        the first running tick (where `_alerted_running` latches one alert
+        per run), by grid state and the exercise window."""
+        gen_alerts = self._generator.check_alerts()
+        for alert in gen_alerts:
+            _gen_sev = alert.get("severity", "high")
+            if alert.get("type") == "generator_running":
+                _gen_sev = self._grade_generator_run()
+            await self._send_nm_alert(
+                title="Generator Running",
+                message=alert.get("message", "Generator status change"),
+                severity=_gen_sev,
+                hazard_type="generator",
+                location="generator",
+            )
+
+    def _grade_generator_run(self, now: datetime | None = None) -> str:
+        """NM alerts cycle 1 D7b: generator run severity (6 cells).
+
+        Grid state from the existing ``WriteVerifier._grid_outage_active``
+        (True = outage, False = grid up, None = unknown). Exercise window
+        from ``GENERATOR_EXERCISE_WINDOW`` (local weekday + time range;
+        the outage ledger's cloud calendar only logs generator events
+        inside off-grid episodes, so it cannot mark exercise runs).
+
+        | grid    | inside window | outside |
+        | outage  | critical      | critical |
+        | up      | low           | high     |
+        | unknown | high          | critical |
+        """
+        outage: bool | None = None
+        verifier = getattr(self, "_write_verifier", None)
+        battery = getattr(self, "_battery", None)
+        if verifier is not None and battery is not None:
+            try:
+                outage = verifier._grid_outage_active(battery)  # noqa: SLF001
+            except Exception:  # noqa: BLE001
+                outage = None
+        if now is None:
+            from homeassistant.util import dt as _dt  # noqa: PLC0415
+
+            now = _dt.now()
+        inside = _in_generator_exercise_window(now)
+        if outage is True:
+            return "critical"
+        if outage is False:
+            return "low" if inside else "high"
+        return "high" if inside else "critical"
 
     async def _send_nm_alert(
         self,
@@ -15489,3 +15531,16 @@ class EnergyCoordinator(BaseCoordinator):
             "evse_battery_hold": self._evse_battery_hold_active,
             "lifetime_production_entity": self._entity_lifetime_production,
         }
+
+
+def _in_generator_exercise_window(now_local: datetime) -> bool:
+    """NM alerts cycle 1 D7b: is ``now_local`` inside the weekly generator
+    exercise window (``GENERATOR_EXERCISE_WINDOW``, local time)?"""
+    from .energy_const import GENERATOR_EXERCISE_WINDOW  # noqa: PLC0415
+
+    ranges = (GENERATOR_EXERCISE_WINDOW or {}).get(now_local.weekday()) or ()
+    hhmm = now_local.strftime("%H:%M")
+    for start, end in ranges:
+        if start <= hhmm < end:
+            return True
+    return False

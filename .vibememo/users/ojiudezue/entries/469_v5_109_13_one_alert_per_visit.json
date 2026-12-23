@@ -1,0 +1,26 @@
+{
+  "format_version": "2.1",
+  "entry_id": "469",
+  "author": "ojiudezue",
+  "session_id": "claude_20261222_ship_v5_109_13",
+  "timestamp": "2026-12-22T22:10:24Z",
+  "type": "milestone",
+  "weight": "significant",
+  "title": "v5.109.13 shipped: one outdoor-person alert per visit; router reads the routing form",
+  "summary": "House-wide visit gate on the exterior_person path (15 min gap, 60 min cap, severity break-through). No NM repeat chain for exterior_person. The per-person routing form is finally read by the router. Oji's override is set to CRITICAL push+WhatsApp, HIGH push.",
+  "why": "While the house was away, the 5-minute CRITICAL re-sends were most of the noise (194 in 7 days). The operator's rule was 'one visit becomes one alert'. The routing form had been saving to top-level options that the router never read, so 'only push and WhatsApp' was impossible to configure. Choosing the read side (router overlays form keys) avoided a CM reload on every save. The mutation review found 29 untested sites, including the early-exit token resolve; a stranded reservation would have muted later sightings for 15 minutes. All 29 got anchored tests before ship.",
+  "alternatives_considered": [
+    "Repeat while the person is still seen (planner's first draft): rejected at plan review as goal drift",
+    "Form writes into nm_persons: rejected, a CM reload on every save",
+    "Frigate required zone: rejected, it doesn't filter camera-level occupancy"
+  ],
+  "implications": "Kill switch: PERIMETER_VISIT_GAP_S=0 restores the old behavior, including repeats. A 'decision before await without reservation' bug came up twice in one cycle (plan HIGH-2, code A-MED); if it recurs, name it as a bug class. Live proof is pending the next real visit, because the test button is MEDIUM.",
+  "confidence": "high",
+  "revisit_trigger": "More than one page for a single away visit, or an intrusion alert delayed during an open visit.",
+  "refs": [
+    "PERIMETER-ALERT-STORM-AWAY-1",
+    "NM-ROUTING-FORM-UNREAD-1",
+    "docs/reviews/code-review/v5.109.13_perimeter_one_alert_per_visit.md",
+    "docs/readmes/README_v5.109.13.md"
+  ]
+}

@@ -604,6 +604,24 @@ WRITE_VERIFY_NM_SURFACES: Final = (
     WRITE_VERIFY_SURFACE_STORAGE_MODE,
 )
 
+# NM alerts cycle 1 D7b (PLANNING_nm_alerts_cycle1_noise_and_no_void.md §6,
+# rung 1). D7a (AUDIT_envoy_write_verify_convergence.md) answered NO: no
+# alerted divergence converged by itself, so the first mismatch / reverted
+# alert pages at HIGH and a surface still diverged this long after its first
+# alert escalates once to CRITICAL (`persistent_mismatch`, own latch key).
+# 0 = no age escalation. The settle timer is parked (revival: >= 10 alerted
+# episodes with more than half converging on their own).
+WRITE_VERIFY_NM_CRITICAL_AFTER_S: Final = 3600
+# A generator run that starts with the grid up inside this window is the
+# weekly self-test, graded LOW (summary). Mapping weekday (Mon=0) -> list of
+# (start "HH:MM", end "HH:MM") local. From D7a: midday runs on Tue/Wed
+# (11-25 Wed, 12-01 Tue, 12-16 Wed 12:32). Empty = every grid-up run is
+# "outside" (HIGH).
+GENERATOR_EXERCISE_WINDOW: Final = {
+    1: (("11:30", "13:30"),),
+    2: (("11:30", "13:30"),),
+}
+
 # ============================================================================
 # Cloud-reliance hardening (v5.20.0 — Tier 3 elevated)
 # ------------------------------------------------------------------

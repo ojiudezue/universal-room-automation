@@ -171,10 +171,10 @@ def _live_cfg(person, whatsapp_sev="CRITICAL"):
     })
 
 
-def _build(conn, person, **kw):
+def _build(conn, person, house_state="home_day", **kw):
     hass = _make_hass()
     cm = MagicMock()
-    cm.house_state = "home_day"  # not quiet hours
+    cm.house_state = house_state  # not quiet hours
     hass.data[DOMAIN]["coordinator_manager"] = cm
     db = _real_db(conn)
     hass.data[DOMAIN]["database"] = db
@@ -215,7 +215,9 @@ class TestDigestFallbackRow:
     @pytest.mark.asyncio
     async def test_live_shape_medium_reaches_digest_queue(self, real_schema_db):
         """Digest pref + all gates >= HIGH + MEDIUM alert -> exactly one
-        pending digest row (channel 'digest'), audit row = digest_queued.
+        pending digest row (channel 'digest'). NM alerts cycle 1 D2: the
+        fallback write goes through `_queue_summary_row`, so its one audit
+        row is `held_for_summary`.
         Drill: neuter the fallback log_notification call -> RED."""
         nm, db = _build(real_schema_db, _person())
         await _medium(nm)
@@ -225,7 +227,7 @@ class TestDigestFallbackRow:
         assert pending[0]["severity"] == "MEDIUM"
         assert pending[0]["title"] == "Circuit anomaly 0"
         audit = _audit_rows(real_schema_db)
-        assert [a["bucket_outcome"] for a in audit] == ["digest_queued"]
+        assert [a["bucket_outcome"] for a in audit] == ["held_for_summary"]
         assert nm._send_whatsapp.await_count == 0
         assert nm._send_companion.await_count == 0
 
@@ -256,9 +258,14 @@ class TestDigestFallbackRow:
         ]
 
     @pytest.mark.asyncio
-    async def test_immediate_pref_gets_no_fallback_row(self, real_schema_db):
+    async def test_immediate_pref_gets_no_fallback_row(
+        self, real_schema_db, monkeypatch,
+    ):
         """Immediate pref + empty router -> no digest row (conjunct
-        `effective_pref == DIGEST`); still an honest no_channel_fired."""
+        `effective_pref == DIGEST`); still an honest no_channel_fired.
+        NM alerts cycle 1: pinned under the hold kill switch (with it on,
+        V3(b) holds this alert; see test_nm_no_void.py)."""
+        monkeypatch.setattr(_nm_mod, "NM_HOLD_FOR_SUMMARY_ENABLED", False)
         nm, db = _build(real_schema_db, _person(pref=NM_DELIVERY_IMMEDIATE))
         await _medium(nm)
         assert await db.get_pending_digest(PID) == []
@@ -439,7 +446,10 @@ class TestDeliveryRateCountsNoRoute:
         """Fix-up A1: immediate pref, gates above MEDIUM -> the router allows
         nothing: the recipient's own policy. Audit row is still
         no_channel_fired, but delivery_rate / trip-wire are not fed.
-        Drill: routing_hole=True at the call site -> RED."""
+        Drill: routing_hole=True at the call site -> RED.
+        NM alerts cycle 1: pinned under the hold kill switch (V3(b) holds
+        it otherwise)."""
+        monkeypatch.setattr(_nm_mod, "NM_HOLD_FOR_SUMMARY_ENABLED", False)
         monkeypatch.setattr(_nm_mod, "NM_NO_ROUTE_TRIPWIRE_COUNT", 1)
         nm, db = _build(real_schema_db, _person(pref=NM_DELIVERY_IMMEDIATE))
         await _medium(nm)
@@ -453,11 +463,13 @@ class TestDeliveryRateCountsNoRoute:
 
     @pytest.mark.asyncio
     async def test_immediate_pref_router_allowed_but_unsent_is_a_hole(
-        self, real_schema_db,
+        self, real_schema_db, monkeypatch,
     ):
         """Router allows whatsapp at MEDIUM but the person has no phone ->
         nothing fires: a real routing hole, counted (discriminates the
-        `not _router_allowed` conjunct)."""
+        `not _router_allowed` conjunct). NM alerts cycle 1: pinned under
+        the hold kill switch (V3(a) holds it otherwise)."""
+        monkeypatch.setattr(_nm_mod, "NM_HOLD_FOR_SUMMARY_ENABLED", False)
         person = _person(pref=NM_DELIVERY_IMMEDIATE)
         person[CONF_NM_PERSON_WHATSAPP_PHONE] = ""
         nm, db = _build(real_schema_db, person, whatsapp_sev="MEDIUM")
@@ -713,7 +725,8 @@ class TestSecurityImageSubHighFallback:
         self, real_schema_db, sev,
     ):
         """Live shape: digest pref + snapshot + MEDIUM/LOW -> exactly one
-        'digest' row and audit digest_queued (was no_channel_fired).
+        'digest' row (was no_channel_fired); NM alerts cycle 1 D2: written
+        by `_queue_summary_row`, audit `held_for_summary`.
         Drill: drop `or _image_forced_from_digest` -> RED."""
         nm, db = _build(real_schema_db, _person())
         await _perimeter(nm, sev)
@@ -721,7 +734,7 @@ class TestSecurityImageSubHighFallback:
         assert [p["channel"] for p in pending] == ["digest"]
         assert pending[0]["title"] == "Person at front door 0"
         assert [a["bucket_outcome"] for a in _audit_rows(real_schema_db)] == [
-            "digest_queued"
+            "held_for_summary"
         ]
         assert nm._send_companion.await_count == 0
         assert nm._send_whatsapp.await_count == 0
@@ -749,8 +762,11 @@ class TestSecurityImageSubHighFallback:
     ):
         """Digest pref, MEDIUM + snapshot, whatsapp gate at MEDIUM -> the
         forced-immediate send fires, so NO fallback row (conjunct
-        `not fired_for_person`). Drill: drop that conjunct -> RED."""
-        nm, db = _build(real_schema_db, _person(), whatsapp_sev="MEDIUM")
+        `not fired_for_person`). Drill: drop that conjunct -> RED.
+        House away: the D4 home-awake one-push cap is a separate rule."""
+        nm, db = _build(
+            real_schema_db, _person(), whatsapp_sev="MEDIUM", house_state="away",
+        )
         await _perimeter(nm, Severity.MEDIUM)
         assert nm._send_whatsapp.await_count == 1
         assert await db.get_pending_digest(PID) == []
@@ -760,10 +776,13 @@ class TestSecurityImageSubHighFallback:
 
     @pytest.mark.asyncio
     async def test_immediate_pref_subhigh_snapshot_unchanged(
-        self, real_schema_db,
+        self, real_schema_db, monkeypatch,
     ):
         """Own pref immediate -> pre-existing behaviour: no digest row,
-        honest no_channel_fired. Drill: drop the delivery_pref conjunct -> RED."""
+        honest no_channel_fired. Drill: drop the delivery_pref conjunct -> RED.
+        NM alerts cycle 1: pinned under the hold kill switch (V3(b) holds
+        it otherwise)."""
+        monkeypatch.setattr(_nm_mod, "NM_HOLD_FOR_SUMMARY_ENABLED", False)
         nm, db = _build(real_schema_db, _person(pref=NM_DELIVERY_IMMEDIATE))
         await _perimeter(nm, Severity.MEDIUM)
         assert await db.get_pending_digest(PID) == []
@@ -789,15 +808,18 @@ class TestSecurityImageSubHighFallback:
 
     @pytest.mark.asyncio
     async def test_high_snapshot_no_route_keeps_preexisting_behaviour(
-        self, real_schema_db,
+        self, real_schema_db, monkeypatch,
     ):
         """HIGH is forced IMMEDIATE by severity, not by the image rule, so a
         digest-pref recipient with no companion service keeps the
         pre-existing no_channel_fired (scope of this card is the image rule
-        only). Drill: drop the severity conjunct -> RED."""
+        only). Drill: drop the severity conjunct -> RED.
+        NM alerts cycle 1: pinned under the hold kill switch, house away
+        (D4 home-awake cap is a separate rule)."""
+        monkeypatch.setattr(_nm_mod, "NM_HOLD_FOR_SUMMARY_ENABLED", False)
         person = _person()
         person[CONF_NM_PERSON_COMPANION_SERVICE] = ""
-        nm, db = _build(real_schema_db, person)
+        nm, db = _build(real_schema_db, person, house_state="away")
         await _perimeter(nm, Severity.HIGH)
         assert await db.get_pending_digest(PID) == []
         assert [a["bucket_outcome"] for a in _audit_rows(real_schema_db)] == [

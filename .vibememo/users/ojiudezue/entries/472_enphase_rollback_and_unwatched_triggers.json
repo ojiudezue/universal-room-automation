@@ -1,0 +1,18 @@
+{
+  "id": 472,
+  "timestamp": "2026-12-23T02:45",
+  "type": "pivot",
+  "weight": "significant",
+  "category": "process",
+  "title": "Enphase grid-charge failures reframed as cloud rollbacks; parked-card triggers need a machine check",
+  "what": "Overnight pass: EC-CFG-NOT-APPLIED-1222-1's claim that the cloud switch never went on was wrong. Recorder shows charge_from_grid ON at 02:31:49 on 12-22 and OFF exactly 600 s later with no HA context. The same 5-10 min on-then-off pattern shows on 12-16 and three times on 12-20. Folded into EC-ENPHASE-CONNECTIVITY-RESILIENCE-1, whose revival trigger had fired in 8 page episodes since 11-24 without anyone noticing. Escalated to the operator: power-cycle the IQ Gateway first. Carded PARKED-TRIGGER-WATCH-1.",
+  "why": "The first hypothesis was that 600 s matched enphase_ev's BATTERY_PROFILE_PENDING_TIMEOUT_S, i.e. an integration display artifact. It was withdrawn after reading async_set_charge_from_grid: the integration only reports ON after a forced cloud read-back, so the ON was real and Enphase reverted it. That points at gateway-to-cloud sync (gateway last-reported unavailable since 12-20) rather than URA's command path, so the cheap physical check comes before any Tier-3 code. Tonight's charge held (31% to 38%), so the problem is intermittent. The trigger went unwatched because revival triggers are prose that only a reader evaluates.",
+  "alternatives_considered": [
+    "Treat 12-22 as a one-off and close the card (rejected: 8 episodes in the page log)",
+    "Plan Tier-3 rollback detection now (deferred: gateway health first, operator approval needed)"
+  ],
+  "implications": "A parked card is only safe if its trigger is evaluated mechanically. Event-shaped triggers need a stored query the overnight pass runs. The repeat-paging half of this is already owned by NM-ALERTS-SIMPLICITY-1.",
+  "confidence": "medium",
+  "revisit_trigger": "Gateway power-cycled and rollbacks continue, or PARKED-TRIGGER-WATCH-1 built.",
+  "refs": ["EC-ENPHASE-CONNECTIVITY-RESILIENCE-1", "EC-CFG-NOT-APPLIED-1222-1", "PARKED-TRIGGER-WATCH-1", "DB-SIZE-GROWTH-1"]
+}
