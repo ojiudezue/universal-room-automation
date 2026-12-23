@@ -1,0 +1,21 @@
+{
+  "id": 471,
+  "timestamp": "2026-12-23T00:46",
+  "type": "pivot",
+  "weight": "significant",
+  "category": "product",
+  "title": "Wigton cooling bounds moved to the household's picks before the ecobee gap change",
+  "what": "Wigton zone ranges changed live: cool bounds to Omonele's picks (Home 75, Sleep 74; Master Suite 74/73) while keeping the 5 F gap; heat bounds follow down 2 F until the ecobees' Min Delta goes to 3.",
+  "why": "Nine resident dial-downs to 70-74 F on 12-22 evening, each arrested and reverted, left rooms at 76 F. The operator ruled the interim 76/77 bounds wrong for the house. Waiting for Omonele only matters for the gap: a 3 F range on a thermostat set to 5 F gets rejected or self-shifted and URA would read it as a manual override, a fight loop. Keeping gap 5 removes that risk; the cost is heat bounds 2 F low in a house that is not heating.",
+  "alternatives_considered": [
+    "Wait for Omonele's Min Delta step (rejected: residents fighting the system nightly)",
+    "Narrow to gap 3 now (rejected: thermostat rejects, override loop)"
+  ],
+  "implications": "Override_detected rows are a comfort signal worth reading as a ranges audit, not only an arrester ledger. A ZM range save reaches the thermostats on the next HVAC full pass (~5 min) with no restart, confirmed live.",
+  "confidence": "high",
+  "revisit_trigger": "Omonele replies done on Min Delta 3, or override_detected rows keep appearing at the new bounds.",
+  "refs": [
+    "WIGTON-NARROW-RANGES-1",
+    "DPM-PER-ZONE-HEAT-1"
+  ]
+}
