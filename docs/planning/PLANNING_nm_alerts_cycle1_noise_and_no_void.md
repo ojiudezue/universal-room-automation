@@ -2,8 +2,9 @@
 
 Card: NM-ALERTS-SIMPLICITY-1 (`docs/planning/kanban.data.yaml:33236`). Folds HVAC-S10-NOTIFY-UNDELIVERED-1 (parked).
 Sources: `AUDIT_nm_alerts_simplicity.md` (§5, §7, §8, §9 items 0+1, §11), `AUDIT_nm_alerts_usage_2026_12_22.md`.
-Plan reviews folded: `REVIEW_plan_nm_alerts_cycle1_completeness.md`, `REVIEW_plan_nm_alerts_cycle1_buildpredict.md`
-(every CRITICAL, HIGH and MEDIUM is settled in the text below; the disposition table is §10).
+Plan reviews folded: `REVIEW_plan_nm_alerts_cycle1_completeness.md`, `REVIEW_plan_nm_alerts_cycle1_buildpredict.md`,
+`REVIEW_plan_nm_alerts_cycle1_rereview.md`. Every CRITICAL, HIGH and MEDIUM is settled in the text below, and §10
+shows where each one landed. Rulings the orchestrator made on 2026-12-23 are marked "(orchestrator call)".
 Date: 2026-12-23. Code on `develop` HEAD `666b13e63`. Plan only. Line numbers are `notification_manager.py` (NM)
 unless another file is named. **Tier 3.** Build approved by the operator 2026-12-23. Operator checkpoint again before
 deploy.
@@ -73,7 +74,12 @@ rewritten. D1 adds one narrow, named exception for life safety.
 | Phone notify service name | REUSE HA's naming rule, checked against the live service | HA legacy notify `slugify(f"{prefix}_{name}")` (`notify/legacy.py:284`); mobile_app targets keyed by `entry.data["device_name"]` (`mobile_app/notify.py:53-61`); then `hass.services.has_service`. A miss is logged and counted |
 | Repairs issue | REUSE pattern | `ir.async_create_issue` (`__init__.py:992`) |
 | Write-verification producer | REUSE (re-grade) | `energy_write_verify.py` `_maybe_fire_nm` `:1816-1858` (once per surface/alert_type/day; severity is set by the caller), callers `:777, :886, :1072, :1362, :1670, :1723, :1797, :2218, :2614, :2806, :2858`; verify window `DEFAULT_WRITE_VERIFY_WINDOW_S` (`:37`, `:185`) |
-| Generator producer | REUSE (re-grade) | `energy.py:8488-8496` (`_send_nm_alert`, severity from `check_alerts()` in `energy_circuits.py`) |
+| Generator producer | REUSE (re-grade) | `energy.py:8488-8496` (`_send_nm_alert`, severity from `check_alerts()` in `energy_circuits.py`; one alert per run, latched by `_alerted_running` ~`:533-542`) |
+| Grid status / outage | REUSE, no new reader | `WriteVerifier._grid_outage_active(battery) -> Optional[bool]` `energy_write_verify.py:2350` (used at `energy.py:11195`); `energy_outage_ledger.py`; `OUTAGE_CALENDAR_GENERATOR_SUBSTR` `energy_const.py:3348` |
+| Write-verify per-day latch | REUSE + change key | `_maybe_fire_nm` latch `f"{surface}:{alert_type}"` stamped after send, `energy_write_verify.py:1845-1862` |
+| Bucket life-safety sites | three today | `_channel_ready` `:5627`, `_take_channel_once` `:5663`, dry-run branch of `_gate_channels_for_notify` `:5784` |
+| Companion-action ack allowlist | REUSE + extend | `:4404-4410` (`allowed=configured`) |
+| Summary send path | REUSE + fix | `_deliver_digest` `:6533-6545`, `:6562-6584` (only WhatsApp checks its result) |
 | New constants | NEW, rung 1 | §6. No new CONF_*, no options field, no Number, no schema change. A grep of `const.py` and `energy_const.py` finds no hold/page-once/home-quiet/converge constants |
 | Derived-recipient accessor and in-memory flags | NEW | no stored or derived recipient layer exists; grep `CONF_NM_PERSONS` across the package (§4) |
 
@@ -132,10 +138,16 @@ card SAFETY-OVERHEAT-COOKING-CONTEXT-1, to be minted at build dispatch.
   - D2's held branch catching smoke;
   - an extra life-safety hazard filtered out of a derived resident because the base set was tested instead of the
     union.
-- **INV-LS-OWNER.** If a life-safety alert ≥ HIGH would reach no channel for any recipient, it is sent to the owner's
-  derived phone service, whatever the stored recipient list or channel enables. A WARNING is logged, and the Repairs
-  issue `nm_no_life_safety_recipient` is raised. If the owner has no phone app, the Repairs issue says so.
-  **Break:** a saved empty `nm_persons`, or a click-through save with every channel False, and a smoke alarm.
+- **INV-LS-OWNER.** If a life-safety alert ≥ HIGH reaches no **per-person** channel, it goes to the owner's derived
+  phone service. This holds whatever the stored recipient list or channel enables say, and **whether or not TTS or
+  lights fired**: a speaker in an empty house is not the owner. A WARNING is logged and the Repairs issue
+  `nm_no_life_safety_recipient` is raised. If the owner has no phone app, the issue says so. For a CRITICAL, the owner
+  stays a recipient of that episode until it is acked: the owner gets the repeats and the owner's Acknowledge tap
+  counts.
+  **Break:**
+  - a saved empty `nm_persons`, or a click-through save with every channel False, plus a smoke alarm;
+  - the same with TTS enabled;
+  - the owner's ack is ignored, or the owner gets no repeat.
 - **INV-NO-VOID.** For every recipient R and every non-life-safety alert A that reaches R's routing decision, exactly
   one of these holds:
   - a send call to some channel returned success for R;
@@ -143,8 +155,9 @@ card SAFETY-OVERHEAT-COOKING-CONTEXT-1, to be minted at build dispatch.
     reads it;
   - A was stopped by an explicit stop or a duplicate gate.
 
-  The explicit stops are: kill switch, dry run, a stored override or matrix row that sends A nowhere, a mute, stored
-  `delivery_pref=off`, the `life_safety_only` class filter, and an operator silence window (C4b, perimeter safe word).
+  The explicit stops are: kill switch, dry run, a stored override or matrix row that sends A nowhere, a mute, a
+  **stored** `delivery_pref=off` at any severity (orchestrator call: off means off except life safety, applied the same
+  way at V1 and V2), the `life_safety_only` class filter, and an operator silence window (C4b, perimeter safe word).
   The duplicate gates are dedup and boot-settle. The rate limiter is **not** a duplicate gate: a denied token is a
   void. A failed send is a void.
   **Break:**
@@ -154,22 +167,38 @@ card SAFETY-OVERHEAT-COOKING-CONTEXT-1, to be minted at build dispatch.
   - companion raises and the audit row says `accepted` (V6);
   - Madrone's companion+WhatsApp override with the rate limiter closed (V3, non-legacy branch).
 - **INV-EXPLICIT.** If a key exists in the Coordinator Manager options, routing reads that stored value verbatim.
-  Derivation fills only absent keys, and each key is checked separately. The single exception is INV-LS-OWNER plus the
-  life-safety floor fallback in D1.3. Both act only where the stored config would send a life-safety alert to no
-  channel. **Break:** Madrone's or Wigton's routing decision for any (hazard, severity) in the 30-day log differs from
-  pre-cycle, except at those two named points.
+  Derivation fills only absent keys, and each key is checked separately. There are three named exceptions:
+  - INV-LS-OWNER;
+  - the life-safety floor fallback in D1.3. This and INV-LS-OWNER act only where the stored config would send a
+    life-safety alert to no channel;
+  - the D4 home-awake one-quiet-push cap, which sits above a stored security override only while home and awake.
+
+  **Break:** Madrone's or Wigton's routing decision for any (hazard, severity) in the 30-day log differs from
+  pre-cycle, except at those named points.
 - **INV-ONE-PER-EVENT.** One alert gives each recipient at most one summary row and at most one first-fire call per
-  channel. A repeat round never writes a summary row. **Break:** V1 holds the row and the per-person loop holds it
-  again; or the `:2425` fallback and a new held write both fire.
+  channel. A repeat round never writes a summary row. A caller that retries until delivery (`fire_stuck_signal`) gets
+  True once a row is held, so it never re-offers the same event.
+  **Break:**
+  - V1 holds the row and the per-person loop holds it again;
+  - the `:2425` fallback and a new held write both fire;
+  - a MEDIUM stuck signal in Sleep writes a held row every dedup window all night.
 - **INV-REPEAT-LS-ONLY.** Only alerts that pass `is_life_safety_hazard` take the repeat/ack slot or are re-sent. Every
   other CRITICAL is sent once and its rows are acked at once. Life safety's repeat schedule is unchanged. **Break:**
   a `generator` CRITICAL followed by a repeat round, or a non-life-safety active slot restored at boot that resumes
   repeating.
-- **INV-HOME-AWAKE-QUIET.** An `NM_SECURITY_HAZARDS` alert while the house state is in `NM_HOME_AWAKE_STATES` is sent in
-  the quiet form: no critical sound, no Pushover siren, no panel/TTS/lights, no repeat. **Break:** a CRITICAL
-  exterior_person in `home_day` with `critical: 1` on the companion payload.
+- **INV-HOME-AWAKE-QUIET.** An `NM_SECURITY_HAZARDS` alert while the house state is in `NM_HOME_AWAKE_STATES` reaches
+  each recipient as **exactly one** quiet message on one push channel. The channel is the first of
+  `NM_HOME_AWAKE_PUSH_ORDER` the recipient can receive. The message has no critical sound, no siren and no
+  panel/TTS/lights, and it is not repeated. This rule sits above a stored hazard override, and only in this home-awake
+  case. Away, asleep and home_night keep the override (orchestrator call; the operator's "one quiet push" wins).
+  **Break:**
+  - a CRITICAL exterior_person in `home_day` at Madrone that also sends WhatsApp;
+  - a companion payload with `critical: 1`.
 - **INV-LS-ONLY-RESIDENT.** A derived recipient flagged `life_safety_only` receives nothing for a non-life-safety alert:
-  no send, no summary row, no summary timer. **Break:** a HIGH `lock_unverified` that gives that resident a held row.
+  no send, no summary row, no summary timer. Every recipient after that person in the loop is still processed.
+  **Break:**
+  - a HIGH `lock_unverified` that gives that resident a held row;
+  - the same alert in quiet hours raising out of the loop so the owner gets nothing.
 
 ---
 
@@ -198,8 +227,16 @@ Actions on alerts are cycle 4.
 ## 4. Site enumeration (the builder re-greps; this list is a hypothesis)
 
 **Recipient readers.** Every `CONF_NM_PERSONS` read goes through `NotificationManager.persons(include_derived=True)`,
-a public method that also serves `self._persons()`. The source-grep test covers **the whole package**. It allows
-exactly one raw read (the accessor) plus the listed exception.
+a public method that also serves `self._persons()`. The source-grep test covers **the whole package**.
+
+Its allowlist:
+- the accessor;
+- `button.py` (below);
+- `config_flow.py:9796, 9811, 9832` plus the D6.5 pre-fill: the form that writes the stored value, so it is a writer
+  and not a recipient reader;
+- `const.py` (definition and comments).
+
+The test fails on any other raw read.
 
 | Site | Change under D6 | Ruling |
 |---|---|---|
@@ -249,28 +286,50 @@ slot (D3).
 - **Live:** the two queries. **Test:** none.
 
 ### D1: Make the life-safety floor real
-1. Rate limiter: `_channel_ready` and `_take_channel_once` exempt life safety at **severity ≥ HIGH** (today only
-   CRITICAL).
+1. Rate limiter: all three sites exempt life safety at **severity ≥ HIGH** (today only CRITICAL):
+   - `_channel_ready` `:5627`;
+   - `_take_channel_once` `:5663`;
+   - the dry-run branch of `_gate_channels_for_notify` `:5784`, so dry run reports what production does.
 2. Silence (C4b, `:1890`): `severity != CRITICAL and not (severity >= HIGH and is_life_safety_hazard(...))`. This
    matches the perimeter safe-word gate.
-3. Floor fallback: in the per-person loop, if the hazard is life safety ≥ HIGH, the branch is `legacy_fallback`, and
-   the router set is empty, use the first enabled channel with a handle for that recipient. Order:
-   `NM_LS_FLOOR_FALLBACK_ORDER` = companion, pushover, whatsapp, imessage. Stored hazard overrides and matrix rows are
-   untouched (an INV-LS exception). At Madrone and Wigton this never fires: companion's HIGH floor already qualifies.
-4. Owner fallback (INV-LS-OWNER): after the per-person loop, if a life-safety ≥ HIGH alert fired no channel for any
-   recipient (and no TTS/lights), send companion to the owner's derived phone service. Log a WARNING and raise the
-   Repairs issue `nm_no_life_safety_recipient`. The owner and phone are resolved on demand when derivation hasn't run
-   yet. This covers the saved-empty list (operator call), a click-through save with every channel False, and a
-   half-saved state.
+3. Floor fallback. Inside the per-person loop, after the normal channel sends for recipient R:
+   - It applies when the hazard is life safety ≥ HIGH, the branch is `legacy_fallback`, and nothing fired for R. That
+     covers both an empty router set and a non-empty set whose every channel gate was False.
+   - It sends **outside the `_channel_gate` guard and outside `_channel_qualifies`**, by calling `_send_<ch>` directly
+     with R's handle. It takes no rate-limiter token.
+   - The channel is the first in `NM_LS_FLOOR_FALLBACK_ORDER` (companion, pushover, whatsapp, imessage) that is enabled
+     (`_channel_enabled`) and has a handle for R.
+   - The channel row is logged and the audit row carries `route_reason=ls_floor_fallback`.
+   - Stored hazard overrides and matrix rows are untouched (an INV-LS exception).
+   - At Madrone and Wigton this never fires, because companion's HIGH floor already qualifies.
+4. Owner fallback (INV-LS-OWNER). After the per-person loop:
+   - **Trigger:** a life-safety ≥ HIGH alert fired no per-person channel for any recipient. **TTS and lights do not
+     count.**
+   - **Send:** `_send_companion` directly to the owner's derived phone service, outside the gate.
+   - **Owner resolution:** on demand (`await async_get_owner()` plus the registry phone walk) when derivation hasn't
+     run yet.
+   - **Episode membership:** for a CRITICAL, the owner id goes into the in-memory `_ls_owner_fallback_ids` for the
+     active episode. The repeat loop (`:3827`) sends to `persons() ∪ _ls_owner_fallback_ids`, using the owner's
+     derived dict. The companion-action ack allowlist (`:4404-4410`) also admits those ids, so the owner's Acknowledge
+     tap acks the episode. The set clears on ack, and on boot.
+   - **Repairs issue `nm_no_life_safety_recipient`:** raised with a WARNING on each use. It is deleted when an options
+     save leaves at least one recipient with a life-safety route (checked in the options-refresh path), or when the
+     next life-safety alert routes normally without the fallback.
+   - **Covers:** the saved-empty list (operator call), a click-through save with every channel False, and half-saved
+     states.
 
 **Acceptance**
 - **Verify:** with the bucket drained by 10 HIGH alerts, a HIGH `water_leak` reaches companion. Before the fix the
   same sequence gives `_overflow_dropped_total += 1` and no send.
 - **Verify:** silence on, HIGH `freeze_risk` sends; HIGH `lock_unverified` does not.
-- **Verify:** stored companion floor CRITICAL, HIGH leak → companion fires through the fallback, and the audit row says
-  `route_reason=ls_floor_fallback`.
+- **Verify:** stored companion floor CRITICAL, HIGH leak, real `_gate_channels_for_notify` (no stub) → companion
+  fires through the fallback, and the audit row says `route_reason=ls_floor_fallback`. If the fallback is built inside
+  the gate guard, nothing is sent, which tells the two builds apart.
 - **Verify:** saved `nm_persons=[]`, smoke CRITICAL → owner's phone gets the alert, a WARNING is logged and the Repairs
   issue exists. A `lock_unverified` HIGH under the same config gives no send and no row (empty list respected).
+- **Verify:** saved `nm_persons=[]`, **TTS enabled**, smoke CRITICAL → owner's phone still gets it.
+- **Verify:** the owner from that fallback gets the next repeat round, and the owner's companion Acknowledge stops the
+  repeats. After an options save that adds a recipient, the Repairs issue is gone.
 - **Test:** `test_nm_ls_floor.py`:
   - `test_bucket_exempts_ls_high`
   - `test_silence_exempts_ls_high`
@@ -281,25 +340,45 @@ slot (D3).
   - `test_owner_fallback_repairs_issue`
   - `test_owner_fallback_lazy_before_derive`
   - `test_extra_ls_hazard_covered`
-  - Mutation drill on each of the four sites.
+  - `test_floor_fallback_real_gate_floor_critical`
+  - `test_owner_fallback_with_tts_enabled`
+  - `test_owner_fallback_repeats_and_can_ack`
+  - `test_repairs_issue_cleared_on_route`
+  - `test_dry_run_bucket_exempts_ls_high`
+  - Mutation drill on each of the six sites: three bucket sites, silence, floor fallback, owner fallback.
 - **Live:** both houses: no `ls_floor_fallback` and no owner-fallback rows after deploy (both have companion at HIGH).
   A row there means a stored config is weaker than we read it. The fresh-install path is proven in-suite only. The
   README says so.
 
 ### D2: No void (non-life-safety)
 All new writes go through one helper, `_queue_summary_row(recipient, ..., queued: set[str])`. `queued` is a per-notify
-set created at the top of `async_notify` and shared by every write site below and by the existing `:2425` fallback
-(INV-ONE-PER-EVENT). The helper writes the fallback row (`dry_run` = current state) and one audit row with
-`bucket_outcome=NM_BUCKET_HELD_FOR_SUMMARY`. It never runs for a life-safety hazard ≥ HIGH (asserted inside it), for a
-`life_safety_only` recipient, or for a repeat round.
+set created at the top of `async_notify` and shared by every write site below (INV-ONE-PER-EVENT).
+
+The existing `:2425-2449` digest-pref fallback write **is converted to call the helper**, so it gets the shared set and
+`dry_run`. Today it passes no `dry_run` and defaults to 0 (`database.py:4788`).
+
+The helper writes the fallback row (`dry_run` = current state) and one audit row with
+`bucket_outcome=NM_BUCKET_HELD_FOR_SUMMARY`, then returns True. Its guards are plain
+`if ...: _LOGGER.debug(...); return False` checks at the top. **No `assert`, nothing that can raise into the loop.** It
+returns False without writing for:
+- a life-safety hazard ≥ HIGH;
+- a recipient in `_ls_only_ids`;
+- a recipient whose **stored** `delivery_pref` is `off`;
+- a repeat round;
+- a recipient already in `queued`.
+
+V2 also checks `_ls_only_ids` before calling it.
 
 1. **V1 (settled: keep the early return, move it, write explicitly).**
    - The quiet-hours early return moves from `:1845` to just after the boot-settle and memory-conditioning block. That
      puts it after silence, perimeter silence, dedup and boot-settle, and before TTS/lights and the per-person loop.
    - At the new spot its predicate is unchanged.
-   - When it returns, it first calls `_queue_summary_row` for each recipient whose V2 decision would hold. That is
-     every recipient with no DND bypass for this alert, except stored `delivery_pref=off` and `life_safety_only`.
+   - When it returns, it first calls `_queue_summary_row` for each recipient with no DND bypass for this alert. The
+     helper's guards apply the stored-`off` and `life_safety_only` exclusions, the same rule as V2.
    - It still increments `_quiet_suppressions`, now counting held alerts, and the sensor attribute keeps working.
+   - **Return value:** if at least one row was held, `async_notify` returns **True**. The alert was delivered to the
+     summary, so latch-on-delivery callers (`fire_stuck_signal` `_stuck_signal_nm.py:236-254`, `manager.py:1170`)
+     latch and do not re-offer it every dedup window. If nothing was held, it returns False as today.
    - Duplicates and silenced alerts therefore never reach the write.
    - Deleting V1 is forbidden: the activity log, `_last_notification`, the counters, the rate-limiter tokens and the
      no-route trip-wire would all change.
@@ -307,6 +386,10 @@ set created at the top of `async_notify` and shared by every write site below an
      which is byte-identical pre-cycle.
 2. **V2:** when `effective_pref == IMMEDIATE` (stored or coerced) and the quiet-hours/no-bypass skip fires, call the
    helper instead of writing a bare `quiet_hours_suppressed` row.
+   - Stored `off` follows one rule at V1 and V2 (orchestrator call): off means off except life safety. The helper
+     refuses it. If the helper refused, V2 writes the existing `quiet_hours_suppressed` audit row with
+     `route_reason=pref_off`. A stored-off person coerced to IMMEDIATE at HIGH is therefore never held. They still get
+     HIGH sends outside quiet hours, which is today's coercion and is unchanged.
 3. **V3, defined exactly.** After all channels are tried for R, nothing succeeded, and either:
    - (a) the router set was non-empty (rate limiter closed, missing handle, or a failed send; any branch, including
      `hazard_override`); or
@@ -315,9 +398,17 @@ set created at the top of `async_notify` and shared by every write site below an
    Then call the helper. An empty set from `hazard_override`, `matrix_default`, a mute, or `class_filter` stays
    `no_channel_fired`. It is an explicit stop, and it is still counted in the summary's no-route line.
 4. **V6:** `_send_companion`, `_send_pushover` and `_send_imessage` return `bool` (True when the service call returned
-   without raising), as `_send_whatsapp` already does. The loop appends to `fired_for_person` only on True. On False it
-   logs the channel row with `NM_DELIVERED_FAILED`. For life safety, a failed send is not held. The repeat engine
-   retries and the dead-channel alert reports it. Repeat-path callers ignore the return.
+   without raising), as `_send_whatsapp` already does. Under dry run they return True, matching `_send_whatsapp`
+   `:2908-2910`.
+   - The loop appends to **both** `fired_for_person` and `channels_fired` only on True. `channels_fired` feeds the
+     activity log and `_emit_nm_dispatch_anomaly` (`:2525`), so a failed send appears in neither.
+   - On False the loop logs the channel row with `NM_DELIVERED_FAILED`.
+   - For life safety, a failed send is not held. The repeat engine retries, and the dead-channel alert reports it.
+   - Repeat-path callers ignore the return.
+   - **The same rule applies to `_deliver_digest`** (`:6533-6545`, `:6562-6584`): a channel counts as sent only when
+     its helper returns True. If no channel succeeds, `_fire_digest` marks nothing and keeps `_last_digest_flush`, so
+     the rows wait for the next flush. The held-row trip-wire then catches a summary channel that stays dead
+     (orchestrator call: fixed this cycle).
 5. **V4:** `get_pending_digest` reads `delivered = 0 AND message != '[audit]' AND dry_run = 0 AND (severity IN
    ('LOW','MEDIUM') OR channel = NM_DIGEST_FALLBACK_CHANNEL)`. `mark_digest_delivered` widens the same way: by channel,
    **never by severity**, and still bounded by `id <= max_id`. HIGH audit rows (`channel` NULL or a fired list) can't
@@ -326,6 +417,9 @@ set created at the top of `async_notify` and shared by every write site below an
    `NM_HELD_SUMMARY_DEFAULT_TIME`. For a recipient whose stored pref is not digest, `_fire_digest`:
    - reads only rows newer than `now - NM_HELD_LOOKBACK_H`. Older ones are drained by the high-water mark without being
      shown. The measured backlog is 0 rows for any such person at both houses.
+   - if that read is empty but older `delivered=0` rows exist, it drains them with one bounded mark
+     (`id <= max(id of rows older than the lookback)`), sends nothing, and logs INFO. The trip-wire therefore can't
+     fire forever on rows that will never be shown.
    - sends **only when at least one held row exists**, with no heartbeat and no optimizer, music-following or
      room-rules sections. Nothing held means no message, byte-identical.
 7. **Trip-wire:** stuck signal `nm_held_not_summarised` when a held row is older than `NM_HELD_ROW_MAX_AGE_H`.
@@ -372,9 +466,17 @@ covered by V3(b) for immediate recipients and by `:2425` for digest ones. Close 
   - `test_ls_never_held_{smoke,co,leak,extra}`
   - `test_repeat_round_no_held_row`
   - `test_held_tripwire`
+  - `test_v1_hold_returns_true_stuck_signal_latches` (two ticks across the dedup window: exactly one held row)
+  - `test_ls_only_resident_quiet_hours_no_raise_owner_still_sent`
+  - `test_pref_off_same_rule_v1_v2`
+  - `test_existing_fallback_routes_through_helper_dry_run`
+  - `test_failed_send_not_in_channels_fired`
+  - `test_deliver_digest_failure_marks_nothing`
+  - `test_old_backlog_drained_once_no_tripwire_loop`
 
-  Each of V1-V6, the helper, and the reader gets a mutation drill.
-- **Live:** after the first night, `bucket_outcome='quiet_hours_suppressed'` since deploy = 0 at both houses. Every
+  Each of V1-V6, the helper, the converted `:2425` site, `_deliver_digest` and the reader gets a mutation drill.
+- **Live:** after the first night, `bucket_outcome='quiet_hours_suppressed' AND route_reason != 'pref_off'` since
+  deploy = 0 at both houses. Neither house stores `off`. Every
   `held_for_summary` audit row has a fallback row marked `delivered=2` by the next morning summary. The old code would
   show non-zero `quiet_hours_suppressed` after any night with a vehicle at Wigton.
 
@@ -385,6 +487,8 @@ covered by V3(b) for immediate recipients and by `:2425` for digest ones. Close 
 2. Boot restore: a restored active slot whose hazard is not life safety is acked and dropped, with one INFO log.
 3. Non-life-safety CRITICALs have no ack target. Today's ack of a perimeter or Envoy alert becomes unnecessary. A safe
    word or ack with no active slot keeps its current "nothing to ack" reply.
+4. Wall-panel lease: a page-once CRITICAL's panel lease is released by TTL only. The ack paths that release leases
+   (`:4078`, `:4182`) need an active slot. Today's delivered-only branch already behaves this way, so this is accepted.
 
 **Acceptance**
 - **Verify:** `generator` CRITICAL → one send per channel, rows acked, zero `[audit] repeat` rows after
@@ -402,29 +506,49 @@ covered by V3(b) for immediate recipients and by `:2425` for digest ones. Close 
   (Madrone had 838 repeat rounds in 30 days).
 
 ### D4: Home and awake security = one quiet push
-In `async_notify`, before the panel call: if `hazard_type in NM_SECURITY_HAZARDS` and the house state is in
-`NM_HOME_AWAKE_STATES` (`home_day`, `home_evening`, `waking`, `arriving`, `guest`), set `quiet=True`. `home_night`,
-`sleep`, `away` and `vacation` are untouched. The existing quiet form then applies:
-- no critical sound;
-- Pushover at the quiet priority;
-- no panel, TTS or lights;
-- no `_enter_alerting`.
+The operator's words win (orchestrator call): **exactly one quiet push per recipient.**
 
-Severity is unchanged, so routing and recipients are unchanged. The audit `route_reason` is `home_awake_quiet` unless
-the caller passed one. The policy lives in NM, the consumer. The perimeter producer still sets severity by house state.
+1. In `async_notify`, before the panel call, compute `_home_awake_security`: `hazard_type in NM_SECURITY_HAZARDS` and
+   the house state (`coordinator_manager.house_state`) is in `NM_HOME_AWAKE_STATES` (`home_day`, `home_evening`,
+   `waking`, `arriving`, `guest`). When it is true, set `quiet=True`. The existing quiet form then applies:
+   - no critical sound;
+   - Pushover at the quiet priority;
+   - no panel, TTS or lights;
+   - no `_enter_alerting`;
+   - `_row_ack=1`.
+2. In the per-person loop, when `_home_awake_security` is true, the recipient's channel set is replaced by **one**
+   channel: the first of `NM_HOME_AWAKE_PUSH_ORDER` (companion, then pushover) that is enabled and has a handle for that
+   recipient.
+   - This sits **above** the router, stored hazard overrides included. Madrone's exterior_person override
+     (companion + WhatsApp) gives a single quiet companion push while home and awake.
+   - The override still governs away, asleep and home_night, where `_home_awake_security` is false.
+   - A recipient with no push channel gets nothing sent. They go through V3(a), so the alert is held for the summary,
+     not lost.
+3. The audit row's `matrix_branch` is set to `home_awake_quiet`. That is a field the D4 gate owns. The caller's
+   `route_reason` (perimeter passes `enriched` etc., `perimeter_alert.py:2083`, `:2139-2140`, `:3924`, `:3982`) is left
+   untouched.
+4. Severity and recipients are unchanged. The policy lives in NM, the consumer. The perimeter producer still sets
+   severity by house state.
 
 **Acceptance**
-- **Verify:** `home_day` + CRITICAL exterior_person → companion payload has no `critical`, no repeat slot, no TTS.
-  `away` + the same → critical sound and today's routing. Swapping the state set gives visibly different payloads.
+- **Verify:** Madrone stored options + `home_day` + CRITICAL exterior_person → exactly one send (companion), and the
+  payload has no `critical`, no repeat slot, no TTS, no WhatsApp.
+- **Verify:** `away` + the same → companion + WhatsApp with critical sound (the override). Swapping the state set gives
+  visibly different sends.
 - **Test:** `test_nm_home_awake_quiet.py`:
-  - `test_home_day_security_quiet`
-  - `test_away_security_loud`
+  - `test_home_day_security_one_quiet_push`
+  - `test_home_awake_beats_override_madrone_fixture`
+  - `test_away_override_unchanged`
   - `test_sleep_unchanged`
+  - `test_no_push_channel_held`
   - `test_ls_never_quieted`
+  - `test_caller_route_reason_preserved`
   - `test_kill_switch`
-  - Mutation drill.
-- **Live:** the next daytime exterior_person at either house has an audit row with `route_reason=home_awake_quiet`, and
-  the companion `[audit]` channel row has no repeat rows. Compare with D0 query 2.
+  - Mutation drill on the gate and on the one-channel cap.
+- **Live:** the next daytime exterior_person at Madrone has an audit row with `matrix_branch='home_awake_quiet'`,
+  channel `companion` only, and first-fire rows with `acknowledged=1`. There is no WhatsApp row for it and no
+  `[audit] repeat` row. Before the cycle the same event gives `matrix_branch='hazard_override'` and companion,whatsapp
+  (D0 query 2).
 
 ### D5: Summary grouped by hazard and place
 The grouping key is `(coalesce(hazard_type, title), coalesce(location, ''))` across all rows in one flush. Each group
@@ -435,8 +559,10 @@ renders one line: the most recent title, the location, `×N` when N > 1, and the
 - Rows and marking are unchanged.
 
 **Acceptance**
-- **Verify (fixture, exact):** these 6 rows render exactly 3 lines:
-  - 3× `stuck_signal`/Garage A with two different titles;
+- **Verify (fixture, exact, real row shapes):** these 6 rows render exactly 3 lines. Stuck-signal rows carry
+  `hazard_type='stuck_signal'` and `location=<kind>` (`const.py:7190-7191`, `_stuck_signal_nm.py:243-244`).
+  - 3× `stuck_signal` / `chatter` with two different titles ("Chattering sensor: Garage A ..." and "Stuck signal
+    recovered: chatter");
   - 2× `low_humidity` / Office;
   - 1× `circuit_anomaly` / Fridge.
 
@@ -547,7 +673,11 @@ renders one line: the most recent title, the location, `×N` when N > 1, and the
   - `test_describe_access_excludes_ls_only`
 
   Mutation drills on the filter, the generation key, timer rebuild and the accessor.
-- **Live:** both houses show `recipients_source=stored`, `derive_misses` = the expected count, and routing unchanged:
+- **Live:** both houses show `recipients_source=stored` and `derive_misses` = N_house, and routing is unchanged.
+  N_house is the number of residents (`person.*` with a `user_id`, passing `is_resident`) that have no phone-OS
+  mobile_app entry for that user. The validator computes it **before deploy** from `.storage/person`,
+  `.storage/auth` and `.storage/core.config_entries`, and writes it into the README. Pass is equality. A
+  name-guessing build would count differently. Routing unchanged means:
   the post-deploy companion share of HIGH rows matches pre-deploy. The fresh path is proven in-suite only, as stated in
   the README.
 
@@ -568,44 +698,103 @@ For each distinct event (about 12 write-verification events, 5 generator runs):
 Report: a per-event table plus p50/p90 time-to-converge, written into this plan's §1.3 before D7b is built. A probe
 script, not runtime code.
 
-**D7b (producer re-grade, built only on what D7a shows).**
-- **Write verification.**
-  - A divergence alert waits `WRITE_VERIFY_NM_CONVERGE_WINDOW_S`, set to the probe's p90 × 1.5 and rounded up to 5 min.
-  - Converged inside the window: no NM, anomaly row only.
-  - Still diverged at the window: HIGH once (one per surface/alert_type/day, existing latch).
-  - CRITICAL only for persistent states: still diverged at `WRITE_VERIFY_NM_CRITICAL_AFTER_S`, a self-heal loop, or a
-    pending-write stand-down.
-  - If D7a shows most events never converge, the window is 0 and only the ladder change ships.
-  - Every caller site in §1.1 is enumerated, with old and new severity per alert_type in a table in the build PR.
-  - Energy is a cost-and-safety surface. This change is severity-only and does not touch any battery command path.
-- **Generator.**
-  - Running with the grid up inside the configured or learned exercise window: LOW, summary only.
-  - Running with the grid down: CRITICAL once (page-once via D3).
-  - Grid status unknown: HIGH.
-  - The exercise window comes from D7a. It becomes `GENERATOR_EXERCISE_WINDOW` (rung 1) if fixed, or the existing
-    generator config if one exists (the builder greps `energy_const.py` / config_flow generator fields first).
+D7a also answers one yes/no question that decides D7b's shape: **does an alerted divergence later converge without
+intervention?** The verifier already re-checks before alerting: it alerts only after `DEFAULT_WRITE_VERIFY_WINDOW_S`
+plus its sweep. "Alerted-then-converged" means some event's oracle matched the command, or STALE retirement happened,
+after its NM row.
+
+**D7b (producer re-grade; its shape is decided by D7a).**
+
+*Always shipped: the severity ladder.* It is applied at the `_maybe_fire_nm` caller sites listed in §1.1, plus
+`energy_battery.py:1607`, `:2396` and `energy_write_verify.py:1854` where they use this hazard. The build PR carries
+the site → old severity → new severity table.
+
+| Alert type | New severity |
+|---|---|
+| Not applied / mismatch (first alert) | HIGH |
+| Reverted (first alert) | HIGH |
+| Battery command failed | HIGH |
+| Battery command churn | HIGH |
+| Reserve not following URA | HIGH |
+| Self-heal loop | CRITICAL |
+| Pending-write stand-down | CRITICAL |
+| New `persistent_mismatch` | CRITICAL |
+
+- `persistent_mismatch` fires when a surface is still diverged `WRITE_VERIFY_NM_CRITICAL_AFTER_S` after its first
+  alert. It is checked on the existing sweep.
+- **Escalation is reachable.** `persistent_mismatch` is its own `alert_type`, so the per-day latch
+  `f"{surface}:{alert_type}"` (`energy_write_verify.py:1845-1862`) lets HIGH and then CRITICAL both fire on the same
+  day. The latch key is otherwise unchanged.
+- A CRITICAL sends once (D3).
+- Energy is a cost-and-safety surface. The ladder is severity-only and touches no battery command path.
+
+*Settle timer: shipped only if D7a answers yes.* Yes means more than half of alerted events converged on their own
+afterwards, at a p90 well under `WRITE_VERIFY_NM_CRITICAL_AFTER_S`. If the answer is no, the alert already fires only
+for divergences that outlived the verify window, and the ladder alone ships. The timer is then parked, with D7a's
+yes-answer as its revival trigger.
+
+When the timer ships:
+- **Hold:** the first `mismatch`/`reverted` alert for a surface is held `WRITE_VERIFY_NM_CONVERGE_WINDOW_S`
+  (p90 × 1.5, rounded up to 5 min).
+- **Discharge:**
+  - At expiry, if still diverged: HIGH, as above.
+  - If converged inside the window: no NM, and an anomaly row records the event.
+  - A flap (converge, then diverge again) cancels the timer on convergence and starts a fresh window on the new
+    divergence.
+- **Restart: cleared, not persisted.** The verifier's sweep re-reads the live oracle after boot, so a surface still
+  diverged re-enters the hold with a fresh window. The worst case is one window of extra delay. Persisting a pending
+  timer would add a second store for a few minutes of saving.
+  - The builder must confirm in code that the sweep re-detects a still-diverged surface after restart, using the
+    persisted command record.
+  - If it doesn't, the timer is **not** built and the ladder alone ships. A timer that loses alerts on restart is not
+    allowed.
+
+*Generator.*
+- **Grid reader:** grid status comes from the existing `WriteVerifier._grid_outage_active(battery)`
+  (`energy_write_verify.py:2350`; True = outage, False = grid up, None = unknown). No new reader.
+- **Exercise window:** from the outage ledger's cloud calendar (`energy_outage_ledger.py`,
+  `OUTAGE_CALENDAR_GENERATOR_SUBSTR`) if D7a shows it records exercise runs. Otherwise from `GENERATOR_EXERCISE_WINDOW`
+  (rung 1: weekday + local time range from D7a).
+- **When graded:** once, at the first `running` tick. That is where `_alerted_running` latches, one alert per run.
+  There is no settle delay, because alert latency beats precision.
+
+| Grid state at that tick | Inside exercise window | Outside exercise window |
+|---|---|---|
+| Outage (True) | CRITICAL | CRITICAL |
+| Grid up (False) | LOW (summary) | HIGH |
+| Unknown (None) | HIGH | CRITICAL |
 
 **Acceptance**
-- **Verify:** the D7a table is in §1.3 with per-event evidence. D7b's window equals the stated formula applied to it.
-- **Verify:** a fake-clock divergence converging at window − 1 s gives no NM. At window + 1 s it gives HIGH. A
-  self-heal loop gives CRITICAL.
-- **Verify:** generator with grid up at the exercise time gives a LOW summary row. Grid down gives CRITICAL with no
-  repeat.
+- **Verify:** the D7a table is in §1.3 with per-event evidence and the yes/no answer. The shipped shape matches that
+  answer.
+- **Verify:** the first mismatch gives HIGH. The same surface still diverged at `WRITE_VERIFY_NM_CRITICAL_AFTER_S`, the
+  same day, gives CRITICAL (`persistent_mismatch`). A self-heal loop gives CRITICAL.
+- **Verify (timer, only if shipped):**
+  - converge at window − 1 s gives no NM, and window + 1 s gives HIGH;
+  - a flap restarts the window;
+  - after a restart mid-window, a still-diverged surface alerts within one window after boot.
+- **Verify:** each of the six generator cells gives its severity. Grid down gives one send and no repeat.
 - **Test:** `test_write_verify_regrade.py`:
-  - `test_converged_within_window_no_nm`
-  - `test_persistent_high_once`
+  - `test_ladder_every_caller_site_mapped` (a site table drives the parametrization)
+  - `test_persistent_high_then_critical_same_day`
   - `test_self_heal_loop_critical`
-  - `test_window_zero_kill_switch`
-  - `test_every_caller_site_mapped` (a site table drives the parametrization)
+  - `test_persistent_window_zero_never_escalates`
+
+  Only if the timer ships:
+  - `test_converged_within_window_no_nm`
+  - `test_flap_restarts_window`
+  - `test_restart_mid_window_realerts`
 
   `test_generator_regrade.py`:
-  - `test_exercise_grid_up_low`
-  - `test_grid_down_critical`
-  - `test_grid_unknown_high`
+  - `test_grid_cell_{outage_in,outage_out,up_in,up_out,unknown_in,unknown_out}`
+  - `test_graded_at_first_running_tick`
+  - `test_uses_existing_grid_reader`
 
-  Mutation drill per caller site.
-- **Live:** over the first two weeks, any write-verification CRITICAL row must name a persistent state (title says
-  stand-down/self-heal/persistent). The next weekly generator exercise produces one LOW summary row and no push.
+  Mutation drill per caller site and per generator cell.
+- **Live:**
+  - Over the first two weeks, every write-verification CRITICAL row is a self-heal loop, a stand-down or
+    `persistent_mismatch`; any other CRITICAL title is a failure.
+  - The next weekly generator exercise with the grid up produces one LOW summary row and no push.
 
 ### Follow-up (not this cycle)
 SAFETY-OVERHEAT-COOKING-CONTEXT-1. The parked code fan-out cap stays parked (§1.4).
@@ -623,12 +812,13 @@ SAFETY-OVERHEAT-COOKING-CONTEXT-1. The parked code fan-out cap stays parked (§1
 | `NM_LS_OWNER_FALLBACK_ENABLED` | True | the operator's 12-23 call | False = no owner fallback (not recommended) |
 | `NM_REPEAT_LIFE_SAFETY_ONLY` | True | the operator's 12-23 decision | False = every CRITICAL repeats (pre-cycle) |
 | `NM_HOME_AWAKE_STATES` | home_day, home_evening, waking, arriving, guest | "home and awake"; home_night/sleep follow quiet hours | empty set = off |
+| `NM_HOME_AWAKE_PUSH_ORDER` | companion, pushover | "one quiet push": push-capable channels only | empty tuple = quiet form without the one-channel cap |
 | `NM_DIGEST_GROUPING_ENABLED` | True | render-only | False = one line per row |
 | `NM_DERIVE_DEFAULTS_ENABLED` | True | derivation is safety-relevant | False = absent keys read as today |
 | `NM_DERIVE_DEBOUNCE_S` | 10 | registry bursts at boot | — |
-| `WRITE_VERIFY_NM_CONVERGE_WINDOW_S` (`energy_const.py`) | from D7a (p90 × 1.5, rounded up to 5 min) | routine divergences that settle should not page | 0 = no wait (pre-cycle timing) |
-| `WRITE_VERIFY_NM_CRITICAL_AFTER_S` (`energy_const.py`) | from D7a | persistent divergence | 0 = CRITICAL never escalates by age |
-| `GENERATOR_EXERCISE_WINDOW` (only if no existing generator config) | from D7a | weekly self-test is not an outage | empty = every run uses the grid-status rule |
+| `WRITE_VERIFY_NM_CONVERGE_WINDOW_S` (energy const module) | only if the timer ships: p90 × 1.5 from D7a, rounded up to 5 min | routine divergences that settle should not page | 0 = no hold |
+| `WRITE_VERIFY_NM_CRITICAL_AFTER_S` (energy const module) | from D7a (p90 time-to-converge of non-converging events, at least 1 h) | a persistent divergence becomes CRITICAL | 0 = no age escalation |
+| `GENERATOR_EXERCISE_WINDOW` (only if the outage calendar doesn't carry exercise runs) | weekday + local time range from D7a | a weekly self-test is not an outage | empty = every grid-up run is "outside" (HIGH) |
 
 No config-flow fields and no Number entities; cycle 3 owns the screen.
 
@@ -657,10 +847,13 @@ Framings:
 - **G (goal fidelity):** the six operator decisions above.
 
 ## 9. Still for the operator
-1. D7's windows are set from the probe. The plan writes the formula (p90 × 1.5). You will see the D7a table before
-   D7b is built. Say so if you want a different margin.
-2. Derived residents who get life safety can also ack it from their phone, which stops the repeat for everyone, as a
-   configured person's ack does today. Recorded as intended unless you object.
+1. D7a's table and its yes/no answer, settle timer or ladder only, come to you before D7b is built. Nothing else is
+   needed from you now.
+2. Recorded as intended unless you object: derived residents who get life safety can ack it from their phone. That
+   stops the repeat for everyone, as a configured person's ack does today.
+3. Recorded as intended unless you object: while home and awake, Madrone's outdoor-person alerts become one quiet
+   companion push, with no WhatsApp, even though the 12-22 override says companion + WhatsApp. That is the orchestrator
+   call applying your "one quiet push". The override still governs away and asleep.
 
 ## 10. Plan-review findings and where each is settled
 | Finding | Settled in |
@@ -687,3 +880,25 @@ Framings:
 | Build M3 (rate-limited / failed outcomes) | INV-NO-VOID text; D2.3 / D2.4 |
 | Build M4 (grouping criterion) | D5 exact fixture |
 | Build L1 / L2 | §6 kill switch row; D2.6 lookback |
+| Re-review H1 (V1 retry rows) | D2.1 return True when held; INV-ONE-PER-EVENT; `test_v1_hold_returns_true_stuck_signal_latches` |
+| Re-review H2 (floor fallback gate-blocked) | D1.3 sends outside the gate and floors; real-gate test |
+| Re-review H3 (assert on the LS path) | D2 helper guards are return-False; V2 pre-check; INV-LS-ONLY-RESIDENT; no-raise test |
+| Re-review H4 (owner fallback TTS clause) | D1.4 trigger counts per-person channels only; INV-LS-OWNER; TTS-enabled acceptance |
+| Re-review H5 (owner not in repeat/ack) | D1.4 `_ls_owner_fallback_ids` read by the repeat loop and the ack allowlist; `test_owner_fallback_repeats_and_can_ack` |
+| Re-review H6 (latch blocks escalation) | D7b `persistent_mismatch` alert_type; `test_persistent_high_then_critical_same_day` |
+| Re-review PARTIAL Comp C1 (third bucket site) / M1 | D1.1 dry-run site `:5784`; six-site drill |
+| Re-review PARTIAL Comp H3 | D2.1 (with H1) |
+| Re-review PARTIAL Comp M1 / M5 (config_flow allowlist) | §4 allowlist |
+| Re-review PARTIAL Comp M3 (existing fallback dry_run) | D2 intro: the `:2425` site routes through the helper |
+| Re-review PARTIAL Build C2 (helper guard) | as H3 |
+| Re-review PARTIAL Comp H2 (summary path) / M3 | D2.4 `_deliver_digest` (orchestrator call) |
+| Re-review M2 (stored off at HIGH) | INV-NO-VOID text; D2 helper guard; D2.2 `pref_off` (orchestrator call: off means off except life safety) |
+| Re-review M4 (generator reader, missing cell, timing) | D7b generator: existing reader, six-cell table, graded at the first running tick (orchestrator call) |
+| Re-review M6 (D4 live check) | D4.3 `matrix_branch='home_awake_quiet'`; Live check uses it + channel + `acknowledged=1` |
+| Re-review M7 (one quiet push) | D4.2 one-channel cap above the override, home-awake only (orchestrator call); INV-HOME-AWAKE-QUIET; INV-EXPLICIT exception; §9.3 |
+| Re-review M8 (D7 timer) | D7b conditional on D7a; restart cleared with a re-detect proof or no timer; flap and discharge specified (orchestrator call) |
+| Re-review M9 (Repairs clear, derive_misses) | D1.4 clear conditions; D6 Live N_house computed pre-deploy |
+| Re-review L1 (panel lease) | D3.4 |
+| Re-review L2 (fixture shapes) | D5 fixture |
+| Re-review L3 (`channels_fired`) | D2.4 |
+| Re-review L4 (old backlog loop) | D2.6 bounded drain |
