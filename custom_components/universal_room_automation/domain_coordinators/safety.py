@@ -1052,6 +1052,11 @@ class SafetyCoordinator(BaseCoordinator):
         # (read-only bookkeeping for ls_clear_verdict; never feeds the raise
         # path). Ready only after a clean discovery + subscribe + seed.
         self._ls_clear_since: dict[str, datetime] = {}
+        # NM multi-alarm review D-L2: every sensor that ever raised a
+        # clearable key this run ("type:location"); never shrinks on
+        # recovery, so a moved / removed raiser can't be dropped from the
+        # contributor set and give a false clear.
+        self._ls_raisers: dict[str, set[str]] = {}
         self._ls_clear_ready: bool = False
         self._deduplicator = AlertDeduplicator()
         # Separate window for the test_safety_hazard service so a test page
@@ -2508,6 +2513,12 @@ class SafetyCoordinator(BaseCoordinator):
         # §4-0-rev3: register the contributor + cancel any pending clear
         # BEFORE the not-is_new early return (else a second raiser is lost).
         self._hazard_raising_sensors.setdefault(key, set()).add(hazard.sensor_id)
+        if hazard.type.value in LS_CLEARABLE_HAZARDS:
+            self._ls_raisers.setdefault(
+                f"{hazard.type.value}:{hazard.location}", set(),
+            ).update(
+                sid for sid in str(hazard.sensor_id or "").split(",") if sid
+            )
         self._sensor_unavailable_since.pop(hazard.sensor_id, None)
         had_pending_clear = key in self._hazard_clear_pending
         self._hazard_clear_pending.pop(key, None)
@@ -3636,6 +3647,11 @@ class SafetyCoordinator(BaseCoordinator):
         contributors = self._ls_contributors(hz, loc)
         if not contributors:
             return ("unknown", "no_contributors")
+        raisers = self._ls_raisers.get(f"{hz}:{loc}")
+        if raisers and not raisers <= set(contributors):
+            # A sensor that raised this alarm is no longer mapped here
+            # (moved / removed / replaced): its state can't be verified.
+            return ("unknown", "raiser_moved")
         sides = {}
         for eid in contributors:
             st = self.hass.states.get(eid)
@@ -3655,6 +3671,25 @@ class SafetyCoordinator(BaseCoordinator):
             if (now - self._ls_clear_since[eid]).total_seconds() < float(hold_s):
                 return ("active", "holding")
         return ("cleared", "held")
+
+    def ls_unverified_sensors(
+        self, hazard_type: str | None, location: str | None,
+    ) -> list[str]:
+        """Friendly names of an alarm's contributors that cannot read clear
+        right now (offline / unknown), plus any raiser no longer mapped to
+        the key. Display only (the 'cannot verify its clear' notice)."""
+        hz = str(hazard_type or "").lower()
+        loc = str(location or "")
+        contributors = self._ls_contributors(hz, loc) if hz and loc else []
+        names: list[str] = []
+        for eid in contributors:
+            st = self.hass.states.get(eid)
+            if self._ls_side(eid, getattr(st, "state", None)) == "unknown":
+                attrs = getattr(st, "attributes", None) or {}
+                names.append(str(attrs.get("friendly_name") or eid))
+        for eid in sorted(self._ls_raisers.get(f"{hz}:{loc}", set()) - set(contributors)):
+            names.append(f"{eid} (no longer mapped here)")
+        return names
 
     def ls_clear_verdict(
         self, hazard_type: str | None, location: str | None, hold_s: float,
@@ -3704,4 +3739,5 @@ class SafetyCoordinator(BaseCoordinator):
         self._humidity_swing_fired.clear()
         self._sensor_units.clear()
         self._ls_clear_since.clear()
+        self._ls_raisers.clear()
         _LOGGER.info("Safety Coordinator torn down")

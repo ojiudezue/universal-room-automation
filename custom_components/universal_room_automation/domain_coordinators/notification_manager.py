@@ -535,6 +535,17 @@ NM_LS_ALL_CLEAR_NOTIFY: bool = True
 NM_LS_CLEAR_UNKNOWN_WARN_S: int = 1800
 NM_ROUTE_REASON_LS_CLEARED: str = "ls_cleared"
 NM_ROUTE_REASON_STALE_ON_BOOT: str = "stale_on_boot"
+# Review B-MED-3: the two multi-alarm trip-wire notices are HIGH (never the
+# repeat slot) but bypass quiet hours like life safety: a silent life-safety
+# alarm at 03:00 must not wait for the morning summary.
+NM_LS_TRIPWIRE_HAZARDS: frozenset[str] = frozenset({
+    "nm_ls_alarm_unrepeated", "nm_ls_clear_unknown_persistent",
+    "nm_ls_alarm_unrouted", "nm_ls_derive_failing",
+})
+# Review D-L6: consecutive repeat rounds whose alarm-set read failed before
+# a WARNING anomaly says other alarms may be going unlisted. Module constant
+# (review-gated): a protocol window, not an operator policy.
+NM_LS_DERIVE_FAIL_ROUNDS: int = 3
 # D4 home-and-awake security = one quiet push. Empty set = off.
 NM_HOME_AWAKE_STATES: frozenset[str] = frozenset({
     "home_day", "home_evening", "waking", "arriving", "guest",
@@ -703,6 +714,9 @@ class NotificationManager:
         # teardown; a derive finishing after teardown rebuilds no timers.
         self._derive_task: Any = None
         self._derive_torn_down = False
+        # NM multi-alarm (review B-MED-2): set first in teardown; every new
+        # multi-alarm timer / slot write checks it after its awaits.
+        self._ls_torn_down = False
         self._derive_config_fingerprint: Any = None
         # D1.4: owner ids added to the active life-safety episode by the
         # owner fallback (repeat loop + companion ack allowlist read it).
@@ -720,6 +734,7 @@ class NotificationManager:
         self._ls_tripwire_unsub: CALLBACK_TYPE | None = None
         self._ls_tripwire_last: dict[frozenset, datetime] = {}
         self._ls_unrouted_keys: set[tuple[str, str, str]] = set()
+        self._ls_derive_fail_rounds = 0
         # Episode whose slot key a successful derive has listed at least
         # once (slot-liveness may only conclude "acked elsewhere" then).
         self._ls_slot_seen_episode: str | None = None
@@ -2147,6 +2162,7 @@ class NotificationManager:
 
     async def async_teardown(self) -> None:
         """Tear down the Notification Manager."""
+        self._ls_torn_down = True
         # Cancel repeat timer
         if self._repeat_unsub:
             self._repeat_unsub()
@@ -2867,6 +2883,9 @@ class NotificationManager:
                             hazard_type, location, person_id, "pushover",
                             1 if _ok else NM_DELIVERED_FAILED,
                             acknowledged=_row_ack,
+                            # Review A-MED-1: a dry-run send is a dry-run row
+                            # (never an unacked alarm for the multi-alarm set).
+                            dry_run=1 if self._dry_run_active else 0,
                         )
             if (
                 effective_pref == NM_DELIVERY_DIGEST
@@ -2904,6 +2923,9 @@ class NotificationManager:
                             hazard_type, location, person_id, "companion",
                             1 if _ok else NM_DELIVERED_FAILED,
                             acknowledged=_row_ack,
+                            # Review A-MED-1: a dry-run send is a dry-run row
+                            # (never an unacked alarm for the multi-alarm set).
+                            dry_run=1 if self._dry_run_active else 0,
                         )
             if (
                 effective_pref == NM_DELIVERY_DIGEST
@@ -2935,6 +2957,9 @@ class NotificationManager:
                             hazard_type, location, person_id, "whatsapp",
                             1 if _wa_ok else NM_DELIVERED_FAILED,
                             acknowledged=_row_ack,
+                            # Review A-MED-1: a dry-run send is a dry-run row
+                            # (never an unacked alarm for the multi-alarm set).
+                            dry_run=1 if self._dry_run_active else 0,
                         )
             if (
                 effective_pref == NM_DELIVERY_DIGEST
@@ -2965,6 +2990,9 @@ class NotificationManager:
                             hazard_type, location, person_id, "imessage",
                             1 if _ok else NM_DELIVERED_FAILED,
                             acknowledged=_row_ack,
+                            # Review A-MED-1: a dry-run send is a dry-run row
+                            # (never an unacked alarm for the multi-alarm set).
+                            dry_run=1 if self._dry_run_active else 0,
                         )
             if (
                 effective_pref == NM_DELIVERY_DIGEST
@@ -4227,6 +4255,7 @@ class NotificationManager:
         return (
             self.enabled
             and not self._messaging_suppressed
+            and not self._ls_torn_down
             and self._alert_state == AlertState.REPEATING
             and self._active_episode_id == ep0
         )
@@ -4234,7 +4263,8 @@ class NotificationManager:
     def _ls_slot_guard(self, ep0: str | None) -> bool:
         """Ack-side guard (§7 step 4, same rule as _cap_repeat_home)."""
         return (
-            self._active_episode_id == ep0
+            not self._ls_torn_down
+            and self._active_episode_id == ep0
             and self._alert_state in (AlertState.ALERTING, AlertState.REPEATING)
         )
 
@@ -4246,7 +4276,10 @@ class NotificationManager:
     def _ls_arm_reload(self) -> None:
         """One tracked retry of the loader after a derive returned None."""
         self._ls_cancel_reload()
-        if not NM_LS_MULTI_ENABLED or int(NM_LS_RELOAD_RETRY_S) <= 0:
+        if (
+            not NM_LS_MULTI_ENABLED or int(NM_LS_RELOAD_RETRY_S) <= 0
+            or self._ls_torn_down
+        ):
             return
         self._ls_reload_unsub = async_call_later(
             self.hass, int(NM_LS_RELOAD_RETRY_S), self._ls_reload_fire,
@@ -4255,6 +4288,10 @@ class NotificationManager:
     async def _ls_reload_fire(self, _now: Any = None) -> None:
         self._ls_reload_unsub = None
         if not NM_LS_MULTI_ENABLED or not self.enabled or self._messaging_suppressed:
+            return
+        if self._alert_state == AlertState.RE_EVALUATE:
+            # Busy: re-evaluation is about to write the slot; try again.
+            self._ls_arm_reload()
             return
         if self._alert_state in (AlertState.ALERTING, AlertState.REPEATING):
             return
@@ -4294,6 +4331,9 @@ class NotificationManager:
         if (
             self._active_episode_id != guard_episode
             or self._alert_state != guard_state
+            or not self.enabled
+            or self._messaging_suppressed
+            or self._ls_torn_down
         ):
             _LOGGER.debug("NM multi-alarm: slot moved during load (%s)", reason)
             return False
@@ -4388,7 +4428,10 @@ class NotificationManager:
     ) -> None:
         """A slot whose own rows were acked by a clear or elsewhere: stop
         its timer, light pattern and lease exactly as an ack does, then the
-        §7 step 5 branch."""
+        §7 step 5 branch. Guard FIRST (review B-HIGH-1): if the slot moved
+        during the caller's awaits, the newcomer owns its timer and lease."""
+        if not self._ls_slot_guard(ep0):
+            return
         snap = dict(self._active_alert_data or {})
         slot_key = self._slot_ls_key()
         if self._repeat_unsub:
@@ -4494,7 +4537,8 @@ class NotificationManager:
                 bucket_outcome=NM_ROUTE_REASON_LS_CLEARED,
                 matrix_branch=NM_ROUTE_REASON_LS_CLEARED,
                 delivered=0,
-                dry_run=1 if self._dry_run_active else 0,
+                # Review D-L7: reached only after a real (True) ack.
+                dry_run=0,
                 acknowledged=1,
                 routing_hole=False,
             )
@@ -4511,15 +4555,32 @@ class NotificationManager:
             await self._ls_fire_anomaly(
                 "nm.ls_clear_unknown_persistent", persistent,
                 "Life-safety alarm cannot verify its clear",
-                "A life-safety alarm's sensors are offline or unmapped, so it "
-                "will repeat until acknowledged: "
-                + "; ".join(self._ls_label(k[1], k[2]) for k in sorted(persistent)),
+                "This alarm will repeat until someone acknowledges it, "
+                "because URA cannot confirm it has cleared: "
+                + "; ".join(
+                    self._ls_unverified_text(safety, k) for k in sorted(persistent)
+                ),
             )
             if not self._ls_round_guard(ep0):
                 return None
         cleared_keys = {e["key"] for e in cleared}
         live = [e for e in others if e["key"] not in cleared_keys]
         return (live, cleared, slot_entry["key"] in cleared_keys)
+
+    def _ls_unverified_text(self, safety: Any, key: tuple) -> str:
+        """'Smoke, Kitchen (check: Kitchen Smoke Heiman)' - names the sensor
+        that is offline, or says none is set up (review G-LOW)."""
+        label = self._ls_label(key[1], key[2])
+        names: list[str] = []
+        try:
+            fn = getattr(safety, "ls_unverified_sensors", None)
+            if fn is not None:
+                names = list(fn(key[1], key[2]) or [])
+        except Exception:  # noqa: BLE001 - display only
+            names = []
+        if names:
+            return f"{label} (offline: {', '.join(names)})"
+        return f"{label} (no working sensor is set up for it)"
 
     def _ls_track_unknown(
         self, candidates: list[dict], verdicts: dict,
@@ -4536,7 +4597,7 @@ class NotificationManager:
             seen.add(key)
             verdict, why = verdicts[key]
             if verdict == "unknown" and why in (
-                "no_contributors", "dead", "unstamped",
+                "no_contributors", "dead", "unstamped", "raiser_moved",
             ):
                 since = self._ls_unknown_since.setdefault(key, now)
                 if warn > 0 and (now - since).total_seconds() >= warn:
@@ -4557,7 +4618,10 @@ class NotificationManager:
         """§9: one-shot check NM_LS_ORPHAN_GRACE_S after COOLDOWN / IDLE /
         recovery / resume. Tracked; cancelled on slot entry, kill, teardown."""
         self._ls_cancel_tripwire()
-        if not NM_LS_MULTI_ENABLED or int(NM_LS_ORPHAN_GRACE_S) <= 0:
+        if (
+            not NM_LS_MULTI_ENABLED or int(NM_LS_ORPHAN_GRACE_S) <= 0
+            or self._ls_torn_down
+        ):
             return
         self._ls_tripwire_unsub = async_call_later(
             self.hass, int(NM_LS_ORPHAN_GRACE_S), self._check_ls_unrepeated,
@@ -4570,7 +4634,7 @@ class NotificationManager:
         grace = int(NM_LS_ORPHAN_GRACE_S)
         if (
             not NM_LS_MULTI_ENABLED or grace <= 0 or not self.enabled
-            or self._messaging_suppressed
+            or self._messaging_suppressed or self._ls_torn_down
         ):
             return
         if self._alert_state in (
@@ -4621,6 +4685,10 @@ class NotificationManager:
             (now - last).total_seconds() < int(NM_LS_ORPHAN_RENOTIFY_S)
         ):
             return
+        # Review A-LOW-1: drop stamps past the re-notify window.
+        for _k, _t in list(self._ls_tripwire_last.items()):
+            if (now - _t).total_seconds() >= int(NM_LS_ORPHAN_RENOTIFY_S):
+                self._ls_tripwire_last.pop(_k, None)
         self._ls_tripwire_last[stamp_key] = now
         try:
             from .anomaly_event import (  # noqa: PLC0415
@@ -4650,7 +4718,8 @@ class NotificationManager:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("NM %s anomaly write failed", anomaly_type, exc_info=True)
         await self.async_notify(
-            "notification", Severity.HIGH, title, message,
+            coordinator_id="notification", severity=Severity.HIGH,
+            title=title, message=message,
             hazard_type=anomaly_type.replace(".", "_"),
         )
 
@@ -4672,7 +4741,20 @@ class NotificationManager:
                 "NM multi-alarm: could not read unacked life-safety alarms; "
                 "repeating the active alarm only this round"
             )
+            self._ls_derive_fail_rounds += 1
+            if self._ls_derive_fail_rounds >= int(NM_LS_DERIVE_FAIL_ROUNDS):
+                await self._ls_fire_anomaly(
+                    "nm.ls_derive_failing", frozenset(),
+                    "Life-safety alarm list unreadable",
+                    "URA cannot read its list of unacknowledged life-safety "
+                    "alarms; only the current alarm is repeating. Other "
+                    "alarms may not be listed.",
+                    extra={"rounds": self._ls_derive_fail_rounds},
+                )
+                if not self._ls_round_guard(ep0):
+                    return None
             return ([], [])
+        self._ls_derive_fail_rounds = 0
         try:
             slot_key = self._slot_ls_key()
             by_key = {e["key"]: e for e in derived}
@@ -4705,6 +4787,8 @@ class NotificationManager:
                 others, cleared, slot_cleared = parted
                 if slot_cleared:
                     await self._ls_send_all_clear_separate(cleared, others)
+                    if not self._ls_round_guard(ep0):
+                        return None
                     row_id = slot_entry.get("id")
                     await self._ls_slot_exit(
                         ep0, reason="slot_cleared",
@@ -4917,7 +5001,10 @@ class NotificationManager:
                 message = f"{message}\n{also}"
             if clear_lines and person_id not in handled_clear:
                 handled_clear.add(person_id)
-                message = "\n".join(clear_lines[0]) + "\n" + message
+                # Review G-HIGH: the live alarm reads first; the all-clear
+                # line goes last so a lock-screen preview never opens with
+                # "All clear" while another alarm is still active.
+                message = message + "\n" + "\n".join(clear_lines[0])
             s_url = snap_url if head["is_slot"] else None
             s_path = snap_path if head["is_slot"] else None
             union: set[str] = set()
@@ -4984,7 +5071,7 @@ class NotificationManager:
             o_clear = all_clear.get(_oid)
             if o_clear and _oid not in handled_clear:
                 handled_clear.add(_oid)
-                o_msg = "\n".join(o_clear[0]) + "\n" + o_msg
+                o_msg = o_msg + "\n" + "\n".join(o_clear[0])
             if await self._send_companion(
                 data.get("title", ""), o_msg, Severity.CRITICAL, _osvc,
                 is_critical=True,
@@ -5510,6 +5597,18 @@ class NotificationManager:
                     _snap_url, _snap_path,
                 )
                 _repeat_fired.extend(_c_fired)
+                # Review D-L5: another unacked alarm that reached nobody this
+                # round (per-person routing) is signalled while repeating.
+                if self._ls_unrouted_keys:
+                    _unr = frozenset(self._ls_unrouted_keys)
+                    await self._ls_fire_anomaly(
+                        "nm.ls_alarm_unrouted", _unr,
+                        "Life-safety alarm reaches nobody",
+                        "No one is set up to receive these unacknowledged "
+                        "alarms: " + "; ".join(
+                            self._ls_label(k[1], k[2]) for k in sorted(_unr)
+                        ),
+                    )
             except Exception:  # noqa: BLE001 - the reschedule below must run
                 _LOGGER.warning(
                     "NM multi-alarm: combined send failed this round",
@@ -5699,6 +5798,21 @@ class NotificationManager:
         if person_id and person_id in allowed:
             return (True, "authorized_security")
         return (False, "unauthorized_security")
+
+    def _ls_who_can_ack_text(self) -> str:
+        """'only Oji can stop this one' (review G-LOW): plain words naming
+        the people allowed to ack a security alarm."""
+        names: list[str] = []
+        for pid in self._operator_person_entities():
+            st = self.hass.states.get(pid) if pid else None
+            attrs = getattr(st, "attributes", None) or {}
+            name = attrs.get("friendly_name") if isinstance(attrs, dict) else None
+            if not isinstance(name, str) or not name:
+                name = str(pid)
+            names.append(name)
+        if not names:
+            return "only the house owner can stop this one"
+        return "only " + " or ".join(names) + " can stop this one"
 
     def _operator_person_entities(self) -> list[str]:
         """The operator as NM persons: ``CONF_NM_SECURITY_ACK_PERSONS``, else
@@ -6628,6 +6742,8 @@ class NotificationManager:
                     _pa_ok = [
                         e for e in (_pa_derived or [])
                         if e["key"] != _pa_slot
+                        # Review A-LOW-2: only alarms the sweep's cutoff covers.
+                        and str(e.get("first_ts") or "") <= _pa_cutoff
                         and self._is_authorized_to_ack(
                             person_id, self._ls_raw_hazard(e),
                         )[0]
@@ -6643,8 +6759,8 @@ class NotificationManager:
                         )
                         response = (
                             f"Acknowledged: {_acked_txt}. Still repeating: "
-                            f"{self._ls_label(hazard_type, location)} (needs "
-                            "security authority)"
+                            f"{self._ls_label(hazard_type, location)} "
+                            f"({self._ls_who_can_ack_text()})"
                         )
                         _LOGGER.warning(
                             "NM ack: per-alarm authority; acked %s, slot %s "
@@ -7767,6 +7883,9 @@ class NotificationManager:
         # SAFETY-NM-REFIRE-UNWIRED-1 (Review B-MED-1): only at HIGH or above;
         # a MEDIUM/LOW leak/freeze/CO reading is held by quiet hours.
         if severity >= Severity.HIGH and is_life_safety_hazard(self.hass, hazard_type):
+            return True
+        # 1b. NM multi-alarm trip-wire notices (review B-MED-3).
+        if severity >= Severity.HIGH and str(hazard_type or "") in NM_LS_TRIPWIRE_HAZARDS:
             return True
         # 2. Per-recipient set.
         person_cfg = self._get_person_cfg(recipient_id)
@@ -9198,9 +9317,23 @@ class NotificationManager:
             self._ls_arm_reload()
             return None
         sweep_cutoff = dt_util.utcnow().isoformat()
+        safety = self._ls_safety()
         fresh: list[dict] = []
         for e in derived:
             if not self._recovery_row_is_stale({"timestamp": e.get("last_ts")}):
+                fresh.append(e)
+                continue
+            # Review D-M1 (orchestrator decision, fail-safe): an old alarm is
+            # acked at boot ONLY when Safety verifies it cleared. "active" or
+            # "unknown" (incl. Safety not ready yet, latch-only classes)
+            # keeps it unacked and repeating like any other alarm.
+            verdict = self._ls_verdict(safety, e)[0]
+            if verdict != "cleared":
+                _LOGGER.warning(
+                    "NM recovery: old life-safety alarm %s (last row %s) kept: "
+                    "clear not verified (%s)", e["key"], e.get("last_ts"),
+                    verdict,
+                )
                 fresh.append(e)
                 continue
             ok: Any = False
@@ -9236,12 +9369,14 @@ class NotificationManager:
                 bucket_outcome=NM_ROUTE_REASON_STALE_ON_BOOT,
                 matrix_branch=NM_ROUTE_REASON_STALE_ON_BOOT,
                 delivered=0,
-                dry_run=0,
+                dry_run=1 if self._dry_run_active else 0,
                 acknowledged=1,
                 routing_hole=False,
             )
         if not fresh:
             return False
+        # Order kept: derived is newest-first and every kept-old alarm is
+        # older than every fresh one, so fresh[0] is still the newest.
         _LOGGER.warning(
             "Recovering %d unacknowledged life-safety alarm(s) from DB",
             len(fresh),

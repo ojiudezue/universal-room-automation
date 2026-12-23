@@ -280,6 +280,15 @@ async def test_restart_recovery_stale_life_safety_does_not_displace_fresh_row(
     clock.advance(60)
     rig = Rig(monkeypatch, clock)
     rig.nm.hass.data[nm_mod.DOMAIN]["database"] = db
+    # NM multi-alarm review D-M1 (deliberately changed): an old life-safety
+    # alarm is swept at boot only when Safety verifies its clear. Here the
+    # Garage detector has read clear for an hour, so it is swept.
+    from datetime import timedelta
+    _eid = "binary_sensor.smoke_garage"
+    from types import SimpleNamespace
+    rig.safety._test_states[_eid] = SimpleNamespace(state="off", attributes={})
+    rig.safety._ls_clear_since[_eid] = nm_mod.dt_util.utcnow() - timedelta(hours=1)
+    rig.safety._ls_clear_ready = True
     await rig.nm._recover_state_from_db()
     await _drain(db)
     assert rig.nm.alert_state == AlertState.REPEATING

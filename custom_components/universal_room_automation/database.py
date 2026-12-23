@@ -5424,7 +5424,12 @@ class UniversalRoomDatabase:
                 async with self._db() as db:
                     cursor = await db.execute(
                         "DELETE FROM notification_log WHERE rowid IN ("
-                        "SELECT rowid FROM notification_log WHERE timestamp < ? LIMIT ?)",
+                        "SELECT rowid FROM notification_log WHERE timestamp < ? "
+                        # NM multi-alarm review D-L1: retention never removes
+                        # a live (unacked, real) CRITICAL alarm row.
+                        "AND NOT (severity = 'CRITICAL' AND acknowledged = 0 "
+                        "AND message != '[audit]' AND COALESCE(dry_run, 0) = 0) "
+                        "LIMIT ?)",
                         (cutoff, batch_size))
                     await db.commit()
                     deleted = cursor.rowcount

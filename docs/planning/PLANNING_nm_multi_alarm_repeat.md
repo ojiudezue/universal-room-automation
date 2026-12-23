@@ -135,8 +135,11 @@ K leaves the repeat set **only** when one of these holds, and in no other reacha
 1. **Ack.** An ack write sets `acknowledged=1` on all of K's non-dry-run rows. That happens only through an ack path
    whose authority covers K (section 7).
 2. **Kill.** Messaging suppressed (kill switch) or NM `enabled` False. On resume, K re-enters (D4).
-3. **Boot staleness ack.** At boot, K's newest row is older than `NM_RECOVERY_MAX_AGE_H` (0 = no bound): recovery acks
-   K's rows once and writes one pre-acked audit row (`route_reason="stale_on_boot"`). This is an ack write, so DB truth
+3. **Boot staleness ack (verified clear only; amended 2026-12-23, review D-M1, orchestrator decision).** At boot, K's
+   newest row is older than `NM_RECOVERY_MAX_AGE_H` (0 = no bound) **and Safety's clear verdict for K is "cleared"**:
+   recovery acks K's rows once and writes one pre-acked audit row (`route_reason="stale_on_boot"`). An old K whose
+   verdict is "active" or "unknown" (including Safety not ready yet at boot, and every latch-only class: water leak,
+   intruder, fire, freeze, extras) is NOT acked: it stays unacked and loads / repeats like any other alarm (fail-safe). This is an ack write, so DB truth
    equals alarm truth afterwards. There is one freshness rule: it applies at boot only, and every run-time derive
    (round, ack promote, trip-wire) uses the DB as-is.
 
@@ -435,7 +438,8 @@ the verdict counters (display). No other caller; the builder pastes `grep -n ls_
 
 One authority: **recovery** (NM:1875, at setup, before the sensor restore). First, the **stale sweep**: for every LS key
 whose `last_ts` is older than `NM_RECOVERY_MAX_AGE_H` (0 = off; an unparseable timestamp counts as fresh, as at
-NM:8096-8100), ack its rows via `acknowledge_matching_notifications` and write one pre-acked `[audit]` row
+NM:8096-8100) **and whose Safety clear verdict is "cleared"** (amended for review D-M1; otherwise the key is kept and
+treated as fresh), ack its rows via `acknowledge_matching_notifications` and write one pre-acked `[audit]` row
 (`route_reason="stale_on_boot"`, `acknowledged=1`) per key. This replaces today's skip-only behaviour (NM:8086-8095),
 which left stale rows unacked (the NM:8066-8069 comment records 326 of them). After that sweep, every remaining unacked
 LS row is an alarm, so the round, ack promote, trip-wire and live counts share one rule. If the stale-sweep derive
