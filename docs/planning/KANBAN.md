@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-23T00:55:43-06:00_ - _Data commit: `3f88056f81f2`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-23T01:23:15-06:00_ - _Data commit: `ca44acedb026`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -13,8 +13,8 @@ _Generated: 2026-12-23T00:55:43-06:00_ - _Data commit: `3f88056f81f2`_ - _last_r
 | 🔬 Investigating | 2 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 31 |
-| 🔨 In progress | 5 |
-| 🔍 Review | 1 |
+| 🔨 In progress | 4 |
+| 🔍 Review | 2 |
 | ⏸️ Waiting on operator | 46 |
 | ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 12 |
@@ -796,7 +796,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (5)
+## 🔨 In progress (4)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -946,27 +946,7 @@ _created 2026-10-10 16:00 · updated 2026-12-22 14:12_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **notifications** - status: **in_progress** - approval: **explicit**
-_created 2026-12-22 16:23 · updated 2026-12-23 00:55 · refined ×1_
-- **Problem / Solution:**
-  - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
-- **Origin:** 2026-12-22 - after the Sonoff alert storm and the routing-form gap
-- **Why:** 12-22: the Sonoff storm was 4 channels x 5-min repeats; the routing form had never been read by the router; WhatsApp alerts arrive silently; several HVAC notifications reach nobody (HVAC-S10-NOTIFY-UNDELIVERED-1). Model: PLANNING_garage_...
-- **Next:** Build (Tier 3, ura-super-builder, worktree, branch feat/nm-alerts-cycle1) against PLANNING_nm_alerts_cycle1_noise_and_no_void.md; D7a probe table to operator before D7b; then four code reviews + orchestrator verify + operator checkpoint ...
-- **Refs:** docs/planning/AUDIT_nm_alerts_simplicity.md; docs/planning/AUDIT_nm_alerts_usage_2026_12_22.md
-- **Forensic keys (9):**
-  - `operator_2026_12_22_scope`: "Mere mortals with limited attention spans will use this. The simplicity work you did in the garage is a good example. We also need to make sure we understand what a good default looks like"
-  - `operator_2026_12_22_config_layer`: "Let's add the configuration layer to the simplification and how sprawling it is to set simple notifications for a house or person"
-  - `audit_2026_12_22`: About 80 alert kinds from about 25 files; 7 life-safety; about 38 diagnostics that should never page. About 95 settings (NM alone 61 fields); about 12 choosable by a normal person. Every channel defaults OFF (config_flow.py:9706-9780): a...
-  - `operator_2026-12-22_defaults`: 1 operator gets alerts by default. Only life safety goes to others by default / 2 recommendations is fine
-  - `decision_2026-12-22`: Q1 = house owner (HA owner/admin person) gets every alert class by default; other residents get LIFE SAFETY ONLY by default (they can be opted in to more per person). Q2 = A: security while someone is home and awake = one quiet push, no ...
-  - `INSTANCE_2026-12-22_wigton_kitchen_overheat`: Wigton notification_log 16:15-17:24 local: four Kitchen 'Overheat warning' rows (100.2, 114.4, 105.3 F) plus low humidity, all channel=digest delivered=0 (reached nobody). Likely a sensor near the cooktop during cooking: a noise source A...
-  - `operator_2026-12-23_answers`: build go after reviews; noisy two capped to push+WhatsApp AND "we should also cap repeats for this category and tier them to only the most critical. Routine write divergences that usually converge (check if and when it does) might not qu...
-  - `config_2026-12-23`: Madrone CM nm_person_hazard_overrides person.oji_udezue: envoy_write_verification and generator added (CRITICAL companion+whatsapp, HIGH companion), saved and read back from .storage.
-  - `plan_review_2026-12-23`: Two Tier-3 plan reviews: completeness 2C/5H/6M/3L, build-prediction 2C/4H/4M/2L. Both found the fix keyed on stored not effective delivery preference (would change nothing live). Plan sent back for revision with the operator answers.
-
-## 🔍 Review (1)
+## 🔍 Review (2)
 _under review_
 
 ### `V9-WIGTON-IMAGERY-1` - Wigton's v9 home dashboard is bland: add room and header imagery (placeholders OK) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
@@ -983,6 +963,27 @@ _created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
 - **Forensic keys (2):**
   - `root_cause_2026_12_20`: Not a design gap: the v9 home header shows a mood photo chosen by sun elevation + weather (scripts/ura_v9/js.py:91, /local/wallpanel/moods/<mood>/nature_0N.jpg). Madrone has the set in /config/www/wallpanel/moods (8 moods x 6 nature phot...
   - `fix_2026_12_20`: Copied the 48 nature_0*.jpg mood photos (18 MB) from Madrone to Wigton /config/www/wallpanel/moods. No code change, no restart (/config/www existed at Wigton boot so /local is registered). Could not fetch /local from the ssh add-on (no r...
+
+### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **notifications** - status: **review** - approval: **explicit**
+_created 2026-12-22 16:23 · updated 2026-12-23 01:44 · refined ×1_
+- **Problem / Solution:**
+  - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
+- **Origin:** 2026-12-22 - after the Sonoff alert storm and the routing-form gap
+- **Why:** 12-22: the Sonoff storm was 4 channels x 5-min repeats; the routing form had never been read by the router; WhatsApp alerts arrive silently; several HVAC notifications reach nobody (HVAC-S10-NOTIFY-UNDELIVERED-1). Model: PLANNING_garage_...
+- **Next:** Fix review findings -> orchestrator re-grep + own mutation -> full suite name-diff -> operator checkpoint before deploy.
+- **Refs:** docs/planning/AUDIT_nm_alerts_simplicity.md; docs/planning/AUDIT_nm_alerts_usage_2026_12_22.md
+- **Forensic keys (10):**
+  - `operator_2026_12_22_scope`: "Mere mortals with limited attention spans will use this. The simplicity work you did in the garage is a good example. We also need to make sure we understand what a good default looks like"
+  - `operator_2026_12_22_config_layer`: "Let's add the configuration layer to the simplification and how sprawling it is to set simple notifications for a house or person"
+  - `audit_2026_12_22`: About 80 alert kinds from about 25 files; 7 life-safety; about 38 diagnostics that should never page. About 95 settings (NM alone 61 fields); about 12 choosable by a normal person. Every channel defaults OFF (config_flow.py:9706-9780): a...
+  - `operator_2026-12-22_defaults`: 1 operator gets alerts by default. Only life safety goes to others by default / 2 recommendations is fine
+  - `decision_2026-12-22`: Q1 = house owner (HA owner/admin person) gets every alert class by default; other residents get LIFE SAFETY ONLY by default (they can be opted in to more per person). Q2 = A: security while someone is home and awake = one quiet push, no ...
+  - `INSTANCE_2026-12-22_wigton_kitchen_overheat`: Wigton notification_log 16:15-17:24 local: four Kitchen 'Overheat warning' rows (100.2, 114.4, 105.3 F) plus low humidity, all channel=digest delivered=0 (reached nobody). Likely a sensor near the cooktop during cooking: a noise source A...
+  - `operator_2026-12-23_answers`: build go after reviews; noisy two capped to push+WhatsApp AND "we should also cap repeats for this category and tier them to only the most critical. Routine write divergences that usually converge (check if and when it does) might not qu...
+  - `config_2026-12-23`: Madrone CM nm_person_hazard_overrides person.oji_udezue: envoy_write_verification and generator added (CRITICAL companion+whatsapp, HIGH companion), saved and read back from .storage.
+  - `plan_review_2026-12-23`: Two Tier-3 plan reviews: completeness 2C/5H/6M/3L, build-prediction 2C/4H/4M/2L. Both found the fix keyed on stored not effective delivery preference (would change nothing live). Plan sent back for revision with the operator answers.
+  - `build_2026-12-23`: feat/nm-alerts-cycle1 (5 commits, 42 files), tag pre-review-v5.109.14. D7a probe: only 1 of 4 Envoy divergence episodes settled on its own -> severity ladder only, no settle timer. Builder: 40 mutation sites red; one full suite 13 failed...
 
 ## ⏸️ Waiting on operator (46)
 _needs a human call — groomed first_
