@@ -15778,6 +15778,8 @@ class NMAlertStateSensor(AggregationEntity, SensorEntity):
             "cooldown_remaining_seconds": getattr(nm, "_cooldown_remaining", 0),
             "repeat_timer_active": getattr(nm, "_repeat_unsub", None) is not None,
             "messaging_suppressed": getattr(nm, "_messaging_suppressed", False),
+            # NM multi-alarm D6: other unacked life-safety alarms.
+            "ls_other_count": len(getattr(nm, "_ls_others_snapshot", None) or []),
         }
         return attrs
 

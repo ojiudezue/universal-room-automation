@@ -33,6 +33,10 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# NM multi-alarm §7 step 2: "no location filter" sentinel for
+# acknowledge_notification (None means the NULL/'' location).
+_ACK_ANY_LOCATION: Any = object()
+
 # NM alerts cycle 1 D2: channel of a held-for-summary row. Must equal
 # notification_manager.NM_DIGEST_FALLBACK_CHANNEL (pinned by a test).
 NM_HELD_CHANNEL = "digest"
@@ -5081,6 +5085,7 @@ class UniversalRoomDatabase:
         self,
         coordinator_id: str | None = None,
         hazard_type: str | None = None,
+        location: Any = _ACK_ANY_LOCATION,
     ) -> int | None:
         """Acknowledge the most recent unacknowledged CRITICAL notification.
 
@@ -5106,6 +5111,12 @@ class UniversalRoomDatabase:
                 " AND COALESCE(hazard_type, '') = ?"
             )
             params = params + (str(coordinator_id), str(hazard_type or ""))
+            # NM multi-alarm §7 step 2: a slot ack is location-aware, so
+            # acking smoke:Kitchen never acks smoke:Hallway. Omitted = any
+            # location (legacy callers); None = the NULL/'' location.
+            if location is not _ACK_ANY_LOCATION:
+                extra_sql += " AND COALESCE(location, '') = ?"
+                params = params + (str(location or ""),)
         # NM-MULTI-ALERT-TRACKING-1 fix-up: returns the acked row id (or
         # None) so the caller can stamp the cooldown on the SAME row.
         try:
@@ -5136,11 +5147,47 @@ class UniversalRoomDatabase:
         coordinator_id: str,
         hazard_type: str | None,
         location: str | None,
-    ) -> None:
+        cutoff: str | None = None,
+    ) -> bool | None:
         """Mark EVERY unacked CRITICAL row of (coordinator, hazard, location)
         acknowledged — NM-MULTI-ALERT-TRACKING-1: a newcomer that a held
         life-safety slot kept out is delivered-only and must never be
-        resurrected as the active alert on restart."""
+        resurrected as the active alert on restart.
+
+        NM multi-alarm §7A: with ``cutoff`` (ISO UTC) only rows with
+        ``timestamp <= cutoff`` are acked, the hazard compares
+        case-insensitively (the NM alarm key is lower-cased), and the call
+        returns ``True`` on success / ``False`` on error. Without ``cutoff``
+        the behaviour (and the ``None`` return) is unchanged."""
+        if cutoff is not None:
+            try:
+                async with self._db() as db:
+                    await db.execute(
+                        """
+                        UPDATE notification_log
+                        SET acknowledged = 1, ack_time = ?
+                        WHERE acknowledged = 0 AND severity = 'CRITICAL'
+                          AND message != '[audit]'
+                          AND coordinator_id = ?
+                          AND LOWER(COALESCE(hazard_type, '')) = ?
+                          AND COALESCE(location, '') = ?
+                          AND timestamp <= ?
+                        """,
+                        (
+                            dt_util.utcnow().isoformat(),
+                            str(coordinator_id or ""),
+                            str(hazard_type or "").lower(),
+                            str(location or ""),
+                            str(cutoff),
+                        ),
+                    )
+                    await db.commit()
+                return True
+            except Exception as e:
+                _LOGGER.error(
+                    "Error acknowledging matching notifications (cutoff): %s", e,
+                )
+                return False
         try:
             async with self._db() as db:
                 await db.execute(
@@ -5216,6 +5263,71 @@ class UniversalRoomDatabase:
         except Exception as e:
             _LOGGER.error("Error acknowledging all criticals: %s", e)
             return []
+
+    async def get_unacked_critical_episodes(self) -> list[dict] | None:
+        """NM multi-alarm D1: every distinct unacked CRITICAL alarm key.
+
+        One entry per normalised key ``(coordinator_id,
+        LOWER(COALESCE(hazard_type,'')), COALESCE(location,''))`` over
+        non-audit, non-dry-run, unacked CRITICAL rows. **No LIMIT** (the
+        bounded ``get_active_criticals`` misses keys behind 50 sibling
+        rows). Each entry carries the key fields, ``first_ts`` / ``last_ts``
+        and the newest row's ``id`` / ``title`` / ``message`` /
+        ``raw_hazard_type`` / ``raw_location`` (newest = latest timestamp,
+        tie on larger id). Returns ``None`` on ANY error and ``[]`` only for
+        a real empty result, so a caller can never read an error as "no
+        alarms"."""
+        try:
+            async with self._db_read() as db:
+                cursor = await db.execute(
+                    """
+                    SELECT coordinator_id, hz, loc, first_ts, last_ts, id,
+                           title, message, hazard_type, location
+                    FROM (
+                        SELECT id, coordinator_id, title, message,
+                               hazard_type, location,
+                               LOWER(COALESCE(hazard_type, '')) AS hz,
+                               COALESCE(location, '') AS loc,
+                               MIN(timestamp) OVER w_all AS first_ts,
+                               MAX(timestamp) OVER w_all AS last_ts,
+                               ROW_NUMBER() OVER (
+                                   PARTITION BY coordinator_id,
+                                       LOWER(COALESCE(hazard_type, '')),
+                                       COALESCE(location, '')
+                                   ORDER BY timestamp DESC, id DESC
+                               ) AS rn
+                        FROM notification_log
+                        WHERE severity = 'CRITICAL' AND acknowledged = 0
+                          AND message != '[audit]'
+                          AND COALESCE(dry_run, 0) = 0
+                        WINDOW w_all AS (
+                            PARTITION BY coordinator_id,
+                                LOWER(COALESCE(hazard_type, '')),
+                                COALESCE(location, '')
+                        )
+                    )
+                    WHERE rn = 1
+                    """
+                )
+                rows = await cursor.fetchall()
+        except Exception as e:
+            _LOGGER.error("Error reading unacked critical episodes: %s", e)
+            return None
+        return [
+            {
+                "coordinator_id": str(r[0] or ""),
+                "hazard_type": str(r[1] or ""),
+                "location": str(r[2] or ""),
+                "first_ts": r[3],
+                "last_ts": r[4],
+                "id": r[5],
+                "title": r[6],
+                "message": r[7],
+                "raw_hazard_type": r[8],
+                "raw_location": r[9],
+            }
+            for r in rows
+        ]
 
     async def get_active_criticals(self, limit: int = 50) -> list[dict]:
         """Unacked non-audit CRITICAL rows, newest first (bounded)."""

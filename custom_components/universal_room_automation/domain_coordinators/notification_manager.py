@@ -503,6 +503,38 @@ NM_LS_NO_RECIPIENT_ISSUE_ID: str = "nm_no_life_safety_recipient"
 # D3 page once: only life-safety hazards take the repeat/ack slot.
 # False = every CRITICAL repeats (pre-cycle).
 NM_REPEAT_LIFE_SAFETY_ONLY: bool = True
+# NM multi-alarm repeat (PLANNING_nm_multi_alarm_repeat.md §10). Rung 1:
+# life-safety behaviour changes only by reviewed code. False = the slot-only
+# behaviour (derive, "Also unacked" line, union routing, other leases, the
+# LS-over-LS lease keep, cadence hint, ack promote + retry, per-alarm safe
+# word, boot stale sweep + multi-key recovery, resume load, trip-wire and
+# stop-on-clear all off). Always-on regardless: ack ep0 guard, owner clear
+# after the guard, location-aware slot ack, episode id at recovery, cadence
+# functions lifted to parameters, diagnostics attributes.
+NM_LS_MULTI_ENABLED: bool = True
+# §7A stop on a verified clear (operator Q1). False = latch until ack.
+# Effective only when NM_LS_MULTI_ENABLED is True.
+NM_LS_STOP_ON_CLEAR: bool = True
+# Retry after an ack-promote / boot derive returned None. 0 = no retry.
+NM_LS_RELOAD_RETRY_S: int = 30
+# Max "Also unacked" lines (text only; cadence and ack set never capped).
+# 0 = only "and N more".
+NM_LS_ALSO_LINE_MAX: int = 5
+# Trip-wire grace (row logged -> slot loaded across send awaits). 0 = off.
+NM_LS_ORPHAN_GRACE_S: int = 120
+# One HIGH per stuck key set per this many seconds.
+NM_LS_ORPHAN_RENOTIFY_S: int = 3600
+# Continuous clear per contributor before a stop. Must stay >= Safety's
+# HAZARD_MIN_HOLD_S (300) and > the 60 s CRITICAL dedup (INV-CLEAR-RELAPSE;
+# pinned by test_clear_hold_exceeds_dedup_windows).
+NM_LS_CLEAR_HOLD_S: int = 300
+# False = a clear stops repeats with the audit row only (no message).
+NM_LS_ALL_CLEAR_NOTIFY: bool = True
+# A clearable key "unknown" (dead / unmapped / unstamped contributor) this
+# long while unacked raises nm.ls_clear_unknown_persistent. 0 = off.
+NM_LS_CLEAR_UNKNOWN_WARN_S: int = 1800
+NM_ROUTE_REASON_LS_CLEARED: str = "ls_cleared"
+NM_ROUTE_REASON_STALE_ON_BOOT: str = "stale_on_boot"
 # D4 home-and-awake security = one quiet push. Empty set = off.
 NM_HOME_AWAKE_STATES: frozenset[str] = frozenset({
     "home_day", "home_evening", "waking", "arriving", "guest",
@@ -680,6 +712,25 @@ class NotificationManager:
         self._ls_owner_issue_active: bool = False
         # D2 held-row trip-wire: last check time (bounded to one per hour).
         self._held_tripwire_checked_at: datetime | None = None
+        # NM multi-alarm (§3, §9, §7A). The DB `acknowledged` column is the
+        # alarm membership authority; these are hints / timers / counters.
+        self._ls_others_min_interval_s: int | None = None
+        self._ls_others_snapshot: list[dict[str, Any]] = []
+        self._ls_reload_unsub: CALLBACK_TYPE | None = None
+        self._ls_tripwire_unsub: CALLBACK_TYPE | None = None
+        self._ls_tripwire_last: dict[frozenset, datetime] = {}
+        self._ls_unrouted_keys: set[tuple[str, str, str]] = set()
+        # Episode whose slot key a successful derive has listed at least
+        # once (slot-liveness may only conclude "acked elsewhere" then).
+        self._ls_slot_seen_episode: str | None = None
+        # key -> {person_id: channels received in that key's last round}.
+        self._ls_paged_this_boot: dict[tuple[str, str, str], dict[str, set[str]]] = {}
+        self._ls_unknown_since: dict[tuple[str, str, str], datetime] = {}
+        self._ls_clear_verdict_counts: dict[str, int] = {
+            "active": 0, "cleared": 0, "unknown": 0,
+        }
+        self._ls_cleared_total: int = 0
+        self._last_ack_still_repeating: list[str] = []
 
         # Runtime caches
         self._dedup_cache: dict[str, float] = {}
@@ -1123,6 +1174,11 @@ class NotificationManager:
         if self._repeat_unsub:
             self._repeat_unsub()
             self._repeat_unsub = None
+        # NM multi-alarm (invariant exit 2): no hint, no retry, no trip-wire
+        # while killed; resume re-loads the unacked LS alarms.
+        self._ls_clear_hint()
+        self._ls_cancel_reload()
+        self._ls_cancel_tripwire()
 
         # Cancel cooldown timer + countdown task
         if self._cooldown_unsub:
@@ -1156,6 +1212,15 @@ class NotificationManager:
         # B-2026-08-03-3(a): clear suppression origin on resume.
         self._suppressed_since = None
         _LOGGER.info("Messaging resumed — outbound notifications re-enabled")
+        # NM multi-alarm §8 Resume: unacked LS alarms re-enter (exit 2 is
+        # not an ack). No stale sweep: the rows were live when killed.
+        if NM_LS_MULTI_ENABLED and self.enabled:
+            if self._alert_state == AlertState.IDLE:
+                await self._ls_load_from_db(reason="resume")
+            if self._alert_state not in (
+                AlertState.ALERTING, AlertState.REPEATING,
+            ):
+                self._ls_arm_tripwire()
 
     @property
     def alert_state(self) -> AlertState:
@@ -1252,6 +1317,18 @@ class NotificationManager:
             # sensor's _unrecorded_attributes covers per-tick fields).
             "unacked_critical_age_s": self._unacked_critical_age_s(),
             "repeat_phase": self._repeat_phase(),
+            # NM multi-alarm D6: other unacked life-safety alarms listed by
+            # the last round, the delay actually scheduled, verdict counts.
+            "ls_other_alarms": list(self._ls_others_snapshot),
+            "ls_other_count": len(self._ls_others_snapshot),
+            "effective_repeat_interval_s": (
+                self._effective_repeat_interval_s()
+                if self._alert_state == AlertState.REPEATING
+                and self._active_alert_data
+                else None
+            ),
+            "ls_clear_verdicts": dict(self._ls_clear_verdict_counts),
+            "ls_cleared_total": self._ls_cleared_total,
             # NM Cycle C-2 D4 (fix-up M-B1): bounded routing-decision ring
             # for the audit card. `_unrecorded_attributes` on the sensor
             # keeps this out of the recorder (per-tick churn otherwise).
@@ -1734,6 +1811,21 @@ class NotificationManager:
         if relevant:
             self._schedule_rederive()
 
+    @staticmethod
+    def _device_entry_ids(dev: Any) -> set[str]:
+        """Config entry ids of a device. Newer HA deprecates
+        ``DeviceEntry.config_entries`` (removal 2027.10) in favour of
+        ``config_entry_id``; read that when the attribute exists and touch
+        the deprecated one only on an HA that lacks it."""
+        if dev is None:
+            return set()
+        if hasattr(type(dev), "config_entry_id") or "config_entry_id" in getattr(
+            dev, "__dict__", {}
+        ):
+            cid = getattr(dev, "config_entry_id", None)
+            return {cid} if cid else set()
+        return set(getattr(dev, "config_entries", None) or ())
+
     @callback
     def _on_device_registry_update_for_derive(self, event: Event) -> None:
         """Device-registry update for a mobile_app device (or a removal)."""
@@ -1744,7 +1836,7 @@ class NotificationManager:
                 from homeassistant.helpers import device_registry as dr  # noqa: PLC0415
 
                 dev = dr.async_get(self.hass).async_get(data.get("device_id") or "")
-                entry_ids = set(getattr(dev, "config_entries", None) or ())
+                entry_ids = self._device_entry_ids(dev)
                 mobile_ids = {
                     e.entry_id
                     for e in self.hass.config_entries.async_entries("mobile_app")
@@ -2059,6 +2151,12 @@ class NotificationManager:
         if self._repeat_unsub:
             self._repeat_unsub()
             self._repeat_unsub = None
+        # NM multi-alarm: tracked timers + in-memory hints.
+        self._ls_cancel_reload()
+        self._ls_cancel_tripwire()
+        self._ls_clear_hint()
+        self._ls_paged_this_boot.clear()
+        self._ls_unknown_since.clear()
 
         # Cancel cooldown timer
         if self._cooldown_unsub:
@@ -3909,7 +4007,28 @@ class NotificationManager:
             if _old_id != self._panel_lease_id(
                 coordinator_id, hazard_type, location,
             ):
-                self._panel_release_id(_old_id)
+                if (
+                    NM_LS_MULTI_ENABLED
+                    and is_life_safety_hazard(self.hass, _old.get("hazard_type"))
+                    and is_life_safety_hazard(self.hass, hazard_type)
+                ):
+                    # NM multi-alarm §3 Preempt: the old LS alarm's rows are
+                    # still unacked, so it stays an alarm: keep its lease
+                    # (the next round renews it) and lower the cadence hint
+                    # to include its interval (sync, no await).
+                    _old_iv = self._repeat_interval_for(
+                        _old.get("hazard_type"), _old.get("created_at"),
+                    )
+                    _hint = self._ls_others_min_interval_s
+                    self._ls_others_min_interval_s = (
+                        _old_iv if _hint is None else min(int(_hint), _old_iv)
+                    )
+                else:
+                    self._panel_release_id(_old_id)
+        # NM multi-alarm: a slot is being taken; pending loader retry and
+        # trip-wire checks are moot (each re-arms on its own exit).
+        self._ls_cancel_reload()
+        self._ls_cancel_tripwire()
         # Cancel any existing cooldown/countdown from a previous alert
         if self._cooldown_unsub:
             self._cooldown_unsub()
@@ -3992,6 +4111,903 @@ class NotificationManager:
             return False
         return not is_life_safety_hazard(self.hass, new_hazard_type)
 
+    # =========================================================================
+    # NM multi-alarm repeat (PLANNING_nm_multi_alarm_repeat.md)
+    # =========================================================================
+
+    @staticmethod
+    def _ls_key(
+        coordinator_id: Any, hazard_type: Any, location: Any,
+    ) -> tuple[str, str, str]:
+        """The one alarm-key normaliser (§3). Mirrors the DAO grouping
+        ``coordinator_id, LOWER(COALESCE(hazard_type,'')),
+        COALESCE(location,'')``. No raw tuple compares anywhere."""
+        return (
+            str(coordinator_id or ""),
+            str(hazard_type or "").lower(),
+            str(location or ""),
+        )
+
+    def _slot_ls_key(self) -> tuple[str, str, str]:
+        d = self._active_alert_data or {}
+        return self._ls_key(
+            d.get("coordinator_id"), d.get("hazard_type"), d.get("location"),
+        )
+
+    async def _derive_ls_alarms(self, database: Any = None) -> list[dict] | None:
+        """Every unacked life-safety alarm from DB truth (§3 Derive).
+
+        ``None`` = unknown (no DB, DAO missing, DAO error, a non-list
+        answer); never read as "no alarms". ``[]`` = a real empty result.
+        Sorted newest ``last_ts`` first, tie on the larger row id."""
+        if database is None:
+            database = self.hass.data.get(DOMAIN, {}).get("database")
+        getter = getattr(database, "get_unacked_critical_episodes", None)
+        if getter is None:
+            return None
+        try:
+            rows = await getter()
+        except Exception:  # noqa: BLE001 - an error is "unknown", not empty
+            _LOGGER.warning("NM multi-alarm: derive raised", exc_info=True)
+            return None
+        if not isinstance(rows, list):
+            return None
+        out: list[dict] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            if not is_life_safety_hazard(self.hass, row.get("hazard_type")):
+                continue
+            entry = dict(row)
+            entry["key"] = self._ls_key(
+                row.get("coordinator_id"), row.get("hazard_type"),
+                row.get("location"),
+            )
+            out.append(entry)
+
+        def _order(e: dict) -> tuple[str, int]:
+            try:
+                rid = int(e.get("id") or 0)
+            except (TypeError, ValueError):
+                rid = 0
+            return (str(e.get("last_ts") or ""), rid)
+
+        out.sort(key=_order, reverse=True)
+        return out
+
+    @staticmethod
+    def _ls_raw_hazard(entry: dict) -> str:
+        raw = entry.get("raw_hazard_type")
+        return str(raw if raw is not None else entry.get("hazard_type") or "")
+
+    @staticmethod
+    def _ls_raw_location(entry: dict) -> str | None:
+        if "raw_location" in entry:
+            return entry.get("raw_location")
+        return entry.get("location")
+
+    @staticmethod
+    def _ls_label(hazard: Any, location: Any) -> str:
+        text = str(hazard or "").replace("_", " ").strip().title() or "Alarm"
+        return f"{text}, {location}" if location else text
+
+    @staticmethod
+    def _ls_fmt_age(seconds: int) -> str:
+        seconds = max(0, int(seconds))
+        if seconds < 60:
+            return f"{seconds}s"
+        if seconds < 3600:
+            return f"{seconds // 60}m"
+        return f"{seconds // 3600}h {(seconds % 3600) // 60}m"
+
+    def _ls_also_line(self, alarms: list[dict]) -> str:
+        """``Also unacked: <Hazard>, <Location> (<age>); ...`` newest first,
+        at most NM_LS_ALSO_LINE_MAX entries then ``and N more``. Text only:
+        the cadence and the ack set are never capped."""
+        if not alarms:
+            return ""
+        cap = max(0, int(NM_LS_ALSO_LINE_MAX))
+        shown = alarms[:cap]
+        items = [
+            f"{self._ls_label(a['hazard'], a['location'])} "
+            f"({self._ls_fmt_age(self._age_s(a.get('created')))})"
+            for a in shown
+        ]
+        extra = len(alarms) - len(shown)
+        if not items:
+            return f"Also unacked: {extra} more"
+        text = "Also unacked: " + "; ".join(items)
+        if extra > 0:
+            text += f" and {extra} more"
+        return text
+
+    def _ls_round_guard(self, ep0: str | None) -> bool:
+        """Post-await round guard (§3): still enabled, not killed, still
+        REPEATING the same episode. False = the new owner has its timer."""
+        return (
+            self.enabled
+            and not self._messaging_suppressed
+            and self._alert_state == AlertState.REPEATING
+            and self._active_episode_id == ep0
+        )
+
+    def _ls_slot_guard(self, ep0: str | None) -> bool:
+        """Ack-side guard (§7 step 4, same rule as _cap_repeat_home)."""
+        return (
+            self._active_episode_id == ep0
+            and self._alert_state in (AlertState.ALERTING, AlertState.REPEATING)
+        )
+
+    def _ls_cancel_reload(self) -> None:
+        if self._ls_reload_unsub:
+            self._ls_reload_unsub()
+            self._ls_reload_unsub = None
+
+    def _ls_arm_reload(self) -> None:
+        """One tracked retry of the loader after a derive returned None."""
+        self._ls_cancel_reload()
+        if not NM_LS_MULTI_ENABLED or int(NM_LS_RELOAD_RETRY_S) <= 0:
+            return
+        self._ls_reload_unsub = async_call_later(
+            self.hass, int(NM_LS_RELOAD_RETRY_S), self._ls_reload_fire,
+        )
+
+    async def _ls_reload_fire(self, _now: Any = None) -> None:
+        self._ls_reload_unsub = None
+        if not NM_LS_MULTI_ENABLED or not self.enabled or self._messaging_suppressed:
+            return
+        if self._alert_state in (AlertState.ALERTING, AlertState.REPEATING):
+            return
+        await self._ls_load_from_db(reason="retry")
+
+    def _ls_clear_hint(self) -> None:
+        self._ls_others_min_interval_s = None
+        self._ls_others_snapshot = []
+
+    async def _ls_load_from_db(self, *, reason: str) -> bool | None:
+        """Derive and load the newest unacked LS alarm into an idle/cooling
+        slot. None = derive unknown (retry armed); False = nothing to load."""
+        ep0 = self._active_episode_id
+        st0 = self._alert_state
+        derived = await self._derive_ls_alarms()
+        if derived is None:
+            self._ls_arm_reload()
+            return None
+        if not derived:
+            return False
+        return await self._load_ls_slot(
+            derived[0], reason=reason, guard_episode=ep0, guard_state=st0,
+        )
+
+    async def _load_ls_slot(
+        self,
+        entry: dict,
+        *,
+        reason: str,
+        guard_episode: str | None,
+        guard_state: AlertState,
+    ) -> bool:
+        """§3 loader checklist: (1) the only await first (owner membership),
+        (2) re-check the caller's guard, (3) synchronous slot writes."""
+        hazard = self._ls_raw_hazard(entry)
+        await self._restore_ls_owner_membership(hazard)
+        if (
+            self._active_episode_id != guard_episode
+            or self._alert_state != guard_state
+        ):
+            _LOGGER.debug("NM multi-alarm: slot moved during load (%s)", reason)
+            return False
+        if self._cooldown_unsub:
+            self._cooldown_unsub()
+            self._cooldown_unsub = None
+        if self._countdown_task and not self._countdown_task.done():
+            self._countdown_task.cancel()
+            self._countdown_task = None
+        self._cooldown_remaining = 0
+        self._ls_cancel_reload()
+        self._ls_cancel_tripwire()
+        coord = str(entry.get("coordinator_id") or "")
+        location = self._ls_raw_location(entry)
+        created_at = entry.get("last_ts") or dt_util.utcnow().isoformat()
+        episode_id = (
+            f"{coord}:{hazard or ''}:{location or ''}:"
+            f"{dt_util.utcnow().timestamp():.0f}"
+        )
+        self._alert_state = AlertState.REPEATING
+        self._active_episode_id = episode_id
+        self._active_alert_data = {
+            "coordinator_id": coord,
+            "severity": "CRITICAL",
+            "title": entry.get("title") or "",
+            "message": entry.get("message") or "",
+            "hazard_type": hazard or None,
+            "location": location,
+            "episode_id": episode_id,
+            "created_at": created_at,
+            "repeat_count": 0,
+        }
+        # Its key came from a successful derive: slot liveness is armed.
+        self._ls_slot_seen_episode = episode_id
+        async_dispatcher_send(self.hass, SIGNAL_NM_ALERT_STATE_CHANGED)
+        self._schedule_repeat()
+        _LOGGER.info(
+            "NM multi-alarm: loaded life-safety alarm %s/%s/%s into the slot "
+            "(reason=%s)", coord, hazard, location, reason,
+        )
+        return True
+
+    def _ls_prune_paged(self, derived: list[dict] | None, *drop: Any) -> None:
+        """Pop paged-recipient sets of keys that left the alarm set."""
+        for key in drop:
+            self._ls_paged_this_boot.pop(key, None)
+        if isinstance(derived, list):
+            live = {e["key"] for e in derived}
+            for key in list(self._ls_paged_this_boot):
+                if key not in live:
+                    self._ls_paged_this_boot.pop(key, None)
+
+    async def _ls_step5(
+        self,
+        ep0: str | None,
+        *,
+        reason: str,
+        slot_key: tuple[str, str, str],
+        acked_row_id: int | None = None,
+    ) -> None:
+        """§7 step 5: the slot's rows are acked; promote the newest
+        remaining LS alarm, else cool down ([]), else (None, after one
+        inline retry) cool down and arm the reload retry."""
+        derived = await self._derive_ls_alarms()
+        if not self._ls_slot_guard(ep0):
+            return
+        if derived is None:
+            derived = await self._derive_ls_alarms()
+            if not self._ls_slot_guard(ep0):
+                return
+        self._ls_prune_paged(derived, slot_key)
+        self._clear_ls_owner_episode()
+        if derived:
+            self._last_acked_row_id = None
+            self._last_ack_still_repeating = [
+                self._ls_label(e["key"][1], self._ls_raw_location(e))
+                for e in derived
+            ]
+            await self._load_ls_slot(
+                derived[0], reason=reason, guard_episode=ep0,
+                guard_state=self._alert_state,
+            )
+            return
+        if acked_row_id is not None:
+            self._last_acked_row_id = acked_row_id
+        await self._start_cooldown()
+        if derived is None:
+            self._ls_arm_reload()
+
+    async def _ls_slot_exit(
+        self, ep0: str | None, *, reason: str, acked_row_id: int | None = None,
+    ) -> None:
+        """A slot whose own rows were acked by a clear or elsewhere: stop
+        its timer, light pattern and lease exactly as an ack does, then the
+        §7 step 5 branch."""
+        snap = dict(self._active_alert_data or {})
+        slot_key = self._slot_ls_key()
+        if self._repeat_unsub:
+            self._repeat_unsub()
+            self._repeat_unsub = None
+        if self._light_pattern_task and not self._light_pattern_task.done():
+            self._light_pattern_task.cancel()
+            self._light_pattern_task = None
+            await self._restore_alert_lights()
+            if not self._ls_slot_guard(ep0):
+                return
+        self._panel_release_id(self._panel_lease_id(
+            snap.get("coordinator_id"), snap.get("hazard_type"),
+            snap.get("location"),
+        ))
+        _LOGGER.info(
+            "NM multi-alarm: slot %s/%s/%s left the alarm set (%s)",
+            *slot_key, reason,
+        )
+        await self._ls_step5(
+            ep0, reason=reason, slot_key=slot_key, acked_row_id=acked_row_id,
+        )
+
+    def _ls_safety(self) -> Any:
+        mgr = self.hass.data.get(DOMAIN, {}).get("coordinator_manager")
+        coords = getattr(mgr, "coordinators", None) or {}
+        try:
+            return coords.get("safety")
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _ls_verdict(self, safety: Any, entry: dict) -> tuple[str, str]:
+        """§7A consumer side of rule 1: Safety missing / disabled / not the
+        alarm's coordinator = unknown. Then the Safety producer decides."""
+        if entry.get("coordinator_id") != "safety":
+            return ("unknown", "not_safety")
+        fn = getattr(safety, "ls_clear_verdict_detail", None)
+        if safety is None or fn is None or not getattr(safety, "enabled", False):
+            return ("unknown", "safety_missing")
+        try:
+            verdict, why = fn(
+                entry.get("hazard_type"), entry.get("location"),
+                NM_LS_CLEAR_HOLD_S,
+            )
+        except Exception:  # noqa: BLE001 - a broken verdict never clears
+            _LOGGER.debug("NM ls_clear_verdict raised", exc_info=True)
+            return ("unknown", "error")
+        if verdict not in ("active", "cleared", "unknown"):
+            return ("unknown", "bad_verdict")
+        return (verdict, str(why))
+
+    async def _ls_clear_partition(
+        self,
+        ep0: str | None,
+        slot_entry: dict,
+        others: list[dict],
+        database: Any,
+    ) -> tuple[list[dict], list[dict], bool] | None:
+        """§7A consumer: verdict for the slot and every derived key, cutoff
+        captured in the same sync block. Cleared keys are acked up to the
+        cutoff; an ack that does not return True keeps the key live.
+        Returns (live_others, cleared, slot_cleared) or None (guard)."""
+        safety = self._ls_safety()
+        clear_cutoff = dt_util.utcnow().isoformat()
+        candidates = [slot_entry] + list(others)
+        verdicts = {}
+        for e in candidates:
+            verdicts[e["key"]] = self._ls_verdict(safety, e)
+            self._ls_clear_verdict_counts[verdicts[e["key"]][0]] += 1
+        persistent = self._ls_track_unknown(candidates, verdicts)
+        cleared: list[dict] = []
+        for e in candidates:
+            if verdicts[e["key"]][0] != "cleared":
+                continue
+            ack = getattr(database, "acknowledge_matching_notifications", None)
+            ok: Any = False
+            if ack is not None:
+                try:
+                    ok = await ack(
+                        e.get("coordinator_id"), self._ls_raw_hazard(e),
+                        self._ls_raw_location(e), cutoff=clear_cutoff,
+                    )
+                except Exception:  # noqa: BLE001
+                    ok = False
+            if not self._ls_round_guard(ep0):
+                return None
+            if ok is not True:
+                _LOGGER.warning(
+                    "NM multi-alarm: clear ack failed for %s; alarm stays "
+                    "live this round", e["key"],
+                )
+                continue
+            await self._emit_audit_row(
+                coordinator_id=e.get("coordinator_id") or "unknown",
+                severity=Severity.CRITICAL,
+                title=f"[CLEARED] {e.get('title') or ''}",
+                hazard_type=self._ls_raw_hazard(e) or None,
+                location=self._ls_raw_location(e),
+                recipient_id=None,
+                channel=None,
+                route_reason=NM_ROUTE_REASON_LS_CLEARED,
+                dnd_bypass_applied=False,
+                bucket_outcome=NM_ROUTE_REASON_LS_CLEARED,
+                matrix_branch=NM_ROUTE_REASON_LS_CLEARED,
+                delivered=0,
+                dry_run=1 if self._dry_run_active else 0,
+                acknowledged=1,
+                routing_hole=False,
+            )
+            self._ls_cleared_total += 1
+            self._ls_unknown_since.pop(e["key"], None)
+            self._panel_release_id(self._panel_lease_id(
+                e.get("coordinator_id"), self._ls_raw_hazard(e),
+                self._ls_raw_location(e),
+            ))
+            cleared.append(e)
+            if not self._ls_round_guard(ep0):
+                return None
+        if persistent:
+            await self._ls_fire_anomaly(
+                "nm.ls_clear_unknown_persistent", persistent,
+                "Life-safety alarm cannot verify its clear",
+                "A life-safety alarm's sensors are offline or unmapped, so it "
+                "will repeat until acknowledged: "
+                + "; ".join(self._ls_label(k[1], k[2]) for k in sorted(persistent)),
+            )
+            if not self._ls_round_guard(ep0):
+                return None
+        cleared_keys = {e["key"] for e in cleared}
+        live = [e for e in others if e["key"] not in cleared_keys]
+        return (live, cleared, slot_entry["key"] in cleared_keys)
+
+    def _ls_track_unknown(
+        self, candidates: list[dict], verdicts: dict,
+    ) -> frozenset:
+        """Keys of a clearable class 'unknown' for a dead / unmapped /
+        unstamped contributor for NM_LS_CLEAR_UNKNOWN_WARN_S. Latch-only
+        classes return 'latch_class' / 'not_safety' and never count."""
+        now = dt_util.utcnow()
+        warn = int(NM_LS_CLEAR_UNKNOWN_WARN_S)
+        seen = set()
+        due = set()
+        for e in candidates:
+            key = e["key"]
+            seen.add(key)
+            verdict, why = verdicts[key]
+            if verdict == "unknown" and why in (
+                "no_contributors", "dead", "unstamped",
+            ):
+                since = self._ls_unknown_since.setdefault(key, now)
+                if warn > 0 and (now - since).total_seconds() >= warn:
+                    due.add(key)
+            else:
+                self._ls_unknown_since.pop(key, None)
+        for key in list(self._ls_unknown_since):
+            if key not in seen:
+                self._ls_unknown_since.pop(key, None)
+        return frozenset(due)
+
+    def _ls_cancel_tripwire(self) -> None:
+        if self._ls_tripwire_unsub:
+            self._ls_tripwire_unsub()
+            self._ls_tripwire_unsub = None
+
+    def _ls_arm_tripwire(self) -> None:
+        """§9: one-shot check NM_LS_ORPHAN_GRACE_S after COOLDOWN / IDLE /
+        recovery / resume. Tracked; cancelled on slot entry, kill, teardown."""
+        self._ls_cancel_tripwire()
+        if not NM_LS_MULTI_ENABLED or int(NM_LS_ORPHAN_GRACE_S) <= 0:
+            return
+        self._ls_tripwire_unsub = async_call_later(
+            self.hass, int(NM_LS_ORPHAN_GRACE_S), self._check_ls_unrepeated,
+        )
+
+    async def _check_ls_unrepeated(self, _now: Any = None) -> None:
+        """§9 trip-wire: an unacked LS alarm older than the grace while NM
+        is not repeating. Never concludes "no orphans" from an error."""
+        self._ls_tripwire_unsub = None
+        grace = int(NM_LS_ORPHAN_GRACE_S)
+        if (
+            not NM_LS_MULTI_ENABLED or grace <= 0 or not self.enabled
+            or self._messaging_suppressed
+        ):
+            return
+        if self._alert_state in (
+            AlertState.ALERTING, AlertState.REPEATING, AlertState.RE_EVALUATE,
+        ):
+            self._ls_arm_tripwire()
+            return
+        derived = await self._derive_ls_alarms()
+        if derived is None:
+            self._ls_arm_tripwire()
+            return
+        orphans = [e for e in derived if self._age_s(e.get("last_ts")) >= grace]
+        if not orphans:
+            return
+        keys = frozenset(e["key"] for e in orphans)
+        await self._ls_fire_anomaly(
+            "nm.ls_alarm_unrepeated", keys,
+            "Life-safety alarm not repeating",
+            "An unacknowledged life-safety alarm is not repeating: "
+            + "; ".join(self._ls_label(k[1], k[2]) for k in sorted(keys)),
+            extra={
+                "ages_s": {
+                    "|".join(e["key"]): self._age_s(e.get("last_ts"))
+                    for e in orphans
+                },
+                "unrouted": sorted("|".join(k) for k in self._ls_unrouted_keys),
+            },
+        )
+        self._ls_arm_tripwire()
+
+    async def _ls_fire_anomaly(
+        self,
+        anomaly_type: str,
+        keys: frozenset,
+        title: str,
+        message: str,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        """WARNING AnomalyEvent + ONE HIGH notify (never CRITICAL, so it can
+        never enter _enter_alerting), deduped per key set per
+        NM_LS_ORPHAN_RENOTIFY_S (shape of _maybe_fire_no_route_tripwire)."""
+        now = dt_util.utcnow()
+        stamp_key = frozenset({anomaly_type}) | frozenset(
+            "|".join(k) for k in keys
+        )
+        last = self._ls_tripwire_last.get(stamp_key)
+        if last is not None and (
+            (now - last).total_seconds() < int(NM_LS_ORPHAN_RENOTIFY_S)
+        ):
+            return
+        self._ls_tripwire_last[stamp_key] = now
+        try:
+            from .anomaly_event import (  # noqa: PLC0415
+                AnomalyEvent,
+                AnomalySeverity,
+                AnomalyType,
+                build_context_json,
+            )
+            database = self.hass.data.get(DOMAIN, {}).get("database")
+            if database is not None:
+                await database.save_anomaly_event(AnomalyEvent(
+                    coordinator="notification",
+                    type=anomaly_type,
+                    severity=AnomalySeverity.WARNING,
+                    anomaly_type=AnomalyType.POINT_IN_TIME,
+                    detected_at=now.isoformat(),
+                    payload=build_context_json(
+                        source_signal=anomaly_type.upper().replace(".", "_"),
+                        extra={
+                            "keys": sorted("|".join(k) for k in keys),
+                            **(extra or {}),
+                        },
+                    ),
+                    observed_value=float(len(keys)),
+                    sample_size=len(keys),
+                ))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("NM %s anomaly write failed", anomaly_type, exc_info=True)
+        await self.async_notify(
+            "notification", Severity.HIGH, title, message,
+            hazard_type=anomaly_type.replace(".", "_"),
+        )
+
+    async def _ls_round_prepare(
+        self, data: dict,
+    ) -> tuple[list[dict], list[dict]] | None:
+        """Round derive + guard + slot liveness + stop-on-clear partition +
+        owner recompute + cadence hint (§3, §7A). None = stop this round
+        (guard failed, or the slot left the alarm set and step 5 ran).
+        Any failure: WARNING and ([], []) = send the slot exactly as today,
+        keeping the previous hint."""
+        ep0 = self._active_episode_id
+        database = self.hass.data.get(DOMAIN, {}).get("database")
+        derived = await self._derive_ls_alarms(database)
+        if not self._ls_round_guard(ep0):
+            return None
+        if derived is None:
+            _LOGGER.warning(
+                "NM multi-alarm: could not read unacked life-safety alarms; "
+                "repeating the active alarm only this round"
+            )
+            return ([], [])
+        try:
+            slot_key = self._slot_ls_key()
+            by_key = {e["key"]: e for e in derived}
+            if slot_key in by_key:
+                self._ls_slot_seen_episode = ep0
+            elif self._ls_slot_seen_episode == ep0 and not self._dry_run_active:
+                # The slot's rows were acked elsewhere (an ack or a clear
+                # that raced this slot).
+                await self._ls_slot_exit(ep0, reason="slot_acked_elsewhere")
+                return None
+            others = [e for e in derived if e["key"] != slot_key]
+            self._ls_prune_paged(derived)
+            cleared: list[dict] = []
+            if NM_LS_STOP_ON_CLEAR:
+                slot_entry = dict(by_key.get(slot_key) or {})
+                slot_entry.update({
+                    "key": slot_key,
+                    "coordinator_id": slot_key[0],
+                    "hazard_type": slot_key[1],
+                    "location": slot_key[2],
+                    "raw_hazard_type": data.get("hazard_type"),
+                    "raw_location": data.get("location"),
+                    "title": data.get("title"),
+                })
+                parted = await self._ls_clear_partition(
+                    ep0, slot_entry, others, database,
+                )
+                if parted is None:
+                    return None
+                others, cleared, slot_cleared = parted
+                if slot_cleared:
+                    await self._ls_send_all_clear_separate(cleared, others)
+                    row_id = slot_entry.get("id")
+                    await self._ls_slot_exit(
+                        ep0, reason="slot_cleared",
+                        acked_row_id=row_id if isinstance(row_id, int) else None,
+                    )
+                    return None
+            for hz in sorted({self._ls_raw_hazard(e) for e in others}):
+                await self._restore_ls_owner_membership(hz)
+            if not self._ls_round_guard(ep0):
+                return None
+            self._ls_others_min_interval_s = min(
+                (
+                    self._repeat_interval_for(e.get("hazard_type"), e.get("last_ts"))
+                    for e in others
+                ),
+                default=None,
+            )
+            self._ls_others_snapshot = [
+                {"key": "|".join(e["key"]), "age_s": self._age_s(e.get("last_ts"))}
+                for e in others
+            ]
+            return (others, cleared)
+        except Exception:  # noqa: BLE001 - new code never stops the slot
+            _LOGGER.warning(
+                "NM multi-alarm: round preparation failed; repeating the "
+                "active alarm only", exc_info=True,
+            )
+            if not self._ls_round_guard(ep0):
+                return None
+            return ([], [])
+
+    def _ls_person_cfgs(self) -> dict[str, dict[str, Any]]:
+        cfgs = {
+            p.get(CONF_NM_PERSON_ENTITY, ""): p for p in self.persons()
+            if p.get(CONF_NM_PERSON_ENTITY, "")
+        }
+        for oid, ocfg in self._ls_owner_fallback_cfgs.items():
+            cfgs.setdefault(oid, ocfg)
+        return cfgs
+
+    def _ls_all_clear_by_person(
+        self, cleared: list[dict],
+    ) -> dict[str, tuple[list[str], set[str]]]:
+        """Per recipient paged for a cleared key in its current episode:
+        (all-clear lines, channels received in that key's last round).
+        Pops each cleared key's paged set (an exit)."""
+        out: dict[str, tuple[list[str], set[str]]] = {}
+        try:
+            at = dt_util.as_local(dt_util.utcnow()).strftime("%H:%M")
+        except Exception:  # noqa: BLE001 - stub envs
+            at = dt_util.utcnow().strftime("%H:%M")
+        for e in cleared:
+            paged = self._ls_paged_this_boot.pop(e["key"], {}) or {}
+            line = (
+                f"All clear: {self._ls_label(e['key'][1], self._ls_raw_location(e))} "
+                f"(cleared {at}, no ack needed)"
+            )
+            for pid, chans in paged.items():
+                lines, chs = out.setdefault(pid, ([], set()))
+                lines.append(line)
+                chs.update(chans)
+        if not NM_LS_ALL_CLEAR_NOTIFY:
+            return {}
+        return out
+
+    async def _ls_send_text(
+        self, cfg: dict[str, Any], channels: set[str], title: str, message: str,
+    ) -> list[str]:
+        """All-clear transport: the per-channel senders directly (never
+        async_notify, so it can never enter _enter_alerting); no TTS, no
+        lights, no DND gate (the recipient was already woken)."""
+        fired: list[str] = []
+        for ch in ("pushover", "companion", "whatsapp", "imessage"):
+            if ch not in channels:
+                continue
+            if ch == "pushover":
+                key = cfg.get(CONF_NM_PERSON_PUSHOVER_KEY, "")
+                if key:
+                    fired.append(ch)
+                    await self._send_pushover(
+                        title, message, Severity.HIGH, key,
+                        cfg.get(CONF_NM_PERSON_PUSHOVER_DEVICE, ""),
+                    )
+            elif ch == "companion":
+                svc = cfg.get(CONF_NM_PERSON_COMPANION_SERVICE, "")
+                if svc:
+                    fired.append(ch)
+                    await self._send_companion(
+                        title, message, Severity.HIGH, svc, is_critical=False,
+                    )
+            elif ch == "whatsapp":
+                phone = cfg.get(CONF_NM_PERSON_WHATSAPP_PHONE, "")
+                if phone:
+                    fired.append(ch)
+                    await self._send_whatsapp(title, message, phone)
+            elif ch == "imessage":
+                handle = cfg.get(CONF_NM_PERSON_IMESSAGE_HANDLE, "")
+                if handle:
+                    fired.append(ch)
+                    await self._send_imessage(title, message, handle)
+        return fired
+
+    async def _ls_send_all_clear_separate(
+        self, cleared: list[dict], live: list[dict],
+    ) -> None:
+        """The slot cleared, so no round message rides: one separate
+        all-clear per paged recipient, naming what still repeats."""
+        by_person = self._ls_all_clear_by_person(cleared)
+        if not by_person:
+            return
+        still = ""
+        if live:
+            still = "\nStill repeating: " + "; ".join(
+                self._ls_label(e["key"][1], self._ls_raw_location(e)) for e in live
+            )
+        cfgs = self._ls_person_cfgs()
+        for pid, (lines, chans) in by_person.items():
+            cfg = cfgs.get(pid)
+            if not cfg:
+                continue
+            await self._ls_send_text(
+                cfg, chans, "All clear", "\n".join(lines) + still,
+            )
+
+    async def _ls_round_send_combined(
+        self,
+        data: dict,
+        others: list[dict],
+        all_clear: dict[str, tuple[list[str], set[str]]],
+        persons: list[dict],
+        channel_gate: dict[str, bool],
+        snap_url: str | None,
+        snap_path: str | None,
+    ) -> tuple[list[str], set[str]]:
+        """§5: one combined message per recipient per channel per round.
+        chan(P, A) = gate(A) ∩ route(P, A) (DND moot for LS, kept for
+        symmetry). Headline = the slot if routed to P, else P's newest
+        routed alarm; the body lists P's other routed alarms. With no
+        others and no all-clear this sends exactly what the slot-only loop
+        sends (same calls, same order)."""
+        slot = {
+            "key": self._slot_ls_key(), "is_slot": True,
+            "coordinator_id": data.get("coordinator_id", "unknown"),
+            "hazard": data.get("hazard_type"), "location": data.get("location"),
+            "title": data.get("title", ""), "message": data.get("message", ""),
+            "created": data.get("created_at"),
+        }
+        alarms = [slot] + [
+            {
+                "key": e["key"], "is_slot": False,
+                "coordinator_id": e.get("coordinator_id") or "unknown",
+                "hazard": self._ls_raw_hazard(e),
+                "location": self._ls_raw_location(e),
+                "title": e.get("title") or "", "message": e.get("message") or "",
+                "created": e.get("last_ts"),
+            }
+            for e in others
+        ]
+        gates = {slot["key"]: channel_gate}
+        try:
+            for a in alarms[1:]:
+                gates[a["key"]] = self._gate_channels_for_notify(
+                    persons, Severity.CRITICAL, a["hazard"], a["coordinator_id"],
+                )
+        except Exception:  # noqa: BLE001 - never lose the slot's own send
+            _LOGGER.warning(
+                "NM multi-alarm: routing other alarms failed; slot only",
+                exc_info=True,
+            )
+            alarms = [slot]
+        fired: list[str] = []
+        repeated: set[str] = set()
+        round_paged: dict[tuple[str, str, str], dict[str, set[str]]] = {}
+        routed_keys: set[tuple[str, str, str]] = set()
+        quiet = self._is_quiet_hours()
+        cfgs = self._ls_person_cfgs()
+        handled_clear: set[str] = set()
+        for person_cfg in persons:
+            person_id = person_cfg.get(CONF_NM_PERSON_ENTITY, "")
+            routed: list[tuple[dict, set[str]]] = []
+            for a in alarms:
+                if quiet and not self._recipient_bypasses_dnd(
+                    person_id, a["hazard"], Severity.CRITICAL,
+                ):
+                    continue
+                allowed = self._route_for_recipient(
+                    person_id, a["hazard"], Severity.CRITICAL,
+                )
+                chans = {
+                    ch for ch in ("pushover", "companion", "whatsapp", "imessage")
+                    if gates[a["key"]].get(ch, False) and ch in allowed
+                }
+                if chans:
+                    routed.append((a, chans))
+            clear_lines = all_clear.get(person_id)
+            if not routed:
+                if clear_lines and person_id not in handled_clear:
+                    handled_clear.add(person_id)
+                    await self._ls_send_text(
+                        person_cfg, clear_lines[1], "All clear",
+                        "\n".join(clear_lines[0]),
+                    )
+                continue
+            head = routed[0][0]
+            rest = [a for a, _ in routed[1:]]
+            title = head["title"]
+            message = head["message"]
+            also = self._ls_also_line(rest)
+            if also:
+                message = f"{message}\n{also}"
+            if clear_lines and person_id not in handled_clear:
+                handled_clear.add(person_id)
+                message = "\n".join(clear_lines[0]) + "\n" + message
+            s_url = snap_url if head["is_slot"] else None
+            s_path = snap_path if head["is_slot"] else None
+            union: set[str] = set()
+            for _a, chans in routed:
+                union |= chans
+            sent: set[str] = set()
+            if "pushover" in union:
+                key = person_cfg.get(CONF_NM_PERSON_PUSHOVER_KEY, "")
+                device = person_cfg.get(CONF_NM_PERSON_PUSHOVER_DEVICE, "")
+                if key:
+                    fired.append("pushover")
+                    sent.add("pushover")
+                    if await self._send_pushover(
+                        title, message, Severity.CRITICAL, key, device,
+                        snapshot_url=s_url, snapshot_path=s_path,
+                    ):
+                        repeated.add(person_id)
+            if "companion" in union:
+                svc = person_cfg.get(CONF_NM_PERSON_COMPANION_SERVICE, "")
+                if svc:
+                    fired.append("companion")
+                    sent.add("companion")
+                    if await self._send_companion(
+                        title, message, Severity.CRITICAL, svc,
+                        is_critical=True,
+                        snapshot_url=s_url, snapshot_path=s_path,
+                    ):
+                        repeated.add(person_id)
+            if "whatsapp" in union:
+                phone = person_cfg.get(CONF_NM_PERSON_WHATSAPP_PHONE, "")
+                if phone:
+                    fired.append("whatsapp")
+                    sent.add("whatsapp")
+                    if await self._send_whatsapp(
+                        title, message, phone,
+                        snapshot_url=s_url, snapshot_path=s_path,
+                    ):
+                        repeated.add(person_id)
+            if "imessage" in union:
+                handle = person_cfg.get(CONF_NM_PERSON_IMESSAGE_HANDLE, "")
+                if handle:
+                    fired.append("imessage")
+                    sent.add("imessage")
+                    if await self._send_imessage(
+                        title, message, handle,
+                        snapshot_url=s_url, snapshot_path=s_path,
+                    ):
+                        repeated.add(person_id)
+            for a, chans in routed:
+                got = chans & sent
+                if got:
+                    routed_keys.add(a["key"])
+                    round_paged.setdefault(a["key"], {})[person_id] = set(got)
+        # Owner fallback members (INV-LS-OWNER): every alarm listed.
+        for _oid in sorted(self._ls_owner_fallback_ids - repeated):
+            _ocfg = self._ls_owner_fallback_cfgs.get(_oid) or {}
+            _osvc = _ocfg.get(CONF_NM_PERSON_COMPANION_SERVICE, "")
+            if not _osvc:
+                continue
+            o_msg = data.get("message", "")
+            also = self._ls_also_line(alarms[1:])
+            if also:
+                o_msg = f"{o_msg}\n{also}"
+            o_clear = all_clear.get(_oid)
+            if o_clear and _oid not in handled_clear:
+                handled_clear.add(_oid)
+                o_msg = "\n".join(o_clear[0]) + "\n" + o_msg
+            if await self._send_companion(
+                data.get("title", ""), o_msg, Severity.CRITICAL, _osvc,
+                is_critical=True,
+                snapshot_url=snap_url, snapshot_path=snap_path,
+            ):
+                fired.append("companion")
+                for a in alarms:
+                    routed_keys.add(a["key"])
+                    round_paged.setdefault(a["key"], {})[_oid] = {"companion"}
+        # Paged recipients no round message reached still get the all-clear.
+        for pid, (lines, chans) in all_clear.items():
+            if pid in handled_clear:
+                continue
+            cfg = cfgs.get(pid)
+            if cfg:
+                await self._ls_send_text(cfg, chans, "All clear", "\n".join(lines))
+        for key, recips in round_paged.items():
+            self._ls_paged_this_boot[key] = recips
+        self._ls_unrouted_keys = {
+            a["key"] for a in alarms[1:] if a["key"] not in routed_keys
+        }
+        return fired, repeated
+
     def _schedule_repeat(self) -> None:
         """Schedule the next repeat notification.
 
@@ -4002,13 +5018,39 @@ class NotificationManager:
         """
         if self._repeat_unsub:
             self._repeat_unsub()
-        interval = self._repeat_interval_for_active_alert()
+        interval = self._effective_repeat_interval_s()
         self._repeat_unsub = async_call_later(
             self.hass, interval, self._repeat_alert
         )
 
+    def _effective_repeat_interval_s(self) -> int:
+        """Next repeat delay: the slot's own cadence, or the faster cadence
+        of another unacked life-safety alarm (the §3 hint). The hint's only
+        wrong direction is one round too fast."""
+        interval = self._repeat_interval_for_active_alert()
+        hint = self._ls_others_min_interval_s
+        if NM_LS_MULTI_ENABLED and hint is not None:
+            interval = min(int(interval), int(hint))
+        return interval
+
     def _repeat_interval_for_active_alert(self) -> int:
-        """Return the repeat cadence (seconds) for the current alert.
+        """Slot wrapper over ``_repeat_interval_for`` (same values as before:
+        hazard and age read from the active alert)."""
+        hazard = ""
+        if self._active_alert_data:
+            hazard = str(self._active_alert_data.get("hazard_type") or "").lower()
+        return self._interval_at_age(hazard, self._unacked_critical_age_s)
+
+    def _repeat_interval_for(self, hazard_type: Any, created_at: Any) -> int:
+        """NM multi-alarm D1: the cadence of ANY alarm, from its own hazard
+        and its own age (``created_at``)."""
+        return self._interval_at_age(
+            str(hazard_type or "").lower(), lambda: self._age_s(created_at),
+        )
+
+    def _interval_at_age(self, hazard: str, age_fn: Any) -> int:
+        """Return the repeat cadence (seconds) for ``hazard`` whose unacked
+        age is ``age_fn()`` (evaluated lazily, only where needed).
 
         Extracted so tests + review-C mutation can anchor on ONE site.
 
@@ -4021,9 +5063,6 @@ class NotificationManager:
         life-safety hazards stay 30 s flat. Ladder is disabled (falls back to legacy 300s flat) when
         ``NM_REPEAT_PHASE1_WINDOW_S == 0``.
         """
-        hazard = ""
-        if self._active_alert_data:
-            hazard = str(self._active_alert_data.get("hazard_type") or "").lower()
         # NM Cycle C-2 D2: union helper — extras share the life-safety schedule.
         # SAFETY-NM-REFIRE-UNWIRED-1 D7: smoke/CO/flood follow the operator's
         # schedule ("standard" falls through to the ladder below); every other
@@ -4036,13 +5075,13 @@ class NotificationManager:
                 return NM_REPEAT_INTERVAL_LIFE_SAFETY
             if (
                 schedule == NM_LIFE_SAFETY_SCHEDULE_FAST_START
-                and self._unacked_critical_age_s() < int(NM_REPEAT_FAST_START_WINDOW_S)
+                and age_fn() < int(NM_REPEAT_FAST_START_WINDOW_S)
             ):
                 return int(NM_REPEAT_FAST_START_S)
         # Kill switch: window=0 → legacy flat cadence.
         if int(NM_REPEAT_PHASE1_WINDOW_S) <= 0:
             return NM_REPEAT_INTERVAL_NON_LIFE_SAFETY
-        age = self._unacked_critical_age_s()
+        age = age_fn()
         if age < int(NM_REPEAT_PHASE1_WINDOW_S):
             return int(NM_REPEAT_PHASE1_S)
         if age < int(NM_REPEAT_DAILY_AFTER_S):
@@ -4245,14 +5284,18 @@ class NotificationManager:
         await self._start_cooldown()
 
     def _unacked_critical_age_s(self) -> int:
-        """Return the age (seconds) of the active CRITICAL alert.
-
-        Returns 0 when no alert is active or the created_at is missing /
-        unparseable (fail-safe: use the tightest cadence).
-        """
+        """Return the age (seconds) of the active CRITICAL alert (slot
+        wrapper over ``_age_s``). 0 when no alert is active."""
         if not self._active_alert_data:
             return 0
-        created = self._active_alert_data.get("created_at")
+        return self._age_s(self._active_alert_data.get("created_at"))
+
+    def _age_s(self, created: Any) -> int:
+        """Age (seconds) of an alarm created at ``created`` (ISO string).
+
+        Returns 0 when created_at is missing / unparseable (fail-safe: use
+        the tightest cadence).
+        """
         if not created:
             return 0
         try:
@@ -4367,11 +5410,35 @@ class NotificationManager:
         if self._repeat_home_cap_reached():
             await self._cap_repeat_home()
             return
+        # NM multi-alarm (§3 Round): derive every other unacked life-safety
+        # alarm from the DB, guard after the await, stop-on-clear partition.
+        _ls_multi = NM_LS_MULTI_ENABLED and is_life_safety_hazard(
+            self.hass, data.get("hazard_type"),
+        )
+        _ls_others: list[dict] = []
+        _ls_all_clear: dict[str, tuple[list[str], set[str]]] = {}
+        if _ls_multi:
+            _prep = await self._ls_round_prepare(data)
+            if _prep is None:
+                return
+            _ls_others, _ls_cleared = _prep
+            if _ls_cleared:
+                _ls_all_clear = self._ls_all_clear_by_person(_ls_cleared)
+            data = self._active_alert_data
         _LOGGER.info("Repeating CRITICAL alert: %s", data.get("title"))
         _repeat_n = int(data.get("repeat_count") or 0) + 1
         data["repeat_count"] = _repeat_n
         _repeat_fired: list[str] = []
 
+        # NM multi-alarm §6: every other LS alarm's lease is renewed first,
+        # then the slot's, so the slot stays the most recent retarget.
+        for _other in _ls_others:
+            self._schedule_panel_delivery(
+                _other.get("coordinator_id") or "unknown", Severity.CRITICAL,
+                _other.get("title") or "", _other.get("message") or "",
+                self._ls_raw_hazard(_other), self._ls_raw_location(_other),
+                log_row=False,
+            )
         # Halo S1b (H1): repeats bypass async_notify, so this is the renewal
         # (and retarget) site for an unacked episode's panel lease. No DB row
         # per repeat (the original notify already logged one).
@@ -4433,7 +5500,22 @@ class NotificationManager:
         # NM alerts cycle 1 review D-HIGH-1: ids that actually received a
         # per-person repeat this round (the owner loop below covers the rest).
         _repeated_ids: set[str] = set()
-        for person_cfg in persons:
+        # NM multi-alarm §5: a life-safety slot sends through the combined
+        # per-recipient composer (identical calls when nothing else is
+        # unacked); everything else keeps the slot-only loop below.
+        if _ls_multi:
+            try:
+                _c_fired, _repeated_ids = await self._ls_round_send_combined(
+                    data, _ls_others, _ls_all_clear, persons, _channel_gate,
+                    _snap_url, _snap_path,
+                )
+                _repeat_fired.extend(_c_fired)
+            except Exception:  # noqa: BLE001 - the reschedule below must run
+                _LOGGER.warning(
+                    "NM multi-alarm: combined send failed this round",
+                    exc_info=True,
+                )
+        for person_cfg in ([] if _ls_multi else persons):
             person_id = person_cfg.get(CONF_NM_PERSON_ENTITY, "")
             # Per-recipient DND veto — life-safety hazards bypass via
             # `_recipient_bypasses_dnd`'s safety floor. Non-life-safety
@@ -4490,7 +5572,7 @@ class NotificationManager:
         # episode by the owner fallback gets every repeat round, sent
         # directly to the derived phone (outside the gate, like the first
         # send). Never a summary row (repeat rounds never hold).
-        if life_safety_hazard:
+        if life_safety_hazard and not _ls_multi:
             # Every id that got the owner-fallback send, stored or not,
             # unless it already received a per-person repeat this round.
             for _oid in sorted(self._ls_owner_fallback_ids - _repeated_ids):
@@ -4526,7 +5608,11 @@ class NotificationManager:
         )
         if _global_dnd_ok_repeat and _tts_gate_repeat:
             _repeat_fired.append("tts")
-            await self._send_tts(data["title"], data["message"])
+            _tts_msg = data["message"]
+            if _ls_others:
+                # §5: house-level channels follow the slot, count appended.
+                _tts_msg = f"{_tts_msg} ({len(_ls_others)} more unacknowledged)"
+            await self._send_tts(data["title"], _tts_msg)
         # (data.get was assigned to `_hz` above; local scope only.)
 
         # NM-PERIMETER-REPEAT-STORM-1: one audit row per resend (not per
@@ -4659,6 +5745,11 @@ class NotificationManager:
         # Captured before any await: the bulk sweep never reaches a CRITICAL
         # logged after the operator acked.
         ack_cutoff = dt_util.utcnow().isoformat()
+        # NM multi-alarm §7 step 1 (always on): the slot instance this ack
+        # acts on. A newcomer that takes the slot during the awaits below is
+        # never cooled, promoted over, or stripped of its owner membership.
+        ep0 = self._active_episode_id
+        self._last_ack_still_repeating = []
         if self._alert_state not in (AlertState.ALERTING, AlertState.REPEATING):
             _LOGGER.debug("No active alert to acknowledge")
             # NM-ACK-CLEARS-ALL: still clear any leftover unacked CRITICAL
@@ -4694,8 +5785,9 @@ class NotificationManager:
             self._repeat_unsub()
             self._repeat_unsub = None
         # NM alerts cycle 1 D1.4: the owner fallback recipient belongs to
-        # this episode only; the ack ends it (memory only, empty at boot).
-        self._clear_ls_owner_episode()
+        # this episode only; the ack ends it. NM multi-alarm §7 step 3: the
+        # clear now runs only after the post-await guard (below), so a
+        # newcomer that took the slot keeps the membership it added.
 
         # Cancel light pattern
         if self._light_pattern_task and not self._light_pattern_task.done():
@@ -4722,6 +5814,8 @@ class NotificationManager:
                 acked_id = await database.acknowledge_notification(
                     coordinator_id=_snap.get("coordinator_id"),
                     hazard_type=_snap.get("hazard_type"),
+                    # NM multi-alarm §7 step 2 (always on): location-aware.
+                    location=_snap.get("location"),
                 )
                 # NM writes one row per channel: ack every sibling row of the
                 # slot alert so none resurrects on restart.
@@ -4790,6 +5884,26 @@ class NotificationManager:
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("ack audit row emit failed (swallowed)", exc_info=True)
 
+        # NM multi-alarm §7 step 4 (always on): if the slot moved during the
+        # awaits (newcomer or a concurrent ack), its owner's timer runs: no
+        # cooldown, no promote, no owner clear. Same rule as _cap_repeat_home.
+        if not self._ls_slot_guard(ep0):
+            _LOGGER.debug("NM ack: slot changed during ack; leaving it alone")
+            return
+        _slot_key = self._ls_key(
+            (_snap or {}).get("coordinator_id"), (_snap or {}).get("hazard_type"),
+            (_snap or {}).get("location"),
+        )
+        if NM_LS_MULTI_ENABLED:
+            # §7 step 5: promote the newest remaining LS alarm, else cool
+            # down ([]), else (None twice) cool down + arm the retry.
+            _acked = self._last_acked_row_id
+            await self._ls_step5(
+                ep0, reason="ack_promote", slot_key=_slot_key,
+                acked_row_id=_acked,
+            )
+            return
+        self._clear_ls_owner_episode()
         # Start cooldown
         await self._start_cooldown()
 
@@ -4825,9 +5939,13 @@ class NotificationManager:
 
     async def _start_cooldown(self) -> None:
         """Start the post-ack cooldown period."""
+        # NM multi-alarm: no slot is repeating any more -> no cadence hint;
+        # the trip-wire watches for an LS alarm left unrepeated (§9).
+        self._ls_clear_hint()
         if not self._active_alert_data:
             self._alert_state = AlertState.IDLE
             async_dispatcher_send(self.hass, SIGNAL_NM_ALERT_STATE_CHANGED)
+            self._ls_arm_tripwire()
             return
 
         hazard_type = self._active_alert_data.get("hazard_type", "")
@@ -4877,6 +5995,7 @@ class NotificationManager:
             self._countdown_task.cancel()
         # Start countdown updater
         self._countdown_task = self.hass.async_create_task(self._countdown_tick())
+        self._ls_arm_tripwire()
 
     async def _countdown_tick(self) -> None:
         """Update cooldown_remaining every 10 seconds."""
@@ -4906,6 +6025,7 @@ class NotificationManager:
             self._clear_ls_owner_episode()  # review B-F3
             async_dispatcher_send(self.hass, SIGNAL_NM_ALERT_STATE_CHANGED)
             async_dispatcher_send(self.hass, SIGNAL_NM_ENTITIES_UPDATE)
+            self._ls_arm_tripwire()
             return
 
         hazard_type = self._active_alert_data.get("hazard_type", "")
@@ -4946,6 +6066,7 @@ class NotificationManager:
             self._panel_release_id(_cleared_id)
             async_dispatcher_send(self.hass, SIGNAL_NM_ALERT_STATE_CHANGED)
             async_dispatcher_send(self.hass, SIGNAL_NM_ENTITIES_UPDATE)
+            self._ls_arm_tripwire()
 
     # =========================================================================
     # C4b: Inbound message handling
@@ -5495,6 +6616,46 @@ class NotificationManager:
                 if channel == "companion":
                     allowed = True
                     auth_reason = "companion_trusted"
+                if not allowed and NM_LS_MULTI_ENABLED:
+                    # NM multi-alarm §7 (per-alarm authority): denied for
+                    # the slot, but authorized for other unacked LS alarms:
+                    # ack those (non-security sweep never touches the slot's
+                    # security-class rows) and keep the slot repeating.
+                    _pa_cutoff = dt_util.utcnow().isoformat()
+                    _pa_ep = self._active_episode_id
+                    _pa_slot = self._slot_ls_key()
+                    _pa_derived = await self._derive_ls_alarms(database)
+                    _pa_ok = [
+                        e for e in (_pa_derived or [])
+                        if e["key"] != _pa_slot
+                        and self._is_authorized_to_ack(
+                            person_id, self._ls_raw_hazard(e),
+                        )[0]
+                    ]
+                    if _pa_ok and self._ls_slot_guard(_pa_ep):
+                        await self._ack_all_criticals_and_release(
+                            BULK_ACK_NON_SECURITY, _pa_cutoff,
+                        )
+                        self._ls_prune_paged(None, *[e["key"] for e in _pa_ok])
+                        _acked_txt = "; ".join(
+                            self._ls_label(e["key"][1], self._ls_raw_location(e))
+                            for e in _pa_ok
+                        )
+                        response = (
+                            f"Acknowledged: {_acked_txt}. Still repeating: "
+                            f"{self._ls_label(hazard_type, location)} (needs "
+                            "security authority)"
+                        )
+                        _LOGGER.warning(
+                            "NM ack: per-alarm authority; acked %s, slot %s "
+                            "still repeating (person=%s)",
+                            _acked_txt, hazard_type, person_id,
+                        )
+                        await self._log_and_reply(
+                            database, person_id, channel, "[safe_word]",
+                            "safe_word_partial", response, success=True,
+                        )
+                        return response
                 if not allowed:
                     response = (
                         "Acknowledged receipt, but this alert class "
@@ -5524,6 +6685,10 @@ class NotificationManager:
                 )
                 await self._announce_ack(person_name, hazard_type, location)
                 response = f"CRITICAL alert acknowledged by {person_name}."
+                if self._last_ack_still_repeating:
+                    response += " Still repeating: " + "; ".join(
+                        self._last_ack_still_repeating
+                    ) + "."
             elif has_active_alert:
                 _ack_person = person_id or (
                     "companion_user" if channel == "companion" else None
@@ -8012,6 +9177,81 @@ class NotificationManager:
 
     async def _recover_state_from_db(self) -> None:
         """Recover NM state from database after restart."""
+        await self._recover_state_from_db_inner()
+        # NM multi-alarm §9: the trip-wire watches an idle/cooling boot.
+        if NM_LS_MULTI_ENABLED and self._alert_state not in (
+            AlertState.ALERTING, AlertState.REPEATING,
+        ):
+            self._ls_arm_tripwire()
+
+    async def _recover_ls_multi(self, database: Any) -> bool | None:
+        """NM multi-alarm §8: boot stale sweep, then load the newest fresh
+        LS alarm via the one loader. True = slot loaded; False = no fresh
+        LS alarm (today's non-LS branch runs); None = derive unknown (nothing
+        acked, retry armed, today's recovery path runs as the fallback)."""
+        derived = await self._derive_ls_alarms(database)
+        if derived is None:
+            _LOGGER.warning(
+                "NM recovery: could not read unacked life-safety alarms; "
+                "using the single-slot recovery and retrying"
+            )
+            self._ls_arm_reload()
+            return None
+        sweep_cutoff = dt_util.utcnow().isoformat()
+        fresh: list[dict] = []
+        for e in derived:
+            if not self._recovery_row_is_stale({"timestamp": e.get("last_ts")}):
+                fresh.append(e)
+                continue
+            ok: Any = False
+            try:
+                ok = await database.acknowledge_matching_notifications(
+                    e.get("coordinator_id"), self._ls_raw_hazard(e),
+                    self._ls_raw_location(e), cutoff=sweep_cutoff,
+                )
+            except Exception:  # noqa: BLE001
+                ok = False
+            if ok is not True:
+                _LOGGER.warning(
+                    "NM recovery: stale life-safety alarm %s could not be "
+                    "acked; left unacked", e["key"],
+                )
+                continue
+            _LOGGER.info(
+                "NM recovery: stale life-safety alarm %s (last row %s) acked "
+                "on boot (NM_RECOVERY_MAX_AGE_H=%.1f)",
+                e["key"], e.get("last_ts"), NM_RECOVERY_MAX_AGE_H,
+            )
+            self._ls_paged_this_boot.pop(e["key"], None)
+            await self._emit_audit_row(
+                coordinator_id=e.get("coordinator_id") or "unknown",
+                severity=Severity.CRITICAL,
+                title=f"[STALE] {e.get('title') or ''}",
+                hazard_type=self._ls_raw_hazard(e) or None,
+                location=self._ls_raw_location(e),
+                recipient_id=None,
+                channel=None,
+                route_reason=NM_ROUTE_REASON_STALE_ON_BOOT,
+                dnd_bypass_applied=False,
+                bucket_outcome=NM_ROUTE_REASON_STALE_ON_BOOT,
+                matrix_branch=NM_ROUTE_REASON_STALE_ON_BOOT,
+                delivered=0,
+                dry_run=0,
+                acknowledged=1,
+                routing_hole=False,
+            )
+        if not fresh:
+            return False
+        _LOGGER.warning(
+            "Recovering %d unacknowledged life-safety alarm(s) from DB",
+            len(fresh),
+        )
+        return await self._load_ls_slot(
+            fresh[0], reason="boot", guard_episode=self._active_episode_id,
+            guard_state=self._alert_state,
+        )
+
+    async def _recover_state_from_db_inner(self) -> None:
         database = self.hass.data.get(DOMAIN, {}).get("database")
         if not database:
             return
@@ -8032,6 +9272,11 @@ class NotificationManager:
                 "channels": [last.get("channel", "")],
                 "timestamp": last.get("timestamp", ""),
             }
+
+        # NM multi-alarm §8: one authority for life-safety slots at boot.
+        if NM_LS_MULTI_ENABLED:
+            if await self._recover_ls_multi(database):
+                return
 
         # Check for unacked CRITICAL — resume repeating
         active = await database.get_active_critical()
@@ -8113,7 +9358,17 @@ class NotificationManager:
             # into NM.
             _LOGGER.warning("Recovering unacknowledged CRITICAL alert from DB")
             self._alert_state = AlertState.REPEATING
+            # NM multi-alarm (always on, C-M3): a recovered slot gets an
+            # episode id in the _enter_alerting format.
+            _rec_ep = (
+                f"{active.get('coordinator_id', '')}:"
+                f"{active.get('hazard_type') or ''}:"
+                f"{active.get('location') or ''}:"
+                f"{dt_util.utcnow().timestamp():.0f}"
+            )
+            self._active_episode_id = _rec_ep
             self._active_alert_data = {
+                "episode_id": _rec_ep,
                 "coordinator_id": active.get("coordinator_id", ""),
                 "severity": "CRITICAL",
                 "title": active.get("title", ""),

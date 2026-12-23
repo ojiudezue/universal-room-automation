@@ -89,8 +89,9 @@ async def test_smoke_keeps_slot_when_perimeter_critical_arrives(monkeypatch, clo
     await rig.nm.async_acknowledge()
     assert episode in rig.nm._ack_registry
     assert rig.nm.alert_state == AlertState.COOLDOWN
+    # NM multi-alarm §7 step 2: the slot ack is location-aware.
     rig.db.acknowledge_notification.assert_awaited_once_with(
-        coordinator_id="safety", hazard_type="smoke"
+        coordinator_id="safety", hazard_type="smoke", location="Garage"
     )
 
 
@@ -510,7 +511,11 @@ async def test_plain_ack_on_high_slot_leaves_backlog_criticals(
     }
     await rig.nm._process_inbound_reply("person.guest", "pushover", "ack")
     await db._write_queue.join()
-    assert rig.nm.alert_state == AlertState.COOLDOWN
+    # NM multi-alarm (Q2, deliberately changed): the backlog is untouched,
+    # and the still-unacked smoke alarm is promoted into the slot and
+    # repeats instead of sitting silent until a restart.
+    assert rig.nm.alert_state == AlertState.REPEATING
+    assert rig.nm._active_alert_data["hazard_type"] == "smoke"
     assert _unacked(db) == ["exterior_person", "smoke"]
     await _drain(db)
 
