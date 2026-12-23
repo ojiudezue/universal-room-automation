@@ -13903,6 +13903,14 @@ class HVACZoneStatusSensor(AggregationEntity, SensorEntity):
                 attrs["comfort_ranges"] = hvac.zone_comfort_ranges(self._zone_id)
             except Exception:  # noqa: BLE001
                 attrs["comfort_ranges"] = None
+            # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 E11: settles checked today
+            # (only where a comfort check applies; absent otherwise).
+            try:
+                _cct = hvac.zone_comfort_checks_today(self._zone_id)
+            except Exception:  # noqa: BLE001
+                _cct = None
+            if _cct is not None:
+                attrs["comfort_checks_today"] = _cct
         return attrs
 
     async def async_added_to_hass(self) -> None:

@@ -142,6 +142,9 @@ HELD_READERS = frozenset({
     "export_state",           # shutdown / periodic snapshot
     "rehydrate_state",        # boot restore + legacy migration
     "flush_entity",           # profile switch + prune seam
+    # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 E5: pure read of a this-process
+    # select hold's `settled` for the shared comfort check.
+    "device_comfort",
 })
 
 
