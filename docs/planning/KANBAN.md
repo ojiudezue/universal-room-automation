@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-23T02:16:27-06:00_ - _Data commit: `3ba03ccd83f2`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-23T02:17:37-06:00_ - _Data commit: `dcc26f4985fe`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2026-12-23T02:16:27-06:00_ - _Data commit: `3ba03ccd83f2`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 2 |
+| 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 16 |
 | 📝 Planned | 29 |
 | 🔨 In progress | 4 |
@@ -19,35 +19,17 @@ _Generated: 2026-12-23T02:16:27-06:00_ - _Data commit: `3ba03ccd83f2`_ - _last_r
 | ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 12 |
 | 🅿️ Parked | 163 |
-| ✅ Done | 558 |
+| ✅ Done | 559 |
 
 ## 📥 Inbox (0)
 _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (2)
+## 🔬 Investigating (1)
 _measuring; truth not yet known_
 
-### `EC-CFG-NOT-APPLIED-1222-1` - Madrone 12-22 night: URA asked the battery to charge from the grid, the Enphase cloud never applied it, so the top-up didn't happen -> find why (restart at 02:06, cloud, or command path) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **energy** - status: **investigating** - approval: **implied**
-_created 2026-12-22 03:24 · updated 2026-12-23 02:16 · initial_
-- **⏰ Due:** 2026-12-23 03:00 — Did the cloud switch go on during tonight's arbitrage charge? Read switch.iq_battery_hacs_charge_battery_from_grid history + WriteVerifier log.
-- **Problem / Solution:**
-  - Problem: overnight at Madrone, URA's arbitrage step turned battery grid-charging on so the battery would top up on cheap power. The Enphase cloud switch never went on (its last 'on' was 12-19), and at 02:46 the write check paged CRITICAL...
-- **Origin:** 2026-12-22 - Operator sent a screenshot of the CRITICAL page at 03:17 CST and asked what it is.
-- **Why:** An arbitrage charge that silently doesn't happen costs the next peak; the page was correct, so the cause needs finding.
-- **Next:** Check at tonight's off-peak charge window whether charge_from_grid applies; if the gateway link is still degraded, card the gateway connectivity (power-cycle the IQ Gateway is the operator action) and fold into EC-ENPHASE-CONNECTIVITY-RE...
-- **Refs:** custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
-- **Forensic keys (6):**
-  - `tier`: 1
-  - `evidence_2026_12_22`: Log 02:46:35 energy_battery 'Attainability CHARGING: observed charge_from_grid ON->OFF after 4 ticks (operator manual flip or Enphase revert)'; 02:46:54 WriteVerifier MISMATCH commanded=True oracle=off. Recorder: switch.iq_battery_hacs_c...
-  - `reload_2026_12_22`: 07:17 operator-asked reload of the enphase_ev entry (01KR1YNV...): returned 200, but sensor.enphase_cloud_hacs_service_status stays 'degraded' and sensor.site_5700967_gateway_last_reported is unavailable. Local Envoy also timing out (enp...
-  - `correction_2026_12_23`: CARD-WAS-WRONG: the claim 'switch.iq_battery_hacs_charge_battery_from_grid last on 12-19, nothing since' is false. Recorder (read 02:0x 12-23): it went ON at 02:31:49 12-22 and back OFF at 02:41:49, exactly 600 s later, with no HA user o...
-  - `finding_2026_12_23`: Hypothesis (not proven): 600 s equals enphase_ev BATTERY_PROFILE_PENDING_TIMEOUT_S (custom_components/enphase_ev/const.py:198), the integration's window for showing a pending battery change before trusting the cloud readback; the generic...
-  - `correction_2026_12_23_b`: CORRECTION to finding_2026_12_23 (same night): the 600 s hypothesis pointing at enphase_ev's BATTERY_PROFILE_PENDING_TIMEOUT_S is unlikely. That timeout is for battery profile changes; async_set_charge_from_grid (enphase_ev battery_runti...
-
-### `SUITE-ORDER-POLLUTION-1` - Presence tests fail order-dependently in large batches (suite hygiene) — _#2 · WSJF 1.9 · v8 tc3 u4 /e8_
+### `SUITE-ORDER-POLLUTION-1` - Presence tests fail order-dependently in large batches (suite hygiene) — _#1 · WSJF 1.9 · v8 tc3 u4 /e8_
 thread: **platform** - status: **investigating**
 _created 2026-08-18 03:00 · updated 2026-12-22 13:39 · refined_
 - **Next:** Me: bisect the 62-file prefix (gw5 order, from the Build 2 builder's report) to the polluting file, fix at the polluter, one full run.
@@ -1884,10 +1866,11 @@ _created 2026-11-15 20:10 · updated 2026-12-23 02:06_
 
 ### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#43 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **waiting_operator** - approval: **explicit**
-_created 2026-10-04 01:00 · updated 2026-12-23 02:16_
+_created 2026-10-04 01:00 · updated 2026-12-23 02:43_
 - **Why:** Operator 2026-10-04: "Did you also use the Enphase latest moves on connectivity and commanding as part of the plan and resiliency?" Answer: only partly — phase 1 was planned before the 2026-10-03 research (local battery control removed 8...
 - **Next:** DO: power-cycle the Enphase IQ Gateway and check its network link (gateway last-reported has been unavailable since 12-20) -> I re-read the next arbitrage night's charge_from_grid history; if changes still roll back after 5-10 min with t...
-- **Forensic keys (24):**
+- **Forensic keys (25):**
+  - `tonight_2026_12_23`: Night 12-22/23 charge applied and held (ON 02:31:12, still ON 02:43, SOC 31 -> 38%). Rollbacks are intermittent: 12-16, 12-20 (x3) and 12-22 reverted, 12-22 afternoon and 12-23 night held. The gateway check stays the recommended first st...
   - `trigger_fired_2026_12_23_overnight`: REVIVAL TRIGGER FIRED and was MISSED: it fired first on 2026-11-24 and seven more times since, and no card recorded any of it until tonight. CRITICAL 'Envoy write not applied/reverted' episodes in URA notification_log since the 11-02 act...
   - `INSTANCE_2026_11_14_real_revert`: Trigger fired 2026-11-14 22:00:26Z (16:00 CST): CRITICAL 'Envoy write reverted: reserve_soc' (commanded 90, hardware 30), then a HIGH pending_write_stuck 0.2 s later. A read-only probe found it REAL, not a false page. Sequence: arbitrage...
   - `revival_trigger`: Any 'Envoy write reverted: reserve_soc' or 'Envoy write not applied' CRITICAL in notification_log after 2026-11-02 06:56 (the v5.103.95 activation restart), OR the first night the ~21:00 reserve command differs from 10 and the native Env...
@@ -4836,8 +4819,26 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-## ✅ Done (558)
+## ✅ Done (559)
 _closed, evidence in refs_
+
+### `EC-CFG-NOT-APPLIED-1222-1` - Madrone 12-22 night: URA asked the battery to charge from the grid, the Enphase cloud never applied it, so the top-up didn't happen -> find why (restart at 02:06, cloud, or command path) — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **done** - approval: **implied**
+_created 2026-12-22 03:24 · updated 2026-12-23 02:43 · initial_
+- **Problem / Solution:**
+  - Problem: overnight at Madrone, URA's arbitrage step turned battery grid-charging on so the battery would top up on cheap power. The Enphase cloud switch never went on (its last 'on' was 12-19), and at 02:46 the write check paged CRITICAL...
+- **Origin:** 2026-12-22 - Operator sent a screenshot of the CRITICAL page at 03:17 CST and asked what it is.
+- **Why:** An arbitrage charge that silently doesn't happen costs the next peak; the page was correct, so the cause needs finding.
+- **Next:** Check at tonight's off-peak charge window whether charge_from_grid applies; if the gateway link is still degraded, card the gateway connectivity (power-cycle the IQ Gateway is the operator action) and fold into EC-ENPHASE-CONNECTIVITY-RE...
+- **Refs:** custom_components/universal_room_automation/domain_coordinators/energy_write_verify.py
+- **Forensic keys (7):**
+  - `tier`: 1
+  - `evidence_2026_12_22`: Log 02:46:35 energy_battery 'Attainability CHARGING: observed charge_from_grid ON->OFF after 4 ticks (operator manual flip or Enphase revert)'; 02:46:54 WriteVerifier MISMATCH commanded=True oracle=off. Recorder: switch.iq_battery_hacs_c...
+  - `reload_2026_12_22`: 07:17 operator-asked reload of the enphase_ev entry (01KR1YNV...): returned 200, but sensor.enphase_cloud_hacs_service_status stays 'degraded' and sensor.site_5700967_gateway_last_reported is unavailable. Local Envoy also timing out (enp...
+  - `correction_2026_12_23`: CARD-WAS-WRONG: the claim 'switch.iq_battery_hacs_charge_battery_from_grid last on 12-19, nothing since' is false. Recorder (read 02:0x 12-23): it went ON at 02:31:49 12-22 and back OFF at 02:41:49, exactly 600 s later, with no HA user o...
+  - `finding_2026_12_23`: Hypothesis (not proven): 600 s equals enphase_ev BATTERY_PROFILE_PENDING_TIMEOUT_S (custom_components/enphase_ev/const.py:198), the integration's window for showing a pending battery change before trusting the cloud readback; the generic...
+  - `correction_2026_12_23_b`: CORRECTION to finding_2026_12_23 (same night): the 600 s hypothesis pointing at enphase_ev's BATTERY_PROFILE_PENDING_TIMEOUT_S is unlikely. That timeout is for battery profile changes; async_set_charge_from_grid (enphase_ev battery_runti...
+  - `measured_2026_12_23_due`: DUE CHECK ANSWERED (recorder, read 02:43 CST 12-23): tonight's arbitrage attain turned switch.iq_battery_hacs_charge_battery_from_grid ON at 02:31:12 and it was still ON at 02:43 (past the 5-10 min point where 12-16/12-20/12-22 reverted)...
 
 ### `DB-SIZE-GROWTH-1` - The URA database grew 52% since the June vacuum (884 MB to 1.35 GB) and nobody knows which tables — _WSJF 1.2 · v3 tc1 u2 /e5_
 thread: **platform** - status: **done** - approval: **explicit**
