@@ -798,3 +798,13 @@ alarm, and every joined-form (house-wide) flooding alarm would verdict `unknown`
 `nm.ls_clear_unknown_persistent` trip-wire firing after 1800 s. This is the dead-sensor doctrine working as designed.
 (2) A CM global leak entity with no recorder history is configured (`..._ziribathroom_water_leak_2`): `hass.states`
 returns None → `unknown` for any key it contributes to.
+
+
+## Accepted limit (orchestrator, 2026-12-23, review D2 L2)
+Safety's record of which sensors raised a clearable alarm is kept in memory only. After a restart or a Safety reload it is
+empty, so the clear verdict for an alarm that survived the restart is decided by the CURRENT sensor-to-room mapping (as before
+this cycle). The moved/removed-detector check (`raiser_moved`) therefore only protects alarms raised since the last setup. The
+residual repro needs an operator config change in the middle of a live alarm (remove a smoke sensor in options while it is
+alarming). Alternative (latch every alarm that survives a restart until ack) was rejected: it would turn every normal
+restart-then-clear into an ack-only alarm. Revisit if alarms ever survive restarts routinely: seed raisers from the persisted
+row `sensor_id`.

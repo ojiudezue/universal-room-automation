@@ -46,6 +46,7 @@ acks it as stale after Safety verifies its clear, or (smoke / CO / flooding only
 `NM_LS_RELOAD_RETRY_S=30`, `NM_LS_CLEAR_UNKNOWN_WARN_S=1800`, `NM_LS_ALL_CLEAR_NOTIFY`.
 
 ## Known limits
+- A smoke/CO/flood alarm that survives a restart is judged clear by the current sensor-to-room mapping; the moved-detector guard covers only alarms raised since the last setup (plan, Accepted limit).
 - **Stop-on-clear covers smoke, CO and flooding only.** Water leak, intruder, fire, freeze risk and operator-added
   hazards latch until ack. At Madrone the Kitchen smoke detector (Heiman) and the Laundry, Jaya Bedroom and Ziri bath
   leak sensors are offline, and the stale `..._ziribathroom_water_leak_2` global leak entry has no states, so Kitchen

@@ -1877,7 +1877,7 @@ async def test_stale_on_boot_row_dry_run_flag(monkeypatch, clock, tmp_path):
     await rig.nm._recover_state_from_db()
     await db._write_queue.join()
     (row,) = _rows(db, "route_reason='stale_on_boot'")
-    assert row["dry_run"] == 1
+    assert row["dry_run"] == 0  # real ack, real audit row
     await _drain(db)
 
 

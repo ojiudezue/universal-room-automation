@@ -9365,7 +9365,7 @@ class NotificationManager:
                 bucket_outcome=NM_ROUTE_REASON_STALE_ON_BOOT,
                 matrix_branch=NM_ROUTE_REASON_STALE_ON_BOOT,
                 delivered=0,
-                dry_run=1 if self._dry_run_active else 0,
+                dry_run=0,  # the boot ack on the real rows is real even in dry run (review D2 L7),
                 acknowledged=1,
                 routing_hole=False,
             )
