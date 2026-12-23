@@ -1,0 +1,32 @@
+{
+  "format_version": "2.1",
+  "entry_id": "474",
+  "author": "ojiudezue",
+  "session_id": "claude_20261223_wigton_presets_multi_alarm",
+  "timestamp": "2026-12-23T09:19:45Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Preset-driven thermostats decided by adapter capability; alarms stop on verified clear",
+  "summary": "Two operator decisions on 12-23. (1) Wigton ecobees go preset-driven like the Bryants: a thermostat whose adapter can write the preset's own numbers (Carrier) edits and stays on the preset; one that cannot (ecobee over HomeKit) selects only when its own numbers match the zone and otherwise holds the zone's numbers as a range and flags it. (2) Life-safety alarms stop repeating when Safety verifies the hazard cleared for 300 s (smoke, CO, flooding), reversing the latch-until-ack recommendation; intruder and humidity-spike leak alarms still latch.",
+  "why": "Operator: 'you know I like to be preset driven so changing the preset drives the temp' and 'Stay if we can set the preset numbers directly. If not hold and flag'. HomeKit cannot edit ecobee comfort temperatures (C40), so the only honest preset-driven route is to match against what the device reports after a select and fall back when it differs. Keying the branch on a capability verb, not a brand, keeps the operator's brand split ('as much brand logic separation is kept abstracted as possible'). On alarms the operator chose 'Stop when it clears' over the recommendation; the previous attempt (PLANNING_safety_nm_refire.md) died after three review rounds, so every HIGH from those reviews became a constraint, a dead sensor never counts as clear, and clear is read from live sensor states with a hold, not from Safety's hazard dict.",
+  "alternatives_considered": [
+    "Clear per-zone ranges and run all three ecobees on house numbers (one set; rejected: operator wants each thermostat on its own numbers)",
+    "Always stay on the preset and only flag a mismatch (rejected for ecobee: it runs the wrong numbers until someone edits the app)",
+    "Latch every life-safety alarm until ack (recommended, overridden by the operator)",
+    "In-memory backlog of displaced alarms (parked: deriving the other alarms from the DB each round removed most race classes)"
+  ],
+  "implications": "Omonele must set Comfort Settings in the ecobee app before Wigton is truly preset-driven; until then URA keeps today's range hold. Stop-on-clear depends on working sensors: Madrone's dead Kitchen smoke detector and three dead leak sensors mean those alarms latch and raise a trip-wire instead of clearing. A correction: I told the operator the ecobee Min Delta change was unnecessary from HomeKit write tests; the app may still enforce it, so the doc now carries it as a conditional step.",
+  "confidence": "medium",
+  "revisit_trigger": "If the ecobee app accepts 3 F comfort gaps without the Min Delta change, drop the conditional step; if stop-on-clear ever silences an alarm whose hazard is still present, revert to latch via NM_LS_STOP_ON_CLEAR=False.",
+  "refs": {
+    "cards": [
+      "WIGTON-ECOBEE-PRESET-DRIVEN-1",
+      "WIGTON-ECOBEE-ZONE-PRESET-MATCH-1",
+      "NM-MULTI-ALARM-REPEAT-1"
+    ],
+    "docs": [
+      "docs/planning/PLANNING_ecobee_zone_preset_match.md",
+      "docs/planning/PLANNING_nm_multi_alarm_repeat.md"
+    ]
+  }
+}
