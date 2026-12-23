@@ -8485,21 +8485,7 @@ class EnergyCoordinator(BaseCoordinator):
                 await self._emit_circuit_anomaly_event(anomaly)
 
             # E3: Generator alerts
-            gen_alerts = self._generator.check_alerts()
-            for alert in gen_alerts:
-                # NM alerts cycle 1 D7b: graded ONCE here, at the first
-                # running tick (where `_alerted_running` latches one alert
-                # per run), by grid state and the exercise window.
-                _gen_sev = alert.get("severity", "high")
-                if alert.get("type") == "generator_running":
-                    _gen_sev = self._grade_generator_run()
-                await self._send_nm_alert(
-                    title="Generator Running",
-                    message=alert.get("message", "Generator status change"),
-                    severity=_gen_sev,
-                    hazard_type="generator",
-                    location="generator",
-                )
+            await self._dispatch_generator_alerts()
 
             # E4: Cost accumulation
             self._billing.accumulate()
@@ -11986,6 +11972,23 @@ class EnergyCoordinator(BaseCoordinator):
             dispatch_result.exc_type, dispatch_result.translation_key,
         )
         return True
+
+    async def _dispatch_generator_alerts(self) -> None:
+        """E3: generator alerts. NM alerts cycle 1 D7b: graded ONCE here, at
+        the first running tick (where `_alerted_running` latches one alert
+        per run), by grid state and the exercise window."""
+        gen_alerts = self._generator.check_alerts()
+        for alert in gen_alerts:
+            _gen_sev = alert.get("severity", "high")
+            if alert.get("type") == "generator_running":
+                _gen_sev = self._grade_generator_run()
+            await self._send_nm_alert(
+                title="Generator Running",
+                message=alert.get("message", "Generator status change"),
+                severity=_gen_sev,
+                hazard_type="generator",
+                location="generator",
+            )
 
     def _grade_generator_run(self, now: datetime | None = None) -> str:
         """NM alerts cycle 1 D7b: generator run severity (6 cells).

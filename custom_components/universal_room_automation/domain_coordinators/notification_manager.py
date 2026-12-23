@@ -4619,6 +4619,9 @@ class NotificationManager:
         if self._repeat_unsub:
             self._repeat_unsub()
             self._repeat_unsub = None
+        # NM alerts cycle 1 D1.4: the owner fallback recipient belongs to
+        # this episode only; the ack ends it (memory only, empty at boot).
+        self._clear_ls_owner_episode()
 
         # Cancel light pattern
         if self._light_pattern_task and not self._light_pattern_task.done():
