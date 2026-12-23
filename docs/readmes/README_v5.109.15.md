@@ -1,5 +1,7 @@
 # URA v5.109.15: NM multi-alarm repeat + stop-on-clear
 
+Card: NM-MULTI-ALARM-REPEAT-1 (parent NM-ALERTS-SIMPLICITY-1).
+
 Plan (contract): `docs/planning/PLANNING_nm_multi_alarm_repeat.md`. Tier 3. Plan reviews:
 `docs/reviews/REVIEW_plan_nm_multi_alarm_{buildpredict,completeness,rereview,stop_on_clear}.md`.
 Probe results (D0 / D0b): the plan's appendix.
