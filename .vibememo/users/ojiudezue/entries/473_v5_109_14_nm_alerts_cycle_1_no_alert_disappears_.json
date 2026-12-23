@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "473",
+  "author": "ojiudezue",
+  "session_id": "claude_20261223_084649_ship_v5_109_14",
+  "timestamp": "2026-12-23T08:46:49Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.14 shipped: NM alerts cycle 1: no alert disappears, page-once, quiet push when home, grouped summary",
+  "summary": "NM alerts cycle 1: no alert disappears, page-once, quiet push when home, grouped summary",
+  "why": "Operator asked for alerts mere mortals can live with: 2,617 summary items in 30 days, repeated four-channel pages for routine events, and 17 alerts in 30 days that reached nobody. The cycle fixes the void and the noise first, without touching saved settings, so the risky behaviour change ships alone; the settings screen simplification is cycle 3.",
+  "implications": "Shipped NM-ALERTS-SIMPLICITY-1 at v5.109.14; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.14.md (Live criteria).",
+  "revisit_trigger": "If a life-safety alert ever reaches nobody, or the morning summary grows rather than shrinks, revisit the no-void hold and grouping.",
+  "refs": {
+    "cards": [
+      "NM-ALERTS-SIMPLICITY-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.14.md"
+    ],
+    "release_notes": "Alerts change 1 (Tier 3). No alert silently reaches nobody: it goes to the next summary. Only life-safety alarms repeat; other critical alerts page once. Security alerts while home and awake are one quiet push. The morning summary groups repeats from the same device. A new house alerts its owner out of the box; saved settings at both houses are used exactly as saved. Envoy write-check mismatches are high, escalating to critical after an hour still wrong; generator alerts are graded by grid state and the weekly exercise window."
+  }
+}
