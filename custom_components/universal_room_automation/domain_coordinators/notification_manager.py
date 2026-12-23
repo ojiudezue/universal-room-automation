@@ -5802,14 +5802,10 @@ class NotificationManager:
     def _ls_who_can_ack_text(self) -> str:
         """'only Oji can stop this one' (review G-LOW): plain words naming
         the people allowed to ack a security alarm."""
-        names: list[str] = []
-        for pid in self._operator_person_entities():
-            st = self.hass.states.get(pid) if pid else None
-            attrs = getattr(st, "attributes", None) or {}
-            name = attrs.get("friendly_name") if isinstance(attrs, dict) else None
-            if not isinstance(name, str) or not name:
-                name = str(pid)
-            names.append(name)
+        names = [
+            str(self._get_person_name(pid))
+            for pid in self._operator_person_entities() if pid
+        ]
         if not names:
             return "only the house owner can stop this one"
         return "only " + " or ".join(names) + " can stop this one"
