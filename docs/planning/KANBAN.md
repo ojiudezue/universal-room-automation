@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-22T18:03:41-06:00_ - _Data commit: `2e60c1617058`_ - _last_reconciled: 2026-12-22_
+_Generated: 2026-12-23T00:25:42-06:00_ - _Data commit: `aa306af5bd8e`_ - _last_reconciled: 2026-12-22_
 
 
 ## Columns
@@ -2233,14 +2233,14 @@ _created 2026-12-21 18:04 · updated 2026-12-21 19:23 · initial_
 
 ### `PERIMETER-ALERT-STORM-AWAY-1` - One stranger walking the yard while away sends ~200 messages in an hour: alert once per visit, not per camera per NVR per channel — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-22 08:34 · updated 2026-12-22 16:09 · initial_
+_created 2026-12-22 08:34 · updated 2026-12-23 00:28 · initial_
 - **⏰ Due:** 2026-12-23 09:00 — (1) Frigate 2 SonoffWindow person events since 15:05 12-22: any feet y<0.56,x>0.19 = mask still not applied. (2) notification_log since 16:05 12-22: each away-house visit = one CRITICAL exterior_person summary row, matrix_branch=hazard_o...
 - **Problem / Solution:**
   - Problem: while the house is away, every outdoor person detection is CRITICAL and goes to all four channels (Pushover, phone push, WhatsApp, iMessage). The same camera fires once from Protect and once from Frigate, the 5-minute cooldown i...
 - **Origin:** 2026-12-22 - Operator: 'Too much right? Recommendations?' on 4 messages per detection
 - **Next:** Build (ura-builder, worktree) -> 3 framing-disjoint reviews -> deploy -> live check (test button + notification_log one row per visit).
 - **Refs:** custom_components/universal_room_automation/const.py:2519; custom_components/universal_room_automation/const.py:5415
-- **Forensic keys (10):**
+- **Forensic keys (12):**
   - `operator_2026_12_22`: Too much right? Recommendations?
   - `evidence_2026_12_22`: notification_log 12-21 16:15-17:10Z: ~50 perimeter_alert audit rows routed companion,imessage,pushover,whatsapp; same-second pairs g5_bullet_person_detected + g5_bullet_person_occupancy_2, hot_tub, pool_equipment, front_side_ptz. Live kn...
   - `operator_decision_2026_12_22`: Operator: 'One visit becomes one alert, and outdoor-person alerts go only to push and WhatsApp. Yes' -> PICK A: per-visit dedup build (Tier 2) + outdoor-person alerts routed to push + WhatsApp only.
@@ -2251,10 +2251,12 @@ _created 2026-12-22 08:34 · updated 2026-12-22 16:09 · initial_
   - `plan_2026_12_22`: docs/planning/PLANNING_perimeter_alert_storm_and_routing.md written; plan review running. Key finding: CRITICAL exterior_person alerts re-send to every channel every 5 min while away (194 repeats in 7 days, all delivered) - the main volu...
   - `plan_review_2026_12_22`: FIX-THE-PLAN (G-HIGH-1 repeats kept, HIGH-2 pending window, MED-3 exit list, MED-4 paging literal) -> all fixed in the clean rewrite; build dispatched.
   - `live_2026_12_22`: v5.109.13 live 16:04 both houses; D5 override saved for person.oji_udezue (CRITICAL companion+whatsapp, HIGH companion). Test button is MEDIUM (digest) so real-visit check pending.
+  - `organic_evidence_mask_2026-12-23`: 00:40 read: Frigate 2 SonoffWindow person events since 12-22 15:05 = 2 (15:05 box x0.22 feet y0.57; 15:07 x0.19 feet y0.56), both on the mask edge in the minutes after the 15:04 restart, none inside the mask, none since. Check (1) PASS.
+  - `pending_2026-12-23`: Check (2) not yet provable: no real away-house visit since 16:05 (only the 16:08 test, MEDIUM, digest + forced image push). Re-read at 09:00.
 
 ### `DPM-PER-ZONE-HEAT-1` - URA can give each zone its own heating numbers (today only cooling varies by zone, and only via the Energy coordinator) — _#9 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **shipped_organic** - approval: **unreviewed**
-_created 2026-12-20 12:48 · updated 2026-12-23 00:24 · refined_
+_created 2026-12-20 12:48 · updated 2026-12-23 00:28 · refined_
 - **⏰ Due:** 2026-12-23 07:15 — L6: arrester ledger one-shot (no manual-change rows at ecobee schedule step times, no hold Repairs).
 - **Problem / Solution:**
   - Problem: URA lets each zone have its own cooling range (Dynamic Preset Management) but every zone gets the same house-wide heating numbers, and DPM only runs inside the Energy coordinator, so a house without solar/battery gets no per-zon...
@@ -2264,7 +2266,7 @@ _created 2026-12-20 12:48 · updated 2026-12-23 00:24 · refined_
 - **Tags:** tier-2db, institutional-context, numbers-get-knobs, hvac-state-of-play-required
 - **Parsimony:** [BUILD (portability), after the garage + training arcs per operator order; Wigton today: Omonele sets ecobee comfort settings.] No per-zone heating range anywhere in URA.
 - **Refs:** docs/planning/PLANNING_wigton_climate_stage.md
-- **Forensic keys (9):**
+- **Forensic keys (10):**
   - `smallest_change_2026_12_20`: Per-zone Home/Sleep/Away heat number in Zone Manager zone options; a tiny source fills PresetOverride.heat_low per zone; _s10_desired (hvac.py ~4651) uses it in place of base_heat when present. A few lines, no Energy coordinator.
   - `finding_2026-12-21_half_built`: Operator: 'I thought we built this already?' Half right. Per-zone overrides exist (domain_coordinators/preset_overrides.py: PresetOverride.zone_id, get_active_overrides, resolve_range) and drive guest mode + DPM per zone, but resolve onl...
   - `plan_reviews_2026-12-21`: Tier 3 plan reviews: completeness FIX-PLAN (HIGH select-style x per-zone), build-prediction FIX-PLAN (H1 _CTX.baseline signature, H2 fields not clearable). All folded in 079396e60 as one clean doc; orchestrator rulings: per-zone pair for...
@@ -2274,6 +2276,7 @@ _created 2026-12-20 12:48 · updated 2026-12-23 00:24 · refined_
   - `residual_preset_sensor_lag`: 55_hvac_zone_preset_zone_N lags the zone decision on ecobee zones (zone_1 'home' while Away; zone_0 'none' after -> home). Dashboard reads zone status and is right. Fix with Build 2.
   - `build2_dispatched_2026_12_22`: Build 2 (D2 per-zone baseline) dispatched to ura-super-builder on branch feat/per-zone-heat-build2 at 2026-12-22 12:54; suite usable again (v5.109.10). L3 tonight and L6 07:15 12-23 still run against Build 1; Build 2 deploy waits for the...
   - `organic_evidence_L3_2026-12-23`: 00:24 read: house_state sleep; climate.study_hallway_ecobee_master_suite heat_cool 69/74; game_room_ecobee_upstairs 71/76; master_closet_ecobee_downstairs 71/76 (all current 76). PASS: Master Suite per-zone Sleep range, others house Slee...
+  - `partial_L6_2026-12-23_0040`: 9 override_detected rows 12-22 17:38-22:16 local, all people lowering the cool setpoint (Master Suite 77->70, 76->70, 76->72; Back hallway 77->74; Upstairs 77->74, 77->73), irregular times so NOT ecobee schedule steps. Arrester deferred ...
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#10 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
