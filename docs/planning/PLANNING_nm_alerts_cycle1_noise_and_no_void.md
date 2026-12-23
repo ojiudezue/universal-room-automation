@@ -107,6 +107,23 @@ cited by `energy_write_verify.py:5`). Memory: `feedback_alert_latency_over_preci
 The generator times fit a weekly midday exercise (three runs) plus one night event (12-09) that may have been a real
 outage. D7 checks this.
 
+**D7a result (probe run 2026-12-23, full table in `AUDIT_envoy_write_verify_convergence.md`).**
+| Mismatch/reverted episode with recorder history | Outcome after the alert |
+|---|---|
+| 12-16 02:52 charge_from_grid (self-heal + not applied + reverted) | matched at 10 min, reverted 4 min later (transient) |
+| 12-16 23:32 reserve_soc | settled at 18 min |
+| 12-20 15:59 charge_from_grid | never within 6 h |
+| 12-22 02:46 charge_from_grid | never within 6 h |
+
+Eight earlier events predate recorder retention (oldest oracle row 12-15 05:00). Stable self-convergence 1 of 4
+(2 of 4 counting the transient); p90 of those that converged about 18 min. **Answer: NO**, an alerted divergence does
+not usually settle on its own. D7b ships the ladder only; the settle timer is parked (revival: ≥ 10 episodes with
+history show more than half settling). `WRITE_VERIFY_NM_CRITICAL_AFTER_S` = 3600 (the 1 h floor; non-converging
+events never converged inside 6 h).
+Generator: 12-16 run was `Running` 12:32-12:45 with `grid_enabled` on (exercise, grid up). The outage-ledger cloud
+calendar logs generator events only inside off-grid episodes, not exercise runs, so `GENERATOR_EXERCISE_WINDOW` =
+Tue/Wed 11:30-13:30 local (midday runs 11-25 Wed, 12-01 Tue, 12-16 Wed).
+
 **Coordinator fixture (Wigton 12-22 16:15-17:24):** four Kitchen "Overheat warning" rows (100.2, 114.4, 105.3 F) plus
 one low-humidity row, all `channel=digest delivered=0`. These are queued, not void. They are the must-not-duplicate
 case in D2. Overheat is a flat ≥ 100 F (`safety.py:653`, `:2185`). Room-aware or cooking-aware bands are follow-up
@@ -703,6 +720,8 @@ D7a also answers one yes/no question that decides D7b's shape: **does an alerted
 intervention?** The verifier already re-checks before alerting: it alerts only after `DEFAULT_WRITE_VERIFY_WINDOW_S`
 plus its sweep. "Alerted-then-converged" means some event's oracle matched the command, or STALE retirement happened,
 after its NM row.
+
+**D7a answer (2026-12-23): NO.** See §1.3 and `AUDIT_envoy_write_verify_convergence.md`. Ladder only; timer parked.
 
 **D7b (producer re-grade; its shape is decided by D7a).**
 
