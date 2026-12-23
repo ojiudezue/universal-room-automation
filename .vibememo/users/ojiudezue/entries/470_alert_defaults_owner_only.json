@@ -1,0 +1,23 @@
+{
+  "id": 470,
+  "timestamp": "2026-12-23T00:25",
+  "type": "decision",
+  "weight": "significant",
+  "category": "product",
+  "title": "Alert defaults: owner gets everything, others life safety only; only life safety repeats",
+  "what": "NM simplicity cycle 1 scoped: house owner receives every alert class by default, other residents life safety only; security while home+awake is one quiet push; non-life-safety CRITICAL pages once; noisy energy alerts re-graded by whether they self-converge.",
+  "why": "Usage audit: 73% of alerts go to digest, repeats are 65% of pages, all 300 CRITICALs fanned to 4 channels, 11% acked, and some alerts reached nobody. The operator rejected 'everyone gets everything' (audit option B) because fatigue, not coverage, is the failure; life safety is the one class where reaching every resident outweighs noise. Routine Envoy write divergences that converge on their own were paging as CRITICAL repeatedly; the operator asked for severity to follow persistence.",
+  "alternatives_considered": [
+    "All residents get all classes (rejected: multiplies the fatigue to four people)",
+    "Keep one recipient (rejected: smoke must reach everyone)",
+    "Defer the no-repeat rule to the ack-button cycle (rejected by operator: repeats are the remaining noise now)"
+  ],
+  "implications": "Recipient derivation must find the owner from the HA owner user, never names. Both plan reviews found the first plan keyed the fix on stored rather than effective delivery preference, which would have changed nothing live; acceptance tests must discriminate on the live houses' shape (digest-pref recipient with HIGH promoted to immediate).",
+  "confidence": "high",
+  "revisit_trigger": "A missed security event the owner did not see while another resident was home, or a request from another resident to receive security alerts.",
+  "refs": [
+    "docs/planning/AUDIT_nm_alerts_simplicity.md",
+    "docs/planning/PLANNING_nm_alerts_cycle1_noise_and_no_void.md",
+    "NM-ALERTS-SIMPLICITY-1"
+  ]
+}
