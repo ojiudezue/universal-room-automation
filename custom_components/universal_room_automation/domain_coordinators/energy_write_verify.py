@@ -790,6 +790,9 @@ class WriteVerifier:
                             "Verification is on backoff."
                         ),
                         alert_type="cloud_write_leg_unavailable",
+                        # NM alerts cycle 1 review A-MED-3: HIGH (a cloud
+                        # read outage, not a rejected write).
+                        severity="high",
                     )
                 else:
                     self._unavailable_backoff_ticks[surface] = backoff - 1

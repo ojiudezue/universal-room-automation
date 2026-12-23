@@ -812,8 +812,12 @@ When the timer ships:
 
   Mutation drill per caller site and per generator cell.
 - **Live:**
-  - Over the first two weeks, every write-verification CRITICAL row is a self-heal loop, a stand-down or
-    `persistent_mismatch`; any other CRITICAL title is a failure.
+  - Over the first two weeks, every write-verification CRITICAL row is a self-heal loop, a stand-down,
+    `persistent_mismatch`, `hardware_noncompliance` or `pending_write_stuck_final`; any other CRITICAL title is a
+    failure. (Build review A-MED-3, 2026-12-23: `cloud_write_leg_unavailable` regraded to HIGH (a cloud read outage,
+    not a rejected write). `hardware_noncompliance` stays CRITICAL because the battery is proven to ignore the
+    commanded reserve, a cost-and-safety fault; `pending_write_stuck_final` stays CRITICAL because it is the last
+    rung of the pending ladder, which already demotes its earlier attempts to HIGH.)
   - The next weekly generator exercise with the grid up produces one LOW summary row and no push.
 
 ### Follow-up (not this cycle)

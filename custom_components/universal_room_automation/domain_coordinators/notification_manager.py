@@ -666,6 +666,11 @@ class NotificationManager:
         self._derive_started_unsub: CALLBACK_TYPE | None = None
         self._derive_registry_unsub: CALLBACK_TYPE | None = None
         self._derive_debounce_unsub: CALLBACK_TYPE | None = None
+        self._derive_device_unsub: CALLBACK_TYPE | None = None
+        # Review B-F4: the boot derive task is tracked and cancelled on
+        # teardown; a derive finishing after teardown rebuilds no timers.
+        self._derive_task: Any = None
+        self._derive_torn_down = False
         self._derive_config_fingerprint: Any = None
         # D1.4: owner ids added to the active life-safety episode by the
         # owner fallback (repeat loop + companion ack allowlist read it).
@@ -1142,6 +1147,7 @@ class NotificationManager:
             _LOGGER.info("Alert state %s cancelled by messaging kill switch", self._alert_state.value)
             self._alert_state = AlertState.IDLE
             self._active_alert_data = None
+            self._clear_ls_owner_episode()  # review B-F3
             self._cooldown_remaining = 0
 
     async def async_resume_messaging(self) -> None:
@@ -1553,6 +1559,7 @@ class NotificationManager:
             )
             self._alert_state = AlertState.IDLE
             self._active_alert_data = None
+            self._clear_ls_owner_episode()  # review B-F3
             self._panel_release_id(_boot_id)
 
     @property
@@ -1662,6 +1669,8 @@ class NotificationManager:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("NM derive failed (swallowed)", exc_info=True)
             return
+        if self._derive_torn_down:
+            return
         self._derived = res
         self._derived_persons = list(res.persons)
         self._derive_generation += 1
@@ -1720,6 +1729,27 @@ class NotificationManager:
 
                 ent = er.async_get(self.hass).async_get(eid)
                 relevant = getattr(ent, "platform", None) == "mobile_app"
+        except Exception:  # noqa: BLE001
+            relevant = False
+        if relevant:
+            self._schedule_rederive()
+
+    @callback
+    def _on_device_registry_update_for_derive(self, event: Event) -> None:
+        """Device-registry update for a mobile_app device (or a removal)."""
+        try:
+            data = getattr(event, "data", None) or {}
+            relevant = data.get("action") == "remove"
+            if not relevant:
+                from homeassistant.helpers import device_registry as dr  # noqa: PLC0415
+
+                dev = dr.async_get(self.hass).async_get(data.get("device_id") or "")
+                entry_ids = set(getattr(dev, "config_entries", None) or ())
+                mobile_ids = {
+                    e.entry_id
+                    for e in self.hass.config_entries.async_entries("mobile_app")
+                }
+                relevant = bool(entry_ids & mobile_ids)
         except Exception:  # noqa: BLE001
             relevant = False
         if relevant:
@@ -1865,7 +1895,9 @@ class NotificationManager:
                 )
 
                 if getattr(self.hass, "is_running", False) is True:
-                    self.hass.async_create_task(self.async_derive_recipients())
+                    self._derive_task = self.hass.async_create_task(
+                        self.async_derive_recipients(),
+                    )
                 else:
                     async def _on_started(_event: Any) -> None:
                         self._derive_started_unsub = None
@@ -1877,6 +1909,15 @@ class NotificationManager:
                 self._derive_registry_unsub = self.hass.bus.async_listen(
                     EVENT_ENTITY_REGISTRY_UPDATED,
                     self._on_registry_update_for_derive,
+                )
+                # Review B-F7: device-registry updates too (plan D6.2).
+                from homeassistant.helpers.device_registry import (  # noqa: PLC0415
+                    EVENT_DEVICE_REGISTRY_UPDATED,
+                )
+
+                self._derive_device_unsub = self.hass.bus.async_listen(
+                    EVENT_DEVICE_REGISTRY_UPDATED,
+                    self._on_device_registry_update_for_derive,
                 )
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("NM derive scheduling failed", exc_info=True)
@@ -2029,10 +2070,18 @@ class NotificationManager:
             unsub()
         self._digest_unsubs.clear()
 
-        # NM alerts cycle 1 D6.2: derivation listeners / debounce.
+        # NM alerts cycle 1 D6.2: derivation listeners / debounce / task.
+        self._derive_torn_down = True
+        _dt = self._derive_task
+        self._derive_task = None
+        if _dt is not None and hasattr(_dt, "done") and not _dt.done():
+            try:
+                _dt.cancel()
+            except Exception:  # noqa: BLE001
+                pass
         for _attr in (
             "_derive_started_unsub", "_derive_registry_unsub",
-            "_derive_debounce_unsub",
+            "_derive_debounce_unsub", "_derive_device_unsub",
         ):
             _u = getattr(self, _attr, None)
             if _u is not None:
@@ -2473,6 +2522,8 @@ class NotificationManager:
         ):
             _held_any = False
             for _pcfg in self.persons():
+                if self._v1_explicit_stop(_pcfg, hazard_type, severity):
+                    continue
                 if await self._queue_summary_row(
                     _pcfg, coordinator_id, severity, title, message,
                     hazard_type, location, _queued,
@@ -2685,7 +2736,7 @@ class NotificationManager:
             _router_nonempty = bool(_router_allowed)
             if _home_awake_security:
                 _router_allowed = self._home_awake_channels(
-                    person_cfg, _router_allowed,
+                    person_cfg, _router_allowed, severity,
                 )
                 _audit_branch = NM_MATRIX_BRANCH_HOME_AWAKE_QUIET
             _dnd_bypass_applied = _in_quiet and _dnd_bypass
@@ -2728,6 +2779,8 @@ class NotificationManager:
                 await database.log_notification(
                     coordinator_id, severity_str, title, message,
                     hazard_type, location, person_id, "pushover", 0,
+                    # Review B-F6: a dry-run queue row stays dry_run.
+                    dry_run=1 if self._dry_run_active else 0,
                 )
                 _digest_queued = True
 
@@ -2763,6 +2816,8 @@ class NotificationManager:
                 await database.log_notification(
                     coordinator_id, severity_str, title, message,
                     hazard_type, location, person_id, "companion", 0,
+                    # Review B-F6: a dry-run queue row stays dry_run.
+                    dry_run=1 if self._dry_run_active else 0,
                 )
                 _digest_queued = True
 
@@ -2792,6 +2847,8 @@ class NotificationManager:
                 await database.log_notification(
                     coordinator_id, severity_str, title, message,
                     hazard_type, location, person_id, "whatsapp", 0,
+                    # Review B-F6: a dry-run queue row stays dry_run.
+                    dry_run=1 if self._dry_run_active else 0,
                 )
                 _digest_queued = True
 
@@ -2820,6 +2877,8 @@ class NotificationManager:
                 await database.log_notification(
                     coordinator_id, severity_str, title, message,
                     hazard_type, location, person_id, "imessage", 0,
+                    # Review B-F6: a dry-run queue row stays dry_run.
+                    dry_run=1 if self._dry_run_active else 0,
                 )
                 _digest_queued = True
 
@@ -2909,7 +2968,15 @@ class NotificationManager:
                 and not fired_for_person
                 and not _digest_queued
                 and not _held
-                and effective_pref == NM_DELIVERY_IMMEDIATE
+                and (
+                    effective_pref == NM_DELIVERY_IMMEDIATE
+                    # Review D-LOW-1: a digest-pref recipient whose routed
+                    # channels have no handle queued nothing -> held.
+                    or (
+                        effective_pref == NM_DELIVERY_DIGEST
+                        and _router_nonempty
+                    )
+                )
                 and (
                     _router_nonempty
                     or (
@@ -4363,6 +4430,9 @@ class NotificationManager:
         _channel_gate = self._gate_channels_for_notify(
             persons, Severity.CRITICAL, _hz, _coord_id,
         )
+        # NM alerts cycle 1 review D-HIGH-1: ids that actually received a
+        # per-person repeat this round (the owner loop below covers the rest).
+        _repeated_ids: set[str] = set()
         for person_cfg in persons:
             person_id = person_cfg.get(CONF_NM_PERSON_ENTITY, "")
             # Per-recipient DND veto — life-safety hazards bypass via
@@ -4383,54 +4453,58 @@ class NotificationManager:
                 device = person_cfg.get(CONF_NM_PERSON_PUSHOVER_DEVICE, "")
                 if key:
                     _repeat_fired.append("pushover")
-                    await self._send_pushover(
+                    if await self._send_pushover(
                         data["title"], data["message"], Severity.CRITICAL, key, device,
                         snapshot_url=_snap_url, snapshot_path=_snap_path,
-                    )
+                    ):
+                        _repeated_ids.add(person_id)
             if _channel_gate.get("companion", False) and "companion" in _router_allowed:
                 svc = person_cfg.get(CONF_NM_PERSON_COMPANION_SERVICE, "")
                 if svc:
                     _repeat_fired.append("companion")
-                    await self._send_companion(
+                    if await self._send_companion(
                         data["title"], data["message"], Severity.CRITICAL, svc,
                         is_critical=True,
                         snapshot_url=_snap_url, snapshot_path=_snap_path,
-                    )
+                    ):
+                        _repeated_ids.add(person_id)
             if _channel_gate.get("whatsapp", False) and "whatsapp" in _router_allowed:
                 phone = person_cfg.get(CONF_NM_PERSON_WHATSAPP_PHONE, "")
                 if phone:
                     _repeat_fired.append("whatsapp")
-                    await self._send_whatsapp(
+                    if await self._send_whatsapp(
                         data["title"], data["message"], phone,
                         snapshot_url=_snap_url, snapshot_path=_snap_path,
-                    )
+                    ):
+                        _repeated_ids.add(person_id)
             if _channel_gate.get("imessage", False) and "imessage" in _router_allowed:
                 handle = person_cfg.get(CONF_NM_PERSON_IMESSAGE_HANDLE, "")
                 if handle:
                     _repeat_fired.append("imessage")
-                    await self._send_imessage(
+                    if await self._send_imessage(
                         data["title"], data["message"], handle,
                         snapshot_url=_snap_url, snapshot_path=_snap_path,
-                    )
+                    ):
+                        _repeated_ids.add(person_id)
         # NM alerts cycle 1 D1.4 (INV-LS-OWNER): an owner added to this
         # episode by the owner fallback gets every repeat round, sent
         # directly to the derived phone (outside the gate, like the first
         # send). Never a summary row (repeat rounds never hold).
         if life_safety_hazard:
-            _stored_ids = {
-                p.get(CONF_NM_PERSON_ENTITY, "") for p in persons
-            }
-            for _oid in sorted(self._ls_owner_fallback_ids - _stored_ids):
+            # Every id that got the owner-fallback send, stored or not,
+            # unless it already received a per-person repeat this round.
+            for _oid in sorted(self._ls_owner_fallback_ids - _repeated_ids):
                 _ocfg = self._ls_owner_fallback_cfgs.get(_oid) or {}
                 _osvc = _ocfg.get(CONF_NM_PERSON_COMPANION_SERVICE, "")
                 if not _osvc:
                     continue
-                _repeat_fired.append("companion")
-                await self._send_companion(
+                # Review A-LOW-2: recorded only after the send result.
+                if await self._send_companion(
                     data["title"], data["message"], Severity.CRITICAL, _osvc,
                     is_critical=True,
                     snapshot_url=_snap_url, snapshot_path=_snap_path,
-                )
+                ):
+                    _repeat_fired.append("companion")
         # `life_safety_hazard` is retained for readers; DND/mute skips
         # happen inside `_recipient_bypasses_dnd` and `_route_for_recipient`.
         _ = life_safety_hazard
@@ -4829,6 +4903,7 @@ class NotificationManager:
         if not self._active_alert_data:
             self._alert_state = AlertState.IDLE
             self._active_alert_data = None
+            self._clear_ls_owner_episode()  # review B-F3
             async_dispatcher_send(self.hass, SIGNAL_NM_ALERT_STATE_CHANGED)
             async_dispatcher_send(self.hass, SIGNAL_NM_ENTITIES_UPDATE)
             return
@@ -4867,6 +4942,7 @@ class NotificationManager:
             )
             self._alert_state = AlertState.IDLE
             self._active_alert_data = None
+            self._clear_ls_owner_episode()  # review B-F3
             self._panel_release_id(_cleared_id)
             async_dispatcher_send(self.hass, SIGNAL_NM_ALERT_STATE_CHANGED)
             async_dispatcher_send(self.hass, SIGNAL_NM_ENTITIES_UPDATE)
@@ -6337,7 +6413,9 @@ class NotificationManager:
                 allowed = self._route_for_recipient(_pid, hazard_type, severity)
                 # NM alerts cycle 1 D4: same one-channel cap as the loop.
                 if home_awake_security:
-                    allowed = self._home_awake_channels(person_cfg, allowed)
+                    allowed = self._home_awake_channels(
+                        person_cfg, allowed, severity,
+                    )
                 if ch not in allowed:
                     continue
                 any_receiving = True
@@ -6669,11 +6747,9 @@ class NotificationManager:
 
         A-MED-1 fix-up: prior duplicate logic drifted from the router.
         Now delegates via a routing decision to guarantee the audit row
-        matches the actual routing branch. Missing-severity rows in a
-        partial matrix still count as `matrix_default` (documented
-        semantics: an explicit matrix, even sparse, is authoritative;
-        the missing rows resolve via the router's legacy fallback but
-        are still labelled matrix-branch for operator visibility).
+        matches the actual routing branch. A partial matrix with no row
+        for this severity is `legacy_fallback`, because that is the set
+        the router uses (NM alerts cycle 1 review D-MED-1).
         """
         pid = person_cfg.get(CONF_NM_PERSON_ENTITY, "") if person_cfg else ""
         # NM alerts cycle 1 D6.4: same class-filter test, first.
@@ -6691,10 +6767,16 @@ class NotificationManager:
             if isinstance(per_haz, dict) and isinstance(per_haz.get(sev_key), dict):
                 return "hazard_override"
         matrix = person_cfg.get(CONF_NM_PERSON_ROUTING_MATRIX) or {}
-        # Empty-matrix-row (partial matrix, missing this severity) is
-        # still labelled matrix-branch — the presence of ANY matrix is
-        # operator intent (A-MED-2 documented semantics).
-        if isinstance(matrix, dict) and matrix:
+        # NM alerts cycle 1 review D-MED-1: a partial matrix with no row
+        # for this severity routes through the router's LEGACY set
+        # (`_route_for_recipient` step D), so it is labelled
+        # `legacy_fallback`. The label is a policy input (floor fallback,
+        # digest fallback, V3(b)) and must match the set actually used.
+        if (
+            isinstance(matrix, dict)
+            and matrix
+            and isinstance(matrix.get(sev_key), dict)
+        ):
             return "matrix_default"
         _ = pid  # reserved for future audit hooks
         return "legacy_fallback"
@@ -6809,6 +6891,27 @@ class NotificationManager:
     # =========================================================================
     # NM alerts cycle 1: delivery-decision helpers (D1, D2, D4)
     # =========================================================================
+
+    def _v1_explicit_stop(
+        self, person_cfg: dict[str, Any], hazard_type: str | None,
+        severity: Severity,
+    ) -> bool:
+        """Review D-LOW-2 (INV-EXPLICIT): the quiet-hours hold skips a
+        recipient whose saved override / matrix row / class filter routes
+        this alert nowhere, or whose mutes cover every summary channel.
+        An empty LEGACY set (floors) is not a stop: it is held."""
+        pid = person_cfg.get(CONF_NM_PERSON_ENTITY, "")
+        if self._route_for_recipient(pid, hazard_type, severity):
+            return False
+        if self._route_branch_label(person_cfg, hazard_type, severity) != (
+            "legacy_fallback"
+        ):
+            return True
+        chs = (
+            person_cfg.get(CONF_NM_PERSON_DIGEST_CHANNELS)
+            or sorted(NM_CHANNELS_KNOWN)
+        )
+        return all(self._mute_active(pid, ch) for ch in chs)
 
     def _v1_quiet_suppress(
         self,
@@ -6955,7 +7058,18 @@ class NotificationManager:
             return
         try:
             cutoff = (now - timedelta(hours=NM_HELD_ROW_MAX_AGE_H)).isoformat()
-            stale = int(await counter(NM_DIGEST_FALLBACK_CHANNEL, cutoff) or 0)
+            # Review A-MED-2: scoped to the CURRENT recipients (rows of a
+            # removed recipient never page; no drain is written).
+            _pids = [
+                p.get(CONF_NM_PERSON_ENTITY, "") for p in self.persons()
+                if p.get(CONF_NM_PERSON_ENTITY, "")
+                and p.get(CONF_NM_PERSON_ENTITY, "") not in self._ls_only_ids
+            ]
+            if not _pids:
+                return
+            stale = int(await counter(
+                NM_DIGEST_FALLBACK_CHANNEL, cutoff, person_ids=_pids,
+            ) or 0)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("NM held trip-wire count failed", exc_info=True)
             return
@@ -6968,6 +7082,9 @@ class NotificationManager:
                     f"{stale} held alert(s) older than "
                     f"{NM_HELD_ROW_MAX_AGE_H} h were never summarised",
                     remedy="Check the summary channel (companion / WhatsApp).",
+                    # Review B-F1: HIGH, like the no-route trip-wire, so it is
+                    # not itself held into the summary it reports on.
+                    severity="HIGH",
                 )
         except Exception:  # noqa: BLE001
             _LOGGER.debug("NM held trip-wire signal failed", exc_info=True)
@@ -6984,6 +7101,7 @@ class NotificationManager:
 
     def _home_awake_channels(
         self, person_cfg: dict[str, Any], allowed: set[str],
+        severity: Severity,
     ) -> set[str]:
         """D4: replace a non-empty channel set with ONE push channel.
 
@@ -6997,8 +7115,12 @@ class NotificationManager:
         if not allowed:
             return set()
         for ch in NM_HOME_AWAKE_PUSH_ORDER:
-            if self._channel_enabled(ch) and person_cfg.get(
-                _NM_HANDLE_KEYS.get(ch, ""), "",
+            # Review A-MED-1: the channel must also qualify for this
+            # severity (its floor); none qualifying -> empty -> V3 holds.
+            if (
+                self._channel_enabled(ch)
+                and person_cfg.get(_NM_HANDLE_KEYS.get(ch, ""), "")
+                and self._channel_qualifies(ch, severity)
             ):
                 return {ch}
         return set()
@@ -7126,6 +7248,7 @@ class NotificationManager:
                     coordinator_id, severity.name, title, message,
                     hazard_type, location, owner_person, "companion",
                     1 if ok else NM_DELIVERED_FAILED, acknowledged=row_ack,
+                    dry_run=1 if self._dry_run_active else 0,
                 )
                 await self._emit_audit_row(
                     coordinator_id=coordinator_id,
@@ -7151,6 +7274,24 @@ class NotificationManager:
             self._ls_owner_fallback_ids.add(owner_person)
             self._ls_owner_fallback_cfgs[owner_person] = dict(owner_cfg)
         return "companion" if ok else None
+
+    async def _restore_ls_owner_membership(self, hazard_type: str | None) -> None:
+        """Review B-F2: recompute owner-fallback membership for a restored
+        life-safety slot (memory-only state is empty after a restart)."""
+        try:
+            if not NM_LS_OWNER_FALLBACK_ENABLED:
+                return
+            if not is_life_safety_hazard(self.hass, hazard_type):
+                return
+            if self._has_ls_route():
+                return
+            owner_cfg, owner_person, _status = await self._resolve_owner_cfg()
+            if owner_cfg is None or not owner_person:
+                return
+            self._ls_owner_fallback_ids.add(owner_person)
+            self._ls_owner_fallback_cfgs[owner_person] = dict(owner_cfg)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("NM owner membership restore failed", exc_info=True)
 
     def _clear_ls_owner_episode(self) -> None:
         """D1.4: the owner's episode membership ends on ack (and boot)."""
@@ -7986,6 +8127,10 @@ class NotificationManager:
                 # time by `log_notification` (database.py:3806).
                 "created_at": active.get("timestamp") or dt_util.utcnow().isoformat(),
             }
+            # Review B-F2 (INV-LS-OWNER across restart): a restored life-
+            # safety slot with no recipient route re-adds the owner, so the
+            # repeats and the owner's Ack survive the restart.
+            await self._restore_ls_owner_membership(active.get("hazard_type"))
             self._schedule_repeat()
             async_dispatcher_send(self.hass, SIGNAL_NM_ALERT_STATE_CHANGED)
             return

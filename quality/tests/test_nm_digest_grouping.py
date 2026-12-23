@@ -79,3 +79,9 @@ async def test_mark_covers_all_grouped_ids(real_schema_db):
     await nm._fire_digest(OJI, person(pref=NM_DELIVERY_DIGEST))
     assert len(_lines(sends.calls[0][1][1])) == 3
     assert sum(1 for r in rows(real_schema_db) if r["delivered"] == 2) == 6
+
+
+def test_ls_group_is_urgent():
+    rows_ = [_r(1, "energy", "circuit_anomaly", "Fridge", "Circuit anomaly"),
+             _r(2, "safety", "water_leak", "Laundry", "Water leak")]
+    assert _lines(_nm()._format_digest(rows_))[0].startswith("  ! Water leak")

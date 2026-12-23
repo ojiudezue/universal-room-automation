@@ -5027,19 +5027,28 @@ class UniversalRoomDatabase:
 
     async def count_held_unsummarised_before(
         self, channel: str, before_iso: str,
+        person_ids: list[str] | None = None,
     ) -> int:
         """NM alerts cycle 1 D2.7 trip-wire input: real held rows
         (``channel``, ``delivered=0``, ``dry_run=0``) older than
-        ``before_iso``. Read-only."""
+        ``before_iso``, optionally only for ``person_ids``. Read-only."""
         try:
+            pid_sql = ""
+            params: tuple = (channel, before_iso)
+            if person_ids is not None:
+                if not person_ids:
+                    return 0
+                pid_sql = " AND person_id IN (%s)" % ",".join(
+                    "?" for _ in person_ids
+                )
+                params = params + tuple(person_ids)
             async with self._db_read() as db:
                 cursor = await db.execute("""
                     SELECT COUNT(*) FROM notification_log
                     WHERE channel = ? AND delivered = 0
                       AND message != '[audit]'
                       AND dry_run = 0
-                      AND timestamp < ?
-                """, (channel, before_iso))
+                      AND timestamp < ?""" + pid_sql, params)
                 row = await cursor.fetchone()
                 return int(row[0]) if row else 0
         except Exception as e:

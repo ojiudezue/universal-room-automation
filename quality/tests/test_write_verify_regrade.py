@@ -195,3 +195,65 @@ async def test_ladder_every_caller_site_mapped(hass, clock, alert_type, expected
         await _sweep_at(v, coord, clock, 0)
         await _sweep_at(v, coord, clock, 3600)
     assert dict(_sev(coord))[alert_type] == expected
+
+
+@pytest.mark.asyncio
+async def test_persistent_pending_episode_guard(hass, clock):
+    v, coord = _sweep_rig(hass, clock)
+    clock.t0 = clock.now
+    await _sweep_at(v, coord, clock, 0)
+    v.is_pending_episode_active = lambda s: True
+    await _sweep_at(v, coord, clock, 3700)
+    assert ("persistent_mismatch", "critical") not in _sev(coord)
+
+
+@pytest.mark.asyncio
+async def test_persistent_first_seen_seeded_after_restart(hass, clock):
+    """No first-divergence time (memory lost): the first coalesced sweep
+    seeds it, escalation follows 3600 s after THAT sweep."""
+    v, coord = _sweep_rig(hass, clock)
+    clock.t0 = clock.now
+    await _sweep_at(v, coord, clock, 0)
+    v._first_div_alert_at.clear()
+    await _sweep_at(v, coord, clock, 100)
+    await _sweep_at(v, coord, clock, 3650)
+    assert ("persistent_mismatch", "critical") not in _sev(coord)
+    await _sweep_at(v, coord, clock, 3700)
+    assert ("persistent_mismatch", "critical") in _sev(coord)
+
+
+@pytest.mark.asyncio
+async def test_mismatch_alert_starts_the_escalation_clock(hass, clock):
+    v, coord = _sweep_rig(hass, clock)
+    clock.t0 = clock.now
+    await v._check(CFG, False, clock.now)          # mismatch at t0
+    await _sweep_at(v, coord, clock, 10)           # reverted transition
+    await _sweep_at(v, coord, clock, 3600)
+    assert ("persistent_mismatch", "critical") in _sev(coord)
+
+
+@pytest.mark.asyncio
+async def test_cloud_write_leg_unavailable_is_high(hass, monkeypatch):
+    monkeypatch.setattr(ewv, "async_call_later", lambda h, s, cb: (lambda: None))
+    coord = _Coord(hass)
+    bat = coord._battery
+    prev = bat._get_entity
+    bat._get_entity = lambda key, default=None, *, role="read": (
+        ORACLE if key == "cloud_charge_from_grid_oracle"
+        else prev(key, default, role=role))
+    v = ewv.WriteVerifier(hass, coord)
+    seen = []
+
+    async def _fire(surface, *, title, message, alert_type, severity="critical", **k):
+        seen.append((alert_type, severity))
+
+    async def _emit(*a, **k):
+        return None
+
+    v._emit_anomaly = _emit
+    v._maybe_fire_nm = _fire
+    _set(hass, ORACLE, "unavailable", unit=None)
+    for _ in range(3):
+        await v.schedule(CFG, True)
+    assert seen == [("cloud_write_leg_unavailable", "high")]
+    v.cancel_all()

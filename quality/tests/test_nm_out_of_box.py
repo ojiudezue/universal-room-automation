@@ -142,6 +142,7 @@ async def test_derive_after_started(real_schema_db):
     assert nm._derived is not None
     assert [p["nm_person_entity"] for p in nm.persons()] == [OJI]
     assert "entity_registry_updated" in listened
+    assert "device_registry_updated" in listened
 
 
 @pytest.mark.asyncio

@@ -58,13 +58,12 @@ key absent from options uses the derived default (companion only).
 - D6: both houses show `recipients_source=stored` and `derive_misses` = N_house (validator computes N_house before
   deploy from `.storage/person`, `.storage/auth`, `.storage/core.config_entries` and writes it here); routing
   unchanged (post-deploy companion share of HIGH rows matches pre-deploy).
-- D7: over the first two weeks every write-verification CRITICAL row is a self-heal loop, a stand-down or
-  `persistent_mismatch`; the next weekly generator exercise with the grid up produces one LOW summary row and no push.
-  See "Known limits" for write-verify alert types this cycle left at CRITICAL.
+- D7: over the first two weeks every write-verification CRITICAL row is a self-heal loop, a stand-down,
+  `persistent_mismatch`, `hardware_noncompliance` (the battery proven to ignore the commanded reserve) or
+  `pending_write_stuck_final` (the last rung of the pending ladder); `cloud_write_leg_unavailable` is HIGH. The next
+  weekly generator exercise with the grid up produces one LOW summary row and no push.
 
 ## Known limits
-- Write-verify alert types `cloud_write_leg_unavailable`, `hardware_noncompliance`, `pending_write_stuck` (final) and
-  `pending_write_standdown` were not regraded; the D7 Live criterion above may flag the first two (open question).
 - The tick-loop call to `_dispatch_generator_alerts()` is not driven by a test (the enclosing tick is too large to
   drive); the method itself and its grading are.
 - `test_nm_cycle_c2_fixup` count bump (16→24) was not converted to a behavioural test.
