@@ -196,3 +196,40 @@ check can't fail.
 
 **FIX-THE-PLAN.** Fold in H1-H6 and M1-M9. A full third plan review isn't needed: one reviewer can confirm the six
 HIGH edits against the cited lines.
+
+## Verification of re-review fixes (2026-12-23)
+
+Read-only check of plan §10 against the code at the cited lines. No plan or code edits.
+
+| Item | Verdict | Evidence |
+|---|---|---|
+| H1 V1 retry rows | FIXED | D2.1 returns True when a row is held; `_stuck_signal_nm.py:245-251` latches unless `delivered is False`, so the re-offer loop ends |
+| H2 floor fallback gate-blocked | FIXED | D1.3 calls `_send_<ch>` outside `_channel_gate` and `_channel_qualifies`, covers empty and all-gates-False sets, real-gate test named |
+| H3 assert on LS path | FIXED | D2 helper guards are `if ...: debug; return False`, "no assert"; V2 pre-checks `_ls_only_ids` |
+| H4 owner fallback TTS clause | FIXED | D1.4 trigger counts per-person channels only, "TTS and lights do not count"; TTS-enabled acceptance + test |
+| H5 owner not in repeat/ack | FIXED | `_ls_owner_fallback_ids` unioned into the repeat loop (raw read at `notification_manager.py:3827`) and the ack allowlist (`:4404-4410`, `allowed=configured`); clears on ack and boot |
+| H6 latch blocks escalation | FIXED | key is `f"{surface}:{alert_type}"` (`energy_write_verify.py:1845`); separate `persistent_mismatch` alert_type gets its own latch |
+| PARTIAL C1 third bucket site | FIXED | D1.1 lists `:5784` dry-run branch; six-site drill |
+| PARTIAL H3 (V1 options) | FIXED | via H1 |
+| PARTIAL M1/M5 config_flow allowlist | FIXED | §4 allowlist names `config_flow.py:9796, 9811, 9832` (reads confirmed in 9790-9835) |
+| PARTIAL M3 existing fallback dry_run | FIXED | D2 intro converts `:2425-2449` to call the helper, which writes the current `dry_run` |
+| PARTIAL Build C2 helper guard | FIXED | as H3 |
+| PARTIAL H2/M3 summary path | FIXED | D2.4 applies the True-only rule to `_deliver_digest`; failed flush marks nothing |
+
+**New pieces vs INV-LS and double sends**
+
+- Direct-send LS fallback: no INV-LS break. **One double-send gap:** D1.3 doesn't say the fallback send is appended to
+  `fired_for_person` / counted as a per-person channel. If it isn't, D1.4's "no per-person channel for any recipient"
+  stays true and the owner, when the owner is the R that got the floor fallback, gets a second send.
+- Owner in repeat episode: no double send if the union is by person id (owner already in `persons()` appears once).
+  Plan says "union", acceptable; a test assertion on one repeat per round would pin it.
+- `persistent_mismatch`: latch per (surface, alert_type) per day, so at most one HIGH + one CRITICAL per surface/day. No double.
+- `home_awake_quiet` above override: `NM_SECURITY_HAZARDS` = {exterior_person, exterior_vehicle} (`const.py:2852`),
+  disjoint from the base LS set (`const.py:5254`). LOW: an operator-added *extra* LS hazard (union helper) naming one of
+  those would be capped to one quiet push with no repeat. One clause fixes it: D4 gate also requires
+  `not is_life_safety_hazard(...)`.
+
+**Verdict: FIX-THE-PLAN**, two one-line edits, no re-review needed:
+1. D1.3: the floor-fallback send appends to `fired_for_person`/`channels_fired` on True, so D1.4's owner trigger sees
+   it. Add `test_floor_fallback_owner_not_double_sent`.
+2. D4.1 (LOW): `_home_awake_security` also requires `not is_life_safety_hazard(self.hass, hazard_type)`.

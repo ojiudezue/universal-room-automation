@@ -300,6 +300,7 @@ slot (D3).
    - The channel is the first in `NM_LS_FLOOR_FALLBACK_ORDER` (companion, pushover, whatsapp, imessage) that is enabled
      (`_channel_enabled`) and has a handle for R.
    - The channel row is logged and the audit row carries `route_reason=ls_floor_fallback`.
+   - On a successful send the channel is added to `fired_for_person` and `channels_fired`, so D1.4's owner fallback does not fire again for the same recipient (no double send). Test: `test_floor_fallback_owner_not_double_sent`.
    - Stored hazard overrides and matrix rows are untouched (an INV-LS exception).
    - At Madrone and Wigton this never fires, because companion's HIGH floor already qualifies.
 4. Owner fallback (INV-LS-OWNER). After the per-person loop:
@@ -508,7 +509,7 @@ covered by V3(b) for immediate recipients and by `:2425` for digest ones. Close 
 ### D4: Home and awake security = one quiet push
 The operator's words win (orchestrator call): **exactly one quiet push per recipient.**
 
-1. In `async_notify`, before the panel call, compute `_home_awake_security`: `hazard_type in NM_SECURITY_HAZARDS` and
+1. In `async_notify`, before the panel call, compute `_home_awake_security`: `hazard_type in NM_SECURITY_HAZARDS`, `not is_life_safety_hazard(hazard_type)` (an operator-added extra life-safety hazard keeps its loud, repeating path), and
    the house state (`coordinator_manager.house_state`) is in `NM_HOME_AWAKE_STATES` (`home_day`, `home_evening`,
    `waking`, `arriving`, `guest`). When it is true, set `quiet=True`. The existing quiet form then applies:
    - no critical sound;
