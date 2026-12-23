@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "475",
+  "author": "ojiudezue",
+  "session_id": "claude_20261223_102002_ship_v5_109_15",
+  "timestamp": "2026-12-23T10:20:02Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.15 shipped: NM multi-alarm repeat + stop-on-clear",
+  "summary": "NM multi-alarm repeat + stop-on-clear",
+  "why": "Alerts change 1's completeness review found a second life-safety alarm took the single repeat slot and silenced the first. Operator chose stop-when-it-clears; the other alarms are derived from the database each round, which removed the in-memory backlog race classes, and every HIGH from the abandoned refire attempt became a constraint.",
+  "implications": "Shipped NM-MULTI-ALARM-REPEAT-1 at v5.109.15; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.15.md (Live criteria).",
+  "revisit_trigger": "If any life-safety alarm ever goes quiet while unacked and its hazard is still present, set NM_LS_STOP_ON_CLEAR=False and investigate.",
+  "refs": {
+    "cards": [
+      "NM-MULTI-ALARM-REPEAT-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.15.md"
+    ],
+    "release_notes": "Every unacknowledged smoke, CO, leak or intruder alarm keeps repeating when another alarm fires, in one combined message; one acknowledge clears what you may clear. Smoke, CO and flooding stop repeating once every sensor behind them reads clear for 5 minutes (a dead sensor never counts as clear), and the people it woke get one quiet all-clear. A restart keeps an old alarm repeating unless its sensors confirm clear."
+  }
+}

@@ -33,3 +33,4 @@
 - 2026-12-22 14:59 **v5.109.12** — v5.109.12 — Thermostat min heat/cool gap may go down to 3 °F (cards: WIGTON-NARROW-RANGES-1)
 - 2026-12-22 16:01 **v5.109.13** — URA v5.109.13: one outdoor-person alert per visit, and the routing form now routes (cards: PERIMETER-ALERT-STORM-AWAY-1,NM-ROUTING-FORM-UNREAD-1)
 - 2026-12-23 02:46 **v5.109.14** — URA v5.109.14: NM alerts cycle 1 (life-safety floor, no void, page once, quiet home-awake security) (cards: NM-ALERTS-SIMPLICITY-1)
+- 2026-12-23 04:20 **v5.109.15** — URA v5.109.15: NM multi-alarm repeat + stop-on-clear (cards: NM-MULTI-ALARM-REPEAT-1)
