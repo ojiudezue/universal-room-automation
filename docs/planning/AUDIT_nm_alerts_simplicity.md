@@ -337,21 +337,21 @@ two channels for prompt decisions (A/B use push + one messaging channel), latch-
 ### 5.2 Default per alert class
 | Class | Who | Channels (default) | Sound | Quiet hours | Repeat | Action |
 |---|---|---|---|---|---|---|
-| LS | every resident + house | push (critical sound), WhatsApp/iMessage if set, speakers + lights if set | loud | ignored | until ack (today's schedule) | Ack |
-| SEC, away/asleep | every resident | push with image + one messaging channel | loud | ignored | none; quiet follow-ups per visit | "It's me / ack" |
-| SEC, home/awake | every resident | push | quiet | held | none | open camera |
-| ACT | residents (or the owner for house systems: energy, HVAC equipment, locks) | push | normal | held to the morning summary unless escalating | none (daily latch) | the fixing action where one exists |
-| INFO | residents who want it | summary | — | — | — | — |
+| LS | every resident + house (operator decision 12-22: the only class others get by default) | push (critical sound), WhatsApp/iMessage if set, speakers + lights if set | loud | ignored | until ack (today's schedule) | Ack |
+| SEC, away/asleep | house owner (others only if opted in) | push with image + one messaging channel | loud | ignored | none; quiet follow-ups per visit | "It's me / ack" |
+| SEC, home/awake | house owner (others only if opted in) | push | quiet, no siren (operator 12-22) | held | none | open camera |
+| ACT | house owner (others only if opted in) | push | normal | held to the morning summary unless escalating | none (daily latch) | the fixing action where one exists |
+| INFO | house owner; others if opted in | summary | — | — | — | — |
 | DIAG | owner only | summary "house health" block | — | — | — | — |
 
 ### 5.3 Derived from the house instead of asked
 | Value | Derivation | Prior art |
 |---|---|---|
-| Recipients | residents: `person.*` with an HA user | `is_resident` `security_lock_regime.py:193` |
+| Recipients | life safety: residents (`person.*` with an HA user); everything else: the house owner (HA owner user's person). Operator 12-22: "1 operator gets alerts by default. Only life safety goes to others by default" | `is_resident` `security_lock_regime.py:193` |
 | Owner (diagnostics) | HA owner / admin user's person | person ↔ user walk `notification_manager.py:4355-4378` |
 | Phone push service per person | the person's mobile_app device (phone, not tablet: garage plan INV-O5) | garage plan D1; `notification_manager.py:4355-4378` |
 | Quiet hours | house Sleep / home_night | already default `notification_manager.py:5530-5536` |
-| Who can ack security | residents | replaces `CONF_NM_SECURITY_ACK_PERSONS` |
+| Who can ack security | the house owner plus anyone opted in to security | replaces `CONF_NM_SECURITY_ACK_PERSONS` |
 | DND bypass | from class (A, and B while away/asleep) | replaces `CONF_NM_PERSON_DND_BYPASS_SEVERITIES` |
 | WhatsApp sender | the second-line entry when present | NM-WHATSAPP-SECOND-LINE-SENDER-1 |
 | Speech engine | HA Cloud voice if installed, else the first `tts.*` | NM-TTS-ENGINE-TARGET-1 option B |
@@ -397,7 +397,7 @@ notify keys; dry run (developer).
 | Advanced | — | ~20 |
 | Derived / fixed | — | ~60 |
 | Room-level notify fields | 6 per room | 0 (alert lights stay with the room's lights) |
-| Out-of-box result | nobody alerted | every resident with the HA app gets life safety, security and "please act" |
+| Out-of-box result | nobody alerted | the house owner gets every class; every other resident with the HA app gets life safety |
 
 ---
 
@@ -529,7 +529,7 @@ Everything else under **Advanced** (§6.2), with the raw matrix and overrides ke
 
 | Job | Before: screens / fields / object fields | After |
 |---|---|---|
-| a. First set-up | 4 + HA-side / ~10 of 41 / 0; default result: nobody alerted | 1 / 0-2 (confirm people) / 0; default: every resident with the app gets alerts |
+| a. First set-up | 4 + HA-side / ~10 of 41 / 0; default result: nobody alerted | 1 / 0-2 (confirm people) / 0; default: owner gets all alerts, other residents with the app get life safety |
 | b. Add a second adult | 4 / 3-6 of 41 / 0 | 1 / 1 tick (and a contact if not derivable) / 0 |
 | c. Urgent only / mute | 1 + menus / 1 / 1 | 1 / 1 toggle / 0; mute stays the button |
 | d. Route one type | 1 + menus / 1 / 1, per person | 1 / 1 select / 0, house-wide (per-person override under Advanced) |
