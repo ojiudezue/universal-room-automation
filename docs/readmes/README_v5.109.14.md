@@ -64,9 +64,22 @@ key absent from options uses the derived default (companion only).
   weekly generator exercise with the grid up produces one LOW summary row and no push.
 
 ## Known limits
-- The tick-loop call to `_dispatch_generator_alerts()` is not driven by a test (the enclosing tick is too large to
-  drive); the method itself and its grading are.
-- `test_nm_cycle_c2_fixup` count bump (16→24) was not converted to a behavioural test.
+- `test_nm_cycle_c2_fixup` remains a call-site count (16→25, each site named with its anchor test in the docstring),
+  not a behavioural test. (The generator tick wire-in is now driven by `test_generator_regrade_tick.py`.)
+- A second unacked life-safety CRITICAL takes the single repeat slot (pre-existing, review D-LOW-3): fixed by
+  NM-MULTI-ALARM-REPEAT-1 (v5.109.15).
+- New HA deprecation logged: `DeviceEntry.config_entries` read at notification_manager.py ~1747 (stops in HA 2027.10);
+  fixed in v5.109.15.
 
 ## Validated
-(to be written back after live validation)
+Partial, 2026-12-23 02:57 (Madrone restarted 02:52 on v5.109.14; Wigton installed, restart held until morning because
+the house is asleep).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Install | PASS | `update.universal_room_automation_update` installed_version v5.109.14 at both houses; manifest v5.109.14 |
+| Boot | PASS | No URA ERROR or traceback in the Madrone log after restart; only the usual boot transients (sensors unavailable for 60 s, camera resolver, HomeKit device limit) |
+| D1 | PASS (so far) | 0 `ls_floor_fallback` / `ls_owner_fallback` rows since restart; Repairs `nm_*` issues: none |
+| D3 | PASS (so far) | 0 `route_reason='repeat'` rows since restart |
+| D6 | PASS, partly | `sensor.ura_notification_manager_notification_diagnostics` recipients_source=`stored`, derive_misses=2 (N_house not precomputed; recorded as observed) |
+| D2, D4, D5, D7, Wigton | PENDING | need the first night, the next summary, a daytime exterior person and the Wigton restart; due on NM-ALERTS-SIMPLICITY-1 |
