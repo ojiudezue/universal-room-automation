@@ -808,3 +808,24 @@ rows:
     reason: "own-entity"
     owner: GARAGE-ARRIVE-DEPART-AUTO-1
     note: "URA-owned button.ura_garage_im_arriving_<person_ids.slug_of(person)>"
+  - file: domain_coordinators/nm_derive.py
+    qualname: "_slugify"
+    rule: N4_SLUG
+    max_count: 1
+    reason: "pairing-resolver"
+    owner: NM-ALERTS-CYCLE1
+    note: "HA slugify wrapper used to form the mobile_app legacy notify service name"
+  - file: domain_coordinators/nm_derive.py
+    qualname: "phone_service_for_user"
+    rule: N3_FSTR_ID
+    max_count: 1
+    reason: "pairing-resolver"
+    owner: NM-ALERTS-CYCLE1
+    note: "notify service = HA mobile_app legacy name from the registry config entry device_name (user_id + OS matched via registry); verified by has_service, misses counted in derive_misses"
+  - file: domain_coordinators/nm_derive.py
+    qualname: "phone_service_for_user"
+    rule: N4_SLUG
+    max_count: 1
+    reason: "pairing-resolver"
+    owner: NM-ALERTS-CYCLE1
+    note: "same construction as the N3 row"

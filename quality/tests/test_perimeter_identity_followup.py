@@ -327,6 +327,21 @@ from custom_components.universal_room_automation.domain_coordinators.notificatio
 from test_imsg_audit_fix_1 import _drain, _make_db  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _pre_nm_cycle1_paging(monkeypatch):
+    """NM alerts cycle 1 D3/D4 changed paging for exterior_person (page once;
+    home and awake = one quiet push). These tests pin the quiet-follow-up
+    contract on the pre-cycle paging shape, so both are switched off here
+    via their kill switches; the new behaviour is covered in
+    test_nm_page_once.py / test_nm_home_awake_quiet.py."""
+    import inspect
+    # The collection-time bound class's own module (see the note above on
+    # lazy imports after suite-wide module eviction).
+    _nm_mod = inspect.getmodule(NotificationManager)
+    monkeypatch.setattr(_nm_mod, "NM_REPEAT_LIFE_SAFETY_ONLY", False)
+    monkeypatch.setattr(_nm_mod, "NM_HOME_AWAKE_STATES", frozenset())
+
+
 def _pushover_data(hass):
     calls = [c for c in hass.services.async_call.await_args_list
              if c.args[:2] == ("notify", "pushover")]

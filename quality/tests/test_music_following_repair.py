@@ -1835,7 +1835,7 @@ async def test_mf_digest_line_reaches_delivered_nm_digest(rig, mods):
     sent = []
 
     class _DB:
-        async def get_pending_digest(self, pid):
+        async def get_pending_digest(self, pid, **_kw):
             return []
 
         async def count_no_route_since(self, pid, since):
@@ -1859,7 +1859,12 @@ async def test_mf_digest_line_reaches_delivered_nm_digest(rig, mods):
         return False
 
     nm_like._deliver_digest = _deliver
-    await NM._fire_digest(nm_like, "person.oji_udezue", {})
+    # NM alerts cycle 1: digest path forces the held trip-wire check.
+    async def _no_tripwire(**_k):
+        return None
+
+    nm_like._check_held_tripwire = _no_tripwire
+    await NM._fire_digest(nm_like, "person.oji_udezue", {"nm_person_delivery_pref": "digest"})
     assert sent and sent[0].endswith("Music following, last 24 h: 1 moves, 1 played.")
 
 

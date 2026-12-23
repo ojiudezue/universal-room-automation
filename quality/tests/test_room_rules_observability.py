@@ -478,7 +478,7 @@ def test_room_rules_line_reaches_delivered_nm_digest():
     sent = []
 
     class _DB:
-        async def get_pending_digest(self, pid):
+        async def get_pending_digest(self, pid, **_kw):
             return []
 
         async def count_no_route_since(self, pid, since):
@@ -501,9 +501,14 @@ def test_room_rules_line_reaches_delivered_nm_digest():
         return False
 
     nm_like._deliver_digest = _deliver
+    # NM alerts cycle 1: digest path forces the held trip-wire check.
+    async def _no_tripwire(**_k):
+        return None
+
+    nm_like._check_held_tripwire = _no_tripwire
     with patch.object(_m("room_rules_health"), "digest_section",
                       lambda hass: "Room rules, last 24 h: 2 ran."):
-        run(NM._fire_digest(nm_like, "person.oji_udezue", {}))
+        run(NM._fire_digest(nm_like, "person.oji_udezue", {"nm_person_delivery_pref": "digest"}))
     assert sent and sent[0].endswith("Room rules, last 24 h: 2 ran.")
 
 
