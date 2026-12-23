@@ -38,6 +38,7 @@ from .energy_const import (
     ENVOY_RESERVE_UNIQUE_SUFFIX,
     ENVOY_SOC_UNIQUE_SUFFIX,
     STORAGE_MODE_CLOUD_TO_LOCAL,
+    WRITE_VERIFY_NM_CRITICAL_AFTER_S,
     WRITE_VERIFY_NM_SURFACES,
     WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID,
     WRITE_VERIFY_SURFACE_RESERVE,
@@ -197,6 +198,11 @@ class WriteVerifier:
         self._mismatch_counts = _MismatchCounts()
         # Reversion coalesce — one anomaly per standing reversion per surface.
         self._last_reversion_at_by_surface: dict[str, datetime] = {}
+        # NM alerts cycle 1 D7b: when a surface's first divergence alert
+        # (mismatch / reverted) fired; cleared when the surface verifies or
+        # retires STALE. In memory: after a restart a still-REVERTED surface
+        # re-seeds it on its first sweep (escalation clock restarts at boot).
+        self._first_div_alert_at: dict[str, datetime] = {}
         # Once-per-boot INFO log for disabled surfaces (no oracle configured).
         self._disabled_logged: set[str] = set()
         # Fix-up A/B-HIGH-1 — per-surface pending-check cancel handle.
@@ -1078,7 +1084,10 @@ class WriteVerifier:
                 "Check the Enpower device link."
             ),
             alert_type="mismatch",
+            # NM alerts cycle 1 D7b ladder: first alert HIGH.
+            severity="high",
         )
+        self._first_div_alert_at.setdefault(surface, dt_util.utcnow())
 
     # ------------------------------------------------------------------
     # Reversion sweep — called from _async_decision_cycle tail
@@ -1195,6 +1204,7 @@ class WriteVerifier:
         if status == STATUS_UNMAPPED or matched:
             # Successful verified — reset coalesce so a future flip re-fires.
             self._last_reversion_at_by_surface.pop(surface, None)
+            self._first_div_alert_at.pop(surface, None)
             if surface == WRITE_VERIFY_SURFACE_RESERVE:
                 self._cloud_stale_sweep_latch = None
             # H1 (2026-07-13) — SECONDARY WITNESS. Under cloud-first
@@ -1240,6 +1250,7 @@ class WriteVerifier:
                 # Clear coalesce so a genuine future flip can re-fire
                 # cleanly on the fresh (superseding) record.
                 self._last_reversion_at_by_surface.pop(surface, None)
+                self._first_div_alert_at.pop(surface, None)
                 _LOGGER.info(
                     "WriteVerifier: %s RETIRED as STALE "
                     "(commanded=%s no longer desired; desire=%s == oracle=%s)",
@@ -1287,6 +1298,7 @@ class WriteVerifier:
                 rec.verified_at = now.isoformat()
                 rec.status = STATUS_STALE
             self._last_reversion_at_by_surface.pop(surface, None)
+            self._first_div_alert_at.pop(surface, None)
             _LOGGER.info(
                 "WriteVerifier: %s sweep — desire stale (blind?) — "
                 "standing down (desired_stamped_at=%s, commanded=%s, "
@@ -1312,6 +1324,10 @@ class WriteVerifier:
             _LOGGER.debug(
                 "WriteVerifier: %s still REVERTED (coalesced, no re-emit)",
                 surface,
+            )
+            # NM alerts cycle 1 D7b: still diverged -> age escalation.
+            await self._maybe_escalate_persistent(
+                surface, commanded, oracle_raw, now,
             )
             return
         # EC reserve oracle phase 2 D3 — AFTER the B-MED-2 coalesce, and
@@ -1369,6 +1385,38 @@ class WriteVerifier:
                 "it. Check the Enphase app."
             ),
             alert_type="reverted",
+            # NM alerts cycle 1 D7b ladder: first alert HIGH.
+            severity="high",
+        )
+        self._first_div_alert_at.setdefault(surface, now)
+
+    async def _maybe_escalate_persistent(
+        self, surface: str, commanded: Any, oracle_raw: Any, now: datetime,
+    ) -> None:
+        """D7b: a surface still diverged WRITE_VERIFY_NM_CRITICAL_AFTER_S
+        after its first alert -> one CRITICAL `persistent_mismatch` (own
+        latch key, so HIGH then CRITICAL can both fire the same day)."""
+        if WRITE_VERIFY_NM_CRITICAL_AFTER_S <= 0:
+            return
+        if self.is_pending_episode_active(surface):
+            return
+        first = self._first_div_alert_at.get(surface)
+        if first is None:
+            self._first_div_alert_at[surface] = now
+            return
+        if (now - first).total_seconds() < WRITE_VERIFY_NM_CRITICAL_AFTER_S:
+            return
+        await self._maybe_fire_nm(
+            surface,
+            title=f"Envoy write still not applied: {surface}",
+            message=(
+                f"URA commanded {surface}={commanded!r} but the Enphase cloud "
+                f"still reports {oracle_raw!r} more than "
+                f"{WRITE_VERIFY_NM_CRITICAL_AFTER_S // 60} min after the "
+                "first alert. Check the Enphase app."
+            ),
+            alert_type="persistent_mismatch",
+            severity="critical",
         )
 
     async def _witness_compare(self, surface: str, commanded: Any) -> None:

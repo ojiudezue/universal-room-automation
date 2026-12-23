@@ -25,6 +25,21 @@ from custom_components.universal_room_automation.domain_coordinators.base import
 SKIP = "repeat_skipped_one_per_visit"
 
 
+
+@pytest.fixture(autouse=True)
+def _nm_cycle1_repeat_all_criticals(monkeypatch):
+    """NM alerts cycle 1 D3: these tests cover the repeat engine for
+    non-life-safety CRITICALs, which now runs only under the kill switch
+    NM_REPEAT_LIFE_SAFETY_ONLY=False (pre-cycle). Scoped, auto-restored."""
+    from custom_components.universal_room_automation.domain_coordinators import (
+        notification_manager as _nm_c1,
+    )
+    monkeypatch.setattr(_nm_c1, "NM_REPEAT_LIFE_SAFETY_ONLY", False)
+    # D4 home-awake one-quiet-push off too (its kill switch): these rigs
+    # page security hazards in home states to exercise the repeat engine.
+    monkeypatch.setattr(_nm_c1, "NM_HOME_AWAKE_STATES", frozenset())
+    yield
+
 @pytest.fixture(autouse=True)
 def _gate_on(monkeypatch):
     # Literal (not the imported constant) so a mutation of the shipped

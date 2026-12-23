@@ -46,6 +46,21 @@ from datetime import datetime as _datetime
 # tests then compared naive stamps with an aware clock, red in the full suite,
 # green alone). Now: a per-test, auto-restored pin on the dt_util that the
 # NotificationManager under test actually reads.
+
+from custom_components.universal_room_automation.domain_coordinators import (  # noqa: E402
+    notification_manager as _nm_c1_mod,
+)
+
+
+@pytest.fixture(autouse=True)
+def _nm_cycle1_pre_cycle_gates(monkeypatch):
+    """NM alerts cycle 1: these tests pin the pre-cycle per-channel fan-out
+    of security alerts. D4 (home-awake one quiet push) is off via its kill
+    switch NM_HOME_AWAKE_STATES=frozenset(); D4 is covered in
+    test_nm_home_awake_quiet.py. Scoped, auto-restored."""
+    monkeypatch.setattr(_nm_c1_mod, "NM_HOME_AWAKE_STATES", frozenset())
+    yield
+
 @pytest.fixture(autouse=True)
 def _d7_naive_nm_clock(monkeypatch):
     import test_notification_manager as _tnm
@@ -313,7 +328,7 @@ class TestD2ForceImmediateOverride:
         nm._send_whatsapp.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_security_image_survives_global_dnd_early_return_with_all_immediate_pref_recipients(self):
+    async def test_security_image_survives_global_dnd_early_return_with_all_immediate_pref_recipients(self, monkeypatch):
         """rev-2 HIGH-1 / L4′ acceptance test — EXACT name required.
 
         Setup: quiet hours ON, all recipients IMMEDIATE-pref, no
@@ -328,6 +343,9 @@ class TestD2ForceImmediateOverride:
         from the early-return condition (Site A) → this test fails
         (transports never awaited).
         """
+        # NM alerts cycle 1: pinned under the hold kill switch (with it on
+        # V2 holds the alert for the summary; see test_nm_no_void.py).
+        monkeypatch.setattr(_nm_c1_mod, "NM_HOLD_FOR_SUMMARY_ENABLED", False)
         from custom_components.universal_room_automation.const import (
             CONF_NM_PERSON_DND_BYPASS_SEVERITIES,
         )
@@ -373,11 +391,14 @@ class TestD2ForceImmediateOverride:
         )
 
     @pytest.mark.asyncio
-    async def test_force_immediate_respects_recipient_dnd_bypass(self):
+    async def test_force_immediate_respects_recipient_dnd_bypass(self, monkeypatch):
         """L9: quiet hours + security-image + recipient WITHOUT matching
         DND bypass (IMMEDIATE-pref) → NOT delivered; audit row records
         the named DND-suppression reason (INV-1 does not override DND).
         """
+        # NM alerts cycle 1: pinned under the hold kill switch (with it on
+        # V2 holds the alert for the summary; see test_nm_no_void.py).
+        monkeypatch.setattr(_nm_c1_mod, "NM_HOLD_FOR_SUMMARY_ENABLED", False)
         from custom_components.universal_room_automation.const import (
             CONF_NM_PERSON_DND_BYPASS_SEVERITIES,
         )
@@ -599,10 +620,13 @@ class TestD2AuditRows:
         assert "enriched_llmvision" in ring_reasons, ring_reasons
 
     @pytest.mark.asyncio
-    async def test_audit_row_route_reason_dnd_suppressed_security_image(self):
+    async def test_audit_row_route_reason_dnd_suppressed_security_image(self, monkeypatch):
         """L9: quiet hours + no bypass matching MEDIUM → the audit row
         carries the DND-suppressed-security-image constant (not the
         legacy `"dnd_suppressed"` string)."""
+        # NM alerts cycle 1: pinned under the hold kill switch (with it on
+        # V2 holds the alert for the summary; see test_nm_no_void.py).
+        monkeypatch.setattr(_nm_c1_mod, "NM_HOLD_FOR_SUMMARY_ENABLED", False)
         from custom_components.universal_room_automation.const import (
             CONF_NM_PERSON_DND_BYPASS_SEVERITIES,
         )

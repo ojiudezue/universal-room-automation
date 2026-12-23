@@ -353,7 +353,8 @@ async def test_reversion_sweep_detects_silent_flip(hass, monkeypatch):
     async def _fake_emit(surface, type_str, extra):
         emitted.append(type_str)
 
-    async def _fake_nm(surface, title, message, alert_type="mismatch"):
+    async def _fake_nm(surface, title, message, alert_type="mismatch", **_kw):
+        # NM alerts cycle 1 D7b: callers now pass `severity=` too.
         coord._nm_calls.append({"title": title, "alert_type": alert_type})
 
     v._emit_anomaly = _fake_emit  # type: ignore[assignment]

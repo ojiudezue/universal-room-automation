@@ -33,6 +33,10 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# NM alerts cycle 1 D2: channel of a held-for-summary row. Must equal
+# notification_manager.NM_DIGEST_FALLBACK_CHANNEL (pinned by a test).
+NM_HELD_CHANNEL = "digest"
+
 # EC-COST-AND-FORECAST-MATH-1 D1: columns added to arbitrage_cycles by the
 # guarded ALTER after its CREATE TABLE. accrual: 'charge' (legacy charge-time
 # rows) | 'discharge' (discharge-time rows). basis_source: 'inventory' |
@@ -4908,7 +4912,14 @@ class UniversalRoomDatabase:
             _LOGGER.error("Error fetching last notification: %s", e)
             return None
 
-    async def get_pending_digest(self, person_id: str) -> list[dict]:
+    async def get_pending_digest(
+        self,
+        person_id: str,
+        *,
+        include_held: bool = False,
+        since_iso: str | None = None,
+        before_iso: str | None = None,
+    ) -> list[dict]:
         """Get pending digest notifications for a person.
 
         NM-IMAGE-1 (2026-08-11, D3 / rev-2 MED-2): excludes rows whose
@@ -4918,24 +4929,51 @@ class UniversalRoomDatabase:
         this filter, LOW/MEDIUM audit rows (e.g. `dnd_suppressed` audit
         rows for MEDIUM alerts) get pulled into the next digest body and
         the operator sees a bare "Perimeter Alert — [audit]" line.
+
+        NM alerts cycle 1 D2.5 (V4), ``include_held=True``: also reads the
+        held-for-summary rows (``channel='digest'``) at any severity, and
+        only real rows (``dry_run = 0``). The widening is by channel, never
+        by severity: HIGH audit rows (channel NULL or a fired list) cannot
+        match. ``since_iso`` / ``before_iso`` bound ``timestamp`` (D2.6
+        lookback). ``include_held=False`` is the pre-cycle query verbatim.
         """
         try:
             async with self._db_read() as db:
                 db.row_factory = aiosqlite.Row
-                cursor = await db.execute("""
-                    SELECT * FROM notification_log
-                    WHERE person_id = ? AND delivered = 0
-                      AND severity IN ('LOW', 'MEDIUM')
-                      AND message != '[audit]'
-                    ORDER BY timestamp
-                """, (person_id,))
+                if not include_held:
+                    cursor = await db.execute("""
+                        SELECT * FROM notification_log
+                        WHERE person_id = ? AND delivered = 0
+                          AND severity IN ('LOW', 'MEDIUM')
+                          AND message != '[audit]'
+                        ORDER BY timestamp
+                    """, (person_id,))
+                else:
+                    sql = """
+                        SELECT * FROM notification_log
+                        WHERE person_id = ? AND delivered = 0
+                          AND message != '[audit]'
+                          AND dry_run = 0
+                          AND (severity IN ('LOW', 'MEDIUM') OR channel = ?)
+                    """
+                    params: list[Any] = [person_id, NM_HELD_CHANNEL]
+                    if since_iso is not None:
+                        sql += " AND timestamp >= ?"
+                        params.append(since_iso)
+                    if before_iso is not None:
+                        sql += " AND timestamp < ?"
+                        params.append(before_iso)
+                    sql += " ORDER BY timestamp"
+                    cursor = await db.execute(sql, tuple(params))
                 rows = await cursor.fetchall()
                 return [dict(row) for row in rows]
         except Exception as e:
             _LOGGER.error("Error fetching pending digest: %s", e)
             return []
 
-    async def mark_digest_delivered(self, person_id: str, max_id: int) -> None:
+    async def mark_digest_delivered(
+        self, person_id: str, max_id: int, *, include_held: bool = False,
+    ) -> None:
         """Mark pending digest items with ``id <= max_id`` as delivered.
 
         NM-DIGEST-MARK-RACE-1 (2026-11-15): ``max_id`` is the high-water
@@ -4967,15 +5005,46 @@ class UniversalRoomDatabase:
         """
         try:
             async with self._db() as db:
-                await db.execute("""
-                    UPDATE notification_log SET delivered = 2
-                    WHERE person_id = ? AND delivered = 0
-                      AND severity IN ('LOW', 'MEDIUM')
-                      AND id <= ?
-                """, (person_id, max_id))
+                if not include_held:
+                    await db.execute("""
+                        UPDATE notification_log SET delivered = 2
+                        WHERE person_id = ? AND delivered = 0
+                          AND severity IN ('LOW', 'MEDIUM')
+                          AND id <= ?
+                    """, (person_id, max_id))
+                else:
+                    # NM alerts cycle 1 D2.5: widened by CHANNEL (held rows
+                    # at any severity), never by severity; same id bound.
+                    await db.execute("""
+                        UPDATE notification_log SET delivered = 2
+                        WHERE person_id = ? AND delivered = 0
+                          AND (severity IN ('LOW', 'MEDIUM') OR channel = ?)
+                          AND id <= ?
+                    """, (person_id, NM_HELD_CHANNEL, max_id))
                 await db.commit()
         except Exception as e:
             _LOGGER.error("Error marking digest delivered: %s", e)
+
+    async def count_held_unsummarised_before(
+        self, channel: str, before_iso: str,
+    ) -> int:
+        """NM alerts cycle 1 D2.7 trip-wire input: real held rows
+        (``channel``, ``delivered=0``, ``dry_run=0``) older than
+        ``before_iso``. Read-only."""
+        try:
+            async with self._db_read() as db:
+                cursor = await db.execute("""
+                    SELECT COUNT(*) FROM notification_log
+                    WHERE channel = ? AND delivered = 0
+                      AND message != '[audit]'
+                      AND dry_run = 0
+                      AND timestamp < ?
+                """, (channel, before_iso))
+                row = await cursor.fetchone()
+                return int(row[0]) if row else 0
+        except Exception as e:
+            _LOGGER.error("Error counting held notifications: %s", e)
+            return 0
 
     async def count_no_route_since(self, person_id: str, since_iso: str) -> int:
         """NM-NO-CHANNEL-FIRED-1: count this recipient's ``no_channel_fired``

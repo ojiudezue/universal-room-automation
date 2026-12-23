@@ -431,9 +431,15 @@ def test_fix5_authority_gate_behavior():
 
     class _Fake:
         _operator_person_entities = ns["_operator_person_entities"]
+        # NM alerts cycle 1 D6: the helper reads recipients through the one
+        # accessor and excludes life-safety-only residents.
+        _ls_only_ids: set = set()
 
         def __init__(self, config):
             self._config = config
+
+        def persons(self, include_derived=True):
+            return list(self._config.get("nm_persons") or [])
 
     # (a) unauthorized security hazard
     f_a = _Fake({

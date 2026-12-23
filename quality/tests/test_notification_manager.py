@@ -462,8 +462,10 @@ class TestAckStateMachine:
 class TestDigestFormatting:
     """Test digest message formatting."""
 
-    def test_format_digest_groups_by_coordinator(self):
-        """Digest groups notifications by coordinator."""
+    def test_format_digest_groups_by_coordinator(self, monkeypatch):
+        """Digest groups notifications by coordinator (pre-cycle renderer,
+        NM alerts cycle 1 D5 kill switch NM_DIGEST_GROUPING_ENABLED=False)."""
+        monkeypatch.setattr(_nm_mod, "NM_DIGEST_GROUPING_ENABLED", False)
         hass = _make_hass()
         nm = NotificationManager(hass, _make_config())
         items = [

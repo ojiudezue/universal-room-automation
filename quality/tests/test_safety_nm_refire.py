@@ -512,6 +512,9 @@ async def test_d7_urgent_value_is_case_insensitive(monkeypatch, clock):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("schedule", ["standard", "fast_start", "urgent"])
 async def test_d7_schedule_never_changes_non_life_safety(monkeypatch, clock, schedule):
+    # NM alerts cycle 1 D3: a non-life-safety CRITICAL repeats only under the
+    # NM_REPEAT_LIFE_SAFETY_ONLY=False kill switch (pre-cycle schedule).
+    monkeypatch.setattr(nm_mod, "NM_REPEAT_LIFE_SAFETY_ONLY", False)
     r = _NMRig(monkeypatch, clock, schedule=schedule, hazard="reserve_soc")
     await r.alert()
     assert r.at_age(0) == (300, "phase1")

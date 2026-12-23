@@ -9703,10 +9703,25 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             {"value": "CRITICAL", "label": "Critical"},
         ]
 
+        # NM alerts cycle 1 D6.5: an ABSENT enable key defaults to the NM's
+        # derived value (companion True when a derived recipient has a phone
+        # app), so a click-through save stores what the house already does.
+        # A stored key is shown verbatim (INV-EXPLICIT).
+        _nm = (self.hass.data.get(DOMAIN, {}) or {}).get("notification_manager")
+
+        def _enabled_default(key: str, channel: str) -> bool:
+            derived = False
+            if _nm is not None and hasattr(_nm, "_channel_enabled"):
+                try:
+                    derived = bool(_nm._channel_enabled(channel))  # noqa: SLF001
+                except Exception:  # noqa: BLE001
+                    derived = False
+            return self._get_current(key, derived)
+
         data_schema = vol.Schema({
             vol.Optional(
                 CONF_NM_PUSHOVER_ENABLED,
-                default=self._get_current(CONF_NM_PUSHOVER_ENABLED, False),
+                default=_enabled_default(CONF_NM_PUSHOVER_ENABLED, "pushover"),
             ): selector.BooleanSelector(),
             vol.Optional(
                 CONF_NM_PUSHOVER_SEVERITY,
@@ -9720,7 +9735,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             ): selector.TextSelector(),
             vol.Optional(
                 CONF_NM_COMPANION_ENABLED,
-                default=self._get_current(CONF_NM_COMPANION_ENABLED, False),
+                default=_enabled_default(CONF_NM_COMPANION_ENABLED, "companion"),
             ): selector.BooleanSelector(),
             vol.Optional(
                 CONF_NM_COMPANION_SEVERITY,
@@ -9730,7 +9745,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             ),
             vol.Optional(
                 CONF_NM_WHATSAPP_ENABLED,
-                default=self._get_current(CONF_NM_WHATSAPP_ENABLED, False),
+                default=_enabled_default(CONF_NM_WHATSAPP_ENABLED, "whatsapp"),
             ): selector.BooleanSelector(),
             vol.Optional(
                 CONF_NM_WHATSAPP_SEVERITY,
@@ -9740,7 +9755,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             ),
             vol.Optional(
                 CONF_NM_IMESSAGE_ENABLED,
-                default=self._get_current(CONF_NM_IMESSAGE_ENABLED, False),
+                default=_enabled_default(CONF_NM_IMESSAGE_ENABLED, "imessage"),
             ): selector.BooleanSelector(),
             vol.Optional(
                 CONF_NM_IMESSAGE_SEVERITY,
@@ -9750,7 +9765,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             ),
             vol.Optional(
                 CONF_NM_TTS_ENABLED,
-                default=self._get_current(CONF_NM_TTS_ENABLED, False),
+                default=_enabled_default(CONF_NM_TTS_ENABLED, "tts"),
             ): selector.BooleanSelector(),
             vol.Optional(
                 CONF_NM_TTS_SEVERITY,
@@ -9766,7 +9781,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             ),
             vol.Optional(
                 CONF_NM_LIGHTS_ENABLED,
-                default=self._get_current(CONF_NM_LIGHTS_ENABLED, False),
+                default=_enabled_default(CONF_NM_LIGHTS_ENABLED, "lights"),
             ): selector.BooleanSelector(),
             vol.Optional(
                 CONF_NM_LIGHTS_SEVERITY,
@@ -9839,9 +9854,28 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             {"value": NM_DELIVERY_OFF, "label": "Off"},
         ]
 
+        # NM alerts cycle 1 D6.5: no saved recipients yet -> pre-fill the
+        # registry-derived owner and the owner's phone notify service.
+        _owner_entity = ""
+        _owner_service = ""
+        _stored = {**self._config_entry.data, **self._config_entry.options}
+        if CONF_NM_PERSONS not in _stored:
+            _nm = (self.hass.data.get(DOMAIN, {}) or {}).get("notification_manager")
+            try:
+                _derived = _nm.persons() if _nm is not None else []
+            except Exception:  # noqa: BLE001
+                _derived = []
+            for _p in _derived:
+                if _p.get("_life_safety_only"):
+                    continue
+                _owner_entity = _p.get(CONF_NM_PERSON_ENTITY, "") or ""
+                _owner_service = _p.get(CONF_NM_PERSON_COMPANION_SERVICE, "") or ""
+                break
+
         data_schema = vol.Schema({
             vol.Required(
                 CONF_NM_PERSON_ENTITY,
+                **({"default": _owner_entity} if _owner_entity else {}),
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="person")
             ),
@@ -9855,7 +9889,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             ): selector.TextSelector(),
             vol.Optional(
                 CONF_NM_PERSON_COMPANION_SERVICE,
-                default="",
+                default=_owner_service,
             ): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
             ),

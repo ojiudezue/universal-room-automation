@@ -774,6 +774,12 @@ def _criticals(c):
     return [n for n in c.nm if n.get("severity") == "critical"]
 
 
+def _pages(c):
+    """NM alerts cycle 1 D7b: a first mismatch / reverted alert now pages at
+    HIGH (ladder); these tests pin that it still pages, at HIGH or above."""
+    return [n for n in c.nm if n.get("severity") in ("high", "critical")]
+
+
 @pytest.mark.asyncio
 async def test_check_cloud_stale_local_confirms_no_critical(sh, clock):
     """commanded 15, cloud 10, local 15 → CLOUD_STALE, one anomaly, no NM."""
@@ -795,8 +801,8 @@ async def test_check_mismatch_local_disagrees_still_critical(sh, clock):
     wv = c._write_verifier
     await wv._check(SURFACE, 15, clock.t - timedelta(minutes=20))
     assert wv._records[SURFACE].status == ewv.STATUS_MISMATCH
-    assert len(_criticals(c)) == 1
-    assert "not applied" in _criticals(c)[0]["title"]
+    assert len(_pages(c)) == 1
+    assert "not applied" in _pages(c)[0]["title"]
 
 
 @pytest.mark.asyncio
@@ -806,7 +812,7 @@ async def test_check_local_confirms_boundary_at_deadband(sh, clock):
     c, s = sh(soc=60, cloud=10, local=17)
     _ready_check(c, s, clock, 15)
     await c._write_verifier._check(SURFACE, 15, clock.t - timedelta(minutes=20))
-    assert len(_criticals(c)) == 1
+    assert len(_pages(c)) == 1
     c2, s2 = sh(soc=60, cloud=10, local=16)
     _ready_check(c2, s2, clock, 15)
     await c2._write_verifier._check(SURFACE, 15, clock.t - timedelta(minutes=20))
@@ -820,7 +826,7 @@ async def test_check_local_unavailable_falls_back_critical(sh, clock):
     c, s = sh(soc=60, cloud=10, local=None)
     _ready_check(c, s, clock, 15)
     await c._write_verifier._check(SURFACE, 15, clock.t - timedelta(minutes=20))
-    assert len(_criticals(c)) == 1
+    assert len(_pages(c)) == 1
 
 
 @pytest.mark.asyncio
@@ -829,7 +835,7 @@ async def test_check_kill_switch_restores_critical(sh, clock, monkeypatch):
     c, s = sh(soc=60, cloud=10, local=15)
     _ready_check(c, s, clock, 15)
     await c._write_verifier._check(SURFACE, 15, clock.t - timedelta(minutes=20))
-    assert len(_criticals(c)) == 1
+    assert len(_pages(c)) == 1
 
 
 @pytest.mark.asyncio
@@ -847,7 +853,7 @@ async def test_sweep_cloud_stale_no_reverted_nm(sh, clock):
     _ready_check(c2, s2, clock, 15)
     await c2._write_verifier._sweep_surface(s2, SURFACE)
     assert len(anomalies(c2, "write_reverted")) == 1
-    assert len(_criticals(c2)) == 1
+    assert len(_pages(c2)) == 1
 
 
 @pytest.mark.asyncio
@@ -921,7 +927,7 @@ async def test_self_heal_starvation_suppressed_when_local_confirms(
         await type(wv).schedule(wv, SURFACE, 15, clock.t)
     starv = [p for p in anomalies(c, "write_verification_failed")
              if "self_heal_starvation" in str(p)]
-    assert bool(_criticals(c)) is expect_nm
+    assert bool(_pages(c)) is expect_nm
     assert bool(starv) is expect_nm
 
 
@@ -1206,7 +1212,7 @@ async def test_episode_e_cloud_stuck_no_churn_no_false_critical(sh, clock):
     s._last_reserve_level_desired = 15
     s._desired_stamped_at = clock.t
     await c._write_verifier._check(SURFACE, 15, clock.t - timedelta(minutes=20))
-    assert _criticals(c) == []
+    assert _pages(c) == []
     assert c._write_verifier._records[SURFACE].status == ewv.STATUS_CLOUD_STALE
     # Local unavailable window: rule C = pre-cycle (cloud 12 vs 15 → send).
     c.local_value = None
@@ -1645,12 +1651,12 @@ async def test_fixup_non_reserve_surfaces_never_suppressed(sh, clock, monkeypatc
     s._last_charge_from_grid_desired = True
     s._desired_stamped_at = clock.t
     await wv._check("charge_from_grid", True, clock.t - timedelta(minutes=20))
-    assert any("charge_from_grid" in n["title"] for n in _criticals(c))
+    assert any("charge_from_grid" in n["title"] for n in _pages(c))
     c.nm.clear()
     wv._nm_trip_date_by_surface.clear()
     wv._records["charge_from_grid"].status = ewv.STATUS_OK
     await wv._sweep_surface(s, "charge_from_grid")
-    assert any("reverted" in n["title"] for n in _criticals(c))
+    assert any("reverted" in n["title"] for n in _pages(c))
     c.nm.clear()
     wv._nm_trip_date_by_surface.clear()
     monkeypatch.setattr(

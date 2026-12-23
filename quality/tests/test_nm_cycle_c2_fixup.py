@@ -400,14 +400,24 @@ def test_helper_call_count_at_all_eight_sites():
     anchored by test_nm_repeat_home_cap.py::test_budget_never_applies_to_life_safety.
     15→16: the first-hour cap exclusion in ``_repeat_home_cap_reached`` now
     on one line (anchored by test_life_safety_never_capped_at_home).
+
+    NM alerts cycle 1 (2026-12-23): 16→24. Eight new union-helper consumers,
+    each behaviourally anchored: silence exemption (test_nm_ls_floor::
+    test_silence_exempts_ls_high), per-person `_ls_high` (test_nm_ls_floor::
+    test_floor_fallback_*), life-safety-only loop skip and router / label
+    class filter (test_nm_out_of_box::test_class_filter_*), the hold helper
+    guard (test_nm_no_void::test_ls_never_held_*), the home-awake gate
+    exclusion (test_nm_home_awake_quiet::test_ls_never_quieted), D3 page-once
+    gate (test_nm_page_once::test_*), D3 boot-restore drop
+    (test_restore_drops_non_ls_slot), D5 urgent grouping.
     """
     import pathlib
     src = (pathlib.Path(__file__).resolve().parents[2]
            / "custom_components/universal_room_automation/domain_coordinators"
            / "notification_manager.py").read_text()
     calls = src.count("is_life_safety_hazard(self.hass,")
-    assert calls == 16, (
-        f"Expected 16 helper call sites, found {calls}. A grep-evading "
+    assert calls == 24, (
+        f"Expected 24 helper call sites, found {calls}. A grep-evading "
         "inline-literal bypass has likely been introduced at one of the "
         "sites (I-C2-LS invariant regression)."
     )

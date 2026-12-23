@@ -24,6 +24,21 @@ from test_safety_nm_refire import (  # noqa: F401  (clock is a fixture)
 _SCHED_KEY = "nm_life_safety_repeat_schedule"
 
 
+
+@pytest.fixture(autouse=True)
+def _nm_cycle1_repeat_all_criticals(monkeypatch):
+    """NM alerts cycle 1 D3: these tests cover the repeat engine for
+    non-life-safety CRITICALs, which now runs only under the kill switch
+    NM_REPEAT_LIFE_SAFETY_ONLY=False (pre-cycle). Scoped, auto-restored."""
+    from custom_components.universal_room_automation.domain_coordinators import (
+        notification_manager as _nm_c1,
+    )
+    monkeypatch.setattr(_nm_c1, "NM_REPEAT_LIFE_SAFETY_ONLY", False)
+    # D4 home-awake one-quiet-push off too (its kill switch): these rigs
+    # page security hazards in home states to exercise the repeat engine.
+    monkeypatch.setattr(_nm_c1, "NM_HOME_AWAKE_STATES", frozenset())
+    yield
+
 def _repeat_delays(rig):
     return [d for d, cb in rig.later if getattr(cb, "__name__", "") == "_repeat_alert"]
 
