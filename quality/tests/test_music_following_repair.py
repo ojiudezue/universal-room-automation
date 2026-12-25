@@ -1864,6 +1864,13 @@ async def test_mf_digest_line_reaches_delivered_nm_digest(rig, mods):
         return None
 
     nm_like._check_held_tripwire = _no_tripwire
+
+    # NM-REPEAT-SCHEDULE-GENTLE-1: no unacked life-safety alarm -> no line.
+    async def _no_ls_line(_pid):
+        return ""
+
+    nm_like._ls_unacked_summary_lines = _no_ls_line
+    nm_like._ls_mark_summary_rendered = lambda _pid: None
     await NM._fire_digest(nm_like, "person.oji_udezue", {"nm_person_delivery_pref": "digest"})
     assert sent and sent[0].endswith("Music following, last 24 h: 1 moves, 1 played.")
 

@@ -44,16 +44,19 @@ def _mock_db(active_row):
     db.get_active_cooldown = AsyncMock(return_value=None)
     db.get_last_notification = AsyncMock(return_value=None)
     db.get_notifications_today = AsyncMock(return_value=[])
+    # A non-life-safety active row makes recovery look for an older
+    # life-safety row first (NM-MULTI-ALERT-TRACKING-1): none here.
+    db.get_active_criticals = AsyncMock(return_value=[active_row] if active_row else [])
     return db
 
 
-def _row(age_hours):
+def _row(age_hours, hazard="smoke"):
     ts = (dt_util.utcnow() - timedelta(hours=age_hours)).isoformat()
     return {
         "coordinator_id": "safety",
         "title": "Smoke",
         "message": "Alarm",
-        "hazard_type": "smoke",
+        "hazard_type": hazard,
         "location": "kitchen",
         "timestamp": ts,
     }
@@ -62,11 +65,19 @@ def _row(age_hours):
 class TestRecoveryAgeBound:
     """Freshness bound on _recover_state_from_db."""
 
-    def test_stale_unacked_critical_is_skipped(self, caplog):
-        """25h-old unacked CRITICAL must NOT arm REPEATING."""
+    def test_stale_unacked_critical_is_skipped(self, caplog, monkeypatch):
+        """25h-old unacked non-life-safety CRITICAL must NOT arm REPEATING.
+
+        NM-REPEAT-SCHEDULE-GENTLE-1 2.12: the bound applies to
+        non-life-safety rows only (life safety is never dropped by age:
+        test_nm_gentle_single_slot_recovery_keeps_old_ls). A non-life-safety
+        slot is restored only under NM_REPEAT_LIFE_SAFETY_ONLY=False."""
+        monkeypatch.setattr(nm_mod, "NM_REPEAT_LIFE_SAFETY_ONLY", False)
         hass = _make_hass()
         nm = NotificationManager(hass, _make_config())
-        hass.data["universal_room_automation"] = {"database": _mock_db(_row(25.0))}
+        hass.data["universal_room_automation"] = {
+            "database": _mock_db(_row(25.0, "reserve_soc")),
+        }
         import logging
         with caplog.at_level(logging.INFO):
             _run(nm._recover_state_from_db())
@@ -98,7 +109,7 @@ class TestRecoveryAgeBound:
             "kill switch (0) must restore unbounded recovery"
         )
 
-    def test_zombie_repeating_reset_to_idle_after_recovery_skip(self):
+    def test_zombie_repeating_reset_to_idle_after_recovery_skip(self, monkeypatch):
         """MED-1 fix-up: pre-fix boot persisted alert_state=repeating,
         this boot skipped the stale row -> _active_alert_data is None.
         restore_persistence_state must reset REPEATING -> IDLE so
@@ -106,8 +117,11 @@ class TestRecoveryAgeBound:
         """
         hass = _make_hass()
         nm = NotificationManager(hass, _make_config())
-        # Step 1: recovery skips the stale row.
-        hass.data["universal_room_automation"] = {"database": _mock_db(_row(50.0))}
+        # Step 1: recovery skips the stale (non-life-safety, 2.12) row.
+        monkeypatch.setattr(nm_mod, "NM_REPEAT_LIFE_SAFETY_ONLY", False)
+        hass.data["universal_room_automation"] = {
+            "database": _mock_db(_row(50.0, "reserve_soc")),
+        }
         _run(nm._recover_state_from_db())
         assert nm.alert_state == AlertState.IDLE
         assert nm._active_alert_data is None
@@ -126,3 +140,15 @@ class TestRecoveryAgeBound:
         hass.data["universal_room_automation"] = {"database": _mock_db(row)}
         _run(nm._recover_state_from_db())
         assert nm.alert_state == AlertState.REPEATING
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _nm_gentle_pinned_off(monkeypatch):
+    """NM-REPEAT-SCHEDULE-GENTLE-1: these tests pin the pre-cycle repeat
+    cadence (one paging round on every channel per _repeat_alert call); they
+    run under the kill switch. Gentle schedule: test_nm_gentle_*."""
+    from _nm_gentle_pin import pin_gentle_off
+    pin_gentle_off(monkeypatch, globals().get("nm_mod"), globals().get("_nm_mod"))

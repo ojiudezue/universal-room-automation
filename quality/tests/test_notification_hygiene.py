@@ -17,6 +17,8 @@ from __future__ import annotations
 import ast
 import os
 
+import pytest
+
 
 HERE = os.path.dirname(__file__)
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -153,17 +155,50 @@ def test_fix2_phase_boundaries_are_correct():
     # Life-safety: default "standard" schedule = same ladder (D7) ...
     assert _interval("smoke", 0) == 300
     assert _interval("smoke", 100000) == 86400
-    # ... and the "urgent" schedule = 30 s flat at any age.
-    assert _interval("smoke", 100000, nm_life_safety_repeat_schedule="urgent") == 30
+    # NM-REPEAT-SCHEDULE-GENTLE-1 D6: the retired schedule select is no
+    # longer read; a stored "urgent" is ignored (standard ladder).
+    assert _interval("smoke", 100000, nm_life_safety_repeat_schedule="urgent") == 86400
     # Non-Safety life-safety (intruder) stays 30 s flat under the default.
     assert _interval("intruder", 100000) == 30
 
 
-def test_fix2_created_at_stamped_and_recovered_from_db():
-    # _enter_alerting stamps created_at on active_alert_data.
-    assert '"created_at": dt_util.utcnow().isoformat()' in NM_SRC
-    # _recover_state_from_db pulls the DB row's timestamp as created_at.
-    assert '"created_at": active.get("timestamp")' in NM_SRC
+@pytest.mark.asyncio
+async def test_fix2_created_at_stamped_and_recovered_from_db(monkeypatch):
+    """Behavioural (NM-REPEAT-SCHEDULE-GENTLE-1: was a source grep). With
+    the gentle switch off (autouse pin below): _enter_alerting stamps
+    created_at = now; recovery takes the DB row's timestamp."""
+    import sys
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import test_notification_manager as _tnm
+
+    nm = _tnm.NotificationManager(_tnm._make_hass(), _tnm._make_config())
+    mod = sys.modules[type(nm).__module__]
+    now = datetime(2026, 12, 25, 14, 2, tzinfo=timezone.utc)
+    monkeypatch.setattr(mod, "dt_util", SimpleNamespace(
+        utcnow=lambda: now, UTC=timezone.utc,
+        parse_datetime=lambda v: datetime.fromisoformat(v),
+    ))
+    monkeypatch.setattr(mod, "async_call_later", lambda *a, **k: (lambda: None))
+    monkeypatch.setattr(mod, "async_dispatcher_send", lambda *a, **k: None)
+    monkeypatch.setattr(nm, "_restore_ls_owner_membership", AsyncMock())
+    await nm._enter_alerting("safety", "CRITICAL", "t", "m", "smoke", "Kitchen")
+    assert nm._active_alert_data["created_at"] == "2026-12-25T14:02:00+00:00"
+    db = AsyncMock()
+    db.get_last_notification = AsyncMock(return_value=None)
+    db.get_active_critical = AsyncMock(return_value={
+        "id": 7, "coordinator_id": "safety", "hazard_type": "smoke",
+        "location": "Kitchen", "title": "t", "message": "m",
+        "timestamp": "2026-12-25T13:00:00+00:00",
+    })
+    nm2 = _tnm.NotificationManager(_tnm._make_hass(), _tnm._make_config())
+    nm2.hass.data[mod.DOMAIN]["database"] = db
+    monkeypatch.setattr(mod, "NM_LS_MULTI_ENABLED", False)
+    monkeypatch.setattr(nm2, "_restore_ls_owner_membership", AsyncMock())
+    monkeypatch.setattr(nm2, "async_refresh_today_count", AsyncMock())
+    await nm2._recover_state_from_db_inner()
+    assert nm2._active_alert_data["created_at"] == "2026-12-25T13:00:00+00:00"
 
 
 def test_fix2_diagnostics_expose_phase_and_age():
@@ -351,10 +386,6 @@ _MUTATION_ANCHORS = {
     "FIX2_LADDER_DAILY": (
         "domain_coordinators/notification_manager.py",
         "return 86400",
-    ),
-    "FIX2_CREATED_AT_STAMP": (
-        "domain_coordinators/notification_manager.py",
-        '"created_at": dt_util.utcnow().isoformat()',
     ),
     "FIX3_STUCK_SEVERITY_HIGH": (
         "domain_coordinators/energy_write_verify.py",
@@ -632,3 +663,12 @@ def test_low_a5_unacked_age_helper_uses_parse_datetime_and_tz_coerce(monkeypatch
     assert 595 <= nm._unacked_critical_age_s() <= 700
     nm._active_alert_data = None
     assert nm._unacked_critical_age_s() == 0
+
+
+@pytest.fixture(autouse=True)
+def _nm_gentle_pinned_off(monkeypatch):
+    """NM-REPEAT-SCHEDULE-GENTLE-1: these tests pin the pre-cycle repeat
+    cadence (one paging round on every channel per _repeat_alert call); they
+    run under the kill switch. Gentle schedule: test_nm_gentle_*."""
+    from _nm_gentle_pin import pin_gentle_off
+    pin_gentle_off(monkeypatch, globals().get("nm_mod"), globals().get("_nm_mod"))

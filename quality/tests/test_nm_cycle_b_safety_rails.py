@@ -156,10 +156,10 @@ class TestB1SubtypeCadence:
     """`_schedule_repeat` picks cadence from the active hazard."""
 
     def _nm(self):
-        # D7 (SAFETY-NM-REFIRE-UNWIRED-1): smoke/CO/flood/fire follow the
-        # "Smoke, CO and flood repeat schedule"; this class loops over every
-        # life-safety token incl. those, so pin the "urgent" (30 s) value.
-        # Non-Safety tokens are 30 s under every value (see TestB1Intruder*).
+        # NM-REPEAT-SCHEDULE-GENTLE-1 D6: the schedule select is retired; a
+        # stored "urgent" is ignored. Gentle switch pinned off (autouse):
+        # smoke/CO/flood/fire/leak/freeze follow the standard ladder (300 s
+        # at age 0); intruder and extras stay 30 s.
         return NotificationManager(
             _make_hass(),
             _make_config(nm_life_safety_repeat_schedule="urgent"),
@@ -167,12 +167,15 @@ class TestB1SubtypeCadence:
 
     def test_life_safety_selects_30s(self):
         nm = self._nm()
-        nm._active_alert_data = {"hazard_type": "smoke"}
+        nm._active_alert_data = {"hazard_type": "intruder"}
         assert nm._repeat_interval_for_active_alert() == NM_REPEAT_INTERVAL_LIFE_SAFETY
-        # Every canonical life-safety hazard must pick the short cadence.
         for hz in NM_LIFE_SAFETY_HAZARDS:
             nm._active_alert_data = {"hazard_type": hz}
-            assert nm._repeat_interval_for_active_alert() == NM_REPEAT_INTERVAL_LIFE_SAFETY
+            expected = 300 if hz in (
+                "smoke", "fire", "carbon_monoxide", "water_leak", "flooding",
+                "freeze_risk",
+            ) else NM_REPEAT_INTERVAL_LIFE_SAFETY
+            assert nm._repeat_interval_for_active_alert() == expected, hz
 
     def test_non_life_safety_selects_300s(self):
         nm = self._nm()
@@ -181,8 +184,10 @@ class TestB1SubtypeCadence:
 
     def test_case_insensitive(self):
         nm = self._nm()
-        nm._active_alert_data = {"hazard_type": "SMOKE"}
+        nm._active_alert_data = {"hazard_type": "INTRUDER"}
         assert nm._repeat_interval_for_active_alert() == NM_REPEAT_INTERVAL_LIFE_SAFETY
+        nm._active_alert_data = {"hazard_type": "SMOKE"}
+        assert nm._repeat_interval_for_active_alert() == 300
 
     def test_missing_hazard_uses_non_life_safety(self):
         """Safer default — a missing hazard shouldn't storm at 30s."""
@@ -727,3 +732,15 @@ class TestOverflowDropCounter:
         # Recent-drops carry the real coord id, not "notify".
         drop = nm._overflow_recent_drops[-1]
         assert drop["coordinator_id"] == "safety"
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _nm_gentle_pinned_off(monkeypatch):
+    """NM-REPEAT-SCHEDULE-GENTLE-1: these tests pin the pre-cycle repeat
+    cadence (one paging round on every channel per _repeat_alert call); they
+    run under the kill switch. Gentle schedule: test_nm_gentle_*."""
+    from _nm_gentle_pin import pin_gentle_off
+    pin_gentle_off(monkeypatch, globals().get("nm_mod"), globals().get("_nm_mod"))

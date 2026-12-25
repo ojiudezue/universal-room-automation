@@ -92,3 +92,12 @@ def test_security_is_hazard_active_accepted_types():
     # MEDIUM / informational types must not escalate to a CRITICAL re-fire.
     for t in ("investigate", "security_state_change", "smoke", ""):
         assert on.is_hazard_active(t, "property") is False, t
+
+
+@pytest.fixture(autouse=True)
+def _nm_gentle_pinned_off(monkeypatch):
+    """NM-REPEAT-SCHEDULE-GENTLE-1: these tests pin the pre-cycle repeat
+    cadence (one paging round on every channel per _repeat_alert call); they
+    run under the kill switch. Gentle schedule: test_nm_gentle_*."""
+    from _nm_gentle_pin import pin_gentle_off
+    pin_gentle_off(monkeypatch, globals().get("nm_mod"), globals().get("_nm_mod"))

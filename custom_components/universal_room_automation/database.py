@@ -5329,6 +5329,60 @@ class UniversalRoomDatabase:
             for r in rows
         ]
 
+    async def get_ls_repeat_progress(self, since: str | None = None) -> dict | None:
+        """NM-REPEAT-SCHEDULE-GENTLE-1 (plan 2.3): the newest per-key gentle
+        repeat audit row (``route_reason='repeat'``, ``matrix_branch`` =
+        ``ls_idx_<i>``, pre-acked ``[audit]``, not dry run).
+
+        Returns ``{(coordinator_id, hazard_lower, location): {"timestamp",
+        "idx"}}`` keyed exactly like ``get_unacked_critical_episodes``.
+        The caller keeps a row only when its timestamp is at or after the
+        key's ``first_ts`` (same episode). ``None`` on ANY error, so an
+        error is never read as "nothing served"."""
+        try:
+            async with self._db_read() as db:
+                cursor = await db.execute(
+                    """
+                    SELECT coordinator_id, hz, loc, timestamp, matrix_branch
+                    FROM (
+                        SELECT coordinator_id, timestamp, matrix_branch,
+                               LOWER(COALESCE(hazard_type, '')) AS hz,
+                               COALESCE(location, '') AS loc,
+                               ROW_NUMBER() OVER (
+                                   PARTITION BY coordinator_id,
+                                       LOWER(COALESCE(hazard_type, '')),
+                                       COALESCE(location, '')
+                                   ORDER BY timestamp DESC, id DESC
+                               ) AS rn
+                        FROM notification_log
+                        WHERE route_reason = 'repeat'
+                          AND matrix_branch LIKE 'ls_idx_%'
+                          AND acknowledged = 1
+                          AND message = '[audit]'
+                          AND COALESCE(dry_run, 0) = 0
+                          AND timestamp >= ?
+                    )
+                    WHERE rn = 1
+                    """,
+                    # Review B-LOW: bounded by the oldest open alarm's start,
+                    # so the timestamp index is used (no full-log scan).
+                    (since or "",),
+                )
+                rows = await cursor.fetchall()
+        except Exception as e:
+            _LOGGER.error("Error reading life-safety repeat progress: %s", e)
+            return None
+        out: dict = {}
+        for r in rows:
+            try:
+                idx = int(str(r[4]).rsplit("_", 1)[1])
+            except (IndexError, TypeError, ValueError):
+                continue
+            out[(str(r[0] or ""), str(r[1] or ""), str(r[2] or ""))] = {
+                "timestamp": r[3], "idx": idx,
+            }
+        return out
+
     async def get_active_criticals(self, limit: int = 50) -> list[dict]:
         """Unacked non-audit CRITICAL rows, newest first (bounded)."""
         try:

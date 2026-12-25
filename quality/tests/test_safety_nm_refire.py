@@ -473,25 +473,19 @@ async def test_d7_explicit_standard_matches_default(monkeypatch, clock):
     assert r.at_age(3601) == (1800, "phase2")
 
 
+# NM-REPEAT-SCHEDULE-GENTLE-1 D6: the select is retired and NM no longer
+# reads it. A stored fast_start / urgent (any case) is ignored: with the
+# gentle switch pinned off (autouse below) smoke follows the standard ladder.
 @pytest.mark.asyncio
-async def test_d7_fast_start_then_standard(monkeypatch, clock):
-    r = _NMRig(monkeypatch, clock, schedule="fast_start")
+@pytest.mark.parametrize("stored", ["fast_start", "urgent", "URGENT"])
+async def test_d7_stored_retired_value_is_ignored(monkeypatch, clock, stored):
+    r = _NMRig(monkeypatch, clock, schedule=stored)
     await r.alert()
-    assert r.later[-1] == 60
-    assert r.at_age(0) == (60, "fast_start")
-    assert r.at_age(599) == (60, "fast_start")
-    assert r.at_age(600) == (300, "phase1")
-    assert r.at_age(601) == (300, "phase1")
+    assert r.later[-1] == 300
+    assert r.at_age(0) == (300, "phase1")
+    assert r.at_age(599) == (300, "phase1")
     assert r.at_age(3601) == (1800, "phase2")
-
-
-@pytest.mark.asyncio
-async def test_d7_urgent_is_30s_flat(monkeypatch, clock):
-    r = _NMRig(monkeypatch, clock, schedule="urgent")
-    await r.alert()
-    assert r.later[-1] == 30
-    assert r.at_age(0) == (30, "life_safety")
-    assert r.at_age(86401) == (30, "life_safety")
+    assert r.at_age(86401) == (86400, "daily")
 
 
 @pytest.mark.asyncio
@@ -500,13 +494,6 @@ async def test_d7_unknown_value_falls_back_to_standard(monkeypatch, clock, bad):
     r = _NMRig(monkeypatch, clock, schedule=bad)
     await r.alert()
     assert r.at_age(0) == (300, "phase1")
-
-
-@pytest.mark.asyncio
-async def test_d7_urgent_value_is_case_insensitive(monkeypatch, clock):
-    r = _NMRig(monkeypatch, clock, schedule="URGENT")
-    await r.alert()
-    assert r.at_age(0) == (30, "life_safety")
 
 
 @pytest.mark.asyncio
@@ -522,16 +509,16 @@ async def test_d7_schedule_never_changes_non_life_safety(monkeypatch, clock, sch
 
 
 @pytest.mark.asyncio
-async def test_d7_change_takes_effect_on_next_repeat_without_reload(monkeypatch, clock):
+async def test_d7_stored_change_is_ignored_on_next_repeat(monkeypatch, clock):
     r = _NMRig(monkeypatch, clock, schedule=None)
     await r.alert()
     assert r.later[-1] == 300
-    # Operator saves "urgent" in the options flow; same NM instance.
+    # A stored "urgent" (retired select) changes nothing on the next tick.
     r.entry.options = {_SCHED_KEY: "urgent"}
     r.later.clear()
     await r.nm._repeat_alert()  # repeat tick re-reads config, reschedules
-    assert r.later and r.later[-1] == 30
-    assert r.nm._repeat_phase() == "life_safety"
+    assert r.later and r.later[-1] == 300
+    assert r.nm._repeat_phase() == "phase1"
 
 
 @pytest.mark.asyncio
@@ -541,8 +528,9 @@ async def test_d7_safety_smoke_end_to_end_urgent(monkeypatch, clock):
     monkeypatch.setattr(rig.nm, "_refresh_config", lambda: None)
     rig.nm._config[_SCHED_KEY] = "urgent"
     await rig.raise_smoke()
-    assert rig.nm._repeat_phase() == "life_safety"
-    assert rig.later[-1][0] == 30
+    # D6: stored "urgent" ignored (standard ladder, gentle pinned off).
+    assert rig.nm._repeat_phase() == "phase1"
+    assert rig.later[-1][0] == 300
 
 
 # Options round trip: CM options flow "Quiet Hours" step.
@@ -559,41 +547,8 @@ def _field_default(result, key):
     raise AssertionError(f"{key} not in schema")
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "stored,shown", [(None, "standard"), ("fast_start", "fast_start"), ("urgent", "urgent")]
-)
-async def test_d7_options_flow_shows_stored_selection(stored, shown):
-    opts = {} if stored is None else {_SCHED_KEY: stored}
-    flow = _options_flow(opts)
-    res = await flow.async_step_coordinator_notifications_quiet()
-    assert res["type"] == "form"
-    assert _field_default(res, _SCHED_KEY) == shown
-    sel = [v for k, v in res["data_schema"].schema.items() if str(k) == _SCHED_KEY][0]
-    cfg = sel.config
-    opts = cfg["options"] if isinstance(cfg, dict) else cfg.options
-    tkey = cfg.get("translation_key") if isinstance(cfg, dict) else cfg.translation_key
-    values = [o["value"] if isinstance(o, dict) else o for o in opts]
-    assert values == ["standard", "fast_start", "urgent"]
-    assert tkey == "nm_life_safety_repeat_schedule"
-
-
-@pytest.mark.asyncio
-async def test_d7_options_flow_round_trip_saves_selection(monkeypatch, clock):
-    flow = _options_flow({})
-    res = await flow.async_step_coordinator_notifications_quiet({_SCHED_KEY: "fast_start"})
-    assert res["type"] == "form"  # advanced to cooldowns
-    res = await flow.async_step_coordinator_notifications_cooldowns({})
-    assert res["type"] == "create_entry"
-    assert res["data"][_SCHED_KEY] == "fast_start"
-    # Re-open: the saved value is pre-selected.
-    flow2 = _options_flow(res["data"])
-    res2 = await flow2.async_step_coordinator_notifications_quiet()
-    assert _field_default(res2, _SCHED_KEY) == "fast_start"
-    # And NM consumes the saved value.
-    r = _NMRig(monkeypatch, clock, schedule=res["data"][_SCHED_KEY])
-    await r.alert()
-    assert r.at_age(0) == (60, "fast_start")
+# D6: the options-flow select is gone (test_nm_gentle::
+# test_cm_quiet_step_no_schedule_select / test_cm_save_preserves_retired_schedule_key).
 
 
 # Scoping (orchestrator ruling): the schedule applies to Safety's CRITICAL
@@ -634,8 +589,8 @@ async def test_d7_extras_token_repeats_30s_under_every_schedule(
 @pytest.mark.parametrize("hazard", ["smoke", "carbon_monoxide", "flooding", "fire"])
 @pytest.mark.parametrize(
     "schedule,expected",
-    [(None, (300, "phase1")), ("fast_start", (60, "fast_start")),
-     ("urgent", (30, "life_safety"))],
+    [(None, (300, "phase1")), ("fast_start", (300, "phase1")),
+     ("urgent", (300, "phase1"))],
 )
 async def test_d7_safety_tokens_follow_schedule(monkeypatch, clock, hazard, schedule, expected):
     r = _NMRig(monkeypatch, clock, schedule=schedule, hazard=hazard)
@@ -691,8 +646,8 @@ async def test_b_high_1_roc_critical_water_leak_repeats_on_standard_ladder(monke
 @pytest.mark.parametrize("hazard", ["water_leak", "freeze_risk"])
 @pytest.mark.parametrize(
     "schedule,expected",
-    [(None, (300, "phase1")), ("fast_start", (60, "fast_start")),
-     ("urgent", (30, "life_safety"))],
+    [(None, (300, "phase1")), ("fast_start", (300, "phase1")),
+     ("urgent", (300, "phase1"))],
 )
 async def test_b_high_1_leak_and_freeze_follow_schedule(monkeypatch, clock, hazard, schedule, expected):
     r = _NMRig(monkeypatch, clock, schedule=schedule, hazard=hazard)
@@ -785,8 +740,10 @@ async def test_b_med_2_schedule_only_save_does_not_reload_and_rearms_repeat(monk
     await ns["_async_update_listener"](hass, entry)
 
     assert hass.async_create_task.call_count == 0  # no CM reload
-    assert r.later == [30]  # pending repeat re-armed with the new schedule
-    assert r.nm._repeat_phase() == "life_safety"
+    # NM-REPEAT-SCHEDULE-GENTLE-1 D6: the retired key is still in the
+    # suppress set (no reload) and no longer re-arms anything.
+    assert r.later == []
+    assert r.nm._repeat_phase() == "phase1"
 
 
 @pytest.mark.asyncio
@@ -794,3 +751,12 @@ async def test_b_med_2_rearm_is_noop_when_idle(monkeypatch, clock):
     r = _NMRig(monkeypatch, clock, schedule="urgent")
     assert r.nm.reschedule_repeat_for_config_change() is False
     assert r.later == []
+
+
+@pytest.fixture(autouse=True)
+def _nm_gentle_pinned_off(monkeypatch):
+    """NM-REPEAT-SCHEDULE-GENTLE-1: these tests pin the pre-cycle repeat
+    cadence (one paging round on every channel per _repeat_alert call); they
+    run under the kill switch. Gentle schedule: test_nm_gentle_*."""
+    from _nm_gentle_pin import pin_gentle_off
+    pin_gentle_off(monkeypatch, globals().get("nm_mod"), globals().get("_nm_mod"))
