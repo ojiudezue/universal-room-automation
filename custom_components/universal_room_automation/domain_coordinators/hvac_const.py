@@ -872,6 +872,24 @@ ZONE_COMFORT_RANGE_OUTSIDE_ROLLOUT_REPAIR: Final = (
     "zone_comfort_range_carrier_outside_rollout"
 )
 
+# WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 (plan `PLANNING_ecobee_zone_preset_match.md`
+# §3.3 / §8): a thermostat whose adapter cannot write a preset's own numbers
+# (`can_write_preset_numbers()` False), hold style `select`, with a per-zone
+# pair for the preset: URA selects the comfort only while the unit's settled
+# comfort numbers match the zone pair; a mismatch holds the zone pair as a
+# range and raises this Repair. Brand-neutral names (the shared rule reads them).
+# RECHECK: a mismatch verdict expires after this long and the next S1 tick
+# re-selects once to look again. RUNG 1 (sets write volume on a wrong unit:
+# one select + one range per (thermostat, preset) per period; review-gated).
+# 0 = never recheck by time (a mismatch then holds until restart, a pair
+# change or another writer's select).
+THERMOSTAT_COMFORT_RECHECK_S: Final = 86400
+# VERIFY DEADLINE: a select issued by this process that has not settled this
+# long after it was issued reads `unverifiable` (range held, no Repair).
+# 180 s settle window + up to two 5-min ticks. RUNG 1.
+THERMOSTAT_COMFORT_VERIFY_DEADLINE_S: Final = 900
+THERMOSTAT_COMFORT_MISMATCH_REPAIR: Final = "thermostat_comfort_mismatch"
+
 # HVAC W1-C P2 option C (plan REV 4.1-G + operator ruling 6, 2026-10-05):
 # after URA selects an ecobee comfort setting (Current Mode select), the
 # thermostat's projected preset is the selected label for this long; the
@@ -880,6 +898,13 @@ ZONE_COMFORT_RANGE_OUTSIDE_ROLLOUT_REPAIR: Final = (
 # needs review). Operator chose 180 s (measured settle <= 5 s, D0c). Not a
 # kill switch.
 ECOBEE_SELECT_ECHO_TTL_S: Final = 180
+# WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 fix-up B-M2: the landing grace after a
+# select. HomeKit reports the comfort legs within 0-2 s, one unit passing a
+# transient pair first (plan §2 F1); the last state at/before issue + this
+# is the unit's comfort. A different pair later in the echo window is a
+# person's (or the unit's) change -> the comfort check is `unverifiable`.
+# RUNG 1 (protocol window, measured). Not a kill switch.
+ECOBEE_SELECT_LAND_S: Final = 10
 # REV 4.1-C.7: schedule re-captures (an R4 re-select of the same comfort) on
 # one thermostat within ECOBEE_SCHEDULE_RECAPTURE_WINDOW_S that raise the
 # `thermostat_hold_action_not_set` Repair. Its fix (operator ruling

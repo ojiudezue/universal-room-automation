@@ -167,6 +167,7 @@ platforms, `domain_coordinators/*.py`, `docs/planning/*`:
 **The ladder in `_branch_for(hass, entity, preset)`, top to bottom:**
 1. freeze → R
 2. **a per-zone pair exists for (entity's zone, preset) → R** (new; orchestrator ruling; the device cannot carry it)
+   > **SUPERSEDED 2026-12-23 for style `select`** by WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 (`PLANNING_ecobee_zone_preset_match.md`, STATE_OF_PLAY §10 C43): under `select` the shared comfort check decides (match / unchecked → fall through to rung 3; mismatch / unverifiable → R). Style `range` unchanged.
 3. a stored S10 composition → R
 4. **hold style `range` → R** (new; default)
 5. style `select` → today's ladder from the vacation rung on, unchanged

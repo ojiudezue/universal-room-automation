@@ -138,6 +138,28 @@ def _w1c_strategy(hass, entity_id):
     return strategy_for(hass, entity_id)
 
 
+def _fmt_deg(v: Any) -> str:
+    """A temperature for Repair text: whole degrees without `.0`."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return "?"
+    return str(int(f)) if f == int(f) else f"{f:g}"
+
+
+def _num(v: Any) -> float | None:
+    try:
+        return float(v) if v is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _comfort_wall_now() -> float:
+    """WIGTON-ECOBEE-ZONE-PRESET-MATCH-1: wall epoch seconds for the comfort
+    verdict clock (checked_at, recheck expiry). One seam for tests."""
+    return time.time()
+
+
 def _w1c_applied(result) -> bool:
     """Old funnel bool: True = issued (APPLIED), False = gate-deferred."""
     from .hvac_strategy import WriteStatus  # noqa: PLC0415
@@ -448,6 +470,9 @@ class HVACCoordinator(BaseCoordinator):
             # thermostat's zone (entity_id required; per-zone pair, else
             # the house Seasonal Baseline). `baseline=` is left unchanged.
             zone_baseline=self._w1c_zone_baseline,
+            # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 (E6): the comfort verdict
+            # read by `_branch_for` rung 2 under hold style `select`.
+            comfort_select_ok=self._w1c_comfort_select_ok,
         )
 
         # OVERRIDE-NOTIFY-1 (2026-08-08, operator-approved): pre-warn +
@@ -662,6 +687,16 @@ class HVACCoordinator(BaseCoordinator):
         # DPM-PER-ZONE-HEAT-1 D3: thermostat -> local date of its last
         # `thermostat_not_holding` NM (one per thermostat per local day).
         self._hold_mismatch_nm_day: dict[str, Any] = {}
+        # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 (RAM only, plan §3.3-§3.5):
+        # (thermostat, preset) -> comfort verdict dict; (thermostat, preset)
+        # -> (issued_wall, zone pair) of the last settle checked (one check
+        # per settle and pair); thermostat -> local date of its last
+        # `thermostat_comfort_mismatch` NM (separate from the D3 dict);
+        # zone -> (local date, settles checked that day) for display.
+        self._comfort_verdicts: dict[tuple[str, str], dict[str, Any]] = {}
+        self._comfort_last_checked: dict[tuple[str, str], tuple[float, Any]] = {}
+        self._comfort_mismatch_nm_day: dict[str, Any] = {}
+        self._comfort_checks_today: dict[str, tuple[Any, int]] = {}
         # HVAC Batch D: per-zone "thermostat unreadable" outage episodes
         # (`_climate_unreadable`) — one INFO line + one ledger row each.
         self._climate_unreadable_episodes: dict[str, dict[str, Any]] = {}
@@ -2836,6 +2871,10 @@ class HVACCoordinator(BaseCoordinator):
             refresh_ranges = getattr(self._zone_manager, "refresh_preset_ranges", None)
             if refresh_ranges is not None:
                 refresh_ranges()
+            # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 (E8, plan §3.5): the comfort
+            # verdict producer, once per FULL pass, before the S1 loop (no
+            # per-zone `continue` can skip it) and before the Repairs read it.
+            self._note_comfort_matches()
             # DPM-PER-ZONE-HEAT-1 D2: the two per-zone comfort-range Repairs.
             self._check_zone_comfort_repairs()
 
@@ -5003,10 +5042,18 @@ class HVACCoordinator(BaseCoordinator):
 
         # No suppress() stamp: a profile edit is not a hold; the arrester
         # ignores it (M4).
+        def _s10_reselect_gate(z: str = zone_id) -> bool:
+            # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 E12: a downgrade of a held
+            # range to a comfort select respects the §9e gates S1's
+            # re-select does (a/b, c, e). Only an adapter that would SELECT
+            # calls it; Carrier / Generic never do.
+            return self._reassert_refused(z, ("a_b", "c", "e"))
+
         result = await strategy.set_preset_range(
             self.hass, zone.climate_entity, preset, value[0], value[1],
             gate=_s10_gate, zone_id=zone_id, site=site, reason=reason,
             freeze_active=self._freeze_active, emit=emit_set_activity_setpoint,
+            reselect_gate=_s10_reselect_gate,
         )
         status = result.status
         if self._s10_records_gen != gen:
@@ -7794,7 +7841,39 @@ class HVACCoordinator(BaseCoordinator):
             }
             if preset in conflicts:
                 out[preset]["conflict"] = True
+            # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 E11: the comfort verdict, from
+            # the verdict store only (absent for Carrier / style `range`).
+            ent = getattr(zone, "climate_entity", None)
+            v = self._comfort_verdicts.get((ent, preset)) if ent else None
+            if v is not None:
+                out[preset]["device"] = {
+                    "heat": v.get("device_heat"), "cool": v.get("device_cool"),
+                    "verdict": v.get("verdict"),
+                    "checked_at": dt_util.utc_from_timestamp(
+                        v["checked_at"],
+                    ).isoformat(),
+                }
         return out
+
+    def zone_comfort_checks_today(self, zone_id: str) -> int | None:
+        """WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 E11 (display): settles checked
+        today for the zone's thermostat; None when no comfort check applies
+        (adapter can write preset numbers, or hold style is not `select`)."""
+        from .hvac_const import HOLD_STYLE_SELECT  # noqa: PLC0415
+        zone = self._zone_manager.zones.get(zone_id)
+        ent = getattr(zone, "climate_entity", None) if zone is not None else None
+        if not ent:
+            return None
+        try:
+            strat = _w1c_strategy(self.hass, ent)
+            if strat.can_write_preset_numbers() or not strat.can_report_device_comfort():
+                return None
+        except Exception:  # noqa: BLE001
+            return None
+        if self._w1c_hold_style(ent) != HOLD_STYLE_SELECT:
+            return None
+        day, n = self._comfort_checks_today.get(ent, (None, 0))
+        return n if day == dt_util.now().date() else 0
 
     def _check_zone_comfort_repairs(self) -> None:
         """DPM-PER-ZONE-HEAT-1 D2 Repairs, evaluated on every full S1 pass
@@ -7808,6 +7887,7 @@ class HVACCoordinator(BaseCoordinator):
           Ranges rollout (O4: the device keeps its own profile while the
           arrester measures against the zone pair). Never raises."""
         from .hvac_const import (  # noqa: PLC0415
+            THERMOSTAT_COMFORT_MISMATCH_REPAIR,
             ZONE_COMFORT_RANGE_CONFLICT_REPAIR,
             ZONE_COMFORT_RANGE_OUTSIDE_ROLLOUT_REPAIR,
         )
@@ -7846,6 +7926,22 @@ class HVACCoordinator(BaseCoordinator):
                         ZONE_COMFORT_RANGE_OUTSIDE_ROLLOUT_REPAIR,
                         {"thermostat": ent, "zone": zid},
                     )
+            # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 (§3.5): one Repair per
+            # (thermostat, preset) whose comfort verdict is `mismatch`, built
+            # from the verdict store (the producer ran just before this).
+            for (c_ent, c_preset), v in list(self._comfort_verdicts.items()):
+                if v.get("verdict") != "mismatch":
+                    continue
+                want[(f"{THERMOSTAT_COMFORT_MISMATCH_REPAIR}_{c_ent}_{c_preset}", c_ent)] = (
+                    THERMOSTAT_COMFORT_MISMATCH_REPAIR,
+                    {
+                        "thermostat": c_ent, "preset": c_preset,
+                        "unit_heat": _fmt_deg(v.get("device_heat")),
+                        "unit_cool": _fmt_deg(v.get("device_cool")),
+                        "zone_heat": _fmt_deg(v.get("zone_heat")),
+                        "zone_cool": _fmt_deg(v.get("zone_cool")),
+                    },
+                )
         except Exception:  # noqa: BLE001
             _LOGGER.debug("HVAC: per-zone range repair check failed", exc_info=True)
             return
@@ -7869,6 +7965,7 @@ class HVACCoordinator(BaseCoordinator):
                 _prefixes = (
                     f"{ZONE_COMFORT_RANGE_CONFLICT_REPAIR}_",
                     f"{ZONE_COMFORT_RANGE_OUTSIDE_ROLLOUT_REPAIR}_",
+                    f"{THERMOSTAT_COMFORT_MISMATCH_REPAIR}_",
                 )
                 _wanted_ids = {k[0] for k in want}
                 for (_dom, _iid) in list(ir.async_get(self.hass).issues):
@@ -7885,6 +7982,226 @@ class HVACCoordinator(BaseCoordinator):
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("HVAC: repair delete failed", exc_info=True)
             raised.discard(key)
+
+    # ------------------------------------------------------------------
+    # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 — comfort verdicts (plan §3.3-§3.5)
+    # ------------------------------------------------------------------
+    def _w1c_comfort_select_ok(self, entity_id: str, preset: str) -> bool:
+        """E7: the adapter-context answer for `_branch_for` rung 2 under
+        hold style `select`: may this thermostat hold ``preset`` by selecting
+        its comfort? True when unchecked or `match`; False for `mismatch` /
+        `unverifiable` (hold the zone pair as a range). A pure read of the
+        verdict store; never raises."""
+        try:
+            v = self._comfort_verdicts.get((entity_id, preset))
+        except Exception:  # noqa: BLE001
+            return False
+        if v is None:
+            return True
+        if v.get("verdict") == "unverifiable" and v.get("reason") == "ambiguous":
+            # B-M2: a person changed the dial in the echo window — keep the
+            # select (their numbers stand; no range write over them).
+            return True
+        return v.get("verdict") == "match"
+
+    def _note_comfort_matches(self) -> None:
+        """E8 — the comfort verdict producer, once per FULL pass at the top
+        of `_apply_house_state_presets` (before the S1 loop and before
+        `_check_zone_comfort_repairs`). For every thermostat whose adapter
+        cannot write a preset's own numbers, under hold style `select`, and
+        every preset its zone carries its own pair for:
+
+        * expiry -> unchecked: the zone pair changed; a `mismatch` older than
+          `THERMOSTAT_COMFORT_RECHECK_S` (0 = never by time); an
+          `unverifiable` once the unit reads heat_cool with both legs and
+          that select is no longer the hold;
+        * a select of the preset issued by THIS process that has settled and
+          whose (select, pair) was not checked yet -> one check: both legs
+          within the adapter's echo tolerance of the RAW zone pair = `match`,
+          else `mismatch` (Repair via the evaluator + one HIGH NM per
+          thermostat per local day);
+        * a select older than `THERMOSTAT_COMFORT_VERIFY_DEADLINE_S` that
+          never settled -> `unverifiable` (INFO, no Repair).
+
+        Keyed by the HELD label (`device_comfort`), never by S1's target.
+        Fast runs never call it. Never raises."""
+        from .hvac_const import (  # noqa: PLC0415
+            HOLD_STYLE_SELECT,
+            HVAC_ZONE_RANGE_PRESETS,
+            THERMOSTAT_COMFORT_RECHECK_S,
+            THERMOSTAT_COMFORT_VERIFY_DEADLINE_S,
+        )
+        try:
+            verdicts = self._comfort_verdicts
+            zones = list(self._zone_manager.zones.items())
+        except Exception:  # noqa: BLE001
+            return
+        now = _comfort_wall_now()
+        live_keys: set[tuple[str, str]] = set()
+        seen: set[str] = set()
+        for zid, z in zones:
+            ent = getattr(z, "climate_entity", None)
+            if not ent or ent in seen:
+                continue
+            seen.add(ent)
+            try:
+                strat = _w1c_strategy(self.hass, ent)
+                if strat.can_write_preset_numbers():
+                    continue
+                if not strat.can_report_device_comfort():
+                    continue
+                if self._w1c_hold_style(ent) != HOLD_STYLE_SELECT:
+                    continue
+                st = self.hass.states.get(ent)
+                attrs = getattr(st, "attributes", None) or {}
+                hc_ok = (
+                    getattr(st, "state", None) == "heat_cool"
+                    and _num(attrs.get("target_temp_low")) is not None
+                    and _num(attrs.get("target_temp_high")) is not None
+                )
+                tol = float(strat.echo_tolerance_f())
+                for preset in HVAC_ZONE_RANGE_PRESETS:
+                    key = (ent, preset)
+                    zp = self.zone_own_pair(zid, preset)  # RAW (cool, heat)
+                    if zp is None:
+                        continue
+                    live_keys.add(key)
+                    dc = strat.device_comfort(self.hass, ent, preset)
+                    v = verdicts.get(key)
+                    if v is not None:
+                        expire = None
+                        if v.get("zone") != zp:
+                            expire = "pair_changed"
+                        elif (
+                            v.get("verdict") == "mismatch"
+                            and THERMOSTAT_COMFORT_RECHECK_S > 0
+                            and now - float(v.get("checked_at", now)) >= THERMOSTAT_COMFORT_RECHECK_S
+                        ):
+                            expire = "recheck_due"
+                        elif (
+                            v.get("verdict") == "unverifiable" and hc_ok
+                            and (dc is None or dc.issued_wall != v.get("issued_wall"))
+                        ):
+                            expire = "heat_cool_readable"
+                        if expire is not None:
+                            verdicts.pop(key, None)
+                            if expire in ("pair_changed", "recheck_due"):
+                                # The current settle (if still the hold) is
+                                # checked again in this same pass (A-L2).
+                                self._comfort_last_checked.pop(key, None)
+                            _LOGGER.info(
+                                "HVAC: comfort check for %s %s expired (%s); "
+                                "URA may select the comfort again",
+                                ent, preset, expire,
+                            )
+                    if dc is None:
+                        continue
+                    cur = verdicts.get(key) or {}
+                    if dc.settled:
+                        ident = (float(dc.issued_wall), zp)
+                        if self._comfort_last_checked.get(key) == ident:
+                            continue
+                        if (
+                            cur.get("verdict") == "unverifiable"
+                            and cur.get("issued_wall") == float(dc.issued_wall)
+                        ):
+                            # A select that missed the deadline is never
+                            # checked from a late settle (the legs then are
+                            # not its comfort echo); the next select is.
+                            continue
+                        self._comfort_last_checked[key] = ident
+                        if dc.unverifiable:
+                            # B-M2 / A-L1: the settled legs are not a clean
+                            # comfort echo — no Repair, no notice.
+                            verdicts[key] = {
+                                "verdict": "unverifiable", "checked_at": now,
+                                "issued_wall": float(dc.issued_wall), "zone": zp,
+                                "zone_cool": zp[0], "zone_heat": zp[1],
+                                "device_cool": dc.cool, "device_heat": dc.heat,
+                                "reason": dc.unverifiable,
+                            }
+                            _LOGGER.info(
+                                "HVAC: %s %s comfort not checked (%s); no Repair",
+                                ent, preset, dc.unverifiable,
+                            )
+                            continue
+                        match = (
+                            abs(float(dc.cool) - float(zp[0])) <= tol
+                            and abs(float(dc.heat) - float(zp[1])) <= tol
+                        )
+                        verdict = "match" if match else "mismatch"
+                        verdicts[key] = {
+                            "verdict": verdict, "checked_at": now,
+                            "issued_wall": float(dc.issued_wall), "zone": zp,
+                            "zone_cool": zp[0], "zone_heat": zp[1],
+                            "device_cool": dc.cool, "device_heat": dc.heat,
+                        }
+                        today = dt_util.now().date()
+                        day, n = self._comfort_checks_today.get(ent, (None, 0))
+                        self._comfort_checks_today[ent] = (
+                            today, (n if day == today else 0) + 1,
+                        )
+                        _LOGGER.info(
+                            "HVAC: %s %s comfort %s/%s (heat/cool) vs zone %s/%s: %s",
+                            ent, preset, _fmt_deg(dc.heat), _fmt_deg(dc.cool),
+                            _fmt_deg(zp[1]), _fmt_deg(zp[0]), verdict,
+                        )
+                        if not match:
+                            self._notify_comfort_mismatch(z, zid, ent, preset, verdicts[key])
+                    elif dc.age_s > THERMOSTAT_COMFORT_VERIFY_DEADLINE_S and not (
+                        cur.get("verdict") == "unverifiable"
+                        and cur.get("issued_wall") == float(dc.issued_wall)
+                    ):
+                        verdicts[key] = {
+                            "verdict": "unverifiable", "checked_at": now,
+                            "issued_wall": float(dc.issued_wall), "zone": zp,
+                            "zone_cool": zp[0], "zone_heat": zp[1],
+                            "device_cool": None, "device_heat": None,
+                        }
+                        _LOGGER.info(
+                            "HVAC: %s %s comfort select never settled within "
+                            "%d s (unit not in heat_cool?); holding the zone's "
+                            "numbers as a range", ent, preset,
+                            THERMOSTAT_COMFORT_VERIFY_DEADLINE_S,
+                        )
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("HVAC: comfort check for %s failed", ent, exc_info=True)
+        # A thermostat no longer eligible (style range, adapter, zone or pair
+        # removed) keeps no verdict, so its Repair clears on this pass.
+        for key in [k for k in verdicts if k not in live_keys]:
+            verdicts.pop(key, None)
+            self._comfort_last_checked.pop(key, None)
+
+    def _notify_comfort_mismatch(
+        self, zone: Any, zone_id: str, ent: str, preset: str, v: dict[str, Any],
+    ) -> None:
+        """One HIGH NM per thermostat per local day (own dict, never the D3
+        `_hold_mismatch_nm_day`). Never raises."""
+        try:
+            today = dt_util.now().date()
+            sent = self._comfort_mismatch_nm_day
+            if sent.get(ent) == today:
+                return
+            sent[ent] = today
+            strat = _w1c_strategy(self.hass, ent)
+            self._s10_notify(
+                title="Thermostat comfort setting differs from the zone's numbers",
+                message=(
+                    f"{getattr(zone, 'zone_name', zone_id)} ({ent}): its {preset} "
+                    f"comfort setting is heat {_fmt_deg(v.get('device_heat'))}, "
+                    f"cool {_fmt_deg(v.get('device_cool'))}; the zone's {preset} "
+                    f"is heat {_fmt_deg(v.get('zone_heat'))}, cool "
+                    f"{_fmt_deg(v.get('zone_cool'))}. URA holds the zone's "
+                    f"numbers instead of selecting {preset}. Set {preset} in "
+                    f"{self._s10_app_phrase(strat)} to those numbers (lower the "
+                    f"unit's Heat/Cool Min Delta first if it refuses the gap), "
+                    f"or change this zone's numbers."
+                ),
+                hazard_type="thermostat_comfort_mismatch",
+                severity="HIGH",
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("comfort-mismatch NM failed", exc_info=True)
 
     def _note_hold_mismatch(self, zone_id: str, zone: Any, preset: str) -> None:
         """DPM-PER-ZONE-HEAT-1 D3 (E15) — the INV-EH trip-wire, called by S1

@@ -322,7 +322,10 @@ async def test_wall_change_delta_against_the_zone_pair(mods, monkeypatch):
     ("range", "home", "range"),
     ("range", "sleep", "range"),
     ("select", None, "select"),
-    ("select", "home", "range"),     # rung 2: the device cannot carry the zone pair
+    # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1: under `select` a zone pair with no
+    # comfort verdict yet (unchecked) selects; a mismatch holds the range
+    # (`test_select_style_with_zone_pair_writes_range` below).
+    ("select", "home", "select"),
     ("select", "sleep", "select"),   # a pair for ANOTHER preset does not force R
 ])
 def test_style_x_per_zone_matrix(mods, monkeypatch, style, per_zone, want):
@@ -336,10 +339,17 @@ def test_style_x_per_zone_matrix(mods, monkeypatch, style, per_zone, want):
 
 @pytest.mark.asyncio
 async def test_select_style_with_zone_pair_writes_range(mods, monkeypatch):
-    """Rung 2 end to end: `select` style + per-zone Home -> S1 writes the
+    """Rung 2 end to end: `select` style + per-zone Home whose comfort check
+    read `mismatch` (WIGTON-ECOBEE-ZONE-PRESET-MATCH-1) -> S1 writes the
     range 71/76 and no select."""
+    import time as _time
     coord, hass = _rig(mods, monkeypatch, style="select")
     _set_pair(coord)
+    coord._comfort_verdicts[(ENT, "home")] = {
+        "verdict": "mismatch", "checked_at": _time.time(), "issued_wall": 0.0,
+        "zone": ZPAIR, "zone_cool": ZPAIR[0], "zone_heat": ZPAIR[1],
+        "device_cool": 75.0, "device_heat": 71.0,
+    }
     await E._tick(coord, hass)
     assert E._selects(hass) == []
     assert E._temps(hass) == [{"entity_id": ENT, "target_temp_low": 71.0, "target_temp_high": 76.0}]

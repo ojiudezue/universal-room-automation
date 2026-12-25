@@ -597,7 +597,7 @@
               "hvac_ac_load_sensor": "Sensor that measures this AC unit's power, such as a panel circuit. Leave empty to turn off the AC overrun fix for this zone.",
               "hvac_ac_ramp_zone_enabled": "Briefly eases or restarts the AC when it keeps running after reaching the set temperature. Needs the AC load sensor.",
               "hvac_thermostat_min_delta_f": "3–10 °F. Must be at least the thermostat's own Heat/Cool Min Delta setting (ecobee: Installation Settings → Thresholds). Lower the setting on the unit first.",
-              "hvac_thermostat_hold_style": "ecobee only. \"Hold URA's numbers\" writes URA's heat and cool targets (recommended). \"Use the thermostat's comfort settings\" picks its Home, Sleep or Away and it keeps its own numbers."
+              "hvac_thermostat_hold_style": "ecobee only. \"Hold URA's numbers\" writes URA's heat and cool targets (recommended). \"Use the thermostat's comfort settings\": URA selects Home, Sleep or Away if they match this zone, else holds its numbers and flags it."
             }
           },
           "zone_comfort_ranges": {
@@ -2722,6 +2722,10 @@
     "thermostat_not_holding": {
       "title": "Thermostat is not holding URA's setting",
       "description": "{thermostat} has read something other than the setting URA holds for several decision ticks in a row. Check that the thermostat's own schedule is off and its Hold Action is \"Until I change it\". If the HVAC override arrester is off, URA does not undo a change made at the thermostat: turn the arrester on, or set the thermostat back."
+    },
+    "thermostat_comfort_mismatch": {
+      "title": "{thermostat} {preset} comfort differs from the zone's numbers",
+      "description": "{thermostat}'s own {preset} comfort setting is heat {unit_heat}, cool {unit_cool}, but this zone's {preset} numbers are heat {zone_heat}, cool {zone_cool}. URA holds the zone's numbers instead of selecting {preset}. Set {preset} in the thermostat's app to heat {zone_heat}, cool {zone_cool} (lower the unit's Heat/Cool Min Delta first if the app refuses the gap), or change this zone's numbers. URA checks again each time it selects {preset}, and at least once a day."
     },
     "zone_comfort_range_conflict": {
       "title": "Zones on {thermostat} disagree on {preset}",
