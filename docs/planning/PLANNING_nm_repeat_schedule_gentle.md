@@ -553,6 +553,24 @@ Questions, each with a recommended default (the build uses the default unless an
 4. **Retire the urgent / fast_start schedule setting**: Recommended: retire; neither house uses urgent (Madrone default,
    Wigton `standard`).
 
+### Operator answers (binding, 2026-12-25)
+
+1. **Speech**: "Hmm. No announcement yet or builds it but needs to be activated and a speaker set. First alert only."
+   Spoken announcements of a life-safety alarm happen ONLY when TTS is explicitly enabled AND a speaker is configured
+   (default off), and when on, on the FIRST alert only, never on a repeat. Reuse the existing fields
+   `CONF_NM_TTS_ENABLED` (`const.py:5164`, gate `_channel_qualifies` `NM:8686`) and `CONF_NM_TTS_SPEAKERS`
+   (`const.py:5166`, `_send_tts` returns with no speakers `NM:3777-3779`); no new config field.
+   `NM_REPEAT_SPEECH_ON = "first_only"`. Found live (read-only, `core.config_entries`): Madrone `nm_tts_enabled: false`
+   with 5 Sonos speakers set; Wigton `nm_tts_enabled: false`, no speakers. So no house speaks today.
+2. **Pushover**: "No, phone push only." Plan default (Pushover only as the fallback for someone without push).
+3. **After ack with the hazard still present**: "Stay quiet." Acknowledged means no re-page until the hazard clears
+   and comes back (a new episode raised by its producer). Overrides the 2.10 default of one re-page. The only NM-side
+   post-ack re-page is `_re_evaluate_hazard` (`NM:6130-6166`); under the gentle switch a still-active life-safety
+   hazard is not re-fired there (knob `NM_LS_POST_ACK_REPAGE = False`; `True` = pre-cycle re-fire). Producers raise a
+   new CRITICAL only on a new hazard, a severity change, or a relapse inside the pending-clear window
+   (`safety.py:2523-2538`), i.e. "cleared and came back"; those pass as new episodes.
+4. **Retire urgent / fast_start select**: plan default (operator did not object).
+
 ## 12. Review findings → resolution
 
 | Finding | Where resolved |

@@ -88,3 +88,4 @@ the house is asleep).
 | D4 | PENDING | Madrone away; needs a daytime exterior person with someone home |
 | D5 | PENDING | line grouping (`×N`) not checked |
 | Wigton | NOT RUNNING | installed, not restarted since 12-22 22:04 |
+| Wigton (2026-12-25 09:32 restart) | PASS | restarted with the house awake (home_day since 06:01); manifest v5.109.16 (carries .14-.16); no URA ERROR/traceback in the error log; NM diagnostics `healthy`, recipients_source=`stored`, derive_misses=3; first 2 min after boot: 2 NM rows (1 `force_immediate_security_image`, 1 unrouted), no `ls_floor_fallback`/`ls_owner_fallback`; 12 URA sensors unavailable, all of them unavailable before the restart too (DPM off: dynamic-preset sensors; no generator; 85-reset outcome never fired) |

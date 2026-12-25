@@ -270,3 +270,12 @@ async def test_digest_pref_high_promoted_extreme(real_schema_db):
     await notify(nm, "lock_unverified", Severity.HIGH, "lock")
     assert sends.channels() == ["companion"]
     assert held(real_schema_db) == []
+
+
+@pytest.fixture(autouse=True)
+def _nm_gentle_pinned_off(monkeypatch):
+    """NM-REPEAT-SCHEDULE-GENTLE-1: these tests pin the pre-cycle repeat
+    cadence (one paging round on every channel per _repeat_alert call); they
+    run under the kill switch. Gentle schedule: test_nm_gentle_*."""
+    from _nm_gentle_pin import pin_gentle_off
+    pin_gentle_off(monkeypatch, globals().get("nm_mod"), globals().get("_nm_mod"))

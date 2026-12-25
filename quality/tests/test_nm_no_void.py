@@ -422,3 +422,12 @@ async def test_deliver_digest_companion_failure_marks_nothing(real_schema_db):
     await nm._fire_digest(OJI, p)
     assert sends.channels() == ["companion"]
     assert held(real_schema_db)[0]["delivered"] == 0
+
+
+@pytest.fixture(autouse=True)
+def _nm_gentle_pinned_off(monkeypatch):
+    """NM-REPEAT-SCHEDULE-GENTLE-1: these tests pin the pre-cycle repeat
+    cadence (one paging round on every channel per _repeat_alert call); they
+    run under the kill switch. Gentle schedule: test_nm_gentle_*."""
+    from _nm_gentle_pin import pin_gentle_off
+    pin_gentle_off(monkeypatch, globals().get("nm_mod"), globals().get("_nm_mod"))

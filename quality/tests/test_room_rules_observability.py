@@ -506,6 +506,13 @@ def test_room_rules_line_reaches_delivered_nm_digest():
         return None
 
     nm_like._check_held_tripwire = _no_tripwire
+
+    # NM-REPEAT-SCHEDULE-GENTLE-1: no unacked life-safety alarm -> no line.
+    async def _no_ls_line(_pid):
+        return ""
+
+    nm_like._ls_unacked_summary_lines = _no_ls_line
+    nm_like._ls_mark_summary_rendered = lambda _pid: None
     with patch.object(_m("room_rules_health"), "digest_section",
                       lambda hass: "Room rules, last 24 h: 2 ran."):
         run(NM._fire_digest(nm_like, "person.oji_udezue", {"nm_person_delivery_pref": "digest"}))

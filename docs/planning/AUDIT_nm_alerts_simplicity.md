@@ -315,8 +315,12 @@ HVAC health alerts, perimeter hours, daily energy, and the on/off of each channe
 ## 5. What a good default is
 
 ### 5.1 Principle (proposed, for operator review)
-**A. Life safety is always loud, everywhere, and repeats until someone acks.** Unchanged from today
-(`NM_LIFE_SAFETY_HAZARDS` rung 1; additive extras only; bypasses quiet hours and mutes). No setting can weaken it.
+**A. Life safety is always loud, everywhere, and stays open until someone acks.** The first alert goes everywhere
+(`NM_LIFE_SAFETY_HAZARDS` rung 1; additive extras only; bypasses quiet hours and mutes). Repeats are gentle
+(NM-REPEAT-SCHEDULE-GENTLE-1, v5.109.17, operator 2026-12-25): smoke/CO/flood/leak/freeze/fire and extras repeat on the
+phone at +5 and +15 min, on phone + WhatsApp + iMessage at +30 min, then every 6 h until ack; intruder at +2 and
++10 min, then a line in every summary (6 h phone pages if nobody routed has a summary). Speech only on the first
+alert. An acknowledged alarm stays quiet until it clears and comes back. No setting can stop paging early.
 **B. Security pages once per event, loudly only when it matters.** Away or asleep: one loud alert per visit with an
 image, then quiet "still there / now at X" follow-ups (v5.109.13 shape). Home and awake: one quiet push, no repeat.
 Ack/"it's me" action on the alert.

@@ -1,6 +1,6 @@
 """Universal Room Automation integration."""
 #
-# Universal Room Automation vv5.109.16
+# Universal Room Automation vv5.109.17
 # Build: 2026-01-05
 # File: __init__.py
 # FIX v3.3.2: Added ENTRY_TYPE_ZONE handling so zone OptionsFlow becomes accessible
@@ -8673,21 +8673,9 @@ def _apply_in_place(
             except Exception as err:  # noqa: BLE001 — never block the save
                 _LOGGER.warning("CM in-place apply: MF apply_config failed: %s", err)
 
-    # SAFETY-NM-REFIRE-UNWIRED-1 D7 (Review B-MED-2): the repeat interval is
-    # computed when the repeat is scheduled, so re-arm the pending repeat of
-    # an active alert with the new schedule (else a switch to "urgent" could
-    # wait up to a phase-2 / daily interval). The key itself is in
-    # `_NO_LIVE_ATTR_KEYS` (via `_NM_C_KEYS`) so the snapshot advances below.
-    if _CONF_NM_LIFE_SAFETY_REPEAT_SCHEDULE in changed_keys:
-        nm = hass.data.get(DOMAIN, {}).get("notification_manager")
-        if nm is not None:
-            try:
-                nm.reschedule_repeat_for_config_change()
-            except Exception as err:  # noqa: BLE001 — never block the save
-                _LOGGER.warning(
-                    "CM in-place apply: NM repeat re-arm failed for key=%s: %s",
-                    _CONF_NM_LIFE_SAFETY_REPEAT_SCHEDULE, err,
-                )
+    # NM-REPEAT-SCHEDULE-GENTLE-1 D6: the retired repeat-schedule key needs
+    # no re-arm (NM no longer reads it). It stays in `_NM_C_KEYS` so a save
+    # that carries it never triggers a full entry reload.
 
     # ----- Keys whose consumer re-reads entry.options each tick -----
     # No live-attr push needed (option write already persisted by the

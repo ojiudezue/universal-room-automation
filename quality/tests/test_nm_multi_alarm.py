@@ -267,8 +267,9 @@ def test_backlogged_fast_start_uses_its_own_age(clock):
     )
     young = (T0).isoformat()
     old = T0.replace(hour=10).isoformat()  # 2 h old
-    # fast_start = 60 s inside its 600 s window (literals); old -> ladder.
-    assert nm._repeat_interval_for("smoke", young) == 60
+    # NM-REPEAT-SCHEDULE-GENTLE-1 D6: stored fast_start is ignored (retired
+    # select); standard ladder from each alarm's own age (literals).
+    assert nm._repeat_interval_for("smoke", young) == 300
     assert nm._repeat_interval_for("smoke", old) == 1800
 
 
@@ -333,7 +334,8 @@ async def test_round_derive_error_slot_still_repeats(mr, monkeypatch):
     mr.rig.later.clear()
     await _round(mr)
     assert mr.sends == [("pushover", "water_leak Laundry", "water_leak in Laundry!")]
-    assert mr.later_named("_repeat_alert") == [30]
+    # D6: the fixture's stored "urgent" is ignored -> leak's standard 300 s.
+    assert mr.later_named("_repeat_alert") == [300]
     assert mr.nm._ls_others_min_interval_s == hint
 
     async def _none():
@@ -342,7 +344,7 @@ async def test_round_derive_error_slot_still_repeats(mr, monkeypatch):
     monkeypatch.setattr(mr.db, "get_unacked_critical_episodes", _none)
     mr.rig.later.clear()
     await _round(mr)
-    assert len(mr.sends) == 1 and mr.later_named("_repeat_alert") == [30]
+    assert len(mr.sends) == 1 and mr.later_named("_repeat_alert") == [300]
 
 
 @pytest.mark.asyncio
@@ -1678,7 +1680,7 @@ async def test_diagnostics_exposes_other_ls_and_effective_interval(mr):
     diag = mr.nm.diagnostics_summary
     assert diag["ls_other_count"] == 1
     assert diag["ls_other_alarms"][0]["key"] == "safety|smoke|Kitchen"
-    assert diag["effective_repeat_interval_s"] == 30
+    assert diag["effective_repeat_interval_s"] == 300  # D6: urgent ignored
     assert set(diag["ls_clear_verdicts"]) == {"active", "cleared", "unknown"}
 
 
@@ -1830,7 +1832,11 @@ async def test_boot_sweep_ack_failure_keeps_alarm(monkeypatch, clock, tmp_path):
     rig = await _boot(monkeypatch, clock, db, cleared={"binary_sensor.smoke_attic": "Attic"})
     assert ("smoke", "Attic") in _unacked_keys(db)
     assert _rows(db, "route_reason='stale_on_boot'") == []
-    assert rig.nm._active_alert_data is None or rig.nm._active_alert_data.get("location") != "Attic"
+    # NM-REPEAT-SCHEDULE-GENTLE-1 2.12: an unacked life-safety alarm is
+    # never dropped by age; the single-slot fallback now keeps it paging
+    # (pre-cycle: left unacked AND not repeating, an orphan).
+    assert rig.nm.alert_state == AlertState.REPEATING
+    assert rig.nm._active_alert_data.get("location") == "Attic"
     await _drain(db)
 
 
@@ -2614,8 +2620,13 @@ async def test_multi_disabled_boot_no_sweep(monkeypatch, clock, tmp_path):
     db = await _real_db(tmp_path)
     await _log(db, clock, "safety", "smoke", "Attic")
     clock.advance(30 * 3600)
-    await _boot(monkeypatch, clock, db, cleared={"binary_sensor.smoke_attic": "Attic"})
-    assert _rows(db, "route_reason='stale_on_boot'") == []
+    rig = await _boot(monkeypatch, clock, db, cleared={"binary_sensor.smoke_attic": "Attic"})
+    # NM-REPEAT-SCHEDULE-GENTLE-1 2.12: multi off, the single-slot path
+    # applies the multi rule: a verified clear acks it with ONE stale row
+    # (pre-cycle: dropped by age, unacked, no row).
+    assert len(_rows(db, "route_reason='stale_on_boot'")) == 1
+    assert _unacked_keys(db) == []
+    assert rig.nm.alert_state != AlertState.REPEATING
     await _drain(db)
 
 
@@ -2633,7 +2644,7 @@ async def test_multi_disabled_hint_ignored(mr, monkeypatch):
     await _page(mr, "smoke", "Kitchen")
     mr.nm._ls_others_min_interval_s = 5
     monkeypatch.setattr(nm_mod, "NM_LS_MULTI_ENABLED", False)
-    assert mr.nm._effective_repeat_interval_s() == 30
+    assert mr.nm._effective_repeat_interval_s() == 300  # D6: urgent ignored
 
 
 @pytest.mark.asyncio
@@ -2856,3 +2867,12 @@ async def test_derive_fail_counter_resets_on_success(mr, monkeypatch, anomalies)
         monkeypatch.setattr(mr.db, "get_unacked_critical_episodes", getter)
         await _round(mr)
     assert [e.type for e in out if e.type.startswith("nm.ls_")] == []
+
+
+@pytest.fixture(autouse=True)
+def _nm_gentle_pinned_off(monkeypatch):
+    """NM-REPEAT-SCHEDULE-GENTLE-1: these tests pin the pre-cycle repeat
+    cadence (one paging round on every channel per _repeat_alert call); they
+    run under the kill switch. Gentle schedule: test_nm_gentle_*."""
+    from _nm_gentle_pin import pin_gentle_off
+    pin_gentle_off(monkeypatch, globals().get("nm_mod"), globals().get("_nm_mod"))
