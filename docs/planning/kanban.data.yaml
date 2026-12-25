@@ -34670,7 +34670,7 @@ cards:
   paged_2026_10_19_overnight: "Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody)."
 - id: WIGTON-STUCK-ZX-NO-PAGE-1
   due_note: "Revisit: are Wigton phones online? Does the existing stuck-radar trip-wire now run there? Only then decide on any camera-less detector."
-  due: "2026-01-08 10:00"
+  due: "2027-01-08 10:00"
   operator_2026-12-25: "The phones will come online at Wigton. No new code until we wait for that in the next 2 weeks or so"
   updated: "2026-12-25 07:04"
   title: "On a camera-less, phone-less install (Wigton) a stuck-on ZX radar in a multi-sensor room holds the house HOME with no page (D4d trip-wire needs a trusted phone + dark Frigate)"
@@ -34681,7 +34681,7 @@ cards:
   refinement_status: initial
   origin: "Rev 3 plan reviews R2 / R3.1 D4d coverage restatement"
   sibling_of: ZONE-TRACKER-PER-SENSOR-WIPE-1
-  revival_trigger: "Wigton household phones linked to their person entities (WIGTON-PEOPLE-PLACES-1), or 2026-01-08, whichever first. Then check whether the existing D4d trip-wire covers a stuck radar with trusted phones present; build only the remaining gap."
+  revival_trigger: "Wigton household phones linked to their person entities (WIGTON-PEOPLE-PLACES-1), or 2027-01-08, whichever first. Then check whether the existing D4d trip-wire covers a stuck radar with trusted phones present; build only the remaining gap."
   next: "Wait (operator 12-25: no new code for ~2 weeks while phones come online)."
 - id: HVAC-CONSENSUS-GATE-PIN-1
   arc_cut_v5_103_72: "pulled out of this cycle as scope growth (Rev 3.2), own probe"

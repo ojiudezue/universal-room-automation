@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T06:58:10-06:00_ - _Data commit: `92dfa7a1df39`_ - _last_reconciled: 2026-12-23_
+_Generated: 2026-12-25T07:04:14-06:00_ - _Data commit: `28245c94481a`_ - _last_reconciled: 2026-12-23_
 
 
 ## Columns
@@ -4430,12 +4430,12 @@ _created 2026-11-01 · updated 2026-12-25 02:20_
 ### `WIGTON-STUCK-ZX-NO-PAGE-1` - On a camera-less, phone-less install (Wigton) a stuck-on ZX radar in a multi-sensor room holds the house HOME with no page (D4d trip-wire needs a trusted phone + dark Frigate) — _#141 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked**
 _created 2026-10-18 · updated 2026-12-25 07:04 · initial_
-- **⏰ Due:** 2026-01-08 10:00 — Revisit: are Wigton phones online? Does the existing stuck-radar trip-wire now run there? Only then decide on any camera-less detector.
+- **⏰ Due:** 2027-01-08 10:00 — Revisit: are Wigton phones online? Does the existing stuck-radar trip-wire now run there? Only then decide on any camera-less detector.
 - **Next:** Wait (operator 12-25: no new code for ~2 weeks while phones come online).
 - **Forensic keys (3):**
   - `operator_2026-12-25`: The phones will come online at Wigton. No new code until we wait for that in the next 2 weeks or so
   - `tier`: 2
-  - `revival_trigger`: Wigton household phones linked to their person entities (WIGTON-PEOPLE-PLACES-1), or 2026-01-08, whichever first. Then check whether the existing D4d trip-wire covers a stuck radar with trusted phones present; build only the remaining gap.
+  - `revival_trigger`: Wigton household phones linked to their person entities (WIGTON-PEOPLE-PLACES-1), or 2027-01-08, whichever first. Then check whether the existing D4d trip-wire covers a stuck radar with trusted phones present; build only the remaining gap.
 
 ### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#142 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **parked**
