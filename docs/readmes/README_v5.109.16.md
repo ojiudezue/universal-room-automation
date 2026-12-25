@@ -30,7 +30,21 @@ live validation). Operator rule (O1, 2026-12-23): "Stay if we can set the preset
   select respects §9e gates a/b, c and e (new `reselect_gate` argument; Carrier and Generic ignore it).
 - **Display.** Zone status `comfort_ranges.<preset>.device = {heat, cool, verdict, checked_at}` and
   `comfort_checks_today`, only on a zone where the check applies (never Carrier, never style `range`).
-- **Unchanged:** hold style `range` (the default), Carrier, Generic: byte-identical (168 W1-C P1 goldens pass).
+- **Unchanged:** hold style `range` (the default) and Carrier: byte-identical (168 W1-C P1 goldens pass). Generic
+  writes are unchanged; the check and its display apply only to an adapter that can report a device comfort
+  (`can_report_device_comfort()`: ecobee True, Carrier and Generic False), so a Generic zone saved with style `select`
+  shows no `comfort_checks_today`.
+- **Review fix-up.**
+  - B-M1: a CM reload that rehydrates a hold (`from_storage`) drops that thermostat's last-select record, so R2
+    re-selects once and that select is checked (before: an unchecked select could stay until the next preset change).
+  - B-M2: the comfort is the pair the unit lands on (the last state at/before issue + `ECOBEE_SELECT_LAND_S` = 10 s,
+    rung 1; F1 shows 0-2 s with one transient). If the settle differs from it (a person turned the dial in the
+    window), the verdict is `unverifiable` (reason `ambiguous`): no Repair, no notice, and the select is kept, so
+    URA writes nothing over the person (pre-cycle behaviour).
+  - A-L1: a select whose unit read off heat_cool before the settle (legs later filled from one setpoint by the mode
+    enforcer) is `unverifiable` (reason `mode_filled`): no Repair, no notice; the range is held until a clean select.
+  - A-L2: the 24 h recheck also clears the checked-settle record, so a select still held is checked again.
+  - A-L3 / B-L3: `comfort_checks_today` is counted per thermostat (sibling zones show the same number).
 
 ## Knobs (rung 1, `hvac_const.py`)
 | Knob | Default | Kill / back-out |
@@ -53,6 +67,12 @@ zone's numbers; Heat/Cool Min Delta 3 if the app refuses the gap; Hold Action "U
 | L5 | 24 h after the style change: `select.select_option` rows per thermostat per preset | ≤ 1 per preset change + ≤ 1 recheck + ≤ 1 per other-writer select |
 | L6 | first wall change on a select-held unit | `override_detected` with `delta_f` against the zone pair; no comfort Repair |
 | Madrone | zone 1-3 `climate_write` rows, first hour after deploy | same shape as the same hour the day before; no new Carrier attribute; no new Repair |
+
+## Known limits
+- B-L2: verdicts and the one-per-day notice de-dup live in RAM. A mismatching unit may re-send its HIGH notice once
+  per HA restart or CM reload that day, and each restart/reload costs one extra select + range per targeted preset.
+- B-M2: the person's dial change inside the echo window is kept (no range write), but the arrester does not book it
+  as an override (it read the held label inside the window); same as before this cycle.
 
 ## Builder notes (deviations from the plan, for review)
 - **E10:** the `refresh_preset_ranges()` result is still discarded. Each verdict instead stores the pair it was checked

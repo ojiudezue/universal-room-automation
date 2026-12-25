@@ -7865,13 +7865,14 @@ class HVACCoordinator(BaseCoordinator):
         if not ent:
             return None
         try:
-            if _w1c_strategy(self.hass, ent).can_write_preset_numbers():
+            strat = _w1c_strategy(self.hass, ent)
+            if strat.can_write_preset_numbers() or not strat.can_report_device_comfort():
                 return None
         except Exception:  # noqa: BLE001
             return None
         if self._w1c_hold_style(ent) != HOLD_STYLE_SELECT:
             return None
-        day, n = self._comfort_checks_today.get(zone_id, (None, 0))
+        day, n = self._comfort_checks_today.get(ent, (None, 0))
         return n if day == dt_util.now().date() else 0
 
     def _check_zone_comfort_repairs(self) -> None:
@@ -7997,6 +7998,10 @@ class HVACCoordinator(BaseCoordinator):
             return False
         if v is None:
             return True
+        if v.get("verdict") == "unverifiable" and v.get("reason") == "ambiguous":
+            # B-M2: a person changed the dial in the echo window — keep the
+            # select (their numbers stand; no range write over them).
+            return True
         return v.get("verdict") == "match"
 
     def _note_comfort_matches(self) -> None:
@@ -8043,6 +8048,8 @@ class HVACCoordinator(BaseCoordinator):
                 strat = _w1c_strategy(self.hass, ent)
                 if strat.can_write_preset_numbers():
                     continue
+                if not strat.can_report_device_comfort():
+                    continue
                 if self._w1c_hold_style(ent) != HOLD_STYLE_SELECT:
                     continue
                 st = self.hass.states.get(ent)
@@ -8078,9 +8085,9 @@ class HVACCoordinator(BaseCoordinator):
                             expire = "heat_cool_readable"
                         if expire is not None:
                             verdicts.pop(key, None)
-                            if expire == "pair_changed":
-                                # The current settle is checked again
-                                # against the new pair, in this same pass.
+                            if expire in ("pair_changed", "recheck_due"):
+                                # The current settle (if still the hold) is
+                                # checked again in this same pass (A-L2).
                                 self._comfort_last_checked.pop(key, None)
                             _LOGGER.info(
                                 "HVAC: comfort check for %s %s expired (%s); "
@@ -8103,6 +8110,21 @@ class HVACCoordinator(BaseCoordinator):
                             # not its comfort echo); the next select is.
                             continue
                         self._comfort_last_checked[key] = ident
+                        if dc.unverifiable:
+                            # B-M2 / A-L1: the settled legs are not a clean
+                            # comfort echo — no Repair, no notice.
+                            verdicts[key] = {
+                                "verdict": "unverifiable", "checked_at": now,
+                                "issued_wall": float(dc.issued_wall), "zone": zp,
+                                "zone_cool": zp[0], "zone_heat": zp[1],
+                                "device_cool": dc.cool, "device_heat": dc.heat,
+                                "reason": dc.unverifiable,
+                            }
+                            _LOGGER.info(
+                                "HVAC: %s %s comfort not checked (%s); no Repair",
+                                ent, preset, dc.unverifiable,
+                            )
+                            continue
                         match = (
                             abs(float(dc.cool) - float(zp[0])) <= tol
                             and abs(float(dc.heat) - float(zp[1])) <= tol
@@ -8115,8 +8137,8 @@ class HVACCoordinator(BaseCoordinator):
                             "device_cool": dc.cool, "device_heat": dc.heat,
                         }
                         today = dt_util.now().date()
-                        day, n = self._comfort_checks_today.get(zid, (None, 0))
-                        self._comfort_checks_today[zid] = (
+                        day, n = self._comfort_checks_today.get(ent, (None, 0))
+                        self._comfort_checks_today[ent] = (
                             today, (n if day == today else 0) + 1,
                         )
                         _LOGGER.info(

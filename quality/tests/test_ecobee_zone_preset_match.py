@@ -734,3 +734,165 @@ def test_unwired_style_with_pair_keeps_range(mods, monkeypatch):
     monkeypatch.setattr(S._CTX, "hold_style", None)
     monkeypatch.setattr(S._CTX, "comfort_select_ok", lambda e, p: True)
     assert eco._branch_for(hass, ENT, "home")[0] == S.HELD_RANGE
+
+
+# ==========================================================================
+# Review fix-up (A/B v5.109.16)
+# ==========================================================================
+
+
+def _observe(coord, hass, c, low, high, *, mode="heat_cool", at=None):
+    """The unit reports a new state at wall time `at` (default: now); the
+    arrester's state listener reads it, as HA's state_changed would."""
+    import types
+    old = hass.states.get(ENT)
+    E._set_eco(hass, mode=mode, low=low, high=high)
+    new = hass.states.get(ENT)
+    new.last_updated = float(c.t if at is None else at)
+    coord._override_arrester._handle_climate_change(types.SimpleNamespace(
+        data={"entity_id": ENT, "new_state": new, "old_state": old},
+        context=types.SimpleNamespace(user_id=None, parent_id=None, id="ctx")))
+
+
+@pytest.mark.asyncio
+async def test_cm_reload_inside_settle_window_reselects_and_checks(mods, monkeypatch):
+    """B-M1: a CM reload 60 s after the select (inside the echo window)
+    rehydrates the hold `from_storage`; the next tick re-selects (R2) and
+    that select is checked."""
+    coord, hass, c = _rig(mods, monkeypatch)
+    eco = _eco(mods, hass)
+    await E._tick(coord, hass)
+    assert len(E._selects(hass)) == 1
+    c.t += 60
+    blob = {"__w1c_adapter": {ENT: {"_schema_version": 2,
+                                    "held": eco._held[ENT].to_dict(), "ranges": []}}}
+    coord._rehydrate_w1c_adapter(blob)
+    E._set_eco(hass, low=DEV_WRONG[0], high=DEV_WRONG[1])
+    await E._tick(coord, hass)
+    assert len(E._selects(hass)) == 2                   # R2 re-select
+    c.t += 200
+    await E._tick(coord, hass)
+    assert _verdict(coord) == "mismatch"
+    assert E._temps(hass)[-1] == RANGE_70_73
+
+
+@pytest.mark.asyncio
+async def test_person_dial_change_in_window_is_not_a_mismatch(mods, monkeypatch):
+    """B-M2: the unit lands on its comfort 70/73 at t+1; a person sets 72/76
+    at t+60. The settle is not taken as the unit's comfort: verdict
+    `unverifiable` (ambiguous), no range write over the person, no Repair,
+    no notice."""
+    created, _d = E._capture_issues(monkeypatch)
+    coord, hass, c = _rig(mods, monkeypatch)
+    await E._tick(coord, hass)
+    t = c.t
+    _observe(coord, hass, c, 70.0, 73.0, at=t + 1)
+    _observe(coord, hass, c, 72.0, 76.0, at=t + 60)
+    await H.drain(hass)
+    c.t = t + 300
+    await E._tick(coord, hass)
+    v = coord._comfort_verdicts[(ENT, "home")]
+    assert (v["verdict"], v.get("reason")) == ("unverifiable", "ambiguous")
+    assert E._temps(hass) == []
+    assert len(E._selects(hass)) == 1
+    assert _repairs(created) == [] and _nms(hass, mods) == []
+
+
+@pytest.mark.asyncio
+async def test_transient_landing_pair_is_not_ambiguous(mods, monkeypatch):
+    """Plan F1: Master Suite passes 63/71 at t+0 and lands 70/73 at t+2 —
+    both inside the landing grace: a clean match."""
+    coord, hass, c = _rig(mods, monkeypatch)
+    await E._tick(coord, hass)
+    t = c.t
+    _observe(coord, hass, c, 63.0, 71.0, at=t)
+    _observe(coord, hass, c, 70.0, 73.0, at=t + 2)
+    await H.drain(hass)
+    c.t = t + 300
+    await E._tick(coord, hass)
+    assert _verdict(coord) == "match"
+
+
+@pytest.mark.asyncio
+async def test_mode_filled_settle_is_not_checked(mods, monkeypatch):
+    """A-L1: the select is issued while the unit is in `cool`; the
+    heat_cool enforcer later switches it, filling both legs from one
+    setpoint. That settle is `unverifiable` (mode_filled): no Repair, no
+    notice."""
+    created, _d = E._capture_issues(monkeypatch)
+    coord, hass, c = _rig(mods, monkeypatch)
+    E._set_eco(hass, mode="cool")
+    await E._tick(coord, hass)
+    assert len(E._selects(hass)) == 1
+    c.t += 120
+    await E._tick(coord, hass)
+    E._set_eco(hass, low=72.0, high=77.0)              # enforcer-filled legs
+    c.t += 200
+    await E._tick(coord, hass)
+    v = coord._comfort_verdicts[(ENT, "home")]
+    assert (v["verdict"], v.get("reason")) == ("unverifiable", "mode_filled")
+    assert _repairs(created) == [] and _nms(hass, mods) == []
+
+
+@pytest.mark.asyncio
+async def test_recheck_expiry_rechecks_the_held_select(mods, monkeypatch):
+    """A-L2: a mismatch while a §9e gate keeps the select held (no range
+    write). At the 24 h recheck the same held comfort is checked again:
+    still a mismatch, Repair kept — never silently 'unchecked'."""
+    created, deleted = E._capture_issues(monkeypatch)
+    coord, hass, c = _rig(mods, monkeypatch)
+    arr = coord._override_arrester
+    await E._tick(coord, hass)
+    assert len(E._selects(hass)) == 1
+    monkeypatch.setattr(arr, "_corrective_writes_suppressed", lambda z: z == ZONE)
+    E._set_eco(hass, low=DEV_WRONG[0], high=DEV_WRONG[1])
+    c.t += 200
+    await E._tick(coord, hass)
+    assert _verdict(coord) == "mismatch" and E._temps(hass) == []
+    first = coord._comfort_verdicts[(ENT, "home")]["checked_at"]
+    c.t += 86400 + 10
+    await E._tick(coord, hass)
+    v = coord._comfort_verdicts.get((ENT, "home"))
+    assert v is not None and v["verdict"] == "mismatch" and v["checked_at"] > first
+    assert coord._w1c_comfort_select_ok(ENT, "home") is False
+
+
+@pytest.mark.asyncio
+async def test_checks_today_per_thermostat_and_capability(mods, monkeypatch):
+    """A-L3 / B-L3: two zones on one thermostat show the same count; an
+    adapter that cannot report a device comfort shows none (capability)."""
+    import types
+    coord, hass, c = _rig(mods, monkeypatch)
+    await _select_then_settle(coord, hass, c, DEV_MATCH)       # select stays held
+    coord.zone_manager.zones["zone_sib"] = types.SimpleNamespace(climate_entity=ENT)
+    try:
+        assert coord.zone_comfort_checks_today(ZONE) == 1
+        assert coord.zone_comfort_checks_today("zone_sib") == 1
+    finally:
+        coord.zone_manager.zones.pop("zone_sib", None)
+    monkeypatch.setattr(E._S(mods).EcobeeHomeKitStrategy, "can_report_device_comfort",
+                        lambda self: False)
+    assert coord.zone_comfort_checks_today(ZONE) is None
+    coord._comfort_verdicts.clear()
+    coord._comfort_last_checked.clear()
+    coord._note_comfort_matches()
+    assert coord._comfort_verdicts == {}
+
+
+@pytest.mark.asyncio
+async def test_off_heat_cool_after_window_then_filled_is_not_checked(mods, monkeypatch):
+    """A-L1: the select is issued in heat_cool, the unit drops to `cool`
+    after the echo window before any settle, then comes back with legs
+    filled from one setpoint: `unverifiable` (mode_filled), no Repair."""
+    created, _d = E._capture_issues(monkeypatch)
+    coord, hass, c = _rig(mods, monkeypatch)
+    await E._tick(coord, hass)
+    E._set_eco(hass, mode="cool")
+    c.t += 200
+    await E._tick(coord, hass)
+    E._set_eco(hass, low=72.0, high=77.0)
+    c.t += 300
+    await E._tick(coord, hass)
+    v = coord._comfort_verdicts[(ENT, "home")]
+    assert (v["verdict"], v.get("reason")) == ("unverifiable", "mode_filled")
+    assert _repairs(created) == []

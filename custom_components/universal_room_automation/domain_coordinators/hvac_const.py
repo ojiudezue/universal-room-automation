@@ -898,6 +898,13 @@ THERMOSTAT_COMFORT_MISMATCH_REPAIR: Final = "thermostat_comfort_mismatch"
 # needs review). Operator chose 180 s (measured settle <= 5 s, D0c). Not a
 # kill switch.
 ECOBEE_SELECT_ECHO_TTL_S: Final = 180
+# WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 fix-up B-M2: the landing grace after a
+# select. HomeKit reports the comfort legs within 0-2 s, one unit passing a
+# transient pair first (plan §2 F1); the last state at/before issue + this
+# is the unit's comfort. A different pair later in the echo window is a
+# person's (or the unit's) change -> the comfort check is `unverifiable`.
+# RUNG 1 (protocol window, measured). Not a kill switch.
+ECOBEE_SELECT_LAND_S: Final = 10
 # REV 4.1-C.7: schedule re-captures (an R4 re-select of the same comfort) on
 # one thermostat within ECOBEE_SCHEDULE_RECAPTURE_WINDOW_S that raise the
 # `thermostat_hold_action_not_set` Repair. Its fix (operator ruling
