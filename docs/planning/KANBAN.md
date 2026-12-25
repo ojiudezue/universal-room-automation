@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T02:20:54-06:00_ - _Data commit: `51bc43c5b9d4`_ - _last_reconciled: 2026-12-23_
+_Generated: 2026-12-25T02:22:17-06:00_ - _Data commit: `8cc743e32dfa`_ - _last_reconciled: 2026-12-23_
 
 
 ## Columns
@@ -11,9 +11,9 @@ _Generated: 2026-12-25T02:20:54-06:00_ - _Data commit: `51bc43c5b9d4`_ - _last_r
 |---|---:|
 | 📥 Inbox | 0 |
 | 🔬 Investigating | 0 |
-| 🧭 Pre-planning | 16 |
+| 🧭 Pre-planning | 15 |
 | 📝 Planned | 30 |
-| 🔨 In progress | 5 |
+| 🔨 In progress | 6 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 49 |
 | ⏳ Waiting on me (Claude) | 7 |
@@ -31,7 +31,7 @@ _measuring; truth not yet known_
 
 _(none)_
 
-## 🧭 Pre-planning (16)
+## 🧭 Pre-planning (15)
 _idea being decomposed_
 
 ### `EC-TOU-TRANSITION-DOUBLE-CONSUME-1` - Manager and timer both consume the TOU-period change; if the manager wins, the arbitrage chunk reset and transition-into-peak check are skipped for that boundary — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -231,19 +231,7 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
   - `disposition_2026_09_12_sweep4`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL greenfield (~30-40h): no appliance/thinq/rainbird coordinator exists (0 files). Ready v3 spec at PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md. Run marginal-benefit d...
   - `problem`: No appliance_coordinator exists (thinq/rainbird->0 files). Deferring washer/dishwasher starts and skipping sprinkler runs to off-peak/solar windows is recurring-$ value but ~30-40h of work.
 
-### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#15 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
-thread: **notifications** - status: **pre_planning** - approval: **explicit**
-_created 2026-12-25 01:11 · initial_
-- **Problem / Solution:**
-  - Problem: an unacknowledged alarm repeats on all four channels (push, Pushover, WhatsApp, iMessage); smoke/CO/flood repeat about 60 times in the first day and intruder alarms every 30 seconds with no end, so one false trip while away can ...
-- **Origin:** 2026-12-23/25 - Operator 12-23: 'Repeat forever? Is that ideal?'; 12-25: 'Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both'; picked the gentler option.
-- **Why:** Measured 30 days at Madrone: 745 repeat rows, every one on all four channels. Repeats exist to make sure someone saw it; after the first half hour more pings add noise, not safety.
-- **Next:** Plan (ura-planner, Tier 3) with prior-art scan of the existing ladder (NM_REPEAT_PHASE*, fast_start/urgent schedule select, home cap), then two plan reviews, then operator go before build.
-- **Tags:** tier-3, life-safety-path
-- **Forensic keys (1):**
-  - `operator_2026-12-25_scheme`: Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both (doesn't have to be the same though it can) -> picked 'Yes, but gentler': smoke/CO/flood +5, +15, +30 min then every 6 h; intruder +2, +10 min then ...
-
-### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#16 · WSJF 0.6 · v2 tc1 u2 /e8_
+### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#15 · WSJF 0.6 · v2 tc1 u2 /e8_
 thread: **tablets** - status: **pre_planning** - approval: **unreviewed**
 _updated 2026-10-21 22:05_
 - **Origin:** 2026-08-08 - operator: master tablet upgrades tested and working (sensors, lights, all over MQTT); thinking house-device tablet control, wake on URA room occupancy, conditional room quick-actions. NO ACTION YET - thoughts requested.
@@ -780,7 +768,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (5)
+## 🔨 In progress (6)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -944,6 +932,19 @@ _created 2026-12-23 02:45 · updated 2026-12-24 02:14 · initial_
   - `o1_resolution`: Decide per thermostat by adapter capability, not brand name: an adapter that can write the preset's own numbers (Carrier: set_activity_setpoint; S10 path) edits the preset then selects it and stays; an adapter that cannot (ecobee over Ho...
   - `plan_review_2026-12-23`: FIX: HIGH-1 check must run before S1 continues; HIGH-2 O1 now decided above; MED-1 only selects issued this boot count; MED-2 Repair built inside _check_zone_comfort_repairs; MED-3 match re-checked on every settle; MED-4 S10 set_preset_r...
   - `carried_2026_12_24`: Carried from DPM-PER-ZONE-HEAT-1 at close: sensor 55_hvac_zone_preset_zone_N lags the zone decision on ecobee zones (reads home while Away, or none after -> home). Display only; check it with this build. Branch feat/ecobee-preset-match h...
+
+### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#6 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+thread: **notifications** - status: **in_progress** - approval: **explicit**
+_created 2026-12-25 01:11 · updated 2026-12-25 06:57 · initial_
+- **Problem / Solution:**
+  - Problem: an unacknowledged alarm repeats on all four channels (push, Pushover, WhatsApp, iMessage); smoke/CO/flood repeat about 60 times in the first day and intruder alarms every 30 seconds with no end, so one false trip while away can ...
+- **Origin:** 2026-12-23/25 - Operator 12-23: 'Repeat forever? Is that ideal?'; 12-25: 'Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both'; picked the gentler option.
+- **Why:** Measured 30 days at Madrone: 745 repeat rows, every one on all four channels. Repeats exist to make sure someone saw it; after the first half hour more pings add noise, not safety.
+- **Next:** Build (ura-super-builder, worktree) against plan 46c8baf45 with the 12-25 answers; five reviews; operator checkpoint before deploy.
+- **Tags:** tier-3, life-safety-path
+- **Forensic keys (2):**
+  - `operator_2026-12-25_scheme`: Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both (doesn't have to be the same though it can) -> picked 'Yes, but gentler': smoke/CO/flood +5, +15, +30 min then every 6 h; intruder +2, +10 min then ...
+  - `operator_2026-12-25_answers`: Build: 'Build (Recommended)'. Speech: 'Hmm. No announcement yet or builds it but needs to be activated and a speaker set. First alert only'. Pushover: 'No, phone push only (Recommended)'. After ack with hazard still present: 'Stay quiet'.
 
 ## 🔍 Review (3)
 _under review_
@@ -2159,13 +2160,28 @@ _created 2026-12-20 17:47 · updated 2026-12-25 02:20 · refined ×2_
   - `recount_2026_12_23_overnight`: Re-count (the card's 'before then' step), read 02:15: URA house_state_log since 2026-12-20 23:00Z has 14 rows; the all-away camera flips are the two already recorded on 12-21 (Game Room 21:43Z -> home_day 2 min, the only HVAC-relevant on...
   - `recount_2026_12_25_overnight`: Re-count since the 12-23 read (URA house_state_log + census_snapshots, read about 02:18 CST). Two all-away flips: (1) 12-24 20:33Z (14:33 CST) camera only: census frigate_count 1, source_agreement disagree, 'arriving' for 61 s then back ...
 
-### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `VISION-P3-FIRST-SET-1` - Crossing vision Phase 3 first set: error text on error rows, restart-safe daily cap (default 93, 4000 tokens), stuck-excluded inputs stop holding the empty-house anchor — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **identity** - status: **waiting_me**
+_created 2026-11-15 18:45 · updated 2026-12-25 02:21_
+- **⏰ Due:** 2026-12-25 12:00 — Leg a needs a daytime live read after at least one crossing-vision call.
+- **Origin:** 2026-11-15 - Split from VISION-AMBIGUOUS-CROSSINGS-1 and DOOR-VISION-GROUP-UNDERCOUNT-1 so the v5.108.27 deploy marks only what shipped; both parents keep P3-D2/D3/D10/D11 open.
+- **Why:** P3-D1 + P3-D5 + P3-D8 (+ P3-D0 knobs) from PLANNING_crossing_vision.md Phase 3. Operator Go 2026-11-15. Full suite 22,788 passed (1 order-dependent flake, passes alone); orchestrator mutation on both P3-D8 sites RED (7 and 12 tests).
+- **Next:** Me: in the daytime, compare crossing_vision_today.calls on sensor.ura_security_coordinator_outside_open_tracks_diagnostic with today's crossing_vision_shadow call rows; then look for one sleeper-only anchor case. Both pass -> done.
+- **Forensic keys (5):**
+  - `redated_2026_12_25_overnight`: Overdue item re-dated to 12-25 12:00: leg a needs a daytime read and the overnight pass runs at 02:00, so it cannot do it. Nothing measured tonight.
+  - `trigger_fired_2026_12_24`: FIRED, and missed for weeks. crossing_vision_shadow has 29 rows with people_count >= 3 (11-14 to 12-17), all outcome ok, and no refused row since 11-16: leg b PASSES. Leg a (today's call counter equals today's DB call rows after a restar...
+  - `soak_exit_2026_11_22_overnight`: Discriminator NOT EVALUABLE in window -> parked with revival trigger (soak-exit rule 3). Leg a: live crossing_vision_today.calls = 0 (sensor.ura_security_coordinator_outside_open_tracks_diagnostic, 02:04 CST) = 0 DB call rows today (ende...
+  - `discriminator_2026_11_15`: Done when crossing_vision_today.calls equals today's DB call rows after a restart AND the first group of 3+ returns ok (not refused) AND no anchor release while a sleeper's radar is the only on input.
+  - `tier`: 3
+
+### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **waiting_me** - approval: **explicit**
-_created 2026-10-04 01:00 · updated 2026-12-25 02:20_
+_created 2026-10-04 01:00 · updated 2026-12-25 06:57_
 - **⏰ Due:** 2026-12-27 09:00 — Read switch.iq_battery_hacs_charge_battery_from_grid history for charge nights since 12-24 (recorder) plus CRITICAL envoy_write_verification rows. Any on -> off after 5-10 min without a URA write, with the gateway reporting = rollback wi...
 - **Why:** Operator 2026-10-04: "Did you also use the Enphase latest moves on connectivity and commanding as part of the plan and resiliency?" Answer: only partly — phase 1 was planned before the 2026-10-03 research (local battery control removed 8...
-- **Next:** Me, 12-27: re-read the charge nights (due_note). A rollback with the gateway healthy -> APPROVE ask for the Tier-3 plan (treat an Enphase rollback as one episode: no re-sends into it, one page). None -> park again with the trigger. The p...
-- **Forensic keys (28):**
+- **Next:** 12-27 re-read (already planned): if rollbacks continue with a healthy gateway, one small Tier 2-DB build: collapse each episode to one page + backoff (G1-G3) on the existing verifier/governor. No R3/R5 until a missed top-up has a measure...
+- **Forensic keys (29):**
+  - `prior_art_2026_12_25`: docs/planning/AUDIT_enphase_cloud_prior_art.md. Detection + paging live (dispatch_failed, battery_write_failed anomaly, 1 HIGH/surface/day, verifier, churn trip-wire, cloud_write_leg_unavailable). Gaps: one episode pages 7-25 times (G1, ...
   - `INSTANCE_2026_12_25_overnight`: URA DB notification_log: 'Envoy Offline' HIGH (energy, envoy_offline) at 05:18Z 12-25 (23:18 CST 12-24), companion only. Live REST 08:15Z: the local gateway is reporting again (sensor.envoy_482543015950_battery 47, last change 05:39Z; co...
   - `recheck_2026_12_24`: Recorder + Loki, read 02:00 CST. charge_from_grid went off at 04:48:05 12-23 and stayed off (URA's last failed turn_off was logged 04:43:08); no failure on it since. Mid-peak 05:00-09:00 12-23: net grid import averaged 0.01-0.04 kW, SOC ...
   - `INSTANCE_2026_12_23_cloud_502`: 03:02-04:23+ CST: every 5-min turn_off of switch.iq_battery_hacs_charge_battery_from_grid failed with HTTP 502/503 from enlighten.enphaseenergy.com batteryConfig (Enphase cloud side, not URA, not the gateway link). Switch stuck ON enteri...
@@ -2194,20 +2210,6 @@ _created 2026-10-04 01:00 · updated 2026-12-25 02:20_
   - `operator_fact_2026_10_05`: Two Envoy failure modes seen by operator: (1) MOST OFTEN the core enphase_envoy entry fails with a load error (setup stall); (2) SOMETIMES the entry looks healthy (loaded, no init errors) but ALL sensors on all Envoy devices go unavailab...
   - `recount_2026_10_19_overnight`: RECOUNT DONE (per your 10-17 instruction). Recorder, sensor.envoy_482543015950_current_battery_discharge unavailable episodes by local day: 10-11 9 drops/266 min down, 10-12 4/297, 10-13 4/145, 10-14 13/109, 10-15 1/586, 10-16 1/714, 10-...
   - `INSTANCE_2026_10_24_2311_reverted_page`: CRITICAL envoy_write_verification page at 23:11:04 CDT 10-24 (4 channels; acked 00:39 by safe word). URA DB ura_activity_log reserve_write rows: 21:00:39 CDT commanded 15 (pre_state 11, reference local); 23:11:04.134 re-issued 15 (pre_st...
-
-### `VISION-P3-FIRST-SET-1` - Crossing vision Phase 3 first set: error text on error rows, restart-safe daily cap (default 93, 4000 tokens), stuck-excluded inputs stop holding the empty-house anchor — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **identity** - status: **waiting_me**
-_created 2026-11-15 18:45 · updated 2026-12-25 02:21_
-- **⏰ Due:** 2026-12-25 12:00 — Leg a needs a daytime live read after at least one crossing-vision call.
-- **Origin:** 2026-11-15 - Split from VISION-AMBIGUOUS-CROSSINGS-1 and DOOR-VISION-GROUP-UNDERCOUNT-1 so the v5.108.27 deploy marks only what shipped; both parents keep P3-D2/D3/D10/D11 open.
-- **Why:** P3-D1 + P3-D5 + P3-D8 (+ P3-D0 knobs) from PLANNING_crossing_vision.md Phase 3. Operator Go 2026-11-15. Full suite 22,788 passed (1 order-dependent flake, passes alone); orchestrator mutation on both P3-D8 sites RED (7 and 12 tests).
-- **Next:** Me: in the daytime, compare crossing_vision_today.calls on sensor.ura_security_coordinator_outside_open_tracks_diagnostic with today's crossing_vision_shadow call rows; then look for one sleeper-only anchor case. Both pass -> done.
-- **Forensic keys (5):**
-  - `redated_2026_12_25_overnight`: Overdue item re-dated to 12-25 12:00: leg a needs a daytime read and the overnight pass runs at 02:00, so it cannot do it. Nothing measured tonight.
-  - `trigger_fired_2026_12_24`: FIRED, and missed for weeks. crossing_vision_shadow has 29 rows with people_count >= 3 (11-14 to 12-17), all outcome ok, and no refused row since 11-16: leg b PASSES. Leg a (today's call counter equals today's DB call rows after a restar...
-  - `soak_exit_2026_11_22_overnight`: Discriminator NOT EVALUABLE in window -> parked with revival trigger (soak-exit rule 3). Leg a: live crossing_vision_today.calls = 0 (sensor.ura_security_coordinator_outside_open_tracks_diagnostic, 02:04 CST) = 0 DB call rows today (ende...
-  - `discriminator_2026_11_15`: Done when crossing_vision_today.calls equals today's DB call rows after a restart AND the first group of 3+ returns ok (not refused) AND no anchor release while a sleeper's radar is the only on input.
-  - `tier`: 3
 
 ## 🚀 Shipped (organic open) (8)
 _live, awaiting proof_
