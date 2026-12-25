@@ -932,9 +932,20 @@ the key stays in `_NM_C_KEYS` so a save never reloads the CM entry).
   per recipient per round. Owner-fallback members get push only.
 - **Speech** (`NM_REPEAT_SPEECH_ON = "first_only"`): never on repeats (operator Q1). Spoken alerts need
   `nm_tts_enabled` + `nm_tts_speakers` (existing fields; both houses have TTS off as of 2026-12-25).
-- **All-clear** reaches each person on the union of channels they were paged on this episode.
+- **All-clear** reaches each person on the union of channels they were paged on this episode, the first alert's
+  channels included.
 - **After an ack** (`NM_LS_POST_ACK_REPAGE = False`, operator Q3): an acknowledged life-safety hazard that is still
-  present after cooldown is not re-paged; the next page is a new episode when it clears and returns.
+  present after cooldown is not re-paged; the next page is a new episode when it clears and returns. A producer
+  re-raise of that key (Safety's severity-change re-dispatch, after NM's 1-min dedup) is held in `async_notify` by
+  `_ls_acked_present_blocks`: same or lower severity = one pre-acked `ls_acked_still_present` audit row, no page;
+  higher = a new first alert. The record drops when `is_hazard_active` reports inactive (poll every
+  `NM_LS_ACKED_CLEAR_POLL_S` = 60 s, under Safety's 300 s clear hold).
+- **Start time:** every life-safety alarm is anchored on its first unacknowledged DB row on every path
+  (`_ls_db_first_ts`), so a re-raise of an alarm that does not hold the slot keeps its schedule.
+- **Load:** every slot load (boot, resume, promotion) arms a 1 s planning round that rebuilds every open alarm's due
+  time from the DB.
+- **Summary-only is per person:** a routed person counts as "has a summary" only with an armed summary timer and a
+  deliverable channel (`_summary_deliverable`); others keep the 6 h push.
 - **Panel:** a renew-only timer every panel-lease-TTL/2 keeps the wall-panel lease through the 6 h tail.
 - **Recovery:** an unacknowledged life-safety alarm is never dropped by age on any boot path; the single-slot path acks
   it (with a `stale_on_boot` row) only on a verified Safety clear, as the multi path does.

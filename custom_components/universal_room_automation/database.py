@@ -5329,7 +5329,7 @@ class UniversalRoomDatabase:
             for r in rows
         ]
 
-    async def get_ls_repeat_progress(self) -> dict | None:
+    async def get_ls_repeat_progress(self, since: str | None = None) -> dict | None:
         """NM-REPEAT-SCHEDULE-GENTLE-1 (plan 2.3): the newest per-key gentle
         repeat audit row (``route_reason='repeat'``, ``matrix_branch`` =
         ``ls_idx_<i>``, pre-acked ``[audit]``, not dry run).
@@ -5360,9 +5360,13 @@ class UniversalRoomDatabase:
                           AND acknowledged = 1
                           AND message = '[audit]'
                           AND COALESCE(dry_run, 0) = 0
+                          AND timestamp >= ?
                     )
                     WHERE rn = 1
-                    """
+                    """,
+                    # Review B-LOW: bounded by the oldest open alarm's start,
+                    # so the timestamp index is used (no full-log scan).
+                    (since or "",),
                 )
                 rows = await cursor.fetchall()
         except Exception as e:

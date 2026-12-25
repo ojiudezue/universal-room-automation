@@ -314,7 +314,7 @@ async def test_nm_gentle_progress_db_error_fails_toward_paging(env, clock, monke
     clock.advance(20)
     r2 = mk()
 
-    async def _boom():
+    async def _boom(*_a, **_k):
         raise sqlite3.OperationalError("locked")
 
     monkeypatch.setattr(db, "get_ls_repeat_progress", _boom)
@@ -359,9 +359,8 @@ async def test_nm_gentle_union_of_due_times(env, clock):
     # not-due slot is only a line (never recorded as paged: all-clear input).
     assert {s[2] for s in r.sends if s[0] == 300} == {"water_leak Laundry"}
     assert "Smoke" in [s for s in r.sends if s[0] == 300][0][3]
-    assert set(r.nm._ls_paged_this_boot) == {("safety", "water_leak", "Laundry")} or (
-        r.nm._ls_paged_this_boot.get(("safety", "smoke", "kitchen")) is None
-        and r.nm._ls_paged_this_boot.get(("safety", "smoke", "Kitchen")) is None)
+    assert set(r.nm._ls_round_paged_last or {}) == {
+        ("safety", "water_leak", "Laundry")}
     await r.run_until(2100)
     assert r.page_times(after=181) == [300, 480, 900, 1080, 1800, 1980]
     esc = [t for t in r.page_times(after=181) if "whatsapp" in r.chans_at(t)]
@@ -473,7 +472,12 @@ async def test_nm_gentle_ack_promotes_soonest_due(env, clock):
     await r.nm.async_acknowledge()
     await db._write_queue.join()
     assert r.nm._active_alert_data["hazard_type"] == "water_leak"
-    # Leak (t0 = 0, idx 0 served) next due at +15 min = T0+900.
+    # D-MED-2: promotion arms a 1 s planning round (rebuilds every open
+    # alarm's due time from the DB); it is quiet, then the leak (t0 = 0,
+    # idx 0 served) is next due at +15 min = T0+900.
+    n = len(r.sends)
+    await r.fire()
+    assert len(r.sends) == n
     assert r.t() + r.live_delay() == 900
 
 
@@ -535,7 +539,9 @@ async def test_nm_gentle_all_clear_union_channels(env, clock, monkeypatch):
     n = len(r.sends)
     await r.fire()
     clear = r.sends[n:]
-    assert sorted(s[1] for s in clear) == ["companion", "imessage", "whatsapp"]
+    # A-LOW-1: the union includes the FIRST alert's channels (pushover).
+    assert sorted(s[1] for s in clear) == [
+        "companion", "imessage", "pushover", "whatsapp"]
     assert all(s[2] == "All clear" for s in clear)
 
 
@@ -699,7 +705,7 @@ async def test_nm_gentle_summary_line_db_error(env, clock, monkeypatch):
 
     monkeypatch.setattr(db, "get_unacked_critical_episodes", _none)
     assert await r.nm._ls_unacked_summary_lines("p") == (
-        "Alarm status unavailable; check the URA app.")
+        "Alarm status unavailable; check Home Assistant.")
 
 
 @pytest.mark.asyncio
@@ -822,6 +828,7 @@ async def test_nm_gentle_post_ack_stays_quiet(env, clock, monkeypatch):
     assert len(r.sends) == n
     assert r.nm.alert_state == AlertState.IDLE
     # A new raise after it cleared is a new episode: pages again.
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: False)
     clock.advance(600)
     await r.page("smoke", "Kitchen")
     assert len(r.sends) > n
@@ -1031,3 +1038,1030 @@ async def test_gentle_diagnostics_ls_next_due_at(env, clock):
     await r.page("smoke", "Kitchen")
     assert r.nm.diagnostics_summary["ls_next_due_at"].startswith(
         "2026-06-15T12:05:00")
+
+
+# ---------------------------------------------------------------------------
+# Fix-up (reviews A/B/D/G of v5.109.17)
+# ---------------------------------------------------------------------------
+
+
+def _headline_times(r, hazard, after=1):
+    return sorted({s[0] for s in r.sends if s[0] >= after
+                   and s[2].startswith(hazard + " ")})
+
+
+@pytest.mark.asyncio
+async def test_fixup_reraise_not_holding_slot_keeps_first_row(env, clock):
+    """A-MED-1 / D-MED-1: smoke at 0, leak at 32 min (takes the slot), smoke
+    re-raised at 40 min: smoke keeps its DB start (no double escalation)."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.run_until(1900)  # +5 / +15 / +30 served (escalation at 1800)
+    clock.advance(1920 - r.t())
+    await r.page("water_leak", "Laundry")
+    assert r.nm._active_alert_data["hazard_type"] == "water_leak"
+    await r.run_until(2399)
+    clock.advance(2400 - r.t())
+    await r.page("smoke", "Kitchen")
+    assert r.nm._active_alert_data["created_at"].startswith("2026-06-15T12:00:00")
+    await r.run_until(23500)
+    # Smoke's only headline after its re-raise first alert is its 6 h tail.
+    assert _headline_times(r, "smoke", after=2401) == [23400]
+    esc = [s for s in r.sends if s[0] > 2400 and s[1] in ("whatsapp", "imessage")
+           and s[2].startswith("smoke ")]
+    assert esc == []
+
+
+@pytest.mark.asyncio
+async def test_fixup_restart_rebuilds_other_alarm_due(env, clock):
+    """D-MED-2: smoke served +5/+15, leak raised at 27 min (slot), restart at
+    28 min: smoke's +30 page is not late."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.run_until(1000)
+    clock.advance(1620 - r.t())
+    await r.page("water_leak", "Laundry")
+    for rec in r.timers:
+        rec["cancelled"] = True
+    clock.advance(1680 - r.t())
+    r2 = mk()
+    await r2.nm._recover_state_from_db()
+    await db._write_queue.join()
+    await r2.run_until(1900)
+    assert 1800 in r2.page_times()
+    assert "Smoke" in " ".join(s[3] for s in r2.sends if s[0] == 1800) or any(
+        s[2].startswith("smoke ") for s in r2.sends if s[0] == 1800)
+
+
+@pytest.mark.asyncio
+async def test_fixup_load_slot_forces_planning_round(env, clock, monkeypatch):
+    """D-MED-2 at the loader: the first timer after a load is the 1 s
+    planning round (quiet when nothing is due)."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    for rec in r.timers:
+        rec["cancelled"] = True
+    clock.advance(60)
+    r2 = mk()
+    await r2.nm._recover_state_from_db()
+    await db._write_queue.join()
+    assert r2.live_delay() == 1.0
+    n = len(r2.sends)
+    await r2.fire()
+    assert len(r2.sends) == n
+    assert r2.t() + r2.live_delay() == 300
+
+
+@pytest.mark.asyncio
+async def test_fixup_undeliverable_summary_keeps_tail_push(env, clock):
+    """D-MED-3: a summary timer whose channel cannot deliver (digest channel
+    pushover, no key) is not a summary: the intruder keeps its 6 h push."""
+    mk, db = env
+    r = mk(persons=[_p("p", **{
+        nm_mod.CONF_NM_PERSON_PUSHOVER_KEY: "",
+        nm_mod.CONF_NM_PERSON_DIGEST_CHANNELS: ["pushover"],
+    })])
+    r.nm._summary_timer_ids = {"p"}
+    await r.page("intruder", "Front door", coord="security")
+    await r.run_until(30000)
+    assert r.page_times() == [120, 600, 22200]
+
+
+@pytest.mark.asyncio
+async def test_fixup_disabled_summary_channel_keeps_tail_push(env, clock, monkeypatch):
+    """D-MED-3: the selected summary channel is globally disabled."""
+    mk, db = env
+    r = mk(persons=[_p("p", **{nm_mod.CONF_NM_PERSON_DIGEST_CHANNELS: ["pushover"]})])
+    real = r.nm._channel_enabled
+    monkeypatch.setattr(r.nm, "_channel_enabled",
+                        lambda ch: False if ch == "pushover" else real(ch))
+    r.nm._summary_timer_ids = {"p"}
+    await r.page("intruder", "Front door", coord="security")
+    await r.run_until(30000)
+    assert r.page_times() == [120, 600, 22200]
+
+
+@pytest.mark.asyncio
+async def test_fixup_deliverable_summary_is_summary_only(env, clock):
+    """Control: the same person with a deliverable channel is summary-only."""
+    mk, db = env
+    r = mk(persons=[_p("p", **{nm_mod.CONF_NM_PERSON_DIGEST_CHANNELS: ["pushover"]})])
+    r.nm._summary_timer_ids = {"p"}
+    await r.page("intruder", "Front door", coord="security")
+    await r.run_until(30000)
+    assert r.page_times() == [120, 600]
+
+
+@pytest.mark.asyncio
+async def test_fixup_summary_only_is_per_person(env, clock):
+    """D-LOW-3: p1 has a summary, p2 does not; both routed. p2 gets the 6 h
+    push, p1 does not."""
+    mk, db = env
+    r = mk(persons=[_p("p1"), _p("p2")])
+    r.nm._summary_timer_ids = {"p1"}
+    await r.page("intruder", "Front door", coord="security")
+    await r.run_until(30000)
+    assert 22200 in r.page_times()
+    targets = {s[4] for s in r.sends if s[0] == 22200}
+    assert targets == {"notify.mobile_app_p2"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("multi", [True, False])
+async def test_fixup_summary_only_per_person_both_paths(env, clock, monkeypatch, multi):
+    mk, db = env
+    monkeypatch.setattr(nm_mod, "NM_LS_MULTI_ENABLED", multi)
+    r = mk(persons=[_p("p1"), _p("p2")])
+    r.nm._summary_timer_ids = {"p1"}
+    await r.page("intruder", "Front door", coord="security")
+    await r.run_until(30000)
+    assert {s[4] for s in r.sends if s[0] == 22200} == {"notify.mobile_app_p2"}
+
+
+def _renew_live(r):
+    return [x for x in r.timers if getattr(x["cb"], "__name__", "")
+            == "_ls_panel_renew_fire" and not x["cancelled"]]
+
+
+@pytest.mark.asyncio
+async def test_fixup_renew_ack_during_derive_no_panel(env, clock, monkeypatch):
+    """B-MED-1: an ack during the renew's derive read does not re-assert
+    the panel lease."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    real = r.nm._derive_ls_alarms
+    state = {"n": 0}
+
+    async def _derive(*a, **k):
+        state["n"] += 1
+        out = await real(*a, **k)
+        if state["n"] == 1:
+            r.nm._active_episode_id = "acked-meanwhile"
+        return out
+
+    monkeypatch.setattr(r.nm, "_derive_ls_alarms", _derive)
+    for x in _renew_live(r):
+        x["cancelled"] = True  # the timer that fired
+    before = len(r.trace)
+    await r.nm._ls_panel_renew_fire()
+    assert [t for t in r.trace[before:] if t[0] == "panel"] == []
+    assert _renew_live(r) == []  # not re-armed
+
+
+@pytest.mark.asyncio
+async def test_fixup_renew_teardown_during_derive_no_panel(env, clock, monkeypatch):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    real = r.nm._derive_ls_alarms
+
+    async def _derive(*a, **k):
+        out = await real(*a, **k)
+        r.nm._ls_torn_down = True
+        return out
+
+    monkeypatch.setattr(r.nm, "_derive_ls_alarms", _derive)
+    before = len(r.trace)
+    n_timers = len(r.timers)
+    await r.nm._ls_panel_renew_fire()
+    assert [t for t in r.trace[before:] if t[0] == "panel"] == []
+    assert len(r.timers) == n_timers  # nothing re-armed
+
+
+@pytest.mark.asyncio
+async def test_fixup_renew_cancelled_on_ack(env, clock):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    assert _renew_live(r)
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    assert _renew_live(r) == []
+
+
+@pytest.mark.asyncio
+async def test_fixup_renew_cancelled_on_stay_quiet_idle(env, clock, monkeypatch):
+    mk, db = env
+    monkeypatch.setattr(nm_mod, "NM_LS_MULTI_ENABLED", False)
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    r.nm._ls_arm_panel_renew()  # a renew re-armed meanwhile
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: True)
+    clock.advance(3600)
+    await r.nm._re_evaluate_hazard()
+    assert r.nm.alert_state == AlertState.IDLE
+    assert _renew_live(r) == []
+
+
+@pytest.mark.asyncio
+async def test_fixup_renew_cancelled_on_teardown(env, clock):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    assert _renew_live(r)
+    await r.nm.async_teardown()
+    assert _renew_live(r) == []
+
+
+@pytest.mark.asyncio
+async def test_fixup_acked_present_same_severity_stays_quiet(env, clock, monkeypatch):
+    """D-MED-4: acknowledged + still present + re-raised at the same
+    severity = no page (operator Q3)."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: True)
+    clock.advance(120)
+    n = len(r.sends)
+    await r.page("smoke", "Kitchen")
+    assert len(r.sends) == n
+    assert r.trace.count(["panel", "safety", "smoke", "Kitchen"]) == 1
+    rows = _rows(db, "route_reason='ls_acked_still_present'")
+    assert len(rows) == 1 and rows[0]["acknowledged"] == 1
+
+
+@pytest.mark.asyncio
+async def test_fixup_acked_present_lower_severity_stays_quiet(env, clock, monkeypatch):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: True)
+    n = len(r.sends)
+    await r.nm.async_notify(
+        coordinator_id="safety", severity=nm_mod.Severity.HIGH,
+        title="smoke Kitchen", message="smoke in Kitchen!",
+        hazard_type="smoke", location="Kitchen",
+    )
+    assert len(r.sends) == n
+
+
+@pytest.mark.asyncio
+async def test_fixup_acked_present_severity_increase_pages(env, clock, monkeypatch):
+    """A raise above the acknowledged severity pages as a new first alert.
+    (CRITICAL is the top level, so the acked record here is HIGH.)"""
+    mk, db = env
+    r = mk()
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: True)
+    r.nm._ls_note_acked_present({
+        "coordinator_id": "safety", "hazard_type": "smoke",
+        "location": "Kitchen", "severity": "HIGH",
+    })
+    n = len(r.sends)
+    await r.page("smoke", "Kitchen")
+    assert len(r.sends) > n
+    assert r.nm.alert_state == AlertState.REPEATING
+    assert ("safety", "smoke", "Kitchen") not in r.nm._ls_acked_present
+
+
+@pytest.mark.asyncio
+async def test_fixup_acked_present_cleared_pages_again(env, clock, monkeypatch):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    state = {"on": True}
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: state["on"])
+    state["on"] = False  # the hazard cleared
+    await r.nm._ls_acked_poll_fire()
+    assert r.nm._ls_acked_present == {}
+    state["on"] = True  # and came back
+    clock.advance(600)
+    n = len(r.sends)
+    await r.page("smoke", "Kitchen")
+    assert len(r.sends) > n
+
+
+@pytest.mark.asyncio
+async def test_fixup_acked_present_poll_keeps_while_present(env, clock, monkeypatch):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: True)
+    polls = [x for x in r.timers if getattr(x["cb"], "__name__", "")
+             == "_ls_acked_poll_fire" and not x["cancelled"]]
+    assert polls and float(polls[-1]["delay"]) == 60
+    await r.nm._ls_acked_poll_fire()
+    assert ("safety", "smoke", "Kitchen") in r.nm._ls_acked_present
+    polls = [x for x in r.timers if getattr(x["cb"], "__name__", "")
+             == "_ls_acked_poll_fire" and not x["cancelled"]]
+    assert len(polls) == 2  # re-armed
+
+
+@pytest.mark.asyncio
+async def test_fixup_acked_present_post_ack_repage_knob_off(env, clock, monkeypatch):
+    """NM_LS_POST_ACK_REPAGE=True restores pre-cycle paging of re-raises."""
+    mk, db = env
+    monkeypatch.setattr(nm_mod, "NM_LS_POST_ACK_REPAGE", True)
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: True)
+    n = len(r.sends)
+    clock.advance(120)
+    await r.page("smoke", "Kitchen")
+    assert len(r.sends) > n
+
+
+@pytest.mark.asyncio
+async def test_fixup_acked_present_cleared_at_teardown(env, clock):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    assert r.nm._ls_acked_present
+    r.nm._summary_timer_ids = {"p"}
+    await r.nm.async_teardown()
+    assert r.nm._ls_acked_present == {}
+    assert r.nm._summary_timer_ids == set()
+    assert not [x for x in r.timers if getattr(x["cb"], "__name__", "")
+                == "_ls_acked_poll_fire" and not x["cancelled"]]
+
+
+@pytest.mark.asyncio
+async def test_fixup_all_clear_before_first_repeat(env, clock, monkeypatch):
+    """A-LOW-1: an intruder that clears before its first repeat still gets
+    an all-clear, on the first alert's channels."""
+    mk, db = env
+    r = mk()
+    await r.page("intruder", "Front door", coord="security")
+    clock.advance(60)
+    await r.page("smoke", "Kitchen")
+    monkeypatch.setattr(
+        r.nm, "_ls_verdict",
+        lambda s, e: ("cleared", "t") if e.get("hazard_type") == "intruder"
+        else ("unknown", "t"),
+    )
+    n = len(r.sends)
+    await r.run_until(119)
+    await r.fire()
+    clear = [s for s in r.sends[n:] if "lear" in s[2] or "lear" in s[3]]
+    assert clear
+    assert {s[1] for s in clear} >= {"pushover"}
+
+
+@pytest.mark.asyncio
+async def test_fixup_unavailable_line_not_marked_rendered(env, clock, monkeypatch):
+    """A-LOW-2: the 'status unavailable' line never marks the alarm shown."""
+    mk, db = env
+    r = mk()
+    await _intruder_summary_only(r, clock)
+
+    async def _boom(*a, **k):
+        raise sqlite3.OperationalError("locked")
+
+    monkeypatch.setattr(db, "get_unacked_critical_episodes", _boom)
+    _digest_spy(r, monkeypatch)
+    cfg = gk._person() | {nm_mod.CONF_NM_PERSON_ENTITY: "p",
+                          nm_mod.CONF_NM_PERSON_DELIVERY_PREF: "digest"}
+    await r.nm._fire_digest("p", cfg)
+    await r.nm._fire_held_summary("p", cfg, db,
+                                  ls_line="Alarm status unavailable; check Home Assistant.")
+    assert not any(k[1] == "intruder" for k in r.nm._ls_summary_rendered_at)
+
+
+@pytest.mark.asyncio
+async def test_fixup_record_served_coordinator_key_matches(env, clock):
+    """A-LOW-4: an alarm with no coordinator id records its progress under
+    the same key _ls_key builds ('' not 'unknown')."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen", coord="")
+    await r.run_until(400)
+    assert any(k[0] == "" for k in r.nm._ls_progress)
+    assert not any(k[0] == "unknown" for k in r.nm._ls_progress)
+
+
+@pytest.mark.asyncio
+async def test_fixup_owner_fallback_only_when_covered_alarm_due(real_schema_db, monkeypatch):
+    """D-LOW-1: the owner (covering an alarm nobody is routed for) is not
+    paged in a round where only a covered-by-a-person alarm is due."""
+    from nm_cycle1_harness import OJI, OWNER_UID, Severity, build, live_cfg, notify
+    from custom_components.universal_room_automation.const import CONF_NM_PERSONS
+    import test_notification_manager as _tnm
+    from datetime import datetime
+    cur = [datetime(2026, 6, 15, 12, 0, 0)]
+    for m in {id(x): x for x in (
+        _tnm.NotificationManager.__init__.__globals__.get("dt_util"),
+    ) if x is not None}.values():
+        monkeypatch.setattr(m, "utcnow", lambda: cur[0], raising=False)
+        monkeypatch.setattr(m, "as_local", lambda dt: dt, raising=False)
+    cfg = live_cfg([])
+    cfg[CONF_NM_PERSONS] = []
+    nm, db, sends = build(real_schema_db, cfg,
+                          owner=(OWNER_UID, OJI, "notify.mobile_app_oji_phone"))
+    monkeypatch.setattr(nm_mod, "async_call_later", lambda *a, **k: (lambda: None))
+    monkeypatch.setattr(nm_mod, "async_dispatcher_send", lambda *a, **k: None)
+    await notify(nm, "smoke", Severity.CRITICAL, "smoke")
+    # A plan where nothing the owner covers is due: no owner send.
+    monkeypatch.setattr(nm, "_ls_owner_covers", lambda hz, cfgs: False)
+    sends.calls.clear()
+    cur[0] = cur[0] + timedelta(seconds=300)
+    await nm._repeat_alert()
+    assert sends.for_channel("companion") == []
+
+
+# ---------------------------------------------------------------------------
+# Fix-up: Review C GREEN rows (each anchored to one site)
+# ---------------------------------------------------------------------------
+
+_SMOKE = ("safety", "smoke", "Kitchen")
+
+
+async def _new_episode_after_ack(r, clock, db, monkeypatch):
+    """Smoke episode 1 served to idx 2, acked, cleared; episode 2 at +3 h."""
+    await r.page("smoke", "Kitchen")
+    await r.run_until(1900)
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: False)
+    for rec in r.timers:
+        rec["cancelled"] = True
+    clock.advance(10800 - r.t())
+    r.nm._alert_state = AlertState.IDLE
+    r.nm._active_alert_data = None
+    await r.page("smoke", "Kitchen")
+
+
+@pytest.mark.asyncio
+async def test_c_r01_restart_rejects_prior_episode_row(env, clock, monkeypatch):
+    """r01: a repeat row of an earlier episode of the same key is not this
+    episode's progress. An older open alarm (the leak) puts the read bound
+    before that row, so only the per-key start check rejects it."""
+    mk, db = env
+    r = mk()
+    await r.page("water_leak", "Laundry")
+    clock.advance(10)
+    await r.page("smoke", "Kitchen")
+    await r.run_until(1900)
+    assert r.nm._active_alert_data["hazard_type"] == "smoke"
+    await r.nm.async_acknowledge()  # smoke acked; the leak is promoted
+    await db._write_queue.join()
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: False)
+    await r.nm._ls_acked_poll_fire()
+    clock.advance(10800 - r.t())
+    await r.page("smoke", "Kitchen")  # episode 2
+    for rec in r.timers:
+        rec["cancelled"] = True
+    clock.advance(60)
+    r2 = mk()
+    monkeypatch.setattr(r2.rig.safety, "is_hazard_active", lambda *a: False)
+    await r2.nm._recover_state_from_db()
+    await db._write_queue.join()
+    await r2.run_until(10800 + 400)
+    assert 10800 + 300 in _headline_times(r2, "smoke", after=10801) or any(
+        "smoke" in s[3].lower() for s in r2.sends if s[0] == 10800 + 300)
+
+
+@pytest.mark.asyncio
+async def test_c_r05_cache_rejects_prior_episode_entry(env, clock, monkeypatch):
+    """r05: the in-memory progress of an earlier episode is not reused."""
+    mk, db = env
+    r = mk()
+    await _new_episode_after_ack(r, clock, db, monkeypatch)
+    await r.run_until(10800 + 400)
+    assert 10800 + 300 in r.page_times(after=10801)
+
+
+@pytest.mark.asyncio
+async def test_c_r02_unparseable_start_keeps_db_row(env, clock):
+    """r02: an alarm whose start cannot be parsed keeps the DB row's index
+    (never re-serves what the DB says was sent)."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.run_until(1000)
+    r.nm._ls_progress.clear()
+    await r.nm._ls_rebuild_progress([(_SMOKE, "not-a-time")])
+    assert r.nm._ls_progress[_SMOKE]["idx"] == 1
+
+
+def _seed(db, **over):
+    row = {
+        "timestamp": "2026-06-15T13:00:00+00:00", "coordinator_id": "safety",
+        "severity": "CRITICAL", "title": "x", "message": "[audit]",
+        "hazard_type": "smoke", "location": "Kitchen", "person_id": None,
+        "channel": "companion", "delivered": 1, "acknowledged": 1,
+        "route_reason": "repeat", "matrix_branch": "ls_idx_7", "dry_run": 0,
+    }
+    row.update(over)
+    conn = sqlite3.connect(db.db_file)
+    cols = [c[1] for c in conn.execute("PRAGMA table_info(notification_log)")]
+    row = {k: v for k, v in row.items() if k in cols}
+    conn.execute(
+        f"INSERT INTO notification_log ({','.join(row)}) VALUES "
+        f"({','.join('?' * len(row))})", tuple(row.values()))
+    conn.commit()
+    conn.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad", [
+    {"acknowledged": 0},              # d01
+    {"message": "smoke in Kitchen!"},  # d02
+    {"dry_run": 1},                   # d03
+    {"matrix_branch": "ls_other_7"},  # d05
+])
+async def test_c_d_progress_dao_ignores_non_matching_rows(env, clock, bad):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.run_until(1000)
+    _seed(db, **bad)  # newer than the real rows, must not count
+    prog = await db.get_ls_repeat_progress()
+    assert [v["idx"] for v in prog.values()] == [1]
+
+
+@pytest.mark.asyncio
+async def test_c_d_progress_dao_since_bound(env, clock):
+    """B-LOW: rows older than ``since`` are not read."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.run_until(1000)
+    assert await db.get_ls_repeat_progress("2026-06-16T00:00:00") == {}
+    assert len(await db.get_ls_repeat_progress("2026-06-15T00:00:00")) == 1
+
+
+@pytest.mark.asyncio
+async def test_c_d08_progress_dao_hazard_case_folded(env, clock):
+    """d08: a mixed-case hazard row is found under the lower-cased key."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.run_until(1000)
+    _seed(db, hazard_type="Smoke", location="Hall", matrix_branch="ls_idx_2")
+    prog = await db.get_ls_repeat_progress()
+    assert prog[("safety", "smoke", "Hall")]["idx"] == 2
+
+
+@pytest.mark.asyncio
+async def test_c_d07_progress_dao_error_is_none(env, clock, monkeypatch):
+    mk, db = env
+
+    def _boom(*a, **k):
+        raise sqlite3.OperationalError("locked")
+
+    monkeypatch.setattr(db, "_db_read", _boom)
+    assert await db.get_ls_repeat_progress() is None
+
+
+@pytest.mark.asyncio
+async def test_c_p01_kill_cancels_panel_renew(env, clock):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    assert _renew_live(r)
+    await r.nm.async_suppress_messaging()
+    assert _renew_live(r) == []
+
+
+@pytest.mark.asyncio
+async def test_c_p03_no_renew_armed_after_teardown(env, clock):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.nm.async_teardown()
+    r.nm._ls_arm_panel_renew()
+    assert _renew_live(r) == []
+
+
+@pytest.mark.asyncio
+async def test_c_p06_renew_idle_slot_self_terminates(env, clock):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    for x in _renew_live(r):
+        x["cancelled"] = True
+    r.nm._alert_state = AlertState.COOLDOWN
+    reads = []
+    real = r.nm._derive_ls_alarms
+
+    async def _derive(*a, **k):
+        reads.append(1)
+        return await real(*a, **k)
+
+    r.nm._derive_ls_alarms = _derive
+    before = len(r.trace)
+    await r.nm._ls_panel_renew_fire()
+    assert reads == []  # idle: no DB read at all
+    assert [t for t in r.trace[before:] if t[0] == "panel"] == []
+    assert _renew_live(r) == []
+
+
+@pytest.mark.asyncio
+async def test_c_p07_renew_non_gentle_self_terminates(env, clock, monkeypatch):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    for x in _renew_live(r):
+        x["cancelled"] = True
+    monkeypatch.setattr(nm_mod, "NM_REPEAT_GENTLE_ENABLED", False)
+    before = len(r.trace)
+    await r.nm._ls_panel_renew_fire()
+    assert [t for t in r.trace[before:] if t[0] == "panel"] == []
+    assert _renew_live(r) == []
+
+
+@pytest.mark.asyncio
+async def test_c_e04_recovery_first_ts_is_this_keys(env, clock, monkeypatch):
+    """e04: single-slot recovery anchors on the recovered key's own first
+    row, not another open alarm's."""
+    mk, db = env
+    monkeypatch.setattr(nm_mod, "NM_LS_MULTI_ENABLED", False)
+    r = mk()
+    await r.page("water_leak", "Laundry")
+    clock.advance(60)
+    await r.page("smoke", "Kitchen")
+    assert r.nm._active_alert_data["hazard_type"] == "smoke"
+    for rec in r.timers:
+        rec["cancelled"] = True
+    clock.advance(60)
+    r2 = mk()
+    await r2.nm._recover_state_from_db()
+    await db._write_queue.join()
+    assert r2.nm._active_alert_data["hazard_type"] == "smoke"
+    assert r2.nm._active_alert_data["created_at"].startswith("2026-06-15T12:01:00")
+
+
+@pytest.mark.asyncio
+async def test_c_e04_enter_alerting_first_ts_is_this_keys(env, clock):
+    """e04 via the A-MED-1 path: a re-raise anchors on its own key."""
+    mk, db = env
+    r = mk()
+    await r.page("water_leak", "Laundry")
+    clock.advance(60)
+    await r.page("smoke", "Kitchen")
+    clock.advance(60)
+    await r.page("water_leak", "Laundry")
+    assert r.nm._active_alert_data["hazard_type"] == "water_leak"
+    assert r.nm._active_alert_data["created_at"].startswith("2026-06-15T12:00:00")
+    clock.advance(60)
+    await r.page("smoke", "Kitchen")
+    assert r.nm._active_alert_data["created_at"].startswith("2026-06-15T12:01:00")
+
+
+@pytest.mark.asyncio
+async def test_c_e09_non_ls_slot_not_gentle(env, clock, monkeypatch):
+    """e09: a non-life-safety CRITICAL slot keeps the legacy cadence."""
+    mk, db = env
+    monkeypatch.setattr(nm_mod, "NM_REPEAT_LIFE_SAFETY_ONLY", False)
+    r = mk()
+    await r.page("reserve_soc", "House")
+    assert r.nm._ls_gentle_active() is False
+    assert r.nm._ls_next_due_at is None
+    assert r.nm._repeat_phase() != "ls_offset_0"
+
+
+@pytest.mark.asyncio
+async def test_c_e10_cooldown_resets_others_due(env, clock):
+    mk, db = env
+    r = mk()
+    await r.page("water_leak", "Laundry")
+    clock.advance(60)
+    await r.page("smoke", "Kitchen")
+    await r.run_until(300)
+    assert r.nm._ls_others_next_due_at is not None
+    await r.nm.async_acknowledge()  # promotes the leak
+    await db._write_queue.join()
+    assert r.nm._ls_others_next_due_at is not None
+    await r.nm.async_acknowledge()  # nothing left: cooldown
+    await db._write_queue.join()
+    assert r.nm.alert_state == AlertState.COOLDOWN
+    assert r.nm._ls_others_next_due_at is None
+
+
+@pytest.mark.asyncio
+async def test_c_e11_kill_clears_progress(env, clock):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.run_until(400)
+    assert r.nm._ls_progress
+    await r.nm.async_suppress_messaging()
+    assert r.nm._ls_progress == {}
+
+
+@pytest.mark.asyncio
+async def test_c_e12_teardown_clears_progress(env, clock):
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.run_until(400)
+    assert r.nm._ls_progress
+    await r.nm.async_teardown()
+    assert r.nm._ls_progress == {}
+
+
+@pytest.mark.asyncio
+async def test_c_n19_smoke_never_summary_only(env, clock):
+    """n19: a smoke-class alarm keeps its 6 h tail even when the person has
+    a summary."""
+    mk, db = env
+    r = mk()
+    r.nm._summary_timer_ids = {"p"}
+    await r.page("smoke", "Kitchen")
+    await r.run_until(24000)
+    assert r.page_times() == [300, 900, 1800, 23400]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("early,paged", [(5, True), (6, False)])
+async def test_c_c07_c08_slack_boundary(env, clock, early, paged):
+    """c07 / c08: a timer 5 s early serves its offset, 6 s early does not."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    rec = r.live_repeat()
+    rec["cancelled"] = True
+    clock.advance(300 - early)
+    await r.nm._repeat_alert()
+    await db._write_queue.join()
+    assert (r.page_times() == [300 - early]) is paged
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("age,fires", [(89999, False), (90000, True)])
+async def test_c_c09_s07_tripwire_boundary(env, clock, age, fires):
+    mk, db = env
+    r = mk()
+    await _intruder_summary_only(r, clock)
+    key = ("security", "intruder", "Front door")
+    r.nm._ls_summary_rendered_at.pop(key, None)
+    r.nm._ls_summary_only_since[key] = r.nm._ls_now() - timedelta(seconds=age)
+    await r.nm._ls_check_summary_line_tripwire()
+    assert ("nm.ls_summary_line_missing" in r.anoms) is fires
+
+
+@pytest.mark.asyncio
+async def test_c_s08_tripwire_zero_disables(env, clock, monkeypatch):
+    mk, db = env
+    r = mk()
+    await _intruder_summary_only(r, clock)
+    monkeypatch.setattr(nm_mod, "NM_SUMMARY_LINE_TRIPWIRE_S", 0)
+    await r.nm._ls_check_summary_line_tripwire()
+    assert "nm.ls_summary_line_missing" not in r.anoms
+
+
+@pytest.mark.asyncio
+async def test_c_s03_summary_row_not_progress(env, clock):
+    """s03: the silent-round row never reads back as repeat progress, so a
+    restart after it does not re-page an intruder offset."""
+    mk, db = env
+    r = mk()
+    await _intruder_summary_only(r, clock)
+    await r.fire()  # silent round, writes the summary-only row
+    for rec in r.timers:
+        rec["cancelled"] = True
+    clock.advance(60)
+    r2 = mk()
+    r2.nm._summary_timer_ids = {"p"}
+    await r2.nm._recover_state_from_db()
+    await db._write_queue.join()
+    await r2.run_until(r2.t() + 3600)
+    assert r2.sends == []
+
+
+@pytest.mark.asyncio
+async def test_c_s10_summary_since_dropped_when_not_summary(env, clock):
+    """s10: an alarm that stops being summary-only (its summary went away)
+    leaves the summary trip-wire's book."""
+    mk, db = env
+    r = mk()
+    await _intruder_summary_only(r, clock)
+    await r.fire()
+    key = ("security", "intruder", "Front door")
+    assert key in r.nm._ls_summary_only_since
+    r.nm._ls_summary_rendered_at[key] = r.nm._ls_now()
+    r.nm._summary_timer_ids = set()
+    await r.fire()
+    assert key not in r.nm._ls_summary_only_since
+    assert key not in r.nm._ls_summary_rendered_at
+
+
+@pytest.mark.asyncio
+async def test_c_s11_summary_since_pruned_when_alarm_gone(env, clock, monkeypatch):
+    mk, db = env
+    r = mk()
+    await _intruder_summary_only(r, clock)
+    key = ("security", "intruder", "Front door")
+    clock.advance(700 - r.t())
+    await r.page("smoke", "Kitchen")  # smoke takes the slot
+    assert key in r.nm._ls_summary_only_since
+    monkeypatch.setattr(
+        r.nm, "_ls_verdict",
+        lambda s, e: ("cleared", "t") if e.get("hazard_type") == "intruder"
+        else ("unknown", "t"),
+    )
+    await r.run_until(1001)
+    assert key not in r.nm._ls_summary_only_since
+
+
+@pytest.mark.asyncio
+async def test_c_s13_summary_line_off_with_switch(env, clock, monkeypatch):
+    mk, db = env
+    r = mk()
+    await _intruder_summary_only(r, clock)
+    monkeypatch.setattr(nm_mod, "NM_REPEAT_GENTLE_ENABLED", False)
+    assert await r.nm._ls_unacked_summary_lines("p") == ""
+
+
+@pytest.mark.asyncio
+async def test_c_s14_summary_timer_ids_reset_on_setup(env, clock, monkeypatch):
+    mk, db = env
+    r = mk(persons=[_p("p1", **{nm_mod.CONF_NM_PERSON_DELIVERY_PREF: "digest",
+                                nm_mod.CONF_NM_PERSON_DIGEST_MORNING: "08:00"})])
+    monkeypatch.setattr(nm_mod, "async_track_time_change",
+                        lambda *a, **k: (lambda: None))
+    r.nm._summary_timer_ids = {"gone"}
+    r.nm._setup_digest_timers()
+    assert r.nm._summary_timer_ids == {"p1"}
+
+
+@pytest.mark.asyncio
+async def test_c_q05_q09_others_due_refreshed(env, clock):
+    """q05 / q09: after a served round the next timer is the true soonest
+    due time (both alarms served at +5 -> next at +15)."""
+    mk, db = env
+    r = mk()
+    await r.page("water_leak", "Laundry")
+    await r.page("smoke", "Kitchen")
+    await r.run_until(300)
+    assert r.page_times() == [300]
+    assert r.t() + r.live_delay() == 900
+
+
+@pytest.mark.asyncio
+async def test_c_q05_quiet_round_refreshes_due(env, clock):
+    """q05: a quiet round (nothing due) re-arms at the true soonest due."""
+    mk, db = env
+    r = mk()
+    await r.page("water_leak", "Laundry")
+    clock.advance(120)
+    await r.page("smoke", "Kitchen")
+    r.nm._ls_others_next_due_at = r.nm._ls_now()  # forces a planning round
+    r.nm.reschedule() if hasattr(r.nm, "reschedule") else r.nm._schedule_repeat()
+    n = len(r.sends)
+    await r.fire()
+    assert len(r.sends) == n
+    assert r.t() + r.live_delay() == 300
+
+
+@pytest.mark.asyncio
+async def test_c_q08_quiet_round_resets_unrouted(env, clock):
+    mk, db = env
+    r = mk()
+    await _intruder_summary_only(r, clock)
+    r.nm._ls_unrouted_keys = {("security", "intruder", "Front door")}
+    await r.fire()
+    assert r.nm._ls_unrouted_keys == set()
+
+
+@pytest.mark.asyncio
+async def test_fixup_renew_state_change_during_derive_no_panel(env, clock, monkeypatch):
+    """B-MED-1 (state leg): the slot went to cooldown during the read."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    real = r.nm._derive_ls_alarms
+
+    async def _derive(*a, **k):
+        out = await real(*a, **k)
+        r.nm._alert_state = AlertState.COOLDOWN
+        return out
+
+    monkeypatch.setattr(r.nm, "_derive_ls_alarms", _derive)
+    for x in _renew_live(r):
+        x["cancelled"] = True
+    before = len(r.trace)
+    await r.nm._ls_panel_renew_fire()
+    assert [t for t in r.trace[before:] if t[0] == "panel"] == []
+
+
+@pytest.mark.asyncio
+async def test_c_r05_stale_cache_entry_from_other_episode(env, clock):
+    """r05: a cache entry left from an earlier episode of the same key (any
+    path that missed the prune) is not reused for the new episode."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    r.nm._ls_progress[_SMOKE] = {
+        "first_ts": "2026-06-15T09:00:00+00:00", "idx": 2,
+        "last_served_at": None,
+    }
+    await r.run_until(400)
+    assert r.page_times() == [300]
+
+
+@pytest.mark.asyncio
+async def test_fixup_unavailable_line_with_held_rows_not_marked(env, clock, monkeypatch):
+    """A-LOW-2 (held rows present): the unavailable line rides the summary
+    but never marks the alarm shown."""
+    mk, db = env
+    r = mk()
+    await _intruder_summary_only(r, clock)
+    _digest_spy(r, monkeypatch)
+    held = [{"id": 1, "timestamp": r.nm._ls_now().isoformat(),
+             "coordinator_id": "presence", "severity": "LOW",
+             "title": "Held thing", "message": "m", "hazard_type": None,
+             "location": None}]
+
+    async def _pending(*a, **k):
+        return held if k.get("since_iso") else []
+
+    monkeypatch.setattr(db, "get_pending_digest", _pending)
+    cfg = gk._person() | {nm_mod.CONF_NM_PERSON_ENTITY: "p"}
+    await r.nm._fire_held_summary(
+        "p", cfg, db, ls_line="Alarm status unavailable; check Home Assistant.")
+    assert not any(k[1] == "intruder" for k in r.nm._ls_summary_rendered_at)
+    await r.nm._fire_held_summary("p", cfg, db, ls_line="Still unacknowledged: x")
+    assert any(k[1] == "intruder" for k in r.nm._ls_summary_rendered_at)
+
+
+@pytest.mark.asyncio
+async def test_fixup_blank_coordinator_progress_survives_restart(env, clock):
+    """A-LOW-4: an alarm with no coordinator id keeps its served offsets
+    across a restart (rows keyed '' like _ls_key, not 'unknown')."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen", coord="")
+    await r.run_until(400)
+    assert r.page_times() == [300]
+    for rec in r.timers:
+        rec["cancelled"] = True
+    clock.advance(60)
+    r2 = mk()
+    await r2.nm._recover_state_from_db()
+    await db._write_queue.join()
+    await r2.run_until(1000)
+    assert r2.page_times() == [900]
+
+
+@pytest.mark.asyncio
+async def test_fixup_blank_coordinator_other_alarm_progress(env, clock):
+    """A-LOW-4 (others leg): a blank-coordinator alarm served as an OTHER
+    alarm records under the '' key."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen", coord="")
+    clock.advance(10)
+    await r.page("water_leak", "Laundry")  # leak takes the slot
+    await r.run_until(400)
+    prog = await db.get_ls_repeat_progress()
+    assert ("", "smoke", "Kitchen") in prog
+    assert ("unknown", "smoke", "Kitchen") not in prog
+
+
+@pytest.mark.asyncio
+async def test_c_d08b_progress_dao_mixed_case_one_key(env, clock):
+    """d08 (partition leg): 'Smoke' and 'smoke' rows of one place are one
+    alarm; the newest row wins."""
+    mk, db = env
+    r = mk()
+    _seed(db, hazard_type="smoke", location="Hall", matrix_branch="ls_idx_3",
+          timestamp="2026-06-15T13:00:02+00:00")
+    _seed(db, hazard_type="Smoke", location="Hall", matrix_branch="ls_idx_1",
+          timestamp="2026-06-15T13:00:01+00:00")
+    prog = await db.get_ls_repeat_progress()
+    assert prog[("safety", "smoke", "Hall")]["idx"] == 3
+    _seed(db, hazard_type="Smoke", location="Hall", matrix_branch="ls_idx_4",
+          timestamp="2026-06-15T13:00:03+00:00")
+    _seed(db, hazard_type="smoke", location="Hall", matrix_branch="ls_idx_2",
+          timestamp="2026-06-15T12:59:00+00:00")
+    prog = await db.get_ls_repeat_progress()
+    assert prog[("safety", "smoke", "Hall")]["idx"] == 4
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("which", ["held", "evening"])
+async def test_c_s15_summary_timer_ids_other_sites(env, clock, monkeypatch, which):
+    """s15: the held-summary timer and an evening-only digest also count."""
+    mk, db = env
+    if which == "held":
+        person = _p("p1", **{nm_mod.CONF_NM_PERSON_DELIVERY_PREF: "immediate"})
+    else:
+        person = _p("p1", **{
+            nm_mod.CONF_NM_PERSON_DELIVERY_PREF: "digest",
+            nm_mod.CONF_NM_PERSON_DIGEST_MORNING: "bad",
+            nm_mod.CONF_NM_PERSON_DIGEST_EVENING_ENABLED: True,
+            nm_mod.CONF_NM_PERSON_DIGEST_EVENING: "18:00",
+        })
+    r = mk(persons=[person])
+    monkeypatch.setattr(nm_mod, "async_track_time_change",
+                        lambda *a, **k: (lambda: None))
+    r.nm._setup_digest_timers()
+    assert r.nm._summary_timer_ids == {"p1"}

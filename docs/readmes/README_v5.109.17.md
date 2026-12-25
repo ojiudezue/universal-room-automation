@@ -25,8 +25,20 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
 - **Speech:** spoken alarms only on the first alert, and only when TTS is enabled with speakers set (operator Q1).
   Found 2026-12-25: Madrone `nm_tts_enabled` false with 5 Sonos speakers configured; Wigton `nm_tts_enabled` false, no
   speakers. Neither house speaks today; this cycle does not change that.
-- **After an ack** with the hazard still present: stay quiet until it clears and comes back (operator Q3).
-- **All-clear** goes out on every channel a person was paged on (it used to follow only the last round's channels).
+- **After an ack** with the hazard still present: stay quiet until it clears and comes back (operator Q3). This holds
+  on both paths: NM's post-cooldown check, and a re-raise by Safety (its 1-min dedup and its severity-change
+  re-dispatch). A re-raise at the same or lower severity writes one pre-acked `ls_acked_still_present` audit row and
+  pages nothing; a higher severity pages as a new first alert. NM asks Safety every 60 s whether the hazard has gone
+  inactive; once it has, the next raise is a new episode and pages.
+- **All-clear** goes out on every channel a person was paged on, the first alert's channels included (it used to
+  follow only the last round's channels). An alarm that clears before its first repeat still gets one.
+- **Every open alarm's due time is rebuilt at load** (boot, kill-switch resume, promotion after an ack): the first
+  timer is a 1 s planning round, so an older alarm that is not in the slot never pages late.
+- **Summary-only is per person.** An intruder alarm goes summary-only for a person only when that person has an armed
+  summary timer AND a channel that can deliver it (enabled, with their target). Anyone routed without one keeps the
+  6 h push.
+- **Panel renew** stops on ack, clear, stay-quiet, kill and unload, and never re-asserts an alarm that ended while it
+  was reading the DB.
 - **Recovery:** an unacknowledged life-safety alarm is never dropped by age at boot (multi-alarm off too); it is
   acknowledged at boot only when Safety verifies it cleared.
 - **Retired:** the options-flow select "Smoke, CO and flood repeat schedule". Stored values stay in the config entry and
@@ -47,6 +59,7 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
 | `NM_LS_POST_ACK_REPAGE` | False | operator Q3 |
 | `NM_REPEAT_DUE_SLACK_S` | 5 | timer jitter tolerance |
 | `NM_SUMMARY_LINE_TRIPWIRE_S` | 90000 | 25 h; 0 disables the trip-wire |
+| `NM_LS_ACKED_CLEAR_POLL_S` | 60 | how often NM asks Safety if an acknowledged hazard cleared; must stay below Safety's 300 s clear hold |
 
 ## Live validation (prospective)
 - **Live:** `sensor` NM diagnostics attribute `ls_next_due_at` exists and is `null` with no alarm (absent before).
@@ -59,6 +72,16 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
   `route_reason='repeat'`, `matrix_branch` `ls_idx_0..2`, `channel` `companion` / `companion` /
   `companion,imessage,whatsapp`. Declined = in-suite only (`quality/tests/test_nm_gentle.py`).
 - **Live:** no `nm.ls_progress_unreadable` or `nm.ls_summary_line_missing` anomaly after restart.
+
+## Known limits
+- **One extra page after a crash mid-round (accepted, reviews D-LOW-2 / B-LOW-3).** The progress row is written after
+  the send. If HA dies between the send and the row, the restarted NM does not know the offset was served and pages
+  it once more. Writing the row first would risk the opposite (a row for a page that never went out), which loses a
+  page; one duplicate is the safer side.
+- **A severity increase over an acknowledged CRITICAL cannot happen today:** CRITICAL is the top level, and only a
+  CRITICAL takes the repeat slot. The increase rule pages correctly if an ack is ever recorded at a lower level.
+- **Held for the operator (as built):** the summary is the daily ~08:00 digest (review G2), and WhatsApp + iMessage
+  join at the escalation offset (review G3).
 
 ## Not done here
 - `NM-LS-RAISER-SEED-1` (seed Safety's clear raisers from the persisted row after a restart, plan 2.9): to be carded.

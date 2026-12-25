@@ -5420,6 +5420,12 @@ NM_REPEAT_SPEECH_ON: Final = "first_only"
 # is NOT re-paged by the post-cooldown re-check; the next page is a new
 # episode raised by its producer. True = pre-cycle re-fire on every channel.
 NM_LS_POST_ACK_REPAGE: Final = False
+# Q3 consumer side (fix-up D-MED-4): an acknowledged, still-present
+# life-safety hazard re-raised by its producer at the same or lower severity
+# stays quiet. How often NM asks the source whether the hazard has gone
+# inactive (then the next raise pages as a new episode). Must stay below
+# Safety's HAZARD_MIN_HOLD_S (300 s) so a clear is never missed.
+NM_LS_ACKED_CLEAR_POLL_S: Final = 60
 # A timer this early still serves the offset (once). 0 = exact.
 NM_REPEAT_DUE_SLACK_S: Final = 5
 # A summary-only alarm whose line was not rendered in any summary for this

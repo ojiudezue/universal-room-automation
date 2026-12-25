@@ -434,8 +434,8 @@ def test_helper_call_count_at_all_eight_sites():
            / "custom_components/universal_room_automation/domain_coordinators"
            / "notification_manager.py").read_text()
     calls = src.count("is_life_safety_hazard(self.hass,")
-    assert calls == 30, (
-        f"Expected 30 helper call sites, found {calls}. A grep-evading "
+    assert calls == 33, (
+        f"Expected 33 helper call sites, found {calls}. A grep-evading "
         "inline-literal bypass has likely been introduced at one of the "
         "sites (I-C2-LS invariant regression)."
     )
