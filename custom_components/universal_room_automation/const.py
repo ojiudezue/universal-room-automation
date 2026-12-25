@@ -1,6 +1,6 @@
 """Constants for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.15
+# Universal Room Automation vv5.109.17
 # Build: 2026-03-20
 # File: const.py
 # v3.3.5.1: Fixed OptionsFlow abort messages (no_zones_configured), expanded device sensors,
@@ -31,7 +31,7 @@ DOMAIN: Final = "universal_room_automation"
 
 # Integration info
 NAME: Final = "Universal Room Automation"
-VERSION: Final = "v5.109.15"
+VERSION: Final = "v5.109.17"
 
 # EC-LOADED-VS-INSTALLED-VERSION-1 — how often the on-disk manifest is re-read
 # to detect an installed-but-not-restarted deploy. Rung 1 (module constant):
@@ -5377,8 +5377,63 @@ NM_LIFE_SAFETY_SCHEDULE_FAST_START: Final = "fast_start"
 NM_LIFE_SAFETY_SCHEDULE_URGENT: Final = "urgent"
 DEFAULT_NM_LIFE_SAFETY_REPEAT_SCHEDULE: Final = NM_LIFE_SAFETY_SCHEDULE_STANDARD
 # Rung 1: fast-start shape is a reviewed safety-cadence contract.
+# NM-REPEAT-SCHEDULE-GENTLE-1 (retired 2026-12, stored values ignored): the
+# select above is gone from the options flow and NM no longer reads it; the
+# key stays in __init__._NM_C_KEYS so a CM save never reloads the entry.
+# The fast_start / urgent constants are kept for old tests only.
 NM_REPEAT_FAST_START_S: Final = 60
 NM_REPEAT_FAST_START_WINDOW_S: Final = 600
+
+# NM-REPEAT-SCHEDULE-GENTLE-1 (operator 2026-12-25, "Yes, but gentler"):
+# life-safety repeats. All rung 1: life-safety cadence is a reviewed safety
+# contract and the operator asked for fewer settings.
+# Master switch. False = pre-cycle cadence, channels and anchoring (golden
+# test_nm_gentle_kill_switch_golden).
+NM_REPEAT_GENTLE_ENABLED: Final = True
+# Smoke / CO / flooding / fire / water leak / freeze (and operator extras):
+# repeat at these offsets (seconds from the alarm's first row), then every
+# NM_LS_REPEAT_TAIL_S until acknowledged or verified clear. The last offset is
+# the escalation offset (WhatsApp + iMessage join push once).
+NM_LS_REPEAT_OFFSETS_S: Final = (300, 900, 1800)
+# Every 6 h after the last offset. Must be > 0: the until-ack tail cannot be
+# switched off by a constant.
+NM_LS_REPEAT_TAIL_S: Final = 21600
+# Intruder: repeat at these offsets, then summary-only (a "still
+# unacknowledged" line in each summary) when a routed recipient has a
+# summary timer; else the 6 h tail (fail toward paging).
+NM_INTRUDER_REPEAT_OFFSETS_S: Final = (120, 600)
+# Hazards on the intruder schedule. Empty = every life-safety token follows
+# the smoke schedule.
+NM_SUMMARY_TAIL_HAZARDS: Final = frozenset({"intruder"})
+# Repeat channels (operator Q2: phone push only). A recipient without push
+# gets NM_REPEAT_FALLBACK_CHANNELS; with neither, every routed channel.
+NM_REPEAT_CHANNELS: Final = ("companion",)
+NM_REPEAT_FALLBACK_CHANNELS: Final = ("pushover",)
+# Added once per alarm, in the round that serves its last offset. Empty = no
+# escalation.
+NM_REPEAT_ESCALATION_CHANNELS: Final = ("whatsapp", "imessage")
+# Operator Q1: speech on the first alert only (and only when TTS is enabled
+# and a speaker is set). "escalation" = also the escalation round;
+# "every_page" = every paging round (pre-cycle).
+NM_REPEAT_SPEECH_ON: Final = "first_only"
+# Operator Q3 ("stay quiet"): after an ack, a still-active life-safety hazard
+# is NOT re-paged by the post-cooldown re-check; the next page is a new
+# episode raised by its producer. True = pre-cycle re-fire on every channel.
+NM_LS_POST_ACK_REPAGE: Final = False
+# A timer this early still serves the offset (once). 0 = exact.
+NM_REPEAT_DUE_SLACK_S: Final = 5
+# A summary-only alarm whose line was not rendered in any summary for this
+# long fires nm.ls_summary_line_missing. 0 disables that trip-wire only.
+NM_SUMMARY_LINE_TRIPWIRE_S: Final = 90000
+
+assert NM_LS_REPEAT_OFFSETS_S and list(NM_LS_REPEAT_OFFSETS_S) == sorted(
+    set(NM_LS_REPEAT_OFFSETS_S)
+), "NM_LS_REPEAT_OFFSETS_S must be non-empty and strictly ascending"
+assert NM_INTRUDER_REPEAT_OFFSETS_S and list(NM_INTRUDER_REPEAT_OFFSETS_S) == sorted(
+    set(NM_INTRUDER_REPEAT_OFFSETS_S)
+), "NM_INTRUDER_REPEAT_OFFSETS_S must be non-empty and strictly ascending"
+assert NM_LS_REPEAT_TAIL_S > 0, "NM_LS_REPEAT_TAIL_S must be > 0"
+assert NM_REPEAT_SPEECH_ON in ("first_only", "escalation", "every_page")
 
 # FIX 5: per-person safe words + ack-authority.
 # (a) Per-person safe word — optional field on each entry in

@@ -422,14 +422,20 @@ def test_helper_call_count_at_all_eight_sites():
     the LS-over-LS preempt pair in `_enter_alerting`
     (test_nm_multi_alarm::test_preempt_ls_over_ls_keeps_old_lease,
     test_non_ls_slot_released_under_repeat_all).
+
+    NM-REPEAT-SCHEDULE-GENTLE-1 (2026-12-25): 28->30. The post-ack
+    stay-quiet gate in ``_re_evaluate_hazard``
+    (test_nm_gentle::test_nm_gentle_post_ack_stays_quiet) and the summary
+    line's life-safety filter in ``_ls_unacked_summary_lines``
+    (test_nm_gentle::test_nm_gentle_summary_line_only_life_safety).
     """
     import pathlib
     src = (pathlib.Path(__file__).resolve().parents[2]
            / "custom_components/universal_room_automation/domain_coordinators"
            / "notification_manager.py").read_text()
     calls = src.count("is_life_safety_hazard(self.hass,")
-    assert calls == 28, (
-        f"Expected 28 helper call sites, found {calls}. A grep-evading "
+    assert calls == 30, (
+        f"Expected 30 helper call sites, found {calls}. A grep-evading "
         "inline-literal bypass has likely been introduced at one of the "
         "sites (I-C2-LS invariant regression)."
     )
@@ -578,3 +584,12 @@ async def test_options_save_extras_coercion_lowercases_and_dedups(_opts_flow_mod
     persisted = result.get("data", {}).get(CONF_NM_EXTRA_LIFE_SAFETY_HAZARDS)
     # Dedup + lowercase — a single entry regardless of input casing.
     assert persisted == ["overheat"], persisted
+
+
+@pytest.fixture(autouse=True)
+def _nm_gentle_pinned_off(monkeypatch):
+    """NM-REPEAT-SCHEDULE-GENTLE-1: these tests pin the pre-cycle repeat
+    cadence (one paging round on every channel per _repeat_alert call); they
+    run under the kill switch. Gentle schedule: test_nm_gentle_*."""
+    from _nm_gentle_pin import pin_gentle_off
+    pin_gentle_off(monkeypatch, globals().get("nm_mod"), globals().get("_nm_mod"))

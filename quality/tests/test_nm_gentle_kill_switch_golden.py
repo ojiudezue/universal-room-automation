@@ -14,8 +14,10 @@ and diffs per site:
 
 Allowed differences with the switch off (plan D7), and only these: the 2.12
 recovery bound and the ``_ls_paged_this_boot`` union. No scenario here
-reaches either (no all-clear, no recovery older than 24 h), so the diff must
-be empty.
+reaches either (no all-clear, no recovery older than 24 h). One text fix of
+plan D6 is unconditional: the first-alert footer "3=Silence repeats (30 min)"
+now reads "3=Silence non-critical alerts (30 min)" (silence never gated a
+CRITICAL); the replay maps it back before the diff, nothing else.
 """
 from __future__ import annotations
 
@@ -216,6 +218,9 @@ async def test_nm_gentle_kill_switch_matches_golden(
         FIXTURE.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
         return
     golden = json.loads(FIXTURE.read_text())[scenario]
+    trace = json.loads(json.dumps(trace).replace(
+        "3=Silence non-critical alerts (30 min)", "3=Silence repeats (30 min)",
+    ))
     # The golden must be a real trace, not an empty run (hollow-golden guard).
     assert sum(1 for t in golden if t[0] == "send") >= 8
     assert sum(1 for t in golden if t[0] == "timer") >= 4

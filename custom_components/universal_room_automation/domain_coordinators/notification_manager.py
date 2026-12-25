@@ -137,14 +137,19 @@ from ..const import (
     NM_OVERFLOW_QUEUE_MAX,
     NM_REPEAT_INTERVAL_LIFE_SAFETY,
     NM_REPEAT_INTERVAL_NON_LIFE_SAFETY,
-    CONF_NM_LIFE_SAFETY_REPEAT_SCHEDULE,
-    DEFAULT_NM_LIFE_SAFETY_REPEAT_SCHEDULE,
-    NM_LIFE_SAFETY_SCHEDULE_FAST_START,
-    NM_LIFE_SAFETY_SCHEDULE_STANDARD,
-    NM_LIFE_SAFETY_SCHEDULE_URGENT,
-    NM_REPEAT_FAST_START_S,
-    NM_REPEAT_FAST_START_WINDOW_S,
     NM_SCHEDULED_LIFE_SAFETY_HAZARDS,
+    NM_INTRUDER_REPEAT_OFFSETS_S,
+    NM_LS_POST_ACK_REPAGE,
+    NM_LS_REPEAT_OFFSETS_S,
+    NM_LS_REPEAT_TAIL_S,
+    NM_REPEAT_CHANNELS,
+    NM_REPEAT_DUE_SLACK_S,
+    NM_REPEAT_ESCALATION_CHANNELS,
+    NM_REPEAT_FALLBACK_CHANNELS,
+    NM_REPEAT_GENTLE_ENABLED,
+    NM_REPEAT_SPEECH_ON,
+    NM_SUMMARY_LINE_TRIPWIRE_S,
+    NM_SUMMARY_TAIL_HAZARDS,
     NM_DELIVERY_DIGEST,
     NM_DELIVERY_IMMEDIATE,
     NM_DELIVERY_OFF,
@@ -279,7 +284,7 @@ RESPONSE_COMMANDS: dict[str, str] = {
 RESPONSE_DICT_TEXT = "Reply: 1=Ack  2=Status  3=Silence"
 CRITICAL_RESPONSE_TEXT = (
     "Reply with your safe word to acknowledge.\n"
-    "Reply: 2=Status  3=Silence repeats (30 min)"
+    "Reply: 2=Status  3=Silence non-critical alerts (30 min)"
 )
 WEBHOOK_ID = f"{DOMAIN}_pushover_reply"
 
@@ -746,6 +751,24 @@ class NotificationManager:
         }
         self._ls_cleared_total: int = 0
         self._last_ack_still_repeating: list[str] = []
+        # NM-REPEAT-SCHEDULE-GENTLE-1 (plan 2.2-2.8). Progress cache over DB
+        # truth: key -> {"first_ts", "idx", "last_served_at"}; rebuilt from
+        # the per-key repeat audit rows (get_ls_repeat_progress) whenever an
+        # entry is missing or its first_ts differs (a new episode).
+        self._ls_progress: dict[tuple[str, str, str], dict[str, Any]] = {}
+        # Soonest absolute due time over the non-slot alarms (the absolute
+        # replacement of _ls_others_min_interval_s) and over all alarms.
+        self._ls_others_next_due_at: datetime | None = None
+        self._ls_next_due_at: datetime | None = None
+        # Person ids that actually got a summary timer (_setup_digest_timers).
+        self._summary_timer_ids: set[str] = set()
+        # Summary-only keys -> when they became summary-only / last rendered.
+        self._ls_summary_only_since: dict[tuple[str, str, str], datetime] = {}
+        self._ls_summary_rendered_at: dict[tuple[str, str, str], datetime] = {}
+        # Renew-only panel lease timer (2.7).
+        self._ls_panel_renew_unsub: CALLBACK_TYPE | None = None
+        # Per-key recipients/channels the last combined round paged (S8).
+        self._ls_round_paged_last: dict | None = None
 
         # Runtime caches
         self._dedup_cache: dict[str, float] = {}
@@ -1194,6 +1217,10 @@ class NotificationManager:
         self._ls_clear_hint()
         self._ls_cancel_reload()
         self._ls_cancel_tripwire()
+        # NM-REPEAT-SCHEDULE-GENTLE-1 (2.3, 2.7): kill clears the progress
+        # cache (resume rebuilds it from DB) and the panel renew timer.
+        self._ls_cancel_panel_renew()
+        self._ls_progress.clear()
 
         # Cancel cooldown timer + countdown task
         if self._cooldown_unsub:
@@ -1336,6 +1363,14 @@ class NotificationManager:
             # the last round, the delay actually scheduled, verdict counts.
             "ls_other_alarms": list(self._ls_others_snapshot),
             "ls_other_count": len(self._ls_others_snapshot),
+            # NM-REPEAT-SCHEDULE-GENTLE-1 D1: absolute time of the next
+            # life-safety page (None with no alarm / gentle switch off).
+            "ls_next_due_at": (
+                self._ls_next_due_at.isoformat()
+                if self._ls_next_due_at is not None
+                and self._alert_state == AlertState.REPEATING
+                else None
+            ),
             "effective_repeat_interval_s": (
                 self._effective_repeat_interval_s()
                 if self._alert_state == AlertState.REPEATING
@@ -2173,6 +2208,8 @@ class NotificationManager:
         self._ls_clear_hint()
         self._ls_paged_this_boot.clear()
         self._ls_unknown_since.clear()
+        self._ls_cancel_panel_renew()
+        self._ls_progress.clear()
 
         # Cancel cooldown timer
         if self._cooldown_unsub:
@@ -4044,13 +4081,31 @@ class NotificationManager:
                     # still unacked, so it stays an alarm: keep its lease
                     # (the next round renews it) and lower the cadence hint
                     # to include its interval (sync, no await).
-                    _old_iv = self._repeat_interval_for(
-                        _old.get("hazard_type"), _old.get("created_at"),
-                    )
-                    _hint = self._ls_others_min_interval_s
-                    self._ls_others_min_interval_s = (
-                        _old_iv if _hint is None else min(int(_hint), _old_iv)
-                    )
+                    if NM_REPEAT_GENTLE_ENABLED:
+                        # Gentle T3: the old slot's ABSOLUTE due time joins
+                        # the others' soonest due (its progress persists).
+                        _okey = self._ls_key(
+                            _old.get("coordinator_id"), _old.get("hazard_type"),
+                            _old.get("location"),
+                        )
+                        _odue = self._ls_due_at(
+                            _old.get("hazard_type"),
+                            self._ls_t0(_okey, _old.get("created_at")),
+                            self._ls_idx(_okey, _old.get("created_at")),
+                        )
+                        _nd = self._ls_others_next_due_at
+                        if _odue is not None:
+                            self._ls_others_next_due_at = (
+                                _odue if _nd is None else min(_nd, _odue)
+                            )
+                    else:
+                        _old_iv = self._repeat_interval_for(
+                            _old.get("hazard_type"), _old.get("created_at"),
+                        )
+                        _hint = self._ls_others_min_interval_s
+                        self._ls_others_min_interval_s = (
+                            _old_iv if _hint is None else min(int(_hint), _old_iv)
+                        )
                 else:
                     self._panel_release_id(_old_id)
         # NM multi-alarm: a slot is being taken; pending loader retry and
@@ -4066,6 +4121,19 @@ class NotificationManager:
             self._countdown_task = None
         self._cooldown_remaining = 0
 
+        # NM-REPEAT-SCHEDULE-GENTLE-1 (2.4): a same-key CRITICAL while that
+        # key holds the slot unacked is the same episode: keep its start.
+        _created_at = dt_util.utcnow().isoformat()
+        if (
+            NM_REPEAT_GENTLE_ENABLED
+            and self._alert_state in (AlertState.ALERTING, AlertState.REPEATING)
+            and self._active_alert_data
+            and self._slot_ls_key() == self._ls_key(
+                coordinator_id, hazard_type, location,
+            )
+            and self._active_alert_data.get("created_at")
+        ):
+            _created_at = str(self._active_alert_data.get("created_at"))
         self._alert_state = AlertState.ALERTING
         # NM Cycle B B2: assign episode id — one per _enter_alerting so
         # ack registry keys are stable across REPEATING and across restart.
@@ -4082,7 +4150,7 @@ class NotificationManager:
             # Notification Hygiene FIX 2: stamp the alert's creation time
             # so the repeat-decay ladder can compute unacked-age. Survives
             # restart via persistence (get/restore_persistence_state).
-            "created_at": dt_util.utcnow().isoformat(),
+            "created_at": _created_at,
             # NM-REPAGE-IMG-1: retain the snapshot payload so 5-min re-pages
             # of an image-bearing CRITICAL carry the same photo as the
             # original dispatch (WhatsApp media + iMessage/BlueBubbles
@@ -4299,7 +4367,55 @@ class NotificationManager:
 
     def _ls_clear_hint(self) -> None:
         self._ls_others_min_interval_s = None
+        self._ls_others_next_due_at = None
         self._ls_others_snapshot = []
+
+    def _ls_cancel_panel_renew(self) -> None:
+        if self._ls_panel_renew_unsub:
+            self._ls_panel_renew_unsub()
+            self._ls_panel_renew_unsub = None
+
+    def _ls_arm_panel_renew(self) -> None:
+        """Plan 2.7: a renew-only timer every ttl/2 while a life-safety slot
+        repeats, so the panel keeps showing an alarm through the 6 h tail.
+        Idempotent; self-terminating when no slot repeats."""
+        if self._ls_panel_renew_unsub or self._ls_torn_down:
+            return
+        self._ls_panel_renew_unsub = async_call_later(
+            self.hass, max(1.0, self._panel_ttl_s() / 2.0),
+            self._ls_panel_renew_fire,
+        )
+
+    async def _ls_panel_renew_fire(self, _now: Any = None) -> None:
+        self._ls_panel_renew_unsub = None
+        if (
+            not self.enabled or self._messaging_suppressed or self._ls_torn_down
+            or self._alert_state not in (AlertState.ALERTING, AlertState.REPEATING)
+            or not self._ls_gentle_active()
+        ):
+            return
+        data = dict(self._active_alert_data or {})
+        derived = await self._derive_ls_alarms()
+        slot_key = self._slot_ls_key()
+        for e in derived or []:
+            if e["key"] == slot_key:
+                continue
+            self._schedule_panel_delivery(
+                e.get("coordinator_id") or "unknown", Severity.CRITICAL,
+                e.get("title") or "", e.get("message") or "",
+                self._ls_raw_hazard(e), self._ls_raw_location(e),
+                log_row=False,
+            )
+        if not data:
+            return
+        self._schedule_panel_delivery(
+            data.get("coordinator_id", "unknown"), Severity.CRITICAL,
+            data.get("title", ""), data.get("message", ""),
+            data.get("hazard_type"), data.get("location"),
+            log_row=False,
+        )
+        if self._alert_state in (AlertState.ALERTING, AlertState.REPEATING):
+            self._ls_arm_panel_renew()
 
     async def _ls_load_from_db(self, *, reason: str) -> bool | None:
         """Derive and load the newest unacked LS alarm into an idle/cooling
@@ -4348,7 +4464,11 @@ class NotificationManager:
         self._ls_cancel_tripwire()
         coord = str(entry.get("coordinator_id") or "")
         location = self._ls_raw_location(entry)
-        created_at = entry.get("last_ts") or dt_util.utcnow().isoformat()
+        # Gentle 2.4: the alarm's age is from its FIRST unacked row.
+        created_at = (
+            entry.get("first_ts") if NM_REPEAT_GENTLE_ENABLED
+            else entry.get("last_ts")
+        ) or dt_util.utcnow().isoformat()
         episode_id = (
             f"{coord}:{hazard or ''}:{location or ''}:"
             f"{dt_util.utcnow().timestamp():.0f}"
@@ -4380,11 +4500,16 @@ class NotificationManager:
         """Pop paged-recipient sets of keys that left the alarm set."""
         for key in drop:
             self._ls_paged_this_boot.pop(key, None)
+            # Gentle 2.3 sync point: ack / verified clear pop the progress.
+            self._ls_progress.pop(key, None)
         if isinstance(derived, list):
             live = {e["key"] for e in derived}
             for key in list(self._ls_paged_this_boot):
                 if key not in live:
                     self._ls_paged_this_boot.pop(key, None)
+            for key in list(self._ls_progress):
+                if key not in live:
+                    self._ls_progress.pop(key, None)
 
     async def _ls_step5(
         self,
@@ -4555,8 +4680,12 @@ class NotificationManager:
             await self._ls_fire_anomaly(
                 "nm.ls_clear_unknown_persistent", persistent,
                 "Life-safety alarm cannot verify its clear",
-                "This alarm will repeat until someone acknowledges it, "
-                "because URA cannot confirm it has cleared: "
+                (
+                    "This alarm stays open until someone acknowledges it, "
+                    if NM_REPEAT_GENTLE_ENABLED else
+                    "This alarm will repeat until someone acknowledges it, "
+                )
+                + "because URA cannot confirm it has cleared: "
                 + "; ".join(
                     self._ls_unverified_text(safety, k) for k in sorted(persistent)
                 ),
@@ -4799,6 +4928,24 @@ class NotificationManager:
                 await self._restore_ls_owner_membership(hz)
             if not self._ls_round_guard(ep0):
                 return None
+            if NM_REPEAT_GENTLE_ENABLED:
+                # Gentle 2.3: rebuild missing / other-episode progress from
+                # the per-key repeat audit rows, then the others' soonest
+                # ABSOLUTE due time (T2).
+                await self._ls_rebuild_progress(
+                    [(slot_key, data.get("created_at"))]
+                    + [(e["key"], e.get("first_ts")) for e in others]
+                )
+                if not self._ls_round_guard(ep0):
+                    return None
+                # (the others' next due time is set after the round, in
+                # _ls_gentle_record_served / _ls_gentle_quiet_round)
+                self._ls_others_snapshot = [
+                    {"key": "|".join(e["key"]),
+                     "age_s": self._age_s(e.get("first_ts"))}
+                    for e in others
+                ]
+                return (others, cleared)
             self._ls_others_min_interval_s = min(
                 (
                     self._repeat_interval_for(e.get("hazard_type"), e.get("last_ts"))
@@ -4922,8 +5069,15 @@ class NotificationManager:
         channel_gate: dict[str, bool],
         snap_url: str | None,
         snap_path: str | None,
+        gentle_plan: dict | None = None,
     ) -> tuple[list[str], set[str]]:
         """§5: one combined message per recipient per channel per round.
+
+        NM-REPEAT-SCHEDULE-GENTLE-1 (``gentle_plan`` given, 2.5 / 2.11): a
+        recipient is sent a message only if an alarm routed to them is due;
+        the headline is their first due routed alarm and every other routed
+        alarm (due, not due, summary-only) is a line; channels are
+        ``_repeat_channels`` (push, escalation once per alarm).
         chan(P, A) = gate(A) ∩ route(P, A) (DND moot for LS, kept for
         symmetry). Headline = the slot if routed to P, else P's newest
         routed alarm; the body lists P's other routed alarms. With no
@@ -4943,7 +5097,10 @@ class NotificationManager:
                 "hazard": self._ls_raw_hazard(e),
                 "location": self._ls_raw_location(e),
                 "title": e.get("title") or "", "message": e.get("message") or "",
-                "created": e.get("last_ts"),
+                "created": (
+                    e.get("first_ts") if NM_REPEAT_GENTLE_ENABLED
+                    else e.get("last_ts")
+                ),
             }
             for e in others
         ]
@@ -4984,6 +5141,23 @@ class NotificationManager:
                 if chans:
                     routed.append((a, chans))
             clear_lines = all_clear.get(person_id)
+            _p_escalate = False
+            if gentle_plan is not None:
+                _due_routed = [
+                    (a, c) for a, c in routed
+                    if (gentle_plan.get(a["key"]) or {}).get("due")
+                ]
+                _p_escalate = any(
+                    (gentle_plan.get(a["key"]) or {}).get("escalate")
+                    for a, _c in _due_routed
+                )
+                if _due_routed:
+                    # Headline = first due routed alarm; the rest are lines.
+                    routed = _due_routed + [
+                        (a, c) for a, c in routed if (a, c) not in _due_routed
+                    ]
+                else:
+                    routed = []
             if not routed:
                 if clear_lines and person_id not in handled_clear:
                     handled_clear.add(person_id)
@@ -5010,6 +5184,8 @@ class NotificationManager:
             union: set[str] = set()
             for _a, chans in routed:
                 union |= chans
+            if gentle_plan is not None:
+                union = self._repeat_channels(person_cfg, union, _p_escalate)
             sent: set[str] = set()
             if "pushover" in union:
                 key = person_cfg.get(CONF_NM_PERSON_PUSHOVER_KEY, "")
@@ -5057,6 +5233,11 @@ class NotificationManager:
                 got = chans & sent
                 if got:
                     routed_keys.add(a["key"])
+                    if gentle_plan is not None and not (
+                        gentle_plan.get(a["key"]) or {}
+                    ).get("due"):
+                        # Listed, not paged: not this key's page.
+                        continue
                     round_paged.setdefault(a["key"], {})[person_id] = set(got)
         # Owner fallback members (INV-LS-OWNER): every alarm listed.
         for _oid in sorted(self._ls_owner_fallback_ids - repeated):
@@ -5080,7 +5261,13 @@ class NotificationManager:
                 fired.append("companion")
                 for a in alarms:
                     routed_keys.add(a["key"])
-                    round_paged.setdefault(a["key"], {})[_oid] = {"companion"}
+                    if gentle_plan is not None and not (
+                        gentle_plan.get(a["key"]) or {}
+                    ).get("due"):
+                        continue
+                    round_paged.setdefault(a["key"], {}).setdefault(
+                        _oid, set(),
+                    ).add("companion")
         # Paged recipients no round message reached still get the all-clear.
         for pid, (lines, chans) in all_clear.items():
             if pid in handled_clear:
@@ -5088,10 +5275,22 @@ class NotificationManager:
             cfg = cfgs.get(pid)
             if cfg:
                 await self._ls_send_text(cfg, chans, "All clear", "\n".join(lines))
+        # Gentle 2.11 (always on: a bug fix, allowed by the D7 golden): the
+        # all-clear reaches P on every channel P was paged on this episode,
+        # so accumulate, never overwrite with the last (push-only) round.
         for key, recips in round_paged.items():
-            self._ls_paged_this_boot[key] = recips
+            acc = self._ls_paged_this_boot.setdefault(key, {})
+            for pid, chans in recips.items():
+                acc.setdefault(pid, set()).update(chans)
+        self._ls_round_paged_last = round_paged
         self._ls_unrouted_keys = {
-            a["key"] for a in alarms[1:] if a["key"] not in routed_keys
+            a["key"] for a in alarms[1:]
+            if a["key"] not in routed_keys
+            # Gentle 2.6: a not-due or summary-only alarm is not unrouted.
+            and (
+                gentle_plan is None
+                or (gentle_plan.get(a["key"]) or {}).get("due")
+            )
         }
         return fired, repeated
 
@@ -5105,7 +5304,27 @@ class NotificationManager:
         """
         if self._repeat_unsub:
             self._repeat_unsub()
-        interval = self._effective_repeat_interval_s()
+        if self._ls_gentle_active():
+            # NM-REPEAT-SCHEDULE-GENTLE-1 T4: the soonest ABSOLUTE due time,
+            # converted to a delay only here, at arm time (sends that took
+            # 20 s never drift the schedule).
+            try:
+                self._ls_next_due_at = self._ls_gentle_next_due()
+                interval = max(
+                    1.0,
+                    (self._ls_next_due_at - self._ls_now()).total_seconds(),
+                )
+            except Exception:  # noqa: BLE001 - a timer must always be armed
+                _LOGGER.warning(
+                    "NM gentle repeat: due time failed; using the pre-cycle "
+                    "cadence for this arm", exc_info=True,
+                )
+                self._ls_next_due_at = None
+                interval = self._effective_repeat_interval_s()
+            self._ls_arm_panel_renew()
+        else:
+            self._ls_next_due_at = None
+            interval = self._effective_repeat_interval_s()
         self._repeat_unsub = async_call_later(
             self.hass, interval, self._repeat_alert
         )
@@ -5144,27 +5363,19 @@ class NotificationManager:
         Notification Hygiene FIX 2: non-life-safety CRITICALs use a
         decay ladder based on unacked age so a stuck alert (e.g.
         reserve_soc storm) doesn't page every 5 minutes for hours.
-        Smoke/CO/flood (NM_SCHEDULED_LIFE_SAFETY_HAZARDS) follow the D7
-        schedule setting (CONF_NM_LIFE_SAFETY_REPEAT_SCHEDULE; default
-        "standard" = this same ladder; "urgent" = 30 s flat). Other
-        life-safety hazards stay 30 s flat. Ladder is disabled (falls back to legacy 300s flat) when
+        Smoke/CO/flood (NM_SCHEDULED_LIFE_SAFETY_HAZARDS) follow this same
+        ladder ("standard"); other life-safety hazards stay 30 s flat. Ladder
+        is disabled (falls back to legacy 300s flat) when
         ``NM_REPEAT_PHASE1_WINDOW_S == 0``.
+
+        NM-REPEAT-SCHEDULE-GENTLE-1: with NM_REPEAT_GENTLE_ENABLED life
+        safety never reaches here (``_ls_due_at`` decides); this is the
+        pre-cycle cadence the kill switch restores. The retired schedule
+        select is no longer read (stored values ignored = "standard").
         """
-        # NM Cycle C-2 D2: union helper — extras share the life-safety schedule.
-        # SAFETY-NM-REFIRE-UNWIRED-1 D7: smoke/CO/flood follow the operator's
-        # schedule ("standard" falls through to the ladder below); every other
-        # life-safety token (intruder, extras) keeps the 30 s cadence.
         if is_life_safety_hazard(self.hass, hazard):
             if hazard not in NM_SCHEDULED_LIFE_SAFETY_HAZARDS:
                 return NM_REPEAT_INTERVAL_LIFE_SAFETY
-            schedule = self._life_safety_repeat_schedule()
-            if schedule == NM_LIFE_SAFETY_SCHEDULE_URGENT:
-                return NM_REPEAT_INTERVAL_LIFE_SAFETY
-            if (
-                schedule == NM_LIFE_SAFETY_SCHEDULE_FAST_START
-                and age_fn() < int(NM_REPEAT_FAST_START_WINDOW_S)
-            ):
-                return int(NM_REPEAT_FAST_START_S)
         # Kill switch: window=0 → legacy flat cadence.
         if int(NM_REPEAT_PHASE1_WINDOW_S) <= 0:
             return NM_REPEAT_INTERVAL_NON_LIFE_SAFETY
@@ -5405,6 +5616,438 @@ class NotificationManager:
         except (TypeError, ValueError):
             return 0
 
+    # =========================================================================
+    # NM-REPEAT-SCHEDULE-GENTLE-1 (PLANNING_nm_repeat_schedule_gentle.md)
+    # =========================================================================
+
+    @staticmethod
+    def _ls_now() -> datetime:
+        """utcnow, always tz-aware (gentle due-time arithmetic compares it
+        with parsed aware row timestamps; a naive clock must never raise)."""
+        now = dt_util.utcnow()
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=getattr(dt_util, "UTC", timezone.utc))
+        return now
+
+    @staticmethod
+    def _ls_parse_ts(value: Any) -> datetime | None:
+        """ISO string -> aware datetime, None when missing / unparseable."""
+        if not value:
+            return None
+        try:
+            _parse = getattr(dt_util, "parse_datetime", None)
+            ts = _parse(str(value)) if _parse is not None else (
+                datetime.fromisoformat(str(value))
+            )
+        except (TypeError, ValueError):
+            return None
+        if ts is None:
+            return None
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=getattr(dt_util, "UTC", timezone.utc))
+        return ts
+
+    @staticmethod
+    def _ls_offsets_for(hazard: Any) -> tuple[int, ...]:
+        """Plan 2.1: intruder-class offsets, else the smoke schedule (which
+        operator extras follow)."""
+        if str(hazard or "").lower() in NM_SUMMARY_TAIL_HAZARDS:
+            return tuple(int(x) for x in NM_INTRUDER_REPEAT_OFFSETS_S)
+        return tuple(int(x) for x in NM_LS_REPEAT_OFFSETS_S)
+
+    @staticmethod
+    def _ls_due_at_idx(t0: datetime, offsets: tuple[int, ...], idx: int) -> datetime:
+        """Plan 2.2: due time of the page AFTER served index ``idx`` (-1 =
+        nothing served). Offsets from t0, then tail pages counted from the
+        LAST offset (never from a round time, so no drift)."""
+        nxt = int(idx) + 1
+        if nxt < len(offsets):
+            return t0 + timedelta(seconds=offsets[nxt])
+        m = nxt - len(offsets) + 1
+        return t0 + timedelta(
+            seconds=offsets[-1] + m * int(NM_LS_REPEAT_TAIL_S),
+        )
+
+    def _ls_has_summary_recipient(self, hazard: Any) -> bool:
+        """Plan 2.8: some person routed for this hazard actually got a
+        summary timer (the set recorded by _setup_digest_timers)."""
+        if not self._summary_timer_ids:
+            return False
+        for p in self.persons():
+            pid = p.get(CONF_NM_PERSON_ENTITY, "")
+            if pid not in self._summary_timer_ids:
+                continue
+            try:
+                if self._route_for_recipient(pid, hazard, Severity.CRITICAL):
+                    return True
+            except Exception:  # noqa: BLE001 - unknown routing = page
+                continue
+        return False
+
+    def _ls_summary_only(self, hazard: Any, idx: int) -> bool:
+        """Intruder-class alarm past its last offset with a summary
+        recipient: no more pushes, the summary carries its line."""
+        if str(hazard or "").lower() not in NM_SUMMARY_TAIL_HAZARDS:
+            return False
+        if int(idx) < len(self._ls_offsets_for(hazard)) - 1:
+            return False
+        return self._ls_has_summary_recipient(hazard)
+
+    def _ls_due_at(self, hazard: Any, t0: datetime, idx: int) -> datetime | None:
+        """Plan 2.2: absolute time of the next page, None = summary-only."""
+        if self._ls_summary_only(hazard, idx):
+            return None
+        return self._ls_due_at_idx(t0, self._ls_offsets_for(hazard), idx)
+
+    def _ls_serve_to(
+        self, hazard: Any, t0: datetime, idx: int, now: datetime,
+    ) -> int:
+        """Plan 2.2: serving a due alarm moves to the HIGHEST index whose due
+        time is <= now + slack, so missed offsets collapse into one page and
+        a timer a few seconds early serves its offset once."""
+        offsets = self._ls_offsets_for(hazard)
+        limit = now + timedelta(seconds=int(NM_REPEAT_DUE_SLACK_S))
+        new = int(idx) + 1
+        while self._ls_due_at_idx(t0, offsets, new) <= limit:
+            new += 1
+        return new
+
+    def _ls_progress_entry(self, key: tuple, first_ts: Any) -> dict | None:
+        """Cache entry for ``key`` when it belongs to the same episode
+        (same first_ts), else None (rebuild from DB)."""
+        entry = self._ls_progress.get(key)
+        if entry is not None and entry.get("first_ts") == str(first_ts or ""):
+            return entry
+        return None
+
+    def _ls_t0(self, key: tuple, first_ts: Any) -> datetime:
+        """The alarm's start (its first unacked row). Missing / unparseable
+        first_ts: treated as just started, pinned in the cache so the next
+        page is +first offset, never "no page" (plan section 7)."""
+        ts = self._ls_parse_ts(first_ts)
+        if ts is not None:
+            return ts
+        entry = self._ls_progress.setdefault(
+            key, {"first_ts": str(first_ts or ""), "idx": -1,
+                  "last_served_at": None},
+        )
+        if entry.get("first_ts") != str(first_ts or ""):
+            entry.update({"first_ts": str(first_ts or ""), "idx": -1,
+                          "last_served_at": None, "t0": None})
+        if not entry.get("t0"):
+            entry["t0"] = self._ls_now().isoformat()
+        return self._ls_parse_ts(entry["t0"]) or self._ls_now()
+
+    def _ls_idx(self, key: tuple, first_ts: Any) -> int:
+        entry = self._ls_progress_entry(key, first_ts)
+        return int(entry["idx"]) if entry is not None else -1
+
+    async def _ls_rebuild_progress(self, alarms: list[tuple]) -> None:
+        """Plan 2.3: (key, first_ts) pairs whose cache entry is missing or
+        from another episode are rebuilt from the per-key repeat audit
+        rows. DB error: WARNING + nm.ls_progress_unreadable, index -1 (an
+        offset already past pages once, collapsed: fail toward paging)."""
+        missing = [
+            (k, f) for k, f in alarms if self._ls_progress_entry(k, f) is None
+        ]
+        if not missing:
+            return
+        database = self.hass.data.get(DOMAIN, {}).get("database")
+        getter = getattr(database, "get_ls_repeat_progress", None)
+        rows: Any = None
+        if getter is not None:
+            try:
+                rows = await getter()
+            except Exception:  # noqa: BLE001 - unknown, never "nothing served"
+                rows = None
+        if not isinstance(rows, dict):
+            _LOGGER.warning(
+                "NM gentle repeat: could not read repeat progress; treating "
+                "%d alarm(s) as not yet repeated", len(missing),
+            )
+            await self._ls_fire_anomaly(
+                "nm.ls_progress_unreadable", frozenset(k for k, _ in missing),
+                "Life-safety repeat progress unreadable",
+                "URA could not read which repeats were already sent; an "
+                "alarm may be repeated once more than scheduled.",
+            )
+            rows = {}
+        for key, first_ts in missing:
+            idx = -1
+            row = rows.get(key)
+            if row is not None:
+                row_ts = self._ls_parse_ts(row.get("timestamp"))
+                start = self._ls_parse_ts(first_ts)
+                if row_ts is not None and (start is None or row_ts >= start):
+                    idx = int(row.get("idx", -1))
+            if self._ls_progress_entry(key, first_ts) is None:
+                self._ls_progress[key] = {
+                    "first_ts": str(first_ts or ""), "idx": idx,
+                    "last_served_at": None,
+                }
+
+    def _ls_min_due(self, others: list[dict]) -> datetime | None:
+        """Soonest due time over derived (non-slot) alarms; None when every
+        one is summary-only or there are none."""
+        dues = []
+        for e in others:
+            hz = self._ls_raw_hazard(e)
+            d = self._ls_due_at(
+                hz, self._ls_t0(e["key"], e.get("first_ts")),
+                self._ls_idx(e["key"], e.get("first_ts")),
+            )
+            if d is not None:
+                dues.append(d)
+        return min(dues) if dues else None
+
+    def _ls_gentle_slot_due(self) -> datetime | None:
+        """The slot's own next due time from its start + cached progress."""
+        data = self._active_alert_data or {}
+        key = self._slot_ls_key()
+        first = data.get("created_at")
+        t0 = self._ls_t0(key, first)
+        return self._ls_due_at(
+            data.get("hazard_type"), t0, self._ls_idx(key, first),
+        )
+
+    def _ls_gentle_next_due(self) -> datetime:
+        """Plan 2.5: soonest due time over the slot and the other alarms
+        (absolute). Every alarm summary-only: a silent round one tail away."""
+        cands = [
+            d for d in (self._ls_gentle_slot_due(), self._ls_others_next_due_at)
+            if d is not None
+        ]
+        if not cands:
+            return self._ls_now() + timedelta(seconds=int(NM_LS_REPEAT_TAIL_S))
+        return min(cands)
+
+    def _ls_gentle_active(self) -> bool:
+        """Gentle schedule governs the slot: switch on and the slot is a
+        life-safety alarm."""
+        return bool(
+            NM_REPEAT_GENTLE_ENABLED
+            and self._active_alert_data
+            and is_life_safety_hazard(
+                self.hass, self._active_alert_data.get("hazard_type"),
+            )
+        )
+
+    def _ls_gentle_phase(self) -> str:
+        """Plan T6: ``ls_offset_<i>`` / ``ls_tail_<n>`` / ``summary_only``
+        for the slot's NEXT page."""
+        data = self._active_alert_data or {}
+        hazard = data.get("hazard_type")
+        idx = self._ls_idx(self._slot_ls_key(), data.get("created_at"))
+        if self._ls_summary_only(hazard, idx):
+            return "summary_only"
+        nxt = idx + 1
+        n_off = len(self._ls_offsets_for(hazard))
+        if nxt < n_off:
+            return f"ls_offset_{nxt}"
+        return f"ls_tail_{nxt - n_off + 1}"
+
+    @staticmethod
+    def _repeat_channels(
+        cfg: dict[str, Any], routed: set[str], escalate: bool,
+    ) -> set[str]:
+        """Plan 2.11: repeat channels for one recipient. routed ∩ push; if
+        empty routed ∩ fallback (Pushover); if still empty every routed
+        channel (never zero for a routed recipient). Escalating round:
+        plus routed ∩ (WhatsApp, iMessage)."""
+        out = {c for c in NM_REPEAT_CHANNELS if c in routed}
+        if not out:
+            out = {c for c in NM_REPEAT_FALLBACK_CHANNELS if c in routed}
+        if not out:
+            out = set(routed)
+        if escalate:
+            out |= {c for c in NM_REPEAT_ESCALATION_CHANNELS if c in routed}
+        return out
+
+    def _ls_speak_on_repeat(self, escalated: bool) -> bool:
+        """Operator Q1: speech never repeats under "first_only"."""
+        mode = NM_REPEAT_SPEECH_ON
+        if mode == "every_page":
+            return True
+        if mode == "escalation":
+            return bool(escalated)
+        return False
+
+    async def _ls_gentle_round_plan(
+        self, data: dict, others: list[dict],
+    ) -> dict[tuple[str, str, str], dict[str, Any]]:
+        """Plan 2.2: per alarm (slot + others) due / served index /
+        escalation for this round. Progress rebuilt from DB first."""
+        self._ls_round_paged_last = None
+        slot_key = self._slot_ls_key()
+        items = [(slot_key, data.get("hazard_type"), data.get("created_at"))] + [
+            (e["key"], self._ls_raw_hazard(e), e.get("first_ts")) for e in others
+        ]
+        await self._ls_rebuild_progress([(k, f) for k, _h, f in items])
+        now = self._ls_now()
+        slack = timedelta(seconds=int(NM_REPEAT_DUE_SLACK_S))
+        plan: dict[tuple[str, str, str], dict[str, Any]] = {}
+        for key, hz, first in items:
+            t0 = self._ls_t0(key, first)
+            idx = self._ls_idx(key, first)
+            due_at = self._ls_due_at(hz, t0, idx)
+            due = due_at is not None and now >= due_at - slack
+            served = self._ls_serve_to(hz, t0, idx, now) if due else idx
+            last_off = len(self._ls_offsets_for(hz)) - 1
+            plan[key] = {
+                "due": due,
+                "summary_only": due_at is None,
+                "first_ts": str(first or ""),
+                "idx": idx,
+                "served": served,
+                "escalate": bool(
+                    due and NM_REPEAT_ESCALATION_CHANNELS
+                    and idx < last_off <= served
+                ),
+            }
+        self._ls_summary_track(plan)
+        return plan
+
+    def _ls_summary_track(self, plan: dict) -> None:
+        now = self._ls_now()
+        for key, p in plan.items():
+            if p.get("summary_only"):
+                self._ls_summary_only_since.setdefault(key, now)
+            else:
+                self._ls_summary_only_since.pop(key, None)
+                self._ls_summary_rendered_at.pop(key, None)
+        for key in list(self._ls_summary_only_since):
+            if key not in plan:
+                self._ls_summary_only_since.pop(key, None)
+                self._ls_summary_rendered_at.pop(key, None)
+
+    async def _ls_check_summary_line_tripwire(self) -> None:
+        """Plan 2.8 trip-wire: a summary-only alarm whose line no summary
+        rendered for NM_SUMMARY_LINE_TRIPWIRE_S."""
+        limit = int(NM_SUMMARY_LINE_TRIPWIRE_S)
+        if limit <= 0:
+            return
+        now = self._ls_now()
+        missing = set()
+        for key, since in self._ls_summary_only_since.items():
+            ref = max(since, self._ls_summary_rendered_at.get(key, since))
+            if (now - ref).total_seconds() >= limit:
+                missing.add(key)
+        if missing:
+            await self._ls_fire_anomaly(
+                "nm.ls_summary_line_missing", frozenset(missing),
+                "Unacknowledged alarm missing from summaries",
+                "No summary has listed these unacknowledged alarms: "
+                + "; ".join(self._ls_label(k[1], k[2]) for k in sorted(missing)),
+            )
+
+    async def _ls_gentle_quiet_round(
+        self,
+        ep0: str | None,
+        data: dict,
+        others: list[dict],
+        all_clear: dict[str, tuple[list[str], set[str]]],
+        plan: dict,
+    ) -> None:
+        """Plan 2.6: no alarm due. No page and no speech; all-clears of keys
+        cleared this round still go out; a round with a summary-only alarm
+        writes ONE pre-acked ``repeat_summary_only`` row."""
+        if all_clear:
+            cfgs = self._ls_person_cfgs()
+            for pid, (lines, chans) in all_clear.items():
+                cfg = cfgs.get(pid)
+                if cfg:
+                    await self._ls_send_text(
+                        cfg, chans, "All clear", "\n".join(lines),
+                    )
+            if not self._ls_round_guard(ep0):
+                return
+        self._ls_unrouted_keys = set()
+        if any(p.get("summary_only") for p in plan.values()):
+            await self._emit_audit_row(
+                coordinator_id=data.get("coordinator_id", "unknown"),
+                severity=Severity.CRITICAL,
+                title=data.get("title", ""),
+                hazard_type=data.get("hazard_type"),
+                location=data.get("location"),
+                recipient_id=None,
+                channel=None,
+                route_reason="repeat_summary_only",
+                dnd_bypass_applied=False,
+                bucket_outcome="repeat_summary_only",
+                matrix_branch="repeat_summary_only",
+                delivered=0,
+                dry_run=1 if self._dry_run_active else 0,
+                acknowledged=1,
+                routing_hole=False,
+            )
+            await self._ls_check_summary_line_tripwire()
+            if not self._ls_round_guard(ep0):
+                return
+        self._ls_others_next_due_at = self._ls_min_due(others)
+        self._schedule_repeat()
+
+    async def _ls_gentle_record_served(
+        self,
+        data: dict,
+        others: list[dict],
+        plan: dict,
+        fired: list[str],
+    ) -> None:
+        """Plan 2.3 / S8: one pre-acked ``repeat`` row per served key
+        (``matrix_branch=ls_idx_<i>``, the key's own coordinator / hazard /
+        location, ``channel`` = channels sent for that key), then the
+        progress cache. Every DUE key is served (an unrouted one too: the
+        unrouted trip-wire reports it; never a 1 s re-fire loop)."""
+        now = self._ls_now()
+        paged = self._ls_round_paged_last
+        slot_key = self._slot_ls_key()
+        info = {slot_key: (
+            data.get("coordinator_id", "unknown"), data.get("hazard_type"),
+            data.get("location"), data.get("title", ""),
+        )}
+        for e in others:
+            info[e["key"]] = (
+                e.get("coordinator_id") or "unknown", self._ls_raw_hazard(e) or None,
+                self._ls_raw_location(e), e.get("title") or "",
+            )
+        for key, p in plan.items():
+            if not p.get("due"):
+                continue
+            if paged is None:
+                chans = {c for c in fired if c != "tts"}
+            else:
+                chans = set()
+                for v in (paged.get(key) or {}).values():
+                    chans |= set(v)
+            entry = self._ls_progress.setdefault(key, {})
+            entry.update({
+                "first_ts": p["first_ts"], "idx": int(p["served"]),
+                "last_served_at": now.isoformat(),
+            })
+            coord, hz, loc, title = info.get(key, (key[0], key[1], key[2], ""))
+            if self._ls_summary_only(hz, int(p["served"])):
+                # Summary-only from now: the trip-wire clock starts here,
+                # not at the next (silent) round one tail later.
+                self._ls_summary_only_since.setdefault(key, now)
+            await self._emit_audit_row(
+                coordinator_id=coord,
+                severity=Severity.CRITICAL,
+                title=title,
+                hazard_type=hz,
+                location=loc,
+                recipient_id=None,
+                channel=",".join(sorted(chans)) or None,
+                route_reason="repeat",
+                dnd_bypass_applied=False,
+                bucket_outcome="repeat",
+                matrix_branch=f"ls_idx_{int(p['served'])}",
+                delivered=1 if chans else 0,
+                dry_run=1 if self._dry_run_active else 0,
+                acknowledged=1,
+                routing_hole=False,
+            )
+        self._ls_others_next_due_at = self._ls_min_due(others)
+
     def reschedule_repeat_for_config_change(self) -> bool:
         """D7 (Review B-MED-2): re-arm the pending repeat after a schedule save.
 
@@ -5419,31 +6062,13 @@ class NotificationManager:
             return True
         return False
 
-    def _life_safety_repeat_schedule(self) -> str:
-        """D7: operator-chosen unacked smoke/CO/flood repeat schedule.
-
-        Read from ``self._config`` (refreshed by ``_refresh_config`` on every
-        notify / repeat tick, so no reload is needed). Unknown or missing
-        values fall back to "standard".
-        """
-        raw = str(
-            (self._config or {}).get(
-                CONF_NM_LIFE_SAFETY_REPEAT_SCHEDULE,
-                DEFAULT_NM_LIFE_SAFETY_REPEAT_SCHEDULE,
-            )
-            or ""
-        ).lower()
-        if raw in (NM_LIFE_SAFETY_SCHEDULE_FAST_START, NM_LIFE_SAFETY_SCHEDULE_URGENT):
-            return raw
-        return NM_LIFE_SAFETY_SCHEDULE_STANDARD
-
     def _repeat_phase(self) -> str:
         """Return the current repeat-phase label for diagnostics.
 
         - "idle"       : no active CRITICAL
-        - "life_safety": 30s cadence (intruder / extras, or the "urgent" schedule)
-        - "fast_start" : smoke/CO/flood/leak/freeze "fast_start" schedule,
-                         first NM_REPEAT_FAST_START_WINDOW_S of unacked age
+        - "life_safety": 30s cadence (intruder / extras; gentle switch off)
+        - "ls_offset_<i>" / "ls_tail_<n>" / "summary_only": gentle switch on,
+          the slot's next page (offset index / tail page) or summary-only
         - "phase1"     : first PHASE1_WINDOW_S of unacked age
         - "phase2"     : until DAILY_AFTER_S
         - "daily"      : one repeat per day
@@ -5453,18 +6078,11 @@ class NotificationManager:
             return "idle"
         hazard = str(self._active_alert_data.get("hazard_type") or "").lower()
         if is_life_safety_hazard(self.hass, hazard):
-            # D7: smoke/CO/flood label follows the chosen schedule
-            # ("standard" -> ladder labels); other life-safety -> 30 s label.
+            if NM_REPEAT_GENTLE_ENABLED:
+                return self._ls_gentle_phase()
+            # Smoke/CO/flood -> ladder labels; other life-safety -> 30 s label.
             if hazard not in NM_SCHEDULED_LIFE_SAFETY_HAZARDS:
                 return "life_safety"
-            schedule = self._life_safety_repeat_schedule()
-            if schedule == NM_LIFE_SAFETY_SCHEDULE_URGENT:
-                return "life_safety"
-            if (
-                schedule == NM_LIFE_SAFETY_SCHEDULE_FAST_START
-                and self._unacked_critical_age_s() < int(NM_REPEAT_FAST_START_WINDOW_S)
-            ):
-                return "fast_start"
         if int(NM_REPEAT_PHASE1_WINDOW_S) <= 0:
             return "legacy"
         age = self._unacked_critical_age_s()
@@ -5512,6 +6130,21 @@ class NotificationManager:
             if _ls_cleared:
                 _ls_all_clear = self._ls_all_clear_by_person(_ls_cleared)
             data = self._active_alert_data
+        # NM-REPEAT-SCHEDULE-GENTLE-1 (2.2-2.6): which alarms are due this
+        # round. Nothing due = a quiet round (no send, no speech).
+        _gentle = self._ls_gentle_active()
+        _g_plan: dict[tuple[str, str, str], dict[str, Any]] = {}
+        if _gentle:
+            _ep0 = self._active_episode_id
+            _g_plan_or_none = await self._ls_gentle_round_plan(data, _ls_others)
+            if _g_plan_or_none is None or not self._ls_round_guard(_ep0):
+                return
+            _g_plan = _g_plan_or_none
+            if not any(v["due"] for v in _g_plan.values()):
+                await self._ls_gentle_quiet_round(
+                    _ep0, data, _ls_others, _ls_all_clear, _g_plan,
+                )
+                return
         _LOGGER.info("Repeating CRITICAL alert: %s", data.get("title"))
         _repeat_n = int(data.get("repeat_count") or 0) + 1
         data["repeat_count"] = _repeat_n
@@ -5594,7 +6227,7 @@ class NotificationManager:
             try:
                 _c_fired, _repeated_ids = await self._ls_round_send_combined(
                     data, _ls_others, _ls_all_clear, persons, _channel_gate,
-                    _snap_url, _snap_path,
+                    _snap_url, _snap_path, gentle_plan=_g_plan or None,
                 )
                 _repeat_fired.extend(_c_fired)
                 # Review D-L5: another unacked alarm that reached nobody this
@@ -5629,6 +6262,16 @@ class NotificationManager:
             _router_allowed = self._route_for_recipient(
                 person_id, _hz, Severity.CRITICAL,
             )
+            if _gentle:
+                # Gentle S3 (2.11): push only, escalation once.
+                _routed = {
+                    ch for ch in ("pushover", "companion", "whatsapp", "imessage")
+                    if _channel_gate.get(ch, False) and ch in _router_allowed
+                }
+                _router_allowed = self._repeat_channels(
+                    person_cfg, _routed,
+                    any(v["escalate"] for v in _g_plan.values()),
+                )
             if _channel_gate.get("pushover", False) and "pushover" in _router_allowed:
                 key = person_cfg.get(CONF_NM_PERSON_PUSHOVER_KEY, "")
                 device = person_cfg.get(CONF_NM_PERSON_PUSHOVER_DEVICE, "")
@@ -5705,6 +6348,11 @@ class NotificationManager:
             self._channel_qualifies("tts", Severity.CRITICAL) if self._dry_run_active
             else self._channel_ready("tts", Severity.CRITICAL, _hz)
         )
+        if _gentle and not self._ls_speak_on_repeat(
+            any(v["escalate"] for v in _g_plan.values()),
+        ):
+            # Operator Q1 (gentle S5): speech on the first alert only.
+            _tts_gate_repeat = False
         if _global_dnd_ok_repeat and _tts_gate_repeat:
             _repeat_fired.append("tts")
             _tts_msg = data["message"]
@@ -5714,6 +6362,16 @@ class NotificationManager:
             await self._send_tts(data["title"], _tts_msg)
         # (data.get was assigned to `_hz` above; local scope only.)
 
+        if _gentle:
+            # Gentle S8 (2.3): one pre-acked row per SERVED key (the progress
+            # truth a restart rebuilds from), then the progress cache.
+            await self._ls_gentle_record_served(
+                data, _ls_others, _g_plan, _repeat_fired,
+            )
+            if self._messaging_suppressed or self._alert_state != AlertState.REPEATING:
+                return
+            self._schedule_repeat()
+            return
         # NM-PERIMETER-REPEAT-STORM-1: one audit row per resend (not per
         # channel) so resends can be counted. Pre-acked + "[audit]" message,
         # so get_active_critical can never resurrect it.
@@ -6150,6 +6808,22 @@ class NotificationManager:
             if coordinator:
                 still_active = coordinator.is_hazard_active(hazard_type, location)
 
+        if (
+            still_active
+            and NM_REPEAT_GENTLE_ENABLED
+            and not NM_LS_POST_ACK_REPAGE
+            and is_life_safety_hazard(self.hass, hazard_type)
+        ):
+            # NM-REPEAT-SCHEDULE-GENTLE-1, operator Q3 ("stay quiet"): an
+            # acknowledged life-safety alarm is not re-paged while it stays
+            # present. The next page is a new episode its producer raises
+            # when the hazard clears and comes back.
+            _LOGGER.info(
+                "Hazard %s at %s still active after cooldown; acknowledged, "
+                "staying quiet until it clears and returns",
+                hazard_type, location,
+            )
+            still_active = False
         if still_active:
             _LOGGER.warning(
                 "Hazard %s at %s still active after cooldown — re-firing",
@@ -8715,6 +9389,9 @@ class NotificationManager:
         """
         persons = self.persons()
         _ls_only = self._ls_only_ids
+        # NM-REPEAT-SCHEDULE-GENTLE-1 (2.8): the ids that ACTUALLY got a
+        # summary timer (an unparseable time warns, skips, and is not here).
+        self._summary_timer_ids = set()
         for person_cfg in persons:
             delivery_pref = person_cfg.get(CONF_NM_PERSON_DELIVERY_PREF, NM_DELIVERY_IMMEDIATE)
             person_id = person_cfg.get(CONF_NM_PERSON_ENTITY, "")
@@ -8738,6 +9415,8 @@ class NotificationManager:
                         minute=minute,
                         second=0,
                     ))
+                    if person_id:
+                        self._summary_timer_ids.add(person_id)
                 except (ValueError, AttributeError):
                     _LOGGER.warning("Invalid held-summary time: %s", _held_time)
                 continue
@@ -8764,6 +9443,8 @@ class NotificationManager:
                     second=0,
                 )
                 self._digest_unsubs.append(unsub)
+                if person_id:
+                    self._summary_timer_ids.add(person_id)
             except (ValueError, AttributeError):
                 _LOGGER.warning("Invalid morning digest time: %s", morning_time)
 
@@ -8788,6 +9469,8 @@ class NotificationManager:
                         second=0,
                     )
                     self._digest_unsubs.append(unsub)
+                    if person_id:
+                        self._summary_timer_ids.add(person_id)
                 except (ValueError, AttributeError):
                     _LOGGER.warning("Invalid evening digest time: %s", evening_time)
 
@@ -8807,6 +9490,8 @@ class NotificationManager:
         if not database:
             return
 
+        # NM-REPEAT-SCHEDULE-GENTLE-1 (2.8): "still unacknowledged" line.
+        ls_line = await self._ls_unacked_summary_lines(person_id)
         # NM alerts cycle 1 D2.6: a recipient whose stored pref is not
         # digest gets a held-rows-only summary (silent when nothing held).
         if (
@@ -8815,7 +9500,9 @@ class NotificationManager:
                 CONF_NM_PERSON_DELIVERY_PREF, NM_DELIVERY_IMMEDIATE,
             ) != NM_DELIVERY_DIGEST
         ):
-            await self._fire_held_summary(person_id, person_cfg, database)
+            await self._fire_held_summary(
+                person_id, person_cfg, database, ls_line=ls_line,
+            )
             await self._check_held_tripwire(force=True)
             return
 
@@ -8836,7 +9523,7 @@ class NotificationManager:
             # silent-skip behavior. Recipient scope is inherited from the
             # existing digest-pref loop; delivery routes through the same
             # _deliver_digest path so digest_channels multi-select applies.
-            if not NM_DIGEST_HEARTBEAT_ENABLED:
+            if not NM_DIGEST_HEARTBEAT_ENABLED and not ls_line:
                 return
             heartbeat = True
 
@@ -8862,7 +9549,9 @@ class NotificationManager:
             today = dt_util.now().strftime("%B %d, %Y")
             digest_message = (
                 f"URA Daily Summary ({today})\n\n"
-                + (no_route_line or "All quiet — no items.")
+                + (no_route_line or (
+                    "" if ls_line else "All quiet — no items."
+                ))
             )
         else:
             digest_message = self._format_digest(pending) if pending else ""
@@ -8885,8 +9574,13 @@ class NotificationManager:
         rr_line = self._build_room_rules_digest_section()
         if rr_line:
             digest_message = digest_message.rstrip() + "\n\n" + rr_line
+        if ls_line:
+            # Top of the body: the alarm reads first.
+            digest_message = ls_line + "\n\n" + digest_message
 
         sent = await self._deliver_digest(person_id, person_cfg, digest_message)
+        if sent and ls_line:
+            self._ls_mark_summary_rendered(person_id)
 
         if sent:
             self._last_digest_flush[person_id] = _flush_now
@@ -8928,8 +9622,13 @@ class NotificationManager:
         person_id: str,
         person_cfg: dict[str, Any],
         database: Any,
+        ls_line: str = "",
     ) -> None:
         """D2.6: held rows only, newer than NM_HELD_LOOKBACK_H.
+
+        NM-REPEAT-SCHEDULE-GENTLE-1 (2.8): ``ls_line`` (computed BEFORE the
+        nothing-held early return) is sent alone when nothing is held; the
+        drain branch still runs.
 
         No heartbeat, no optimizer / music / room-rules sections. Nothing
         held = no message. When the window is empty but older unsummarised
@@ -8957,11 +9656,18 @@ class NotificationManager:
                     "%s without showing them", len(older), NM_HELD_LOOKBACK_H,
                     person_id,
                 )
+            if ls_line:
+                if await self._deliver_digest(person_id, person_cfg, ls_line):
+                    self._ls_mark_summary_rendered(person_id)
             return
         digest_message = self._format_digest(pending)
+        if ls_line:
+            digest_message = ls_line + "\n\n" + digest_message
         sent = await self._deliver_digest(person_id, person_cfg, digest_message)
         if not sent:
             return
+        if ls_line:
+            self._ls_mark_summary_rendered(person_id)
         self._last_digest_flush[person_id] = now
         _hwm = max(
             (r["id"] for r in pending if r.get("id") is not None),
@@ -8974,6 +9680,67 @@ class NotificationManager:
         _LOGGER.info(
             "Held summary delivered to %s (%d items)", person_id, len(pending),
         )
+
+    async def _ls_unacked_summary_lines(self, person_id: str) -> str:
+        """Plan 2.8: one read of the unacked alarms; the life-safety ones
+        routed to this person, oldest first. "" when none (the summary is
+        then byte-identical to pre-cycle). DB error: a status-unavailable
+        line. Gentle switch off: always ""."""
+        if not NM_REPEAT_GENTLE_ENABLED:
+            return ""
+        database = self.hass.data.get(DOMAIN, {}).get("database")
+        getter = getattr(database, "get_unacked_critical_episodes", None)
+        if getter is None:
+            return ""
+        try:
+            rows = await getter()
+        except Exception:  # noqa: BLE001
+            rows = None
+        if not isinstance(rows, list):
+            return "Alarm status unavailable; check the URA app."
+        items = []
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            hz = r.get("raw_hazard_type") or r.get("hazard_type")
+            if not is_life_safety_hazard(self.hass, hz):
+                continue
+            try:
+                if not self._route_for_recipient(person_id, hz, Severity.CRITICAL):
+                    continue
+            except Exception:  # noqa: BLE001 - unknown routing: list it
+                pass
+            items.append((str(r.get("first_ts") or ""), r))
+        if not items:
+            return ""
+        items.sort(key=lambda t: t[0])
+        parts = []
+        for first, r in items:
+            label = self._ls_label(
+                r.get("raw_hazard_type") or r.get("hazard_type"),
+                r.get("raw_location") if "raw_location" in r else r.get("location"),
+            )
+            ts = self._ls_parse_ts(first)
+            try:
+                since = dt_util.as_local(ts).strftime("%a %H:%M") if ts else "?"
+            except Exception:  # noqa: BLE001 - stub envs
+                since = ts.strftime("%a %H:%M") if ts else "?"
+            parts.append(f"{label} (since {since})")
+        return (
+            "Still unacknowledged: " + "; ".join(parts) + ". Acknowledge from "
+            "the alarm notification on your phone, or reply with your safe word."
+        )
+
+    def _ls_mark_summary_rendered(self, person_id: str) -> None:
+        """Trip-wire bookkeeping: the summary-only keys routed to this person
+        had their line rendered now."""
+        now = self._ls_now()
+        for key in list(self._ls_summary_only_since):
+            try:
+                if self._route_for_recipient(person_id, key[1], Severity.CRITICAL):
+                    self._ls_summary_rendered_at[key] = now
+            except Exception:  # noqa: BLE001
+                self._ls_summary_rendered_at[key] = now
 
     async def _deliver_digest(
         self,
@@ -9382,6 +10149,72 @@ class NotificationManager:
             guard_state=self._alert_state,
         )
 
+    async def _recovery_first_ts(self, database: Any, active: dict) -> Any:
+        """Gentle 2.4 (T7, single-slot recovery): the key's first unacked
+        row (``first_ts``), fallback the recovered row's own timestamp."""
+        key = self._ls_key(
+            active.get("coordinator_id"), active.get("hazard_type"),
+            active.get("location"),
+        )
+        try:
+            eps = await database.get_unacked_critical_episodes()
+        except Exception:  # noqa: BLE001
+            eps = None
+        for e in eps or []:
+            if not isinstance(e, dict):
+                continue
+            if self._ls_key(
+                e.get("coordinator_id"), e.get("hazard_type"), e.get("location"),
+            ) == key and e.get("first_ts"):
+                return e.get("first_ts")
+        return active.get("timestamp")
+
+    async def _recovery_ack_if_cleared(self, database: Any, active: dict) -> bool:
+        """2.12: ack an old life-safety row at boot (with a stale_on_boot
+        audit row) only when Safety verifies its clear. True = acked."""
+        entry = {
+            "coordinator_id": active.get("coordinator_id"),
+            "hazard_type": str(active.get("hazard_type") or "").lower(),
+            "location": active.get("location"),
+            "raw_hazard_type": active.get("hazard_type"),
+            "raw_location": active.get("location"),
+        }
+        verdict = self._ls_verdict(self._ls_safety(), entry)[0]
+        if verdict != "cleared":
+            _LOGGER.warning(
+                "NM recovery: old life-safety alarm %s/%s/%s kept: clear not "
+                "verified (%s)", active.get("coordinator_id"),
+                active.get("hazard_type"), active.get("location"), verdict,
+            )
+            return False
+        try:
+            ok = await database.acknowledge_matching_notifications(
+                active.get("coordinator_id", ""), active.get("hazard_type"),
+                active.get("location"), cutoff=dt_util.utcnow().isoformat(),
+            )
+        except Exception:  # noqa: BLE001
+            ok = False
+        if ok is not True:
+            return False
+        await self._emit_audit_row(
+            coordinator_id=active.get("coordinator_id") or "unknown",
+            severity=Severity.CRITICAL,
+            title=f"[STALE] {active.get('title') or ''}",
+            hazard_type=active.get("hazard_type"),
+            location=active.get("location"),
+            recipient_id=None,
+            channel=None,
+            route_reason=NM_ROUTE_REASON_STALE_ON_BOOT,
+            dnd_bypass_applied=False,
+            bucket_outcome=NM_ROUTE_REASON_STALE_ON_BOOT,
+            matrix_branch=NM_ROUTE_REASON_STALE_ON_BOOT,
+            delivered=0,
+            dry_run=0,
+            acknowledged=1,
+            routing_hole=False,
+        )
+        return True
+
     async def _recover_state_from_db_inner(self) -> None:
         database = self.hass.data.get(DOMAIN, {}).get("database")
         if not database:
@@ -9461,7 +10294,18 @@ class NotificationManager:
                         elif ts.tzinfo is not None and now.tzinfo is None:
                             ts = ts.replace(tzinfo=None)
                         age_h = (now - ts).total_seconds() / 3600.0
-                        if age_h > NM_RECOVERY_MAX_AGE_H:
+                        if age_h > NM_RECOVERY_MAX_AGE_H and is_life_safety_hazard(
+                            self.hass, active.get("hazard_type"),
+                        ):
+                            # NM-REPEAT-SCHEDULE-GENTLE-1 2.12 (always on):
+                            # an unacked life-safety alarm is never dropped
+                            # by age; acked only on a verified clear (same
+                            # rule as the multi path).
+                            if await self._recovery_ack_if_cleared(
+                                database, active,
+                            ):
+                                active = None
+                        elif age_h > NM_RECOVERY_MAX_AGE_H:
                             _LOGGER.info(
                                 "NM recovery: skipping stale unacked CRITICAL "
                                 "(age=%.1fh > NM_RECOVERY_MAX_AGE_H=%.1fh) "
@@ -9511,7 +10355,10 @@ class NotificationManager:
                 # continues from the true age, not from zero. The
                 # notification_log.timestamp column is written at insert
                 # time by `log_notification` (database.py:3806).
-                "created_at": active.get("timestamp") or dt_util.utcnow().isoformat(),
+                "created_at": (
+                    await self._recovery_first_ts(database, active)
+                    if NM_REPEAT_GENTLE_ENABLED else active.get("timestamp")
+                ) or dt_util.utcnow().isoformat(),
             }
             # Review B-F2 (INV-LS-OWNER across restart): a restored life-
             # safety slot with no recipient route re-adds the owner, so the

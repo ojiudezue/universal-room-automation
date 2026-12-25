@@ -49,7 +49,9 @@ async def _urgent_smoke_rig(monkeypatch, clock):
     rig.nm._config[_SCHED_KEY] = "urgent"
     await rig.raise_smoke()
     assert rig.nm._active_alert_data["hazard_type"] == "smoke"
-    assert _repeat_delays(rig)[-1] == 30
+    # NM-REPEAT-SCHEDULE-GENTLE-1 D6: the stored "urgent" is ignored (the
+    # select is retired); gentle switch pinned off = standard ladder, 300 s.
+    assert _repeat_delays(rig)[-1] == 300
     return rig
 
 
@@ -77,13 +79,13 @@ async def test_smoke_keeps_slot_when_perimeter_critical_arrives(monkeypatch, clo
     # Perimeter still delivered on its channels once.
     new_rows = rig.channel_rows()[rows_before:]
     assert new_rows and all(r["hazard_type"] == "exterior_person" for r in new_rows)
-    # Slot unchanged: same episode, still smoke, cadence still 30 s, no reschedule.
+    # Slot unchanged: same episode, still smoke, cadence still 300 s, no reschedule.
     assert rig.nm.alert_state == AlertState.REPEATING
     assert rig.nm._active_episode_id == episode
     assert rig.nm._active_alert_data["hazard_type"] == "smoke"
     assert rig.nm._active_alert_data["coordinator_id"] == "safety"
     assert _repeat_delays(rig) == []
-    assert rig.nm._repeat_interval_for_active_alert() == 30
+    assert rig.nm._repeat_interval_for_active_alert() == 300
 
     # Ack clears the smoke episode and targets the smoke DB row.
     await rig.nm.async_acknowledge()
@@ -671,3 +673,12 @@ def test_helper_false_with_empty_active_data(monkeypatch, clock):
     assert nm._life_safety_slot_holds_against("exterior_person") is False
     nm._active_alert_data = None
     assert nm._life_safety_slot_holds_against("exterior_person") is False
+
+
+@pytest.fixture(autouse=True)
+def _nm_gentle_pinned_off(monkeypatch):
+    """NM-REPEAT-SCHEDULE-GENTLE-1: these tests pin the pre-cycle repeat
+    cadence (one paging round on every channel per _repeat_alert call); they
+    run under the kill switch. Gentle schedule: test_nm_gentle_*."""
+    from _nm_gentle_pin import pin_gentle_off
+    pin_gentle_off(monkeypatch, globals().get("nm_mod"), globals().get("_nm_mod"))

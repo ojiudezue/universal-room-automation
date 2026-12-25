@@ -1,0 +1,64 @@
+# URA v5.109.17: gentle life-safety repeat schedule
+
+Card: NM-REPEAT-SCHEDULE-GENTLE-1
+
+Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) with the operator answers of
+2026-12-25 in section 11. Tier 3.
+
+## Invariants
+- **INV-GENTLE-LS (paging never stops early):** while NM is on, not suppressed and the gentle switch is on, every
+  unacknowledged life-safety alarm that Safety has not verified clear has a repeat timer armed no later than its due
+  time + 5 s (or, for a summary-only intruder alarm, a line in every summary its routed people get); every due round
+  reaches every routed person on at least one channel; no recovery path drops it by age; the wall panel keeps its lease.
+- **INV-GENTLE-QUIET (no more than the schedule):** NM sends nothing about an unacknowledged life-safety alarm except
+  the first alert, a page at a due time (at most once per offset or tail page), the WhatsApp + iMessage escalation at
+  the last offset (once), the all-clear, a summary line, and trip-wire notices for real faults.
+
+## What changes
+- **Smoke, CO, flood, leak, freeze, fire and extras:** first alert everywhere (unchanged). Then phone push at +5 and
+  +15 min, push + WhatsApp + iMessage at +30 min, then a push every 6 h until acknowledged. Before: the same alarm
+  paged every 5 min for an hour (59 rounds in 25 h in the golden trace); intruder paged every 30 s.
+- **Intruder:** push at +2 and +10 min (+10 adds WhatsApp + iMessage), then a "Still unacknowledged: ..." line in
+  every digest / held summary. If nobody routed for it has a summary, a push every 6 h instead.
+- **Age is from the alarm's first row**, everywhere (re-raises, promotion, restart). Restarts never re-page a served
+  offset; missed offsets collapse into one page.
+- **Speech:** spoken alarms only on the first alert, and only when TTS is enabled with speakers set (operator Q1).
+  Found 2026-12-25: Madrone `nm_tts_enabled` false with 5 Sonos speakers configured; Wigton `nm_tts_enabled` false, no
+  speakers. Neither house speaks today; this cycle does not change that.
+- **After an ack** with the hazard still present: stay quiet until it clears and comes back (operator Q3).
+- **All-clear** goes out on every channel a person was paged on (it used to follow only the last round's channels).
+- **Recovery:** an unacknowledged life-safety alarm is never dropped by age at boot (multi-alarm off too); it is
+  acknowledged at boot only when Safety verifies it cleared.
+- **Retired:** the options-flow select "Smoke, CO and flood repeat schedule". Stored values stay in the config entry and
+  are ignored. The first-alert footer now reads "3=Silence non-critical alerts (30 min)".
+- **New diagnostics:** `ls_next_due_at`; `repeat_phase` labels `ls_offset_<i>`, `ls_tail_<n>`, `summary_only`.
+- **New trip-wires:** `nm.ls_summary_line_missing`, `nm.ls_progress_unreadable`.
+
+## Knobs (all rung 1, `const.py`)
+| Knob | Default | Why rung 1 |
+|---|---|---|
+| `NM_REPEAT_GENTLE_ENABLED` | True | kill switch; False = pre-cycle cadence (golden-proven) |
+| `NM_LS_REPEAT_OFFSETS_S` | (300, 900, 1800) | life-safety schedule change needs review |
+| `NM_LS_REPEAT_TAIL_S` | 21600 | same |
+| `NM_INTRUDER_REPEAT_OFFSETS_S` | (120, 600) | same |
+| `NM_SUMMARY_TAIL_HAZARDS` | {"intruder"} | which alarms go summary-only |
+| `NM_REPEAT_CHANNELS` / `NM_REPEAT_FALLBACK_CHANNELS` / `NM_REPEAT_ESCALATION_CHANNELS` | companion / pushover / whatsapp+imessage | channel policy |
+| `NM_REPEAT_SPEECH_ON` | "first_only" | operator Q1 |
+| `NM_LS_POST_ACK_REPAGE` | False | operator Q3 |
+| `NM_REPEAT_DUE_SLACK_S` | 5 | timer jitter tolerance |
+| `NM_SUMMARY_LINE_TRIPWIRE_S` | 90000 | 25 h; 0 disables the trip-wire |
+
+## Live validation (prospective)
+- **Live:** `sensor` NM diagnostics attribute `ls_next_due_at` exists and is `null` with no alarm (absent before).
+- **Live:** CM options, Quiet Hours step, at both houses: no "Smoke, CO and flood repeat schedule" field.
+- **Live:** after a CM options save at Wigton, `ssh wigton` `core.config_entries` still holds
+  `nm_life_safety_repeat_schedule: standard`, and no URA reload happened.
+- **Live (D8, operator present and awake only):** raise a test smoke via the existing `test_safety_hazard` service
+  (Safety, `safety.py` ~3047, shares `_hazard_notification_action`). Observe first alert on all channels; push at +5
+  and +15; push + WhatsApp + iMessage at +30; ack; all-clear on the union. Evidence: per-key audit rows
+  `route_reason='repeat'`, `matrix_branch` `ls_idx_0..2`, `channel` `companion` / `companion` /
+  `companion,imessage,whatsapp`. Declined = in-suite only (`quality/tests/test_nm_gentle.py`).
+- **Live:** no `nm.ls_progress_unreadable` or `nm.ls_summary_line_missing` anomaly after restart.
+
+## Not done here
+- `NM-LS-RAISER-SEED-1` (seed Safety's clear raisers from the persisted row after a restart, plan 2.9): to be carded.

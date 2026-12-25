@@ -303,3 +303,12 @@ def test_rate_limited_notice_does_not_stamp_rail2(clock):
     ret = _say(nm, SAFE_WORD)
     assert ret.startswith("CRITICAL alert acknowledged")
     assert [a[2]["message"] for a in _sent(nm)[n:]] == ["URA\n" + ret]
+
+
+@pytest.fixture(autouse=True)
+def _nm_gentle_pinned_off(monkeypatch):
+    """NM-REPEAT-SCHEDULE-GENTLE-1: these tests pin the pre-cycle repeat
+    cadence (one paging round on every channel per _repeat_alert call); they
+    run under the kill switch. Gentle schedule: test_nm_gentle_*."""
+    from _nm_gentle_pin import pin_gentle_off
+    pin_gentle_off(monkeypatch, globals().get("nm_mod"), globals().get("_nm_mod"))

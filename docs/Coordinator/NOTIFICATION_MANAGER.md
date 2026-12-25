@@ -905,19 +905,48 @@ async def update_config(self, channel: str, config: dict) -> None:
         self._channels["imessage"] = IMessageChannel(self.hass, config)
 ```
 
-### Life-safety repeat schedule (shipped with SAFETY-NM-REFIRE-UNWIRED-1, D7)
+### Life-safety repeat schedule (NM-REPEAT-SCHEDULE-GENTLE-1, v5.109.17)
 
-The code supersedes the `repeat_interval: 30s` sketch above. Unacked CRITICAL alerts repeat on a schedule picked by hazard class (`notification_manager.py` `_repeat_interval_for_active_alert`):
+Plan: `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2 + operator answers 2026-12-25). Supersedes the D7
+select (`nm_life_safety_repeat_schedule`, retired: the options-flow field is gone, stored values are kept and ignored,
+the key stays in `_NM_C_KEYS` so a save never reloads the CM entry).
 
-- **Non-life-safety:** decay ladder. Every 5 min (`NM_REPEAT_PHASE1_S`) for the first hour (`NM_REPEAT_PHASE1_WINDOW_S`), then every 30 min (`NM_REPEAT_PHASE2_S`), then daily after 24 h (`NM_REPEAT_DAILY_AFTER_S`).
-- **Other life-safety** (`NM_LIFE_SAFETY_HAZARDS` minus the set below, e.g. intruder, plus operator extras): every 30 s (`NM_REPEAT_INTERVAL_LIFE_SAFETY`) until acknowledged, under every setting value.
-- **Safety life-safety** (`NM_SCHEDULED_LIFE_SAFETY_HAZARDS` = smoke, carbon_monoxide, flooding, fire, water_leak, freeze_risk): follow the options-flow select "Smoke, CO and flood repeat schedule" `nm_life_safety_repeat_schedule` (Quiet Hours step, rung 2):
-  - `standard` (default): the same ladder as non-life-safety.
-  - `fast_start`: every 60 s (`NM_REPEAT_FAST_START_S`) for the first 600 s (`NM_REPEAT_FAST_START_WINDOW_S`), then the ladder.
-  - `urgent`: every 30 s (`NM_REPEAT_INTERVAL_LIFE_SAFETY`) until acknowledged.
-  - Unknown or missing value: `standard`.
-- The value is read through `_refresh_config` on every notify and repeat tick. The key is in `_NM_C_KEYS`, so a save applies in place without a CM reload, and `_apply_in_place` calls `reschedule_repeat_for_config_change()` to re-arm an active alert's pending repeat with the new interval. The `repeat_phase` attribute reports `life_safety` (urgent), `fast_start`, `phase1`, `phase2`, `daily` or `legacy`.
-- Life-safety classification still drives the DND and mute bypass (severity HIGH and above only), the token-bucket bypass (CRITICAL only), the boot-settle exemption and per-hazard cooldowns. The setting changes only the repeat cadence.
+- **First alert:** unchanged, every routed channel (speech too when TTS is enabled and speakers are set).
+- **Smoke schedule** (smoke, carbon_monoxide, flooding, fire, water_leak, freeze_risk and operator extras):
+  `NM_LS_REPEAT_OFFSETS_S` = 300, 900, 1800 s after the alarm's FIRST unacknowledged row, then every
+  `NM_LS_REPEAT_TAIL_S` (21600 s) counted from the last offset, until ack, verified clear or kill.
+- **Intruder schedule** (`NM_SUMMARY_TAIL_HAZARDS`): `NM_INTRUDER_REPEAT_OFFSETS_S` = 120, 600 s, then summary-only
+  (a "Still unacknowledged: ..." line in every digest / held summary of each routed person). If no routed person has a
+  summary timer (`_summary_timer_ids`, filled by `_setup_digest_timers` only when a timer is really armed), the alarm
+  uses the 6 h tail instead. While only summary-only alarms remain, rounds are silent: no send, no speech, one
+  pre-acked `repeat_summary_only` audit row.
+- **Due times are absolute** (`_ls_due_at`): a round serves every alarm due within `NM_REPEAT_DUE_SLACK_S` (5 s) and
+  moves it to the highest index already due, so an early timer never double-pages and missed offsets (restart) collapse
+  into one page. `_schedule_repeat` converts the soonest due time to a delay only at arm time (no drift).
+- **Progress** (`_ls_progress`) is a cache over DB truth: one pre-acked `repeat` audit row per served alarm with
+  `matrix_branch = ls_idx_<i>`, read back by `get_ls_repeat_progress()` at boot, resume and promotion. Unreadable:
+  WARNING + `nm.ls_progress_unreadable`, and a past offset pages once more (fail toward paging).
+- **Per recipient:** a person is paged only when an alarm routed to them is due; the headline is that alarm, others are
+  lines. Channels (`_repeat_channels`): push (`NM_REPEAT_CHANNELS`), else Pushover (`NM_REPEAT_FALLBACK_CHANNELS`),
+  else every routed channel; at an alarm's last offset also WhatsApp + iMessage (`NM_REPEAT_ESCALATION_CHANNELS`), once
+  per recipient per round. Owner-fallback members get push only.
+- **Speech** (`NM_REPEAT_SPEECH_ON = "first_only"`): never on repeats (operator Q1). Spoken alerts need
+  `nm_tts_enabled` + `nm_tts_speakers` (existing fields; both houses have TTS off as of 2026-12-25).
+- **All-clear** reaches each person on the union of channels they were paged on this episode.
+- **After an ack** (`NM_LS_POST_ACK_REPAGE = False`, operator Q3): an acknowledged life-safety hazard that is still
+  present after cooldown is not re-paged; the next page is a new episode when it clears and returns.
+- **Panel:** a renew-only timer every panel-lease-TTL/2 keeps the wall-panel lease through the 6 h tail.
+- **Recovery:** an unacknowledged life-safety alarm is never dropped by age on any boot path; the single-slot path acks
+  it (with a `stale_on_boot` row) only on a verified Safety clear, as the multi path does.
+- **Trip-wires:** `nm.ls_summary_line_missing` (a summary-only alarm with no rendered line for
+  `NM_SUMMARY_LINE_TRIPWIRE_S` = 25 h), `nm.ls_progress_unreadable`; the unrouted notice ignores not-due and
+  summary-only alarms.
+- **Diagnostics:** `repeat_phase` reads `ls_offset_<i>`, `ls_tail_<n>` or `summary_only`; `ls_next_due_at` is the next
+  round time (null with no alarm).
+- **Kill switch:** `NM_REPEAT_GENTLE_ENABLED = False` restores the pre-cycle cadence (smoke ladder 300 s / 1800 s /
+  daily, intruder 30 s), channels and anchoring; proven by the golden trace
+  `quality/tests/fixtures/nm_repeat_golden_pre_gentle.json`.
+- Non-life-safety CRITICALs keep the decay ladder (5 min for an hour, 30 min to 24 h, then daily).
 
 ### Inbound house queries (`diag` menu, NM-INBOUND-HOUSE-QUERIES-1)
 
