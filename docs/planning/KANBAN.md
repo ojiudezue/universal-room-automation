@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T17:34:36-06:00_ - _Data commit: `441d7ebfbce8`_ - _last_reconciled: 2026-12-25_
+_Generated: 2026-12-25T17:43:22-06:00_ - _Data commit: `5663ab024ddf`_ - _last_reconciled: 2026-12-25_
 
 
 ## Columns
@@ -1365,38 +1365,7 @@ _created 2026-11-07 10:40 · updated 2026-12-21 02:24_
   - `recheck_2026_12_09_overnight`: Still waiting (core.config_entries): Study A entry data still carries the legacy mmwave_sensors key. APPROVE stands.
   - `recheck_2026_12_10_overnight`: Still waiting: Study A entry data still carries mmwave_sensors.
 
-### `WIGTON-NARROW-RANGES-1` - Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers — _#16 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
-thread: **hvac** - status: **waiting_operator** - approval: **explicit**
-_created 2026-12-22 14:49 · updated 2026-12-25 01:11 · initial_
-- **⏰ Due:** 2026-12-26 02:00 — Re-count Wigton writes with gap < 5 since 12-25 01:10 and how many the units rewrote (override_detected rows). If still ~1 in 4, gap 4 isn't helping: tell the operator (gap 5 is the only setting that stops it until Omonele lowers Min Del...
-- **Problem / Solution:**
-  - Problem: Omonele asked for narrow day/night ranges (e.g. Upstairs day heat 72 / cool 74), but URA set cool 5 degrees above heat because the ecobees, and URA's gap setting, both require at least 5. Her heat numbers are right; only the coo...
-- **Origin:** 2026-12-22 - operator remembered narrower ranges; questionnaire PDF Q13-14 confirms
-- **Why:** Questionnaire Q13-14: Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73. 12-20 plan widened cool to heat+5 for the ecobee gap. The gap is already a per-thermostat setting (hvac_thermosta...
-- **Next:** DO (Omonele): Heat/Cool Min Delta = 3 on each unit (doc says so now) -> I set gap 3 and restore her exact ranges (Home 71/74, Sleep 70/73; Master Suite 70/73, 69/73).
-- **Tags:** tier-1
-- **Parsimony:** [SIMPLIFY (floor 3, not her 1-2 degree gaps)] Wigton cool targets are 3 degrees wider than the household asked
-- **Forensic keys (18):**
-  - `omonele_doc_2026_12_22`: Added to Omonele's Wigton doc (section 2 Thermostats, after 'Done'), tagged @Omonele: change Heat/Cool Min Delta to 3F on all three ecobees; lists the resulting ranges; asks for 'done'.
-  - `review_2026_12_22`: Tier-1 review SHIP (1e42ea918). LOW-1 gap refreshed only at discovery -> fixing in-cycle. LOW-2 (pre-existing): arrival pre-heat low = live high - MIN_DEADBAND 2 (hvac_predict.py:1765) and funnel guard 2 (hvac_setpoint.py:159) can send a...
-  - `residual_low2`: Pre-heat/funnel 2F gap vs ecobee min delta 3: make those writes honour max(3, per-thermostat gap) before Wigton goes to gap 3.
-  - `live_2026_12_22`: v5.109.12 live at both houses 15:02; Wigton gap still 5 everywhere, ranges unchanged, form min 3 (README validation table).
-  - `operator_2026-12-23_cool`: Yes. Use the clients desire. Now. What goes wrong if we don't wait for her? / Clear signal the interim setting is wrong for what the house wants
-  - `config_2026-12-23_0040`: Wigton ZM zone ranges set to Omonele's cooling picks keeping gap 5 (thermostats still at Min Delta 5): Back hallway, Entertainment, Upstairs Home 70/75 Sleep 69/74 Away 68/78; Master Suite Home 69/74 Sleep 68/73 Away 67/77. Read back fro...
-  - `refinement_add`: 9 resident dial-downs to 70-74 on 12-22 evening -> interim 76/77 cool bounds were wrong for the house; cooling bound moved to her picks now, heat narrowing waits for the Min Delta step.
-  - `live_2026-12-23_0045`: Applied on the next HVAC full pass (00:45, ~5 min after the save, no restart): Master Suite 68/73, Upstairs 69/74, Downstairs 69/74, all three now cooling (rooms 75-76 F).
-  - `operator_2026-12-23_exact`: Ok just match her desire as exactly as possible from the doc / For day and night / If the gap is 2, you have some flex to do a midpoint of that she wants with a 3 degree gap / Interpolation / Ok adjust the house values to match / Dpm hou...
-  - `correction_2026-12-23`: WRONG earlier: I used the 3-degree-gap numbers from my Dec 22 doc update (cool 75/74) as her picks. Her original answers (Q13-14): Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73.
-  - `thermostat_test_2026-12-23`: Direct HomeKit writes held 70/73 and 71/73 on Upstairs and 71/72 on Master Suite for 30-60 s: the ecobees accept bands down to 1 F, so the Min Delta ask to Omonele is not needed. The limit is URA's own 3 F floor (BASELINE_MIN_DEADBAND, H...
-  - `config_2026-12-23_0120`: Gap 3 on all zones. Bands = her midpoints at 3 F, rounded cooler: Upstairs/Downstairs Home 71/74 Sleep 70/73; Master Suite Home 70/73 Sleep 69/73 (exact). Away unchanged. House baseline (CM hvac_baseline_presets, summer/shoulder/winter) ...
-  - `groom_2026_12_23_overnight`: The PICK in 'next' is answered: operator 12-23 ('match her desire as exactly as possible... midpoint with a 3 degree gap') and config_2026-12-23_0120 applied it (gap 3, her midpoints). Next rewritten to the dispose step. OPEN RISK carrie...
-  - `dispose_check_2026_12_24`: FAILED its discriminator. Wigton recorder + ura_activity_log, 12-23 01:36 to 12-24 02:00 CST: of 40 URA writes with a gap under 5 F, 9 were changed by the thermostat within 3 s to exactly a 5 F gap (usually cool +1, then heat -1; e.g. 70...
-  - `correction_2026_12_24`: WRONG: thermostat_test_2026-12-23 ('Direct HomeKit writes held for 30-60 s ... the Min Delta ask to Omonele is not needed'). A few test writes held, but in ordinary running about a quarter are rewritten to 5 F, which matches the units' o...
-  - `operator_2026-12-25_interim`: Gap 4 for now (Recommended)
-  - `interim_applied_2026_12_25`: 01:10 CST via ZM options flow, read back: gap 4 on all four zones (form refuses gap 4 with 3-degree zone ranges, so heat lowered 1 to keep Omonele's cooling picks): Upstairs/Back Hallway/Entertainment Home 70/74, Sleep 69/73, Away 68/78;...
-  - `doc_2026_12_25`: Round-2 doc: Min Delta step now REQUIRED (was conditional), explains the interim 4-degree ranges.
-
-### `OPTIMIZER-META-NEVER-PAGES-1` - The optimizer's AI layer pages CRITICAL on all 4 channels (often at night) to complain that its own input was truncated: never page on a 'meta' finding — _#17 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
+### `OPTIMIZER-META-NEVER-PAGES-1` - The optimizer's AI layer pages CRITICAL on all 4 channels (often at night) to complain that its own input was truncated: never page on a 'meta' finding — _#16 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
 thread: **optimizer** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-04 02:11 · updated 2026-12-25 02:20 · initial_
 - **Problem / Solution:**
@@ -1420,6 +1389,37 @@ _created 2026-11-04 02:11 · updated 2026-12-25 02:20 · initial_
   - `mergeprep_2026_11_08_overnight`: Overnight 11-08 merge-prep: develop gained v5.106.0 (never-auto-lock list + Away Lock), which edits the same lock-sweep function, so integ/overnight-2026-11-04 and fix/security-lock-sweep-retry-cap NO LONGER MERGE (conflicts in security....
   - `soak_2026_11_11_overnight`: Stale 'APPROVE ship' next replaced (shipped v5.108.6, 11-10 17:52). 02:20 CST: 0 notification_log rows titled like 'Optimizer...meta' since the restart.
   - `disposition_2026_11_17_overnight`: DONE (soak exit). URA DB notification_log: 0 rows titled 'URA Optimizer — meta' since the v5.108.6 restart (11-10 17:51) to 11-17 ~02:07, against 2 page bursts (11-04, 11-07, 5 channels each) in the week before. Honest caveat: the live d...
+
+### `WIGTON-NARROW-RANGES-1` - Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers — _#17 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
+thread: **hvac** - status: **waiting_operator** - approval: **explicit**
+_created 2026-12-22 14:49 · updated 2026-12-25 17:52 · initial_
+- **Problem / Solution:**
+  - Problem: Omonele asked for narrow day/night ranges (e.g. Upstairs day heat 72 / cool 74), but URA set cool 5 degrees above heat because the ecobees, and URA's gap setting, both require at least 5. Her heat numbers are right; only the coo...
+- **Origin:** 2026-12-22 - operator remembered narrower ranges; questionnaire PDF Q13-14 confirms
+- **Why:** Questionnaire Q13-14: Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73. 12-20 plan widened cool to heat+5 for the ecobee gap. The gap is already a per-thermostat setting (hvac_thermosta...
+- **Next:** DO (Omonele): Min Delta 3 on each ecobee, then Comfort Settings -> I move Wigton to gap 3 and her exact numbers. Gap 4 is working meanwhile (1 in 10 bumped); no change needed.
+- **Tags:** tier-1
+- **Parsimony:** [SIMPLIFY (floor 3, not her 1-2 degree gaps)] Wigton cool targets are 3 degrees wider than the household asked
+- **Forensic keys (19):**
+  - `omonele_doc_2026_12_22`: Added to Omonele's Wigton doc (section 2 Thermostats, after 'Done'), tagged @Omonele: change Heat/Cool Min Delta to 3F on all three ecobees; lists the resulting ranges; asks for 'done'.
+  - `review_2026_12_22`: Tier-1 review SHIP (1e42ea918). LOW-1 gap refreshed only at discovery -> fixing in-cycle. LOW-2 (pre-existing): arrival pre-heat low = live high - MIN_DEADBAND 2 (hvac_predict.py:1765) and funnel guard 2 (hvac_setpoint.py:159) can send a...
+  - `residual_low2`: Pre-heat/funnel 2F gap vs ecobee min delta 3: make those writes honour max(3, per-thermostat gap) before Wigton goes to gap 3.
+  - `live_2026_12_22`: v5.109.12 live at both houses 15:02; Wigton gap still 5 everywhere, ranges unchanged, form min 3 (README validation table).
+  - `operator_2026-12-23_cool`: Yes. Use the clients desire. Now. What goes wrong if we don't wait for her? / Clear signal the interim setting is wrong for what the house wants
+  - `config_2026-12-23_0040`: Wigton ZM zone ranges set to Omonele's cooling picks keeping gap 5 (thermostats still at Min Delta 5): Back hallway, Entertainment, Upstairs Home 70/75 Sleep 69/74 Away 68/78; Master Suite Home 69/74 Sleep 68/73 Away 67/77. Read back fro...
+  - `refinement_add`: 9 resident dial-downs to 70-74 on 12-22 evening -> interim 76/77 cool bounds were wrong for the house; cooling bound moved to her picks now, heat narrowing waits for the Min Delta step.
+  - `live_2026-12-23_0045`: Applied on the next HVAC full pass (00:45, ~5 min after the save, no restart): Master Suite 68/73, Upstairs 69/74, Downstairs 69/74, all three now cooling (rooms 75-76 F).
+  - `operator_2026-12-23_exact`: Ok just match her desire as exactly as possible from the doc / For day and night / If the gap is 2, you have some flex to do a midpoint of that she wants with a 3 degree gap / Interpolation / Ok adjust the house values to match / Dpm hou...
+  - `correction_2026-12-23`: WRONG earlier: I used the 3-degree-gap numbers from my Dec 22 doc update (cool 75/74) as her picks. Her original answers (Q13-14): Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73.
+  - `thermostat_test_2026-12-23`: Direct HomeKit writes held 70/73 and 71/73 on Upstairs and 71/72 on Master Suite for 30-60 s: the ecobees accept bands down to 1 F, so the Min Delta ask to Omonele is not needed. The limit is URA's own 3 F floor (BASELINE_MIN_DEADBAND, H...
+  - `config_2026-12-23_0120`: Gap 3 on all zones. Bands = her midpoints at 3 F, rounded cooler: Upstairs/Downstairs Home 71/74 Sleep 70/73; Master Suite Home 70/73 Sleep 69/73 (exact). Away unchanged. House baseline (CM hvac_baseline_presets, summer/shoulder/winter) ...
+  - `groom_2026_12_23_overnight`: The PICK in 'next' is answered: operator 12-23 ('match her desire as exactly as possible... midpoint with a 3 degree gap') and config_2026-12-23_0120 applied it (gap 3, her midpoints). Next rewritten to the dispose step. OPEN RISK carrie...
+  - `dispose_check_2026_12_24`: FAILED its discriminator. Wigton recorder + ura_activity_log, 12-23 01:36 to 12-24 02:00 CST: of 40 URA writes with a gap under 5 F, 9 were changed by the thermostat within 3 s to exactly a 5 F gap (usually cool +1, then heat -1; e.g. 70...
+  - `correction_2026_12_24`: WRONG: thermostat_test_2026-12-23 ('Direct HomeKit writes held for 30-60 s ... the Min Delta ask to Omonele is not needed'). A few test writes held, but in ordinary running about a quarter are rewritten to 5 F, which matches the units' o...
+  - `operator_2026-12-25_interim`: Gap 4 for now (Recommended)
+  - `interim_applied_2026_12_25`: 01:10 CST via ZM options flow, read back: gap 4 on all four zones (form refuses gap 4 with 3-degree zone ranges, so heat lowered 1 to keep Omonele's cooling picks): Upstairs/Back Hallway/Entertainment Home 70/74, Sleep 69/73, Away 68/78;...
+  - `doc_2026_12_25`: Round-2 doc: Min Delta step now REQUIRED (was conditional), explains the interim 4-degree ranges.
+  - `recount_gap4_2026_12_25`: Measured 17:55 (early, on operator ask), writes since the 01:10 gap-4 change: 10 writes at a 4-degree gap; 9 held exactly (unit state at +90 s and +10 min = requested). 1 was bumped to a 5-degree gap: 04:06 Downstairs revert to 69/73 -> ...
 
 ### `FRIGATE-THRESHOLD-CLAIM-DISPUTED-1` - The '98-99% of detections score below 0.70' claim is DISPUTED by the operator and unverified by me — _#18 · WSJF 4.5 · v5 tc2 u2 /e2_
 thread: **perimeter** - status: **waiting_operator**
