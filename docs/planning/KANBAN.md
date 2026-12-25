@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T07:04:14-06:00_ - _Data commit: `28245c94481a`_ - _last_reconciled: 2026-12-23_
+_Generated: 2026-12-25T07:32:52-06:00_ - _Data commit: `3da9ca33954b`_ - _last_reconciled: 2026-12-25_
 
 
 ## Columns
@@ -13,11 +13,11 @@ _Generated: 2026-12-25T07:04:14-06:00_ - _Data commit: `28245c94481a`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 30 |
-| 🔨 In progress | 6 |
+| 🔨 In progress | 5 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 49 |
 | ⏳ Waiting on me (Claude) | 7 |
-| 🚀 Shipped (organic open) | 8 |
+| 🚀 Shipped (organic open) | 9 |
 | 🅿️ Parked | 162 |
 | ✅ Done | 563 |
 
@@ -649,9 +649,10 @@ _created 2026-12-22 14:12 · initial_
 
 ### `SUITE-ORDER-POLLUTION-1` - Presence tests fail order-dependently in large batches (suite hygiene) — _#26 · WSJF 1.9 · v8 tc3 u4 /e8_
 thread: **platform** - status: **planned**
-_created 2026-08-18 03:00 · updated 2026-12-25 02:16 · refined_
+_created 2026-08-18 03:00 · updated 2026-12-25 09:35 · refined_
 - **Next:** Me (attended or next overnight once review < 3): apply fix_recipe_2026_12_25, run the 4-file repro + the file alone + the mutation drill, Tier-1 review, merge (test-only, no restart). Then close; test_row1_site_skips_sweep_when_lighting_...
-- **Forensic keys (21):**
+- **Forensic keys (22):**
+  - `INSTANCE_2026_12_25_energy`: Full suite on feat/nm-repeat-gentle (no energy file changed): 5 failures in test_dp_drain_target_value_stamp.py (debounce/stamp tests) that pass when the file runs alone (19 passed). Same class as the 12-25 v5.109.16 energy flakes (diffe...
   - `fix_recipe_2026_12_25`: Tier 1, test-only, ~15 lines: in test_arrival_departure_notify.py delete the Severity stub block and import the real Severity from domain_coordinators.notification_manager (other files already import NotificationManager in this env, so t...
   - `measured_2026_12_25_overnight`: (1) Full suite on develop 48720c20a, -n 6 --dist loadfile --timeout=120, foreground 02:08 CST: 26269 passed, 114 skipped, 0 failed (194 s). The 12-24 leftover test_row1_site_skips_sweep_when_lighting_occupied did NOT fail: it also passes...
   - `residual_2026_12_24`: (a) test_dp_drain_target_value_stamp.py (5 failures seen 12-22) did NOT reproduce tonight, in the scan or the full run; the forecaster was not its polluter (that pair passed before the fix). It may need a combination of files. (b) test_h...
@@ -768,7 +769,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (6)
+## 🔨 In progress (5)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -854,11 +855,12 @@ _created 2026-11-28 23:45 · updated 2026-12-22 08:29_
 
 ### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
-_created 2026-10-10 16:00 · updated 2026-12-22 14:12_
+_created 2026-10-10 16:00 · updated 2026-12-25 09:35_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
-- **Next:** Remaining Wigton light-up: L3 at tonight's Sleep and L6 at 07:15 12-23 (on DPM-PER-ZONE-HEAT-1); Build 2 per-zone heat for Master Suite; AI Automation still off (Stage 3, after a day of person.omonele home vs house state); cleanup: profi...
+- **Next:** Remaining Wigton light-up: Build 2 per-zone heat for Master Suite; cleanup: profiler asyncio debug off + /tmp/hawatch.sh. (AI Automation done 12-25.)
 - **Depends on:** WIGTON-HA-UNRESPONSIVE-1, ROOM-SWITCH-LOOKUP-BY-NAME-1, ROOM-CREATE-AREA-PREFILL-DETRITUS-1
-- **Forensic keys (58):**
+- **Forensic keys (59):**
+  - `ai_automation_on_2026_12_25`: 09:34: all 19 Wigton switch.*_ai_automation (Room Rules) turned ON, registry-resolved via integration_entities('universal_room_automation'); 19/19 on. No Wigton room has rules yet, so no behaviour change today.
   - `operator_decision_2026_12_22_room_rules`: Operator: 'Don't bother turning it on even thought we could.' Room Rules (AI Automation) switches stay as they are at Wigton; no rules are configured there, so the runbook Stage-3 AI Automation step is dropped.
   - `hvac_live_2026_12_22`: HVAC coordinator ON at Wigton 07:10 (v5.109.9 range hold, arrester ON, Omonele immune, observation off). L1/L2 pass; details on DPM-PER-ZONE-HEAT-1.
   - `operator_2026-12-21_dash_ecobee_text`: 'There is mention of the ecobee state in the v9 dash that need to change after we hook up the thermostats. Don't forget it' -> the Climate subtitle is generated from the HVAC coordinator switch at generation time (pages.py:220). Reworded...
@@ -918,33 +920,19 @@ _created 2026-10-10 16:00 · updated 2026-12-22 14:12_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `WIGTON-ECOBEE-ZONE-PRESET-MATCH-1` - Let a zone with its own comfort numbers still be driven by Home/Sleep/Away on an ecobee — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **hvac** - status: **in_progress** - approval: **explicit**
-_created 2026-12-23 02:45 · updated 2026-12-24 02:14 · initial_
-- **Problem / Solution:**
-  - Problem: when a zone has its own comfort numbers, URA always holds a temperature range, because it assumes the thermostat cannot carry them; so Master Suite cannot be preset-driven without URA showing it 1 F off. Solution: under the sele...
-- **Origin:** 2026-12-23 - Follow-up from WIGTON-ECOBEE-PRESET-DRIVEN-1 (Master Suite 1 F offset)
-- **Next:** Build (ura-builder, worktree, Tier 2-DB) against the reviewed plan a03e60aaf; then 3 framing-disjoint reviews + live validation.
-- **Forensic keys (6):**
-  - `tier`: 2
-  - `operator_2026-12-23_brand_split`: Guard: for any new hvac code Make sure as much brand logic separation is kept abstracted as possible, maintaining our split
-  - `operator_2026-12-23_o1`: Stay if we can set the preset numbers directly. If not hold and flag
-  - `o1_resolution`: Decide per thermostat by adapter capability, not brand name: an adapter that can write the preset's own numbers (Carrier: set_activity_setpoint; S10 path) edits the preset then selects it and stays; an adapter that cannot (ecobee over Ho...
-  - `plan_review_2026-12-23`: FIX: HIGH-1 check must run before S1 continues; HIGH-2 O1 now decided above; MED-1 only selects issued this boot count; MED-2 Repair built inside _check_zone_comfort_repairs; MED-3 match re-checked on every settle; MED-4 S10 set_preset_r...
-  - `carried_2026_12_24`: Carried from DPM-PER-ZONE-HEAT-1 at close: sensor 55_hvac_zone_preset_zone_N lags the zone decision on ecobee zones (reads home while Away, or none after -> home). Display only; check it with this build. Branch feat/ecobee-preset-match h...
-
-### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#6 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#5 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **notifications** - status: **in_progress** - approval: **explicit**
-_created 2026-12-25 01:11 · updated 2026-12-25 06:57 · initial_
+_created 2026-12-25 01:11 · updated 2026-12-25 09:35 · initial_
 - **Problem / Solution:**
   - Problem: an unacknowledged alarm repeats on all four channels (push, Pushover, WhatsApp, iMessage); smoke/CO/flood repeat about 60 times in the first day and intruder alarms every 30 seconds with no end, so one false trip while away can ...
 - **Origin:** 2026-12-23/25 - Operator 12-23: 'Repeat forever? Is that ideal?'; 12-25: 'Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both'; picked the gentler option.
 - **Why:** Measured 30 days at Madrone: 745 repeat rows, every one on all four channels. Repeats exist to make sure someone saw it; after the first half hour more pings add noise, not safety.
-- **Next:** Build (ura-super-builder, worktree) against plan 46c8baf45 with the 12-25 answers; five reviews; operator checkpoint before deploy.
+- **Next:** Builder fixes D2R-HIGH-1/2 -> D re-check -> orchestrator drills + one full suite -> operator Tier-3 deploy go (with G2 intruder-summary timing and G3 WhatsApp/iMessage escalation questions).
 - **Tags:** tier-3, life-safety-path
-- **Forensic keys (2):**
+- **Forensic keys (3):**
   - `operator_2026-12-25_scheme`: Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both (doesn't have to be the same though it can) -> picked 'Yes, but gentler': smoke/CO/flood +5, +15, +30 min then every 6 h; intruder +2, +10 min then ...
   - `operator_2026-12-25_answers`: Build: 'Build (Recommended)'. Speech: 'Hmm. No announcement yet or builds it but needs to be activated and a speaker set. First alert only'. Pushover: 'No, phone push only (Recommended)'. After ack with hazard still present: 'Stay quiet'.
+  - `fixup_status_2026_12_25`: Five reviews -> fix-up 16c551300 (all MUST FIX + LOWs; 72 drilled sites RED). Orchestrator drills RED: stay-quiet block, severity-increase branch, first-row anchor. D re-review: 3 MEDIUM Q3 leaks (bulk ack, restart, relapse timing) -> d2...
 
 ## 🔍 Review (3)
 _under review_
@@ -2211,7 +2199,7 @@ _created 2026-10-04 01:00 · updated 2026-12-25 06:57_
   - `recount_2026_10_19_overnight`: RECOUNT DONE (per your 10-17 instruction). Recorder, sensor.envoy_482543015950_current_battery_discharge unavailable episodes by local day: 10-11 9 drops/266 min down, 10-12 4/297, 10-13 4/145, 10-14 13/109, 10-15 1/586, 10-16 1/714, 10-...
   - `INSTANCE_2026_10_24_2311_reverted_page`: CRITICAL envoy_write_verification page at 23:11:04 CDT 10-24 (4 channels; acked 00:39 by safe word). URA DB ura_activity_log reserve_write rows: 21:00:39 CDT commanded 15 (pre_state 11, reference local); 23:11:04.134 re-issued 15 (pre_st...
 
-## 🚀 Shipped (organic open) (8)
+## 🚀 Shipped (organic open) (9)
 _live, awaiting proof_
 
 ### `V9-WIGTON-ENERGY-TAB-1` - Wigton v9 gets an Energy tab built around its car charger — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -2314,17 +2302,33 @@ _created 2026-12-21 18:04 · updated 2026-12-23 02:11 · initial_
   - `INSTANCE_2026-12-21_wigton_live`: Live repro at Wigton: the HVAC options save at 19:01:35 (parent reload) flipped evse_tou_management off->ON and energy_saver_pre_cool on->OFF (constructor defaults). Found via a Puppet screenshot ~19:40; restored by hand (tou off, pre_co...
   - `groom_2026_12_23_overnight`: Lane check: the old 'next' (plan review running, then build B) was stale; B shipped in v5.109.8 and the README carries a Validated 12-21 table (switches held at Wigton across the 12-22 07:08 HVAC save + restart). Still unexercised: the r...
 
-### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-ECOBEE-ZONE-PRESET-MATCH-1` - Let a zone with its own comfort numbers still be driven by Home/Sleep/Away on an ecobee — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **hvac** - status: **shipped_organic** - approval: **explicit**
+_created 2026-12-23 02:45 · updated 2026-12-25 09:35 · initial_
+- **Problem / Solution:**
+  - Problem: when a zone has its own comfort numbers, URA always holds a temperature range, because it assumes the thermostat cannot carry them; so Master Suite cannot be preset-driven without URA showing it 1 F off. Solution: under the sele...
+- **Origin:** 2026-12-23 - Follow-up from WIGTON-ECOBEE-PRESET-DRIVEN-1 (Master Suite 1 F offset)
+- **Next:** L1-L6 at Wigton once the hold style is switched to comfort settings (after Omonele's Min Delta + Comfort Settings steps); tracked on WIGTON-ECOBEE-PRESET-DRIVEN-1.
+- **Forensic keys (7):**
+  - `tier`: 2
+  - `operator_2026-12-23_brand_split`: Guard: for any new hvac code Make sure as much brand logic separation is kept abstracted as possible, maintaining our split
+  - `operator_2026-12-23_o1`: Stay if we can set the preset numbers directly. If not hold and flag
+  - `o1_resolution`: Decide per thermostat by adapter capability, not brand name: an adapter that can write the preset's own numbers (Carrier: set_activity_setpoint; S10 path) edits the preset then selects it and stays; an adapter that cannot (ecobee over Ho...
+  - `plan_review_2026-12-23`: FIX: HIGH-1 check must run before S1 continues; HIGH-2 O1 now decided above; MED-1 only selects issued this boot count; MED-2 Repair built inside _check_zone_comfort_repairs; MED-3 match re-checked on every settle; MED-4 S10 set_preset_r...
+  - `carried_2026_12_24`: Carried from DPM-PER-ZONE-HEAT-1 at close: sensor 55_hvac_zone_preset_zone_N lags the zone decision on ecobee zones (reads home while Away, or none after -> home). Display only; check it with this build. Branch feat/ecobee-preset-match h...
+  - `validated_2026_12_25`: Madrone 07:38 restart: 0 climate_write rows to 09:40 and 0 same hours 12-24 (away, Carrier unaffected); Wigton 09:32 restart clean, ecobees on range hold. L1-L6 wait on the hold-style switch, which waits on Omonele's ecobee steps (WIGTON...
+
+### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-22 16:23 · updated 2026-12-25 01:11 · refined ×1_
-- **⏰ Due:** 2026-12-25 09:30 — Restart Wigton (house awake, Christmas morning) for v5.109.15; switch AI Automation on (operator OK earlier); then D2/D5 next morning.
+_created 2026-12-22 16:23 · updated 2026-12-25 09:35 · refined ×1_
+- **⏰ Due:** 2026-12-26 08:30 — Wigton D2/D5: first summary after the 09:32 12-25 restart (held rows delivered, repeats grouped xN); then D4 at Madrone after the family returns, D7 over two weeks.
 - **Problem / Solution:**
   - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
 - **Origin:** 2026-12-22 - after the Sonoff alert storm and the routing-form gap
 - **Why:** 12-22: the Sonoff storm was 4 channels x 5-min repeats; the routing form had never been read by the router; WhatsApp alerts arrive silently; several HVAC notifications reach nobody (HVAC-S10-NOTIFY-UNDELIVERED-1). Model: PLANNING_garage_...
-- **Next:** Attended: restart Wigton when the house is awake, then D2/D5 there the next morning; D4 at Madrone after the family returns; D7 over two weeks. Then plan cycles 2 and 3.
+- **Next:** Me: D2/D5 at Wigton on the 12-26 summary; D4 at Madrone after the family returns; D7 over two weeks. Then plan cycles 2 and 3.
 - **Refs:** docs/planning/AUDIT_nm_alerts_simplicity.md; docs/planning/AUDIT_nm_alerts_usage_2026_12_22.md
-- **Forensic keys (13):**
+- **Forensic keys (14):**
   - `operator_2026_12_22_scope`: "Mere mortals with limited attention spans will use this. The simplicity work you did in the garage is a good example. We also need to make sure we understand what a good default looks like"
   - `operator_2026_12_22_config_layer`: "Let's add the configuration layer to the simplification and how sprawling it is to set simple notifications for a house or person"
   - `audit_2026_12_22`: About 80 alert kinds from about 25 files; 7 life-safety; about 38 diagnostics that should never page. About 95 settings (NM alone 61 fields); about 12 choosable by a normal person. Every channel defaults OFF (config_flow.py:9706-9780): a...
@@ -2338,8 +2342,9 @@ _created 2026-12-22 16:23 · updated 2026-12-25 01:11 · refined ×1_
   - `reviews_2026-12-23`: A local FIX (owner repeats skipped when owner is stored; home-awake channel ignored floors; trip-wire scope; cloud leg HIGH). B lifecycle FIX (trip-wire held behind dead channels -> HIGH; restart/teardown LOWs). C mutation FIX (~20 untes...
   - `fixup_2026-12-23`: af24268dd: 15/17 fixed, 1 not needed (HA issue registry does not restore non-persistent issues), item 16 (second LS alarm evicts unacked one; pre-existing) needs operator. 50 fix drills red. Full suite 26095 passed 0 failed. Orchestrator...
   - `organic_check_2026_12_24`: Madrone, notification_log since the 12-23 02:57 CST restart: D2 quiet_hours_suppressed non-pref_off = 0; held rows: 67 delivered=2, 45 still waiting for the next summary (first at 23:58Z). D3 route_reason=repeat = 0. D1 ls_* rows = 0. D4...
+  - `wigton_restart_2026_12_25`: 09:32 restart with the house awake (home_day since 06:01), manifest v5.109.16; no URA errors; NM healthy, recipients_source stored. READMEs v5.109.14/15 updated (commit 00e635be7).
 
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#7 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#8 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
 - **Problem / Solution:**
@@ -2369,7 +2374,7 @@ _created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
   - `live_2026_12_22_wigton`: Wigton v9 saved 07:16 with the Setup tab and the zone Climate page; switch.ura_coordinator_manager_show_setup_page on at both houses.
   - `save_fix_2026_12_22`: Madrone v9 save was failing because the document (4.28 MB as sent) exceeded HA's 4 MiB websocket frame limit once the Setup tab landed (HA log: 'Message size 4276892 exceeds limit 4194304'). It was not the SSH tunnel. Fix in scripts/ura_...
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#8 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#9 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 10:40 · updated 2026-12-21 15:41 · refined ×7_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: first real Garage A drive-in/out by Oji (allowlisted). Check garage_auto_car_last_gone path cross_agree, departure sources, no open from a car count; then disposition.
