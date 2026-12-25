@@ -28,8 +28,11 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
 - **After an ack** with the hazard still present: stay quiet until it clears and comes back (operator Q3). This holds
   on both paths: NM's post-cooldown check, and a re-raise by Safety (its 1-min dedup and its severity-change
   re-dispatch). A re-raise at the same or lower severity writes one pre-acked `ls_acked_still_present` audit row and
-  pages nothing; a higher severity pages as a new first alert. NM asks Safety every 60 s whether the hazard has gone
-  inactive; once it has, the next raise is a new episode and pages.
+  pages nothing; a higher severity pages as a new first alert. Every life-safety alarm an ack covers is recorded,
+  not only the slot alarm. NM asks Safety every 60 s; a record drops only after the hazard read inactive on every
+  poll for Safety's own clear hold (`HAZARD_MIN_HOLD_S`, 300 s), so a relapse inside the hold stays quiet. The
+  records are rebuilt at load from acknowledged life-safety rows of the last 7 days
+  (`NM_LS_ACKED_RESTORE_WINDOW_S`) whose hazard Safety reports active.
 - **All-clear** goes out on every channel a person was paged on, the first alert's channels included (it used to
   follow only the last round's channels). An alarm that clears before its first repeat still gets one.
 - **Every open alarm's due time is rebuilt at load** (boot, kill-switch resume, promotion after an ack): the first
@@ -59,6 +62,7 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
 | `NM_LS_POST_ACK_REPAGE` | False | operator Q3 |
 | `NM_REPEAT_DUE_SLACK_S` | 5 | timer jitter tolerance |
 | `NM_SUMMARY_LINE_TRIPWIRE_S` | 90000 | 25 h; 0 disables the trip-wire |
+| `NM_LS_ACKED_RESTORE_WINDOW_S` | 604800 | how far back the load rebuild looks for acknowledged alarms; 0 = no rebuild |
 | `NM_LS_ACKED_CLEAR_POLL_S` | 60 | how often NM asks Safety if an acknowledged hazard cleared; must stay below Safety's 300 s clear hold |
 
 ## Live validation (prospective)
@@ -74,6 +78,8 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
 - **Live:** no `nm.ls_progress_unreadable` or `nm.ls_summary_line_missing` anomaly after restart.
 
 ## Known limits
+- **Restart before Safety has evaluated:** if Safety does not yet report an acknowledged hazard active when NM loads,
+  no record is rebuilt and the next re-raise pages once (fail toward paging).
 - **One extra page after a crash mid-round (accepted, reviews D-LOW-2 / B-LOW-3).** The progress row is written after
   the send. If HA dies between the send and the row, the restarted NM does not know the offset was served and pages
   it once more. Writing the row first would risk the opposite (a row for a page that never went out), which loses a

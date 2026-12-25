@@ -1306,9 +1306,12 @@ async def test_fixup_acked_present_lower_severity_stays_quiet(env, clock, monkey
 
 
 @pytest.mark.asyncio
-async def test_fixup_acked_present_severity_increase_pages(env, clock, monkeypatch):
-    """A raise above the acknowledged severity pages as a new first alert.
-    (CRITICAL is the top level, so the acked record here is HIGH.)"""
+async def test_fixup_acked_present_increase_over_seeded_high_record_pages(
+    env, clock, monkeypatch,
+):
+    """Helper branch only (review D2-LOW-1): a raise above a SEEDED HIGH
+    record pages. Not reachable via a slot ack today (the slot is always
+    CRITICAL, the top level); no test claims the slot path covers it."""
     mk, db = env
     r = mk()
     monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: True)
@@ -1332,7 +1335,9 @@ async def test_fixup_acked_present_cleared_pages_again(env, clock, monkeypatch):
     await db._write_queue.join()
     state = {"on": True}
     monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: state["on"])
-    state["on"] = False  # the hazard cleared
+    state["on"] = False  # the hazard cleared (Safety's hold then passes)
+    await r.nm._ls_acked_poll_fire()
+    clock.advance(300)
     await r.nm._ls_acked_poll_fire()
     assert r.nm._ls_acked_present == {}
     state["on"] = True  # and came back
@@ -2065,3 +2070,187 @@ async def test_c_s15_summary_timer_ids_other_sites(env, clock, monkeypatch, whic
                         lambda *a, **k: (lambda: None))
     r.nm._setup_digest_timers()
     assert r.nm._summary_timer_ids == {"p1"}
+
+
+# ---------------------------------------------------------------------------
+# Fix-up 2 (review D2)
+# ---------------------------------------------------------------------------
+
+_CO = ("safety", "carbon_monoxide", "Garage")
+
+
+@pytest.mark.asyncio
+async def test_d2_bulk_ack_records_other_alarms(env, clock, monkeypatch):
+    """D2-MED-1: smoke holds the slot, CO is open; one ack covers both; a
+    same-severity CO re-raise stays quiet."""
+    mk, db = env
+    r = mk()
+    await r.page("carbon_monoxide", "Garage")
+    clock.advance(10)
+    await r.page("smoke", "Kitchen")
+    assert r.nm._active_alert_data["hazard_type"] == "smoke"
+    await r.nm.async_acknowledge(bulk_authority=nm_mod.BULK_ACK_TRUSTED)
+    await db._write_queue.join()
+    assert _CO in r.nm._ls_acked_present
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: True)
+    clock.advance(120)
+    n = len(r.sends)
+    await r.page("carbon_monoxide", "Garage")
+    assert len(r.sends) == n
+
+
+async def _acked_then_reload(mk, db, clock, monkeypatch, active):
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    await r.nm.async_teardown()
+    clock.advance(120)
+    r2 = mk()
+    monkeypatch.setattr(r2.rig.safety, "is_hazard_active", lambda *a: active)
+    await r2.nm._recover_state_from_db()
+    await db._write_queue.join()
+    return r2
+
+
+@pytest.mark.asyncio
+async def test_d2_reload_restores_acked_present(env, clock, monkeypatch):
+    """D2-MED-2: ack, reload, re-raise of the still-present hazard: quiet."""
+    mk, db = env
+    r2 = await _acked_then_reload(mk, db, clock, monkeypatch, True)
+    assert _SMOKE in r2.nm._ls_acked_present
+    await r2.page("smoke", "Kitchen")
+    assert r2.sends == []
+
+
+@pytest.mark.asyncio
+async def test_d2_reload_inactive_hazard_not_restored(env, clock, monkeypatch):
+    mk, db = env
+    r2 = await _acked_then_reload(mk, db, clock, monkeypatch, False)
+    assert r2.nm._ls_acked_present == {}
+    monkeypatch.setattr(r2.rig.safety, "is_hazard_active", lambda *a: True)
+    await r2.page("smoke", "Kitchen")
+    assert r2.sends
+
+
+@pytest.mark.asyncio
+async def test_d2_reload_restore_window_bounds_scan(env, clock, monkeypatch):
+    """Rows older than NM_LS_ACKED_RESTORE_WINDOW_S are not restored
+    (window here shortened to 60 s; the ack row is 120 s old)."""
+    mk, db = env
+    monkeypatch.setattr(nm_mod, "NM_LS_ACKED_RESTORE_WINDOW_S", 60)
+    r2 = await _acked_then_reload(mk, db, clock, monkeypatch, True)
+    assert r2.nm._ls_acked_present == {}
+
+
+@pytest.mark.asyncio
+async def test_d2_restore_dao_filters(env, clock):
+    """The restore DAO returns only acknowledged, non-audit CRITICAL rows."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")  # unacked: not returned
+    _seed(db, hazard_type="carbon_monoxide", location="Garage",
+          message="real", route_reason=None, matrix_branch=None)  # acked
+    _seed(db, hazard_type="fire", location="Den")  # [audit]: not returned
+    _seed(db, hazard_type="smoke", location="Attic", message="real",
+          severity="HIGH")  # not CRITICAL
+    rows = await db.get_recent_acked_critical_keys("2026-06-15T00:00:00")
+    assert [(x["hazard_type"], x["location"]) for x in rows] == [
+        ("carbon_monoxide", "Garage")]
+
+
+async def _acked_with_state(r, db, monkeypatch):
+    await r.page("smoke", "Kitchen")
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    state = {"on": True}
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: state["on"])
+    return state
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("poll_at", [10, 59])
+async def test_d2_relapse_inside_hold_stays_quiet(env, clock, monkeypatch, poll_at):
+    """D2-MED-3: the detector recovers (hold starts), the poll sees it
+    inactive at any phase, then it relapses at +130 s: quiet either way."""
+    mk, db = env
+    r = mk()
+    state = await _acked_with_state(r, db, monkeypatch)
+    state["on"] = False  # recovered: Safety's clear hold running
+    clock.advance(poll_at)
+    await r.nm._ls_acked_poll_fire()
+    assert _SMOKE in r.nm._ls_acked_present
+    clock.advance(130 - poll_at)
+    state["on"] = True  # relapse
+    await r.nm._ls_acked_poll_fire()
+    n = len(r.sends)
+    clock.advance(60)
+    await r.page("smoke", "Kitchen")
+    assert len(r.sends) == n
+
+
+@pytest.mark.asyncio
+async def test_d2_inactive_for_hold_drops_record(env, clock, monkeypatch):
+    """Inactive on every poll for >= Safety's hold (300 s): dropped; inside
+    it (299 s): kept. Then a new raise pages."""
+    mk, db = env
+    r = mk()
+    state = await _acked_with_state(r, db, monkeypatch)
+    state["on"] = False
+    await r.nm._ls_acked_poll_fire()          # streak starts
+    clock.advance(299)
+    await r.nm._ls_acked_poll_fire()
+    assert _SMOKE in r.nm._ls_acked_present
+    clock.advance(1)
+    await r.nm._ls_acked_poll_fire()          # 300 s
+    assert _SMOKE not in r.nm._ls_acked_present
+    state["on"] = True
+    clock.advance(600)
+    n = len(r.sends)
+    await r.page("smoke", "Kitchen")
+    assert len(r.sends) > n
+
+
+@pytest.mark.asyncio
+async def test_d2_active_poll_resets_inactive_streak(env, clock, monkeypatch):
+    mk, db = env
+    r = mk()
+    state = await _acked_with_state(r, db, monkeypatch)
+    state["on"] = False
+    await r.nm._ls_acked_poll_fire()
+    clock.advance(200)
+    state["on"] = True
+    await r.nm._ls_acked_poll_fire()          # active again: streak reset
+    state["on"] = False
+    clock.advance(200)
+    await r.nm._ls_acked_poll_fire()          # 400 s since first, 0 since reset
+    clock.advance(200)
+    await r.nm._ls_acked_poll_fire()          # 200 s streak
+    assert _SMOKE in r.nm._ls_acked_present
+
+
+@pytest.mark.asyncio
+async def test_d2_single_slot_recovery_reaches_planning_round(env, clock, monkeypatch):
+    """Item 5: with multi-alarm on, a boot whose derive is unknown takes the
+    single-slot recovery; it still arms the 1 s planning round."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    for rec in r.timers:
+        rec["cancelled"] = True
+    clock.advance(60)
+    r2 = mk()
+    calls = {"n": 0}
+    real = r2.nm._derive_ls_alarms
+
+    async def _derive(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return None
+        return await real(*a, **k)
+
+    monkeypatch.setattr(r2.nm, "_derive_ls_alarms", _derive)
+    await r2.nm._recover_state_from_db()
+    await db._write_queue.join()
+    assert r2.nm.alert_state == AlertState.REPEATING
+    assert r2.live_delay() == 1.0

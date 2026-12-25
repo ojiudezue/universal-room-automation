@@ -141,6 +141,7 @@ from ..const import (
     NM_INTRUDER_REPEAT_OFFSETS_S,
     NM_LS_POST_ACK_REPAGE,
     NM_LS_ACKED_CLEAR_POLL_S,
+    NM_LS_ACKED_RESTORE_WINDOW_S,
     NM_LS_REPEAT_OFFSETS_S,
     NM_LS_REPEAT_TAIL_S,
     NM_REPEAT_CHANNELS,
@@ -779,6 +780,8 @@ class NotificationManager:
         # (poll every NM_LS_ACKED_CLEAR_POLL_S) or on a severity increase.
         self._ls_acked_present: dict[tuple[str, str, str], int] = {}
         self._ls_acked_poll_unsub: CALLBACK_TYPE | None = None
+        # D2-MED-3: when the poll first saw each record's hazard inactive.
+        self._ls_acked_inactive_since: dict[tuple[str, str, str], datetime] = {}
 
         # Runtime caches
         self._dedup_cache: dict[str, float] = {}
@@ -2222,6 +2225,7 @@ class NotificationManager:
         self._ls_progress.clear()
         self._ls_cancel_acked_poll()
         self._ls_acked_present.clear()
+        self._ls_acked_inactive_since.clear()
         self._summary_timer_ids = set()
 
         # Cancel cooldown timer
@@ -4430,7 +4434,32 @@ class NotificationManager:
             snap.get("coordinator_id"), snap.get("hazard_type"), snap.get("location"),
         )
         self._ls_acked_present[key] = max(rank, self._ls_acked_present.get(key, 0))
+        self._ls_acked_inactive_since.pop(key, None)
         self._ls_arm_acked_poll()
+
+    async def _ls_restore_acked_present(self, database: Any) -> None:
+        """Review D2-MED-2: rebuild the Q3 records at load from recently
+        acknowledged life-safety rows whose hazard Safety reports active.
+        Unknown (DB error, Safety not ready) = no record = fail toward
+        paging."""
+        window = int(NM_LS_ACKED_RESTORE_WINDOW_S)
+        getter = getattr(database, "get_recent_acked_critical_keys", None)
+        if (
+            window <= 0 or getter is None or not NM_REPEAT_GENTLE_ENABLED
+            or NM_LS_POST_ACK_REPAGE
+        ):
+            return
+        since = (self._ls_now() - timedelta(seconds=window)).isoformat()
+        try:
+            rows = await getter(since)
+        except Exception:  # noqa: BLE001
+            rows = None
+        for r in rows if isinstance(rows, list) else []:
+            key = self._ls_key(
+                r.get("coordinator_id"), r.get("hazard_type"), r.get("location"),
+            )
+            if self._ls_source_reports_active(key):
+                self._ls_note_acked_present({**r, "severity": "CRITICAL"})
 
     def _ls_arm_acked_poll(self) -> None:
         if self._ls_acked_poll_unsub or self._ls_torn_down or not self._ls_acked_present:
@@ -4457,11 +4486,28 @@ class NotificationManager:
         except Exception:  # noqa: BLE001
             return False
 
+    @staticmethod
+    def _ls_source_clear_hold_s() -> int:
+        """Safety's clear hold (a key reads inactive during it, and a
+        relapse inside it is the same hazard)."""
+        from .safety import HAZARD_MIN_HOLD_S  # noqa: PLC0415
+        return int(HAZARD_MIN_HOLD_S)
+
     async def _ls_acked_poll_fire(self, _now: Any = None) -> None:
+        """Review D2-MED-3: a record drops only after its hazard read
+        inactive on every poll for at least Safety's clear hold, so a
+        relapse inside the hold stays quiet whatever the poll phase."""
         self._ls_acked_poll_unsub = None
+        now = self._ls_now()
+        hold = self._ls_source_clear_hold_s()
         for key in list(self._ls_acked_present):
-            if not self._ls_source_reports_active(key):
+            if self._ls_source_reports_active(key):
+                self._ls_acked_inactive_since.pop(key, None)
+                continue
+            since = self._ls_acked_inactive_since.setdefault(key, now)
+            if (now - since).total_seconds() >= hold:
                 self._ls_acked_present.pop(key, None)
+                self._ls_acked_inactive_since.pop(key, None)
         self._ls_arm_acked_poll()
 
     async def _ls_acked_present_blocks(
@@ -4477,13 +4523,18 @@ class NotificationManager:
             return False
         if not self._ls_source_reports_active(key):
             self._ls_acked_present.pop(key, None)
+            self._ls_acked_inactive_since.pop(key, None)
             return False
+        # Active at raise (Safety pops its clear hold before re-notifying):
+        # the same hazard, or a relapse inside the hold -> Q3 still holds.
+        # (The next poll sees it active and resets the inactive streak.)
         try:
             rank = int(severity)
         except (TypeError, ValueError):
             rank = int(Severity.CRITICAL)
         if rank > acked:
             self._ls_acked_present.pop(key, None)
+            self._ls_acked_inactive_since.pop(key, None)
             return False
         _LOGGER.info(
             "NM: %s/%s/%s acknowledged and still present; re-raise at %s "
@@ -6926,6 +6977,9 @@ class NotificationManager:
                 ep.get("coordinator_id"), ep.get("hazard_type"),
                 ep.get("location"),
             ))
+            # Review D2-MED-1: every life-safety alarm this ack covered is
+            # "acknowledged" for Q3, not only the slot alarm.
+            self._ls_note_acked_present({**ep, "severity": "CRITICAL"})
 
     @staticmethod
     def _safe_word_bulk_authority(authority_reason: str | None) -> str:
@@ -10305,6 +10359,9 @@ class NotificationManager:
 
     async def _recover_state_from_db(self) -> None:
         """Recover NM state from database after restart."""
+        await self._ls_restore_acked_present(
+            self.hass.data.get(DOMAIN, {}).get("database"),
+        )
         await self._recover_state_from_db_inner()
         # NM multi-alarm §9: the trip-wire watches an idle/cooling boot.
         if NM_LS_MULTI_ENABLED and self._alert_state not in (
@@ -10623,6 +10680,9 @@ class NotificationManager:
             # safety slot with no recipient route re-adds the owner, so the
             # repeats and the owner's Ack survive the restart.
             await self._restore_ls_owner_membership(active.get("hazard_type"))
+            # D-MED-2: reached with multi-alarm on when the derive was
+            # unknown at boot; the planning round re-derives the others.
+            self._ls_force_planning_round()
             self._schedule_repeat()
             async_dispatcher_send(self.hass, SIGNAL_NM_ALERT_STATE_CHANGED)
             return
