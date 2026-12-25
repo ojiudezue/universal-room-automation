@@ -271,6 +271,31 @@ class HoldObservation:
     observed_at_source: str = "live_state"
 
 
+@dataclass(frozen=True)
+class DeviceComfort:
+    """WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 (plan §1d): what the device carries
+    for a comfort preset URA selected in THIS process. ``cool`` / ``heat``
+    are None until the select has settled; ``issued_wall`` identifies the
+    select (one check per select); ``age_s`` = seconds since it was issued.
+    A pure read — the shared coordinator decides what it means."""
+
+    preset: str
+    cool: Optional[float]
+    heat: Optional[float]
+    issued_wall: float
+    age_s: float
+    # Fix-up B-M2 / A-L1: why the settled legs cannot be checked as the
+    # unit's comfort (None = checkable): "ambiguous" (two different leg
+    # pairs in the echo window, e.g. a person's dial change) or
+    # "mode_filled" (the unit was off heat_cool after the select, so the
+    # legs came from a mode switch filling them from one setpoint).
+    unverifiable: Optional[str] = None
+
+    @property
+    def settled(self) -> bool:
+        return self.cool is not None and self.heat is not None
+
+
 def _as_float(v: Any) -> Optional[float]:
     try:
         return float(v) if v is not None else None
@@ -452,6 +477,27 @@ class GenericStrategy:
         per-zone comfort range reaches the device only through Custom Preset
         Ranges. A read of this brand's command shape, not a feature gate."""
         return self.capabilities.hold_via == "preset"
+
+    def can_write_preset_numbers(self) -> bool:
+        """WIGTON-ECOBEE-ZONE-PRESET-MATCH-1: True when this brand can set a
+        named preset's own heat/cool numbers on the device (Carrier:
+        ``set_activity_setpoint``). A read of the command surface, not a
+        feature gate. Base / Generic: False."""
+        return False
+
+    def device_comfort(
+        self, hass: Any, entity_id: Optional[str], preset: str,
+    ) -> Optional[DeviceComfort]:
+        """WIGTON-ECOBEE-ZONE-PRESET-MATCH-1: the device's own comfort
+        numbers for ``preset`` as seen after a select URA issued in this
+        process, or None. Base / Generic / Carrier: None (nothing to read)."""
+        return None
+
+    def can_report_device_comfort(self) -> bool:
+        """Fix-up A-L3: True when ``device_comfort`` can ever report (the
+        adapter holds a comfort by selecting it on the device). A read of
+        the command surface. Base / Generic / Carrier: False."""
+        return False
 
     def preset_range_original_is_live(self) -> bool:
         """DPM-PER-ZONE-HEAT-1 fix-up D-HIGH-1: True when this adapter's
@@ -646,6 +692,7 @@ class GenericStrategy:
         reason: str,
         freeze_active: bool = False,
         emit: Callable[..., Any] | None = None,
+        reselect_gate: Callable[[], bool] | None = None,
     ) -> WriteResult:
         """Put ``(low, high)`` into the thermostat's own ``preset`` profile.
 
@@ -741,6 +788,11 @@ class CarrierStrategy(GenericStrategy):
     profile_name: str = "carrier"
     capabilities: ProfileCapabilities = CARRIER_CAPABILITIES
     app_name: Optional[str] = "Bryant"
+
+    def can_write_preset_numbers(self) -> bool:
+        """``set_preset_range`` edits the named activity's own numbers
+        (``ha_carrier.set_activity_setpoint``, S10)."""
+        return True
 
     # ---- HVAC-HEALTH-ANOMALY D4 --------------------------------------
     @staticmethod
@@ -861,6 +913,7 @@ class CarrierStrategy(GenericStrategy):
         reason: str,
         freeze_active: bool = False,
         emit: Callable[..., Any] | None = None,
+        reselect_gate: Callable[[], bool] | None = None,
     ) -> WriteResult:
         """Edit ``preset``'s comfort range in place via
         ``ha_carrier.set_activity_setpoint`` (no hold, never ``manual``).
@@ -1073,6 +1126,11 @@ class AdapterContext:
     # else the house Seasonal Baseline); ``zone_only=True`` -> the per-zone
     # pair or None. None = unwired: ``baseline`` (house) is used.
     zone_baseline: Optional[Callable[..., Any]] = None
+    # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 (E2): (entity_id, preset) -> True
+    # (select allowed: the device's comfort matches the zone pair, or not
+    # checked yet) | False (mismatch / unverifiable: hold the zone pair as a
+    # range) | None. Read ONLY by `_ctx_comfort_select_ok`. None = unwired.
+    comfort_select_ok: Optional[Callable[[str, str], Optional[bool]]] = None
 
 
 _CTX = AdapterContext()
@@ -1157,6 +1215,20 @@ def _ctx_zone_pair(entity_id: Optional[str], preset: str) -> Any:
         return None
 
 
+def _ctx_comfort_select_ok(entity_id: Optional[str], preset: str) -> Optional[bool]:
+    """WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 (E3): the shared coordinator's
+    answer "may this thermostat hold ``preset`` by selecting its comfort?".
+    None when unwired or on any error (the caller then holds a range —
+    today's rung 2). The ONLY reader of ``_CTX.comfort_select_ok`` (lint)."""
+    if _CTX.comfort_select_ok is None or not entity_id:
+        return None
+    try:
+        val = _CTX.comfort_select_ok(entity_id, preset)
+    except Exception:  # noqa: BLE001
+        return None
+    return val if isinstance(val, bool) else None
+
+
 def _ctx_changed(reason: str) -> None:
     try:
         if _CTX.on_change is not None:
@@ -1227,6 +1299,13 @@ class Held:
     hi: Optional[float]
     t_issued_wall: float
     settled: Optional[tuple[float, float]] = None
+    # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 §3.4 (RAM only, never persisted):
+    # True for a hold rehydrated from storage. Its `settled` describes the
+    # device before HA went down, so `device_comfort` never reports it.
+    from_storage: bool = field(default=False, compare=False)
+    # Fix-up B-M2 / A-L1 (RAM only): set at the lazy settle when the legs
+    # are not a clean comfort echo ("ambiguous" / "mode_filled").
+    settle_reason: Optional[str] = field(default=None, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1306,6 +1385,10 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         # an unsettled select hold, so the lazy settle uses the state as of
         # the window END, never a later (possibly a person's) state.
         self._settle_obs: dict[str, tuple[float, tuple[float, float], Optional[float]]] = {}
+        # Fix-up B-M2 / A-L1 (RAM only): entity -> (held.t_issued_wall,
+        # landing legs, a state after the landing grace seen, the unit read
+        # off heat_cool since the select).
+        self._settle_land: dict[str, tuple[float, Any, bool, bool]] = {}
         # DPM-PER-ZONE-HEAT-1 D3 (RAM only): entity -> consecutive full S1
         # ticks reading another preset than S1's target; entities whose
         # `thermostat_not_holding` raise already returned True this episode.
@@ -1451,14 +1534,21 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         Rung 2 (a per-zone pair) lands in Build 2."""
         if _ctx_freeze():
             return HELD_RANGE, None, None
-        # DPM-PER-ZONE-HEAT-1 Build 2 rung 2 (orchestrator ruling): a
-        # per-zone pair for (this thermostat's zone, preset) -> R, whatever
-        # the hold style: the device's comfort setting cannot carry it.
+        from .hvac_const import HOLD_STYLE_RANGE, HOLD_STYLE_SELECT  # noqa: PLC0415
+        # DPM-PER-ZONE-HEAT-1 Build 2 rung 2: a per-zone pair for (this
+        # thermostat's zone, preset) -> R. WIGTON-ECOBEE-ZONE-PRESET-MATCH-1
+        # (plan §3.2): under hold style `select` the shared coordinator's
+        # comfort answer decides — True (the device's comfort matches the
+        # zone pair, or is not checked yet) falls through to rung 3; anything
+        # else (mismatch, unverifiable, unwired, error) -> R. Style `range`
+        # or an unwired style -> R (byte-identical).
         if _ctx_zone_pair(entity_id, preset) is not None:
-            return HELD_RANGE, None, None
+            if _ctx_hold_style(entity_id) != HOLD_STYLE_SELECT:
+                return HELD_RANGE, None, None
+            if _ctx_comfort_select_ok(entity_id, preset) is not True:
+                return HELD_RANGE, None, None
         if self._stored(entity_id, preset) is not None:
             return HELD_RANGE, None, None
-        from .hvac_const import HOLD_STYLE_RANGE  # noqa: PLC0415
         if _ctx_hold_style(entity_id) == HOLD_STYLE_RANGE:
             return HELD_RANGE, None, None
         if preset == ECOBEE_VACATION_PRESET:
@@ -1499,13 +1589,17 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             if _wall_now() - held.t_issued_wall < ECOBEE_SELECT_ECHO_TTL_S:
                 # Inside the echo window the device is executing the
                 # select: the held label, whatever the legs / select read.
-                if held.settled is None and live is not None and entity_id:
-                    self._note_settle_obs(entity_id, held, live, _state_wall(state))
+                if held.settled is None and entity_id:
+                    if live is not None:
+                        self._note_settle_obs(entity_id, held, live, _state_wall(state))
+                    self._note_land(entity_id, held, live, _state_wall(state))
                 return held.label
             if live is None:
                 # A-M1: off heat_cool (B1 owns the mode drift, as the range
                 # branch) or unreadable legs -> the held label; never
                 # settled from, never compared.
+                if held.settled is None and entity_id:
+                    self._note_land(entity_id, held, None, _state_wall(state))
                 return held.label
             if held.settled is None:
                 # C.6 lazy settle, from the state as of the window END
@@ -1515,7 +1609,9 @@ class EcobeeHomeKitStrategy(GenericStrategy):
                 if cand is None:
                     return held.label
                 held.settled = (float(cand[0]), float(cand[1]))
+                held.settle_reason = self._settle_reason_for(entity_id, held, cand, state)
                 self._settle_obs.pop(entity_id, None)
+                self._settle_land.pop(entity_id, None)
                 _ctx_changed("w1c_adapter_settled")  # A-L2
             tol = self.echo_tolerance_f()
             if _within(live[0], held.settled[0], tol) and _within(
@@ -1572,6 +1668,62 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         ):
             return  # an older state than the one already seen
         self._settle_obs[entity_id] = (held.t_issued_wall, (float(live[0]), float(live[1])), lu)
+
+    def _note_land(
+        self, entity_id: str, held: Held, live: Optional[tuple[float, float]],
+        lu: Optional[float],
+    ) -> None:
+        """Fix-up B-M2 / A-L1: track what the unit showed for this select.
+        The last heat_cool state at/before issue + ``ECOBEE_SELECT_LAND_S``
+        (or with no timestamp), else the first one after it, is the landing
+        pair (the settle is ambiguous when its legs differ from it); any
+        read off heat_cool before the settle marks the legs mode-filled."""
+        from .hvac_const import (  # noqa: PLC0415
+            ECOBEE_SELECT_ECHO_TTL_S,
+            ECOBEE_SELECT_LAND_S,
+        )
+        t = held.t_issued_wall
+        rec = self._settle_land.get(entity_id)
+        if rec is None or rec[0] != t:
+            rec = (t, None, False, False)
+        _t, legs, post, off_hc = rec
+        if live is None:
+            off_hc = True
+        elif lu is not None and lu > t + ECOBEE_SELECT_ECHO_TTL_S:
+            return
+        elif lu is None or lu <= t + ECOBEE_SELECT_LAND_S:
+            if not post:
+                legs = (float(live[0]), float(live[1]))
+        else:
+            if legs is None:
+                legs = (float(live[0]), float(live[1]))
+            post = True
+        self._settle_land[entity_id] = (t, legs, post, off_hc)
+
+    def _settle_reason_for(
+        self, entity_id: Optional[str], held: Held, cand: tuple[float, float], state: Any,
+    ) -> Optional[str]:
+        """Fix-up B-M2 / A-L1: None when the settle is a clean comfort echo,
+        else why not (``mode_filled`` / ``ambiguous``)."""
+        if not entity_id:
+            return None
+        from .hvac_const import ECOBEE_SELECT_ECHO_TTL_S  # noqa: PLC0415
+        lu = _state_wall(state)
+        live = self._live_pair(state)
+        if live is not None and (lu is None or lu <= held.t_issued_wall + ECOBEE_SELECT_ECHO_TTL_S):
+            self._note_land(entity_id, held, live, lu)
+        rec = self._settle_land.get(entity_id)
+        if rec is None or rec[0] != held.t_issued_wall:
+            return None
+        _t, legs, _post, off_hc = rec
+        if off_hc:
+            return "mode_filled"
+        tol = self.echo_tolerance_f()
+        if legs is not None and not (
+            _within(cand[0], legs[0], tol) and _within(cand[1], legs[1], tol)
+        ):
+            return "ambiguous"
+        return None
 
     def _settle_candidate(
         self, entity_id: Optional[str], held: Held, live: tuple[float, float], state: Any,
@@ -1762,6 +1914,34 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             return (float(pair[0]), float(pair[1]))
         except (TypeError, ValueError, IndexError):
             return baseline
+
+    def device_comfort(
+        self, hass: Any, entity_id: Optional[str], preset: str,
+    ) -> Optional[DeviceComfort]:
+        """WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 (E5): the unit's own comfort
+        for ``preset`` — the ``settled`` legs of a SELECT hold of ``preset``
+        issued by THIS process (a rehydrated hold, ``from_storage``, is never
+        reported, plan §3.4). ``settled`` is (heat, cool); the result is
+        (cool, heat)-named. A pure read: never settles, never writes."""
+        held = self._held.get(entity_id) if entity_id else None
+        if (
+            held is None or held.mode != HELD_SELECT or held.label != preset
+            or held.from_storage
+        ):
+            return None
+        heat = cool = None
+        if held.settled is not None:
+            heat, cool = float(held.settled[0]), float(held.settled[1])
+        return DeviceComfort(
+            preset=preset, cool=cool, heat=heat,
+            issued_wall=float(held.t_issued_wall),
+            age_s=max(0.0, _wall_now() - float(held.t_issued_wall)),
+            unverifiable=held.settle_reason if held.settled is not None else None,
+        )
+
+    def can_report_device_comfort(self) -> bool:
+        """Fix-up A-L3: ecobee holds a comfort by selecting it."""
+        return True
 
     def note_hold_mismatch(
         self, hass: Any, entity_id: str, preset: str, *,
@@ -2209,6 +2389,7 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         reason: str,
         freeze_active: bool = False,
         emit: Callable[..., Any] | None = None,
+        reselect_gate: Callable[[], bool] | None = None,
     ) -> WriteResult:
         """(1) store the range URA-side — always, before any precondition
         (a range equal to the baseline DELETES the entry); (2) the zone does
@@ -2237,6 +2418,16 @@ class EcobeeHomeKitStrategy(GenericStrategy):
         if branch == HELD_SELECT:
             if held.mode == HELD_SELECT:
                 return WriteResult(WriteStatus.SKIPPED_ALREADY_CORRECT, "comfort_already_selected")
+            # WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 E12: this downgrade is a
+            # SELECT write, so it respects the same §9e gates S1's re-select
+            # does (the caller's `reselect_gate`): armed -> zero calls.
+            if reselect_gate is not None:
+                try:
+                    refused = bool(reselect_gate())
+                except Exception:  # noqa: BLE001
+                    refused = True
+                if refused:
+                    return WriteResult(WriteStatus.DEFERRED, "reselect_gated")
             try:
                 wrote = await self._hold_select(
                     hass, entity_id, preset, option, sel, gate=gate, blocking=True,
@@ -2336,7 +2527,13 @@ class EcobeeHomeKitStrategy(GenericStrategy):
                 # range on the first ungated tick, and `_reference_held`
                 # keeps its device-comfort `settled` out of the reference.
                 if h is not None:
+                    # ZONE-PRESET-MATCH-1 §3.4: never a comfort check source.
+                    h.from_storage = True
                     self._held[str(ent)] = h
+                    # Fix-up B-M1: a CM reload keeps this process's
+                    # last-select record; drop it so R2 re-selects once and
+                    # that select is the comfort check.
+                    self._forget_selects(str(ent))
                     if not isinstance(h_raw, dict):
                         migrated = True
             except (TypeError, ValueError, KeyError, IndexError):
@@ -2406,6 +2603,7 @@ class EcobeeHomeKitStrategy(GenericStrategy):
             self._recapture_pending.discard(k)
         self._recapture_times.pop(entity_id, None)
         self._settle_obs.pop(entity_id, None)
+        self._settle_land.pop(entity_id, None)
         self._hold_mismatch.pop(entity_id, None)
         self._hold_mismatch_raised.discard(entity_id)
 

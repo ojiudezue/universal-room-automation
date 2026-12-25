@@ -76,3 +76,16 @@ acks it as stale after Safety verifies its clear, or (smoke / CO / flooding only
   (trip-wire after 30 min). Fix the devices; no code change needed.
 - **In-suite only:** the multi-alarm path itself (two simultaneous life-safety alarms, promote, clear) is proven in
   `quality/tests/test_nm_multi_alarm.py`; it is not provoked live.
+
+## Validated
+Partial, 2026-12-23 04:29 (Madrone restarted 04:26 on v5.109.15; Wigton installed, restart at 08:15 with the house awake).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Install | PASS | manifest v5.109.15 at both houses (Marketplace refresh + update.install) |
+| Boot | PASS | no URA ERROR/traceback from NM or Safety after restart; the only URA errors are Energy's charge_from_grid writes failing on Enphase cloud HTTP 502/503 (pre-existing since 03:02, unrelated; carded on EC-ENPHASE-CONNECTIVITY-RESILIENCE-1) |
+| Stale sweep at boot | PASS | no unacked life-safety alarms existed (D0); `ls_other_count` 0, `ls_clear_verdicts` all 0, no NM Repairs |
+| Diagnostics surface | PASS | `sensor.ura_notification_manager_notification_diagnostics` carries `ls_other_alarms`, `ls_other_count`, `ls_clear_verdicts`, `ls_cleared_total` |
+| Deprecation fix | PASS (2026-12-24 02:00) | Loki: last `DeviceEntry.config_entries` warning 12-23 02:53:03 (previous version's boot); 0 since the 04:26 boot (21.5 h) |
+| Wigton restart | NOT DONE | 2026-12-24 02:00: last start 12-22 22:04, Repairs `restart_pending_version_mismatch`; still running the older code |
+| Two-alarm repeat / stop-on-clear | IN-SUITE ONLY | no live alarm to observe; proven by `test_nm_multi_alarm.py` (176) + mutation drills (review C + orchestrator: `test_slot_exit_with_stale_episode_touches_nothing`, `test_boot_keeps_old_alarm_while_flooding_still_wet` RED on neuter) |

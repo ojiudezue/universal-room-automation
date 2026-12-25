@@ -264,12 +264,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-23T03:42:32-06:00</b></span>
-<span>data <b>87e174a81f04</b></span>
+<span>generated <b>2026-12-25T07:04:14-06:00</b></span>
+<span>data <b>28245c94481a</b></span>
 <span>reconciled <b>2026-12-23</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
-<h2 id="decisions-h">Decisions <span class="count">48</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
+<h2 id="decisions-h">Decisions <span class="count">49</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
 <article class="decision" data-id="CAMERA-SEAM-VALIDATION-1">
 <div class="dhd">
 <span class="id">CAMERA-SEAM-VALIDATION-1</span>
@@ -578,16 +578,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-EGRESS-ANCHOR-COVERAGE-1">Your answer for EGRESS-ANCHOR-COVERAGE-1</label><textarea id="ans-EGRESS-ANCHOR-COVERAGE-1" rows="2" placeholder="Your answer for EGRESS-ANCHOR-COVERAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
-<article class="decision" data-id="FRIGATE-FACE-MISLABEL-OJI-1">
-<div class="dhd">
-<span class="id">FRIGATE-FACE-MISLABEL-OJI-1</span>
-<span class="since">waiting since 2026-12-05 12:50</span>
-</div>
-<div class="dtitle">Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor &#x27;Oji&#x27; hits on 10-24 while Oji was on a flight</div>
-<p class="ask"><b>DO</b> (optional, low priority now): add/clean Oji + Jaya samples, mainly family_room crops -&gt; I re-measure on your next absence. Mislabels are ~4/day and the census filtered all of them.</p>
-<form class="answer"><label for="ans-FRIGATE-FACE-MISLABEL-OJI-1">Your answer for FRIGATE-FACE-MISLABEL-OJI-1</label><textarea id="ans-FRIGATE-FACE-MISLABEL-OJI-1" rows="2" placeholder="Your answer for FRIGATE-FACE-MISLABEL-OJI-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
 <article class="decision" data-id="PERIMETER-DETECTION-WENT-DARK-1">
 <div class="dhd">
 <span class="id">PERIMETER-DETECTION-WENT-DARK-1</span>
@@ -670,20 +660,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW</div>
 <p class="ask"><b>DO</b>: ask Nomic / the Enphase installer to check Enlighten generator config: rated output set to the natural-gas rating (~19.5 kW for a 22 kW Generac, with margin) not 22 kW, plus any battery charge-from-generator rate; then clear E2100 and run a test outage at low SOC -&gt; I read the meters the same day and confirm or close.</p>
 <form class="answer"><label for="ans-GENERATOR-OVERLOAD-OUTAGE-1">Your answer for GENERATOR-OVERLOAD-OUTAGE-1</label><textarea id="ans-GENERATOR-OVERLOAD-OUTAGE-1" rows="2" placeholder="Your answer for GENERATOR-OVERLOAD-OUTAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1">
-<div class="dhd">
-<span class="id">MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</span>
-<span class="since">waiting since 2026-12-20 06:30</span>
-</div>
-<div class="dtitle">Master Bedroom night light driven by the bed sensor, not motion (HA automation)</div>
-<p class="ask"><b>PICK</b>: A (recommended) lay_down for a side also fires when that side&#x27;s calibrated pressure is back above ~15% for 2 s, so a light-sleeper who barely moves the pad still turns the light off; or B you recalibrate the right pad (Calibrate Unoccupied with the bed empty, then Occupied) so the fast binary sees her weight, and I re-measure. -&gt; I edit the automation (backup first) or re-measure after recal, then score one more night and close.</p>
-<div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) lay_down for a side also fires when that side&#x27;s calib...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>you recalibrate the right pad (Calibrate Unoccupied with the bed em...</button>
-</div>
-<form class="answer"><label for="ans-MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1">Your answer for MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</label><textarea id="ans-MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1" rows="2" placeholder="Your answer for MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 <article class="decision" data-id="WIGTON-PEOPLE-PLACES-1">
@@ -784,24 +760,59 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-PEOPLE-SCREEN-1">Your answer for PEOPLE-SCREEN-1</label><textarea id="ans-PEOPLE-SCREEN-1" rows="2" placeholder="Your answer for PEOPLE-SCREEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
-<article class="decision" data-id="EC-ENPHASE-CONNECTIVITY-RESILIENCE-1">
+<article class="decision" data-id="MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1">
 <div class="dhd">
-<span class="id">EC-ENPHASE-CONNECTIVITY-RESILIENCE-1</span>
-<span class="since">waiting since 2026-12-23 02:43</span>
+<span class="id">MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</span>
+<span class="since">waiting since 2026-12-24 02:14</span>
 </div>
-<div class="dtitle">Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits)</div>
-<p class="ask"><b>DO</b>: power-cycle the Enphase IQ Gateway and check its network link (gateway last-reported has been unavailable since 12-20) -&gt; I re-read the next arbitrage night&#x27;s charge_from_grid history; if changes still roll back after 5-10 min with the gateway healthy, APPROVE a Tier-3 plan: detect an Enphase rollback (cloud ON then OFF with no HA context) as one episode, stop re-sending into it, and page once. The repeat paging itself is being capped by NM-ALERTS-SIMPLICITY-1.</p>
-<form class="answer"><label for="ans-EC-ENPHASE-CONNECTIVITY-RESILIENCE-1">Your answer for EC-ENPHASE-CONNECTIVITY-RESILIENCE-1</label><textarea id="ans-EC-ENPHASE-CONNECTIVITY-RESILIENCE-1" rows="2" placeholder="Your answer for EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dtitle">Master Bedroom night light driven by the bed sensor, not motion (HA automation)</div>
+<p class="ask"><b>DO</b> first on return: clear anything lying on the right side of the bed (it reads 60% with nobody home). PICK: A (recommended) lay_down for a side also fires when that side&#x27;s calibrated pressure is back above ~15% for 2 s, so a light-sleeper who barely moves the pad still turns the light off; or B you recalibrate the right pad (Calibrate Unoccupied with the bed empty and clear, then Occupied) so the fast binary sees her weight, and I re-measure. -&gt; I edit the automation (backup first) or re-measure after recal, then score one more night and close.</p>
+<form class="answer"><label for="ans-MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1">Your answer for MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</label><textarea id="ans-MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1" rows="2" placeholder="Your answer for MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 <article class="decision" data-id="WIGTON-ECOBEE-PRESET-DRIVEN-1">
 <div class="dhd">
 <span class="id">WIGTON-ECOBEE-PRESET-DRIVEN-1</span>
-<span class="since">waiting since 2026-12-23 02:45</span>
+<span class="since">waiting since 2026-12-24 02:14</span>
 </div>
 <div class="dtitle">Wigton ecobees switch between Home/Sleep/Away like the Bryants instead of holding a temperature</div>
-<p class="ask"><b>DO</b> (Omonele): set Comfort Settings in the ecobee app and write done in the round-2 doc -&gt; I clear the per-zone ranges on Upstairs/Downstairs zones, set hold style select on all zones, verify select changes Home/Sleep/Away and no manual holds. Master Suite keeps a 1 F URA display offset until WIGTON-ECOBEE-ZONE-PRESET-MATCH-1.</p>
+<p class="ask"><b>DO</b> (Omonele): on each ecobee set Heat/Cool Min Delta to 3 F first, then set Comfort Settings in the ecobee app, and write done in the round-2 doc -&gt; I clear the per-zone ranges on Upstairs/Downstairs zones, set hold style select on all zones, verify select changes Home/Sleep/Away and no manual holds. Master Suite keeps a 1 F URA display offset until WIGTON-ECOBEE-ZONE-PRESET-MATCH-1. (The doc does not ask for Min Delta yet; I add it on your OK, see WIGTON-NARROW-RANGES-1.)</p>
 <form class="answer"><label for="ans-WIGTON-ECOBEE-PRESET-DRIVEN-1">Your answer for WIGTON-ECOBEE-PRESET-DRIVEN-1</label><textarea id="ans-WIGTON-ECOBEE-PRESET-DRIVEN-1" rows="2" placeholder="Your answer for WIGTON-ECOBEE-PRESET-DRIVEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="WIGTON-NARROW-RANGES-1">
+<div class="dhd">
+<span class="id">WIGTON-NARROW-RANGES-1</span>
+<span class="since">waiting since 2026-12-25 01:11</span>
+<span class="due-chip" data-due="2026-12-26T02:00" data-label="2026-12-26 02:00" title="Re-count Wigton writes with gap &lt; 5 since 12-25 01:10 and how many the units rewrote (override_detected rows). If still ~1 in 4, gap 4 isn&#x27;t helping: tell the operator (gap 5 is the only setting that stops it until Omonele lowers Min Del...">due 2026-12-26 02:00</span>
+</div>
+<div class="dtitle">Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers</div>
+<p class="ask"><b>DO</b> (Omonele): Heat/Cool Min Delta = 3 on each unit (doc says so now) -&gt; I set gap 3 and restore her exact ranges (Home 71/74, Sleep 70/73; Master Suite 70/73, 69/73).</p>
+<form class="answer"><label for="ans-WIGTON-NARROW-RANGES-1">Your answer for WIGTON-NARROW-RANGES-1</label><textarea id="ans-WIGTON-NARROW-RANGES-1" rows="2" placeholder="Your answer for WIGTON-NARROW-RANGES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="FRIGATE-FACE-MISLABEL-OJI-1">
+<div class="dhd">
+<span class="id">FRIGATE-FACE-MISLABEL-OJI-1</span>
+<span class="since">waiting since 2026-12-25 02:20</span>
+</div>
+<div class="dtitle">Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor &#x27;Oji&#x27; hits on 10-24 while Oji was on a flight</div>
+<p class="ask"><b>ANSWER</b>: who was at Madrone 12-23 about 13:40-14:00 CST (pool service, sitter, other)? -&gt; I add it as a labelled case. Then PICK (recommended A): A) an exterior-camera face of a resident whose trackers are all away does not put them inside the house (census only counts it once a door crossing or interior sensor agrees), carded under CENSUS-DECONFLICTION-LEDGER-1 for the Tier-3 vision arc; or B) keep today&#x27;s behaviour and only retrain faces (DO: add/clean Oji + Ezinne + Jaya samples).</p>
+<form class="answer"><label for="ans-FRIGATE-FACE-MISLABEL-OJI-1">Your answer for FRIGATE-FACE-MISLABEL-OJI-1</label><textarea id="ans-FRIGATE-FACE-MISLABEL-OJI-1" rows="2" placeholder="Your answer for FRIGATE-FACE-MISLABEL-OJI-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="OPTIMIZER-META-NEVER-PAGES-1">
+<div class="dhd">
+<span class="id">OPTIMIZER-META-NEVER-PAGES-1</span>
+<span class="since">waiting since 2026-12-25 02:20</span>
+</div>
+<div class="dtitle">The optimizer&#x27;s AI layer pages CRITICAL on all 4 channels (often at night) to complain that its own input was truncated: never page on a &#x27;meta&#x27; finding</div>
+<p class="ask"><b>PICK</b>: A (recommended - small Tier-2 change in _notify_if_severe, policy in the consumer) findings created by the AI layer can never page CRITICAL: they are capped at HIGH, so they follow the normal digest/allowlist route like every other HIGH; deterministic Tier-1 CRITICALs are untouched. Or B: keep AI CRITICAL pages and only drop ones whose text is about truncation (text match, brittle - the wording changes every time). -&gt; On A I build it with a mutation-anchored test and leave it in review; separately the corpus trim (newest findings dropped first) goes to OC-CONTEXT-PACK-1.</p>
+<div class="picks">
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended - small Tier-2 change in _notify_if_severe, policy in...</button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>keep AI CRITICAL pages and only drop ones whose text is about trunc...</button>
+</div>
+<form class="answer"><label for="ans-OPTIMIZER-META-NEVER-PAGES-1">Your answer for OPTIMIZER-META-NEVER-PAGES-1</label><textarea id="ans-OPTIMIZER-META-NEVER-PAGES-1" rows="2" placeholder="Your answer for OPTIMIZER-META-NEVER-PAGES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 </section>

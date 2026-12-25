@@ -375,28 +375,22 @@ class TestGuestVacation:
 
 
 class TestLifecycle:
-    def test_coordinator_lifecycle_cancels_refresh(self):
+    def test_coordinator_lifecycle_cancels_refresh(self, monkeypatch):
         """async_shutdown cancels both refresh timer and signal subscription."""
         timer_unsub = MagicMock()
         signal_unsub = MagicMock()
 
-        # Patch the helpers the forecaster uses to return our recorders.
-        sys.modules["homeassistant.helpers.event"].async_track_time_interval = (
-            MagicMock(return_value=timer_unsub)
+        # Patch the names in the forecaster's OWN namespace, scoped by
+        # monkeypatch. Never assign onto sys.modules["homeassistant.helpers.*"]:
+        # in a suite run that is the REAL module, and an unrestored mock there
+        # breaks every later test that connects a listener
+        # (SUITE-ORDER-POLLUTION-1, 2026-12-24).
+        monkeypatch.setattr(
+            rf_mod, "async_track_time_interval", MagicMock(return_value=timer_unsub)
         )
-        sys.modules["homeassistant.helpers.dispatcher"].async_dispatcher_connect = (
-            MagicMock(return_value=signal_unsub)
+        monkeypatch.setattr(
+            rf_mod, "async_dispatcher_connect", MagicMock(return_value=signal_unsub)
         )
-
-        # Reload the forecaster module so it re-binds the patched helpers
-        # at module-import time (its top-level imports captured the originals).
-        # Safer: call the helpers via the module's namespace and patch THERE.
-        rf_mod.async_track_time_interval = sys.modules[
-            "homeassistant.helpers.event"
-        ].async_track_time_interval
-        rf_mod.async_dispatcher_connect = sys.modules[
-            "homeassistant.helpers.dispatcher"
-        ].async_dispatcher_connect
 
         db = _FakeDB([])
         fc = rf_mod.RoutineForecaster(_hass(), db)

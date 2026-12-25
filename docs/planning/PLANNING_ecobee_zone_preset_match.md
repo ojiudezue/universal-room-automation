@@ -575,6 +575,6 @@ Process:
 | Item | Status | If not done: why, where tracked |
 |---|---|---|
 | D0 evidence | done in §2 | |
-| D1 capability + verdict + rung + Repair + notice + display | | |
-| D2 docs | | |
+| D1 capability + verdict + rung + Repair + notice + display | built `feat/ecobee-preset-match` (v5.109.16 draft); builder notes in README_v5.109.16 (E10 replaced by a stored-pair compare; unverifiable expiry also requires the select to be gone) | |
+| D2 docs | STATE_OF_PLAY header + §4.1 + §5b + §10 C43; parent plan rung-2 banner; README | kanban card moves left to the orchestrator (board shared with a concurrent builder) |
 | Live L1-L6 + Madrone read | | |

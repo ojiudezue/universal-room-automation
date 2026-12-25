@@ -84,5 +84,5 @@ Repair from this release.
 | No new URA errors after restart | PASS | log scan: one Energy `switch.turn_on` failure on a Moes Wi-Fi smart plug (device offline, not this release); no hvac/config_flow tracebacks |
 | L1 Master Suite Home 71/76 | PASS | ranges entered 14:36 via the Zone Manager options flow (operator asked me to); `climate.study_hallway_ecobee_master_suite` target 71/76 at 14:41 (next pass); `sensor.ura_hvac_coordinator_50_zone_1_status` comfort_ranges home/sleep/away source=zone, vacation house; other ecobees stayed 72/77; no manual/override log line, no zone_comfort Repairs |
 | Explicit ranges on the other zones | PASS (saved) | Upstairs and Downstairs set to Omonele's doc picks 72/77, 71/76, 68/78 (same as house); Downstairs value mirrored to Entertainment Zone (shared thermostat) |
-| L3 Sleep 69/74 Master Suite, 71/76 others; L3b Away 67/77 | PENDING | Sleep check 23:20 tonight (card due); Away on next Wigton away |
+| L3 Sleep 69/74 Master Suite, 71/76 others; L3b Away 67/77 | PASS | 12-23 00:24: Master Suite 69/74, others 71/76. Away: Master Suite 67/77 at 12-23 10:44 and later (zone vacant), others 68/78 |
 | House-value hints in the form | PASS | form placeholders returned `house_home` 72 heat / 77 cool etc. for Master Suite |
