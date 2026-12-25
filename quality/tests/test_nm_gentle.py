@@ -143,6 +143,20 @@ async def env(monkeypatch, clock, tmp_path):
     await _drain(db)
 
 
+def _verified_clear(r, hazard, location):
+    """Drive Safety's REAL verified-clear site: the key's hold has elapsed
+    with no contributor left, so _try_clear_if_quiet pops it and bumps the
+    per-key clear counter."""
+    from datetime import datetime, timezone
+    s = r.rig.safety
+    key = f"{hazard}:{location}"
+    s._active_hazards.setdefault(key, object())
+    s._hazard_raising_sensors.pop(key, None)
+    now = datetime.now(timezone.utc)
+    s._hazard_clear_pending[key] = now - timedelta(seconds=10_000)
+    assert s._try_clear_if_quiet(key, now) is True
+
+
 def _route_map(table):
     """route(pid, hazard, sev) -> channels from {(pid, hazard): set}."""
     def _r(pid, hz, *_a, **_k):
@@ -828,7 +842,7 @@ async def test_nm_gentle_post_ack_stays_quiet(env, clock, monkeypatch):
     assert len(r.sends) == n
     assert r.nm.alert_state == AlertState.IDLE
     # A new raise after it cleared is a new episode: pages again.
-    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: False)
+    _verified_clear(r, "smoke", "Kitchen")
     clock.advance(600)
     await r.page("smoke", "Kitchen")
     assert len(r.sends) > n
@@ -1335,10 +1349,9 @@ async def test_fixup_acked_present_cleared_pages_again(env, clock, monkeypatch):
     await db._write_queue.join()
     state = {"on": True}
     monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: state["on"])
-    state["on"] = False  # the hazard cleared (Safety's hold then passes)
-    await r.nm._ls_acked_poll_fire()
-    clock.advance(300)
-    await r.nm._ls_acked_poll_fire()
+    state["on"] = False
+    _verified_clear(r, "smoke", "Kitchen")  # Safety verified the clear
+    await r.nm._ls_acked_poll_fire()        # prune
     assert r.nm._ls_acked_present == {}
     state["on"] = True  # and came back
     clock.advance(600)
@@ -1494,6 +1507,7 @@ async def _new_episode_after_ack(r, clock, db, monkeypatch):
     await r.nm.async_acknowledge()
     await db._write_queue.join()
     monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: False)
+    _verified_clear(r, "smoke", "Kitchen")
     for rec in r.timers:
         rec["cancelled"] = True
     clock.advance(10800 - r.t())
@@ -1517,7 +1531,7 @@ async def test_c_r01_restart_rejects_prior_episode_row(env, clock, monkeypatch):
     await r.nm.async_acknowledge()  # smoke acked; the leak is promoted
     await db._write_queue.join()
     monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: False)
-    await r.nm._ls_acked_poll_fire()
+    _verified_clear(r, "smoke", "Kitchen")
     clock.advance(10800 - r.t())
     await r.page("smoke", "Kitchen")  # episode 2
     for rec in r.timers:
@@ -2099,136 +2113,6 @@ async def test_d2_bulk_ack_records_other_alarms(env, clock, monkeypatch):
     assert len(r.sends) == n
 
 
-async def _acked_then_reload(mk, db, clock, monkeypatch, active):
-    r = mk()
-    await r.page("smoke", "Kitchen")
-    await r.nm.async_acknowledge()
-    await db._write_queue.join()
-    await r.nm.async_teardown()
-    clock.advance(120)
-    r2 = mk()
-    monkeypatch.setattr(r2.rig.safety, "is_hazard_active", lambda *a: active)
-    await r2.nm._recover_state_from_db()
-    await db._write_queue.join()
-    return r2
-
-
-@pytest.mark.asyncio
-async def test_d2_reload_restores_acked_present(env, clock, monkeypatch):
-    """D2-MED-2: ack, reload, re-raise of the still-present hazard: quiet."""
-    mk, db = env
-    r2 = await _acked_then_reload(mk, db, clock, monkeypatch, True)
-    assert _SMOKE in r2.nm._ls_acked_present
-    await r2.page("smoke", "Kitchen")
-    assert r2.sends == []
-
-
-@pytest.mark.asyncio
-async def test_d2_reload_inactive_hazard_not_restored(env, clock, monkeypatch):
-    mk, db = env
-    r2 = await _acked_then_reload(mk, db, clock, monkeypatch, False)
-    assert r2.nm._ls_acked_present == {}
-    monkeypatch.setattr(r2.rig.safety, "is_hazard_active", lambda *a: True)
-    await r2.page("smoke", "Kitchen")
-    assert r2.sends
-
-
-@pytest.mark.asyncio
-async def test_d2_reload_restore_window_bounds_scan(env, clock, monkeypatch):
-    """Rows older than NM_LS_ACKED_RESTORE_WINDOW_S are not restored
-    (window here shortened to 60 s; the ack row is 120 s old)."""
-    mk, db = env
-    monkeypatch.setattr(nm_mod, "NM_LS_ACKED_RESTORE_WINDOW_S", 60)
-    r2 = await _acked_then_reload(mk, db, clock, monkeypatch, True)
-    assert r2.nm._ls_acked_present == {}
-
-
-@pytest.mark.asyncio
-async def test_d2_restore_dao_filters(env, clock):
-    """The restore DAO returns only acknowledged, non-audit CRITICAL rows."""
-    mk, db = env
-    r = mk()
-    await r.page("smoke", "Kitchen")  # unacked: not returned
-    _seed(db, hazard_type="carbon_monoxide", location="Garage",
-          message="real", route_reason=None, matrix_branch=None)  # acked
-    _seed(db, hazard_type="fire", location="Den")  # [audit]: not returned
-    _seed(db, hazard_type="smoke", location="Attic", message="real",
-          severity="HIGH")  # not CRITICAL
-    rows = await db.get_recent_acked_critical_keys("2026-06-15T00:00:00")
-    assert [(x["hazard_type"], x["location"]) for x in rows] == [
-        ("carbon_monoxide", "Garage")]
-
-
-async def _acked_with_state(r, db, monkeypatch):
-    await r.page("smoke", "Kitchen")
-    await r.nm.async_acknowledge()
-    await db._write_queue.join()
-    state = {"on": True}
-    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: state["on"])
-    return state
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("poll_at", [10, 59])
-async def test_d2_relapse_inside_hold_stays_quiet(env, clock, monkeypatch, poll_at):
-    """D2-MED-3: the detector recovers (hold starts), the poll sees it
-    inactive at any phase, then it relapses at +130 s: quiet either way."""
-    mk, db = env
-    r = mk()
-    state = await _acked_with_state(r, db, monkeypatch)
-    state["on"] = False  # recovered: Safety's clear hold running
-    clock.advance(poll_at)
-    await r.nm._ls_acked_poll_fire()
-    assert _SMOKE in r.nm._ls_acked_present
-    clock.advance(130 - poll_at)
-    state["on"] = True  # relapse
-    await r.nm._ls_acked_poll_fire()
-    n = len(r.sends)
-    clock.advance(60)
-    await r.page("smoke", "Kitchen")
-    assert len(r.sends) == n
-
-
-@pytest.mark.asyncio
-async def test_d2_inactive_for_hold_drops_record(env, clock, monkeypatch):
-    """Inactive on every poll for >= Safety's hold (300 s): dropped; inside
-    it (299 s): kept. Then a new raise pages."""
-    mk, db = env
-    r = mk()
-    state = await _acked_with_state(r, db, monkeypatch)
-    state["on"] = False
-    await r.nm._ls_acked_poll_fire()          # streak starts
-    clock.advance(299)
-    await r.nm._ls_acked_poll_fire()
-    assert _SMOKE in r.nm._ls_acked_present
-    clock.advance(1)
-    await r.nm._ls_acked_poll_fire()          # 300 s
-    assert _SMOKE not in r.nm._ls_acked_present
-    state["on"] = True
-    clock.advance(600)
-    n = len(r.sends)
-    await r.page("smoke", "Kitchen")
-    assert len(r.sends) > n
-
-
-@pytest.mark.asyncio
-async def test_d2_active_poll_resets_inactive_streak(env, clock, monkeypatch):
-    mk, db = env
-    r = mk()
-    state = await _acked_with_state(r, db, monkeypatch)
-    state["on"] = False
-    await r.nm._ls_acked_poll_fire()
-    clock.advance(200)
-    state["on"] = True
-    await r.nm._ls_acked_poll_fire()          # active again: streak reset
-    state["on"] = False
-    clock.advance(200)
-    await r.nm._ls_acked_poll_fire()          # 400 s since first, 0 since reset
-    clock.advance(200)
-    await r.nm._ls_acked_poll_fire()          # 200 s streak
-    assert _SMOKE in r.nm._ls_acked_present
-
-
 @pytest.mark.asyncio
 async def test_d2_single_slot_recovery_reaches_planning_round(env, clock, monkeypatch):
     """Item 5: with multi-alarm on, a boot whose derive is unknown takes the
@@ -2254,3 +2138,126 @@ async def test_d2_single_slot_recovery_reaches_planning_round(env, clock, monkey
     await db._write_queue.join()
     assert r2.nm.alert_state == AlertState.REPEATING
     assert r2.live_delay() == 1.0
+
+
+async def _acked_with_state(r, db, monkeypatch):
+    await r.page("smoke", "Kitchen")
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    state = {"on": True}
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: state["on"])
+    return state
+
+
+@pytest.mark.asyncio
+async def test_d2r_reignition_after_verified_clear_pages(env, clock, monkeypatch):
+    """D2R-HIGH-1 repro: ack; detector recovers t=100 (hold starts), a poll
+    sees inactive at t=159, Safety verifies the clear at t=400, a new fire
+    at t=420 pages, whatever the poll phase."""
+    mk, db = env
+    r = mk()
+    state = await _acked_with_state(r, db, monkeypatch)
+    clock.advance(100)
+    state["on"] = False
+    clock.advance(59)
+    await r.nm._ls_acked_poll_fire()
+    clock.advance(241)
+    _verified_clear(r, "smoke", "Kitchen")    # t=400, no poll since
+    clock.advance(20)
+    state["on"] = True
+    n = len(r.sends)
+    await r.page("smoke", "Kitchen")          # t=420
+    assert len(r.sends) > n
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("poll_at", [10, 59])
+async def test_d2r_relapse_inside_hold_stays_quiet(env, clock, monkeypatch, poll_at):
+    """Relapse inside Safety's hold (no verified clear, counter unchanged):
+    quiet at any poll phase."""
+    mk, db = env
+    r = mk()
+    state = await _acked_with_state(r, db, monkeypatch)
+    state["on"] = False
+    clock.advance(poll_at)
+    await r.nm._ls_acked_poll_fire()
+    assert _SMOKE in r.nm._ls_acked_present
+    clock.advance(130 - poll_at)
+    state["on"] = True
+    n = len(r.sends)
+    await r.page("smoke", "Kitchen")
+    assert len(r.sends) == n
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("how", ["missing", "raises"])
+async def test_d2r_no_clear_counter_pages(env, clock, monkeypatch, how):
+    """No readable clear counter on the source: fail toward paging."""
+    mk, db = env
+    r = mk()
+    await r.page("smoke", "Kitchen")
+    if how == "missing":
+        monkeypatch.setattr(type(r.rig.safety), "hazard_clear_count", None,
+                            raising=False)
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    if how == "raises":
+        def _boom(*a):
+            raise RuntimeError("x")
+        monkeypatch.setattr(r.rig.safety, "hazard_clear_count", _boom)
+    monkeypatch.setattr(r.rig.safety, "is_hazard_active", lambda *a: True)
+    clock.advance(120)
+    n = len(r.sends)
+    await r.page("smoke", "Kitchen")
+    assert len(r.sends) > n
+
+
+@pytest.mark.asyncio
+async def test_d2r_poll_prunes_after_verified_clear(env, clock, monkeypatch):
+    mk, db = env
+    r = mk()
+    await _acked_with_state(r, db, monkeypatch)
+    await r.nm._ls_acked_poll_fire()
+    assert _SMOKE in r.nm._ls_acked_present
+    _verified_clear(r, "smoke", "Kitchen")
+    await r.nm._ls_acked_poll_fire()
+    assert _SMOKE not in r.nm._ls_acked_present
+
+
+@pytest.mark.asyncio
+async def test_d2r_restart_pages_acked_still_present_once(env, clock, monkeypatch):
+    """D2R-HIGH-2 (deliberate): records are not rebuilt at load; after a
+    restart an acknowledged, still-present alarm pages once."""
+    mk, db = env
+    r = mk()
+    await _acked_with_state(r, db, monkeypatch)
+    await r.nm.async_teardown()
+    clock.advance(120)
+    r2 = mk()
+    await r2.nm._recover_state_from_db()
+    await db._write_queue.join()
+    assert r2.nm._ls_acked_present == {}
+    await r2.page("smoke", "Kitchen")
+    assert r2.sends
+
+
+def test_safety_clear_count_counts_verified_clears_only():
+    """Safety (additive): the counter moves only where the key is removed
+    after the hold; inside the hold it does not; ':roc' keys count under
+    the base key."""
+    from datetime import datetime, timezone
+    import test_safety_nm_refire as sr
+    c = sr._safety()
+    now = datetime.now(timezone.utc)
+    assert c.hazard_clear_count("smoke", "Kitchen") == 0
+    c._active_hazards["smoke:Kitchen"] = object()
+    c._hazard_clear_pending["smoke:Kitchen"] = now - timedelta(seconds=299)
+    assert c._try_clear_if_quiet("smoke:Kitchen", now) is False
+    assert c.hazard_clear_count("smoke", "Kitchen") == 0
+    c._hazard_clear_pending["smoke:Kitchen"] = now - timedelta(seconds=300)
+    assert c._try_clear_if_quiet("smoke:Kitchen", now) is True
+    assert c.hazard_clear_count("smoke", "Kitchen") == 1
+    c._active_hazards["smoke:Kitchen:roc"] = object()
+    c._hazard_clear_pending["smoke:Kitchen:roc"] = now - timedelta(seconds=300)
+    assert c._try_clear_if_quiet("smoke:Kitchen:roc", now) is True
+    assert c.hazard_clear_count("smoke", "Kitchen") == 2

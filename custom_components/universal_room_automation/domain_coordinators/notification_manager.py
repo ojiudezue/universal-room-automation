@@ -141,7 +141,6 @@ from ..const import (
     NM_INTRUDER_REPEAT_OFFSETS_S,
     NM_LS_POST_ACK_REPAGE,
     NM_LS_ACKED_CLEAR_POLL_S,
-    NM_LS_ACKED_RESTORE_WINDOW_S,
     NM_LS_REPEAT_OFFSETS_S,
     NM_LS_REPEAT_TAIL_S,
     NM_REPEAT_CHANNELS,
@@ -780,8 +779,8 @@ class NotificationManager:
         # (poll every NM_LS_ACKED_CLEAR_POLL_S) or on a severity increase.
         self._ls_acked_present: dict[tuple[str, str, str], int] = {}
         self._ls_acked_poll_unsub: CALLBACK_TYPE | None = None
-        # D2-MED-3: when the poll first saw each record's hazard inactive.
-        self._ls_acked_inactive_since: dict[tuple[str, str, str], datetime] = {}
+        # D2R-HIGH-1: Safety's verified-clear count per record at ack time.
+        self._ls_acked_clear_count: dict[tuple[str, str, str], int] = {}
 
         # Runtime caches
         self._dedup_cache: dict[str, float] = {}
@@ -2225,7 +2224,7 @@ class NotificationManager:
         self._ls_progress.clear()
         self._ls_cancel_acked_poll()
         self._ls_acked_present.clear()
-        self._ls_acked_inactive_since.clear()
+        self._ls_acked_clear_count.clear()
         self._summary_timer_ids = set()
 
         # Cancel cooldown timer
@@ -4433,33 +4432,35 @@ class NotificationManager:
         key = self._ls_key(
             snap.get("coordinator_id"), snap.get("hazard_type"), snap.get("location"),
         )
+        # Unreadable counter (None) is stored too: _ls_acked_still_same is
+        # then False on every check, so the record never silences a raise.
+        count = self._ls_source_clear_count(key)
         self._ls_acked_present[key] = max(rank, self._ls_acked_present.get(key, 0))
-        self._ls_acked_inactive_since.pop(key, None)
+        self._ls_acked_clear_count[key] = count
         self._ls_arm_acked_poll()
 
-    async def _ls_restore_acked_present(self, database: Any) -> None:
-        """Review D2-MED-2: rebuild the Q3 records at load from recently
-        acknowledged life-safety rows whose hazard Safety reports active.
-        Unknown (DB error, Safety not ready) = no record = fail toward
-        paging."""
-        window = int(NM_LS_ACKED_RESTORE_WINDOW_S)
-        getter = getattr(database, "get_recent_acked_critical_keys", None)
-        if (
-            window <= 0 or getter is None or not NM_REPEAT_GENTLE_ENABLED
-            or NM_LS_POST_ACK_REPAGE
-        ):
-            return
-        since = (self._ls_now() - timedelta(seconds=window)).isoformat()
+    def _ls_source_clear_count(self, key: tuple) -> int | None:
+        """Safety's verified-clear count for the key; None when the source
+        has no such method or it fails (callers fail toward paging)."""
+        cm = self.hass.data.get(DOMAIN, {}).get("coordinator_manager")
+        coord = getattr(cm, "coordinators", {}).get(key[0]) if cm else None
+        fn = getattr(coord, "hazard_clear_count", None)
+        if fn is None:
+            return None
         try:
-            rows = await getter(since)
+            return int(fn(key[1], key[2]))
         except Exception:  # noqa: BLE001
-            rows = None
-        for r in rows if isinstance(rows, list) else []:
-            key = self._ls_key(
-                r.get("coordinator_id"), r.get("hazard_type"), r.get("location"),
-            )
-            if self._ls_source_reports_active(key):
-                self._ls_note_acked_present({**r, "severity": "CRITICAL"})
+            return None
+
+    def _ls_acked_still_same(self, key: tuple) -> bool:
+        """The acknowledged hazard has not been verified clear since the
+        ack (counter unchanged and readable)."""
+        count = self._ls_source_clear_count(key)
+        return count is not None and count == self._ls_acked_clear_count.get(key)
+
+    def _ls_drop_acked(self, key: tuple) -> None:
+        self._ls_acked_present.pop(key, None)
+        self._ls_acked_clear_count.pop(key, None)
 
     def _ls_arm_acked_poll(self) -> None:
         if self._ls_acked_poll_unsub or self._ls_torn_down or not self._ls_acked_present:
@@ -4473,41 +4474,14 @@ class NotificationManager:
             self._ls_acked_poll_unsub()
             self._ls_acked_poll_unsub = None
 
-    def _ls_source_reports_active(self, key: tuple) -> bool:
-        """The source coordinator still reports the hazard. Unknown (no
-        coordinator / no hook / error) = not active (fail toward paging)."""
-        cm = self.hass.data.get(DOMAIN, {}).get("coordinator_manager")
-        coord = getattr(cm, "coordinators", {}).get(key[0]) if cm else None
-        fn = getattr(coord, "is_hazard_active", None)
-        if fn is None:
-            return False
-        try:
-            return bool(fn(key[1], key[2]))
-        except Exception:  # noqa: BLE001
-            return False
-
-    @staticmethod
-    def _ls_source_clear_hold_s() -> int:
-        """Safety's clear hold (a key reads inactive during it, and a
-        relapse inside it is the same hazard)."""
-        from .safety import HAZARD_MIN_HOLD_S  # noqa: PLC0415
-        return int(HAZARD_MIN_HOLD_S)
-
     async def _ls_acked_poll_fire(self, _now: Any = None) -> None:
-        """Review D2-MED-3: a record drops only after its hazard read
-        inactive on every poll for at least Safety's clear hold, so a
-        relapse inside the hold stays quiet whatever the poll phase."""
+        """Prune only: drop records whose hazard Safety has verified clear
+        (or whose counter is unreadable). Correctness does not depend on
+        the poll: every re-raise checks the counter itself."""
         self._ls_acked_poll_unsub = None
-        now = self._ls_now()
-        hold = self._ls_source_clear_hold_s()
         for key in list(self._ls_acked_present):
-            if self._ls_source_reports_active(key):
-                self._ls_acked_inactive_since.pop(key, None)
-                continue
-            since = self._ls_acked_inactive_since.setdefault(key, now)
-            if (now - since).total_seconds() >= hold:
-                self._ls_acked_present.pop(key, None)
-                self._ls_acked_inactive_since.pop(key, None)
+            if not self._ls_acked_still_same(key):
+                self._ls_drop_acked(key)
         self._ls_arm_acked_poll()
 
     async def _ls_acked_present_blocks(
@@ -4521,20 +4495,19 @@ class NotificationManager:
         acked = self._ls_acked_present.get(key)
         if acked is None:
             return False
-        if not self._ls_source_reports_active(key):
-            self._ls_acked_present.pop(key, None)
-            self._ls_acked_inactive_since.pop(key, None)
+        if not self._ls_acked_still_same(key):
+            # D2R-HIGH-1: verified clear since the ack (counter moved) or
+            # no readable counter: a new episode, page it.
+            self._ls_drop_acked(key)
             return False
-        # Active at raise (Safety pops its clear hold before re-notifying):
-        # the same hazard, or a relapse inside the hold -> Q3 still holds.
-        # (The next poll sees it active and resets the inactive streak.)
+        # Counter unchanged: the same hazard, or a relapse inside Safety's
+        # clear hold -> Q3 stays quiet.
         try:
             rank = int(severity)
         except (TypeError, ValueError):
             rank = int(Severity.CRITICAL)
         if rank > acked:
-            self._ls_acked_present.pop(key, None)
-            self._ls_acked_inactive_since.pop(key, None)
+            self._ls_drop_acked(key)
             return False
         _LOGGER.info(
             "NM: %s/%s/%s acknowledged and still present; re-raise at %s "
@@ -10359,9 +10332,6 @@ class NotificationManager:
 
     async def _recover_state_from_db(self) -> None:
         """Recover NM state from database after restart."""
-        await self._ls_restore_acked_present(
-            self.hass.data.get(DOMAIN, {}).get("database"),
-        )
         await self._recover_state_from_db_inner()
         # NM multi-alarm §9: the trip-wire watches an idle/cooling boot.
         if NM_LS_MULTI_ENABLED and self._alert_state not in (

@@ -938,8 +938,11 @@ the key stays in `_NM_C_KEYS` so a save never reloads the CM entry).
   present after cooldown is not re-paged; the next page is a new episode when it clears and returns. A producer
   re-raise of that key (Safety's severity-change re-dispatch, after NM's 1-min dedup) is held in `async_notify` by
   `_ls_acked_present_blocks`: same or lower severity = one pre-acked `ls_acked_still_present` audit row, no page;
-  higher = a new first alert. The record drops when `is_hazard_active` reports inactive (poll every
-  `NM_LS_ACKED_CLEAR_POLL_S` = 60 s, under Safety's 300 s clear hold).
+  higher = a new first alert. Every life-safety alarm an ack covers is recorded (bulk ack included). The record
+  ends only on a VERIFIED clear: Safety's `hazard_clear_count(type, location)` (bumped where `_try_clear_if_quiet`
+  removes the key after `HAZARD_MIN_HOLD_S`) is stored at ack and compared at every re-raise; changed or unreadable
+  = page. Records are memory-only (a restart during an acked, ongoing alarm pages once, by design). The
+  `NM_LS_ACKED_CLEAR_POLL_S` poll only prunes.
 - **Start time:** every life-safety alarm is anchored on its first unacknowledged DB row on every path
   (`_ls_db_first_ts`), so a re-raise of an alarm that does not hold the slot keeps its schedule.
 - **Load:** every slot load (boot, resume, promotion) arms a 1 s planning round that rebuilds every open alarm's due

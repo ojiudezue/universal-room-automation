@@ -5264,33 +5264,6 @@ class UniversalRoomDatabase:
             _LOGGER.error("Error acknowledging all criticals: %s", e)
             return []
 
-    async def get_recent_acked_critical_keys(self, since: str) -> list[dict] | None:
-        """NM-REPEAT-SCHEDULE-GENTLE-1 (review D2-MED-2): distinct raw
-        (coordinator_id, hazard_type, location) of acknowledged, non-audit,
-        non-dry-run CRITICAL rows at or after ``since`` (bounded scan on the
-        timestamp index). ``None`` on ANY error."""
-        try:
-            async with self._db_read() as db:
-                cursor = await db.execute(
-                    """
-                    SELECT DISTINCT coordinator_id, hazard_type, location
-                    FROM notification_log
-                    WHERE severity = 'CRITICAL' AND acknowledged = 1
-                      AND message != '[audit]'
-                      AND COALESCE(dry_run, 0) = 0
-                      AND timestamp >= ?
-                    """,
-                    (since,),
-                )
-                rows = await cursor.fetchall()
-        except Exception as e:
-            _LOGGER.error("Error reading recently acked criticals: %s", e)
-            return None
-        return [
-            {"coordinator_id": r[0], "hazard_type": r[1], "location": r[2]}
-            for r in rows
-        ]
-
     async def get_unacked_critical_episodes(self) -> list[dict] | None:
         """NM multi-alarm D1: every distinct unacked CRITICAL alarm key.
 

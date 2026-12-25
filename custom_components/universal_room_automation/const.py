@@ -5423,14 +5423,9 @@ NM_LS_POST_ACK_REPAGE: Final = False
 # Q3 consumer side (fix-up D-MED-4): an acknowledged, still-present
 # life-safety hazard re-raised by its producer at the same or lower severity
 # stays quiet. How often NM asks the source whether the hazard has gone
-# inactive (then the next raise pages as a new episode). Must stay below
-# Safety's HAZARD_MIN_HOLD_S (300 s) so a clear is never missed.
+# verified clear (prune only; correctness rides on Safety's clear counter,
+# checked at every re-raise).
 NM_LS_ACKED_CLEAR_POLL_S: Final = 60
-# Review D2-MED-2: at load, acknowledged life-safety alarms raised within this
-# window whose hazard Safety still reports active are re-recorded as
-# "acknowledged and still present" (Q3 survives a restart/reload). Bounds the
-# scan. 0 = no restore (a restart re-pages a still-present hazard once).
-NM_LS_ACKED_RESTORE_WINDOW_S: Final = 604800
 # A timer this early still serves the offset (once). 0 = exact.
 NM_REPEAT_DUE_SLACK_S: Final = 5
 # A summary-only alarm whose line was not rendered in any summary for this

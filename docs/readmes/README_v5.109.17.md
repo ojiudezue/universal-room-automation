@@ -29,10 +29,10 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
   on both paths: NM's post-cooldown check, and a re-raise by Safety (its 1-min dedup and its severity-change
   re-dispatch). A re-raise at the same or lower severity writes one pre-acked `ls_acked_still_present` audit row and
   pages nothing; a higher severity pages as a new first alert. Every life-safety alarm an ack covers is recorded,
-  not only the slot alarm. NM asks Safety every 60 s; a record drops only after the hazard read inactive on every
-  poll for Safety's own clear hold (`HAZARD_MIN_HOLD_S`, 300 s), so a relapse inside the hold stays quiet. The
-  records are rebuilt at load from acknowledged life-safety rows of the last 7 days
-  (`NM_LS_ACKED_RESTORE_WINDOW_S`) whose hazard Safety reports active.
+  not only the slot alarm. A record ends when Safety VERIFIES the clear: Safety now counts, per type and location,
+  each time it removes a hazard after its 300 s clear hold (`hazard_clear_count`, additive). NM stores that count at
+  the ack and checks it at every re-raise: a changed count (cleared and came back) or no readable count pages; an
+  unchanged count (the same hazard, or a relapse inside the hold) stays quiet. The 60 s poll only prunes.
 - **All-clear** goes out on every channel a person was paged on, the first alert's channels included (it used to
   follow only the last round's channels). An alarm that clears before its first repeat still gets one.
 - **Every open alarm's due time is rebuilt at load** (boot, kill-switch resume, promotion after an ack): the first
@@ -62,8 +62,7 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
 | `NM_LS_POST_ACK_REPAGE` | False | operator Q3 |
 | `NM_REPEAT_DUE_SLACK_S` | 5 | timer jitter tolerance |
 | `NM_SUMMARY_LINE_TRIPWIRE_S` | 90000 | 25 h; 0 disables the trip-wire |
-| `NM_LS_ACKED_RESTORE_WINDOW_S` | 604800 | how far back the load rebuild looks for acknowledged alarms; 0 = no rebuild |
-| `NM_LS_ACKED_CLEAR_POLL_S` | 60 | how often NM asks Safety if an acknowledged hazard cleared; must stay below Safety's 300 s clear hold |
+| `NM_LS_ACKED_CLEAR_POLL_S` | 60 | how often NM prunes acknowledged records Safety has verified clear (housekeeping only) |
 
 ## Live validation (prospective)
 - **Live:** `sensor` NM diagnostics attribute `ls_next_due_at` exists and is `null` with no alarm (absent before).
@@ -78,8 +77,10 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
 - **Live:** no `nm.ls_progress_unreadable` or `nm.ls_summary_line_missing` anomaly after restart.
 
 ## Known limits
-- **Restart before Safety has evaluated:** if Safety does not yet report an acknowledged hazard active when NM loads,
-  no record is rebuilt and the next re-raise pages once (fail toward paging).
+- **Restart during an acknowledged, still-present alarm pages once (deliberate).** The acknowledged records live in
+  memory only and are not rebuilt at load: rebuilding from old acks risked silencing a genuinely new fire (review
+  D2R-HIGH-2). After a restart, Safety's re-raise of a hazard that was acknowledged and never cleared pages once as a
+  new episode. Rare: it needs a restart while an acknowledged alarm is still present.
 - **One extra page after a crash mid-round (accepted, reviews D-LOW-2 / B-LOW-3).** The progress row is written after
   the send. If HA dies between the send and the row, the restarted NM does not know the offset was served and pages
   it once more. Writing the row first would risk the opposite (a row for a page that never went out), which loses a

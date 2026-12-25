@@ -1047,6 +1047,10 @@ class SafetyCoordinator(BaseCoordinator):
         # first-all-clear time, per-sensor first-unavailable time. Ephemeral.
         self._hazard_raising_sensors: dict[str, set[str]] = {}
         self._hazard_clear_pending: dict[str, datetime] = {}
+        # NM-REPEAT-SCHEDULE-GENTLE-1 (review D2R-HIGH-1): per "type:location"
+        # count of verified clears (hold elapsed, key popped). Read by NM's
+        # acknowledged-and-still-present rule via hazard_clear_count.
+        self._hazard_clear_counts: dict[str, int] = {}
         self._sensor_unavailable_since: dict[str, datetime] = {}
         # NM multi-alarm §7A: per-contributor "reading clear since" stamp
         # (read-only bookkeeping for ls_clear_verdict; never feeds the raise
@@ -2945,6 +2949,8 @@ class SafetyCoordinator(BaseCoordinator):
         if (now - pending).total_seconds() < HAZARD_MIN_HOLD_S:
             return False
         self._pop_hazard_key(key)
+        base = key[:-4] if key.endswith(":roc") else key
+        self._hazard_clear_counts[base] = self._hazard_clear_counts.get(base, 0) + 1
         return True
 
     def _roc_sensor_recovered(
@@ -3479,6 +3485,12 @@ class SafetyCoordinator(BaseCoordinator):
     # =========================================================================
     # Teardown
     # =========================================================================
+
+    def hazard_clear_count(self, hazard_type: str, location: str) -> int:
+        """How many times ``type:location`` has been verified clear (its hold
+        elapsed and the key was removed). A relapse inside the hold does not
+        count. Consumed by NM's acknowledged-and-still-present rule."""
+        return int(self._hazard_clear_counts.get(f"{hazard_type}:{location}", 0))
 
     def is_hazard_active(self, hazard_type: str, location: str) -> bool:
         """Check if a specific hazard is still active (for NM re-fire logic).
