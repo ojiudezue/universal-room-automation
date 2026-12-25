@@ -1,0 +1,29 @@
+{
+  "format_version": "2.1",
+  "entry_id": "477",
+  "author": "ojiudezue",
+  "session_id": "claude_20261225_repeats_wigton_gap",
+  "timestamp": "2026-12-25T07:12:28Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Alarm repeats go gentle and push-only; Wigton runs a 4-degree gap with cooling kept",
+  "summary": "Operator asked whether alarms should 'repeat forever' and then judged even the safety ladder 'a bit much'. Chosen: repeats on push only, smoke/CO/flood at +5/+15/+30 min then every 6 h, intruder at +2/+10 min then summary lines only. Separately, after the overnight pass proved the ecobees rewrite sub-5 F ranges, Wigton moved to a 4 F gap, lowering heat 1 F rather than raising cool, because Omonele's complaint was cooling.",
+  "why": "Thirty days at Madrone had 745 repeat rows, every one on all four channels; intruder repeated every 30 s with no end. A repeat exists to make sure someone saw it, and past the first half hour more pings add noise, not safety. On Wigton, the form refuses a gap wider than the zone ranges, so one leg had to move; cooling was the household's stated priority.",
+  "alternatives_considered": [
+    "Proposed scheme with more early repeats (+2/+5/+10/+20/+30 then hourly) - operator chose gentler",
+    "Gap 5 interim (stops the thermostat fighting outright, but ranges widen 1-2 F)",
+    "Keep gap 3 and accept override notices"
+  ],
+  "implications": "The repeat change rides the life-safety path, so it is Tier 3 with an operator checkpoint before build and deploy. Gap 4 may not stop the rewrites, since the units' own Min Delta is 5; if the re-count shows about 1 in 4 still rewritten, only gap 5 or Omonele's thermostat setting ends it. My earlier 'Min Delta not needed' claim was wrong and is now corrected in her doc.",
+  "confidence": "medium",
+  "revisit_trigger": "If an unacknowledged real alarm is missed because repeats stopped too early, or if Wigton rewrites continue at gap 4.",
+  "refs": {
+    "cards": [
+      "NM-REPEAT-SCHEDULE-GENTLE-1",
+      "WIGTON-NARROW-RANGES-1"
+    ],
+    "docs": [
+      "docs/Coordinator/HVAC_ARCHITECTURE_STATE_OF_PLAY.md"
+    ]
+  }
+}
