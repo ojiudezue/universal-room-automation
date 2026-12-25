@@ -2780,6 +2780,24 @@ exit verify always reported "confirmed" and `sensor.<room>_lights_on` read 0.
 `er.async_entries_for_device`), or better, check the entities the room is
 configured to control. Fixed in v5.108.60 (`coordinator._get_entities_in_area`).
 
+### Bug Class #67 — Consumer-inferred episode boundary ⚠️
+
+**Symptom.** A consumer decides "is this the same incident or a new one?" from
+its own view of time (poll streaks, DB history windows) instead of asking the
+producer. In v5.109.17 NM's "stay quiet after acknowledge" rule went through
+three versions in one day: a first-inactive-poll drop (re-paged or not
+depending on poll timing), an inactive-for-the-whole-hold streak (started up to
+60 s late, so a re-ignition right after a real clear stayed silent), and a
+7-day rebuild from acked DB rows (brought Monday's acknowledgement back for
+Thursday's fire). Two of the three could silence a genuinely new hazard.
+
+**Anchor pattern.** The producer that owns the clear owns the boundary: Safety
+exposes a per-key clear counter, bumped in the ONE helper every removal goes
+through (`_pop_hazard_key`, plus manual clears and teardown) and tagged with a
+per-instance token so a rebuilt producer never matches. The consumer stores the
+value at acknowledge and treats "changed or unreadable" as a new incident. On a
+safety path, any uncertainty pages: prefer an extra page to a missed one.
+
 ### Bug Class Prevention
 
 **After discovering new bug class:**
