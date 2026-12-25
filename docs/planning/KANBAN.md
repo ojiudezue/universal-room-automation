@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T07:32:52-06:00_ - _Data commit: `3da9ca33954b`_ - _last_reconciled: 2026-12-25_
+_Generated: 2026-12-25T09:36:46-06:00_ - _Data commit: `c5db8a5186e1`_ - _last_reconciled: 2026-12-25_
 
 
 ## Columns
@@ -922,17 +922,19 @@ _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
 
 ### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#5 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **notifications** - status: **in_progress** - approval: **explicit**
-_created 2026-12-25 01:11 · updated 2026-12-25 09:35 · initial_
+_created 2026-12-25 01:11 · updated 2026-12-25 17:27 · initial_
 - **Problem / Solution:**
   - Problem: an unacknowledged alarm repeats on all four channels (push, Pushover, WhatsApp, iMessage); smoke/CO/flood repeat about 60 times in the first day and intruder alarms every 30 seconds with no end, so one false trip while away can ...
 - **Origin:** 2026-12-23/25 - Operator 12-23: 'Repeat forever? Is that ideal?'; 12-25: 'Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both'; picked the gentler option.
 - **Why:** Measured 30 days at Madrone: 745 repeat rows, every one on all four channels. Repeats exist to make sure someone saw it; after the first half hour more pings add noise, not safety.
-- **Next:** Builder fixes D2R-HIGH-1/2 -> D re-check -> orchestrator drills + one full suite -> operator Tier-3 deploy go (with G2 intruder-summary timing and G3 WhatsApp/iMessage escalation questions).
+- **Next:** Builder adds G2 6-hourly intruder push -> focused check + drill -> deploy v5.109.17 -> restart Madrone (away) and Wigton (awake) -> live check + README.
 - **Tags:** tier-3, life-safety-path
-- **Forensic keys (3):**
+- **Forensic keys (5):**
   - `operator_2026-12-25_scheme`: Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both (doesn't have to be the same though it can) -> picked 'Yes, but gentler': smoke/CO/flood +5, +15, +30 min then every 6 h; intruder +2, +10 min then ...
   - `operator_2026-12-25_answers`: Build: 'Build (Recommended)'. Speech: 'Hmm. No announcement yet or builds it but needs to be activated and a speaker set. First alert only'. Pushover: 'No, phone push only (Recommended)'. After ack with hazard still present: 'Stay quiet'.
   - `fixup_status_2026_12_25`: Five reviews -> fix-up 16c551300 (all MUST FIX + LOWs; 72 drilled sites RED). Orchestrator drills RED: stay-quiet block, severity-increase branch, first-row anchor. D re-review: 3 MEDIUM Q3 leaks (bulk ack, restart, relapse timing) -> d2...
+  - `operator_2026_12_25_deploy_checkpoint`: Tier-3 deploy go: 'Deploy (Recommended)'. G2 intruder after +10 min: 'Add a 6-hourly push (Recommended)' (push every 6 h until acked, plus the summary line). G3: 'Keep one escalation (Recommended)' (one WhatsApp+iMessage at the last fast...
+  - `final_review_2026_12_25`: Fix-ups through 556566dde: Safety per-key clear counter (bumped on every removal, per-instance token) ends Q3 records; rebuild-at-load removed (restart pages once). D final: SHIP. Orchestrator drills RED. Full suite 26,485 passed / 0 fai...
 
 ## 🔍 Review (3)
 _under review_
