@@ -1,0 +1,35 @@
+{
+  "format_version": "2.1",
+  "entry_id": "476",
+  "author": "ojiudezue",
+  "session_id": "claude_20261224_overnight",
+  "timestamp": "2026-12-24T08:22:47Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "Parked triggers get stored read-only queries; the Wigton 'minimum delta not needed' claim is reversed",
+  "summary": "Parked cards can carry one SQL query that the overnight pass runs. The ecobees do rewrite 3 F gaps, so the thermostat setting is needed after all.",
+  "why": "A parked card is only safe if someone notices its trigger. Checking by hand on 12-24 found two more that had fired unseen: VISION-P3-FIRST-SET-1 (29 rows since 11-14) and GUEST-FP-RESIDUALS-1 (up to 13 guest entries a day, 11-28 to 12-09). The checker treats a query that cannot run as an error, never as quiet, because a false all-clear drops the problem from every later check. Separately, URA's 3 F gap at Wigton looked accepted on 12-23, but over a full day 9 of 40 narrow writes came back as exactly 5 F within 3 s, on all three units.",
+  "alternatives_considered": [
+    "Date triggers only, through the existing due: field: no code, but cannot see event triggers, which are the ones that were missed.",
+    "Have the checker re-lane cards itself: rejected, a hit still needs judgement (guest mode had fired and then stopped).",
+    "Put Wigton's gap back to 5 F at once: kept as the fallback; lowering the ecobee minimum keeps the household's narrower ranges."
+  ],
+  "implications": "Whoever parks a card on a database event should store the query and first prove it matches a known row: the camera query looked quiet only because it searched the wrong column. notification_log keeps about 30 days, so older 'never fired' claims cannot be made from it. The checker is on fix/overnight-1224-trigger-check, not merged. Until the Wigton setting changes, rewrites will keep appearing as manual overrides.",
+  "confidence": "high on the measurements; low on why guest mode stopped (v5.108.55 shipped about six hours after the last entry, and real guests leaving would look the same)",
+  "revisit_trigger": "4 or more guest entries in 3 days, or Wigton narrow writes still rewritten to 5 F after Heat/Cool Min Delta is set to 3.",
+  "refs": {
+    "entries": [
+      "467",
+      "472"
+    ],
+    "cards": [
+      "PARKED-TRIGGER-WATCH-1",
+      "WIGTON-NARROW-RANGES-1",
+      "GUEST-FP-RESIDUALS-1",
+      "VISION-P3-FIRST-SET-1"
+    ],
+    "docs": [
+      "docs/Coordinator/HVAC_ARCHITECTURE_STATE_OF_PLAY.md"
+    ]
+  }
+}

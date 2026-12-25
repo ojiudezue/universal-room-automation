@@ -1,6 +1,6 @@
 """Switch platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.14
+# Universal Room Automation vv5.109.15
 # Build: 2026-01-02
 # File: switch.py
 #

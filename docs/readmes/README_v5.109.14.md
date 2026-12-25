@@ -83,3 +83,8 @@ the house is asleep).
 | D3 | PASS (so far) | 0 `route_reason='repeat'` rows since restart |
 | D6 | PASS, partly | `sensor.ura_notification_manager_notification_diagnostics` recipients_source=`stored`, derive_misses=2 (N_house not precomputed; recorded as observed) |
 | D2, D4, D5, D7, Wigton | PENDING | need the first night, the next summary, a daytime exterior person and the Wigton restart; due on NM-ALERTS-SIMPLICITY-1 |
+| D2 Madrone, first day (2026-12-24 02:00) | PASS (so far) | `quiet_hours_suppressed` non-pref_off = 0; 67 held rows `delivered=2`; 45 newer rows (from 12-23 23:58Z) wait for the next summary |
+| D3 Madrone, first day | PASS | 0 `route_reason='repeat'` rows since the 12-23 02:57 restart |
+| D4 | PENDING | Madrone away; needs a daytime exterior person with someone home |
+| D5 | PENDING | line grouping (`×N`) not checked |
+| Wigton | NOT RUNNING | installed, not restarted since 12-22 22:04 |

@@ -1,6 +1,6 @@
 """Sensor platform for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.14
+# Universal Room Automation vv5.109.15
 # Build: 2026-01-04
 # File: sensor.py
 # v3.3.1.3: Fixed PersonLikelyNextRoomSensor/PersonCurrentPathSensor __init__ signature
@@ -15786,6 +15786,8 @@ class NMAlertStateSensor(AggregationEntity, SensorEntity):
             "cooldown_remaining_seconds": getattr(nm, "_cooldown_remaining", 0),
             "repeat_timer_active": getattr(nm, "_repeat_unsub", None) is not None,
             "messaging_suppressed": getattr(nm, "_messaging_suppressed", False),
+            # NM multi-alarm D6: other unacked life-safety alarms.
+            "ls_other_count": len(getattr(nm, "_ls_others_snapshot", None) or []),
         }
         return attrs
 

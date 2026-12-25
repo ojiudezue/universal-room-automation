@@ -282,6 +282,12 @@ _LIFE_SAFETY_REARM_TYPES = frozenset({
 })
 # Only these types drop an unavailable contributor (§4-J); everything else
 # (smoke, CO, leak, flooding, fire) is fail-safe keep.
+# NM multi-alarm §7A (stop on clear): the only life-safety classes whose
+# unacked alarm may stop on a VERIFIED clear. Everything else latches until
+# ack: water_leak (every CRITICAL one is a ROC humidity rise, which a dry
+# binary sensor proves nothing about), intruder, fire, freeze_risk, extras.
+LS_CLEARABLE_HAZARDS = frozenset({"smoke", "carbon_monoxide", "flooding"})
+
 _UNAVAILABLE_DROP_TYPES = frozenset({
     "high_humidity", "low_humidity", "freeze_risk", "overheat",
     "high_co2", "high_tvoc", "hvac_failure",
@@ -1042,6 +1048,16 @@ class SafetyCoordinator(BaseCoordinator):
         self._hazard_raising_sensors: dict[str, set[str]] = {}
         self._hazard_clear_pending: dict[str, datetime] = {}
         self._sensor_unavailable_since: dict[str, datetime] = {}
+        # NM multi-alarm §7A: per-contributor "reading clear since" stamp
+        # (read-only bookkeeping for ls_clear_verdict; never feeds the raise
+        # path). Ready only after a clean discovery + subscribe + seed.
+        self._ls_clear_since: dict[str, datetime] = {}
+        # NM multi-alarm review D-L2: every sensor that ever raised a
+        # clearable key this run ("type:location"); never shrinks on
+        # recovery, so a moved / removed raiser can't be dropped from the
+        # contributor set and give a false clear.
+        self._ls_raisers: dict[str, set[str]] = {}
+        self._ls_clear_ready: bool = False
         self._deduplicator = AlertDeduplicator()
         # Separate window for the test_safety_hazard service so a test page
         # never stamps (and suppresses) a real hazard's dedup key.
@@ -1271,6 +1287,11 @@ class SafetyCoordinator(BaseCoordinator):
             self._build_room_mappings()
             self._discover_sensors()
             self._subscribe_to_sensors()
+            # NM multi-alarm §7A (M2): ready only when mapping, discovery,
+            # subscription and the clear-stamp seed all completed; any
+            # exception above jumps past this and leaves it False.
+            self._ls_seed_clear_stamps()
+            self._ls_clear_ready = True
 
             # Periodic check for sustained conditions (flooding, humidity)
             unsub = async_track_time_interval(
@@ -1285,6 +1306,12 @@ class SafetyCoordinator(BaseCoordinator):
             self._unsub_listeners.append(unsub_save)
         except Exception:
             _LOGGER.exception("Error during safety discovery (non-fatal)")
+        if not self._ls_clear_ready:
+            _LOGGER.warning(
+                "Safety: life-safety clear verdicts disabled this boot "
+                "(discovery/subscription/seed did not complete); unacked "
+                "alarms latch until ack"
+            )
 
         _LOGGER.info(
             "Safety Coordinator set up: %d binary sensors, %d numeric sensors",
@@ -1585,6 +1612,9 @@ class SafetyCoordinator(BaseCoordinator):
         """Handle safety sensor state change."""
         entity_id = event.data.get("entity_id", "")
         new_state = event.data.get("new_state")
+        # NM multi-alarm §7A (H2): clear-stamp bookkeeping runs BEFORE every
+        # early return below (removed entity, unavailable/unknown).
+        self._ls_stamp_transition(entity_id, event.data.get("old_state"), new_state)
         if new_state is None:
             return
 
@@ -2483,6 +2513,12 @@ class SafetyCoordinator(BaseCoordinator):
         # §4-0-rev3: register the contributor + cancel any pending clear
         # BEFORE the not-is_new early return (else a second raiser is lost).
         self._hazard_raising_sensors.setdefault(key, set()).add(hazard.sensor_id)
+        if hazard.type.value in LS_CLEARABLE_HAZARDS:
+            self._ls_raisers.setdefault(
+                f"{hazard.type.value}:{hazard.location}", set(),
+            ).update(
+                sid for sid in str(hazard.sensor_id or "").split(",") if sid
+            )
         self._sensor_unavailable_since.pop(hazard.sensor_id, None)
         had_pending_clear = key in self._hazard_clear_pending
         self._hazard_clear_pending.pop(key, None)
@@ -3478,8 +3514,194 @@ class SafetyCoordinator(BaseCoordinator):
             return True
         return False
 
+    # =========================================================================
+    # NM multi-alarm §7A: verified-clear verdict (read side only)
+    # =========================================================================
+
+    def _ls_contributor_kind(self, entity_id: str) -> str | None:
+        """'binary' for a smoke / leak binary sensor, 'co' for a numeric CO
+        sensor, else None (not a stop-on-clear contributor)."""
+        hz = self._binary_sensors.get(entity_id)
+        if hz is not None and str(hz) in (
+            HazardType.SMOKE.value, HazardType.WATER_LEAK.value,
+        ):
+            return "binary"
+        if self._numeric_sensors.get(entity_id) == "co":
+            return "co"
+        return None
+
+    @staticmethod
+    def _ls_co_clear_line() -> float:
+        """Lowest band at which Safety raises CO, minus the CO clear offset
+        (read from the constants, never copied)."""
+        return float(
+            min(NUMERIC_THRESHOLDS[HazardType.CARBON_MONOXIDE].values())
+        ) - float(CO_CLEAR_OFFSET_PPM)
+
+    def _ls_side(self, entity_id: str, state_value: Any) -> str:
+        """'clear' / 'hazard' / 'unknown' for one contributor reading.
+        Unavailable / unknown / missing is faulty equipment: never clear."""
+        kind = self._ls_contributor_kind(entity_id)
+        if kind is None or state_value is None:
+            return "unknown"
+        value = str(state_value)
+        if value in _UNAVAILABLE_STATES:
+            return "unknown"
+        if kind == "binary":
+            if value == "on":
+                return "hazard"
+            if value == "off":
+                return "clear"
+            return "unknown"
+        try:
+            ppm = float(value)
+        except (TypeError, ValueError):
+            return "unknown"
+        return "hazard" if ppm > self._ls_co_clear_line() else "clear"
+
+    def _ls_stamp_transition(
+        self, entity_id: str, old_state: Any, new_state: Any,
+    ) -> None:
+        """Stamp ``now`` on any transition INTO the clear side from a
+        non-clear prior (hazard, unavailable/unknown, no prior, or no stamp);
+        delete the stamp on any move OFF the clear side. A value change that
+        stays clear keeps the stamp. Never raises into the listener."""
+        try:
+            if self._ls_contributor_kind(entity_id) is None:
+                return
+            new_side = self._ls_side(
+                entity_id, getattr(new_state, "state", None),
+            )
+            if new_side != "clear":
+                self._ls_clear_since.pop(entity_id, None)
+                return
+            old_side = self._ls_side(
+                entity_id, getattr(old_state, "state", None),
+            )
+            if entity_id not in self._ls_clear_since or old_side != "clear":
+                self._ls_clear_since[entity_id] = dt_util.utcnow()
+        except Exception:  # noqa: BLE001 - bookkeeping must never break raise
+            self._ls_clear_since.pop(entity_id, None)
+            _LOGGER.debug("Safety clear stamp failed", exc_info=True)
+
+    def _ls_seed_clear_stamps(self) -> None:
+        """Setup seed: every contributor reading clear now gets ``now``, so a
+        hazard that cleared while HA was down clears only after the hold."""
+        now = dt_util.utcnow()
+        for eid in list(self._binary_sensors) + list(self._numeric_sensors):
+            if self._ls_contributor_kind(eid) is None:
+                continue
+            st = self.hass.states.get(eid)
+            if self._ls_side(eid, getattr(st, "state", None)) == "clear":
+                self._ls_clear_since[eid] = now
+
+    def _ls_contributors(self, hazard_type: str, location: str) -> list[str]:
+        """Contributors of an alarm key (§7A rule 4)."""
+        if hazard_type == HazardType.SMOKE.value:
+            return [
+                eid for eid, hz in self._binary_sensors.items()
+                if str(hz) == HazardType.SMOKE.value
+                and self._sensor_locations.get(eid) == location
+            ]
+        if hazard_type == HazardType.CARBON_MONOXIDE.value:
+            return [
+                eid for eid, st in self._numeric_sensors.items()
+                if st == "co" and self._sensor_locations.get(eid) == location
+            ]
+        if hazard_type == HazardType.FLOODING.value:
+            leaks = [
+                eid for eid, hz in self._binary_sensors.items()
+                if str(hz) == HazardType.WATER_LEAK.value
+            ]
+            if ", " in location:
+                # Multi-sensor joined form (sorted join): house-wide set.
+                return leaks
+            # Sustained single-room form: that room's sensors only (M4).
+            return [
+                eid for eid in leaks
+                if self._sensor_locations.get(eid) == location
+            ]
+        return []
+
+    def ls_clear_verdict_detail(
+        self, hazard_type: str | None, location: str | None, hold_s: float,
+    ) -> tuple[str, str]:
+        """NM multi-alarm §7A producer: ``(verdict, reason)``.
+
+        verdict is ``"cleared"`` only when the class is clearable, Safety is
+        ready, at least one contributor exists, every contributor reads a
+        definite clear state and has done so continuously for ``hold_s``.
+        Anything else is ``"active"`` or ``"unknown"`` (never an exit).
+        Sync, no await, no DB. Does not read or change the raise path,
+        ``is_hazard_active`` or ``_hazard_clear_pending``."""
+        hz = str(hazard_type or "").lower()
+        loc = str(location or "")
+        if not hz or not loc:
+            return ("unknown", "empty_key")
+        if not self.enabled:
+            return ("unknown", "disabled")
+        if not self._ls_clear_ready:
+            return ("unknown", "not_ready")
+        if hz not in LS_CLEARABLE_HAZARDS:
+            return ("unknown", "latch_class")
+        contributors = self._ls_contributors(hz, loc)
+        if not contributors:
+            return ("unknown", "no_contributors")
+        raisers = self._ls_raisers.get(f"{hz}:{loc}")
+        if raisers and not raisers <= set(contributors):
+            # A sensor that raised this alarm is no longer mapped here
+            # (moved / removed / replaced): its state can't be verified.
+            return ("unknown", "raiser_moved")
+        sides = {}
+        for eid in contributors:
+            st = self.hass.states.get(eid)
+            sides[eid] = self._ls_side(eid, getattr(st, "state", None))
+        if any(side == "unknown" for side in sides.values()):
+            return ("unknown", "dead")
+        if any(side == "hazard" for side in sides.values()):
+            return ("active", "hazard")
+        exact = f"{hz}:{loc}"
+        for key in (exact, f"{exact}:roc"):
+            if key in self._active_hazards and self._hazard_raising_sensors.get(key):
+                return ("active", "raising")
+        if any(eid not in self._ls_clear_since for eid in contributors):
+            return ("unknown", "unstamped")
+        now = dt_util.utcnow()
+        for eid in contributors:
+            if (now - self._ls_clear_since[eid]).total_seconds() < float(hold_s):
+                return ("active", "holding")
+        return ("cleared", "held")
+
+    def ls_unverified_sensors(
+        self, hazard_type: str | None, location: str | None,
+    ) -> list[str]:
+        """Friendly names of an alarm's contributors that cannot read clear
+        right now (offline / unknown), plus any raiser no longer mapped to
+        the key. Display only (the 'cannot verify its clear' notice)."""
+        hz = str(hazard_type or "").lower()
+        loc = str(location or "")
+        contributors = self._ls_contributors(hz, loc) if hz and loc else []
+        names: list[str] = []
+        for eid in contributors:
+            st = self.hass.states.get(eid)
+            if self._ls_side(eid, getattr(st, "state", None)) == "unknown":
+                attrs = getattr(st, "attributes", None) or {}
+                names.append(str(attrs.get("friendly_name") or eid))
+        for eid in sorted(self._ls_raisers.get(f"{hz}:{loc}", set()) - set(contributors)):
+            names.append(f"{eid} (no longer mapped here)")
+        return names
+
+    def ls_clear_verdict(
+        self, hazard_type: str | None, location: str | None, hold_s: float,
+    ) -> str:
+        """``"active"`` / ``"cleared"`` / ``"unknown"`` (see the detail form)."""
+        return self.ls_clear_verdict_detail(hazard_type, location, hold_s)[0]
+
     async def async_teardown(self) -> None:
         """Tear down the Safety Coordinator."""
+        # NM multi-alarm §7A (N1c): readiness drops FIRST, before any await
+        # or any dict is cleared, so no verdict reads a half-torn state.
+        self._ls_clear_ready = False
         # v3.6.0.10: Save rate baselines before teardown
         try:
             await self._save_rate_baselines()
@@ -3516,4 +3738,6 @@ class SafetyCoordinator(BaseCoordinator):
         self._humidity_hazard_fired.clear()
         self._humidity_swing_fired.clear()
         self._sensor_units.clear()
+        self._ls_clear_since.clear()
+        self._ls_raisers.clear()
         _LOGGER.info("Safety Coordinator torn down")

@@ -89,8 +89,9 @@ async def test_smoke_keeps_slot_when_perimeter_critical_arrives(monkeypatch, clo
     await rig.nm.async_acknowledge()
     assert episode in rig.nm._ack_registry
     assert rig.nm.alert_state == AlertState.COOLDOWN
+    # NM multi-alarm §7 step 2: the slot ack is location-aware.
     rig.db.acknowledge_notification.assert_awaited_once_with(
-        coordinator_id="safety", hazard_type="smoke"
+        coordinator_id="safety", hazard_type="smoke", location="Garage"
     )
 
 
@@ -279,6 +280,15 @@ async def test_restart_recovery_stale_life_safety_does_not_displace_fresh_row(
     clock.advance(60)
     rig = Rig(monkeypatch, clock)
     rig.nm.hass.data[nm_mod.DOMAIN]["database"] = db
+    # NM multi-alarm review D-M1 (deliberately changed): an old life-safety
+    # alarm is swept at boot only when Safety verifies its clear. Here the
+    # Garage detector has read clear for an hour, so it is swept.
+    from datetime import timedelta
+    _eid = "binary_sensor.smoke_garage"
+    from types import SimpleNamespace
+    rig.safety._test_states[_eid] = SimpleNamespace(state="off", attributes={})
+    rig.safety._ls_clear_since[_eid] = nm_mod.dt_util.utcnow() - timedelta(hours=1)
+    rig.safety._ls_clear_ready = True
     await rig.nm._recover_state_from_db()
     await _drain(db)
     assert rig.nm.alert_state == AlertState.REPEATING
@@ -510,7 +520,11 @@ async def test_plain_ack_on_high_slot_leaves_backlog_criticals(
     }
     await rig.nm._process_inbound_reply("person.guest", "pushover", "ack")
     await db._write_queue.join()
-    assert rig.nm.alert_state == AlertState.COOLDOWN
+    # NM multi-alarm (Q2, deliberately changed): the backlog is untouched,
+    # and the still-unacked smoke alarm is promoted into the slot and
+    # repeats instead of sitting silent until a restart.
+    assert rig.nm.alert_state == AlertState.REPEATING
+    assert rig.nm._active_alert_data["hazard_type"] == "smoke"
     assert _unacked(db) == ["exterior_person", "smoke"]
     await _drain(db)
 

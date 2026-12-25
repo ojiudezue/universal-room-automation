@@ -94,33 +94,38 @@ def test_fix2_ladder_kill_switch_documented():
     assert "PHASE1_WINDOW_S == 0" in CONST_SRC
 
 
-def test_fix2_interval_helper_gates_life_safety_first():
-    """Life-safety cadence is unchanged — the ladder must NOT apply to
-    life-safety hazards (safety contract preserved)."""
-    tree = ast.parse(NM_SRC)
-    body = None
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.FunctionDef)
-            and node.name == "_repeat_interval_for_active_alert"
-        ):
-            body = ast.get_source_segment(NM_SRC, node)
-            break
-    assert body is not None
-    # Life-safety branch appears BEFORE the ladder in the CODE body
-    # (strip the docstring first — it names identifiers in prose order).
-    code_only = body.split('"""', 2)[-1]
-    ls_idx = code_only.find("return NM_REPEAT_INTERVAL_LIFE_SAFETY")
-    ladder_idx = code_only.find("NM_REPEAT_PHASE1_WINDOW_S")
-    assert 0 < ls_idx < ladder_idx, "life-safety must gate before ladder"
-    # Kill-switch → legacy flat cadence.
-    assert "NM_REPEAT_INTERVAL_NON_LIFE_SAFETY" in body
-    # Ladder returns phase intervals.
-    assert "NM_REPEAT_PHASE1_S" in body
-    assert "NM_REPEAT_PHASE2_S" in body
-    # Daily bucket = 86400.
-    assert "86400" in body
+def _real_dt(monkeypatch, nm):
+    """Bind a clean dt for the module that defined this NotificationManager:
+    sibling files stub dt_util at collection, and one leaks a naive
+    utcnow into homeassistant.util.dt itself (scoped, restored)."""
+    import sys
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from homeassistant.util import dt as real_dt
+    monkeypatch.setattr(
+        sys.modules[type(nm).__module__], "dt_util",
+        SimpleNamespace(
+            parse_datetime=real_dt.parse_datetime,
+            utcnow=lambda: datetime.now(timezone.utc),
+            UTC=timezone.utc,
+        ),
+    )
 
+
+def test_fix2_interval_helper_gates_life_safety_first(monkeypatch):
+    """Life-safety cadence is unchanged — the ladder must NOT apply to
+    life-safety hazards. Behavioural (NM multi-alarm: was a source-AST
+    order check on the slot wrapper, which now delegates)."""
+    import test_notification_manager as _tnm
+
+    nm = _tnm.NotificationManager(_tnm._make_hass(), _tnm._make_config())
+    _real_dt(monkeypatch, nm)
+    old = "2020-01-01T00:00:00+00:00"  # deep in the daily ladder band
+    # intruder never reaches the ladder: 30 s at any age.
+    assert nm._repeat_interval_for("intruder", old) == 30
+    assert nm._repeat_interval_for("reserve_soc", old) == 86400
+    nm._active_alert_data = {"hazard_type": "intruder", "created_at": old}
+    assert nm._repeat_interval_for_active_alert() == 30
 
 def test_fix2_phase_boundaries_are_correct():
     """Verify the ladder boundaries — this is the functional intent.
@@ -610,9 +615,20 @@ def test_low_a7_ack_audit_row_encodes_safe_word_source_and_authority():
 # ---------------------------------------------------------------------------
 # Fix-up (2026-08-03): LOW-A5 — tz-aware coercion in age helper
 # ---------------------------------------------------------------------------
-def test_low_a5_unacked_age_helper_uses_parse_datetime_and_tz_coerce():
-    fn_src = _load_fn(NM_SRC, "_unacked_critical_age_s")
-    assert fn_src is not None
-    assert "parse_datetime" in fn_src
-    assert "tzinfo is None" in fn_src
-    assert "dt_util.UTC" in fn_src or "timezone.utc" in fn_src
+def test_low_a5_unacked_age_helper_uses_parse_datetime_and_tz_coerce(monkeypatch):
+    """Behavioural (was a source grep): a tz-naive created_at is read as
+    UTC, an unparseable one is age 0, and the slot wrapper equals _age_s."""
+    import test_notification_manager as _tnm
+    from datetime import datetime, timedelta, timezone
+
+    nm = _tnm.NotificationManager(_tnm._make_hass(), _tnm._make_config())
+    _real_dt(monkeypatch, nm)
+    now = datetime.now(timezone.utc)
+    naive = (now - timedelta(seconds=600)).replace(tzinfo=None).isoformat()
+    assert 595 <= nm._age_s(naive) <= 700
+    assert nm._age_s("not-a-time") == 0
+    assert nm._age_s(None) == 0
+    nm._active_alert_data = {"created_at": naive}
+    assert 595 <= nm._unacked_critical_age_s() <= 700
+    nm._active_alert_data = None
+    assert nm._unacked_critical_age_s() == 0

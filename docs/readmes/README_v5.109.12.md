@@ -44,3 +44,4 @@ Doing step 2 without step 1 makes the unit rewrite URA's narrower range, and the
 | Form accepts 3 | PASS | Master Suite → Thermostat form: number selector min 3.0, max 10.0, default 5.0 |
 | No new URA errors | PASS | Core log scan after restart at both houses: no `universal_room_automation` ERROR/Traceback lines |
 | Gap change applies without restart | In-suite only | `test_zm_save_gap_change_reaches_wire_range_without_restart`; live once Omonele lowers the ecobee minimum and the gap is set to 3 |
+| Gap 3 live at Wigton (set 12-23 01:20) | FAIL (2026-12-24 02:00) | 9 of 40 URA writes with a gap under 5 F were rewritten by the ecobee to a 5 F gap within 3 s, all three units; read as manual changes. The units' own Heat/Cool Min Delta must go to 3 first (WIGTON-NARROW-RANGES-1) |
