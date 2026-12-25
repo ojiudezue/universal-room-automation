@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T17:27:32-06:00_ - _Data commit: `d6b45384cac5`_ - _last_reconciled: 2026-12-25_
+_Generated: 2026-12-25T17:34:36-06:00_ - _Data commit: `441d7ebfbce8`_ - _last_reconciled: 2026-12-25_
 
 
 ## Columns
@@ -13,11 +13,11 @@ _Generated: 2026-12-25T17:27:32-06:00_ - _Data commit: `d6b45384cac5`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 30 |
-| 🔨 In progress | 5 |
+| 🔨 In progress | 4 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 49 |
 | ⏳ Waiting on me (Claude) | 6 |
-| 🚀 Shipped (organic open) | 9 |
+| 🚀 Shipped (organic open) | 10 |
 | 🅿️ Parked | 163 |
 | ✅ Done | 563 |
 
@@ -769,7 +769,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (5)
+## 🔨 In progress (4)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -919,22 +919,6 @@ _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
   - `applied_2026_10_17`: Operator-approved, applied 2026-10-18 02:41 CDT via a one-shot token, read back OK. G4 retune: anti_interference ON for Chinenye (0xa4c138a55ceaf91b), Gym, Living Room, Master Bath; Gym static 10->6; Master Bath fading 60->120; Master Be...
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
-
-### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#5 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
-thread: **notifications** - status: **in_progress** - approval: **explicit**
-_created 2026-12-25 01:11 · updated 2026-12-25 17:27 · initial_
-- **Problem / Solution:**
-  - Problem: an unacknowledged alarm repeats on all four channels (push, Pushover, WhatsApp, iMessage); smoke/CO/flood repeat about 60 times in the first day and intruder alarms every 30 seconds with no end, so one false trip while away can ...
-- **Origin:** 2026-12-23/25 - Operator 12-23: 'Repeat forever? Is that ideal?'; 12-25: 'Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both'; picked the gentler option.
-- **Why:** Measured 30 days at Madrone: 745 repeat rows, every one on all four channels. Repeats exist to make sure someone saw it; after the first half hour more pings add noise, not safety.
-- **Next:** Builder adds G2 6-hourly intruder push -> focused check + drill -> deploy v5.109.17 -> restart Madrone (away) and Wigton (awake) -> live check + README.
-- **Tags:** tier-3, life-safety-path
-- **Forensic keys (5):**
-  - `operator_2026-12-25_scheme`: Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both (doesn't have to be the same though it can) -> picked 'Yes, but gentler': smoke/CO/flood +5, +15, +30 min then every 6 h; intruder +2, +10 min then ...
-  - `operator_2026-12-25_answers`: Build: 'Build (Recommended)'. Speech: 'Hmm. No announcement yet or builds it but needs to be activated and a speaker set. First alert only'. Pushover: 'No, phone push only (Recommended)'. After ack with hazard still present: 'Stay quiet'.
-  - `fixup_status_2026_12_25`: Five reviews -> fix-up 16c551300 (all MUST FIX + LOWs; 72 drilled sites RED). Orchestrator drills RED: stay-quiet block, severity-increase branch, first-row anchor. D re-review: 3 MEDIUM Q3 leaks (bulk ack, restart, relapse timing) -> d2...
-  - `operator_2026_12_25_deploy_checkpoint`: Tier-3 deploy go: 'Deploy (Recommended)'. G2 intruder after +10 min: 'Add a 6-hourly push (Recommended)' (push every 6 h until acked, plus the summary line). G3: 'Keep one escalation (Recommended)' (one WhatsApp+iMessage at the last fast...
-  - `final_review_2026_12_25`: Fix-ups through 556566dde: Safety per-key clear counter (bumped on every removal, per-instance token) ends Q3 records; rebuild-at-load removed (restart pages once). D final: SHIP. Orchestrator drills RED. Full suite 26,485 passed / 0 fai...
 
 ## 🔍 Review (3)
 _under review_
@@ -2187,7 +2171,7 @@ _created 2026-10-04 01:00 · updated 2026-12-25 06:57_
   - `recount_2026_10_19_overnight`: RECOUNT DONE (per your 10-17 instruction). Recorder, sensor.envoy_482543015950_current_battery_discharge unavailable episodes by local day: 10-11 9 drops/266 min down, 10-12 4/297, 10-13 4/145, 10-14 13/109, 10-15 1/586, 10-16 1/714, 10-...
   - `INSTANCE_2026_10_24_2311_reverted_page`: CRITICAL envoy_write_verification page at 23:11:04 CDT 10-24 (4 channels; acked 00:39 by safe word). URA DB ura_activity_log reserve_write rows: 21:00:39 CDT commanded 15 (pre_state 11, reference local); 23:11:04.134 re-issued 15 (pre_st...
 
-## 🚀 Shipped (organic open) (9)
+## 🚀 Shipped (organic open) (10)
 _live, awaiting proof_
 
 ### `V9-WIGTON-ENERGY-TAB-1` - Wigton v9 gets an Energy tab built around its car charger — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -2419,6 +2403,24 @@ _created 2026-12-20 10:40 · updated 2026-12-21 15:41 · refined ×7_
   - `orchestrator_verify_2026_12_21`: My own drills on garage-car-count 21ea9295c: removing the person check on car bindings -> RED; bypassing the 5 s seen hold -> RED; waiver always on -> RED; baseline green, git clean. Grep: no added line emits open_cover; note_car_entry o...
   - `INSTANCE_2026-12-21_live`: v5.109.5 deployed 15:08 (combined with v5.109.3/4) and v5.109.6 15:24 (publishes the controller snapshot on sensor.ura_security_coordinator_security_armed_state, unrecorded, 2.8 KB). Madrone config done 15:17-15:22: perimeter list +camer...
   - `INSTANCE_2026-12-21_v5_109_7`: v5.109.7 live 15:38: garage_auto_car_sources Garage A -> camera.garage_a_2, Garage B -> camera.garage_b_2 (derived, no health notes); Garage A approach legs = doorbell_lite + g5_bullet vehicle sensors; no URA errors. Review MED-1 (boot-t...
+
+### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#10 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+thread: **notifications** - status: **shipped_organic** - approval: **explicit**
+_created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
+- **Problem / Solution:**
+  - Problem: an unacknowledged alarm repeats on all four channels (push, Pushover, WhatsApp, iMessage); smoke/CO/flood repeat about 60 times in the first day and intruder alarms every 30 seconds with no end, so one false trip while away can ...
+- **Origin:** 2026-12-23/25 - Operator 12-23: 'Repeat forever? Is that ideal?'; 12-25: 'Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both'; picked the gentler option.
+- **Why:** Measured 30 days at Madrone: 745 repeat rows, every one on all four channels. Repeats exist to make sure someone saw it; after the first half hour more pings add noise, not safety.
+- **Next:** Dispose on the first real life-safety alarm (query notification_log for the discriminator), or by 2027-01-08 convert to the existing ls trip-wires and close.
+- **Tags:** tier-3, life-safety-path
+- **Forensic keys (7):**
+  - `operator_2026-12-25_scheme`: Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both (doesn't have to be the same though it can) -> picked 'Yes, but gentler': smoke/CO/flood +5, +15, +30 min then every 6 h; intruder +2, +10 min then ...
+  - `operator_2026-12-25_answers`: Build: 'Build (Recommended)'. Speech: 'Hmm. No announcement yet or builds it but needs to be activated and a speaker set. First alert only'. Pushover: 'No, phone push only (Recommended)'. After ack with hazard still present: 'Stay quiet'.
+  - `fixup_status_2026_12_25`: Five reviews -> fix-up 16c551300 (all MUST FIX + LOWs; 72 drilled sites RED). Orchestrator drills RED: stay-quiet block, severity-increase branch, first-row anchor. D re-review: 3 MEDIUM Q3 leaks (bulk ack, restart, relapse timing) -> d2...
+  - `operator_2026_12_25_deploy_checkpoint`: Tier-3 deploy go: 'Deploy (Recommended)'. G2 intruder after +10 min: 'Add a 6-hourly push (Recommended)' (push every 6 h until acked, plus the summary line). G3: 'Keep one escalation (Recommended)' (one WhatsApp+iMessage at the last fast...
+  - `final_review_2026_12_25`: Fix-ups through 556566dde: Safety per-key clear counter (bumped on every removal, per-instance token) ends Q3 records; rebuild-at-load removed (restart pages once). D final: SHIP. Orchestrator drills RED. Full suite 26,485 passed / 0 fai...
+  - `validated_2026_12_25`: Live 17:45 at both houses after the 17:39 restarts: boot clean, NM healthy, ls_next_due_at present, no ls_ anomalies; schedule paths in-suite only (no live alarm). README table written.
+  - `organic_discriminator`: First real life-safety alarm at either house: its repeat rows (route_reason repeat) land at +5/+15/+30 min then every 6 h, push only, with one WhatsApp+iMessage at +30; an acknowledged still-present alarm produces only ls_acked_still_pre...
 
 ## 🅿️ Parked (163)
 _revisit-trigger set_

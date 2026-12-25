@@ -83,6 +83,24 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
   `companion,imessage,whatsapp`. Declined = in-suite only (`quality/tests/test_nm_gentle.py`).
 - **Live:** no `nm.ls_progress_unreadable` or `nm.ls_summary_line_missing` anomaly after restart.
 
+## Validated
+2026-12-25 17:45. Released 17:34 (PR #758, 63 files); installed at both houses; Madrone (away) and Wigton (home_day,
+awake) restarted 17:39.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Install | PASS | manifest v5.109.17 at both houses |
+| Boot | PASS | no URA ERROR/traceback in either error log; `sensor.ura_*` 243 (3 unavailable) at Madrone and 224 (12) at Wigton, the same counts and entities as before the restart; the 22 low-humidity boot rows at Madrone match the 07:38 restart's 22 |
+| `ls_next_due_at` exists, null with no alarm | PASS | `sensor.ura_notification_manager_notification_diagnostics` at both houses: `ls_next_due_at` None, `ls_other_count` 0, `ls_clear_verdicts` all 0, state `healthy` |
+| Retired select key kept | PASS | Wigton `core.config_entries`, URA Coordinator Manager still holds `nm_life_safety_repeat_schedule: standard` (no options save done; the form check was not repeated live) |
+| No new anomalies | PASS | `anomaly_log` rows matching `ls_` since 23:39Z: 0 at both houses |
+| No URA life-safety alarm open | PASS | unacknowledged CRITICAL rows since 12-18 at Madrone are all `exterior_person` (not life-safety) or `envoy_write_verification`; nothing for the repeat slot |
+| D8 live smoke test | IN-SUITE ONLY | needs someone present and awake at the house; Madrone is away and Wigton is not ours to alarm. Proven in `quality/tests/test_nm_gentle.py` (146 tests) plus reviewer and orchestrator mutation drills (review record `docs/reviews/code-review/v5.109.17_nm_gentle_repeats.md`) |
+| Schedule, stay-quiet, clear counter, intruder 6 h push | IN-SUITE ONLY | no live alarm to observe; organic discriminator on NM-REPEAT-SCHEDULE-GENTLE-1: the first real life-safety alarm's repeat rows match +5/+15/+30 then 6 h, push only, one WhatsApp+iMessage at +30 |
+
+Pre-deploy snapshot (Madrone, `notification_log` since 12-18, by `route_reason`): None 1197, legacy_fallback 381,
+held_for_summary 185, repeat 169, enriched_llmvision 110, force_immediate_security_image 95.
+
 ## Known limits
 - **Restart during an acknowledged, still-present alarm pages once (deliberate).** The acknowledged records live in
   memory only and are not rebuilt at load: rebuilding from old acks risked silencing a genuinely new fire (review
