@@ -25,6 +25,7 @@ Detection capabilities:
 from __future__ import annotations
 
 import logging
+import uuid
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -1051,6 +1052,9 @@ class SafetyCoordinator(BaseCoordinator):
         # count of verified clears (hold elapsed, key popped). Read by NM's
         # acknowledged-and-still-present rule via hazard_clear_count.
         self._hazard_clear_counts: dict[str, int] = {}
+        # A fresh token per instance: a rebuilt Safety never matches an old
+        # (token, count) pair, so NM treats a reload as "may have cleared".
+        self._hazard_clear_token: str = uuid.uuid4().hex
         self._sensor_unavailable_since: dict[str, datetime] = {}
         # NM multi-alarm §7A: per-contributor "reading clear since" stamp
         # (read-only bookkeeping for ls_clear_verdict; never feeds the raise
@@ -2933,8 +2937,15 @@ class SafetyCoordinator(BaseCoordinator):
         self._hazard_raising_sensors.setdefault(key, set()).add(sensor_id)
         self._hazard_clear_pending.pop(key, None)
 
+    def _bump_clear_count(self, key: str) -> None:
+        """Count one removal of ``key`` (':roc' folded to its base key)."""
+        base = key[:-4] if key.endswith(":roc") else key
+        self._hazard_clear_counts[base] = self._hazard_clear_counts.get(base, 0) + 1
+
     def _pop_hazard_key(self, key: str) -> None:
         """Remove a key from every hazard dict and push entity updates."""
+        if key in self._active_hazards:
+            self._bump_clear_count(key)
         self._active_hazards.pop(key, None)
         self._hazard_occurrences.pop(key, None)
         self._hazard_raising_sensors.pop(key, None)
@@ -2949,8 +2960,6 @@ class SafetyCoordinator(BaseCoordinator):
         if (now - pending).total_seconds() < HAZARD_MIN_HOLD_S:
             return False
         self._pop_hazard_key(key)
-        base = key[:-4] if key.endswith(":roc") else key
-        self._hazard_clear_counts[base] = self._hazard_clear_counts.get(base, 0) + 1
         return True
 
     def _roc_sensor_recovered(
@@ -3125,6 +3134,8 @@ class SafetyCoordinator(BaseCoordinator):
         for key in (base, f"{base}:roc"):
             for sensor_id in self._hazard_raising_sensors.get(key, ()):
                 self._sensor_unavailable_since.pop(sensor_id, None)
+            if key in self._active_hazards:
+                self._bump_clear_count(key)
             self._active_hazards.pop(key, None)
             self._hazard_occurrences.pop(key, None)
             self._hazard_raising_sensors.pop(key, None)
@@ -3134,6 +3145,8 @@ class SafetyCoordinator(BaseCoordinator):
 
     def clear_all_hazards(self) -> None:
         """Clear all active hazards."""
+        for key in list(self._active_hazards):
+            self._bump_clear_count(key)
         self._active_hazards.clear()
         self._hazard_occurrences.clear()
         self._hazard_raising_sensors.clear()
@@ -3486,11 +3499,15 @@ class SafetyCoordinator(BaseCoordinator):
     # Teardown
     # =========================================================================
 
-    def hazard_clear_count(self, hazard_type: str, location: str) -> int:
-        """How many times ``type:location`` has been verified clear (its hold
-        elapsed and the key was removed). A relapse inside the hold does not
-        count. Consumed by NM's acknowledged-and-still-present rule."""
-        return int(self._hazard_clear_counts.get(f"{hazard_type}:{location}", 0))
+    def hazard_clear_count(self, hazard_type: str, location: str) -> str:
+        """``"<instance token>:<n>"``: n = removals of ``type:location`` from
+        the active set (verified clear after the hold, flood dry-out, manual
+        clear, clear-all, teardown). A relapse inside the hold removes
+        nothing, so it does not count. The token changes whenever Safety is
+        rebuilt. Consumed by NM's acknowledged-and-still-present rule, which
+        treats any change as a possible new episode."""
+        n = self._hazard_clear_counts.get(f"{hazard_type}:{location}", 0)
+        return f"{self._hazard_clear_token}:{n}"
 
     def is_hazard_active(self, hazard_type: str, location: str) -> bool:
         """Check if a specific hazard is still active (for NM re-fire logic).
@@ -3738,6 +3755,8 @@ class SafetyCoordinator(BaseCoordinator):
                 )
 
         self._cancel_listeners()
+        for key in list(self._active_hazards):
+            self._bump_clear_count(key)
         self._active_hazards.clear()
         self._hazard_occurrences.clear()
         self._hazard_raising_sensors.clear()

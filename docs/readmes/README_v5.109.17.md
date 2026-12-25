@@ -29,8 +29,9 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
   on both paths: NM's post-cooldown check, and a re-raise by Safety (its 1-min dedup and its severity-change
   re-dispatch). A re-raise at the same or lower severity writes one pre-acked `ls_acked_still_present` audit row and
   pages nothing; a higher severity pages as a new first alert. Every life-safety alarm an ack covers is recorded,
-  not only the slot alarm. A record ends when Safety VERIFIES the clear: Safety now counts, per type and location,
-  each time it removes a hazard after its 300 s clear hold (`hazard_clear_count`, additive). NM stores that count at
+  not only the slot alarm. A record ends when Safety removes the hazard: Safety now counts, per type and location,
+  every removal from its active set (verified clear after the 300 s hold, flood dry-out, manual clear, clear-all,
+  teardown), and stamps the count with a per-instance token so a rebuilt Safety never matches (`hazard_clear_count`). NM stores that count at
   the ack and checks it at every re-raise: a changed count (cleared and came back) or no readable count pages; an
   unchanged count (the same hazard, or a relapse inside the hold) stays quiet. The 60 s poll only prunes.
 - **All-clear** goes out on every channel a person was paged on, the first alert's channels included (it used to

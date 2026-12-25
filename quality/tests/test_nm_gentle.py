@@ -2241,23 +2241,122 @@ async def test_d2r_restart_pages_acked_still_present_once(env, clock, monkeypatc
     assert r2.sends
 
 
+
+def _n(c, hz, loc):
+    """The count part of Safety's '<token>:<n>' clear value."""
+    return int(c.hazard_clear_count(hz, loc).rsplit(":", 1)[1])
+
+
 def test_safety_clear_count_counts_verified_clears_only():
-    """Safety (additive): the counter moves only where the key is removed
-    after the hold; inside the hold it does not; ':roc' keys count under
-    the base key."""
+    """Safety: the hold path counts only at the verified clear (299 s inside
+    the hold: no count; 300 s: +1); ':roc' counts under the base key."""
     from datetime import datetime, timezone
     import test_safety_nm_refire as sr
     c = sr._safety()
     now = datetime.now(timezone.utc)
-    assert c.hazard_clear_count("smoke", "Kitchen") == 0
+    assert _n(c, "smoke", "Kitchen") == 0
     c._active_hazards["smoke:Kitchen"] = object()
     c._hazard_clear_pending["smoke:Kitchen"] = now - timedelta(seconds=299)
     assert c._try_clear_if_quiet("smoke:Kitchen", now) is False
-    assert c.hazard_clear_count("smoke", "Kitchen") == 0
+    assert _n(c, "smoke", "Kitchen") == 0
     c._hazard_clear_pending["smoke:Kitchen"] = now - timedelta(seconds=300)
     assert c._try_clear_if_quiet("smoke:Kitchen", now) is True
-    assert c.hazard_clear_count("smoke", "Kitchen") == 1
+    assert _n(c, "smoke", "Kitchen") == 1
     c._active_hazards["smoke:Kitchen:roc"] = object()
     c._hazard_clear_pending["smoke:Kitchen:roc"] = now - timedelta(seconds=300)
     assert c._try_clear_if_quiet("smoke:Kitchen:roc", now) is True
-    assert c.hazard_clear_count("smoke", "Kitchen") == 2
+    assert _n(c, "smoke", "Kitchen") == 2
+
+
+@pytest.mark.asyncio
+async def test_safety_clear_count_flood_dry_out(clock):
+    """(a) every leak sensor dry: flooding is removed directly (no hold);
+    that removal counts."""
+    import test_safety_hazard_clear_on_recovery as hc
+    HT = hc.HazardType
+    c = hc._coord({}, binary={"binary_sensor.l1": HT.WATER_LEAK.value,
+                              "binary_sensor.l2": HT.WATER_LEAK.value})
+    await hc._feed(c, "binary_sensor.l1", "on")
+    await hc._feed(c, "binary_sensor.l2", "on")
+    fkey = next(k for k in c._active_hazards if k.startswith("flooding:"))
+    loc = fkey.split(":", 1)[1]
+    before = c.hazard_clear_count("flooding", loc)
+    await hc._feed(c, "binary_sensor.l1", "off")
+    await hc._feed(c, "binary_sensor.l2", "off")
+    assert fkey not in c._active_hazards
+    assert c.hazard_clear_count("flooding", loc) != before
+
+
+def test_safety_clear_count_manual_clears():
+    """(b) clear_hazard and clear_all_hazards count each removed key, and a
+    key that was not active does not count."""
+    import test_safety_nm_refire as sr
+    c = sr._safety()
+    HT = sr.safety_mod.HazardType
+    c.clear_hazard(HT.SMOKE, "Kitchen")
+    assert _n(c, "smoke", "Kitchen") == 0
+    c._active_hazards["smoke:Kitchen"] = object()
+    c.clear_hazard(HT.SMOKE, "Kitchen")
+    assert _n(c, "smoke", "Kitchen") == 1
+    c._active_hazards["smoke:Kitchen"] = object()
+    c._active_hazards["fire:Den"] = object()
+    c.clear_all_hazards()
+    assert _n(c, "smoke", "Kitchen") == 2
+    assert _n(c, "fire", "Den") == 1
+
+
+@pytest.mark.asyncio
+async def test_safety_clear_count_teardown_and_rebuild():
+    """(c) teardown counts the removed keys, and a rebuilt Safety never
+    matches an old value even at count 0."""
+    import test_safety_nm_refire as sr
+    c = sr._safety()
+    v0 = c.hazard_clear_count("smoke", "Kitchen")
+    c._active_hazards["smoke:Kitchen"] = object()
+    await c.async_teardown()
+    assert _n(c, "smoke", "Kitchen") == 1
+    c2 = sr._safety()
+    assert c2.hazard_clear_count("smoke", "Kitchen") != v0
+
+
+@pytest.mark.asyncio
+async def test_d2r_safety_rebuilt_pages_new_hazard(env, clock, monkeypatch):
+    """(c) end to end: ack at count 0, Safety rebuilt (count 0 again), a new
+    raise pages."""
+    import test_safety_nm_refire as sr
+    mk, db = env
+    r = mk()
+    await _acked_with_state(r, db, monkeypatch)
+    new = sr._safety()
+    monkeypatch.setattr(new, "is_hazard_active", lambda *a: True)
+    r.nm.hass.data[nm_mod.DOMAIN]["coordinator_manager"].coordinators["safety"] = new
+    clock.advance(120)
+    n = len(r.sends)
+    await r.page("smoke", "Kitchen")
+    assert len(r.sends) > n
+
+
+@pytest.mark.asyncio
+async def test_d2r_manual_clear_pages_new_hazard(env, clock, monkeypatch):
+    """(b) end to end: ack, operator clears the hazard by service, a new
+    raise pages."""
+    mk, db = env
+    r = mk()
+    await _acked_with_state(r, db, monkeypatch)
+    import test_safety_nm_refire as sr
+    r.rig.safety._active_hazards["smoke:Kitchen"] = object()
+    r.rig.safety.clear_hazard(sr.safety_mod.HazardType.SMOKE, "Kitchen")
+    clock.advance(120)
+    n = len(r.sends)
+    await r.page("smoke", "Kitchen")
+    assert len(r.sends) > n
+
+
+
+def test_safety_clear_count_absent_key_not_counted():
+    """A removal call for a key that is not active (e.g. a sweep after the
+    key already went) does not count."""
+    import test_safety_nm_refire as sr
+    c = sr._safety()
+    c._pop_hazard_key("smoke:Kitchen")
+    assert _n(c, "smoke", "Kitchen") == 0

@@ -780,7 +780,7 @@ class NotificationManager:
         self._ls_acked_present: dict[tuple[str, str, str], int] = {}
         self._ls_acked_poll_unsub: CALLBACK_TYPE | None = None
         # D2R-HIGH-1: Safety's verified-clear count per record at ack time.
-        self._ls_acked_clear_count: dict[tuple[str, str, str], int] = {}
+        self._ls_acked_clear_count: dict[tuple[str, str, str], Any] = {}
 
         # Runtime caches
         self._dedup_cache: dict[str, float] = {}
@@ -4439,7 +4439,7 @@ class NotificationManager:
         self._ls_acked_clear_count[key] = count
         self._ls_arm_acked_poll()
 
-    def _ls_source_clear_count(self, key: tuple) -> int | None:
+    def _ls_source_clear_count(self, key: tuple) -> Any:
         """Safety's verified-clear count for the key; None when the source
         has no such method or it fails (callers fail toward paging)."""
         cm = self.hass.data.get(DOMAIN, {}).get("coordinator_manager")
@@ -4448,7 +4448,8 @@ class NotificationManager:
         if fn is None:
             return None
         try:
-            return int(fn(key[1], key[2]))
+            value = fn(key[1], key[2])
+            return None if value is None else str(value)
         except Exception:  # noqa: BLE001
             return None
 
