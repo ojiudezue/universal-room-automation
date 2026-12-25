@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "478",
+  "author": "ojiudezue",
+  "session_id": "claude_20261225_133252_ship_v5_109_16",
+  "timestamp": "2026-12-25T13:32:52Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.16 shipped: ecobee zone preset match: select the comfort when it carries the zone's numbers, else hold and flag",
+  "summary": "ecobee zone preset match: select the comfort when it carries the zone's numbers, else hold and flag",
+  "why": "Operator is preset-driven and wants the screen to show Home/Sleep, but ecobee over HomeKit cannot write comfort numbers, so URA can only select a comfort. Operator 12-24: 'Stay if we can set the preset numbers directly. If not hold and flag'. Built as a capability check (can URA write the numbers? Carrier yes, ecobee no) plus a post-select comparison, so brand logic stays in the adapter (operator guard). Reviews: A SHIP, B SHIP with two pre-select fixes (reload hole, person dial change in the settle window) both fixed, C found 33/109 mutation survivors, all closed with 24 drilled tests. Ships dark at Wigton (style range) until Omonele's comfort settings and Min Delta are done.",
+  "implications": "Shipped WIGTON-ECOBEE-ZONE-PRESET-MATCH-1 at v5.109.16; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.16.md (Live criteria).",
+  "revisit_trigger": "When Omonele confirms Comfort Settings + Min Delta 3: switch Wigton zones to hold style select and check one select per thermostat matches; if the units keep rewriting to a 5 degree gap, stay on range.",
+  "refs": {
+    "cards": [
+      "WIGTON-ECOBEE-ZONE-PRESET-MATCH-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.16.md"
+    ],
+    "release_notes": "- Ecobee zones with their own comfort numbers can be driven by Home/Sleep/Away when the thermostat's comfort settings match (checked after each select, rechecked daily); otherwise URA holds the zone range and raises a Repair + one notice per thermostat per day.\n- Capability rules keep brand logic in the adapters: can_write_preset_numbers (Carrier yes, ecobee no) and can_report_device_comfort.\n- Only active for zones with hold style 'select'. Wigton is on 'range' today, so nothing changes at either house on deploy."
+  }
+}
