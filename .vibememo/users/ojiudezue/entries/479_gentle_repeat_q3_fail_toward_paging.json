@@ -1,0 +1,25 @@
+{
+  "format_version": "2.1",
+  "entry_id": "479",
+  "author": "ojiudezue",
+  "session_id": "claude_20261225_gentle_repeat_q3",
+  "timestamp": "2026-12-25T15:37:15Z",
+  "type": "pivot",
+  "weight": "significant",
+  "title": "Gentle repeats: 'stay quiet after ack' must never silence a new hazard; fail toward paging",
+  "summary": "The operator's Q3 rule (acknowledged + still present = no re-page) was implemented three ways in one day. Poll-based drop leaked extra pages; the fix (inactive-for-whole-hold streak + 7-day rebuild at load) closed those but opened two paths where a genuinely NEW fire could go unpaged. Pivot: Safety exposes a per-key clear counter, NM drops the ack record when it changes, and acks are not rebuilt across restart.",
+  "why": "Asymmetric cost: an extra page on an already-acknowledged alarm is an annoyance; a silent re-ignition is a safety failure. Reviewer D's repros (streak starting up to 60 s after Safety's hold began, so a real clear at t=400 and re-ignition at t=420 stayed silent; Monday's ack rebuilt at boot for Thursday's fire) showed time-inferred episode boundaries are unreliable. Only the producer (Safety) knows when a hazard truly cleared, so the boundary must come from it, not be reconstructed by NM polling.",
+  "alternatives_considered": [
+    "Drop record on first inactive poll (16c551300): relapse inside Safety's clear-hold pages or not depending on poll timing",
+    "Inactive-for-whole-hold streak + 7-day DB rebuild (d2962ce3f): can silence a new hazard (D2R-HIGH-1/2)",
+    "Persist last-active time to bound the rebuild: more state for a rare case; rejected for simplicity"
+  ],
+  "implications": "Any future 'suppress while X' rule on the life-safety path must take its episode boundary from the producing coordinator, not from NM timing. After an HA restart during an acknowledged, ongoing alarm, it pages once (documented Known limit).",
+  "confidence": "high",
+  "revisit_trigger": "If restart-time re-pages of acknowledged alarms are reported as a real annoyance, persist Safety's clear counter and rebuild then.",
+  "refs": [
+    "docs/planning/PLANNING_nm_repeat_schedule_gentle.md",
+    "/private/tmp/claude-501/s/453826036758/scratchpad/review_D2_v5.109.17.md",
+    "kanban NM-REPEAT-SCHEDULE-GENTLE-1"
+  ]
+}
