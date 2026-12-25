@@ -68,6 +68,17 @@ zone's numbers; Heat/Cool Min Delta 3 if the app refuses the gap; Hold Action "U
 | L6 | first wall change on a select-held unit | `override_detected` with `delta_f` against the zone pair; no comfort Repair |
 | Madrone | zone 1-3 `climate_write` rows, first hour after deploy | same shape as the same hour the day before; no new Carrier attribute; no new Repair |
 
+## Validated
+Partial, 2026-12-25 09:40. Madrone restarted 07:38 on v5.109.16; Wigton restarted 09:32 with the house awake.
+
+| # | Result | Evidence |
+|---|---|---|
+| Install | PASS | manifest v5.109.16 at both houses |
+| Boot, Madrone | PASS | 243 `sensor.ura_*`, 3 unavailable: the three `85_ac_reset_last_outcome_*` sensors, which have never fired since 2026-08-23 (not new); climates came back on their Away ranges |
+| Madrone (Carrier unaffected) | PASS | `ura_activity_log` `climate_write` rows: 0 from 07:38 to 09:40, and 0 in the same hours on 12-24 (house away, presets steady); 0 comfort-mismatch entries |
+| Boot, Wigton | PASS | no URA ERROR/traceback; the 3 ecobees came back on the range hold (Upstairs/Downstairs Home 70/74, Master Suite 69/73), preset_mode None |
+| L1-L6 | PENDING | need the hold style switched to "Use the thermostat's comfort settings", which waits on Omonele's ecobee steps (Min Delta 3, then Home/Sleep/Away comfort numbers). Until then the cycle is dark at Wigton by design (style is `range`); tracked on WIGTON-ECOBEE-PRESET-DRIVEN-1 |
+
 ## Known limits
 - B-L2: verdicts and the one-per-day notice de-dup live in RAM. A mismatching unit may re-send its HIGH notice once
   per HA restart or CM reload that day, and each restart/reload costs one extra select + range per targeted preset.

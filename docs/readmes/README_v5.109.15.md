@@ -88,4 +88,5 @@ Partial, 2026-12-23 04:29 (Madrone restarted 04:26 on v5.109.15; Wigton installe
 | Diagnostics surface | PASS | `sensor.ura_notification_manager_notification_diagnostics` carries `ls_other_alarms`, `ls_other_count`, `ls_clear_verdicts`, `ls_cleared_total` |
 | Deprecation fix | PASS (2026-12-24 02:00) | Loki: last `DeviceEntry.config_entries` warning 12-23 02:53:03 (previous version's boot); 0 since the 04:26 boot (21.5 h) |
 | Wigton restart | NOT DONE | 2026-12-24 02:00: last start 12-22 22:04, Repairs `restart_pending_version_mismatch`; still running the older code |
+| Wigton restart | DONE (2026-12-25 09:32) | restarted onto v5.109.16 with the house awake; no URA ERROR/traceback; `ls_other_count` 0, `ls_cleared_total` 0 (Wigton has no smoke/leak/CO sensors in URA, so stop-on-clear cannot fire there, as the Known limits say) |
 | Two-alarm repeat / stop-on-clear | IN-SUITE ONLY | no live alarm to observe; proven by `test_nm_multi_alarm.py` (176) + mutation drills (review C + orchestrator: `test_slot_exit_with_stale_episode_touches_nothing`, `test_boot_keeps_old_alarm_while_flooding_still_wet` RED on neuter) |
