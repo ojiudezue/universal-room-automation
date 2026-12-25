@@ -896,3 +896,225 @@ async def test_off_heat_cool_after_window_then_filled_is_not_checked(mods, monke
     v = coord._comfort_verdicts[(ENT, "home")]
     assert (v["verdict"], v.get("reason")) == ("unverifiable", "mode_filled")
     assert _repairs(created) == []
+
+
+# ==========================================================================
+# Review C (mutation) gaps
+# ==========================================================================
+
+
+@pytest.mark.asyncio
+async def test_one_check_per_settle_across_full_passes(mods, monkeypatch):
+    """A settled, matching select is checked ONCE: later full passes keep
+    `checked_at` and do not inflate `comfort_checks_today`."""
+    coord, hass, c = _rig(mods, monkeypatch)
+    await _select_then_settle(coord, hass, c, DEV_MATCH)
+    first = coord._comfort_verdicts[(ENT, "home")]["checked_at"]
+    for _ in range(3):
+        c.t += 300
+        await E._tick(coord, hass)
+    assert coord._comfort_verdicts[(ENT, "home")]["checked_at"] == first
+    assert coord.zone_comfort_checks_today(ZONE) == 1
+
+
+@pytest.mark.asyncio
+async def test_no_nm_on_match(mods, monkeypatch):
+    coord, hass, c = _rig(mods, monkeypatch)
+    await _select_then_settle(coord, hass, c, DEV_MATCH)
+    assert _verdict(coord) == "match"
+    assert _nms(hass, mods) == []
+
+
+@pytest.mark.asyncio
+async def test_nm_once_per_thermostat_per_day_across_presets(mods, monkeypatch):
+    """Home mismatches, then a Sleep select mismatches the same day: one NM
+    (keyed by thermostat), though both get a Repair."""
+    created, _d = E._capture_issues(monkeypatch)
+    coord, hass, c = _rig(mods, monkeypatch)
+    coord.zone_manager.zones[ZONE].preset_ranges = {"home": PAIR, "sleep": SLEEP_PAIR}
+    await _select_then_settle(coord, hass, c, DEV_WRONG)
+    assert len(_nms(hass, mods)) == 1
+    await _eco(mods, hass).pin_preset(hass, ENT, "sleep", site="S4_arrester_revert",
+                                      zone_id=ZONE, reason="r", blocking=True)
+    E._set_eco(hass, low=66.0, high=78.0)
+    c.t += 200
+    coord.zone_manager.update_zone_climate_state(ZONE)
+    coord._note_comfort_matches()
+    await H.drain(hass)
+    assert _verdict(coord, "sleep") == "mismatch"
+    assert len(_nms(hass, mods)) == 1
+
+
+@pytest.mark.asyncio
+async def test_nm_dedup_stamp_keyed_by_thermostat(mods, monkeypatch):
+    """Two mismatch notices for one thermostat the same day from two zone
+    ids (siblings): one NM."""
+    coord, hass, c = _rig(mods, monkeypatch)
+    zone = coord.zone_manager.zones[ZONE]
+    v = {"device_heat": 70.0, "device_cool": 75.0, "zone_heat": 70.0, "zone_cool": 73.0}
+    coord._notify_comfort_mismatch(zone, ZONE, ENT, "home", v)
+    coord._notify_comfort_mismatch(zone, "zone_sib", ENT, "sleep", v)
+    await H.drain(hass)
+    assert len(_nms(hass, mods)) == 1
+
+
+@pytest.mark.asyncio
+async def test_held_select_without_own_pair_is_not_checked(mods, monkeypatch):
+    """The zone carries its own Home pair only; a Sleep select settles: no
+    Sleep check, no Repair, no NM."""
+    created, _d = E._capture_issues(monkeypatch)
+    coord, hass, c = _rig(mods, monkeypatch)
+    coord.zone_manager.zones[ZONE].preset_ranges = {"home": PAIR}
+    await _eco(mods, hass).pin_preset(hass, ENT, "sleep", site="S4_arrester_revert",
+                                      zone_id=ZONE, reason="r", blocking=True)
+    E._set_eco(hass, low=66.0, high=78.0)
+    c.t += 200
+    coord.zone_manager.update_zone_climate_state(ZONE)
+    coord._note_comfort_matches()
+    await H.drain(hass)
+    assert (ENT, "sleep") not in coord._comfort_verdicts
+    assert _repairs(created, "sleep") == [] and _nms(hass, mods) == []
+
+
+@pytest.mark.asyncio
+async def test_deadline_unverifiable_kept_while_that_select_is_held(mods, monkeypatch):
+    """A select that missed the 900 s deadline: when the unit reaches
+    heat_cool with legs while that select is still the hold, the verdict is
+    neither cleared nor re-checked from the late settle (checked_at and the
+    no-reason deadline verdict are kept)."""
+    created, _d = E._capture_issues(monkeypatch)
+    coord, hass, c = _rig(mods, monkeypatch)
+    E._set_eco(hass, mode="heat")
+    coord.zone_manager.zones[ZONE].hvac_mode = "heat"
+    await E._tick(coord, hass)
+    c.t += 901
+    await E._tick(coord, hass)
+    v0 = dict(coord._comfort_verdicts[(ENT, "home")])
+    assert v0["verdict"] == "unverifiable" and "reason" not in v0
+    E._set_eco(hass, low=72.0, high=77.0)
+    c.t += 300
+    coord.zone_manager.update_zone_climate_state(ZONE)
+    coord._note_comfort_matches()
+    v = coord._comfort_verdicts.get((ENT, "home"))
+    assert v == v0
+    assert _repairs(created) == []
+
+
+@pytest.mark.parametrize("dev,expect", [
+    ((70.5, 73.0), "match"),       # heat +0.5
+    ((69.5, 73.0), "match"),       # heat -0.5
+    ((70.0, 73.5), "match"),       # cool +0.5
+    ((70.0, 72.5), "match"),       # cool -0.5
+    ((70.6, 73.0), "mismatch"),    # heat only, just over
+    ((70.0, 73.6), "mismatch"),    # cool only, just over
+    ((71.0, 73.0), "mismatch"),    # heat only, 1 F
+])
+@pytest.mark.asyncio
+async def test_tolerance_boundary_each_leg(mods, monkeypatch, dev, expect):
+    coord, hass, c = _rig(mods, monkeypatch)
+    await _select_then_settle(coord, hass, c, dev)
+    assert _verdict(coord) == expect
+
+
+@pytest.mark.parametrize("gate", ["a_b", "e", "verdict_raises", "gate_raises"])
+@pytest.mark.asyncio
+async def test_s10_downgrade_other_gates_and_fail_closed(mods, monkeypatch, gate):
+    coord, hass, c = _rig(mods, monkeypatch)
+    await _select_then_settle(coord, hass, c, DEV_WRONG)
+    E._set_eco(hass, low=70.0, high=73.0)
+    coord._comfort_verdicts.clear()
+    coord._guest_mode_actuation_enabled = True
+    pm = coord._preset_manager
+    real = pm.manual_guard_verdict
+    if gate in ("a_b", "e"):
+        def _v(z, _g=gate):
+            out = dict(real(z))
+            snap = dict(out.get("gate_snapshot", {}) or {})
+            snap.update({"arrester_wired": True, "a_b": False, "c": False, "e": False})
+            snap[_g] = z == ZONE
+            out["gate_snapshot"] = snap
+            return out
+        monkeypatch.setattr(pm, "manual_guard_verdict", _v)
+    elif gate == "verdict_raises":
+        def _boom(z):
+            raise RuntimeError("x")
+        monkeypatch.setattr(pm, "manual_guard_verdict", _boom)
+    else:
+        def _boom2(self, z, g):
+            raise RuntimeError("x")
+        monkeypatch.setattr(type(coord), "_reassert_refused", _boom2)
+    hass.services.calls.clear()
+    coord._zones_written_this_cycle.discard(ZONE)
+    await coord._s10_write_one(ZONE, coord.zone_manager.zones[ZONE], "home", (70.0, 73.0),
+                               "preset_range_dpm", "S10_preset_range", "apply")
+    await H.drain(hass)
+    assert E._selects(hass) == []
+
+
+def test_ctx_comfort_select_ok_fails_closed(mods, monkeypatch):
+    S = E._S(mods)
+    monkeypatch.setattr(S._CTX, "comfort_select_ok", None)
+    assert S._ctx_comfort_select_ok(ENT, "home") is None
+    def _boom(e, p):
+        raise RuntimeError("x")
+    monkeypatch.setattr(S._CTX, "comfort_select_ok", _boom)
+    assert S._ctx_comfort_select_ok(ENT, "home") is None
+    monkeypatch.setattr(S._CTX, "comfort_select_ok", lambda e, p: "yes")
+    assert S._ctx_comfort_select_ok(ENT, "home") is None
+
+
+def test_w1c_comfort_select_ok_fails_closed(mods, monkeypatch):
+    coord, hass, c = _rig(mods, monkeypatch)
+    class _Bad:
+        def get(self, k):
+            raise RuntimeError("x")
+    coord._comfort_verdicts = _Bad()
+    assert coord._w1c_comfort_select_ok(ENT, "home") is False
+
+
+@pytest.mark.asyncio
+async def test_recheck_zero_never_rechecks(mods, monkeypatch):
+    monkeypatch.setattr(mods["hvac_const"], "THERMOSTAT_COMFORT_RECHECK_S", 0)
+    coord, hass, c = _rig(mods, monkeypatch)
+    await _select_then_settle(coord, hass, c, DEV_WRONG)
+    E._set_eco(hass, low=70.0, high=73.0)
+    c.t += 86400 * 10
+    await E._tick(coord, hass)
+    assert _verdict(coord) == "mismatch" and len(E._selects(hass)) == 1
+
+
+@pytest.mark.asyncio
+async def test_recheck_boundary_inclusive(mods, monkeypatch):
+    coord, hass, c = _rig(mods, monkeypatch)
+    await _select_then_settle(coord, hass, c, DEV_WRONG)
+    E._set_eco(hass, low=70.0, high=73.0)
+    at = coord._comfort_verdicts[(ENT, "home")]["checked_at"]
+    c.t = at + 86400 - 1
+    coord._note_comfort_matches()
+    assert _verdict(coord) == "mismatch"
+    c.t = at + 86400
+    coord._note_comfort_matches()
+    assert _verdict(coord) is None
+
+
+@pytest.mark.asyncio
+async def test_match_is_not_rechecked_by_time(mods, monkeypatch):
+    coord, hass, c = _rig(mods, monkeypatch)
+    await _select_then_settle(coord, hass, c, DEV_MATCH)
+    first = coord._comfort_verdicts[(ENT, "home")]["checked_at"]
+    c.t += 90000
+    await E._tick(coord, hass)
+    assert coord._comfort_verdicts[(ENT, "home")]["checked_at"] == first
+    assert len(E._selects(hass)) == 1
+
+
+@pytest.mark.asyncio
+async def test_checks_today_rolls_over_by_day(mods, monkeypatch):
+    import datetime as _dt
+    from homeassistant.util import dt as dt_util
+    coord, hass, c = _rig(mods, monkeypatch)
+    yesterday = dt_util.now().date() - _dt.timedelta(days=1)
+    coord._comfort_checks_today[ENT] = (yesterday, 5)
+    assert coord.zone_comfort_checks_today(ZONE) == 0
+    await _select_then_settle(coord, hass, c, DEV_MATCH)
+    assert coord.zone_comfort_checks_today(ZONE) == 1
