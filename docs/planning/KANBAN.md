@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-24T02:15:21-06:00_ - _Data commit: `97e22accc25c`_ - _last_reconciled: 2026-12-23_
+_Generated: 2026-12-24T02:22:03-06:00_ - _Data commit: `9a45db1233e4`_ - _last_reconciled: 2026-12-23_
 
 
 ## Columns
@@ -11,7 +11,7 @@ _Generated: 2026-12-24T02:15:21-06:00_ - _Data commit: `97e22accc25c`_ - _last_r
 |---|---:|
 | 📥 Inbox | 0 |
 | 🔬 Investigating | 1 |
-| 🧭 Pre-planning | 15 |
+| 🧭 Pre-planning | 16 |
 | 📝 Planned | 29 |
 | 🔨 In progress | 5 |
 | 🔍 Review | 3 |
@@ -54,7 +54,7 @@ _created 2026-08-18 03:00 · updated 2026-12-24 02:14 · refined_
   - `problem`: test_presence_coordinator + test_presence_guest_latch_and_veto_gap (D3 edge/zone-log tests) PASS in isolation but FAIL when run inside a large multi-file batch — order-dependent pollution from some other test file leaking module state. P...
   - `subsumed_note`: Subsumed under TEST-STRATEGY-REARCH-1 (pollution = section B of that investigation). Keep as the concrete pollution instance; the broader re-arch owns the fix.
 
-## 🧭 Pre-planning (15)
+## 🧭 Pre-planning (16)
 _idea being decomposed_
 
 ### `EC-TOU-TRANSITION-DOUBLE-CONSUME-1` - Manager and timer both consume the TOU-period change; if the manager wins, the arbitrage chunk reset and transition-into-peak check are skipped for that boundary — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -254,7 +254,19 @@ _created 2026-08-18 02:30 · updated 2026-09-29 01:05 · refined_
   - `disposition_2026_09_12_sweep4`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL greenfield (~30-40h): no appliance/thinq/rainbird coordinator exists (0 files). Ready v3 spec at PLANNING_v4.7.x_APPLIANCE_COORDINATOR_v3.md. Run marginal-benefit d...
   - `problem`: No appliance_coordinator exists (thinq/rainbird->0 files). Deferring washer/dishwasher starts and skipping sprinkler runs to off-peak/solar windows is recurring-$ value but ~30-40h of work.
 
-### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#15 · WSJF 0.6 · v2 tc1 u2 /e8_
+### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#15 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+thread: **notifications** - status: **pre_planning** - approval: **explicit**
+_created 2026-12-25 01:11 · initial_
+- **Problem / Solution:**
+  - Problem: an unacknowledged alarm repeats on all four channels (push, Pushover, WhatsApp, iMessage); smoke/CO/flood repeat about 60 times in the first day and intruder alarms every 30 seconds with no end, so one false trip while away can ...
+- **Origin:** 2026-12-23/25 - Operator 12-23: 'Repeat forever? Is that ideal?'; 12-25: 'Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both'; picked the gentler option.
+- **Why:** Measured 30 days at Madrone: 745 repeat rows, every one on all four channels. Repeats exist to make sure someone saw it; after the first half hour more pings add noise, not safety.
+- **Next:** Plan (ura-planner, Tier 3) with prior-art scan of the existing ladder (NM_REPEAT_PHASE*, fast_start/urgent schedule select, home cap), then two plan reviews, then operator go before build.
+- **Tags:** tier-3, life-safety-path
+- **Forensic keys (1):**
+  - `operator_2026-12-25_scheme`: Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both (doesn't have to be the same though it can) -> picked 'Yes, but gentler': smoke/CO/flood +5, +15, +30 min then every 6 h; intruder +2, +10 min then ...
+
+### `TABLET-FLEET-1` - Wall tablet fleet: URA integration (sensors, wake-on-occupancy, room quick-actions) — _#16 · WSJF 0.6 · v2 tc1 u2 /e8_
 thread: **tablets** - status: **pre_planning** - approval: **unreviewed**
 _updated 2026-10-21 22:05_
 - **Origin:** 2026-08-08 - operator: master tablet upgrades tested and working (sensors, lights, all over MQTT); thinking house-device tablet control, wake on URA room occupancy, conditional room quick-actions. NO ACTION YET - thoughts requested.
@@ -1376,15 +1388,16 @@ _created 2026-11-07 10:40 · updated 2026-12-21 02:24_
 
 ### `WIGTON-NARROW-RANGES-1` - Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers — _#16 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
 thread: **hvac** - status: **waiting_operator** - approval: **explicit**
-_created 2026-12-22 14:49 · updated 2026-12-24 02:15 · initial_
+_created 2026-12-22 14:49 · updated 2026-12-25 01:11 · initial_
+- **⏰ Due:** 2026-12-26 02:00 — Re-count Wigton writes with gap < 5 since 12-25 01:10 and how many the units rewrote (override_detected rows). If still ~1 in 4, gap 4 isn't helping: tell the operator (gap 5 is the only setting that stops it until Omonele lowers Min Del...
 - **Problem / Solution:**
   - Problem: Omonele asked for narrow day/night ranges (e.g. Upstairs day heat 72 / cool 74), but URA set cool 5 degrees above heat because the ecobees, and URA's gap setting, both require at least 5. Her heat numbers are right; only the coo...
 - **Origin:** 2026-12-22 - operator remembered narrower ranges; questionnaire PDF Q13-14 confirms
 - **Why:** Questionnaire Q13-14: Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73. 12-20 plan widened cool to heat+5 for the ecobee gap. The gap is already a per-thermostat setting (hvac_thermosta...
-- **Next:** DO (Omonele, at each of the three ecobees): Installation Settings -> Thresholds -> Heat/Cool Min Delta = 3 F -> I re-count the next 20 narrow writes; zero rewrites closes this. APPROVE (recommended): I put that ask back in the round-2 do...
+- **Next:** DO (Omonele): Heat/Cool Min Delta = 3 on each unit (doc says so now) -> I set gap 3 and restore her exact ranges (Home 71/74, Sleep 70/73; Master Suite 70/73, 69/73).
 - **Tags:** tier-1
 - **Parsimony:** [SIMPLIFY (floor 3, not her 1-2 degree gaps)] Wigton cool targets are 3 degrees wider than the household asked
-- **Forensic keys (15):**
+- **Forensic keys (18):**
   - `omonele_doc_2026_12_22`: Added to Omonele's Wigton doc (section 2 Thermostats, after 'Done'), tagged @Omonele: change Heat/Cool Min Delta to 3F on all three ecobees; lists the resulting ranges; asks for 'done'.
   - `review_2026_12_22`: Tier-1 review SHIP (1e42ea918). LOW-1 gap refreshed only at discovery -> fixing in-cycle. LOW-2 (pre-existing): arrival pre-heat low = live high - MIN_DEADBAND 2 (hvac_predict.py:1765) and funnel guard 2 (hvac_setpoint.py:159) can send a...
   - `residual_low2`: Pre-heat/funnel 2F gap vs ecobee min delta 3: make those writes honour max(3, per-thermostat gap) before Wigton goes to gap 3.
@@ -1400,6 +1413,9 @@ _created 2026-12-22 14:49 · updated 2026-12-24 02:15 · initial_
   - `groom_2026_12_23_overnight`: The PICK in 'next' is answered: operator 12-23 ('match her desire as exactly as possible... midpoint with a 3 degree gap') and config_2026-12-23_0120 applied it (gap 3, her midpoints). Next rewritten to the dispose step. OPEN RISK carrie...
   - `dispose_check_2026_12_24`: FAILED its discriminator. Wigton recorder + ura_activity_log, 12-23 01:36 to 12-24 02:00 CST: of 40 URA writes with a gap under 5 F, 9 were changed by the thermostat within 3 s to exactly a 5 F gap (usually cool +1, then heat -1; e.g. 70...
   - `correction_2026_12_24`: WRONG: thermostat_test_2026-12-23 ('Direct HomeKit writes held for 30-60 s ... the Min Delta ask to Omonele is not needed'). A few test writes held, but in ordinary running about a quarter are rewritten to 5 F, which matches the units' o...
+  - `operator_2026-12-25_interim`: Gap 4 for now (Recommended)
+  - `interim_applied_2026_12_25`: 01:10 CST via ZM options flow, read back: gap 4 on all four zones (form refuses gap 4 with 3-degree zone ranges, so heat lowered 1 to keep Omonele's cooling picks): Upstairs/Back Hallway/Entertainment Home 70/74, Sleep 69/73, Away 68/78;...
+  - `doc_2026_12_25`: Round-2 doc: Min Delta step now REQUIRED (was conditional), explains the interim 4-degree ranges.
 
 ### `FRIGATE-THRESHOLD-CLAIM-DISPUTED-1` - The '98-99% of detections score below 0.70' claim is DISPUTED by the operator and unverified by me — _#17 · WSJF 4.5 · v5 tc2 u2 /e2_
 thread: **perimeter** - status: **waiting_operator**
@@ -2304,8 +2320,8 @@ _created 2026-12-21 18:04 · updated 2026-12-23 02:11 · initial_
 
 ### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-22 16:23 · updated 2026-12-24 02:14 · refined ×1_
-- **⏰ Due:** 2026-12-24 08:15 — (1) Wigton restart with the house awake: it is still running the pre-12-23 code (last start 12-22 22:04). (2) After the 12-24 morning summary: Madrone digest rows delivered=0 older than the summary = 0. (3) D4 needs a daytime exterior pe...
+_created 2026-12-22 16:23 · updated 2026-12-25 01:11 · refined ×1_
+- **⏰ Due:** 2026-12-25 09:30 — Restart Wigton (house awake, Christmas morning) for v5.109.15; switch AI Automation on (operator OK earlier); then D2/D5 next morning.
 - **Problem / Solution:**
   - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
 - **Origin:** 2026-12-22 - after the Sonoff alert storm and the routing-form gap
