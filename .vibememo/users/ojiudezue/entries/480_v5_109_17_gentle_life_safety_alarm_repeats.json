@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "480",
+  "author": "ojiudezue",
+  "session_id": "claude_20261225_233436_ship_v5_109_17",
+  "timestamp": "2026-12-25T23:34:36Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.17 shipped: Gentle life-safety alarm repeats",
+  "summary": "Gentle life-safety alarm repeats",
+  "why": "The operator found unacknowledged alarms repeating every 30 s (intruder) or for days on all four channels too much, even for life safety, and chose a gentler schedule on 12-25 with push-only repeats, one escalation and stay-quiet after acknowledge. Reviews showed that time-inferred rules for 'the same alarm' could silence a new fire, so the episode boundary now comes from Safety's own clear counter, and a restart deliberately re-pages once rather than risk silence.",
+  "implications": "Shipped NM-REPEAT-SCHEDULE-GENTLE-1 at v5.109.17; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.17.md (Live criteria).",
+  "revisit_trigger": "If a real alarm shows a missed or excessive page, if restart re-pages of acknowledged alarms become a nuisance, or if an intruder alarm sits unacknowledged long enough that the 6 h push is too slow or too noisy.",
+  "refs": {
+    "cards": [
+      "NM-REPEAT-SCHEDULE-GENTLE-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.17.md"
+    ],
+    "release_notes": "Smoke, CO, flood, leak and freeze alarms repeat at +5, +15 and +30 min, then every 6 h, until acknowledged or the sensors read clear; intruder at +2 and +10 min, then every 6 h plus a summary line. Repeats go to phone push only, with one WhatsApp + iMessage escalation at the last fast repeat. An acknowledged, still-present alarm stays quiet until Safety verifies it cleared (per-key clear counter); a genuinely new hazard always pages; a restart re-pages once. Speech on the first alert only, when enabled with a speaker."
+  }
+}
