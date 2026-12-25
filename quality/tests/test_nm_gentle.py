@@ -157,6 +157,13 @@ def _verified_clear(r, hazard, location):
     assert s._try_clear_if_quiet(key, now) is True
 
 
+@pytest.fixture
+def summary_only_mode(monkeypatch):
+    """Tests of the retained summary-only mode (NM_INTRUDER_SUMMARY_ONLY =
+    True). Shipped default is False (operator G2: 6 h push continues)."""
+    monkeypatch.setattr(nm_mod, "NM_INTRUDER_SUMMARY_ONLY", True)
+
+
 def _route_map(table):
     """route(pid, hazard, sev) -> channels from {(pid, hazard): set}."""
     def _r(pid, hz, *_a, **_k):
@@ -410,6 +417,7 @@ async def _intruder_summary_only(r, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_nm_gentle_summary_only_never_headline(env, clock):
     mk, db = env
     r = mk()
@@ -423,6 +431,7 @@ async def test_nm_gentle_summary_only_never_headline(env, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_nm_gentle_silent_round_no_send_no_episode(env, clock):
     mk, db = env
     r = mk()
@@ -440,6 +449,7 @@ async def test_nm_gentle_silent_round_no_send_no_episode(env, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_nm_gentle_silent_round_no_unrouted_notice(env, clock):
     mk, db = env
     r = mk()
@@ -450,6 +460,7 @@ async def test_nm_gentle_silent_round_no_unrouted_notice(env, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_nm_gentle_clear_leaves_intruder_silent(env, clock, monkeypatch):
     mk, db = env
     r = mk()
@@ -654,6 +665,7 @@ def _digest_spy(r, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_nm_gentle_summary_line_digest_and_held(env, clock, monkeypatch):
     mk, db = env
     r = mk()
@@ -673,6 +685,7 @@ async def test_nm_gentle_summary_line_digest_and_held(env, clock, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_nm_gentle_held_summary_line_before_early_return(env, clock, monkeypatch):
     mk, db = env
     r = mk()
@@ -687,6 +700,7 @@ async def test_nm_gentle_held_summary_line_before_early_return(env, clock, monke
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_nm_gentle_summary_line_cleared_on_ack(env, clock):
     mk, db = env
     r = mk()
@@ -737,6 +751,7 @@ async def test_nm_gentle_summary_empty_case_unchanged(env, clock, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_nm_gentle_no_summary_timer_falls_back_to_tail(env, clock):
     mk, db = env
     r = mk()
@@ -748,6 +763,7 @@ async def test_nm_gentle_no_summary_timer_falls_back_to_tail(env, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_nm_gentle_summary_recipient_not_routed_falls_back_to_tail(env, clock):
     """Second cause: the only person with a summary timer is not routed for
     the intruder alarm (e.g. a life-safety-only recipient set)."""
@@ -779,6 +795,7 @@ async def test_nm_gentle_summary_timer_ids_follow_setup(env, clock, monkeypatch)
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_nm_gentle_summary_line_tripwire(env, clock):
     mk, db = env
     r = mk()
@@ -789,6 +806,7 @@ async def test_nm_gentle_summary_line_tripwire(env, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_nm_gentle_summary_line_tripwire_quiet_when_rendered(env, clock):
     mk, db = env
     r = mk()
@@ -1031,6 +1049,7 @@ async def test_gentle_naive_clock_does_not_raise(env, clock, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_gentle_digest_heartbeat_off_still_sends_line(env, clock, monkeypatch):
     mk, db = env
     monkeypatch.setattr(nm_mod, "NM_DIGEST_HEARTBEAT_ENABLED", False)
@@ -1130,6 +1149,7 @@ async def test_fixup_load_slot_forces_planning_round(env, clock, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_fixup_undeliverable_summary_keeps_tail_push(env, clock):
     """D-MED-3: a summary timer whose channel cannot deliver (digest channel
     pushover, no key) is not a summary: the intruder keeps its 6 h push."""
@@ -1145,6 +1165,7 @@ async def test_fixup_undeliverable_summary_keeps_tail_push(env, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_fixup_disabled_summary_channel_keeps_tail_push(env, clock, monkeypatch):
     """D-MED-3: the selected summary channel is globally disabled."""
     mk, db = env
@@ -1159,6 +1180,7 @@ async def test_fixup_disabled_summary_channel_keeps_tail_push(env, clock, monkey
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_fixup_deliverable_summary_is_summary_only(env, clock):
     """Control: the same person with a deliverable channel is summary-only."""
     mk, db = env
@@ -1170,6 +1192,7 @@ async def test_fixup_deliverable_summary_is_summary_only(env, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_fixup_summary_only_is_per_person(env, clock):
     """D-LOW-3: p1 has a summary, p2 does not; both routed. p2 gets the 6 h
     push, p1 does not."""
@@ -1185,6 +1208,7 @@ async def test_fixup_summary_only_is_per_person(env, clock):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("multi", [True, False])
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_fixup_summary_only_per_person_both_paths(env, clock, monkeypatch, multi):
     mk, db = env
     monkeypatch.setattr(nm_mod, "NM_LS_MULTI_ENABLED", multi)
@@ -1433,6 +1457,7 @@ async def test_fixup_all_clear_before_first_repeat(env, clock, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_fixup_unavailable_line_not_marked_rendered(env, clock, monkeypatch):
     """A-LOW-2: the 'status unavailable' line never marks the alarm shown."""
     mk, db = env
@@ -1815,6 +1840,7 @@ async def test_c_c07_c08_slack_boundary(env, clock, early, paged):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("age,fires", [(89999, False), (90000, True)])
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_c_c09_s07_tripwire_boundary(env, clock, age, fires):
     mk, db = env
     r = mk()
@@ -1827,6 +1853,7 @@ async def test_c_c09_s07_tripwire_boundary(env, clock, age, fires):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_c_s08_tripwire_zero_disables(env, clock, monkeypatch):
     mk, db = env
     r = mk()
@@ -1837,6 +1864,7 @@ async def test_c_s08_tripwire_zero_disables(env, clock, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_c_s03_summary_row_not_progress(env, clock):
     """s03: the silent-round row never reads back as repeat progress, so a
     restart after it does not re-page an intruder offset."""
@@ -1856,6 +1884,7 @@ async def test_c_s03_summary_row_not_progress(env, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_c_s10_summary_since_dropped_when_not_summary(env, clock):
     """s10: an alarm that stops being summary-only (its summary went away)
     leaves the summary trip-wire's book."""
@@ -1873,6 +1902,7 @@ async def test_c_s10_summary_since_dropped_when_not_summary(env, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_c_s11_summary_since_pruned_when_alarm_gone(env, clock, monkeypatch):
     mk, db = env
     r = mk()
@@ -1891,6 +1921,7 @@ async def test_c_s11_summary_since_pruned_when_alarm_gone(env, clock, monkeypatc
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_c_s13_summary_line_off_with_switch(env, clock, monkeypatch):
     mk, db = env
     r = mk()
@@ -1941,6 +1972,7 @@ async def test_c_q05_quiet_round_refreshes_due(env, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_c_q08_quiet_round_resets_unrouted(env, clock):
     mk, db = env
     r = mk()
@@ -1987,6 +2019,7 @@ async def test_c_r05_stale_cache_entry_from_other_episode(env, clock):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("summary_only_mode")
 async def test_fixup_unavailable_line_with_held_rows_not_marked(env, clock, monkeypatch):
     """A-LOW-2 (held rows present): the unavailable line rides the summary
     but never marks the alarm shown."""
@@ -2360,3 +2393,49 @@ def test_safety_clear_count_absent_key_not_counted():
     c = sr._safety()
     c._pop_hazard_key("smoke:Kitchen")
     assert _n(c, "smoke", "Kitchen") == 0
+
+
+
+@pytest.mark.asyncio
+async def test_g2_intruder_six_hourly_push_with_summary_line(env, clock):
+    """Operator G2: with a deliverable summary, the intruder still gets a
+    push 6 h after its +10 min repeat, and the summary line still lists it."""
+    mk, db = env
+    r = mk()
+    r.nm._summary_timer_ids = {"p"}
+    await r.page("intruder", "Front door", coord="security")
+    await r.run_until(600 + 6 * 3600 + 300)
+    assert r.page_times() == [120, 600, 600 + 21600]
+    assert r.chans_at(600 + 21600) == ["companion"]
+    assert r.nm._repeat_phase() != "summary_only"
+    line = await r.nm._ls_unacked_summary_lines("p")
+    assert line.startswith("Still unacknowledged: ") and "Front door" in line
+
+
+@pytest.mark.asyncio
+async def test_g2_ack_stops_six_hourly_push(env, clock):
+    mk, db = env
+    r = mk()
+    r.nm._summary_timer_ids = {"p"}
+    await r.page("intruder", "Front door", coord="security")
+    await r.run_until(700)
+    await r.nm.async_acknowledge()
+    await db._write_queue.join()
+    n = len(r.sends)
+    await r.run_until(600 + 2 * 21600 + 60)
+    assert len(r.sends) == n
+    assert r.live_repeat() is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("multi", [True, False])
+async def test_g2_per_person_push_both_paths(env, clock, monkeypatch, multi):
+    """G2 on both send paths: a person WITH a summary still gets the push."""
+    mk, db = env
+    monkeypatch.setattr(nm_mod, "NM_LS_MULTI_ENABLED", multi)
+    r = mk(persons=[_p("p1"), _p("p2")])
+    r.nm._summary_timer_ids = {"p1"}
+    await r.page("intruder", "Front door", coord="security")
+    await r.run_until(22300)
+    assert {s[4] for s in r.sends if s[0] == 22200} == {
+        "notify.mobile_app_p1", "notify.mobile_app_p2"}

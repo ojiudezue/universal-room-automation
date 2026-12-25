@@ -151,6 +151,7 @@ from ..const import (
     NM_REPEAT_SPEECH_ON,
     NM_SUMMARY_LINE_TRIPWIRE_S,
     NM_SUMMARY_TAIL_HAZARDS,
+    NM_INTRUDER_SUMMARY_ONLY,
     NM_DELIVERY_DIGEST,
     NM_DELIVERY_IMMEDIATE,
     NM_DELIVERY_OFF,
@@ -5920,14 +5921,18 @@ class NotificationManager:
         """Per-person summary-only (D-LOW-3): past the intruder's last offset
         and this person has a deliverable summary -> no tail push for them."""
         return (
-            str(hazard or "").lower() in NM_SUMMARY_TAIL_HAZARDS
+            NM_INTRUDER_SUMMARY_ONLY
+            and str(hazard or "").lower() in NM_SUMMARY_TAIL_HAZARDS
             and int(idx) >= len(self._ls_offsets_for(hazard)) - 1
             and self._ls_person_has_summary(person_id)
         )
 
     def _ls_summary_only(self, hazard: Any, idx: int) -> bool:
         """Intruder-class alarm past its last offset with a summary
-        recipient: no more pushes, the summary carries its line."""
+        recipient: no more pushes, the summary carries its line. Off by
+        default (operator G2): the 6 h push continues alongside the line."""
+        if not NM_INTRUDER_SUMMARY_ONLY:
+            return False
         if str(hazard or "").lower() not in NM_SUMMARY_TAIL_HAZARDS:
             return False
         if int(idx) < len(self._ls_offsets_for(hazard)) - 1:

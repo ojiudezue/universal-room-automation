@@ -8,7 +8,7 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
 ## Invariants
 - **INV-GENTLE-LS (paging never stops early):** while NM is on, not suppressed and the gentle switch is on, every
   unacknowledged life-safety alarm that Safety has not verified clear has a repeat timer armed no later than its due
-  time + 5 s (or, for a summary-only intruder alarm, a line in every summary its routed people get); every due round
+  time + 5 s; every due round
   reaches every routed person on at least one channel; no recovery path drops it by age; the wall panel keeps its lease.
 - **INV-GENTLE-QUIET (no more than the schedule):** NM sends nothing about an unacknowledged life-safety alarm except
   the first alert, a page at a due time (at most once per offset or tail page), the WhatsApp + iMessage escalation at
@@ -18,8 +18,14 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
 - **Smoke, CO, flood, leak, freeze, fire and extras:** first alert everywhere (unchanged). Then phone push at +5 and
   +15 min, push + WhatsApp + iMessage at +30 min, then a push every 6 h until acknowledged. Before: the same alarm
   paged every 5 min for an hour (59 rounds in 25 h in the golden trace); intruder paged every 30 s.
-- **Intruder:** push at +2 and +10 min (+10 adds WhatsApp + iMessage), then a "Still unacknowledged: ..." line in
-  every digest / held summary. If nobody routed for it has a summary, a push every 6 h instead.
+- **Intruder:** push at +2 and +10 min (+10 adds WhatsApp + iMessage), then a phone push every 6 h until
+  acknowledged, AND a "Still unacknowledged: ..." line in every digest / held summary (operator G2, 2026-12-25:
+  "Add a 6-hourly push").
+
+  | Alarm | Fast repeats | Escalation (once) | After |
+  |---|---|---|---|
+  | Smoke, CO, flood, leak, freeze, fire | +5, +15, +30 min (push) | +30 min: WhatsApp + iMessage | push every 6 h |
+  | Intruder | +2, +10 min (push) | +10 min: WhatsApp + iMessage | push every 6 h + summary line |
 - **Age is from the alarm's first row**, everywhere (re-raises, promotion, restart). Restarts never re-page a served
   offset; missed offsets collapse into one page.
 - **Speech:** spoken alarms only on the first alert, and only when TTS is enabled with speakers set (operator Q1).
@@ -38,9 +44,8 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
   follow only the last round's channels). An alarm that clears before its first repeat still gets one.
 - **Every open alarm's due time is rebuilt at load** (boot, kill-switch resume, promotion after an ack): the first
   timer is a 1 s planning round, so an older alarm that is not in the slot never pages late.
-- **Summary-only is per person.** An intruder alarm goes summary-only for a person only when that person has an armed
-  summary timer AND a channel that can deliver it (enabled, with their target). Anyone routed without one keeps the
-  6 h push.
+- **Summary-only mode is retained but off** (`NM_INTRUDER_SUMMARY_ONLY = False`, operator G2). Set True to stop the
+  intruder's 6 h push for people whose summary can carry the line (armed timer AND a deliverable channel), per person.
 - **Panel renew** stops on ack, clear, stay-quiet, kill and unload, and never re-asserts an alarm that ended while it
   was reading the DB.
 - **Recovery:** an unacknowledged life-safety alarm is never dropped by age at boot (multi-alarm off too); it is
@@ -57,7 +62,8 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
 | `NM_LS_REPEAT_OFFSETS_S` | (300, 900, 1800) | life-safety schedule change needs review |
 | `NM_LS_REPEAT_TAIL_S` | 21600 | same |
 | `NM_INTRUDER_REPEAT_OFFSETS_S` | (120, 600) | same |
-| `NM_SUMMARY_TAIL_HAZARDS` | {"intruder"} | which alarms go summary-only |
+| `NM_SUMMARY_TAIL_HAZARDS` | {"intruder"} | which alarms follow the intruder offsets |
+| `NM_INTRUDER_SUMMARY_ONLY` | False | operator G2; True = summary-only instead of the 6 h push |
 | `NM_REPEAT_CHANNELS` / `NM_REPEAT_FALLBACK_CHANNELS` / `NM_REPEAT_ESCALATION_CHANNELS` | companion / pushover / whatsapp+imessage | channel policy |
 | `NM_REPEAT_SPEECH_ON` | "first_only" | operator Q1 |
 | `NM_LS_POST_ACK_REPAGE` | False | operator Q3 |
@@ -88,8 +94,8 @@ Plan (contract): `docs/planning/PLANNING_nm_repeat_schedule_gentle.md` (rev 2) w
   page; one duplicate is the safer side.
 - **A severity increase over an acknowledged CRITICAL cannot happen today:** CRITICAL is the top level, and only a
   CRITICAL takes the repeat slot. The increase rule pages correctly if an ack is ever recorded at a lower level.
-- **Held for the operator (as built):** the summary is the daily ~08:00 digest (review G2), and WhatsApp + iMessage
-  join at the escalation offset (review G3).
+- **Operator answers 2026-12-25:** G2 "Add a 6-hourly push" (built: the intruder 6 h push runs alongside the
+  summary line); G3 keep the one WhatsApp + iMessage escalation at the last fast repeat (as built).
 
 ## Not done here
 - `NM-LS-RAISER-SEED-1` (seed Safety's clear raisers from the persisted row after a restart, plan 2.9): to be carded.

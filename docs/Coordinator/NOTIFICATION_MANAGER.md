@@ -915,10 +915,10 @@ the key stays in `_NM_C_KEYS` so a save never reloads the CM entry).
 - **Smoke schedule** (smoke, carbon_monoxide, flooding, fire, water_leak, freeze_risk and operator extras):
   `NM_LS_REPEAT_OFFSETS_S` = 300, 900, 1800 s after the alarm's FIRST unacknowledged row, then every
   `NM_LS_REPEAT_TAIL_S` (21600 s) counted from the last offset, until ack, verified clear or kill.
-- **Intruder schedule** (`NM_SUMMARY_TAIL_HAZARDS`): `NM_INTRUDER_REPEAT_OFFSETS_S` = 120, 600 s, then summary-only
-  (a "Still unacknowledged: ..." line in every digest / held summary of each routed person). If no routed person has a
-  summary timer (`_summary_timer_ids`, filled by `_setup_digest_timers` only when a timer is really armed), the alarm
-  uses the 6 h tail instead. While only summary-only alarms remain, rounds are silent: no send, no speech, one
+- **Intruder schedule** (`NM_SUMMARY_TAIL_HAZARDS`): `NM_INTRUDER_REPEAT_OFFSETS_S` = 120, 600 s, then a push every
+  `NM_LS_REPEAT_TAIL_S` (6 h) AND a "Still unacknowledged: ..." line in every digest / held summary of each routed
+  person (operator G2, 2026-12-25). Summary-only mode (`NM_INTRUDER_SUMMARY_ONLY`, default False) is retained: when
+  True, a person with an armed summary timer (`_summary_timer_ids`) and a deliverable channel gets no 6 h push. While only summary-only alarms remain, rounds are silent: no send, no speech, one
   pre-acked `repeat_summary_only` audit row.
 - **Due times are absolute** (`_ls_due_at`): a round serves every alarm due within `NM_REPEAT_DUE_SLACK_S` (5 s) and
   moves it to the highest index already due, so an early timer never double-pages and missed offsets (restart) collapse
@@ -947,7 +947,7 @@ the key stays in `_NM_C_KEYS` so a save never reloads the CM entry).
   (`_ls_db_first_ts`), so a re-raise of an alarm that does not hold the slot keeps its schedule.
 - **Load:** every slot load (boot, resume, promotion) arms a 1 s planning round that rebuilds every open alarm's due
   time from the DB.
-- **Summary-only is per person:** a routed person counts as "has a summary" only with an armed summary timer and a
+- **Summary-only (when enabled) is per person:** a routed person counts as "has a summary" only with an armed summary timer and a
   deliverable channel (`_summary_deliverable`); others keep the 6 h push.
 - **Panel:** a renew-only timer every panel-lease-TTL/2 keeps the wall-panel lease through the 6 h tail.
 - **Recovery:** an unacknowledged life-safety alarm is never dropped by age on any boot path; the single-slot path acks

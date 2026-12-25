@@ -5405,6 +5405,11 @@ NM_INTRUDER_REPEAT_OFFSETS_S: Final = (120, 600)
 # Hazards on the intruder schedule. Empty = every life-safety token follows
 # the smoke schedule.
 NM_SUMMARY_TAIL_HAZARDS: Final = frozenset({"intruder"})
+# Operator G2 (2026-12-25, "Add a 6-hourly push"): after its last fast repeat
+# an intruder alarm keeps a 6 h push (NM_LS_REPEAT_TAIL_S) IN ADDITION to the
+# summary line. True restores summary-only (no push for people whose summary
+# can carry the line). Rung 1: a paging-policy change needs review.
+NM_INTRUDER_SUMMARY_ONLY: Final = False
 # Repeat channels (operator Q2: phone push only). A recipient without push
 # gets NM_REPEAT_FALLBACK_CHANNELS; with neither, every routed channel.
 NM_REPEAT_CHANNELS: Final = ("companion",)
