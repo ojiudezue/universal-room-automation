@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T18:30:57-06:00_ - _Data commit: `3955a37638f4`_ - _last_reconciled: 2026-12-25_
+_Generated: 2026-12-25T18:32:04-06:00_ - _Data commit: `7336d4ca7e49`_ - _last_reconciled: 2026-12-25_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2026-12-25T18:30:57-06:00_ - _Data commit: `3955a37638f4`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 0 |
+| 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 30 |
 | 🔨 In progress | 5 |
@@ -26,10 +26,19 @@ _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (0)
+## 🔬 Investigating (1)
 _measuring; truth not yet known_
 
-_(none)_
+### `EC-CFG-STRATEGY-FLAP-1` - URA itself flipped the battery's grid-charge switch on and off 7 times in 70 minutes on 12-20 (4 on 12-21) and the churn alarm never fired -> find why the strategy flaps and fix the alarm — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **investigating** - approval: **implied**
+_created 2026-12-25 18:40 · initial_
+- **Problem / Solution:**
+  - Problem: the battery strategy turned grid charging on and off repeatedly within an hour on 12-20 and 12-21; each flip is a cloud write and many of the 'rollbacks' we blamed on Enphase were actually URA's own offs, and the write-churn ala...
+- **Origin:** 2026-12-25 - Found by D0 of the Enphase write-resilience cycle (AUDIT_cfg_outcome_fixture.md)
+- **Why:** D0 gate (a): only 2 of 9 audit rollbacks were Enphase-side; 7 were URA turn_off 0-13 s earlier. battery_write_churn threshold is 12 writes/surface/hour (energy_const.py:747-749) so 7 in 70 min never trips.
+- **Next:** Read-only: for each CFG flip 12-20/12-21, pull the strategy decision reason, SOC, reserve, TOU period and inclement/arbitrage phase from URA DB decision rows; name the rule that flapped. Then decide fix + churn threshold.
+- **Tags:** measure-before-build, tier-2
+- **Refs:** docs/planning/AUDIT_cfg_outcome_fixture.md; docs/planning/PLANNING_ec_enphase_write_resilience.md
 
 ## 🧭 Pre-planning (15)
 _idea being decomposed_
@@ -922,11 +931,12 @@ _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
 
 ### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **in_progress** - approval: **explicit**
-_created 2026-10-04 01:00 · updated 2026-12-25 18:30 · refined_
+_created 2026-10-04 01:00 · updated 2026-12-25 18:40 · refined_
 - **Why:** Operator 2026-10-04: "Did you also use the Enphase latest moves on connectivity and commanding as part of the plan and resiliency?" Answer: only partly — phase 1 was planned before the 2026-10-03 research (local battery control removed 8...
-- **Next:** D0 read-only history check (attribution of past rollbacks, witness freshness, 16:00-20:00 undecided share) -> report to operator (Q2) -> build (ura-super-builder, worktree) -> A/B/C/D reviews -> operator checkpoint before deploy.
+- **Next:** Planner applies D0 corrections to the plan -> ura-super-builder build in a worktree -> A/B/C/D reviews -> operator checkpoint before deploy.
 - **Refs:** docs/planning/PLANNING_ec_enphase_write_resilience.md; docs/planning/AUDIT_enphase_cloud_prior_art.md
-- **Forensic keys (33):**
+- **Forensic keys (34):**
+  - `d0_2026_12_25`: D0 (AUDIT_cfg_outcome_fixture.md, 17e541ccb). CORRECTION to the prior-art audit and this card: of 9 'rollbacks' only 2 were Enphase undoing a change (12-20 15:54, 12-22 02:41); 7 were URA's own offs. Of the 8 named failure episodes since...
   - `operator_2026_12_25_answers`: Q1 critical: 'Page once. Page when resolved'. Q3 stakes: 'Ok'. Q4 Enphase app grid-charge schedule: operator will check. Landed-late summary line: 'Sure' (restore). D4 split: 'Yes card this only'. Backoff: 'Choose a reliable and appropri...
   - `plan_2026_12_25`: Plan written (6a6a5e4d9), Tier 3. Probe P2 (66 CFG edges): an ON that lands charges ~16 kW within 0-1.2 min; grid charging only fills to the reserve, so some audit 'rollbacks' (12-19 02:49, 12-25 03:28: SOC 1 below reserve) may be URA tu...
   - `refinement_2026_12_25`: Prior next said no R3 until a missed top-up has a measured cost -> operator wants R3 done right now, a real backoff, and paging that depends on severity and on whether the change eventually lands (so a write that lands late does not page...
