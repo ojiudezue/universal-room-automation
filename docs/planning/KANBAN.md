@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T18:40:43-06:00_ - _Data commit: `272886636edd`_ - _last_reconciled: 2026-12-25_
+_Generated: 2026-12-25T19:17:47-06:00_ - _Data commit: `51166f0a3fa7`_ - _last_reconciled: 2026-12-26_
 
 
 ## Columns
@@ -10,35 +10,26 @@ _Generated: 2026-12-25T18:40:43-06:00_ - _Data commit: `272886636edd`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 1 |
+| 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 30 |
 | 🔨 In progress | 5 |
 | 🔍 Review | 3 |
-| ⏸️ Waiting on operator | 49 |
+| ⏸️ Waiting on operator | 50 |
 | ⏳ Waiting on me (Claude) | 5 |
-| 🚀 Shipped (organic open) | 10 |
+| 🚀 Shipped (organic open) | 9 |
 | 🅿️ Parked | 167 |
-| ✅ Done | 563 |
+| ✅ Done | 564 |
 
 ## 📥 Inbox (0)
 _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (1)
+## 🔬 Investigating (0)
 _measuring; truth not yet known_
 
-### `EC-CFG-STRATEGY-FLAP-1` - URA itself flipped the battery's grid-charge switch on and off 7 times in 70 minutes on 12-20 (4 on 12-21) and the churn alarm never fired -> find why the strategy flaps and fix the alarm — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **energy** - status: **investigating** - approval: **implied**
-_created 2026-12-25 18:40 · initial_
-- **Problem / Solution:**
-  - Problem: the battery strategy turned grid charging on and off repeatedly within an hour on 12-20 and 12-21; each flip is a cloud write and many of the 'rollbacks' we blamed on Enphase were actually URA's own offs, and the write-churn ala...
-- **Origin:** 2026-12-25 - Found by D0 of the Enphase write-resilience cycle (AUDIT_cfg_outcome_fixture.md)
-- **Why:** D0 gate (a): only 2 of 9 audit rollbacks were Enphase-side; 7 were URA turn_off 0-13 s earlier. battery_write_churn threshold is 12 writes/surface/hour (energy_const.py:747-749) so 7 in 70 min never trips.
-- **Next:** Read-only: for each CFG flip 12-20/12-21, pull the strategy decision reason, SOC, reserve, TOU period and inclement/arbitrage phase from URA DB decision rows; name the rule that flapped. Then decide fix + churn threshold.
-- **Tags:** measure-before-build, tier-2
-- **Refs:** docs/planning/AUDIT_cfg_outcome_fixture.md; docs/planning/PLANNING_ec_enphase_write_resilience.md
+_(none)_
 
 ## 🧭 Pre-planning (15)
 _idea being decomposed_
@@ -931,11 +922,12 @@ _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
 
 ### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **in_progress** - approval: **explicit**
-_created 2026-10-04 01:00 · updated 2026-12-25 18:40 · refined_
+_created 2026-10-04 01:00 · updated 2026-12-26 02:06 · refined_
 - **Why:** Operator 2026-10-04: "Did you also use the Enphase latest moves on connectivity and commanding as part of the plan and resiliency?" Answer: only partly — phase 1 was planned before the 2026-10-03 research (local battery control removed 8...
 - **Next:** Planner applies D0 corrections to the plan -> ura-super-builder build in a worktree -> A/B/C/D reviews -> operator checkpoint before deploy.
 - **Refs:** docs/planning/PLANNING_ec_enphase_write_resilience.md; docs/planning/AUDIT_enphase_cloud_prior_art.md
-- **Forensic keys (34):**
+- **Forensic keys (35):**
+  - `INSTANCE_2026_12_26_nightly_offline_page`: 'Envoy Offline' (HIGH, companion) has paged every night for six nights at 23:18-23:21 CST (12-20 to 12-25), during the known nightly gateway drop (about 23:05-23:45). It fires after 3 missed ticks, a number written inline in energy.py _t...
   - `d0_2026_12_25`: D0 (AUDIT_cfg_outcome_fixture.md, 17e541ccb). CORRECTION to the prior-art audit and this card: of 9 'rollbacks' only 2 were Enphase undoing a change (12-20 15:54, 12-22 02:41); 7 were URA's own offs. Of the 8 named failure episodes since...
   - `operator_2026_12_25_answers`: Q1 critical: 'Page once. Page when resolved'. Q3 stakes: 'Ok'. Q4 Enphase app grid-charge schedule: operator will check. Landed-late summary line: 'Sure' (restore). D4 split: 'Yes card this only'. Backoff: 'Choose a reliable and appropri...
   - `plan_2026_12_25`: Plan written (6a6a5e4d9), Tier 3. Probe P2 (66 CFG edges): an ON that lands charges ~16 kW within 0-1.2 min; grid charging only fills to the reserve, so some audit 'rollbacks' (12-19 02:49, 12-25 03:28: SOC 1 below reserve) may be URA tu...
@@ -976,27 +968,29 @@ _under review_
 
 ### `PARKED-TRIGGER-WATCH-1` - Parked cards' revival triggers are only checked by eye, so a trigger can fire for a month unnoticed -> give measurable triggers a stored query the overnight pass runs — _#1 · WSJF 5.0 · v5 tc3 u2 /e2_
 thread: **kanban-infra** - status: **review** - approval: **implied**
-_created 2026-12-23 02:16 · updated 2026-12-24 02:21 · initial_
+_created 2026-12-23 02:16 · updated 2026-12-26 02:06 · initial_
 - **Problem / Solution:**
   - Problem: a parked card waits for a 'revival trigger' (for example 'any Envoy write not applied page'), but nothing checks those triggers; someone has to remember. EC-ENPHASE-CONNECTIVITY-RESILIENCE-1's trigger fired on 11-24 and seven mo...
 - **Origin:** 2026-12-23 - Overnight pass found two parked cards whose triggers had fired weeks earlier.
 - **Why:** Parked is only safe if the revival is noticed; a missed trigger is a silently dropped problem (8 CRITICAL page episodes went uncarded).
 - **Next:** Merge fix/overnight-1224-trigger-check to develop (no deploy or restart needed; nothing in custom_components). Then add trigger_sql to the other parked cards whose trigger is visible in the URA database.
 - **Parsimony:** [SIMPLIFY: start with date triggers -> set due: on the parked card (zero new code), and a trigger_sql field only for notification_log-style triggers, run by the overnight pass.] Parked-card revival triggers are never evaluated mechanically, so fired triggers go unnoticed.
-- **Forensic keys (5):**
+- **Forensic keys (6):**
   - `tier`: 1
   - `adjacency`: Swept the board (title/problem regex for parked/revival trigger check), BACKLOG.md (no revival-trigger tooling item): NEW. Related mechanism REUSED: kanban_render.py due/--check (exit 4) for date triggers.
   - `progress_2026_12_23`: Zero-code half done the same night: a sweep of parked cards found only one dated trigger without a due (URAV8-ZONE-AC-FORECAST-1, due 2027-02-01 set). So the real gap is event triggers (page counts, row counts), which need the trigger_sq...
   - `built_2026_12_24_overnight`: Branch fix/overnight-1224-trigger-check (pushed, NOT merged): scripts/kanban_trigger_check.py, 18 tests, and a step in the overnight contract of the ura-kanban skill. One ssh session, database opened read-only, one statement per query, 2...
   - `seeded_2026_12_24`: trigger_sql is on 5 parked cards: CAMERA-STREAM-RECOVERY-LOW-MISSING-1, HVAC-S10-NOTIFY-UNDELIVERED-1, EC-SOC-LADDER-FULL-WIRING-1, SAFETY-RECONNECT-ZERO-SIBLINGS-1 (freeze half only), GUEST-FP-RESIDUALS-1. Checking by hand found two mor...
+  - `merge_prep_2026_12_26`: Merged cleanly onto develop 51166f0a3 in a throwaway worktree together with fix/overnight-1223-kanban-web-standards: all 71 kanban tests pass, --check works, and the trigger check reads the live DB (5 stored triggers: 0 fired, 5 quiet). ...
 
 ### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#2 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **kanban-infra** - status: **review**
-_created 2026-11-30 12:00 · updated 2026-12-23 02:10_
+_created 2026-11-30 12:00 · updated 2026-12-26 02:06_
 - **Origin:** 2026-11-30 - Cross-session from Factotum 1126: Oji had it run Google's Modern Web Guidance audit on its board (derived from Homelab's renderer) and asked URA to absorb and adjust. Audit: ~/Code/Factotum/docs/reviews/board-web-standards-a...
 - **Why:** Candidate items, each to be checked against scripts/kanban_render.py before porting: (1) controls with only placeholder/aria-label need <label for>; (2) tap targets <24px, 44px under pointer:coarse; (3) dark mode only on [data-theme=dark...
 - **Next:** Merge fix/overnight-1223-kanban-web-standards to develop in an attended session (merging re-renders the hosted board), re-render, spot-check the board on a phone, then done.
-- **Forensic keys (4):**
+- **Forensic keys (5):**
+  - `merge_prep_2026_12_26`: Merged cleanly onto develop 51166f0a3 in a throwaway worktree together with fix/overnight-1224-trigger-check: all 71 kanban tests pass. Not merged; still needs the look on a phone.
   - `built_2026_12_23_overnight`: Built on fix/overnight-1223-kanban-web-standards 3794ce340 (base origin/develop f77e29a8b, pushed; NOT merged). Only scripts/kanban_render.py (+57/-19): hidden <label for> on feed (fi-<fid>) and lane instruction inputs (ci-<lane>-<card>)...
   - `gate_2026_12_23_overnight`: Gate: validity STILL-REAL per the 12-08 read (residual items 1,2,6,8,9,10); config-first n/a (renderer code); prior art REUSE kanban_render.py only, no new dependency; parsimony BUILD (Tier 1, renderer only); cost/benefit trivial. Review...
   - `tier`: 1
@@ -1017,7 +1011,7 @@ _created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
   - `root_cause_2026_12_20`: Not a design gap: the v9 home header shows a mood photo chosen by sun elevation + weather (scripts/ura_v9/js.py:91, /local/wallpanel/moods/<mood>/nature_0N.jpg). Madrone has the set in /config/www/wallpanel/moods (8 moods x 6 nature phot...
   - `fix_2026_12_20`: Copied the 48 nature_0*.jpg mood photos (18 MB) from Madrone to Wigton /config/www/wallpanel/moods. No code change, no restart (/config/www existed at Wigton boot so /local is registered). Could not fetch /local from the ssh add-on (no r...
 
-## ⏸️ Waiting on operator (49)
+## ⏸️ Waiting on operator (50)
 _needs a human call — groomed first_
 
 ### `MB-SONOS-DELETED-ENTITY-REFS-1` - Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos — _#1 · WSJF 18.0 · v7 tc7 u4 /e1_
@@ -1443,16 +1437,16 @@ _created 2026-11-04 02:11 · updated 2026-12-25 02:20 · initial_
 
 ### `WIGTON-NARROW-RANGES-1` - Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers — _#17 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
 thread: **hvac** - status: **waiting_operator** - approval: **explicit**
-_created 2026-12-22 14:49 · updated 2026-12-25 19:17 · initial_
+_created 2026-12-22 14:49 · updated 2026-12-26 02:06 · initial_
 - **⏰ Due:** 2026-12-26 09:00
 - **Problem / Solution:**
   - Problem: Omonele asked for narrow day/night ranges (e.g. Upstairs day heat 72 / cool 74), but URA set cool 5 degrees above heat because the ecobees, and URA's gap setting, both require at least 5. Her heat numbers are right; only the coo...
 - **Origin:** 2026-12-22 - operator remembered narrower ranges; questionnaire PDF Q13-14 confirms
 - **Why:** Questionnaire Q13-14: Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73. 12-20 plan widened cool to heat+5 for the ecobee gap. The gap is already a per-thermostat setting (hvac_thermosta...
-- **Next:** VERIFY 12-26 morning: no Master Suite away flips while occupied, no reverts, Upstairs/Downstairs at 72 by day. Then why the bedroom radar reads empty.
+- **Next:** PICK this morning: A (recommended) set the gap to 5 on all four Wigton zones, keeping Omonele's exact heat numbers (cooling goes up 1 degree, which does not matter in winter), and put Master Suite back on her schedule once by hand -> URA...
 - **Tags:** tier-1
 - **Parsimony:** [SIMPLIFY (floor 3, not her 1-2 degree gaps)] Wigton cool targets are 3 degrees wider than the household asked
-- **Forensic keys (22):**
+- **Forensic keys (26):**
   - `omonele_doc_2026_12_22`: Added to Omonele's Wigton doc (section 2 Thermostats, after 'Done'), tagged @Omonele: change Heat/Cool Min Delta to 3F on all three ecobees; lists the resulting ranges; asks for 'done'.
   - `review_2026_12_22`: Tier-1 review SHIP (1e42ea918). LOW-1 gap refreshed only at discovery -> fixing in-cycle. LOW-2 (pre-existing): arrival pre-heat low = live high - MIN_DEADBAND 2 (hvac_predict.py:1765) and funnel guard 2 (hvac_setpoint.py:159) can send a...
   - `residual_low2`: Pre-heat/funnel 2F gap vs ecobee min delta 3: make those writes honour max(3, per-thermostat gap) before Wigton goes to gap 3.
@@ -1475,6 +1469,10 @@ _created 2026-12-22 14:49 · updated 2026-12-25 19:17 · initial_
   - `INSTANCE_2026_12_25_master_suite_override`: 19:03 URA set Master Suite Away (67) as 'vacant past grace' (7th time today) while people were in the suite; Master Bedroom read 63-67F. 19:09 a person raised heat to 70 then 72 (her Home heat is 71), consistent with her doc ('Changing t...
   - `operator_2026_12_25_master_suite`: Go back to her answers and stop drifting in what she wants
   - `applied_2026_12_25_1915`: Master Suite set 72/77; override guard switch OFF at Wigton (temp pause ON too); zone ranges = her exact heat numbers, 4-degree gap taken from cooling: Master Suite 71/75, 69/73, 67/77; Upstairs, Back hallway, Entertainment 72/76, 71/75,...
+  - `check_2026_12_26_overnight`: Read 02:05 CST (Wigton URA DB, recorder, live REST), since the 19:15 change. PASS: no Master Suite away flip, no reverts. PROBLEM: two of three thermostats have been locked out of the schedule. (1) Master Suite has sat at 72/77 'manual' ...
+  - `correction_2026_12_26`: The 12-25 early recount (1 in 10 nudged at gap 4) understated it: 2 of 6 last evening. While the guard is off each nudge has a bigger cost, because the zone then stays out of the schedule until it reads vacant.
+  - `bedroom_radar_2026_12_26`: Master Bedroom radar (binary_sensor.mmwave_lux_temp_humidity_zigbee_masterbedroom_presence) changed state 79 times from 18:00 to 02:05 and was on for only 2.6 of 8 hours, typically a few minutes at a time, while people were apparently in...
+  - `caveat_2026_12_26`: Option A was reasoned from the measurements and hvac_preset.py. The HVAC state-of-play doc was only searched, not read in full; read it before applying.
 
 ### `FRIGATE-THRESHOLD-CLAIM-DISPUTED-1` - The '98-99% of detections score below 0.70' claim is DISPUTED by the operator and unverified by me — _#18 · WSJF 4.5 · v5 tc2 u2 /e2_
 thread: **perimeter** - status: **waiting_operator**
@@ -1813,19 +1811,7 @@ _created 2026-10-24 · updated 2026-10-25 02:08 · refined_
   - `tier`: 2
   - `sweep_2026_10_25_overnight`: ADJACENT, not duplicate. Swept board (snapshot/unidentified/guest), BACKLOG (guest false-arming item 3), planning docs (PLANNING_snap1_at_detection_snapshots.md, guest plans), IDENTITY_FUSION_CAMERAS_MANUAL. SNAP-1 (done) built at-detect...
 
-### `EC-ATTAIN-RATE-DUP-SAMPLE-1` - The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window — _#37 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **energy** - status: **waiting_operator** - approval: **unreviewed**
-_created 2026-11-12 14:13 · updated 2026-11-15 02:15 · initial_
-- **Problem / Solution:**
-  - Problem: the observed battery charge rate is measured over a window of recent samples, but the sampler is called from two places in the same tick (energy_battery.py ~:4174 and ~:6008), so one tick can append the same time and SOC twice a...
-- **Origin:** 2026-11-12 - Found by the planner writing PLANNING_ev_rung1_redirect_cap.md (Q4); operator agreed to card it separately.
-- **Why:** Fix D's hold compares timestamps so it is unaffected, but every other reader of the rate window sees a shorter window than intended.
-- **Next:** APPROVE (recommended, attended session): make _record_attain_sample idempotent per tick (skip the append when the last sample has the same timestamp), as a Tier 2-DB energy cycle (3 reviews; energy invariants skill; show the window and r...
-- **Forensic keys (2):**
-  - `verified_2026_11_15_overnight`: STILL-REAL (code read on develop): energy_battery.py:4189 (_classify_attain_rung, every tick) and :6049 (_run_attain_branch) both call _record_attain_sample (:5055), which appends (now, soc) with no same-timestamp check; the call-site co...
-  - `tier`: 2-DB
-
-### `DASH-V8-VEHICLE-STATUS-CARD-1` - Add ngocjohn/vehicle-status-card for the CX-90 PHEV to the Now tab of the URA v8 dashboard — _#38 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `DASH-V8-VEHICLE-STATUS-CARD-1` - Add ngocjohn/vehicle-status-card for the CX-90 PHEV to the Now tab of the URA v8 dashboard — _#37 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-15 20:40 · updated 2026-11-21 02:10_
 - **Origin:** 2026-11-15 - Operator aside after the v5.108.28/29 go.
@@ -1836,7 +1822,7 @@ _created 2026-11-15 20:40 · updated 2026-11-21 02:10_
   - `facts_2026_11_15`: mazda_cs entry loaded (01M7H3M7KAAT61GFEEHMFVA518), device garage_a_2025_cx_90_phev_preferred: doors/trunk/lock, plugged_in, charging switch, charge_level, remaining_charging_time_ac, fuel %, ranges, tire pressures + warnings, climate, d...
   - `triage_2026_11_21_overnight`: Moved inbox -> waiting_operator: the only blocker is the install yes the card itself names (third-party frontend code = always-explicit). Not done overnight (HA write).
 
-### `FOYER-FISHEYE-DEWARP-1` - Dewarp the Foyer fisheye still before any interior vision read; the Foyer camera also sees the Living Room (cross-room overlap) — _#39 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `FOYER-FISHEYE-DEWARP-1` - Dewarp the Foyer fisheye still before any interior vision read; the Foyer camera also sees the Living Room (cross-room overlap) — _#38 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **waiting_operator**
 _created 2026-11-16 01:50 · updated 2026-12-10 02:09_
 - **Origin:** 2026-11-16 - Interior D0(g) pilot (AUDIT_vision_interior_d0g_pilot_2026_11_16.md): both Foyer frames graded wrong.
@@ -1854,7 +1840,7 @@ _created 2026-11-16 01:50 · updated 2026-12-10 02:09_
   - `recheck_2026_12_09_overnight`: Still waiting: no 'describe foyer' text in notification_inbound (URA DB ~02:03 CST).
   - `recheck_2026_12_10_overnight`: Still waiting: no 'describe foyer' text in notification_inbound.
 
-### `GENERATOR-OVERLOAD-OUTAGE-1` - Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW — _#40 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `GENERATOR-OVERLOAD-OUTAGE-1` - Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW — _#39 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **waiting_operator**
 _created 2026-12-05 01:40 · updated 2026-12-17 02:06_
 - **Origin:** 2026-12-05 - Operator: 'why the generator keeps stalling with an overload error. The house load rarely gets to the draw threshold ... a big spike in kWh demand once the grid goes out.' Enphase app 12-04 10:45-11:00: Produced 11.3, Genera...
@@ -1875,7 +1861,7 @@ _created 2026-12-05 01:40 · updated 2026-12-17 02:06_
   - `recheck_2026_12_10_overnight`: Unchanged (HA REST ~02:05 CST): status Ready, 'Your generator is ready to run'. Friday's weekly exercise is the next test of whether E2100 stays cleared.
   - `INSTANCE_2026_12_16_unscheduled_run`: HA recorder (02:0x CST 12-17): sensor.generac_2325624_status_2 went Running at 12:32:25 and back to Ready at 12:45:02 on Wed 12-16 (the weekly exercise shows as 'Exercising', e.g. Mon 12-14 14:30-14:37). No grid loss: binary_sensor.enpow...
 
-### `WIGTON-PEOPLE-PLACES-1` - Wigton dashboard presence is sparse: only Omonele's Android has GPS, no addresses; add Places (and iCloud3 only if family iPhones exist) and show addresses to Omonele's account — _#41 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-PEOPLE-PLACES-1` - Wigton dashboard presence is sparse: only Omonele's Android has GPS, no addresses; add Places (and iCloud3 only if family iPhones exist) and show addresses to Omonele's account — _#40 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-12-20 07:05 · updated 2026-12-20 11:09 · refined ×1_
 - **Problem / Solution:**
@@ -1893,7 +1879,7 @@ _created 2026-12-20 07:05 · updated 2026-12-20 11:09 · refined ×1_
   - `operator_2026_12_20_android`: Most of Wigton has Android
   - `swept_2026_12_20`: NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item.
 
-### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#42 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#41 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **waiting_operator**
 _created 2026-11-15 20:10 · updated 2026-12-23 02:06_
 - **Origin:** 2026-11-15 - Operator: ship the People screen first. Split for the v5.108.29 deploy; parent keeps D2/D3/D4/D6/D7.
@@ -1921,7 +1907,7 @@ _created 2026-11-15 20:10 · updated 2026-12-23 02:06_
   - `recheck_2026_12_12_overnight`: Still waiting (core.config_entries 02:02 CST 12-12): the Coordinator Manager entry was saved 12-11 18:00 CST, but all four people still carry one bedroom + one bathroom pick, so no pick was cleared. Rolling line - replaces the 12-11 rech...
   - `recheck_2026_12_14_overnight`: Still waiting (core.config_entries 02:0x CST 12-14): CM entry saved again 12-14 03:32Z (21:32 CST, the deploy), but all four people still carry one bedroom + one bathroom pick; no pick cleared. DO stands.
 
-### `WIGTON-ECOBEE-PRESET-DRIVEN-1` - Wigton ecobees switch between Home/Sleep/Away like the Bryants instead of holding a temperature — _#43 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-ECOBEE-PRESET-DRIVEN-1` - Wigton ecobees switch between Home/Sleep/Away like the Bryants instead of holding a temperature — _#42 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **hvac** - status: **waiting_operator** - approval: **explicit**
 _created 2026-12-23 02:45 · updated 2026-12-24 02:14 · refined_
 - **Problem / Solution:**
@@ -1935,7 +1921,7 @@ _created 2026-12-23 02:45 · updated 2026-12-24 02:14 · refined_
   - `facts_2026-12-23`: HomeKit exposes select.*_current_mode (home/sleep/away) on all three; Downstairs read 'unknown'. HomeKit cannot edit ecobee comfort temperatures (C40). Per-zone ranges force a range hold (hvac_strategy._branch_for rung 2). Min Delta chan...
   - `correction_2026_12_24`: facts_2026-12-23 says 'Min Delta change NOT needed': WRONG. 9 of 40 narrow writes were rewritten to a 5 F gap in 24 h (WIGTON-NARROW-RANGES-1 dispose_check_2026_12_24). Her Comfort Settings 3 F apart probably need Heat/Cool Min Delta = 3...
 
-### `MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1` - Master Bedroom night light driven by the bed sensor, not motion (HA automation) — _#44 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1` - Master Bedroom night light driven by the bed sensor, not motion (HA automation) — _#43 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **lighting** - status: **waiting_operator**
 _created 2026-12-18 09:30 · updated 2026-12-24 02:14_
 - **Next:** DO first on return: clear anything lying on the right side of the bed (it reads 60% with nobody home). PICK: A (recommended) lay_down for a side also fires when that side's calibrated pressure is back above ~15% for 2 s, so a light-sleep...
@@ -1978,6 +1964,19 @@ _created 2026-12-18 09:30 · updated 2026-12-24 02:14_
   - `redate_2026_12_19`: Re-dated from 12-19 09:00: last night ran four different trigger settings (pressure rewrite, left 0.5 s, calibrated thresholds, right 8 s -> 3 s at ~08:30), so it cannot score false lights vs exits for the final rule. Tonight (12-19/20) ...
   - `result_2026_12_20_first_clean_night`: First clean night 12-19/20 (left 0.5 s, right 3 s), recorder + automation_triggered events: 8 got-up fires, 7 real exits, 1 early-but-real (04:19:35, a 6.6 s dip then a 35 min exit). 12-19 03:00-07:00 under the same rule: 5 fires, 4 real...
   - `finding_2026_12_24`: Something is probably resting on the RIGHT side of the bed: with the family away since 12-20 04:42, right calibrated pressure has read 31-65% the whole time (raw 38-55), against ~0 for the left pad and ~0.5 raw on the empty bed on 12-19....
+
+### `EC-ATTAIN-RATE-DUP-SAMPLE-1` - The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window — _#44 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **waiting_operator** - approval: **unreviewed**
+_created 2026-11-12 14:13 · updated 2026-12-26 02:06 · initial_
+- **Problem / Solution:**
+  - Problem: the observed battery charge rate is measured over a window of recent samples, but the sampler is called from two places in the same tick (energy_battery.py ~:4174 and ~:6008), so one tick can append the same time and SOC twice a...
+- **Origin:** 2026-11-12 - Found by the planner writing PLANNING_ev_rung1_redirect_cap.md (Q4); operator agreed to card it separately.
+- **Why:** Fix D's hold compares timestamps so it is unaffected, but every other reader of the rate window sees a shorter window than intended.
+- **Next:** APPROVE together with EC-CFG-STRATEGY-FLAP-1 (recommended: one energy cycle, same function) -> one answer there covers both. Or PICK park: the effect alone is a noisier rate, not a wrong sign.
+- **Forensic keys (3):**
+  - `adjacency_2026_12_26`: EC-CFG-STRATEGY-FLAP-1's root cause runs through this same rate window (_observed_net_charge_rate_per_hour). Proposed as one cycle.
+  - `verified_2026_11_15_overnight`: STILL-REAL (code read on develop): energy_battery.py:4189 (_classify_attain_rung, every tick) and :6049 (_run_attain_branch) both call _record_attain_sample (:5055), which appends (now, soc) with no same-timestamp check; the call-site co...
+  - `tier`: 2-DB
 
 ### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#45 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
@@ -2042,7 +2041,25 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#48 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `EC-CFG-STRATEGY-FLAP-1` - URA itself flipped the battery's grid-charge switch on and off 7 times in 70 minutes on 12-20 (4 on 12-21) and the churn alarm never fired -> find why the strategy flaps and fix the alarm — _#48 · WSJF 1.4 · v5 tc4 u2 /e8_
+thread: **energy** - status: **waiting_operator** - approval: **unreviewed**
+_created 2026-12-25 18:40 · updated 2026-12-26 02:06 · refined_
+- **Problem / Solution:**
+  - Problem: the battery strategy turned grid charging on and off repeatedly within an hour on 12-20 and 12-21; each flip is a cloud write and many of the 'rollbacks' we blamed on Enphase were actually URA's own offs, and the write-churn ala...
+- **Origin:** 2026-12-25 - Found by D0 of the Enphase write-resilience cycle (AUDIT_cfg_outcome_fixture.md)
+- **Why:** D0 gate (a): only 2 of 9 audit rollbacks were Enphase-side; 7 were URA turn_off 0-13 s earlier. battery_write_churn threshold is 12 writes/surface/hour (energy_const.py:747-749) so 7 in 70 min never trips.
+- **Next:** APPROVE (recommended): a Tier 3 energy cycle with three small parts: (1) once URA starts a grid charge it finishes it (stops only at target, peak handoff, the import guard or lost trust), the same rule the 'attain' path already follows; ...
+- **Tags:** measure-before-build, tier-2
+- **Parsimony:** [SIMPLIFY (latch the charge; park the rate correction)] URA's solar-only projection counts the grid charge it is running, so it stops and restarts that charge.
+- **Refs:** docs/planning/AUDIT_cfg_outcome_fixture.md; docs/planning/PLANNING_ec_enphase_write_resilience.md
+- **Forensic keys (5):**
+  - `adjacency_2026_12_26`: ADJACENT: EC-ATTAIN-RATE-DUP-SAMPLE-1 (same rate window, fold into one cycle). The daylight-horizon plan's D3 (re-entry cooldown) was parked saying no daytime flap had been seen in 5 weeks; this is a daytime flap, but on rung_0, and a co...
+  - `prior_art_2026_12_26`: REUSE. The attain path hit this exact loop and fixed it with a latch: its entry test is only consulted on entry, 'eliminating the A-CRIT-1 / B-HIGH-1 self-referential rate loop where attain's own grid-charge inflated K-tick rate' (energy...
+  - `evidence_2026_12_26`: In the window every flip from CHARGE to rung_0 came with the battery charging at 16.0-16.1 kW and grid import 10-15.7 kW: 12-20 14:43, 15:24, 15:39; 12-21 14:50, 15:10; 12-22 14:44. On 12-22 the switch did not flap because the latched at...
+  - `root_cause_2026_12_26`: MECHANISM FOUND (recorder strategy-sensor attributes 12-19..12-23 + code on develop 51166f0a3). The ladder asks 'will solar alone reach the target by 17:00?' (rung_0, energy_battery.py _classify_attain_rung ~4434-4584). It projects the O...
+  - `tier`: 3
+
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#49 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -2057,7 +2074,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#49 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#50 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
@@ -2168,7 +2185,7 @@ _created 2026-12-16 · updated 2026-12-22 13:01_
 
 ### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **waiting_me** - approval: **unreviewed**
-_created 2026-12-20 17:47 · updated 2026-12-25 02:20 · refined ×2_
+_created 2026-12-20 17:47 · updated 2026-12-26 02:06 · refined ×2_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: watch for the hallway ghost under normal occupancy; decide on any temp mask removal.
 - **Problem / Solution:**
   - Problem: with every resident away, Madrone stays 'home' because the Master Hallway camera (Frigate) has reported one person since 17:10 and the census counts it as one unidentified person inside; a snapshot at 17:46 shows an empty hallwa...
@@ -2177,7 +2194,7 @@ _created 2026-12-20 17:47 · updated 2026-12-25 02:20 · refined ×2_
 - **Next:** Me, at the family return (due 01-02): remove the temporary hallway mask. Before then, one re-count of all-away camera flips since 12-21; if HVAC reacts more than about once a day, plan a require-corroboration-before-home_day rule (Tier 2...
 - **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
 - **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
-- **Forensic keys (16):**
+- **Forensic keys (18):**
   - `prior_art_2026_12_20`: Prior-art probe (ura-prober): the guard EXISTS and did not fail. Stuck-Signal D1 (v5.35.0 0192ac2c3, never-zero rule v5.36.1) in camera_census.py:3035-3221 discounts an interior Frigate count held >0 for DEFAULT_STUCK_CAMERA_HOURS=3.0 (c...
   - `root_cause`: D1's 3 h/6 h windows were tuned for the 11 h foyer hold and have no fast path for an interior, single-source, non-active detection while every tracked resident is away; it holds the trust census and therefore the house state for up to 3 h.
   - `fix_plan`: Extend D1 (not a new guard): fast path when count>0 AND the same Frigate device's active count (resolved via registry device, not suffix) has been 0 for N min (knob, e.g. 15-20) AND no area corroboration AND all_tracked_persons_away -> d...
@@ -2194,8 +2211,10 @@ _created 2026-12-20 17:47 · updated 2026-12-25 02:20 · refined ×2_
   - `correction_2026_12_22`: The 12-20 audit line "Master Hallway is the ONLY camera with an all-away hold" was true for its window but no longer: Game Room did it on 12-21. The "no HVAC writes" cost finding also no longer holds (one 2-minute zone_1 Home).
   - `recount_2026_12_23_overnight`: Re-count (the card's 'before then' step), read 02:15: URA house_state_log since 2026-12-20 23:00Z has 14 rows; the all-away camera flips are the two already recorded on 12-21 (Game Room 21:43Z -> home_day 2 min, the only HVAC-relevant on...
   - `recount_2026_12_25_overnight`: Re-count since the 12-23 read (URA house_state_log + census_snapshots, read about 02:18 CST). Two all-away flips: (1) 12-24 20:33Z (14:33 CST) camera only: census frigate_count 1, source_agreement disagree, 'arriving' for 61 s then back ...
+  - `recount_2026_12_26_overnight`: One new all-away flip since the 12-25 read: 12-25 07:25:16 CST, census frigate_count 1 -> arriving -> home_day 07:26:17 -> away 07:28:18. HVAC zone_1 went away -> home -> away (2 min). Source: Frigate camera family_room, event 1798205100...
+  - `finding_2026_12_26_corroboration`: The fallback rule on this card ('require corroboration before home_day') would NOT have stopped this one if a room radar counts as corroboration: the Living Room radar (binary_sensor.mmwave_lux_temp_hum_zigbee_livingroom_presence) had tu...
 
-## 🚀 Shipped (organic open) (10)
+## 🚀 Shipped (organic open) (9)
 _live, awaiting proof_
 
 ### `V9-WIGTON-ENERGY-TAB-1` - Wigton v9 gets an Energy tab built around its car charger — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -2209,28 +2228,7 @@ _created 2026-12-21 18:04 · updated 2026-12-21 18:36 · initial_
 - **Forensic keys (1):**
   - `saved_2026-12-21`: Merged c9a0d8b76 (+ed689b372: cost tile = car kWh today x effective rate; decisions show reason only). Generated and saved to Wigton /ura-wigton-v9 at 18:2x: pages home,actions,rooms,climate,energy,car,cameras,people,health (37 views). M...
 
-### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _#2 · WSJF 3.0 · v2 tc2 u2 /e2_
-thread: **platform** - status: **shipped_organic** - approval: **implied**
-_created 2026-12-15 02:03 · updated 2026-12-25 02:08 · initial_
-- **⏰ Due:** 2026-12-26 02:00 — Soak exit: Loki dispatcher-warning count + URA reload count since v5.108.61 restart.
-- **Problem / Solution:**
-  - Problem: the optimizer's health sensors (the shared optimizer sensor base and the per-room optimization health sensor) register the same stop-listening call twice: once in a list they clear themselves on removal, and once with Home Assis...
-- **Origin:** 2026-12-14 - v5.108.59 live validation: all 7 Loki 'Unable to remove unknown dispatcher' lines over 10 days name RoomOptimizationHealthSensor.async_added_to_hass._on_finding (residual on DP-NUMBER-DOUBLE-UNSUB-1).
-- **Next:** Dispose by 12-26 (one Loki query, no watching): count 'Unable to remove unknown dispatcher' lines naming _on_finding since 2026-12-19 06:39 CST AND count URA room reloads in the same window. Reload seen + 0 lines -> done. Any line -> reo...
-- **Parsimony:** [BUILD (Tier 1)] Two optimizer sensor sites unsubscribe their dispatcher listener twice on removal, logging a warning on every reload.
-- **Refs:** custom_components/universal_room_automation/sensor.py:19513-19521; custom_components/universal_room_automation/sensor.py:20082-20087; docs/readmes/README_v5.108.59.md
-- **Forensic keys (9):**
-  - `tier`: 1
-  - `evidence_2026_12_15`: Code (develop): sensor.py:19513-19521 (_OptimizerCMSensorBase) and :20082-20087 (RoomOptimizationHealthSensor) both do self._signal_unsubs.append(unsub) AND self.async_on_remove(unsub); async_will_remove_from_hass loops _signal_unsubs ca...
-  - `adjacency`: Residual split from [[DP-NUMBER-DOUBLE-UNSUB-1]] (same bug shape, different files and entities; own fix + discriminator). Swept board for 'unknown dispatcher', _on_finding, OptimizationHealth: only DP-NUMBER-DOUBLE-UNSUB-1 (parent) and a...
-  - `gate_2026_12_15`: Validity: STILL-REAL (code read above). Config-first: no setting covers it. Prior art: REUSE, the single-registration fix; DP-NUMBER-DOUBLE-UNSUB-1 test shape (real async_added_to_hass + entity removal) reused for the test. Parsimony: BU...
-  - `built_2026_12_16_overnight`: Built on fix/overnight-1215-opt-health-unsub (911b13460, built in the 12-15 pass, review + suite completed 12-16): both sites now register the unsub only in _signal_unsubs (drained by async_will_remove_from_hass); new quality/tests/test_...
-  - `validated_2026_12_18`: VALIDATED 2026-12-18 (attended): candidate/overnight-1218 f56b9c3b2 full-suite name-diff vs develop 29741d48d = 0 new failures (17 vs 19 failed; the 2 gone are EVSE b2c2 order flakes outside the delta); URA_D7_HYGIENE=1 test_d7_donor_hyg...
-  - `organic_check_2026_12_20_overnight`: PENDING, not testable yet (Loki {job=haos,container=homeassistant}, read 02:0x CST). Shipped v5.108.61, restart 12-19 06:39 CST. Since then: 0 'Unable to remove unknown dispatcher' lines, but also 0 URA reload lines, so the removal path ...
-  - `organic_check_2026_12_23_overnight`: Still not exercisable (Loki, read 02:05 CST): since the v5.108.61 restart 12-19 06:39, 0 'Unable to remove unknown dispatcher' lines (0 of any kind), across at least 8 later restarts; still no URA reload/unload line in the window. Same v...
-  - `organic_check_2026_12_25_overnight`: Still not exercisable (Loki, read 02:05 CST; query sanity: 363 URA lines in the last 24 h, so Loki is live). Since 12-19 06:39: 0 'unknown dispatcher' lines and 0 URA reload/unload lines. Kept due 12-26 02:00 because several Tier-1 optio...
-
-### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
 - **Problem / Solution:**
@@ -2266,7 +2264,7 @@ _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
   - `smart_meter_texas_2026-12-21`: HA core integration smart_meter_texas exists (one sensor per meter = cumulative meter reading); forum reports mixed reliability (login/auth failures; a 2024 report of clean setup). Needs Omonele's SMT account (free, ESI ID from bill). Ca...
   - `operator_2026-12-21_rate_go`: "Your recommendation is fine" -> 18:01 charge-by-rate OFF; 18:02 CM options energy_rate_plan_source=rate_file (backup core.config_entries.bak-2026-12-21-rateplan). Live 18:03: rate_plan_source rate_file, tou_file_status ok, effective 0.1...
 
-### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **garage** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
 - **Problem / Solution:**
@@ -2281,7 +2279,7 @@ _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
   - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
   - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
 
-### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-21 18:04 · updated 2026-12-23 02:11 · initial_
 - **Problem / Solution:**
@@ -2298,7 +2296,7 @@ _created 2026-12-21 18:04 · updated 2026-12-23 02:11 · initial_
   - `INSTANCE_2026-12-21_wigton_live`: Live repro at Wigton: the HVAC options save at 19:01:35 (parent reload) flipped evse_tou_management off->ON and energy_saver_pre_cool on->OFF (constructor defaults). Found via a Puppet screenshot ~19:40; restored by hand (tou off, pre_co...
   - `groom_2026_12_23_overnight`: Lane check: the old 'next' (plan review running, then build B) was stale; B shipped in v5.109.8 and the README carries a Validated 12-21 table (switches held at Wigton across the 12-22 07:08 HVAC save + restart). Still unexercised: the r...
 
-### `WIGTON-ECOBEE-ZONE-PRESET-MATCH-1` - Let a zone with its own comfort numbers still be driven by Home/Sleep/Away on an ecobee — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-ECOBEE-ZONE-PRESET-MATCH-1` - Let a zone with its own comfort numbers still be driven by Home/Sleep/Away on an ecobee — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **hvac** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-23 02:45 · updated 2026-12-25 09:35 · initial_
 - **Problem / Solution:**
@@ -2314,9 +2312,9 @@ _created 2026-12-23 02:45 · updated 2026-12-25 09:35 · initial_
   - `carried_2026_12_24`: Carried from DPM-PER-ZONE-HEAT-1 at close: sensor 55_hvac_zone_preset_zone_N lags the zone decision on ecobee zones (reads home while Away, or none after -> home). Display only; check it with this build. Branch feat/ecobee-preset-match h...
   - `validated_2026_12_25`: Madrone 07:38 restart: 0 climate_write rows to 09:40 and 0 same hours 12-24 (away, Carrier unaffected); Wigton 09:32 restart clean, ecobees on range hold. L1-L6 wait on the hold-style switch, which waits on Omonele's ecobee steps (WIGTON...
 
-### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-22 16:23 · updated 2026-12-25 09:35 · refined ×1_
+_created 2026-12-22 16:23 · updated 2026-12-26 02:06 · refined ×1_
 - **⏰ Due:** 2026-12-26 08:30 — Wigton D2/D5: first summary after the 09:32 12-25 restart (held rows delivered, repeats grouped xN); then D4 at Madrone after the family returns, D7 over two weeks.
 - **Problem / Solution:**
   - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
@@ -2324,7 +2322,7 @@ _created 2026-12-22 16:23 · updated 2026-12-25 09:35 · refined ×1_
 - **Why:** 12-22: the Sonoff storm was 4 channels x 5-min repeats; the routing form had never been read by the router; WhatsApp alerts arrive silently; several HVAC notifications reach nobody (HVAC-S10-NOTIFY-UNDELIVERED-1). Model: PLANNING_garage_...
 - **Next:** Me: D2/D5 at Wigton on the 12-26 summary; D4 at Madrone after the family returns; D7 over two weeks. Then plan cycles 2 and 3.
 - **Refs:** docs/planning/AUDIT_nm_alerts_simplicity.md; docs/planning/AUDIT_nm_alerts_usage_2026_12_22.md
-- **Forensic keys (14):**
+- **Forensic keys (15):**
   - `operator_2026_12_22_scope`: "Mere mortals with limited attention spans will use this. The simplicity work you did in the garage is a good example. We also need to make sure we understand what a good default looks like"
   - `operator_2026_12_22_config_layer`: "Let's add the configuration layer to the simplification and how sprawling it is to set simple notifications for a house or person"
   - `audit_2026_12_22`: About 80 alert kinds from about 25 files; 7 life-safety; about 38 diagnostics that should never page. About 95 settings (NM alone 61 fields); about 12 choosable by a normal person. Every channel defaults OFF (config_flow.py:9706-9780): a...
@@ -2339,8 +2337,9 @@ _created 2026-12-22 16:23 · updated 2026-12-25 09:35 · refined ×1_
   - `fixup_2026-12-23`: af24268dd: 15/17 fixed, 1 not needed (HA issue registry does not restore non-persistent issues), item 16 (second LS alarm evicts unacked one; pre-existing) needs operator. 50 fix drills red. Full suite 26095 passed 0 failed. Orchestrator...
   - `organic_check_2026_12_24`: Madrone, notification_log since the 12-23 02:57 CST restart: D2 quiet_hours_suppressed non-pref_off = 0; held rows: 67 delivered=2, 45 still waiting for the next summary (first at 23:58Z). D3 route_reason=repeat = 0. D1 ls_* rows = 0. D4...
   - `wigton_restart_2026_12_25`: 09:32 restart with the house awake (home_day since 06:01), manifest v5.109.16; no URA errors; NM healthy, recipients_source stored. READMEs v5.109.14/15 updated (commit 00e635be7).
+  - `check_2026_12_26_overnight`: Madrone held-for-summary leg PASS: 59 rows held at 02:01 CST, the oldest from 12-25 17:39 CST, so nothing older than yesterday morning's summary was left behind. Wigton: 48 rows held, none delivered yet (D2/D5 due after the 12-26 morning...
 
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#8 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#7 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
 - **Problem / Solution:**
@@ -2370,7 +2369,7 @@ _created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
   - `live_2026_12_22_wigton`: Wigton v9 saved 07:16 with the Setup tab and the zone Climate page; switch.ura_coordinator_manager_show_setup_page on at both houses.
   - `save_fix_2026_12_22`: Madrone v9 save was failing because the document (4.28 MB as sent) exceeded HA's 4 MiB websocket frame limit once the Setup tab landed (HA log: 'Message size 4276892 exceeds limit 4194304'). It was not the SSH tunnel. Fix in scripts/ura_...
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#9 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#8 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 10:40 · updated 2026-12-21 15:41 · refined ×7_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: first real Garage A drive-in/out by Oji (allowlisted). Check garage_auto_car_last_gone path cross_agree, departure sources, no open from a car count; then disposition.
@@ -2428,7 +2427,7 @@ _created 2026-12-20 10:40 · updated 2026-12-21 15:41 · refined ×7_
   - `INSTANCE_2026-12-21_live`: v5.109.5 deployed 15:08 (combined with v5.109.3/4) and v5.109.6 15:24 (publishes the controller snapshot on sensor.ura_security_coordinator_security_armed_state, unrecorded, 2.8 KB). Madrone config done 15:17-15:22: perimeter list +camer...
   - `INSTANCE_2026-12-21_v5_109_7`: v5.109.7 live 15:38: garage_auto_car_sources Garage A -> camera.garage_a_2, Garage B -> camera.garage_b_2 (derived, no health notes); Garage A approach legs = doorbell_lite + g5_bullet vehicle sensors; no URA errors. Review MED-1 (boot-t...
 
-### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#10 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#9 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
 - **Problem / Solution:**
@@ -4923,8 +4922,29 @@ _created 2026-12-25 18:16 · initial_
 - **Forensic keys (1):**
   - `revival_trigger`: DTG pages more than once for one failure episode after the main cycle ships.
 
-## ✅ Done (563)
+## ✅ Done (564)
 _closed, evidence in refs_
+
+### `OPT-HEALTH-SENSOR-DOUBLE-UNSUB-1` - Optimizer health sensors unsubscribe their finding listener twice, so every room reload logs 'Unable to remove unknown dispatcher' — _WSJF 3.0 · v2 tc2 u2 /e2_
+thread: **platform** - status: **done** - approval: **implied**
+_created 2026-12-15 02:03 · updated 2026-12-26 02:06 · initial_
+- **Problem / Solution:**
+  - Problem: the optimizer's health sensors (the shared optimizer sensor base and the per-room optimization health sensor) register the same stop-listening call twice: once in a list they clear themselves on removal, and once with Home Assis...
+- **Origin:** 2026-12-14 - v5.108.59 live validation: all 7 Loki 'Unable to remove unknown dispatcher' lines over 10 days name RoomOptimizationHealthSensor.async_added_to_hass._on_finding (residual on DP-NUMBER-DOUBLE-UNSUB-1).
+- **Next:** None. Closed 12-26 on the in-suite proof, per the card's own rule.
+- **Parsimony:** [BUILD (Tier 1)] Two optimizer sensor sites unsubscribe their dispatcher listener twice on removal, logging a warning on every reload.
+- **Refs:** custom_components/universal_room_automation/sensor.py:19513-19521; custom_components/universal_room_automation/sensor.py:20082-20087; docs/readmes/README_v5.108.59.md
+- **Forensic keys (10):**
+  - `tier`: 1
+  - `evidence_2026_12_15`: Code (develop): sensor.py:19513-19521 (_OptimizerCMSensorBase) and :20082-20087 (RoomOptimizationHealthSensor) both do self._signal_unsubs.append(unsub) AND self.async_on_remove(unsub); async_will_remove_from_hass loops _signal_unsubs ca...
+  - `adjacency`: Residual split from [[DP-NUMBER-DOUBLE-UNSUB-1]] (same bug shape, different files and entities; own fix + discriminator). Swept board for 'unknown dispatcher', _on_finding, OptimizationHealth: only DP-NUMBER-DOUBLE-UNSUB-1 (parent) and a...
+  - `gate_2026_12_15`: Validity: STILL-REAL (code read above). Config-first: no setting covers it. Prior art: REUSE, the single-registration fix; DP-NUMBER-DOUBLE-UNSUB-1 test shape (real async_added_to_hass + entity removal) reused for the test. Parsimony: BU...
+  - `built_2026_12_16_overnight`: Built on fix/overnight-1215-opt-health-unsub (911b13460, built in the 12-15 pass, review + suite completed 12-16): both sites now register the unsub only in _signal_unsubs (drained by async_will_remove_from_hass); new quality/tests/test_...
+  - `validated_2026_12_18`: VALIDATED 2026-12-18 (attended): candidate/overnight-1218 f56b9c3b2 full-suite name-diff vs develop 29741d48d = 0 new failures (17 vs 19 failed; the 2 gone are EVSE b2c2 order flakes outside the delta); URA_D7_HYGIENE=1 test_d7_donor_hyg...
+  - `organic_check_2026_12_20_overnight`: PENDING, not testable yet (Loki {job=haos,container=homeassistant}, read 02:0x CST). Shipped v5.108.61, restart 12-19 06:39 CST. Since then: 0 'Unable to remove unknown dispatcher' lines, but also 0 URA reload lines, so the removal path ...
+  - `organic_check_2026_12_23_overnight`: Still not exercisable (Loki, read 02:05 CST): since the v5.108.61 restart 12-19 06:39, 0 'Unable to remove unknown dispatcher' lines (0 of any kind), across at least 8 later restarts; still no URA reload/unload line in the window. Same v...
+  - `organic_check_2026_12_25_overnight`: Still not exercisable (Loki, read 02:05 CST; query sanity: 363 URA lines in the last 24 h, so Loki is live). Since 12-19 06:39: 0 'unknown dispatcher' lines and 0 URA reload/unload lines. Kept due 12-26 02:00 because several Tier-1 optio...
+  - `disposed_2026_12_26_overnight`: DONE by the 12-26 rule. Loki since the v5.108.61 restart (12-19 06:39 CST): 0 'unknown dispatcher' lines and 0 URA reload/unload lines (Loki live: 682 URA lines in the last 24 h). No reload ever ran, so the removal path was NOT exercised...
 
 ### `TEST-ORDER-LEAK-EC-EXPORT-EGRESS-1` - 17 tests fail only inside the full suite (EC export zero-fire + egress display), so every release gate carries 17 known failures — _WSJF 4.5 · v4 tc3 u2 /e2_
 thread: **quality** - status: **done** - approval: **implied**

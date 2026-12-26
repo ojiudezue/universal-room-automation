@@ -264,12 +264,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-25T18:40:43-06:00</b></span>
-<span>data <b>272886636edd</b></span>
-<span>reconciled <b>2026-12-25</b></span>
+<span>generated <b>2026-12-25T19:17:47-06:00</b></span>
+<span>data <b>51166f0a3fa7</b></span>
+<span>reconciled <b>2026-12-26</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
-<h2 id="decisions-h">Decisions <span class="count">49</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
+<h2 id="decisions-h">Decisions <span class="count">50</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
 <article class="decision" data-id="CAMERA-SEAM-VALIDATION-1">
 <div class="dhd">
 <span class="id">CAMERA-SEAM-VALIDATION-1</span>
@@ -469,16 +469,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Weekly labelling of egress identity outcomes (recurring) so Phase 2 of person sightings becomes decidable</div>
 <p class="ask"><b>ANSWER</b>: was Jaya&#x27;s phone with her all day 11-11; do Ojini and Ziri carry phones with trackers? (resolves ~20 of 30 REVIEW rows) -&gt; I finish labels and compute the misrecognition rate; ship D8a soon to stop losing vetoed names.</p>
 <form class="answer"><label for="ans-EGRESS-OUTCOME-WEEKLY-LABEL-1">Your answer for EGRESS-OUTCOME-WEEKLY-LABEL-1</label><textarea id="ans-EGRESS-OUTCOME-WEEKLY-LABEL-1" rows="2" placeholder="Your answer for EGRESS-OUTCOME-WEEKLY-LABEL-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
-</article>
-<article class="decision" data-id="EC-ATTAIN-RATE-DUP-SAMPLE-1">
-<div class="dhd">
-<span class="id">EC-ATTAIN-RATE-DUP-SAMPLE-1</span>
-<span class="since">waiting since 2026-11-15 02:15</span>
-</div>
-<div class="dtitle">The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window</div>
-<p class="ask"><b>APPROVE</b> (recommended, attended session): make _record_attain_sample idempotent per tick (skip the append when the last sample has the same timestamp), as a Tier 2-DB energy cycle (3 reviews; energy invariants skill; show the window and rate before/after on a replay) -&gt; I plan and build it to review. Or PICK park: leave it, since the effect is a 3-tick window that covers about 2 ticks on rung_0/rung_1 ticks only, i.e. a noisier rate, not a wrong sign.</p>
-<form class="answer"><label for="ans-EC-ATTAIN-RATE-DUP-SAMPLE-1">Your answer for EC-ATTAIN-RATE-DUP-SAMPLE-1</label><textarea id="ans-EC-ATTAIN-RATE-DUP-SAMPLE-1" rows="2" placeholder="Your answer for EC-ATTAIN-RATE-DUP-SAMPLE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
 <article class="decision" data-id="CENSUS-DECONFLICTION-LEDGER-1">
@@ -804,14 +794,34 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <form class="answer"><label for="ans-OPTIMIZER-META-NEVER-PAGES-1">Your answer for OPTIMIZER-META-NEVER-PAGES-1</label><textarea id="ans-OPTIMIZER-META-NEVER-PAGES-1" rows="2" placeholder="Your answer for OPTIMIZER-META-NEVER-PAGES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
+<article class="decision" data-id="EC-ATTAIN-RATE-DUP-SAMPLE-1">
+<div class="dhd">
+<span class="id">EC-ATTAIN-RATE-DUP-SAMPLE-1</span>
+<span class="since">waiting since 2026-12-26 02:06</span>
+</div>
+<div class="dtitle">The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window</div>
+<p class="ask"><b>APPROVE</b> together with EC-CFG-STRATEGY-FLAP-1 (recommended: one energy cycle, same function) -&gt; one answer there covers both. Or PICK park: the effect alone is a noisier rate, not a wrong sign.</p>
+<form class="answer"><label for="ans-EC-ATTAIN-RATE-DUP-SAMPLE-1">Your answer for EC-ATTAIN-RATE-DUP-SAMPLE-1</label><textarea id="ans-EC-ATTAIN-RATE-DUP-SAMPLE-1" rows="2" placeholder="Your answer for EC-ATTAIN-RATE-DUP-SAMPLE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
+<article class="decision" data-id="EC-CFG-STRATEGY-FLAP-1">
+<div class="dhd">
+<span class="id">EC-CFG-STRATEGY-FLAP-1</span>
+<span class="since">waiting since 2026-12-26 02:06</span>
+</div>
+<div class="dtitle">URA itself flipped the battery&#x27;s grid-charge switch on and off 7 times in 70 minutes on 12-20 (4 on 12-21) and the churn alarm never fired -&gt; find why the strategy flaps and fix the alarm</div>
+<p class="ask"><b>APPROVE</b> (recommended): a Tier 3 energy cycle with three small parts: (1) once URA starts a grid charge it finishes it (stops only at target, peak handoff, the import guard or lost trust), the same rule the &#x27;attain&#x27; path already follows; (2) sample the charge rate once per tick (EC-ATTAIN-RATE-DUP-SAMPLE-1, same function); (3) alarm at more than 5 grid-charge switch writes an hour instead of 12 -&gt; I write the plan for your review, after the Enphase write-resilience branch lands (same file). Or PICK park: the cost seen so far is small (12-20 reached peak about 5 points short, roughly 2 kWh).</p>
+<form class="answer"><label for="ans-EC-CFG-STRATEGY-FLAP-1">Your answer for EC-CFG-STRATEGY-FLAP-1</label><textarea id="ans-EC-CFG-STRATEGY-FLAP-1" rows="2" placeholder="Your answer for EC-CFG-STRATEGY-FLAP-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+</article>
 <article class="decision" data-id="WIGTON-NARROW-RANGES-1">
 <div class="dhd">
 <span class="id">WIGTON-NARROW-RANGES-1</span>
-<span class="since">waiting since 2026-12-25 19:17</span>
+<span class="since">waiting since 2026-12-26 02:06</span>
 <span class="due-chip" data-due="2026-12-26T09:00" data-label="2026-12-26 09:00">due 2026-12-26 09:00</span>
 </div>
 <div class="dtitle">Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers</div>
-<p class="ask"><b>VERIFY</b> 12-26 morning: no Master Suite away flips while occupied, no reverts, Upstairs/Downstairs at 72 by day. Then why the bedroom radar reads empty.</p>
+<p class="ask"><b>PICK</b> this morning: A (recommended) set the gap to 5 on all four Wigton zones, keeping Omonele&#x27;s exact heat numbers (cooling goes up 1 degree, which does not matter in winter), and put Master Suite back on her schedule once by hand -&gt; URA&#x27;s writes should stop being nudged and locking the zone. B leave gap 4 and turn the override guard back on (it would also revert wall changes, which you turned off on 12-25). Then I re-check that Upstairs and Downstairs go to 72 by day.</p>
 <form class="answer"><label for="ans-WIGTON-NARROW-RANGES-1">Your answer for WIGTON-NARROW-RANGES-1</label><textarea id="ans-WIGTON-NARROW-RANGES-1" rows="2" placeholder="Your answer for WIGTON-NARROW-RANGES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
 </article>
