@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T18:09:04-06:00_ - _Data commit: `c3372cdd165f`_ - _last_reconciled: 2026-12-25_
+_Generated: 2026-12-25T18:16:14-06:00_ - _Data commit: `f468c8afcff0`_ - _last_reconciled: 2026-12-25_
 
 
 ## Columns
@@ -18,7 +18,7 @@ _Generated: 2026-12-25T18:09:04-06:00_ - _Data commit: `c3372cdd165f`_ - _last_r
 | ⏸️ Waiting on operator | 49 |
 | ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 10 |
-| 🅿️ Parked | 165 |
+| 🅿️ Parked | 167 |
 | ✅ Done | 563 |
 
 ## 📥 Inbox (0)
@@ -649,11 +649,12 @@ _created 2026-12-22 14:12 · initial_
 
 ### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#26 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **planned** - approval: **explicit**
-_created 2026-10-04 01:00 · updated 2026-12-25 18:08 · refined_
+_created 2026-10-04 01:00 · updated 2026-12-25 18:28 · refined_
 - **Why:** Operator 2026-10-04: "Did you also use the Enphase latest moves on connectivity and commanding as part of the plan and resiliency?" Answer: only partly — phase 1 was planned before the 2026-10-03 research (local battery control removed 8...
-- **Next:** Two Tier-3 plan reviews (completeness; build-prediction + goal fidelity) -> fix plan -> operator go with 4 questions (S1 repeat, stakes classes, Enphase app grid-charge schedule O1, landed-late summary line).
+- **Next:** APPROVE: build go for the revised plan (Tier 3) after the planner folds in the 12-25 answers -> D0 history check, build, four code reviews, back to operator before deploy.
 - **Refs:** docs/planning/PLANNING_ec_enphase_write_resilience.md; docs/planning/AUDIT_enphase_cloud_prior_art.md
-- **Forensic keys (32):**
+- **Forensic keys (33):**
+  - `operator_2026_12_25_answers`: Q1 critical: 'Page once. Page when resolved'. Q3 stakes: 'Ok'. Q4 Enphase app grid-charge schedule: operator will check. Landed-late summary line: 'Sure' (restore). D4 split: 'Yes card this only'. Backoff: 'Choose a reliable and appropri...
   - `plan_2026_12_25`: Plan written (6a6a5e4d9), Tier 3. Probe P2 (66 CFG edges): an ON that lands charges ~16 kW within 0-1.2 min; grid charging only fills to the reserve, so some audit 'rollbacks' (12-19 02:49, 12-25 03:28: SOC 1 below reserve) may be URA tu...
   - `refinement_2026_12_25`: Prior next said no R3 until a missed top-up has a measured cost -> operator wants R3 done right now, a real backoff, and paging that depends on severity and on whether the change eventually lands (so a write that lands late does not page...
   - `operator_2026_12_25_direction`: Operator on the prior-art recommendation: 'Ok and make sure #4 is right #2 needs a backoff for sure and the paging needs to be curbed depending on the severity and whether the solution materializes eventually'. #4 = the never-built check...
@@ -2059,25 +2060,7 @@ _created 2026-11-24 02:08 · initial_
 ## ⏳ Waiting on me (Claude) (5)
 _I owe something_
 
-### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#1 · WSJF 6.5 · v6 tc5 u2 /e2_
-thread: **platform** - status: **waiting_me**
-_created 2026-10-20 08:30 · updated 2026-12-25 18:08_
-- **⏰ Due:** 2026-12-28 09:00 — Re-measure writes after the next restart (or restart Madrone while empty if none happened).
-- **Origin:** 2026-10-20 - HomeLab handoff: DB 15.3 GB, ESPectre ~6k rows/hr. Operator: attenuate, don't stop; keep ESPectre on.
-- **Why:** Audit docs/planning/AUDIT_recorder_write_rate_2026_10_20.md: ESPectre 5.0k/hr (250 ms eval), UDM 1.8k+2.0k/hr, jaya_3 distance 886/hr (occupancy, same config as ziri_3). ~9.6k rows/hr removable.
-- **Next:** VERIFY after the next HA restart: re-run the 24 h write count (expect ~105k rows/hr, Beszel _readable 0) and DB growth; then close batch 2a/ura_wall and leave 2b/2c with the operator.
-- **Forensic keys (9):**
-  - `applied_2026_12_25`: Operator 'Do it' 12-25. Fresh 24 h re-measure 18:00: 230k rows/hr (140k on 11-11), DB 21.2 GB. New top writer: homelab Beszel MQTT bridge _readable text twins, 4,959 entities created from 12-18, 125.8k rows/hr (55% of all writes), no rea...
-  - `INSTANCE_2026_11_10_kiosk_frontend_error_flood`: NEW TOP WRITER, found overnight 11-10 (recorder, read-only). The wall-kiosk HA user (person.wall_kiosk) calls system_log.write ~60-100k times a day (11-03 101k, 11-04 84k, 11-05 71k, 11-06 67k, 11-07 61k, 11-08 64k, 11-09 75k). Last 24 h...
-  - `links_added_2026_10_21`: related+DB-SIZE-GROWTH-1,RECORDER-CHURN-SWEEP-URASENSORS-1,STUDY-A-CSI-SENSOR-1: DB-SIZE-GROWTH-1 is the URA-DB growth thread; RECORDER-CHURN-SWEEP-URASENSORS-1 is the URA-side write-amp sweep; STUDY-A-CSI-SENSOR-1 is the ESPectre sensor...
-  - `rerank_2026_10_21`: unscored -> v6 t5 e2: HA DB at 15.3 GB and ~9.6k rows/hr removable; one operator APPROVE away
-  - `tier`: 1
-  - `operator_decision_2026_11_10`: Prioritize and fix (board instruction 2026-11-10 21:53 UTC). Treated as authority.
-  - `verify_2026_11_11_overnight`: CARD-WAS-WRONG + PARTIALLY-DONE. The card's 'APPROVE ESPHome filters + UDM templates + panel/device_time excludes' was stale: the 10-20 attended session already applied that batch as recorder excludes (RUNBOOK_recorder_excludes.md ledger...
-  - `staged_2026_11_11_overnight`: Batch 2a staged, NOT applied: recorder exclude globs sensor.span_panel_*_produced_energy and _produced_energy_2 (~9k rows/hr, 92 entities, 84 never change; zero consumers in Energy prefs, all lovelace dashboards, automations.yaml, packag...
-  - `recheck_2026_12_10_overnight`: Not re-measured tonight (needs the attended session for batch 2a by its own default); no change to the ask.
-
-### `HA-GC-GEN2-PAUSES-1` - Home Assistant freezes for about 2 seconds once a minute while Python cleans up memory (full garbage collection on a very large heap) — _#2 · WSJF 6.5 · v7 tc4 u2 /e2_
+### `HA-GC-GEN2-PAUSES-1` - Home Assistant freezes for about 2 seconds once a minute while Python cleans up memory (full garbage collection on a very large heap) — _#1 · WSJF 6.5 · v7 tc4 u2 /e2_
 thread: **health_monitor** - status: **waiting_me** - approval: **explicit**
 _created 2026-10-14 02:50 · updated 2026-12-25 18:08 · refined_
 - **⏰ Due:** 2026-12-27 09:00 — Read 12-26 hourly stall statistics after the 4->2 h refreeze.
@@ -2105,6 +2088,25 @@ _created 2026-10-14 02:50 · updated 2026-12-25 18:08 · refined_
   - `applied_2026_10_24`: Set HM gc_refreeze_h 0 -> 4 h at ~22:05Z (options flow; stored value 4.0 verified in core.config_entries). Discriminator: sensor.hahm_loop_lag_p95 gc_gen2_1h and hahm_loop_stalls < 5/h at an 8-12 h re-read; else lower to 2 h.
   - `measured_2026_10_14_overnight`: HA Health Monitor diagnostics, ~50 min after the 01:16 CDT restart: gen-2 collections 59 (mean 1,804 ms, max 2,137 ms); gen-1 4,734 (mean 3.9 ms); gen-0 52,079. Stall samples: 44 of 50 are gen-2 GC; burst of one every ~3.5 s at 06:29-06:...
   - `measured_2026_12_10_overnight`: STILL-REAL and worse than the close line (HA REST + recorder, ~02:09 CST). Last 60 min: 18 loop stalls (target under 5/h), 14 of them (78%) attributed to python_gc, longest recent 0.64 s; gen-2 max 476 ms in the hour, 157 gen-2 collectio...
+
+### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#2 · WSJF 6.5 · v6 tc5 u2 /e2_
+thread: **platform** - status: **waiting_me**
+_created 2026-10-20 08:30 · updated 2026-12-25 18:28_
+- **⏰ Due:** 2026-12-28 09:00 — Re-measure writes after the next restart (or restart Madrone while empty if none happened).
+- **Origin:** 2026-10-20 - HomeLab handoff: DB 15.3 GB, ESPectre ~6k rows/hr. Operator: attenuate, don't stop; keep ESPectre on.
+- **Why:** Audit docs/planning/AUDIT_recorder_write_rate_2026_10_20.md: ESPectre 5.0k/hr (250 ms eval), UDM 1.8k+2.0k/hr, jaya_3 distance 886/hr (occupancy, same config as ziri_3). ~9.6k rows/hr removable.
+- **Next:** VERIFY after the next HA restart: re-run the 24 h write count (expect ~105k rows/hr, Beszel _readable 0) and DB growth; then close batch 2a/ura_wall and leave 2b/2c with the operator.
+- **Forensic keys (10):**
+  - `operator_2026_12_25_beszel_numeric`: Operator 12-25: 'no' to excluding the numeric Beszel sensors (2b declined; lab graphs keep history). 'Do it. Inform homelab' for the _readable twins: Homelab session messaged 12-25 to stop the bridge publishing *_readable entities and cl...
+  - `applied_2026_12_25`: Operator 'Do it' 12-25. Fresh 24 h re-measure 18:00: 230k rows/hr (140k on 11-11), DB 21.2 GB. New top writer: homelab Beszel MQTT bridge _readable text twins, 4,959 entities created from 12-18, 125.8k rows/hr (55% of all writes), no rea...
+  - `INSTANCE_2026_11_10_kiosk_frontend_error_flood`: NEW TOP WRITER, found overnight 11-10 (recorder, read-only). The wall-kiosk HA user (person.wall_kiosk) calls system_log.write ~60-100k times a day (11-03 101k, 11-04 84k, 11-05 71k, 11-06 67k, 11-07 61k, 11-08 64k, 11-09 75k). Last 24 h...
+  - `links_added_2026_10_21`: related+DB-SIZE-GROWTH-1,RECORDER-CHURN-SWEEP-URASENSORS-1,STUDY-A-CSI-SENSOR-1: DB-SIZE-GROWTH-1 is the URA-DB growth thread; RECORDER-CHURN-SWEEP-URASENSORS-1 is the URA-side write-amp sweep; STUDY-A-CSI-SENSOR-1 is the ESPectre sensor...
+  - `rerank_2026_10_21`: unscored -> v6 t5 e2: HA DB at 15.3 GB and ~9.6k rows/hr removable; one operator APPROVE away
+  - `tier`: 1
+  - `operator_decision_2026_11_10`: Prioritize and fix (board instruction 2026-11-10 21:53 UTC). Treated as authority.
+  - `verify_2026_11_11_overnight`: CARD-WAS-WRONG + PARTIALLY-DONE. The card's 'APPROVE ESPHome filters + UDM templates + panel/device_time excludes' was stale: the 10-20 attended session already applied that batch as recorder excludes (RUNBOOK_recorder_excludes.md ledger...
+  - `staged_2026_11_11_overnight`: Batch 2a staged, NOT applied: recorder exclude globs sensor.span_panel_*_produced_energy and _produced_energy_2 (~9k rows/hr, 92 entities, 84 never change; zero consumers in Energy prefs, all lovelace dashboards, automations.yaml, packag...
+  - `recheck_2026_12_10_overnight`: Not re-measured tonight (needs the attended session for batch 2a by its own default); no change to the ask.
 
 ### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
@@ -2429,7 +2431,7 @@ _created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
   - `validated_2026_12_25`: Live 17:45 at both houses after the 17:39 restarts: boot clean, NM healthy, ls_next_due_at present, no ls_ anomalies; schedule paths in-suite only (no live alarm). README table written.
   - `organic_discriminator`: First real life-safety alarm at either house: its repeat rows (route_reason repeat) land at +5/+15/+30 min then every 6 h, push only, with one WhatsApp+iMessage at +30; an acknowledged still-present alarm produces only ls_acked_still_pre...
 
-## 🅿️ Parked (165)
+## 🅿️ Parked (167)
 _revisit-trigger set_
 
 ### `FRONT-DOOR-LOCK-OFFLINE-1` - The front-door Z-Wave lock has been offline for over a week, so nothing in HA can lock it or see if it is jammed or low on battery — _#1 · WSJF 13.0 · v6 tc5 u2 /e1_
@@ -3925,19 +3927,7 @@ _created 2026-10-03 01:00_
 - **Forensic keys (1):**
   - `parked_2026_10_03`: ON HOLD under EC-DEGRADED-DATA-POLICY-1 — operator wants the approach reconsidered before building one-off fixes.
 
-### `ENPHASE-REALTIME-TRIAL-1` - Trial ha-enphase-realtime (reads /stream/meter + /ivp/*, never blocks on production.json; cloud writes verified locally) alongside current stack — _#105 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **energy** - status: **parked**
-_created 2026-10-04 00:10_
-- **Why:** Research 2026-10-03: production.json hangs are known 8.x behaviour (12-55 s measured elsewhere); core enphase_envoy blocks setup on it; local battery writes gone since 8.2.4225; ha-enphase-realtime v1.0.1 (2026-10-02) is new, single-site...
-- **Next:** After ENVOY-STREAM-AB-48H-1 readout (2026-10-05 13:05): decide trial. Keep barneyonline enphase_ev for writes. One extra Envoy client at a time.
-- **Forensic keys (5):**
-  - `readout_2026_10_09`: Formal readout (~73h, 11 HA starts): SOC vs native p99 1.0pp max 1.0pp (PASS); cadence net ~67s p50; no evidence of added Envoy load (14 non-restart core dropouts in 73h vs 30/70/138 per 48h baselines, method not identical); time-to-firs...
-  - `operator_2026_10_09`: O3 (replace core enphase_envoy with realtime) CLOSED - rejected: its premise (faster recovery after restart) disproven. Purpose going forward = SECOND WITNESS only ("the main thing is a second witness"). Realtime paused (entry disabled) ...
-  - `next_2026_10_09`: After 2026-10-13: one-shot compare core dropouts (restart-coincident vs spontaneous) paused vs trial window; re-enable entry 01M494ANMSSYTXZM039P3XV2GQ; then reconcile net-power sign vs Emporia, battery-power plausibility, and decide whe...
-  - `review_2026_10_04`: Code/security review: TRIAL WITH CONDITIONS, NO FORK. Clean (no deps, Enphase-only endpoints, TLS off only to self-signed Envoy, MIT, CI+tests). Risks: 9 days old, single-site/1-battery tested; heavy default Envoy load (1 s livedata, 5 s...
-  - `approved_2026_10_05`: Operator: GO ("Yes. Or sooner"). Source audit (mpreissner/ha-enphase-realtime v1.0.3): own domain identifiers (no device merge), _2 entities by design, separate config entry, writes off by default (maintenance switch OFF, relay/dry-conta...
-
-### `CHATTER-RATE-VS-BURST-GAP-1` - The chatter detector cannot see the house's actual chatter — it detects BURSTS OF IMPOSSIBILITY, the real failure is SUSTAINED RATE (kitchen mmWave 731 flips/48h, only 25 impossibility events) — _#106 · WSJF 2.0 · v5 tc3 u2 /e5_
+### `CHATTER-RATE-VS-BURST-GAP-1` - The chatter detector cannot see the house's actual chatter — it detects BURSTS OF IMPOSSIBILITY, the real failure is SUSTAINED RATE (kitchen mmWave 731 flips/48h, only 25 impossibility events) — _#105 · WSJF 2.0 · v5 tc3 u2 /e5_
 thread: **presence** - status: **parked** - approval: **explicit**
 _created 2026-08-21 17:40 · updated 2026-10-06 02:50 · refined_
 - **Next:** REVIVE when either trigger fires: (1) a measured false-occupancy or wrong actuation is traced to a sensor flipping at a sustained plausible rate (not a burst), or (2) an operator-visible diagnosis needed a transitions-per-hour view that ...
@@ -3957,7 +3947,7 @@ _created 2026-08-21 17:40 · updated 2026-10-06 02:50 · refined_
   - `THE_DESIGN_TENSION_READ_THIS_BEFORE_FIXING`: DO NOT simply add a rate threshold to the existing detector. The impossibility framing was chosen ON PURPOSE so the detector could QUARANTINE-ALWAYS WITH NO CORROBORATOR GATE (chatter_detector.py:8 — "quarantine-ALWAYS on a physics viola...
   - `SECOND_FINDING_WRONG_LEG_WATCHED`: The detector registers over "the room blind-time-gated tier-1 entities" — i.e. the CONFIGURED ones. The kitchen config wires only `_presence` (the slow chatterer, 3.4% impossibility). Its sibling `_moving_target` is wildly impossible (2,...
 
-### `FAN-ORACLE-BOOT-FALLBACK-NOISE-1` - 86 "FanPolicyOracle fallback" warnings at every boot (rooms set up before the Coordinator Manager attaches the fan oracle) — _#107 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `FAN-ORACLE-BOOT-FALLBACK-NOISE-1` - 86 "FanPolicyOracle fallback" warnings at every boot (rooms set up before the Coordinator Manager attaches the fan oracle) — _#106 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **hygiene** - status: **parked**
 _created 2026-10-03 01:00 · updated 2026-10-09 02:12_
 - **Why:** Observed after the 2026-10-03 00:37 restart: 43 rooms x write_on/write_off, all in the boot second. Harmless but buries real warnings during post-deploy log review.
@@ -3970,7 +3960,7 @@ _created 2026-10-03 01:00 · updated 2026-10-09 02:12_
   - `soak_check_2026_10_04_overnight`: NOT EVALUATED - LOG-READ GAP, not an all-clear. The fix (a841fbc8c) is live since v5.103.37/38 (restarts 10-03 15:55 and 16:58 CDT). The core log reachable tonight (hassio proxy) starts at 22:52 CDT, after both boots, and the HA system_l...
   - `reverified_2026_10_03_overnight`: CARD-WAS-WRONG on lane: the fix is already BUILT and merged on develop (a841fbc8c, 'DEBUG (not WARN) for pre-attach fan oracle fallback', automation.py + manager.py + test_fan_oracle_boot_fallback_noise.py; merged 9844afa0c). Not in any ...
 
-### `FAN-TRANSITION-GATE-FOLLOWS-CAPABILITY-1` - Fan-transition CREATION gate still keys on presence_detected list predicate (dormant - window 0.0) — _#108 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `FAN-TRANSITION-GATE-FOLLOWS-CAPABILITY-1` - Fan-transition CREATION gate still keys on presence_detected list predicate (dormant - window 0.0) — _#107 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked**
 _created 2026-10-12 12:00_
 - **Why:** coordinator.py fan-transition gate predicate (d) uses presence_detected and not motion and not occupancy; dormant since FAN_TRANSITION_SUSPECT_WINDOW_S = 0.0.
@@ -3979,7 +3969,7 @@ _created 2026-10-12 12:00_
   - `tier`: 1
   - `related`: OCCUPANCY-SOURCE-FOLLOWS-CAPABILITY-1
 
-### `ZONE-DIALOGS-CLEANUP-1` - Zone settings dialogs are a power-user mess - apply the room cleanup rules (plain labels, short helpers, enumeration vs automation, roles in behaviour steps) — _#109 · WSJF 2.0 · v3 tc1 u2 /e3_
+### `ZONE-DIALOGS-CLEANUP-1` - Zone settings dialogs are a power-user mess - apply the room cleanup rules (plain labels, short helpers, enumeration vs automation, roles in behaviour steps) — _#108 · WSJF 2.0 · v3 tc1 u2 /e3_
 thread: **ux** - status: **parked**
 _created 2026-09-29 22:30 · updated 2026-10-14 02:20_
 - **Why:** Same problems as the room dialogs (ROOM-DIALOGS-USABILITY-SWEEP-1 shipped wording, ROOM-LIGHTING-SETUP-REDESIGN-1 structure). The room plan PLANNING_room_dialog_cleanup_and_lighting_roles.md lists zone problems in a short section; start ...
@@ -3988,7 +3978,7 @@ _created 2026-09-29 22:30 · updated 2026-10-14 02:20_
   - `operator_instruction_2026_10_15`: OK for now
   - `disposition_2026_10_03`: CARD-WAS-WRONG on lane (overnight verify-before-work): this card was still in inbox, but the work SHIPPED. Slice A (raw-key labels, retired strings, restart notices; D1/D3/D5) shipped in v5.103.35 (README_v5.103.35.md 'ZONE/HOUSE dialog ...
 
-### `HOUSE-DIALOGS-CLEANUP-1` - House / Coordinator Manager settings dialogs need the same cleanup pass as rooms (then the per-coordinator dialogs) — _#110 · WSJF 2.0 · v3 tc1 u2 /e3_
+### `HOUSE-DIALOGS-CLEANUP-1` - House / Coordinator Manager settings dialogs need the same cleanup pass as rooms (then the per-coordinator dialogs) — _#109 · WSJF 2.0 · v3 tc1 u2 /e3_
 thread: **ux** - status: **parked**
 _created 2026-09-29 22:30 · updated 2026-10-14 02:20_
 - **Why:** Adjacency: CM-CONFIG-FLOW-UX-1 / -SELECTORS-1 (done) fixed the CM menu rows and two sub-editors only; this is the full wording + structure pass. Coordinators follow after house and zone.
@@ -3996,7 +3986,7 @@ _created 2026-09-29 22:30 · updated 2026-10-14 02:20_
 - **Forensic keys (1):**
   - `reverified_2026_10_09_overnight`: House Simple/Advanced shipped in v5.103.36 (README_v5.103.36 Validated 2026-10-03: "Zone/House Simple/Advanced: pending operator UI"). The "Me: plan house then coordinators" next is half stale: the house pass is shipped, and the per-coor...
 
-### `HVAC-W1C-GENERIC-THERMOSTAT-1` - W1-C — make URA work with a non-Carrier thermostat: brand-owned override detection, timings and a setpoint-based hold for thermostats without home/away/sleep presets — _#111 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `HVAC-W1C-GENERIC-THERMOSTAT-1` - W1-C — make URA work with a non-Carrier thermostat: brand-owned override detection, timings and a setpoint-based hold for thermostats without home/away/sleep presets — _#110 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **hvac** - status: **parked**
 _created 2026-09-27 · updated 2026-10-14 03:41_
 - **Why:** Strategy dispatch exists (hvac_strategy.py: registry platform -> _KNOWN; ha_carrier -> CarrierStrategy, else GenericStrategy), but: (1) borrow starts/returns bypass the strategy (call emit_* directly; borrow/return_borrow not built); (2)...
@@ -4011,7 +4001,7 @@ _created 2026-09-27 · updated 2026-10-14 03:41_
   - `revival_trigger`: A second thermostat brand is available to test against, or the operator wants URA ready for other homes.
   - `wigton_2026_10_10`: Wigton on v5.103.46 (18 rooms + 4 zones set up by operator; Downstairs ecobee = Entertainment Zone). HVAC NOT enabled: no tracked persons yet, so presence reads away while person.omonele is home; HVAC has no start-in-observation knob, so...
 
-### `HVAC-WRITE-CONFIRMATION-ORACLE-1` - Which Carrier feed confirms that a URA write took? (problem 6, decoupled from W1-B) — measurement-only investigation — _#112 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `HVAC-WRITE-CONFIRMATION-ORACLE-1` - Which Carrier feed confirms that a URA write took? (problem 6, decoupled from W1-B) — measurement-only investigation — _#111 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **hvac** - status: **parked**
 _created 2026-09-26 · updated 2026-10-14 03:41_
 - **Next:** MEASURE (me): (1) operator controlled test in the Carrier app (change zone 2 or 3 by hand at a noted time; also pick a named preset; also press resume) — requested; (2) re-run the episode probe stratified by hold_until "" vs None (cloud-...
@@ -4023,7 +4013,7 @@ _created 2026-09-26 · updated 2026-10-14 03:41_
   - `instance_2026_09_27_empty_house`: INSTANCE from the empty-house natural experiment (overnight 2026-09-27, interim window 09-26 14:35 -> 09-27 02:15 CDT, nobody home and no human override logged): zone_1 received 70 URA away writes (6.0/h; "preset home -> away (house=away...
   - `evidence`: State-of-play §9.7, C22, C23: zone_1 cloud status reads home while cloud hold_activity reads away on a named hold (reproduced after 2 Carrier reloads, hold_until None = cloud-sourced); physical evidence says the device is away. zone_2 20...
 
-### `SECURITY-CENSUS-UNKNOWN-WIRE-1` - Security unknown-person auto-lock is designed but UNWIRED to the census — _#113 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `SECURITY-CENSUS-UNKNOWN-WIRE-1` - Security unknown-person auto-lock is designed but UNWIRED to the census — _#112 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **security** - status: **parked**
 _created 2026-08-18 11:20 · updated 2026-10-18 02:10 · initial_
 - **Next:** Investigate-first: confirm the SanctionChecker intent contract + what a safe producer looks like (confidence-gated, kill-switched). Do NOT build a raw count->lock. Then Tier 2-DB plan.
@@ -4036,7 +4026,7 @@ _created 2026-08-18 11:20 · updated 2026-10-18 02:10 · initial_
   - `problem`: security.py SanctionChecker has an unknown-person path (has_unknown_persons / _handle_census_intent -> locks ALL doors) that is a DESIGNED-BUT-INERT consumer: unknown_present has ZERO producers repo-wide, no source="census_update" intent...
   - `constraint_2026_10_18_refire_loop`: MUST-FIX BEFORE this producer is wired (found by the Tier-1 review of SECURITY-REFIRE-INTRUSION-KEY-1, 10-18): Security's _active_alert is set at security.py:1015 and :1539 and cleared ONLY by handle_disarm (:2191); nothing clears it whe...
 
-### `OCCUPANCY-SOURCE-FOLLOWS-CAPABILITY-1` - Fan-noise rejection should apply to any radar-bearing sensor, not only those in the presence list (source tag follows capability) — _#114 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OCCUPANCY-SOURCE-FOLLOWS-CAPABILITY-1` - Fan-noise rejection should apply to any radar-bearing sensor, not only those in the presence list (source tag follows capability) — _#113 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked**
 _created 2026-10-11 23:50 · updated 2026-10-19 02:14_
 - **Why:** D2 and the recheck's mmWave-only test key on occupancy source 'mmwave', which only CONF_MMWAVE_SENSORS ('presence_sensors') produces; a combined sensor (occupancy_sensors) with a radar inside — e.g. Matter MS600 — is invisible to fan rej...
@@ -4049,7 +4039,7 @@ _created 2026-10-11 23:50 · updated 2026-10-19 02:14_
   - `soak_exit_2026_10_19`: SOAK EXIT 2026-10-19 overnight: discriminator NOT EVALUABLE in its window. Recorder since 10-12 09:00: fan.guest_room_down_ceiling_fan_2 (GB1) 0.0 h on, fan.media_room_ceiling_fan_2 (Media) 0.0 h on, fan.fan_switch_4 (GB2) 1.1 h on - coo...
   - `revival_trigger`: REVIVE when any of GB1 / GB2 / Media runs its fan >= 30 min while the room is held occupied by radar only (fan season or a guest stay): one-shot recorder check that the room releases after the person leaves (fan_recheck_outcome / D2 rele...
 
-### `D2-PIR-STAMP-FOLLOWS-FAN-IMMUNE-WITNESS-1` - D2 PIR-staleness clock is refreshed by a radar's motion bit (MS600) - stamp it only from fan-immune witnesses — _#115 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `D2-PIR-STAMP-FOLLOWS-FAN-IMMUNE-WITNESS-1` - D2 PIR-staleness clock is refreshed by a radar's motion bit (MS600) - stamp it only from fan-immune witnesses — _#114 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked**
 _created 2026-10-12 12:00 · updated 2026-10-19 02:14_
 - **Why:** coordinator.py stamps _last_pir_motion_time on ANY motion_detected tick, including the meross_lan MS600 motion bit (radar-derived, fan-fakeable), so in GB1/GB2/Media a fan-faked bit keeps pir_stale False and holds D2 off. Same root: the ...
@@ -4066,7 +4056,7 @@ _created 2026-10-12 12:00 · updated 2026-10-19 02:14_
   - `soak_exit_2026_10_19`: SOAK EXIT 2026-10-19 overnight: discriminator NOT EVALUABLE in its window. Recorder since 10-12 09:00: fan.guest_room_down_ceiling_fan_2 (GB1) 0.0 h on, fan.media_room_ceiling_fan_2 (Media) 0.0 h on, fan.fan_switch_4 (GB2) 1.1 h on - coo...
   - `revival_trigger`: REVIVE when any of GB1 / GB2 / Media runs its fan >= 30 min while the room is held occupied by radar only (fan season or a guest stay): one-shot recorder check that the room releases after the person leaves (fan_recheck_outcome / D2 rele...
 
-### `ZONE-ROOM-NAME-DRIFT-1` - A room renamed through options drops out of the zone tier (zone tracker keys by room name) — _#116 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `ZONE-ROOM-NAME-DRIFT-1` - A room renamed through options drops out of the zone tier (zone tracker keys by room name) — _#115 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked**
 _created 2026-10-18 · updated 2026-10-19 02:22 · refined ×1_
 - **Next:** APPROVE: (A, recommended) one Tier-3 cycle - presence + person + HVAC + both fan maps re-keyed on rename (4 framing-disjoint build reviews, checkpoint before deploy), or (B) presence + person now, HVAC/fans as a follow-up. ANSWER: is los...
@@ -4081,7 +4071,7 @@ _created 2026-10-18 · updated 2026-10-19 02:22 · refined ×1_
   - `plan_review_2026_10_19_overnight`: Completeness plan review: FIX-PLAN, recommends TIER 3 (appended to the plan doc). Missed sites: HIGH hvac_fans.py:390 per-room fan map (renamed room's HVAC fan driven as empty -> can switch a sleeper's fan off); HIGH presence_fan_recheck...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JAYA-FAN-STILL-PHANTOM-1` - Jaya Bedroom fan-induced mmWave still-phantom held Upstairs HVAC zone (empty room) — resolved by enabling fan control so the shipped pause-recheck covers it — _#117 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `JAYA-FAN-STILL-PHANTOM-1` - Jaya Bedroom fan-induced mmWave still-phantom held Upstairs HVAC zone (empty room) — resolved by enabling fan control so the shipped pause-recheck covers it — _#116 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked**
 _created 2026-09-19 · updated 2026-10-20 02:05_
 - **Problem / Solution:**
@@ -4096,7 +4086,7 @@ _created 2026-09-19 · updated 2026-10-20 02:05_
   - `followups`: FAN-RECHECK-GATE-HARDENING: recheck gate keys only on room CONF_FAN_CONTROL_ENABLED, ignoring _is_hvac_managing_fans() — a room with hvac_coordination_enabled=True + fan_control_enabled=False would be wrongly vetoed fan_control_off. Swee...
   - `INSTANCE_2026_09_29_night_face`: Same radar, reverse face, measured 2026-09-29 (state-of-play C27). With Jaya asleep and the fan ON, binary_sensor.jaya_3_presence still tracks the fan (on-edges 15-20 s after the fan's), so the fan-phantom is indistinguishable from her. ...
 
-### `NIGHTLIGHT-RED-RECONCILE-PARITY-1` - A night light that reconnects during sleep comes back warm white, not red (reconcile path ignores the red sleep hue) — _#118 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NIGHTLIGHT-RED-RECONCILE-PARITY-1` - A night light that reconnects during sleep comes back warm white, not red (reconcile path ignores the red sleep hue) — _#117 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **lighting** - status: **parked**
 _created 2026-10-10 22:00 · updated 2026-10-20 02:05_
 - **Why:** automation.py:1838-1860 sends rgb red at sleep for FULL-capability colour lights when CONF_NIGHT_LIGHT_SLEEP_HUE=red; actuator_reconciler.py:883 (reconcile-on-return) uses lighting.resolver.night_light_turn_on_params only, which returns ...
@@ -4110,7 +4100,7 @@ _created 2026-10-10 22:00 · updated 2026-10-20 02:05_
   - `tier`: 1
   - `related`: MASTER-TOILET-NIGHTLIGHT-SLEEP-UNCONFIRMED-1
 
-### `PREDICT-PATTERN-DETECTED-ORPHANS-1` - About 25 occupancy_pattern_detected entities are orphans nothing sets (unavailable since 10-20) — _#119 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `PREDICT-PATTERN-DETECTED-ORPHANS-1` - About 25 occupancy_pattern_detected entities are orphans nothing sets (unavailable since 10-20) — _#118 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked**
 _created 2026-10-21 17:10 · updated 2026-10-21 22:05_
 - **Why:** No code sets the value; registry entries are leftovers.
@@ -4121,7 +4111,7 @@ _created 2026-10-21 17:10 · updated 2026-10-21 22:05_
   - `adjacency`: NEW.
   - `verified_2026_10_21`: Not wrong data: the class OccupancyPatternDetectedSensor was a stub that always returned 'No Pattern Detected' (TODO), removed in v3.20.2 (13b992fd4, 2026-03-31) with 14 other stub entities. 27 registry rows remain (disabled-by-default d...
 
-### `OPTIMIZER-RUN-NOW-BUTTON-READY-1` - Optimizer 'run cycle now' button can stay unavailable if the optimizer registers more than 180 s after boot — _#120 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OPTIMIZER-RUN-NOW-BUTTON-READY-1` - Optimizer 'run cycle now' button can stay unavailable if the optimizer registers more than 180 s after boot — _#119 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **parked** - approval: **implied**
 _created 2026-11-10 18:20 · updated 2026-11-11 02:19 · initial_
 - **Why:** OptimizerRunCycleNowButton (button.py:2018-2035) re-checks availability only via timed refreshes at 30 s and 180 s plus an options-change listener; buttons are never polled. A slow optimizer setup leaves it unavailable until an options c...
@@ -4133,7 +4123,7 @@ _created 2026-11-10 18:20 · updated 2026-11-11 02:19 · initial_
   - `measured_2026_11_11_overnight`: Gate step 1 (validity) measured, PARK. Live 02:18 CST: button.ura_optimization_coordinator_run_cycle_now = unknown (available; never pressed). Recorder 11-01..11-11: 15 boots, 15 unavailable spells totalling 271 s (about 18 s per boot), ...
   - `revisit_if`: Any boot where button.ura_optimization_coordinator_run_cycle_now stays unavailable past 180 s, or optimizer setup is moved later in boot. Then reuse the SIGNAL_NM_READY pattern (button.py ~:552, __init__.py ~:4589).
 
-### `LIGHT-FADE-OVER-5S-MANUAL-MISREAD-1` - Room fade set above 5s can make URA misread its own light change as manual (context window 5s) — _#121 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `LIGHT-FADE-OVER-5S-MANUAL-MISREAD-1` - Room fade set above 5s can make URA misread its own light change as manual (context window 5s) — _#120 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **lighting** - status: **parked** - approval: **unreviewed**
 _created 2026-11-11 11:00 · initial_
 - **Why:** Fade knobs allow up to 10s (config_flow.py:3003-3008); HA keeps the URA context on state updates ~5s (helpers/entity.py:82). A light reporting final state after >5s is booked as a manual change -> manual-off cooldown. Pre-existing on ent...
@@ -4142,7 +4132,7 @@ _created 2026-11-11 11:00 · initial_
 - **Forensic keys (1):**
   - `tier`: 1
 
-### `LOCK-REGIME-SWITCHES-OFF-1` - Garage lockout and away-lock switches are OFF live, so the shipped lock regime (incl. v5.108.13 suspicious-arrival hold) has made zero decisions in 30 days — _#122 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `LOCK-REGIME-SWITCHES-OFF-1` - Garage lockout and away-lock switches are OFF live, so the shipped lock regime (incl. v5.108.13 suspicious-arrival hold) has made zero decisions in 30 days — _#121 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **security** - status: **parked**
 _created 2026-11-12 22:30 · updated 2026-11-12 22:45_
 - **Origin:** 2026-11-12 - Broken-promise sweep (docs/planning/AUDIT_broken_promises_2026_11_12.md); operator: "A lot of our hardening are broken promises from previous work."
@@ -4154,7 +4144,7 @@ _created 2026-11-12 22:30 · updated 2026-11-12 22:45_
   - `revisit_if`: Operator home (~2026-11-16): ask whether to turn garage lockout and away-lock back on; then run the v5.108.13 lock-hold dispositions (arrival_hold count) and LOCK-REGIME-BOOT-REALLY-AWAY-1 / LOCK-RELEASE-ON-ARRIVING-BODY-EVIDENCE-1 check...
   - `HOUSEHOLD_2026-11-12`: Operator: Ezinne is not sure about the away lockout on the master and needs time. Do not propose re-enabling away-lock on the master suite door on return; garage lockout can be discussed separately. Ask the operator before raising it again.
 
-### `HA-FOYER-CAMERA-AREA-ALIGN-1` - Foyer fisheye cameras (Frigate + Protect devices) moved from area entry_way to foyer so the URA Foyer room watches them — _#123 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `HA-FOYER-CAMERA-AREA-ALIGN-1` - Foyer fisheye cameras (Frigate + Protect devices) moved from area entry_way to foyer so the URA Foyer room watches them — _#122 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked**
 _created 2026-11-15 14:06_
 - **Origin:** 2026-11-15 - Operator: "We have an entry room? We could rename to foyer and add the foyer camera and leave out the entry camera. It may already be setup this way and then align the area designation".
@@ -4166,7 +4156,7 @@ _created 2026-11-15 14:06_
   - `discriminator`: After the next URA setup (v5.108.25 restart): the Foyer room's camera override lists the fisheye person sensors; ship 3b diagnostics camera_twin_health shows U size 0; no new foyer light flap. Expected effects: camera vacancy hold (900 s...
   - `validation_2026_11_15`: v5.108.25 restart: no effect yet. The URA camera area map reads entity area only and every camera entity has area null, so moving the DEVICE area changes nothing until ZONE-CAMERA-DISCOVERY-DEVICE-AREA-1 ships (AUDIT_v5_108_25_watched_se...
 
-### `WELCOME-SCENE-ARRIVAL-PATH-1` - Welcome scene wherever the arrival leads (first room entered), not only the person's own bedroom — _#124 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WELCOME-SCENE-ARRIVAL-PATH-1` - Welcome scene wherever the arrival leads (first room entered), not only the person's own bedroom — _#123 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **parked**
 _created 2026-11-15 19:00_
 - **Origin:** 2026-11-15 - Deferred from step 8 rev 3.5 by operator.
@@ -4176,7 +4166,7 @@ _created 2026-11-15 19:00_
   - `operator_2026_11_15_scope`: Long run. Let's nail the room first.
   - `revisit_trigger`: v6.0.0 own-room welcome scene live-validated and the operator asks for scenes along the arrival path.
 
-### `EV-VEHICLE-SOC-MAZDA-1` - Use the CX-90 PHEV's own state (charge level, plugged in, remaining charge time) in EC charging — _#125 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EV-VEHICLE-SOC-MAZDA-1` - Use the CX-90 PHEV's own state (charge level, plugged in, remaining charge time) in EC charging — _#124 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **parked**
 _created 2026-11-15 20:40_
 - **Origin:** 2026-11-15 - Operator: "We could use it in some way with our charging code in EC as well? Open to suggestions."
@@ -4189,7 +4179,7 @@ _created 2026-11-15 20:40_
   - `probe_2026_11_15`: AUDIT_ev_mazda_state_freshness_2026_11_15.md (fbe9aaac): the car reports only on its own uploads; vehicle_status_last_updated was 18:16 and still 4.5 h old at 22:48; SOC trails EVSE draw by ~2 h; the car stops itself at 100 (remaining_ch...
   - `revisit_trigger`: A measured one-shot refresh at plug-in returns a fresh SOC within minutes without 12 V drain concerns, and a departure-time source exists; then revisit idea 2.
 
-### `CENSUS-FACE-READS-STREAM-HEALTH-1` - Census face reads and the stuck-camera watchdog do not honour camera stream health — _#126 · WSJF 2.0 · v1 tc1 u2 /e2_
+### `CENSUS-FACE-READS-STREAM-HEALTH-1` - Census face reads and the stuck-camera watchdog do not honour camera stream health — _#125 · WSJF 2.0 · v1 tc1 u2 /e2_
 thread: **identity** - status: **parked**
 _created 2026-11-14 12:00 · updated 2026-11-17 02:12_
 - **Origin:** 2026-11-14 - S2 builder not-done list + review A G-2: face legs are windowed (CENSUS_FACE_RECOGNITION_WINDOW_SECONDS 1800 s), so a dead camera's last face ages out; the watchdog already discounts downward only.
@@ -4199,7 +4189,7 @@ _created 2026-11-14 12:00 · updated 2026-11-17 02:12_
   - `tier`: 2
   - `verify_2026_11_17_overnight`: STILL-REAL in code, measurement not answerable (AUDIT_inbox_verify_sweep_2026_11_17.md). Face legs are age-gated at 1800 s (camera_census.py:6370, :6702). Stream-dead state lives only in memory, and no table joins a face leg's camera to ...
 
-### `AUDIO-PRESENCE-FUSION-1` - Audio as a presence vector: feed per-room speech/sound detections (Frigate audio, other mics) into presence/census fusion — _#127 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `AUDIO-PRESENCE-FUSION-1` - Audio as a presence vector: feed per-room speech/sound detections (Frigate audio, other mics) into presence/census fusion — _#126 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked**
 _created 2026-11-16 02:30 · updated 2026-11-21 02:10_
 - **Origin:** 2026-11-16 - Operator aside while Frigate audio detection was being turned off globally.
@@ -4210,7 +4200,7 @@ _created 2026-11-16 02:30 · updated 2026-11-21 02:10_
   - `note_2026_11_16`: Homelab session had staged a global Frigate audio-detection turn-off (operator-approved there) for the Foyer-zone restart; URA asked it to hold; operator: 'I know' (aware; the turn-off stands, audio fusion is later), hold withdrawn. Re-e...
   - `triage_2026_11_21_overnight`: Parked, not dropped: operator 11-16 said 'at some point'; Frigate audio detection is OFF globally since the 11-16/17 homelab restart (operator-approved), so there is nothing to measure until it is re-enabled. URA has no audio-sensor depe...
 
-### `HVAC-ZONE-PRESET-CONTROL-1` - A sanctioned per-zone preset/range control that URA honours (today a dashboard write lands as a manual change the guard handles) — _#128 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `HVAC-ZONE-PRESET-CONTROL-1` - A sanctioned per-zone preset/range control that URA honours (today a dashboard write lands as a manual change the guard handles) — _#127 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **hvac** - status: **parked**
 _created 2026-12-05 16:10_
 - **Origin:** 2026-12-05 - v9 plan review H1: zone pills/sliders have no URA control path; a raw thermostat write is reclaimed by S1 or booked by the arrester.
@@ -4218,7 +4208,7 @@ _created 2026-12-05 16:10_
   - `tier`: 2
   - `revival_trigger`: Operator asks to change zone presets from v9 and have URA keep them.
 
-### `EC-PREONSET-REASON-NARRATION-1` - Battery strategy reason calls the storm pre-onset floor the solar drain target ("SOC 21% <= target 50% (target excellent)") — _#129 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-PREONSET-REASON-NARRATION-1` - Battery strategy reason calls the storm pre-onset floor the solar drain target ("SOC 21% <= target 50% (target excellent)") — _#128 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **parked**
 _created 2026-11-25 23:55 · updated 2026-12-07 02:06 · initial_
 - **Problem / Solution:**
@@ -4242,7 +4232,7 @@ _created 2026-11-25 23:55 · updated 2026-12-07 02:06 · initial_
   - `soak_exit_2026_12_07_overnight`: PARKED at dispose-by (not evaluable). Recorder sensor.ura_energy_coordinator_battery_strategy, 21,090 rows since 11-30: inclement_preonset null in every row, 0 rows with storm floor or + pre-onset floor in the reason. No pre-onset hold f...
   - `revival_trigger`: Next inclement pre-onset hold (inclement_preonset non-null): the reason should read 'storm floor N% (drain target M%, ...)' once.
 
-### `PROTECT-FACE-ALL-CAMERAS-FUSION-1` - Protect face recognition on every camera: fold it into identity alongside Frigate — _#130 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `PROTECT-FACE-ALL-CAMERAS-FUSION-1` - Protect face recognition on every camera: fold it into identity alongside Frigate — _#129 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **parked**
 _created 2026-12-06 16:20 · updated 2026-12-07 02:45_
 - **Origin:** 2026-12-06 - Operator: 'For later Protect can now produce faces across every single camera. It's still being tuned. What will you do with it alongside Frigate?'
@@ -4254,7 +4244,7 @@ _created 2026-12-06 16:20 · updated 2026-12-07 02:45_
   - `vision_arc_adds_2026_12_06`: Operator 12-06: 'Even lazy face production can be used in the new Vision arc we build. Take a look at that and come back with anything that protect could add as well.' Read: PLANNING_crossing_vision.md, PLANNING_vision_interior_sightings...
   - `operator_2026_12_07_lpr`: Operator 12-07: 'Protect has LPR' -> vision_arc_adds item (7) is confirmed by the operator, not 'to verify': Protect license-plate detections are a candidate vehicle-arrival signal (F5) and a vehicle tag for crossings at the garage/drive...
 
-### `ARRIVAL-ENGINE-S8-1` - Step 8 arrival engine: arrival music in your own room, welcome scene in your bedroom, departure pause (ships as option B) — _#131 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `ARRIVAL-ENGINE-S8-1` - Step 8 arrival engine: arrival music in your own room, welcome scene in your bedroom, departure pause (ships as option B) — _#130 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **parked**
 _created 2026-11-16 03:10 · updated 2026-12-13 02:05_
 - **Origin:** 2026-11-16 - Split for the v5.108.31 deploy; parent keeps the live MA test, the final ownership rule and v6.0.0.
@@ -4274,7 +4264,7 @@ _created 2026-11-16 03:10 · updated 2026-12-13 02:05_
   - `revival_trigger`: MB-SONOS-DELETED-ENTITY-REFS-1 applied (Master Bedroom room_media_player -> media_player.master_bedroom_sonos) AND Oji's next arrival after that: read memory_episodes arrival_music for intent_opened -> started then arrived/wait_*, no sto...
   - `trigger_fired_2026_12_13_overnight`: TRIGGER FIRED, discriminator NOT MET (URA DB memory_episodes + Loki + core.config_entries, read-only, 02:05 CST). Oji arrived 12-12 10:10:41 CST (non-stale arrival). The engine opened the intent (arrival_music intent_opened, target room ...
 
-### `STUCK-SENSOR-S3B-S1-1` - Stuck-sensor truth S3b (MS600 bit resolves radar by registry model) + S1 (P22 off-pulse tolerance for motion-class inputs; one not-on stretch) — _#132 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `STUCK-SENSOR-S3B-S1-1` - Stuck-sensor truth S3b (MS600 bit resolves radar by registry model) + S1 (P22 off-pulse tolerance for motion-class inputs; one not-on stretch) — _#131 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked**
 _created 2026-11-15 23:40 · updated 2026-12-18 02:06_
 - **Origin:** 2026-11-15 - Split for the deploy; parent keeps S4-S6 (secondary fan work).
@@ -4292,7 +4282,7 @@ _created 2026-11-15 23:40 · updated 2026-12-18 02:06_
   - `INSTANCE_2026_12_10_bed_dutycycle`: Overnight HA log + Loki (12-05..12-10): the duty-cycle detector flagged binary_sensor.bed_presence_2bd7b4_bed_occupied_right_slow (Master Bedroom bed sensor) as 'duty-cycle stuck' 6 times, all at night or morning while someone was in bed...
   - `correction_2026_12_18_overnight`: CARD-WAS-WRONG (12-10 instance): it said the bed sensor stayed NOTIFY-ONLY. True for the duty-cycle label, but the 4 h continuous-on rule (P22) DOES exclude it: 12-18 00:32 CST 'Room Master Bedroom: Sensor binary_sensor.bed_presence_2bd7...
 
-### `EC-EVSE-HOLD-OVERLAY-NUDGE-1` - EVSE-hold overlay: a raise to H while the cloud already reads H is dropped as a same-value write (no overlay nudge) — _#133 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-EVSE-HOLD-OVERLAY-NUDGE-1` - EVSE-hold overlay: a raise to H while the cloud already reads H is dropped as a same-value write (no overlay nudge) — _#132 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **parked**
 _created 2026-12-18 11:30_
 - **Why:** Hold H=70, strategy desire 50, hardware reverted to 65 (app/firmware), trusted local 65, cloud stale at 70: the overlay sends plain 70 every eligible tick and enphase_ev drops it as same-value, so hardware stays 5 below H for the hold. B...
@@ -4302,7 +4292,7 @@ _created 2026-12-18 11:30_
   - `fix_shape`: Overlay emits _reserve_emit_value(H) on a raise when cloud == H and owns the nudge clock honestly (instead of save/restore); guard H=100 (nudge 99 < H).
   - `revival_trigger`: A write_reverted / divergence row during an EVSE hold where trusted local < H and cloud == H, or any observed hardware-below-hold episode during an EV charge.
 
-### `LOCK-REGIME-CONTEXT-UNMARKED-1` - Lock regime's own lock/unlock writes carry no URA mark, so they look like a person's actions — _#134 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `LOCK-REGIME-CONTEXT-UNMARKED-1` - Lock regime's own lock/unlock writes carry no URA mark, so they look like a person's actions — _#133 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **security** - status: **parked** - approval: **unreviewed**
 _created 2026-12-20 12:09 · updated 2026-12-20 18:05 · initial_
 - **Problem / Solution:**
@@ -4316,7 +4306,7 @@ _created 2026-12-20 12:09 · updated 2026-12-20 18:05 · initial_
 - **Forensic keys (1):**
   - `revival_trigger`: A training-mode or reversal-watch consumer starts reading lock actions.
 
-### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _#135 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `TRAINING-CANDIDATES-1` - Find the decisions in every coordinator that should learn their own threshold in training mode — _#134 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **coordinator_manager** - status: **parked** - approval: **explicit**
 _created 2026-12-20 17:24 · updated 2026-12-22 01:58 · initial_
 - **⏰ Due:** 2027-01-02 20:00 — Revival trigger: first dark Study A entry after return 2027-01-02. Read the decision log for the pucks turning on, then close the Study A residual.
@@ -4337,7 +4327,7 @@ _created 2026-12-20 17:24 · updated 2026-12-22 01:58 · initial_
   - `operator_2026-12-21_studya`: 'When dark' -> applied 12-21 via the Study A options flow (Lighting behaviour): lights_on_entry += light.switch_leviton_thread_studya_pucks; pucks were already in lights_on_entry_dark_only, so they come on at entry only when dark. Diff o...
   - `parked_2026-12-22`: Parked at the v5.109.9 deploy (ARC-CLOSE-GATE-1). The audit deliverable is done (AUDIT_training_candidates.md: R1 is house-pooled only; R2 is already about 99% right). Two residuals remain: the Study A puck check, which needs the house o...
 
-### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#136 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `PERSON-PROFILE-PREFERENCES-1` - Per-person profile for identified household members: their bedroom(s)/bathroom, room ownership (incl. shared owners e.g. master), playlist, opt-in/out of automated arrival actions, welcome scene — _#135 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **parked**
 _created 2026-11-08 20:30 · updated 2026-12-22 08:36_
 - **⏰ Due:** 2027-01-03 09:00 — Revive from parked if the identity/vision arc resumes this week.
@@ -4369,7 +4359,7 @@ _created 2026-11-08 20:30 · updated 2026-12-22 08:36_
   - `adjacency_2026_11_08`: Grepped const.py for owner/pref/bedroom CONF keys (none) and the board for person preference/room owner (none; 'owner' hits are entity/cover ownership, a different concept). Planning docs to read in the pre-plan: known_person_annotation,...
   - `scope_add_2026_11_12_arrival_music`: Operator: add arrival-triggered music to this card. Today music_following.py:549 only logs on SIGNAL_PERSON_ARRIVING (arrival-start never built). Scope: on a confirmed arrival of an identified person, start their profile playlist in thei...
 
-### `URAV8-ZONE-AC-FORECAST-1` - Per-HVAC-zone AC energy forecast on ura-v8 (e.g. 'Upstairs AC ~12 kWh tomorrow') once the hvac_zone arm proves accurate — _#137 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URAV8-ZONE-AC-FORECAST-1` - Per-HVAC-zone AC energy forecast on ura-v8 (e.g. 'Upstairs AC ~12 kWh tomorrow') once the hvac_zone arm proves accurate — _#136 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboards** - status: **parked**
 _created 2026-11-02 · updated 2026-12-23 02:17_
 - **⏰ Due:** 2027-02-01 02:00 — Re-score hvac_zone vs v1 and weekly_persistence (energy_forecast_log joined to energy_daily); see revisit_trigger.
@@ -4380,7 +4370,7 @@ _created 2026-11-02 · updated 2026-12-23 02:17_
   - `tier`: 1
   - `revisit_trigger`: hvac_zone beats BOTH v1 and weekly_persistence on whole-house MAE over a 30-day window with |bias| < 5 kWh/day, AND a per-zone AC prediction is persisted somewhere comparable to SPAN ac1/ac_2/ac_3 actuals. Re-check no earlier than 2027-0...
 
-### `HVAC-S10-NOTIFY-UNDELIVERED-1` - Several Custom Preset Ranges notifications are sent at LOW/MEDIUM and reach nobody under the live channel config — _#138 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `HVAC-S10-NOTIFY-UNDELIVERED-1` - Several Custom Preset Ranges notifications are sent at LOW/MEDIUM and reach nobody under the live channel config — _#137 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 status: **parked**
 _updated 2026-12-24 02:20_
 - **Why:** Live NM: one recipient (person.oji_udezue, digest delivery, no routing matrix); pushover/imessage/whatsapp CRITICAL only, companion HIGH, lights/TTS disabled; digest rows are written only for qualifying channels. So LOW/MEDIUM S10 notifi...
@@ -4398,7 +4388,7 @@ _updated 2026-12-24 02:20_
   - `tier`: 1
   - `related`: HVAC-S10-STALE-RANGE-AFTER-PRESET-CHANGE-1
 
-### `GUEST-FP-RESIDUALS-1` - Guest-FP audit residuals — path-alpha diagnostic classifier (A1, ~5 LoC) + camera-census outdoor filter (B1, latent) — _#139 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `GUEST-FP-RESIDUALS-1` - Guest-FP audit residuals — path-alpha diagnostic classifier (A1, ~5 LoC) + camera-census outdoor filter (B1, latent) — _#138 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked** - approval: **unreviewed**
 _updated 2026-12-24 02:21_
 - **Origin:** 2026-08-13 - AUDIT_guest_fp_fixes_wiring.md: core fixes SHIPPED + Outside zone correctly flagged outdoor; two residuals worth small fixes.
@@ -4416,7 +4406,7 @@ _updated 2026-12-24 02:21_
   - `folded_2026_08_16`: A1 path-alpha diagnostic classifier folded into the PATH-ALPHA cycle as D3 (rider). Building now.
   - `live_validation_2026_08_16`: v5.78.0 LIVE 2026-08-16. L1 PASS (0 errors), L4 PASS (face_recognized_count + path_alpha_gate_source live on house-state sensor). L2 PASS-on-state / attribution organic: house is away with all 4 persons not_home and census 0 — but the tr...
 
-### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#140 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `OC-CONTEXT-PACK-1` - OC agent context should feel like the orchestrator's: HA + URA ground-truth docs, live config snapshot, doctrine, goals - iterate it against live cases — _#139 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **optimization** - status: **parked**
 _created 2026-11-01 · updated 2026-12-25 02:20_
 - **⏰ Due:** 2027-01-03 09:00 — Revive from parked if the identity/vision arc resumes this week.
@@ -4429,7 +4419,7 @@ _created 2026-11-01 · updated 2026-12-25 02:20_
   - `tier`: 2
   - `eval_round_2026_11_07`: Operator-funded iteration ($50 cap, spent $40.31; worktree agent-a657e58090fb1df32 commits e1b08b13 b0d29379 12ac1780; ITERATIONS_2026_11_07.md, LEDGER_2026_11_07.md, RUBRIC.md). NOT PASSING: Sonnet 5.5 3/15 runs, 0 cases by majority; he...
 
-### `WIGTON-STUCK-ZX-NO-PAGE-1` - On a camera-less, phone-less install (Wigton) a stuck-on ZX radar in a multi-sensor room holds the house HOME with no page (D4d trip-wire needs a trusted phone + dark Frigate) — _#141 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-STUCK-ZX-NO-PAGE-1` - On a camera-less, phone-less install (Wigton) a stuck-on ZX radar in a multi-sensor room holds the house HOME with no page (D4d trip-wire needs a trusted phone + dark Frigate) — _#140 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **parked**
 _created 2026-10-18 · updated 2026-12-25 07:04 · initial_
 - **⏰ Due:** 2027-01-08 10:00 — Revisit: are Wigton phones online? Does the existing stuck-radar trip-wire now run there? Only then decide on any camera-less detector.
@@ -4439,7 +4429,7 @@ _created 2026-10-18 · updated 2026-12-25 07:04 · initial_
   - `tier`: 2
   - `revival_trigger`: Wigton household phones linked to their person entities (WIGTON-PEOPLE-PLACES-1), or 2027-01-08, whichever first. Then check whether the existing D4d trip-wire covers a stuck radar with trusted phones present; build only the remaining gap.
 
-### `VISION-P3-FIRST-SET-1` - Crossing vision Phase 3 first set: error text on error rows, restart-safe daily cap (default 93, 4000 tokens), stuck-excluded inputs stop holding the empty-house anchor — _#142 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `VISION-P3-FIRST-SET-1` - Crossing vision Phase 3 first set: error text on error rows, restart-safe daily cap (default 93, 4000 tokens), stuck-excluded inputs stop holding the empty-house anchor — _#141 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **parked**
 _created 2026-11-15 18:45 · updated 2026-12-25 17:28_
 - **Origin:** 2026-11-15 - Split from VISION-AMBIGUOUS-CROSSINGS-1 and DOOR-VISION-GROUP-UNDERCOUNT-1 so the v5.108.27 deploy marks only what shipped; both parents keep P3-D2/D3/D10/D11 open.
@@ -4454,7 +4444,42 @@ _created 2026-11-15 18:45 · updated 2026-12-25 17:28_
   - `discriminator_2026_11_15`: Done when crossing_vision_today.calls equals today's DB call rows after a restart AND the first group of 3+ returns ok (not refused) AND no anchor release while a sleeper's radar is the only on input.
   - `tier`: 3
 
-### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#143 · WSJF 1.9 · v9 tc4 u2 /e8_
+### `EC-ENPHASE-TOKEN-AUTH-ALERT-1` - Nothing warns before an Enphase token expires or an integration drops into reauth -> watch integration health and token horizon — _#142 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **parked** - approval: **unreviewed**
+_created 2026-12-25 18:28 · initial_
+- **Problem / Solution:**
+  - Problem: if an Enphase login token expires or an Enphase integration stops loading, battery commands and readings silently stop and nobody is told until something else breaks. Solution: watch the Enphase integrations state (loaded, retry...
+- **Origin:** 2026-12-25 - Operator 12-25: did we catch all the things we planned to build but were left over? Leftover from PLANNING_ec_enphase_resilience_and_p1_adjust.md §6, never carded.
+- **Why:** Old plan R5 (integration health + token/auth alert, reuse aggregation.py:385 pattern) and probe P4 (token horizon, operator-run). Never built, never carded until 12-25.
+- **Next:** After EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 ships: run P4 (token expiry dates) and plan R5 as a Tier-2 cycle.
+- **Tags:** tier-2
+- **Refs:** docs/planning/PLANNING_ec_enphase_resilience_and_p1_adjust.md
+
+### `EC-ENPHASE-RETIRE-OBSOLETE-PATHS-1` - Dead Enphase local-write failover code still in the battery path -> retire or rework it once the outcome check is live — _#143 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **parked** - approval: **unreviewed**
+_created 2026-12-25 18:28 · initial_
+- **Problem / Solution:**
+  - Problem: local battery writes stopped working with Envoy firmware 8.2, but the code that falls back to them is still there, dormant, and the local check for the grid-charge switch is now superseded. Solution: after the new did-it-take-ef...
+- **Origin:** 2026-12-25 - Operator 12-25: did we catch all the things we planned to build but were left over? Leftover from PLANNING_ec_enphase_resilience_and_p1_adjust.md §6, never carded.
+- **Why:** Old plan R6 (R6a blank cloud oracle rework, R6d local CFG secondary witness delete after R3 live, dormant _write_failover_by_surface). Never built, never carded until 12-25. Dead is not delete: follow the three-bucket triage.
+- **Next:** Revival: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D1 witness live-validated -> run the R6 triage table against current code and plan a Tier-2 cleanup.
+- **Tags:** tier-2
+- **Refs:** docs/planning/PLANNING_ec_enphase_resilience_and_p1_adjust.md
+
+### `ENPHASE-REALTIME-TRIAL-1` - Trial ha-enphase-realtime (reads /stream/meter + /ivp/*, never blocks on production.json; cloud writes verified locally) alongside current stack — _#144 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **energy** - status: **parked**
+_created 2026-10-04 00:10 · updated 2026-12-25 18:28_
+- **Why:** Research 2026-10-03: production.json hangs are known 8.x behaviour (12-55 s measured elsewhere); core enphase_envoy blocks setup on it; local battery writes gone since 8.2.4225; ha-enphase-realtime v1.0.1 (2026-10-02) is new, single-site...
+- **Next:** After ENVOY-STREAM-AB-48H-1 readout (2026-10-05 13:05): decide trial. Keep barneyonline enphase_ev for writes. One extra Envoy client at a time.
+- **Forensic keys (6):**
+  - `INSTANCE_2026_12_25_r4_leftover`: Folded from PLANNING_ec_enphase_resilience_and_p1_adjust.md §6 R4 (production.json-independent reads from stream Grid/Battery/Solar power with failover debounce I-F1/I-F3/I-F7), never built. Same surface as this trial. Note 12-25: stream...
+  - `readout_2026_10_09`: Formal readout (~73h, 11 HA starts): SOC vs native p99 1.0pp max 1.0pp (PASS); cadence net ~67s p50; no evidence of added Envoy load (14 non-restart core dropouts in 73h vs 30/70/138 per 48h baselines, method not identical); time-to-firs...
+  - `operator_2026_10_09`: O3 (replace core enphase_envoy with realtime) CLOSED - rejected: its premise (faster recovery after restart) disproven. Purpose going forward = SECOND WITNESS only ("the main thing is a second witness"). Realtime paused (entry disabled) ...
+  - `next_2026_10_09`: After 2026-10-13: one-shot compare core dropouts (restart-coincident vs spontaneous) paused vs trial window; re-enable entry 01M494ANMSSYTXZM039P3XV2GQ; then reconcile net-power sign vs Emporia, battery-power plausibility, and decide whe...
+  - `review_2026_10_04`: Code/security review: TRIAL WITH CONDITIONS, NO FORK. Clean (no deps, Enphase-only endpoints, TLS off only to self-signed Envoy, MIT, CI+tests). Risks: 9 days old, single-site/1-battery tested; heavy default Envoy load (1 s livedata, 5 s...
+  - `approved_2026_10_05`: Operator: GO ("Yes. Or sooner"). Source audit (mpreissner/ha-enphase-realtime v1.0.3): own domain identifiers (no device merge), _2 entities by design, separate config entry, writes off by default (maintenance switch OFF, relay/dry-conta...
+
+### `VISION-CROSSING-ANALYSIS-1` - AI vision of each crossing (fast 3-frame sample + batched time-lapse along the camera chain) as a counting and description input, fused with Frigate/Protect counts — _#145 · WSJF 1.9 · v9 tc4 u2 /e8_
 thread: **identity** - status: **parked**
 _created 2026-11-12 22:00 · updated 2026-12-22 08:36_
 - **⏰ Due:** 2027-01-03 09:00 — Revive from parked if the identity/vision arc resumes this week.
@@ -4506,7 +4531,7 @@ _created 2026-11-12 22:00 · updated 2026-12-22 08:36_
   - `operator_2026_11_14_default_on`: Should be on by default if there are cameras in the house. => Vision Assisted Census switch defaults ON when the install has at least one camera (registry: any camera entity from a camera integration), OFF otherwise; a stored off still w...
   - `operator_2026_11_14_v6`: It feels like the last ship of this arc should move to v6.x? This is a major arc. And its going to lead to OC and personalization and Ai enhancements for rooms. / Btw we don't need to be so conservative on shipping this live as soon as t...
 
-### `HVAC-OPTIMIZER-CLIMATE-FUNNEL-ROUTING-1` - The optimizer can dispatch climate.* actions around the W1-A funnels — route them through the funnels before any L2+ promotion — _#144 · WSJF 1.8 · v5 tc2 u2 /e5_
+### `HVAC-OPTIMIZER-CLIMATE-FUNNEL-ROUTING-1` - The optimizer can dispatch climate.* actions around the W1-A funnels — route them through the funnels before any L2+ promotion — _#146 · WSJF 1.8 · v5 tc2 u2 /e5_
 thread: **hvac** - status: **parked**
 _created 2026-09-26 · updated 2026-09-29 01:05_
 - **Why:** optimization.py:3546 / :3688 dispatch generic service actions and explicitly support climate.* targets (broker suppress_climate, A-CRIT-2 egress guard :3436). They bypass emit_set_* and write no climate_write row. Today the optimizer run...
@@ -4516,7 +4541,7 @@ _created 2026-09-26 · updated 2026-09-29 01:05_
   - `groom_2026_09_29_rank`: Rank scored during groom (was default-scored): value 5, time_criticality 2, effort 5 - only bites before an optimizer L2+ promotion.
   - `workstream`: HVAC-W1-THERMOSTAT-DEFINITION
 
-### `GUEST-SELF-AUTHENTICATION-1` - Guests opt in to identify themselves (e.g. a guest phone app / IRK enrolment or a check-in), so GUEST has an identity input, not only guest-room occupancy — _#145 · WSJF 1.8 · v4 tc1 u2 /e4_
+### `GUEST-SELF-AUTHENTICATION-1` - Guests opt in to identify themselves (e.g. a guest phone app / IRK enrolment or a check-in), so GUEST has an identity input, not only guest-room occupancy — _#147 · WSJF 1.8 · v4 tc1 u2 /e4_
 thread: **presence** - status: **parked**
 _created 2026-11-09 12:00_
 - **Why:** GUEST-MODE-SPLIT-VISITORS-1 rev 5 detects a stay from sensor occupancy only; BLE can only subtract residents. A guest who opts in would give identity (and could cover the arrival day, which no night rule can see).
@@ -4526,7 +4551,7 @@ _created 2026-11-09 12:00_
   - `tier`: 2-DB
   - `parked_2026_11_09_revival_trigger`: Operator asks.
 
-### `LOCK-REGIME-BOOT-REALLY-AWAY-1` - After a restart the lock regime treats every resident as 'really away' until their first real state change, so a face sighting can release the garage lockout for someone who never left — _#146 · WSJF 1.8 · v5 tc2 u2 /e5_
+### `LOCK-REGIME-BOOT-REALLY-AWAY-1` - After a restart the lock regime treats every resident as 'really away' until their first real state change, so a face sighting can release the garage lockout for someone who never left — _#148 · WSJF 1.8 · v5 tc2 u2 /e5_
 thread: **security** - status: **parked** - approval: **unreviewed**
 _created 2026-11-11 02:05 · updated 2026-12-23 02:08 · initial_
 - **Problem / Solution:**
@@ -4543,7 +4568,7 @@ _created 2026-11-11 02:05 · updated 2026-12-23 02:08 · initial_
   - `merged_from_2026_11_13`: id: LOCK-REGIME-BOOT-REALLY-AWAY-1
   - `revisit_trigger`: Garage lockout switched ON, or the lock-release-on-arriving build ships (sequenced next after it).
 
-### `HVAC-ROLLOVER-DURABLE-DATE-ORDERING-1` - The daily short-cycle sample is now saved durably but its date stamp is not — an unclean restart in the same tick can still double-count one day — _#147 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `HVAC-ROLLOVER-DURABLE-DATE-ORDERING-1` - The daily short-cycle sample is now saved durably but its date stamp is not — an unclean restart in the same tick can still double-count one day — _#149 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **hvac** - status: **parked** - approval: **unreviewed**
 _created 2026-09-16 04:00 · updated 2026-09-26 02:40 · initial_
 - **Problem / Solution:**
@@ -4558,7 +4583,7 @@ _created 2026-09-16 04:00 · updated 2026-09-26 02:40 · initial_
   - `workstream`: HVAC-W4-ARC-CLOSURE
   - `DEDUPE_2026_09_16`: NEW. Swept the board for zone_state_store / get_state_snapshot / snapshot-helper cards (one unrelated hit at RESTART-SAFETY-DOCTRINE-1 F15 about override-penalty fields not being in the snapshot), plus docs/BACKLOG.md. No card owns the r...
 
-### `WALLPANEL-TOUCH-WITNESS-1` - Wall-panel sensors as URA inputs (touch witness, BLE proxy scanners, ambient noise; temp/lux low value) — _#148 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `WALLPANEL-TOUCH-WITNESS-1` - Wall-panel sensors as URA inputs (touch witness, BLE proxy scanners, ambient noise; temp/lux low value) — _#150 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **parked**
 _created 2026-10-20 08:30 · updated 2026-11-17 02:07 · refined ×1_
 - **Origin:** 2026-10-20 - HomeLab accepted idea 3 (ffa7d06).
@@ -4575,7 +4600,7 @@ _created 2026-10-20 08:30 · updated 2026-11-17 02:07 · refined ×1_
   - `status_change_2026_11_14`: waiting_operator -> waiting_me: the operator input is no longer needed; what remains is my room-accuracy re-measure.
   - `default_taken_2026_11_17_overnight`: Parked per the stated default: the optional solo walk-in test got no answer through the 11-16 attended session. Revival trigger: you do the ~10 min solo stand in Foyer and in Media Room with your phone and say when; I then read the Bermu...
 
-### `EC-SOC-LADDER-FULL-WIRING-1` - Wire the 3 unconsumed SOC-ladder invariants (drain-targets, peak_buffer, inclement floor) onto the safe accessor across ~25 consumer sites — _#149 · WSJF 1.5 · v7 tc3 u2 /e8_
+### `EC-SOC-LADDER-FULL-WIRING-1` - Wire the 3 unconsumed SOC-ladder invariants (drain-targets, peak_buffer, inclement floor) onto the safe accessor across ~25 consumer sites — _#151 · WSJF 1.5 · v7 tc3 u2 /e8_
 thread: **energy** - status: **parked** - approval: **implied**
 _created 2026-09-16 · updated 2026-12-24 02:20_
 - **Problem / Solution:**
@@ -4591,7 +4616,7 @@ _created 2026-09-16 · updated 2026-12-24 02:20_
   - `disposition_2026_10_03`: PARTIALLY-DONE (overnight verify-before-work; board still said 'planned'). The operator-chosen SPLIT shipped in v5.103.35: D1 drain-target seam clamp, D3 inclement floor, D4 docs (README_v5.103.35.md; Validated 2026-10-03: drain_targets_...
   - `groom_2026_09_29_rank`: Rank scored during groom (was default-scored): value 7, time_criticality 3, effort 8 - cost-affecting invariant wiring, ~25 sites; Tier 2-DB.
 
-### `EC-TOU-CFG-BEFORE-EV-PAUSE-MANAGER-PATH-1` - On the EV manager path, grid charging may be switched on before the EV pause lands (review finding D-MED-2 from EC p1) — _#150 · WSJF 1.4 · v6 tc3 u2 /e8_
+### `EC-TOU-CFG-BEFORE-EV-PAUSE-MANAGER-PATH-1` - On the EV manager path, grid charging may be switched on before the EV pause lands (review finding D-MED-2 from EC p1) — _#152 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **energy** - status: **parked**
 _created 2026-10-05 02:22 · updated 2026-10-08 02:10 · initial_
 - **Problem / Solution:**
@@ -4610,7 +4635,7 @@ _created 2026-10-05 02:22 · updated 2026-10-08 02:10 · initial_
   - `search_2026_10_05_overnight`: Searched develop, feature/ec-degraded-data-p1, every .claude/worktrees/*/docs/reviews and the memory dir for the EC p1 D-MED-2 text: not found (the D-MED-2 hits are other cycles: arrester comfort delay, DP drain target, ec blind-window g...
   - `sweep_2026_10_05`: Board grep D-MED-2 hits are other cycles (arrester comfort delay, DP drain target). NEW.
 
-### `ONBOARDING-SIMPLIFY-1` - Radically simplify URA first-run/onboarding (integration first-run -> room -> coordinator) — >=50% less operator cognitive load — _#151 · WSJF 1.4 · v6 tc3 u2 /e8_
+### `ONBOARDING-SIMPLIFY-1` - Radically simplify URA first-run/onboarding (integration first-run -> room -> coordinator) — >=50% less operator cognitive load — _#153 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **config-flow** - status: **parked** - approval: **explicit**
 _created 2026-09-12 16:30 · updated 2026-10-14 02:20 · refined_
 - **Problem / Solution:**
@@ -4644,7 +4669,7 @@ _created 2026-09-12 16:30 · updated 2026-10-14 02:20 · refined_
   - `recommended_combo_2026_09_12`: Presented the most-assistive LINEAR combo for operator approval (the bold end of each proposal, resolving the conservative/aggressive variants): area-first + auto-detect-and-confirm (P2 bold) + continuous house->room ribbon (P5) + essent...
   - `planning_2026_09_12`: AUDIT written -> docs/planning/AUDIT_first_run_onboarding.md (readable step-by-step journey + field inventory + simplification). KEY: mandatory first run is the HOUSE entity only (2 forms/15 fields/1 required); ROOM add is OPTIONAL + sep...
 
-### `BLE-BLEED-EXTEND-SLEEP-1` - Master Bath held occupied all night (441 min) by BLE bleed from the adjacent bedroom, with zero body corroboration — a genuine vacancy EXTEND while residents sleep — _#152 · WSJF 1.4 · v6 tc3 u2 /e8_
+### `BLE-BLEED-EXTEND-SLEEP-1` - Master Bath held occupied all night (441 min) by BLE bleed from the adjacent bedroom, with zero body corroboration — a genuine vacancy EXTEND while residents sleep — _#154 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **presence** - status: **parked** - approval: **unreviewed**
 _created 2026-08-31 18:20 · updated 2026-10-21 22:05 · refined ×4_
 - **Problem / Solution:**
@@ -4666,7 +4691,7 @@ _created 2026-08-31 18:20 · updated 2026-10-21 22:05 · refined ×4_
   - `build_review_2026_09_01`: BUILT (feature/ble-hold-cap @ f086e75e4) + 3 build-reviews: A SHIP, B SHIP, C FIX-REQUIRED. Core cap logic solidly anchored (all decision gates RED-on-neuter). Gaps: C-HIGH-1 NM wire-in neuter-deletable (add call-site anchor); C-MED-2 P2...
   - `refinement_2026_09_01`: Operator: BELT-AND-SUSPENDERS — do BOTH levers, not A alone. (A) sleep-gated body- corroboration (require motion/mmwave for BLE to extend during sleep) AND (B) a GENERAL long timeout on BLE-extend-since-last-body (independent of sleep) a...
 
-### `DEAD-CAMERA-TWIN-COVERAGE-1` - Per-reader twin coverage: drop a dead NVR's frozen reading at once when the other NVR's matching sensor covers the same reader (option B of layer ship 3b, parked) — _#153 · WSJF 1.2 · v2 tc1 u2 /e4_
+### `DEAD-CAMERA-TWIN-COVERAGE-1` - Per-reader twin coverage: drop a dead NVR's frozen reading at once when the other NVR's matching sensor covers the same reader (option B of layer ship 3b, parked) — _#155 · WSJF 1.2 · v2 tc1 u2 /e4_
 status: **parked**
 _created 2026-11-14 16:30_
 - **Origin:** 2026-11-14 - Layer ship 3 plan Q11. The operator chose option A for ship 3b and asked for B to be carded and linked.
@@ -4678,7 +4703,7 @@ _created 2026-11-14 16:30_
   - `operator_2026_11_14`: Dead camera - option A. Card B and why we would uncork it later. Link it
   - `revival_trigger`: Also uncork when the empty-house anchor (census-p2 ledger) shows a delayed reset caused by a one-NVR hold that changed a displayed count, or when NVR-WITNESS-CONSOLIDATION-1 W2 builds the one-physical-camera model (do it there). Uncork w...
 
-### `STUCK-SENSOR-1` - Flapping mmWave evades stuck-exclusion; fix via corroboration-gated exclusion at the ROOM tier — _#154 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `STUCK-SENSOR-1` - Flapping mmWave evades stuck-exclusion; fix via corroboration-gated exclusion at the ROOM tier — _#156 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **presence** - status: **parked** - approval: **explicit**
 _updated 2026-08-18 16:10_
 - **Origin:** 2026-08-09 - operator diagnosed a stuck Zigbee mmWave holding master occupancy; asked why I did not see it
@@ -4713,7 +4738,7 @@ _updated 2026-08-18 16:10_
   - `program_unification_2026_08_18`: PROGRAM UNIFICATION (operator 2026-08-18): chatter, stuck-on, and flapping-mmWave are ASPECTS of ONE sensor-trust/exclusion program — a shared ROOM-TIER "untrust a sensor vote / exclude from occupancy fusion" primitive with multiple DETE...
   - `program`: sensor-trust-exclusion
 
-### `XCORR-1` - Burst-demotion for isolated single-camera night alerts (was: cross-engine corroboration gate) — _#155 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `XCORR-1` - Burst-demotion for isolated single-camera night alerts (was: cross-engine corroboration gate) — _#157 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **perimeter** - status: **parked** - approval: **explicit**
 _updated 2026-08-23 14:30_
 - **Origin:** 2026-08-08 - operator got 12 notifications 01:01-01:25 CDT from hot_tub; "this is what x-correlation looks like if we have multiple engines"
@@ -4729,7 +4754,7 @@ _updated 2026-08-23 14:30_
   - `design`: REVISED: first alert ALWAYS fires at full severity (preserves intrusion guarantee).
   - `probe_result`: PROBE RUN 2026-08-08 (8d, 30s window) -> AUDIT_xcorr_engine_corroboration_probe.md. The naive corroboration gate is REJECTED: solo firing is the NORM on the exterior cameras that drive alerts (front_side_ptz 92% solo, back_yard 91%, pool...
 
-### `ARREST-SUNSET-1` - Temp Arrester Override does not sunset on away/vacation (only sleep) — _#156 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `ARREST-SUNSET-1` - Temp Arrester Override does not sunset on away/vacation (only sleep) — _#158 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **parked** - approval: **implied**
 _updated 2026-08-23 14:30 · refined ×8_
 - **Origin:** 2026-08-07 - operator turned Temp Arrester Override ON (master cold at home) 15:04 CDT; asked to watch the next boundary -> found the gap while verifying
@@ -4749,7 +4774,7 @@ _updated 2026-08-23 14:30 · refined ×8_
   - `known_limitations`: restart mid-grace may lose the in-memory pending-sunset obligation unless persisted - builder instructed to persist or explicitly document + report
   - `organic_open`: engage the override, then confirm it releases on the next real context change (or 6h decay) and the switch flips OFF to match
 
-### `ARBITRAGE-DRAIN-TODAY-UNKNOWN-DEGENERATE-PAIR-1` - When today's Solcast is transiently unknown at offset 0, the target-day resolver returns tomorrow's class so the multi-day broadening leg pairs tomorrow with tomorrow (n=1) — a silent duplicate that contributes nothing; affects BOTH the arbitrage gate AND the shipped drain path identically — _#157 · WSJF 1.2 · v5 tc3 u2 /e8_
+### `ARBITRAGE-DRAIN-TODAY-UNKNOWN-DEGENERATE-PAIR-1` - When today's Solcast is transiently unknown at offset 0, the target-day resolver returns tomorrow's class so the multi-day broadening leg pairs tomorrow with tomorrow (n=1) — a silent duplicate that contributes nothing; affects BOTH the arbitrage gate AND the shipped drain path identically — _#159 · WSJF 1.2 · v5 tc3 u2 /e8_
 thread: **energy** - status: **parked** - approval: **unreviewed**
 _created 2026-08-26 03:10 · updated 2026-10-03 02:17 · refined_
 - **Problem / Solution:**
@@ -4765,7 +4790,7 @@ _created 2026-08-26 03:10 · updated 2026-10-03 02:17 · refined_
   - `groom_2026_09_29_rank`: Rank scored during groom (was default-scored): value 5, time_criticality 3, effort 8 - energy decision path, rare (~00:05 Solcast unknown); Tier 2-DB.
   - `disposition_2026_09_12_sweep4`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL: energy_battery.py:2695-2703 offset<=0 + today-unknown + no cache returns (classify_tomorrow_solar(),0); callers do classify_solar_day_n(0+1)=tomorrow again -> self...
 
-### `HVAC-BASELINE-MAXSAMPLES-1` - HVAC anomaly baselines never forget — an accumulator matured on August cooling will misjudge October; scope a bounded/windowed sample count into the shared detector — _#158 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `HVAC-BASELINE-MAXSAMPLES-1` - HVAC anomaly baselines never forget — an accumulator matured on August cooling will misjudge October; scope a bounded/windowed sample count into the shared detector — _#160 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **hvac** - status: **parked** - approval: **explicit**
 _created 2026-08-24 16:45 · updated 2026-10-14 03:41 · initial_
 - **Problem / Solution:**
@@ -4784,7 +4809,7 @@ _created 2026-08-24 16:45 · updated 2026-10-14 03:41 · initial_
   - `gate_2026_09_12`: PARKED at the pre-build gate (validity->prior-art->parsimony->cost/benefit). VALIDITY: still-needed=yes / not-shipped=yes (HVAC metrics do not set max_samples; two creation sites _get_baseline + load_baselines both build MetricBaseline w...
   - `disposition_2026_09_12_sweep3`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) PARTIALLY-DONE — card premise partly WRONG: MetricStats ALREADY has max_samples recency cap (coordinator_diagnostics.py:148/169, v3.13.3, commit 283d9c171) wired for energy (e...
 
-### `VACATION-MODE-FRAGILE-1` - Vacation mode silently ends the first time URA's own house state changes, and has never been used at Madrone — _#159 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
+### `VACATION-MODE-FRAGILE-1` - Vacation mode silently ends the first time URA's own house state changes, and has never been used at Madrone — _#161 · WSJF 1.2 · v5 tc3 u2 /e8 ⚠_
 thread: **presence** - status: **parked** - approval: **unreviewed**
 _created 2026-12-20 17:43 · updated 2026-12-20 18:05 · initial_
 - **Problem / Solution:**
@@ -4798,7 +4823,7 @@ _created 2026-12-20 17:43 · updated 2026-12-20 18:05 · initial_
   - `operator_2026_12_20_vacation`: Operator: 'Auto is fine. It's why I asked.'
   - `revival_trigger`: Operator wants to use vacation mode, or a false Away/home flip costs something real while away.
 
-### `URA-SENSOR-TUNING-PHASE-B-1` - While a room fan is running, URA could turn the room radar down (sensitivity / range) so the fan cannot fake presence, then restore it when the fan stops — _#160 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `URA-SENSOR-TUNING-PHASE-B-1` - While a room fan is running, URA could turn the room radar down (sensitivity / range) so the fan cannot fake presence, then restore it when the fan stops — _#162 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **parked** - approval: **unreviewed**
 _created 2026-10-14 02:20 · initial_
 - **Problem / Solution:**
@@ -4809,7 +4834,7 @@ _created 2026-10-14 02:20 · initial_
 - **Tags:** tier-2db, measure-before-build, institutional-context
 - **Refs:** docs/readmes/README_v5.103.53.md (Not built / deferred)
 
-### `EXTERIOR-GUEST-EGRESS-1` - Exterior->interior guest admission: plumb identity through the egress event so an UNKNOWN person crossing inside can corroborate guest — _#161 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `EXTERIOR-GUEST-EGRESS-1` - Exterior->interior guest admission: plumb identity through the egress event so an UNKNOWN person crossing inside can corroborate guest — _#163 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **presence** - status: **parked** - approval: **explicit**
 _updated 2026-08-18 01:45 · refined_
 - **Problem / Solution:**
@@ -4830,7 +4855,7 @@ _updated 2026-08-18 01:45 · refined_
   - `cycle3_scope_final_2026_08_18`: CYCLE 3 SCOPE (operator): BUILD the face-INDEPENDENT arm NOW (approach-track->egress corroboration, 94% GO from PROBE_exterior_guest_egress.md) as a census_confidence contribution to the unidentified gate (INV-4 path b, never a third arm...
   - `direction_2026_08_18`: OPERATOR CHOSE IDENTITY PATH FIRST (over the planner's BUILD-the-nudge). The face-independent Tier-3 approach->census_confidence nudge (PLANNING_exterior_guest_egress.md rev-2, orchestrator dissented on marginal-benefit) is DEFERRED — re...
 
-### `EVSE-SOLAR-STOP-CONDITIONS-1` - Solar sessions cannot tell "the car is done" from "the sun is still out" — a finished or unplugged car holds its claim until the fleet conditions end — _#162 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `EVSE-SOLAR-STOP-CONDITIONS-1` - Solar sessions cannot tell "the car is done" from "the sun is still out" — a finished or unplugged car holds its claim until the fleet conditions end — _#164 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **energy** - status: **parked** - approval: **implied**
 _created 2026-08-24 22:30 · updated 2026-08-26 02:15 · refined ×1_
 - **Problem / Solution:**
@@ -4846,7 +4871,7 @@ _created 2026-08-24 22:30 · updated 2026-08-26 02:15 · refined ×1_
   - `MARGINAL_BENEFIT_2026_08_26`: Operator asked to run the marginal-benefit test + isolate IF/WHY we need it, context-wide on solar-follow goals. RESULT: the value is REAL but NARROW, and the PLAN SCOPE is disproportionate. Grounding: solar-follow is REACTIVE (energy_po...
   - `PLAN_REVIEWED_2026_08_26`: The Tier-3 plan was ALREADY written (prior session, 665 lines, PLANNING_evse_solar_stop_conditions.md). Ran the 2 framing-disjoint plan reviews (completeness + build-prediction). BOTH = FIX-PLAN-FIRST. Record: PLAN_REVIEW_evse_solar_stop...
 
-### `BREAKER-GRIDCAP-STALE-TELEMETRY-1` - Breaker-guard + grid-cap behavior under STALE (not unavailable) Envoy telemetry — needs a proper design, split out of the Envoy shared-staleness cycle after it over-corrected — _#163 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `BREAKER-GRIDCAP-STALE-TELEMETRY-1` - Breaker-guard + grid-cap behavior under STALE (not unavailable) Envoy telemetry — needs a proper design, split out of the Envoy shared-staleness cycle after it over-corrected — _#165 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **energy** - status: **parked** - approval: **unreviewed**
 _created 2026-09-01 20:30 · initial_
 - **Problem / Solution:**
@@ -4857,7 +4882,7 @@ _created 2026-09-01 20:30 · initial_
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
 
-### `EC-BREAKER-PHYSICS-HOLD-1` - Battery keeps grid-charging ~6 min after the cloud says off; EV can stack on the breaker -> hold EVs while the battery is visibly grid-charging — _#164 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `EC-BREAKER-PHYSICS-HOLD-1` - Battery keeps grid-charging ~6 min after the cloud says off; EV can stack on the breaker -> hold EVs while the battery is visibly grid-charging — _#166 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **energy** - status: **parked** - approval: **unreviewed**
 _created 2026-12-25 18:16 · initial_
 - **Problem / Solution:**
@@ -4870,7 +4895,7 @@ _created 2026-12-25 18:16 · initial_
 - **Forensic keys (1):**
   - `revival_trigger`: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D1 witness live-validated, or any measured EV-start inside a CFG-off tail.
 
-### `EC-DTG-WRITE-EPISODE-1` - The DTG reconciler makes its own Enphase cloud writes and pages outside the new episode paging -> bring it under one episode per failure — _#165 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `EC-DTG-WRITE-EPISODE-1` - The DTG reconciler makes its own Enphase cloud writes and pages outside the new episode paging -> bring it under one episode per failure — _#167 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **energy** - status: **parked** - approval: **unreviewed**
 _created 2026-12-25 18:16 · initial_
 - **Problem / Solution:**

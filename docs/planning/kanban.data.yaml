@@ -1350,11 +1350,12 @@ cards:
   next: "Build sensor (threshold X on knob ladder), send entity id to HomeLab."
   links: {"parent": "ROOM-OVERRIDE-SWITCH-FORGOTTEN-1"}
 - id: RECORDER-WRITE-RATE-ATTENUATION-1
+  operator_2026_12_25_beszel_numeric: "Operator 12-25: 'no' to excluding the numeric Beszel sensors (2b declined; lab graphs keep history). 'Do it. Inform homelab' for the _readable twins: Homelab session messaged 12-25 to stop the bridge publishing *_readable entities and clean up the ~5k registry entries."
   due_note: "Re-measure writes after the next restart (or restart Madrone while empty if none happened)."
   due: "2026-12-28 09:00"
   applied_2026_12_25: "Operator 'Do it' 12-25. Fresh 24 h re-measure 18:00: 230k rows/hr (140k on 11-11), DB 21.2 GB. New top writer: homelab Beszel MQTT bridge _readable text twins, 4,959 entities created from 12-18, 125.8k rows/hr (55% of all writes), no reader (lab dashboards use the numeric Beszel sensors). Added recorder entity_globs sensor.beszel_*_readable, sensor.span_panel_*_produced_energy(_2) (batch 2a, now only 487/hr), sensor.ura_wall_* (311/hr). Config check valid (5 pre-existing fan warnings). Backup configuration.yaml.bak-20261225-1807-recorder; ledger row in RUNBOOK_recorder_excludes.md. Takes effect at the next restart. Still open for operator: full Beszel numeric exclude (2b) and SPAN poll (2c, not recommended). Homelab side: the bridge should not publish _readable twins (or publish them disabled)."
   INSTANCE_2026_11_10_kiosk_frontend_error_flood: "NEW TOP WRITER, found overnight 11-10 (recorder, read-only). The wall-kiosk HA user (person.wall_kiosk) calls system_log.write ~60-100k times a day (11-03 101k, 11-04 84k, 11-05 71k, 11-06 67k, 11-07 61k, 11-08 64k, 11-09 75k). Last 24 h: 77,094 of 112,332 recorder events (69% of ALL events) are these. Content: 'Unhandled promise rejection from Chrome 156 on Android 13' with payload '3' or {code 3, 'Connection lost'} (~27k each of 3 variants), plus a few 'Subscription not found'. So the panels' frontend websocket keeps losing its connection and every failed call is reported back to HA as a recorder event. Level is debug, so it never shows in the log, only in the events table. Likely the same panels as URA-V8-PANEL-RENDER-SPIN-1 (render spin / reconnect churn). Not a URA-code issue and not overnight-actionable (panel/browser side). Folded here as an instance (same decision: what the recorder stores), not a new card. Fix options for the attended session: (a) find why the panels' websocket drops (Fully Kiosk / screensaver / Wi-Fi sleep; the panel-spin card's screen-off test), (b) failing that, recorder exclude of event_type call_service is too broad, so the lever is panel-side."
-  updated: "2026-12-25 18:08"
+  updated: "2026-12-25 18:28"
   links_added_2026_10_21: "related+DB-SIZE-GROWTH-1,RECORDER-CHURN-SWEEP-URASENSORS-1,STUDY-A-CSI-SENSOR-1: DB-SIZE-GROWTH-1 is the URA-DB growth thread; RECORDER-CHURN-SWEEP-URASENSORS-1 is the URA-side write-amp sweep; STUDY-A-CSI-SENSOR-1 is the ESPectre sensor that is the top writer."
   links: {"related": ["DB-SIZE-GROWTH-1", "RECORDER-CHURN-SWEEP-URASENSORS-1", "STUDY-A-CSI-SENSOR-1", "URA-V8-PANEL-RENDER-SPIN-1"], "context": "DB-SIZE-GROWTH-1 is the URA-DB growth thread; RECORDER-CHURN-SWEEP-URASENSORS-1 is the URA-side write-amp sweep; STUDY-A-CSI-SENSOR-1 is the ESPectre sensor that is the top writer. URA-V8-PANEL-RENDER-SPIN-1: the same wall panels emit ~70k frontend Connection-lost error events/day (69% of recorder events, 11-10 instance) - likely one root cause with the render spin."}
   rerank_2026_10_21: "unscored -> v6 t5 e2: HA DB at 15.3 GB and ~9.6k rows/hr removable; one operator APPROVE away"
@@ -2110,7 +2111,48 @@ cards:
   links:
     related: [EC-ENPHASE-CONNECTIVITY-RESILIENCE-1]
     context: "Split from the Enphase write-resilience cycle so that cycle stays on the operator three asks (witness, backoff, outcome paging)."
+- id: EC-ENPHASE-TOKEN-AUTH-ALERT-1
+  title: "Nothing warns before an Enphase token expires or an integration drops into reauth -> watch integration health and token horizon"
+  thread: energy
+  status: parked
+  created: '2026-12-25 18:28'
+  updated: '2026-12-25 18:28'
+  refinement_status: initial
+  problem_solution:
+  - "Problem: if an Enphase login token expires or an Enphase integration stops loading, battery commands and readings silently stop and nobody is told until something else breaks. Solution: watch the Enphase integrations state (loaded, retrying, reauth) and the token expiry, and send one plain notice before it bites."
+  approval: unreviewed
+  tags: [tier-2]
+  origin:
+    date: '2026-12-25'
+    gist: "Operator 12-25: did we catch all the things we planned to build but were left over? Leftover from PLANNING_ec_enphase_resilience_and_p1_adjust.md \u00a76, never carded."
+  why: "Old plan R5 (integration health + token/auth alert, reuse aggregation.py:385 pattern) and probe P4 (token horizon, operator-run). Never built, never carded until 12-25."
+  next: "After EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 ships: run P4 (token expiry dates) and plan R5 as a Tier-2 cycle."
+  refs: [docs/planning/PLANNING_ec_enphase_resilience_and_p1_adjust.md]
+  links:
+    related: [EC-ENPHASE-CONNECTIVITY-RESILIENCE-1]
+    context: "Leftover deliverable of the earlier Enphase resilience plan; sequenced after the write-resilience cycle."
+- id: EC-ENPHASE-RETIRE-OBSOLETE-PATHS-1
+  title: "Dead Enphase local-write failover code still in the battery path -> retire or rework it once the outcome check is live"
+  thread: energy
+  status: parked
+  created: '2026-12-25 18:28'
+  updated: '2026-12-25 18:28'
+  refinement_status: initial
+  problem_solution:
+  - "Problem: local battery writes stopped working with Envoy firmware 8.2, but the code that falls back to them is still there, dormant, and the local check for the grid-charge switch is now superseded. Solution: after the new did-it-take-effect check is live, remove or rework those paths per the old plan supersession table."
+  approval: unreviewed
+  tags: [tier-2]
+  origin:
+    date: '2026-12-25'
+    gist: "Operator 12-25: did we catch all the things we planned to build but were left over? Leftover from PLANNING_ec_enphase_resilience_and_p1_adjust.md \u00a76, never carded."
+  why: "Old plan R6 (R6a blank cloud oracle rework, R6d local CFG secondary witness delete after R3 live, dormant _write_failover_by_surface). Never built, never carded until 12-25. Dead is not delete: follow the three-bucket triage."
+  next: "Revival: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D1 witness live-validated -> run the R6 triage table against current code and plan a Tier-2 cleanup."
+  refs: [docs/planning/PLANNING_ec_enphase_resilience_and_p1_adjust.md]
+  links:
+    related: [EC-ENPHASE-CONNECTIVITY-RESILIENCE-1]
+    context: "Leftover deliverable of the earlier Enphase resilience plan; sequenced after the write-resilience cycle."
 - id: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1
+  operator_2026_12_25_answers: "Q1 critical: 'Page once. Page when resolved'. Q3 stakes: 'Ok'. Q4 Enphase app grid-charge schedule: operator will check. Landed-late summary line: 'Sure' (restore). D4 split: 'Yes card this only'. Backoff: 'Choose a reliable and appropriate backoff algorithm'. Leftovers question: R2 follow-up folded into this plan; R4 -> ENPHASE-REALTIME-TRIAL-1; R5+P4 -> EC-ENPHASE-TOKEN-AUTH-ALERT-1; R6 -> EC-ENPHASE-RETIRE-OBSOLETE-PATHS-1. Build go not yet given (Tier 3)."
   plan_2026_12_25: "Plan written (6a6a5e4d9), Tier 3. Probe P2 (66 CFG edges): an ON that lands charges ~16 kW within 0-1.2 min; grid charging only fills to the reserve, so some audit 'rollbacks' (12-19 02:49, 12-25 03:28: SOC 1 below reserve) may be URA turning the switch off itself; 12-22 is a confirmed Enphase rollback; OFF lags up to 6 min of 16 kW charging (breaker risk). P1 not runnable (stream battery power unrecorded) -> witness uses native Envoy battery power. CORRECTION to the prior-art audit: '8 rollback episodes since 11-24' overstates Enphase rollbacks until D0 attributes each one."
   refs: ["docs/planning/PLANNING_ec_enphase_write_resilience.md", "docs/planning/AUDIT_enphase_cloud_prior_art.md"]
   refinement_2026_12_25: "Prior next said no R3 until a missed top-up has a measured cost -> operator wants R3 done right now, a real backoff, and paging that depends on severity and on whether the change eventually lands (so a write that lands late does not page CRITICAL)."
@@ -2147,9 +2189,9 @@ cards:
   operator_2026_10_15b: "Operator: \"Envoy is ethernet connected now not wifi.\" Another confound for the 10-15 dropout fall (alongside GC freeze + SPAN); likely the dominant one. Re-count at 10-18 stands."
   update_2026_10_15: "Operator 2026-10-15: \"drops have fallen. Wonder if related to stalls. Measure first.\" Measured: daily dropouts 10-08..10-14 = 6,7,4,10,4,4,13; 10-15 = 0 (to 16:51). Stall data only from 10-13 11:34. 9/17 dropouts had a >=1 s stall within 60 s vs 27.8% base rate (weak, n=17). Stalls >=1 s fell 593/378 -> 9 on 10-15 after the GC freeze. Verdict INCONCLUSIVE; confounded by Wi-Fi (10-13), GC freeze and SPAN (10-14). Re-measure one-shot after 3 clean days (10-18) before planning phase 2; if dropouts stay ~0 the resilience scope shrinks. Script scratchpad p.py."
   created: '2026-10-04 01:00'
-  updated: "2026-12-25 18:08"
+  updated: "2026-12-25 18:28"
   INSTANCE_2026_10_30_2306_reverted_page: "THIRD false CRITICAL (overnight read 02:2x CDT 10-31; URA DB notification_log 24851-24855 + ura_activity_log + HA recorder). 4 channels (pushover/companion/whatsapp/imessage) at 23:06:24 CDT 10-30, NOT acked. Evidence it was false: reserve_write 21:00:38 CDT commanded 20 (timer, owner strategy); the LOCAL witness sensor.envoy_482543015950_reserve_battery_level read 20 at 21:00:46, i.e. it landed in 8 s. The cloud number.iq_battery_hacs_battery_reserve stayed 10.0 (stale) until 23:08:25. Native Envoy dropped at 23:04:56 (the nightly production.json hang, see ENVOY-FLAKINESS-181243-1), so the local witness went unavailable; at 23:06:24.098 the timer re-dispatched 20 and the WriteVerifier fired REVERTED (commanded=20, oracle=10.0 cloud) 0.3 s later. Same shape as INSTANCE_2026_10_24_2311 and the 10-29 soak-exit violation, and exactly what the proposed rule covers (landed_at >= commanded_at from the local witness; never REVERTED in the same tick as a fresh re-dispatch). Count now 3 false pages in 7 days, all at the nightly Envoy drop, so it will keep recurring nightly whenever the cloud number is stale at ~23:05. Not re-paged via NM: the operator received the CRITICAL itself and the decision ask is unchanged."
-  next: "Two Tier-3 plan reviews (completeness; build-prediction + goal fidelity) -> fix plan -> operator go with 4 questions (S1 repeat, stakes classes, Enphase app grid-charge schedule O1, landed-late summary line)."
+  next: "APPROVE: build go for the revised plan (Tier 3) after the planner folds in the 12-25 answers -> D0 history check, build, four code reviews, back to operator before deploy."
   verified_2026_11_03_overnight: "CARD-WAS-WRONG on next: it still asked you to APPROVE a Tier-3 fix-up, but that fix shipped as v5.103.95 (52d134f3, deployed 11-01 11:01 without a restart, active from the 11-02 06:56 restart). The approval ask is withdrawn. First post-restart night (11-02): no false page, but NOT discriminating, because the commanded reserve was 10 and so was the stale cloud, so the trap was never armed. Witness memory works (confirm 10, first_at 2 min after the command, refreshing). README_v5.103.95 has the partial table."
   soak_exit_2026_10_29_overnight: "SOAK EXIT 2026-10-29 overnight (phase 2 shipped v5.103.89, 10-24 14:01 CDT; one-shot URA DB + recorder read 02:01-02:04 CDT). Card was mislaned: status shipped_organic but next still said 'planner writing the plan' (stale since the ship). Discriminators from README_v5.103.89 'Live acceptance criteria': (1) strategy sensor exposes reserve_reference_source / reserve_last_landed(_at): PASS (live: local / 30 / 2026-10-29T04:12:37Z). (2) reserve_write rows carry reserve_reference_source: PASS, 28/28 since deploy (local 24, cloud 2, cloud_low_soc_guard 2). (2b) no repeated identical writes inside 900 s: FAIL ONCE, deploy day only: reserve 98 re-sent every 5 min 10-24 22:08-22:33Z (5 writes, all status applied); none since 10-25. (3) zero false CRITICAL envoy_write_verification pages when the local witness confirms: VIOLATED. notification_log since deploy: REVERTED 10-25 04:11Z (the 10-24 23:11 instance below), self-heal loop charge_from_grid 10-27 19:47Z, REVERTED 10-29 04:12Z. The 10-29 page is PROVEN FALSE: URA wrote reserve 30 at 21:00:47 CDT 10-28; the native Envoy reserve sensor read 30 at 21:00:54 (landed in 7 s). The cloud number stayed at a stale 10.0 until 23:13:37. At 23:09:29 the Envoy local feed went unavailable (back 23:30:10). At 23:12:37 the strategy fell back to the cloud reference (reason 'degraded telemetry: lkg', pre_state 10.0) and re-sent 30; within 0.4 s the reversion sweep compared the 21:00 command against the stale cloud 10.0 and paged 'Envoy write reverted ... someone or something else changed it' on 4 channels (system_log energy_write_verify.py:1221 'REVERTED (commanded=30, oracle=10.0)'). Mechanism: the D3 stale-cloud escape in _sweep_surface (energy_write_verify.py ~1193-1200) only checks _local_confirms against the LIVE local reading; with the local witness unavailable it falls through to REVERTED + NM even though the same witness confirmed the landing two hours earlier. SOC stayed above the floor (33 -> 30) so there was no money or comfort loss; the harm is a false 4-channel CRITICAL at 23:12 in an occupied house. The 10-24 23:11 instance has the same shape (REVERTED 20 ms after a degraded-lkg re-issue). Fix touches the reserve write verifier (Tier 3 per this card), so not acted on overnight; escalated."
   why: 'Operator 2026-10-04: "Did you also use the Enphase latest moves on connectivity and commanding as part of the plan and resiliency?" Answer: only partly — phase 1 was planned before the 2026-10-03 research (local battery control removed 8.2.4225; production.json not recommended; local API unsupported; yearly token; cloud retry-after).'
@@ -2169,6 +2211,7 @@ cards:
   next: "none: closed. The absolute-level check rides ENERGY-CONSUMPTION-FORECAST-POISONED-1."
   why: 'Operator saw dashboard "Tomorrow ~230 kWh from grid · $31.23" (sensor.universal_room_automation_predicted_energy_tomorrow 229.7). energy_history rows every ~15 min hold grid_import as kW; 10-03 sum = 403.5 "kWh" vs ~101 kWh real. Display-only (no decision consumer per database.py:3004 comment).'
 - id: ENPHASE-REALTIME-TRIAL-1
+  INSTANCE_2026_12_25_r4_leftover: "Folded from PLANNING_ec_enphase_resilience_and_p1_adjust.md §6 R4 (production.json-independent reads from stream Grid/Battery/Solar power with failover debounce I-F1/I-F3/I-F7), never built. Same surface as this trial. Note 12-25: stream battery power had no recorded points 12-18..12-25 (write-resilience plan probe P1)."
   readout_2026_10_09: 'Formal readout (~73h, 11 HA starts): SOC vs native p99 1.0pp max 1.0pp (PASS); cadence net ~67s p50; no evidence of added Envoy load (14 non-restart core dropouts in 73h vs 30/70/138 per 48h baselines, method not identical); time-to-first-value after restart: realtime SLOWER than core in 6/11 (6-22 min vs 0.25-5 min). UNRESOLVED: net power vs Emporia (sign/definition mismatch), battery-power plausibility, peak cutouts (no signal), write safety only state-stability evidence. In the 4 longest dropouts realtime was also unavailable (box unreachable). Earlier "blind in 7/10" claim overstated (counted state changes, not availability).'
   operator_2026_10_09: 'O3 (replace core enphase_envoy with realtime) CLOSED - rejected: its premise (faster recovery after restart) disproven. Purpose going forward = SECOND WITNESS only ("the main thing is a second witness"). Realtime paused (entry disabled) 2026-10-09 ~12:10 CDT for a 3-4 day comparison of core dropout counts; then re-enable as the second witness; resolve the 3 open metrics before URA consumes it (e.g. SOC fallback).'
   next_2026_10_09: 'After 2026-10-13: one-shot compare core dropouts (restart-coincident vs spontaneous) paused vs trial window; re-enable entry 01M494ANMSSYTXZM039P3XV2GQ; then reconcile net-power sign vs Emporia, battery-power plausibility, and decide whether EC uses realtime SOC as a fallback witness.'
@@ -2177,7 +2220,7 @@ cards:
   thread: energy
   status: parked
   created: '2026-10-04 00:10'
-  updated: '2026-10-04 00:10'
+  updated: "2026-12-25 18:28"
   next: 'After ENVOY-STREAM-AB-48H-1 readout (2026-10-05 13:05): decide trial. Keep barneyonline enphase_ev for writes. One extra Envoy client at a time.'
   why: 'Research 2026-10-03: production.json hangs are known 8.x behaviour (12-55 s measured elsewhere); core enphase_envoy blocks setup on it; local battery writes gone since 8.2.4225; ha-enphase-realtime v1.0.1 (2026-10-02) is new, single-site tested.'
   approved_2026_10_05: 'Operator: GO ("Yes. Or sooner"). Source audit (mpreissner/ha-enphase-realtime v1.0.3): own domain identifiers (no device merge), _2 entities by design, separate config entry, writes off by default (maintenance switch OFF, relay/dry-contact not created unless ticked). Open risk: second Entrez owner token for the same Envoy may disturb core auth - watch core 401/reauth after install. Settings: stream OFF, live 10 s, fast 30 s, cloud 300 s; never enable maintenance/charge_from_grid switches. Install ~2026-10-06 afternoon after ~24 h no-stream baseline (stream add-on stopped 10-05 ~13:40); discriminator = peak battery cutouts and core enphase_envoy unavailability vs baseline.'
