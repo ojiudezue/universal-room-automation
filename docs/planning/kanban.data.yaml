@@ -2068,6 +2068,48 @@ cards:
   rank: {value: 7, time_criticality: 5, effort: 5}
   updated: '2026-10-24 02:06'
   residual_2026_10_24_first_hold_alert: 'Folded in from EC-STORM-PRODUCT-SELECTION-EXTERNAL-1 + EC-STORM-PREONSET-TIMING-1 (closed 10-24). Revival trigger: the FIRST hold-class NWS alert after v5.103.70. Then one-shot check: on sensor.ura_energy_coordinator_battery_strategy, inclement_selection.alerts non-empty, inclement_preonset set with an onset anchor, and a buy block scheduled in the cheapest block before onset (inclement_buy_for), ending 3-4 h before the hazard time. As of 10-24 no storm alert has occurred since 10-17.'
+- id: EC-BREAKER-PHYSICS-HOLD-1
+  title: "Battery keeps grid-charging ~6 min after the cloud says off; EV can stack on the breaker -> hold EVs while the battery is visibly grid-charging"
+  thread: energy
+  status: parked
+  created: '2026-12-25 18:16'
+  updated: '2026-12-25 18:16'
+  refinement_status: initial
+  problem_solution:
+  - "Problem: after the Enphase cloud reports grid charging off, the battery measured 16 kW of charging for up to 6 minutes (12-22), and both EV safety checks trust the cloud reading, so a car could start in that gap and stack load on the main breaker. Solution: a separate physics hold that keeps EVs paused while battery power shows grid charging, at BOTH breaker sites, feeding only the pause reason and nothing else."
+  approval: unreviewed
+  tags: [tier-3, measure-before-build]
+  origin:
+    date: '2026-12-25'
+    gist: "Split out of PLANNING_ec_enphase_write_resilience.md by the Tier-3 plan reviews 12-25"
+  why: "Plan \u00a712: must cover _execute_breaker_safe_dispatch AND _cfg_breaker_blocks_ev_start (review H1, Bug Class #53); separate physics_charge_hold value feeding only pause_reason, never the seven grid_charge_on= callers or the R2-8 page (buildpred HIGH-1); release rule and page for Enphase-autonomous charging defined there."
+  revival_trigger: "EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D1 witness live-validated, or any measured EV-start inside a CFG-off tail."
+  next: "Plan its own Tier-3 cycle after EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 ships (reuses its D1 witness)."
+  refs: [docs/planning/PLANNING_ec_enphase_write_resilience.md, docs/planning/review_plan_ec_write_resilience_completeness.md, docs/planning/review_plan_ec_write_resilience_buildpred.md]
+  links:
+    related: [EC-ENPHASE-CONNECTIVITY-RESILIENCE-1]
+    context: "Split from the Enphase write-resilience cycle so that cycle stays on the operator three asks (witness, backoff, outcome paging)."
+- id: EC-DTG-WRITE-EPISODE-1
+  title: "The DTG reconciler makes its own Enphase cloud writes and pages outside the new episode paging -> bring it under one episode per failure"
+  thread: energy
+  status: parked
+  created: '2026-12-25 18:16'
+  updated: '2026-12-25 18:16'
+  refinement_status: initial
+  problem_solution:
+  - "Problem: a second battery writer (the discharge-to-grid schedule reconciler) sends its own Enphase cloud commands and its own alerts, so it will not get the new one-page-per-episode behaviour. Solution: route its write failures through the same episode record once the main cycle is live."
+  approval: unreviewed
+  tags: [tier-3, measure-before-build]
+  origin:
+    date: '2026-12-25'
+    gist: "Split out of PLANNING_ec_enphase_write_resilience.md by the Tier-3 plan reviews 12-25"
+  why: "Explicitly out of scope of the write-resilience cycle (completeness review M6): energy_dtg.py:157 writes, pages at :308/:336/:418."
+  revival_trigger: "DTG pages more than once for one failure episode after the main cycle ships."
+  next: "After EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 ships: measure DTG page volume over 30 days; build only if it pages more than once per episode."
+  refs: [docs/planning/PLANNING_ec_enphase_write_resilience.md, docs/planning/review_plan_ec_write_resilience_completeness.md, docs/planning/review_plan_ec_write_resilience_buildpred.md]
+  links:
+    related: [EC-ENPHASE-CONNECTIVITY-RESILIENCE-1]
+    context: "Split from the Enphase write-resilience cycle so that cycle stays on the operator three asks (witness, backoff, outcome paging)."
 - id: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1
   plan_2026_12_25: "Plan written (6a6a5e4d9), Tier 3. Probe P2 (66 CFG edges): an ON that lands charges ~16 kW within 0-1.2 min; grid charging only fills to the reserve, so some audit 'rollbacks' (12-19 02:49, 12-25 03:28: SOC 1 below reserve) may be URA turning the switch off itself; 12-22 is a confirmed Enphase rollback; OFF lags up to 6 min of 16 kW charging (breaker risk). P1 not runnable (stream battery power unrecorded) -> witness uses native Envoy battery power. CORRECTION to the prior-art audit: '8 rollback episodes since 11-24' overstates Enphase rollbacks until D0 attributes each one."
   refs: ["docs/planning/PLANNING_ec_enphase_write_resilience.md", "docs/planning/AUDIT_enphase_cloud_prior_art.md"]

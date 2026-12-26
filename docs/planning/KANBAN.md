@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T18:08:28-06:00_ - _Data commit: `44e2f886eb67`_ - _last_reconciled: 2026-12-25_
+_Generated: 2026-12-25T18:09:04-06:00_ - _Data commit: `c3372cdd165f`_ - _last_reconciled: 2026-12-25_
 
 
 ## Columns
@@ -18,7 +18,7 @@ _Generated: 2026-12-25T18:08:28-06:00_ - _Data commit: `44e2f886eb67`_ - _last_r
 | ⏸️ Waiting on operator | 49 |
 | ⏳ Waiting on me (Claude) | 5 |
 | 🚀 Shipped (organic open) | 10 |
-| 🅿️ Parked | 163 |
+| 🅿️ Parked | 165 |
 | ✅ Done | 563 |
 
 ## 📥 Inbox (0)
@@ -2429,7 +2429,7 @@ _created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
   - `validated_2026_12_25`: Live 17:45 at both houses after the 17:39 restarts: boot clean, NM healthy, ls_next_due_at present, no ls_ anomalies; schedule paths in-suite only (no live alarm). README table written.
   - `organic_discriminator`: First real life-safety alarm at either house: its repeat rows (route_reason repeat) land at +5/+15/+30 min then every 6 h, push only, with one WhatsApp+iMessage at +30; an acknowledged still-present alarm produces only ls_acked_still_pre...
 
-## 🅿️ Parked (163)
+## 🅿️ Parked (165)
 _revisit-trigger set_
 
 ### `FRONT-DOOR-LOCK-OFFLINE-1` - The front-door Z-Wave lock has been offline for over a week, so nothing in HA can lock it or see if it is jammed or low on battery — _#1 · WSJF 13.0 · v6 tc5 u2 /e1_
@@ -4856,6 +4856,32 @@ _created 2026-09-01 20:30 · initial_
 - **Next:** Revive when: a real blind-telemetry breaker-trip is observed, OR the operator enables the grid-import guard and wants stale-safe behavior. Design: battery-unknown propagation in _effective_import_kw + isfinite-guard gate + non-sticky abo...
 - **Tags:** tier-3, no-fabrication-verify, regression-prone
 - **Refs:** docs/planning/PLANNING_shared_power_read_staleness.md; Envoy Tier-3 reviews A/B/C/D 2026-09-01
+
+### `EC-BREAKER-PHYSICS-HOLD-1` - Battery keeps grid-charging ~6 min after the cloud says off; EV can stack on the breaker -> hold EVs while the battery is visibly grid-charging — _#164 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+thread: **energy** - status: **parked** - approval: **unreviewed**
+_created 2026-12-25 18:16 · initial_
+- **Problem / Solution:**
+  - Problem: after the Enphase cloud reports grid charging off, the battery measured 16 kW of charging for up to 6 minutes (12-22), and both EV safety checks trust the cloud reading, so a car could start in that gap and stack load on the mai...
+- **Origin:** 2026-12-25 - Split out of PLANNING_ec_enphase_write_resilience.md by the Tier-3 plan reviews 12-25
+- **Why:** Plan §12: must cover _execute_breaker_safe_dispatch AND _cfg_breaker_blocks_ev_start (review H1, Bug Class #53); separate physics_charge_hold value feeding only pause_reason, never the seven grid_charge_on= callers or the R2-8 page (buil...
+- **Next:** Plan its own Tier-3 cycle after EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 ships (reuses its D1 witness).
+- **Tags:** tier-3, measure-before-build
+- **Refs:** docs/planning/PLANNING_ec_enphase_write_resilience.md; docs/planning/review_plan_ec_write_resilience_completeness.md; docs/planning/review_plan_ec_write_resilience_buildpred.md
+- **Forensic keys (1):**
+  - `revival_trigger`: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D1 witness live-validated, or any measured EV-start inside a CFG-off tail.
+
+### `EC-DTG-WRITE-EPISODE-1` - The DTG reconciler makes its own Enphase cloud writes and pages outside the new episode paging -> bring it under one episode per failure — _#165 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+thread: **energy** - status: **parked** - approval: **unreviewed**
+_created 2026-12-25 18:16 · initial_
+- **Problem / Solution:**
+  - Problem: a second battery writer (the discharge-to-grid schedule reconciler) sends its own Enphase cloud commands and its own alerts, so it will not get the new one-page-per-episode behaviour. Solution: route its write failures through t...
+- **Origin:** 2026-12-25 - Split out of PLANNING_ec_enphase_write_resilience.md by the Tier-3 plan reviews 12-25
+- **Why:** Explicitly out of scope of the write-resilience cycle (completeness review M6): energy_dtg.py:157 writes, pages at :308/:336/:418.
+- **Next:** After EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 ships: measure DTG page volume over 30 days; build only if it pages more than once per episode.
+- **Tags:** tier-3, measure-before-build
+- **Refs:** docs/planning/PLANNING_ec_enphase_write_resilience.md; docs/planning/review_plan_ec_write_resilience_completeness.md; docs/planning/review_plan_ec_write_resilience_buildpred.md
+- **Forensic keys (1):**
+  - `revival_trigger`: DTG pages more than once for one failure episode after the main cycle ships.
 
 ## ✅ Done (563)
 _closed, evidence in refs_
