@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T17:52:56-06:00_ - _Data commit: `180f30b2b860`_ - _last_reconciled: 2026-12-25_
+_Generated: 2026-12-25T18:03:42-06:00_ - _Data commit: `568a14e3241c`_ - _last_reconciled: 2026-12-25_
 
 
 ## Columns
@@ -2059,11 +2059,13 @@ _I owe something_
 
 ### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#1 · WSJF 6.5 · v6 tc5 u2 /e2_
 thread: **platform** - status: **waiting_me**
-_created 2026-10-20 08:30 · updated 2026-12-10 02:10_
+_created 2026-10-20 08:30 · updated 2026-12-25 18:08_
+- **⏰ Due:** 2026-12-28 09:00 — Re-measure writes after the next restart (or restart Madrone while empty if none happened).
 - **Origin:** 2026-10-20 - HomeLab handoff: DB 15.3 GB, ESPectre ~6k rows/hr. Operator: attenuate, don't stop; keep ESPectre on.
 - **Why:** Audit docs/planning/AUDIT_recorder_write_rate_2026_10_20.md: ESPectre 5.0k/hr (250 ms eval), UDM 1.8k+2.0k/hr, jaya_3 distance 886/hr (occupancy, same config as ziri_3). ~9.6k rows/hr removable.
-- **Next:** Default I take at the next attended session unless you veto: apply batch 2a (two globs, inert until your next planned restart; ledger row added). Your call needed on the rest: PICK 2b Beszel exclude (-16k/hr, but 195 mini-graph cards on ...
-- **Forensic keys (8):**
+- **Next:** VERIFY after the next HA restart: re-run the 24 h write count (expect ~105k rows/hr, Beszel _readable 0) and DB growth; then close batch 2a/ura_wall and leave 2b/2c with the operator.
+- **Forensic keys (9):**
+  - `applied_2026_12_25`: Operator 'Do it' 12-25. Fresh 24 h re-measure 18:00: 230k rows/hr (140k on 11-11), DB 21.2 GB. New top writer: homelab Beszel MQTT bridge _readable text twins, 4,959 entities created from 12-18, 125.8k rows/hr (55% of all writes), no rea...
   - `INSTANCE_2026_11_10_kiosk_frontend_error_flood`: NEW TOP WRITER, found overnight 11-10 (recorder, read-only). The wall-kiosk HA user (person.wall_kiosk) calls system_log.write ~60-100k times a day (11-03 101k, 11-04 84k, 11-05 71k, 11-06 67k, 11-07 61k, 11-08 64k, 11-09 75k). Last 24 h...
   - `links_added_2026_10_21`: related+DB-SIZE-GROWTH-1,RECORDER-CHURN-SWEEP-URASENSORS-1,STUDY-A-CSI-SENSOR-1: DB-SIZE-GROWTH-1 is the URA-DB growth thread; RECORDER-CHURN-SWEEP-URASENSORS-1 is the URA-side write-amp sweep; STUDY-A-CSI-SENSOR-1 is the ESPectre sensor...
   - `rerank_2026_10_21`: unscored -> v6 t5 e2: HA DB at 15.3 GB and ~9.6k rows/hr removable; one operator APPROVE away
@@ -2075,15 +2077,17 @@ _created 2026-10-20 08:30 · updated 2026-12-10 02:10_
 
 ### `HA-GC-GEN2-PAUSES-1` - Home Assistant freezes for about 2 seconds once a minute while Python cleans up memory (full garbage collection on a very large heap) — _#2 · WSJF 6.5 · v7 tc4 u2 /e2_
 thread: **health_monitor** - status: **waiting_me** - approval: **explicit**
-_created 2026-10-14 02:50 · updated 2026-12-10 02:10 · refined_
+_created 2026-10-14 02:50 · updated 2026-12-25 18:08 · refined_
+- **⏰ Due:** 2026-12-27 09:00 — Read 12-26 hourly stall statistics after the 4->2 h refreeze.
 - **Problem / Solution:**
   - Problem: about once a minute the whole of Home Assistant stops for ~1.8 seconds while Python does a full memory clean-up. Everything waits: lights, sensors, URA's decisions. The clean-up is slow because the heap holds a very large number...
 - **Origin:** 2026-10-14 - HM v2.1 W16 read on the overnight pass proved the GC hypothesis for the ~2 s/80 s house-wide pauses
 - **Why:** This is the residual house-wide pause the v5.103.56 cycle explicitly left as "not URA, GC hypothesis pending". It is now confirmed and has a measurable target.
-- **Next:** Me, next ATTENDED session (HA config write, so not overnight): lower Health Monitor gc_refreeze_h 4 -> 2 h (the card's own fallback rule), then re-read the hourly stall statistics for one full day. Close if every hour stays under 5 stall...
+- **Next:** VERIFY 12-27: hourly sensor.hahm_loop_stalls for 12-26 (recorder statistics). Close if every hour is under 5 except the hour after a restart; else measure what grows the heap between freezes (attended, NOT profiler object-sources).
 - **Tags:** measure-before-build, no-fabrication-verify
 - **Refs:** ~/Code/ha-health-monitor/docs/readmes/README_v2.1.0.md (Live results 2026-10-14, W16)
-- **Forensic keys (15):**
+- **Forensic keys (16):**
+  - `applied_2026_12_25_refreeze_2h`: Operator 'Do it' 12-25 18:05: Health Monitor gc_refreeze_h 4 -> 2 via options flow (all 3 steps; stored 2.0 verified in core.config_entries; other options unchanged). Live at the time: gc_frozen true, last freeze 00:05Z, 0 gen-2 collecti...
   - `measured_2026_11_02_overnight`: Read-only 02:01 CST. Still NOT met. sensor.hahm_loop_stalls hourly means 11-01 01:00 to 11-02 01:00 (recorder statistics): under 5/h only for 5 hours (03:00-07:00 CDT/CST); 13-46/h for all other hours, with max 50 in 6 of them. Live: 23 ...
   - `soak_exit_2026_10_28`: Soak exit, one-shot 02:03 CDT (shipped_organic sweep). Discriminator was hahm_loop_stalls under 5/h with gc_refreeze_h = 4 (applied 10-24 ~22:05Z). NOT MET: recorder hourly means for sensor.hahm_loop_stalls on 10-27 (CDT) are under 3/h f...
   - `verify_2026_10_23`: Overnight read 02:00 (HA MCP, read-only): sensor.hahm_loop_lag_p95 = 81.6 ms, gc_frozen true, gc_gen2_1h 108, gc_gen2_max_ms_1h 902 ms; loop_stalls 50. Still far above the <5/h close target, so the gc_refreeze_h 0 -> 4 h change is still ...
