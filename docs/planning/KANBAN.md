@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-25T18:28:49-06:00_ - _Data commit: `3e8f1dae33d8`_ - _last_reconciled: 2026-12-25_
+_Generated: 2026-12-25T18:30:57-06:00_ - _Data commit: `3955a37638f4`_ - _last_reconciled: 2026-12-25_
 
 
 ## Columns
@@ -2091,12 +2091,13 @@ _created 2026-10-14 02:50 · updated 2026-12-25 18:08 · refined_
 
 ### `RECORDER-WRITE-RATE-ATTENUATION-1` - Attenuate top recorder writers (ESPectre, UDM CPU/mem, LD2410 distance, panel diagnostics, device_time) — _#2 · WSJF 6.5 · v6 tc5 u2 /e2_
 thread: **platform** - status: **waiting_me**
-_created 2026-10-20 08:30 · updated 2026-12-25 18:28_
+_created 2026-10-20 08:30 · updated 2026-12-25 18:31_
 - **⏰ Due:** 2026-12-28 09:00 — Re-measure writes after the next restart (or restart Madrone while empty if none happened).
 - **Origin:** 2026-10-20 - HomeLab handoff: DB 15.3 GB, ESPectre ~6k rows/hr. Operator: attenuate, don't stop; keep ESPectre on.
 - **Why:** Audit docs/planning/AUDIT_recorder_write_rate_2026_10_20.md: ESPectre 5.0k/hr (250 ms eval), UDM 1.8k+2.0k/hr, jaya_3 distance 886/hr (occupancy, same config as ziri_3). ~9.6k rows/hr removable.
 - **Next:** VERIFY after the next HA restart: re-run the 24 h write count (expect ~105k rows/hr, Beszel _readable 0) and DB growth; then close batch 2a/ura_wall and leave 2b/2c with the operator.
-- **Forensic keys (10):**
+- **Forensic keys (11):**
+  - `homelab_2026_12_25_beszel`: Homelab session (12-25): carded BESZEL-READABLE-1 in homelab BACKLOG. Bridge 0.21.2.1 has no readable-companion toggle; it will turn on container/service detail grouping in the Bridge UI (removes ~3,150 of ~4,650 enabled _readable; ~1,50...
   - `operator_2026_12_25_beszel_numeric`: Operator 12-25: 'no' to excluding the numeric Beszel sensors (2b declined; lab graphs keep history). 'Do it. Inform homelab' for the _readable twins: Homelab session messaged 12-25 to stop the bridge publishing *_readable entities and cl...
   - `applied_2026_12_25`: Operator 'Do it' 12-25. Fresh 24 h re-measure 18:00: 230k rows/hr (140k on 11-11), DB 21.2 GB. New top writer: homelab Beszel MQTT bridge _readable text twins, 4,959 entities created from 12-18, 125.8k rows/hr (55% of all writes), no rea...
   - `INSTANCE_2026_11_10_kiosk_frontend_error_flood`: NEW TOP WRITER, found overnight 11-10 (recorder, read-only). The wall-kiosk HA user (person.wall_kiosk) calls system_log.write ~60-100k times a day (11-03 101k, 11-04 84k, 11-05 71k, 11-06 67k, 11-07 61k, 11-08 64k, 11-09 75k). Last 24 h...
