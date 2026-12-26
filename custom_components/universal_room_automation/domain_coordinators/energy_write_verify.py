@@ -85,6 +85,345 @@ STATUS_DISPATCH_DEFERRED = "dispatch_deferred"
 CONTROL_CHANGE_PENDING_KEY = "control_change_pending"
 
 
+# ═══════════════════════════════════════════════════════════════════════
+# EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 (v5.109.18) — CFG outcome witness
+# (D1), write episodes + bounded paging (D2), CFG re-send backoff (D3),
+# episode display (D5). PLANNING_ec_enphase_write_resilience.md.
+# Enphase specifics (translation keys, enphase_ev cloud-state entities)
+# stay in this write-verify layer (brand guard).
+# ═══════════════════════════════════════════════════════════════════════
+# enphase_ev refusal: "wait before changing battery settings again". Wait,
+# not fail (D3): deferred, no dispatch_failed, next send at the next slot.
+DEBOUNCED_KEY = "battery_settings_update_debounced"
+_CFG_ERROR_TEXT: dict[str, str] = {
+    DEBOUNCED_KEY: (
+        "Enphase asked URA to wait before changing battery settings again"
+    ),
+    "charge_from_grid_toggle_not_applied": (
+        "Enphase did not apply the charge-from-grid change"
+    ),
+    "charge_from_grid_unavailable": (
+        "Enphase reports charge-from-grid is unavailable on this system "
+        "right now"
+    ),
+}
+
+
+def cfg_error_text(translation_key: Optional[str], exc_type: Optional[str]) -> str:
+    """Plain page text for an enphase_ev refusal (D3 table)."""
+    if translation_key in _CFG_ERROR_TEXT:
+        return _CFG_ERROR_TEXT[translation_key]
+    return (
+        "Enphase cloud rejected the write "
+        f"({translation_key or exc_type or 'error'})"
+    )
+
+
+# enphase_ev cloud-state entities (translation keys, resolved through the
+# entity registry by platform + translation_key, never by entity_id).
+ENPHASE_EV_PLATFORM = "enphase_ev"
+ENPHASE_EV_TK_CLOUD_REACHABLE = "cloud_reachable"
+ENPHASE_EV_TK_CLOUD_BACKOFF_ENDS = "cloud_backoff_ends"
+ENPHASE_EV_TK_SERVICE_STATUS = "site_service_status"
+
+# D2 page routing: the 9 write-landing alert types become episode evidence
+# (no direct page). KEPT (daily latch, unchanged): write_churn,
+# ev_toggle_tripwire, hardware_noncompliance.
+EPISODE_ROUTED_ALERT_TYPES = frozenset({
+    "cloud_write_leg_unavailable",
+    "self_heal_starvation",
+    "mismatch",
+    "reverted",
+    "persistent_mismatch",
+    "dispatch_failed",
+    "reserve_enforced_divergence",
+    "pending_write_stuck",
+    "pending_write_stuck_final",
+    "pending_write_standdown",
+})
+EPISODE_SURFACES = (
+    WRITE_VERIFY_SURFACE_RESERVE,
+    WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID,
+)
+
+STAKES_S1 = "S1"
+STAKES_S2 = "S2"
+STAKES_S3 = "S3"
+_STAKES_RANK = {STAKES_S3: 0, STAKES_S2: 1, STAKES_S1: 2}
+_STAKES_PAGE_SEVERITY = {STAKES_S1: "critical", STAKES_S2: "high"}
+
+# Per-sample verdicts.
+V_GRID = "grid"
+V_NOT_GRID = "not_grid"
+V_UNDECIDED = "undecided"
+V_MISSING = "missing"
+
+# Outcomes.
+OUT_PENDING = "pending"
+OUT_LANDED = "landed"
+OUT_LANDED_LATE = "landed_late"
+OUT_NEVER = "never_landed"
+OUT_ROLLED_BACK = "rolled_back"
+OUT_CLOUD_DISAGREES = "cloud_disagrees"
+OUT_UNDECIDED_NO_POWER = "undecided_no_power"
+OUT_UNDECIDED_BAND = "undecided_band"
+OUT_ABSTAIN_HEADROOM = "abstain_headroom"
+OUT_ABSTAIN_RESERVE_PENDING = "abstain_reserve_pending"
+_OUT_FALLBACK_ELIGIBLE = frozenset({
+    OUT_UNDECIDED_NO_POWER, OUT_UNDECIDED_BAND,
+    OUT_ABSTAIN_HEADROOM, OUT_ABSTAIN_RESERVE_PENDING,
+})
+_OUT_DECISIVE = frozenset({
+    OUT_LANDED, OUT_LANDED_LATE, OUT_NEVER, OUT_ROLLED_BACK,
+    OUT_CLOUD_DISAGREES,
+})
+
+
+@dataclass
+class CfgSample:
+    """One witness sample. ``t`` = data time (the Envoy bundle's
+    ``last_reported``); B/N/S in W, None = missing or stale."""
+
+    t: datetime
+    b: Optional[float]
+    n: Optional[float]
+    s: Optional[float]
+
+
+def classify_cfg_sample(
+    b: Optional[float], n: Optional[float], s: Optional[float],
+    charge_w: float, off_w: float,
+) -> str:
+    """D1 meter-balance verdict for one sample (N = L + B - S, L >= 0).
+
+    grid-charging iff G_lo = max(0, B - S) >= charge_w; not grid-charging
+    iff G_hi = max(0, min(B, N)) < off_w; otherwise undecided. Any input
+    None → missing."""
+    if b is None or n is None or s is None:
+        return V_MISSING
+    g_lo = max(0.0, float(b) - float(s))
+    if g_lo >= float(charge_w):
+        return V_GRID
+    g_hi = max(0.0, min(float(b), float(n)))
+    if g_hi < float(off_w):
+        return V_NOT_GRID
+    return V_UNDECIDED
+
+
+def classify_cfg_outcome(
+    value: bool,
+    send_at: datetime,
+    samples: list,
+    now: datetime,
+    *,
+    cloud_on: Optional[bool],
+    cloud_changed_at: Optional[datetime],
+    headroom: Optional[str],
+    charge_w: float,
+    off_w: float,
+    on_window_s: float,
+    off_window_s: float,
+    late_s: float,
+    confirm_s: float,
+) -> str:
+    """D1 outcome of the CFG write ``value`` sent at ``send_at`` (pure).
+
+    Samples with data time <= ``send_at`` are ignored (they describe the
+    state before the write). ``landed`` = a sample with the target verdict;
+    ``landed_late`` only when a sample showed the OPPOSITE verdict after the
+    leg's window closed and before the pass (the 5-min sweep cannot prove
+    lateness from absence). ``never_landed`` only at ``late_s`` when every
+    sample in the window was present and decided and none passed (INV-W5).
+    After a landed pass, a cloud switch that changed after the send and now
+    reads the opposite value: two consecutive samples with the opposite
+    verdict → ``rolled_back``; a sample later than ``confirm_s`` after the
+    cloud change still showing the commanded state → ``cloud_disagrees``.
+    Headroom (ON only) is consulted only when the window closed with no
+    pass, so it never overrides a landed sample."""
+    target = V_GRID if value else V_NOT_GRID
+    opposite = V_NOT_GRID if value else V_GRID
+    window = float(on_window_s if value else off_window_s)
+    post = []
+    for smp in sorted(samples, key=lambda x: x.t):
+        if smp.t <= send_at:
+            continue
+        post.append(
+            (smp.t, classify_cfg_sample(smp.b, smp.n, smp.s, charge_w, off_w))
+        )
+    first_pass = next(
+        (i for i, (_t, v) in enumerate(post) if v == target), None,
+    )
+    if first_pass is not None:
+        late = any(
+            v == opposite and (t - send_at).total_seconds() > window
+            for t, v in post[:first_pass]
+        )
+        base = OUT_LANDED_LATE if late else OUT_LANDED
+        if (
+            cloud_on is not None
+            and bool(cloud_on) != bool(value)
+            and cloud_changed_at is not None
+            and cloud_changed_at > send_at
+        ):
+            rb = classify_cfg_rollback(
+                value, cloud_changed_at, samples,
+                charge_w=charge_w, off_w=off_w, confirm_s=confirm_s,
+            )
+            if rb is not None:
+                return rb
+        return base
+    elapsed = (now - send_at).total_seconds()
+    if elapsed < window:
+        return OUT_PENDING
+    if value and headroom in (OUT_ABSTAIN_RESERVE_PENDING, OUT_ABSTAIN_HEADROOM):
+        return headroom
+    if elapsed < float(late_s):
+        return OUT_PENDING
+    in_win = [
+        v for t, v in post if (t - send_at).total_seconds() <= float(late_s)
+    ]
+    if not in_win or V_MISSING in in_win:
+        return OUT_UNDECIDED_NO_POWER
+    if V_UNDECIDED in in_win:
+        return OUT_UNDECIDED_BAND
+    return OUT_NEVER
+
+
+def classify_cfg_rollback(
+    value: bool,
+    flip_at: datetime,
+    samples: list,
+    *,
+    charge_w: float,
+    off_w: float,
+    confirm_s: float,
+) -> Optional[str]:
+    """D1 rollback rule after a landed write (pure). The cloud switch read
+    the opposite value from ``flip_at`` with no URA send of that value (a
+    URA send of the opposite value supersedes the episode first). Two
+    consecutive samples after the flip with the opposite verdict →
+    ``rolled_back``; a sample later than ``confirm_s`` after the flip still
+    showing the commanded state → ``cloud_disagrees`` (oracle wrong, battery
+    fine); else None (not yet decided)."""
+    target = V_GRID if value else V_NOT_GRID
+    opposite = V_NOT_GRID if value else V_GRID
+    after = [
+        (smp.t, classify_cfg_sample(smp.b, smp.n, smp.s, charge_w, off_w))
+        for smp in sorted(samples, key=lambda x: x.t)
+        if smp.t > flip_at
+    ]
+    for i in range(len(after) - 1):
+        if after[i][1] == opposite and after[i + 1][1] == opposite:
+            return OUT_ROLLED_BACK
+    if any(
+        v == target and (t - flip_at).total_seconds() > float(confirm_s)
+        for t, v in after
+    ):
+        return OUT_CLOUD_DISAGREES
+    return None
+
+
+def resend_slot_offset_s(k: int, base_s: float, factor: float, cap_s: float) -> float:
+    """Capped exponential schedule (D3): slot k opens at
+    ``sum_{i<k} min(base * factor**i, cap)`` after the anchor
+    (300/2/3600 → +5, +15, +35, +75 min, then hourly)."""
+    total = 0.0
+    step = float(base_s)
+    for _ in range(max(0, int(k))):
+        total += min(step, float(cap_s))
+        if step < float(cap_s):
+            step *= float(factor)
+    return total
+
+
+def episode_stakes(surface: str, value: Any, ctx: dict[str, Any]) -> str:
+    """Pure stakes class of a write episode if it does not land (D2 table).
+
+    CFG OFF: S1 in peak / mid_peak, else S3. CFG ON: S1 while an inclement
+    pre-onset floor is registered; S2 when commanded reserve - SOC >
+    ``DEFAULT_TOPUP_S2_GAP_PCT``; else S3. Reserve: S1 when the value is a
+    protected (inclement / EVSE-hold) floor and the local witness reads
+    below it; S2 for a raise; S3 for a lower."""
+    from . import energy_const as _ec  # noqa: PLC0415
+    if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+        if not value:
+            return (
+                STAKES_S1 if ctx.get("period") in ("peak", "mid_peak")
+                else STAKES_S3
+            )
+        if ctx.get("inclement_floor_active"):
+            return STAKES_S1
+        cmd = ctx.get("commanded_reserve")
+        soc = ctx.get("soc")
+        if (
+            cmd is not None and soc is not None
+            and float(cmd) - float(soc) > float(_ec.DEFAULT_TOPUP_S2_GAP_PCT)
+        ):
+            return STAKES_S2
+        return STAKES_S3
+    try:
+        cmd = float(value)
+    except (TypeError, ValueError):
+        return STAKES_S3
+    local = ctx.get("local_reserve")
+    floors = ctx.get("protected_floors") or ()
+    if local is not None and any(
+        abs(cmd - float(f)) < 0.5 for f in floors
+    ) and float(local) < cmd:
+        return STAKES_S1
+    observed = ctx.get("observed_reserve")
+    if observed is not None and cmd > float(observed):
+        return STAKES_S2
+    return STAKES_S3
+
+
+@dataclass
+class WriteEpisode:
+    """D2 write episode (RAM only; restart = none)."""
+
+    episode_id: str
+    surface: str
+    value: Any
+    opened_at: datetime
+    sends: list = field(default_factory=list)
+    suppressed: int = 0
+    last_suppress_reason: Optional[str] = None
+    last_send_at: Optional[datetime] = None
+    slot_k: int = 1
+    slot_anchor: Optional[datetime] = None
+    stakes: str = STAKES_S3
+    stakes_period: Optional[str] = None
+    stakes_at_last_send: str = STAKES_S3
+    bypass_used: bool = False
+    rollback_resend_due: bool = False
+    rollback_seen: bool = False
+    physics_outcome: Optional[str] = None
+    outcome: str = OUT_PENDING
+    outcome_at: Optional[datetime] = None
+    fallback: bool = False
+    evidence: list = field(default_factory=list)
+    cloud_ok: bool = False
+    samples: list = field(default_factory=list)
+    first_page: Optional[str] = None
+    escalated: bool = False
+    summary_sent: bool = False
+    close_sent: bool = False
+    cloud_disagrees_logged: bool = False
+    pages: list = field(default_factory=list)
+    last_error: Optional[str] = None
+    service_status: Any = None
+    hold_until: Optional[datetime] = None
+    landed_detail: Optional[str] = None
+    # D1 epoch: the latest send (window start) while not landed; the
+    # landing send's epoch while landed; reset to the confirmation time on
+    # a rollback.
+    epoch_at: Optional[datetime] = None
+    landed_at: Optional[datetime] = None
+    landed_epoch: Optional[datetime] = None
+    cloud_flip_at: Optional[datetime] = None
+    flip_resolved: Optional[datetime] = None
+
+
 def _matches_desire(commanded: int, desire: int) -> bool:
     """EC reserve oracle phase 2 fix-up HIGH-2: True iff ``commanded`` is
     ``desire`` or its D2 same-value-drop nudge (`_nudge_value(desire)`)."""
@@ -295,6 +634,18 @@ class WriteVerifier:
         # (one coalesced anomaly per episode; closed by the next
         # successful dispatch on that surface).
         self._deferred_episode_open: set[str] = set()
+        # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D2/D3 — one open write
+        # episode per surface (CFG, reserve). RAM only (plan §8: a restart
+        # sends on the first tick and may page once more). Sibling of
+        # `_deferred_episode_open`, which is NOT touched.
+        self._write_episodes: dict[str, WriteEpisode] = {}
+        # D5 display: last CFG outcome (survives the episode's close).
+        self._cfg_outcome: Optional[str] = None
+        self._cfg_outcome_at: Optional[datetime] = None
+        # D5 zero-fire trip-wire state.
+        self._cfg_on_dates: dict[str, datetime] = {}
+        self._cfg_decisive_at: Optional[datetime] = None
+        self._cfg_witness_silent_fired_at: Optional[datetime] = None
 
     # ------------------------------------------------------------------
     # Blind-window guard predicate (see PLANNING_ec_blind_window_evse_guard.md)
@@ -1049,6 +1400,7 @@ class WriteVerifier:
                 "WriteVerifier: %s OK (commanded=%s, oracle=%s)",
                 surface, commanded_value, oracle_raw,
             )
+            await self._episode_cloud_confirms(surface)
             return
 
         # EC reserve oracle phase 2 D3 — before any MISMATCH anomaly/NM:
@@ -1065,6 +1417,7 @@ class WriteVerifier:
                 await self._note_cloud_stale(
                     "check", _bat, commanded_value, oracle_raw,
                 )
+                await self._episode_cloud_confirms(surface)
                 return
 
         # MISMATCH
@@ -1111,6 +1464,11 @@ class WriteVerifier:
                 return
             for surface in WRITE_VERIFY_NM_SURFACES:
                 await self._sweep_surface(battery, surface)
+            # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D1/D2/D5: episode step.
+            try:
+                await self._episodes_step(battery)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("episodes step raised (swallowed)", exc_info=True)
             # v5.19.0 — behavioral tripwires on the reserve surface only.
             # D1 conduct: SOC below floor + discharging + no exception.
             # D2 pending: divergence age past attempt-triggered ladder.
@@ -1223,6 +1581,8 @@ class WriteVerifier:
                 _LOGGER.debug(
                     "witness compare raised (swallowed)", exc_info=True,
                 )
+            if matched:
+                await self._episode_cloud_confirms(surface)
             return
         # v5.17.2 — STALE-RETIREMENT branch. Before treating a divergence
         # as a genuine reversion, ask: does the STRATEGY still want the
@@ -1352,6 +1712,7 @@ class WriteVerifier:
         ):
             rec.status = STATUS_CLOUD_STALE
             await self._note_cloud_stale("sweep", battery, commanded, oracle_raw)
+            await self._episode_cloud_confirms(surface)
             return
         self._mismatch_counts.increment(surface)
         # D2-LOW-1 (review D re-pass): while a pending episode is armed
@@ -1633,6 +1994,12 @@ class WriteVerifier:
                 AnomalyType,
                 build_context_json,
             )
+            # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D2: every row on a surface
+            # with an open write episode carries its id (stamped by the
+            # producer, never inferred from row timing — Bug Class #67).
+            _ep = self.__dict__.get("_write_episodes", {}).get(surface)
+            if _ep is not None and "episode_id" not in extra:
+                extra = {**extra, "episode_id": _ep.episode_id}
             payload = build_context_json(
                 source_signal="write_verify",
                 extra={"surface": surface, **extra},
@@ -1689,6 +2056,34 @@ class WriteVerifier:
             rec.oracle_seen = None
             rec.verified_at = dt_util.utcnow().isoformat()
             rec.restored = False
+            # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D3: the refusal text names
+            # the episode's page; a CFG `battery_settings_update_debounced`
+            # is a wait (deferred), not a failure, while the backoff is on.
+            _cfg_surface = surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID
+            _ep = self._eps().get(surface) if _cfg_surface else None
+            if _ep is not None:
+                _ep.last_error = cfg_error_text(translation_key, exc_type)
+            from . import energy_const as _ec  # noqa: PLC0415
+            _debounced_wait = (
+                _cfg_surface
+                and translation_key == DEBOUNCED_KEY
+                and float(_ec.DEFAULT_CFG_RESEND_BASE_S) > 0
+            )
+            if _debounced_wait:
+                # Own branch: `_deferred_episode_open` (control_change_pending
+                # coalescer) is not touched. One row per refusal (rare).
+                rec.status = STATUS_DISPATCH_DEFERRED
+                await self._emit_anomaly(
+                    surface,
+                    "battery_write_deferred",
+                    {
+                        "commanded": commanded_value,
+                        "service": service,
+                        "exception": exc_type,
+                        "translation_key": translation_key,
+                    },
+                )
+                return
             if translation_key == CONTROL_CHANGE_PENDING_KEY:
                 rec.status = STATUS_DISPATCH_DEFERRED
                 if surface in self._deferred_episode_open:
@@ -1887,6 +2282,21 @@ class WriteVerifier:
         (which is severity-derived in NM — line 1338 gate on
         Severity.CRITICAL).
         """
+        # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D2: the episode gate WRAPS
+        # the daily latch. A ROUTED write-landing signal on the CFG / reserve
+        # surface becomes evidence on the open episode and sends nothing;
+        # the episode pages (once) by stakes and outcome. KEPT alert types
+        # fall through to the daily latch unchanged.
+        if (
+            alert_type in EPISODE_ROUTED_ALERT_TYPES
+            and surface in EPISODE_SURFACES
+            and self._episode_paging_on()
+        ):
+            try:
+                await self._episode_note_evidence(surface, alert_type)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("episode evidence raised (swallowed)", exc_info=True)
+            return
         # A-MED-1: callers may pass a `date_key` tied to a specific clock
         # (e.g. LOCAL day for operator-facing surfaces). Default preserves
         # the historical UTC behaviour for all existing callers.
@@ -1914,6 +2324,841 @@ class WriteVerifier:
             self._nm_trip_date_by_surface[key] = today
         except Exception:  # noqa: BLE001
             _LOGGER.debug("NM alert failed (swallowed)", exc_info=True)
+
+    # ------------------------------------------------------------------
+    # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 — write episodes (D2), CFG
+    # outcome witness (D1), CFG re-send gate (D3), display (D5).
+    # ------------------------------------------------------------------
+    def _eps(self) -> dict[str, "WriteEpisode"]:
+        return self.__dict__.setdefault("_write_episodes", {})
+
+    @staticmethod
+    def _episodes_enabled() -> bool:
+        """Episode bookkeeping runs iff any of D1 / D2 / D3 is on. With every
+        kill knob at its kill value nothing here runs (INV-W6)."""
+        from . import energy_const as _ec  # noqa: PLC0415
+        return (
+            float(_ec.DEFAULT_CFG_RESEND_BASE_S) > 0
+            or bool(_ec.WRITE_EPISODE_PAGING_ENABLED)
+            or float(_ec.DEFAULT_CFG_OUTCOME_CHARGE_W) > 0
+        )
+
+    @staticmethod
+    def _episode_paging_on() -> bool:
+        from . import energy_const as _ec  # noqa: PLC0415
+        return bool(_ec.WRITE_EPISODE_PAGING_ENABLED)
+
+    def _read_local_reserve_fresh(self, battery: Any) -> Optional[float]:
+        """The registry-resolved Envoy reserve sensor (never the Enpower
+        number), fresh within the Envoy bundle age. None when unresolved,
+        unavailable or stale."""
+        try:
+            from . import energy_const as _ec  # noqa: PLC0415
+            eid = self._envoy_reserve_sensor_eid(battery)
+            if not eid:
+                return None
+            return battery._read_fresh_float(  # noqa: SLF001
+                eid, float(_ec.DEFAULT_NET_POWER_MAX_AGE_S),
+            )
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _episode_ctx(self, battery: Any, now: datetime) -> dict[str, Any]:
+        """Inputs to `episode_stakes` (REUSES TOU, inclement, EVSE-hold)."""
+        ctx: dict[str, Any] = {}
+        try:
+            tou = getattr(battery, "_tou", None) or getattr(
+                self._coord, "_tou", None,
+            )
+            ctx["period"] = (
+                tou.get_current_period(dt_util.as_local(now))
+                if tou is not None else None
+            )
+        except Exception:  # noqa: BLE001
+            ctx["period"] = None
+        dec = getattr(battery, "_last_inclement_decision", None)
+        ctx["inclement_floor_active"] = (
+            getattr(dec, "preonset_floor", None) is not None
+        )
+        ctx["commanded_reserve"] = getattr(battery, "_last_reserve_level", None)
+        try:
+            ctx["soc"] = self._read_soc_via_resolver(battery)
+        except Exception:  # noqa: BLE001
+            ctx["soc"] = None
+        local = self._read_local_reserve_fresh(battery)
+        ctx["local_reserve"] = local
+        floors: list[float] = []
+        try:
+            if dec is not None and getattr(dec, "hold_depth", None) not in (
+                None, "allow_discharge",
+            ):
+                floors.append(float(dec.reserve_floor))
+            if getattr(dec, "preonset_floor", None) is not None:
+                floors.append(float(dec.preonset_floor))
+            if getattr(self._coord, "_evse_battery_hold_active", False):
+                _h = getattr(self._coord, "_evse_hold_soc", None)
+                if _h is not None:
+                    floors.append(float(_h))
+        except (TypeError, ValueError):
+            pass
+        ctx["protected_floors"] = tuple(floors)
+        observed = local
+        if observed is None:
+            try:
+                oracle = self._oracle_entity_for(WRITE_VERIFY_SURFACE_RESERVE)
+                raw = self._read_oracle_raw(oracle) if oracle else None
+                observed = float(raw) if raw is not None else None
+            except (TypeError, ValueError):
+                observed = None
+        ctx["observed_reserve"] = observed
+        return ctx
+
+    def _refresh_stakes(
+        self, ep: "WriteEpisode", battery: Any, now: datetime, *,
+        force: bool = False,
+    ) -> str:
+        """Re-evaluate stakes at a TOU boundary or an outcome change (or
+        when forced). Returns the current class."""
+        ctx = self._episode_ctx(battery, now)
+        period = ctx.get("period")
+        if force or period != ep.stakes_period:
+            ep.stakes = episode_stakes(ep.surface, ep.value, ctx)
+            ep.stakes_period = period
+        return ep.stakes
+
+    async def _open_episode(
+        self, surface: str, value: Any, now: datetime, battery: Any,
+    ) -> "WriteEpisode":
+        ep = WriteEpisode(
+            episode_id=f"{surface}:{value}:{now.isoformat()}",
+            surface=surface,
+            value=value,
+            opened_at=now,
+            slot_anchor=now,
+            epoch_at=now,
+        )
+        self._refresh_stakes(ep, battery, now, force=True)
+        ep.stakes_at_last_send = ep.stakes
+        self._eps()[surface] = ep
+        if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID and value is True:
+            self.__dict__.setdefault("_cfg_on_dates", {})[
+                dt_util.as_local(now).date().isoformat()
+            ] = now
+        await self._emit_anomaly(
+            surface,
+            "write_episode_open",
+            {
+                "episode_id": ep.episode_id,
+                "commanded": value,
+                "stakes": ep.stakes,
+            },
+        )
+        return ep
+
+    async def _close_episode(
+        self, ep: "WriteEpisode", reason: str, now: datetime,
+    ) -> None:
+        eps = self._eps()
+        if eps.get(ep.surface) is ep:
+            del eps[ep.surface]
+        if (
+            self._episode_paging_on()
+            and ep.first_page is not None
+            and not ep.close_sent
+        ):
+            await self._fire_episode_page(ep, "close", now, reason=reason)
+        await self._emit_anomaly(
+            ep.surface,
+            "write_episode_close",
+            {
+                "episode_id": ep.episode_id,
+                "reason": reason,
+                "outcome": ep.outcome,
+                "sends": len(ep.sends),
+                "suppressed": ep.suppressed,
+                "pages": [p.get("kind") for p in ep.pages],
+            },
+        )
+
+    def _episode_record_send(
+        self, ep: "WriteEpisode", now: datetime, kind: str,
+        stakes: Optional[str] = None,
+    ) -> None:
+        ep.sends.append({"at": now.isoformat(), "value": ep.value, "kind": kind})
+        ep.last_send_at = now
+        ep.hold_until = None
+        if stakes is not None:
+            ep.stakes_at_last_send = stakes
+        if ep.landed_at is None:
+            # The verdict window starts at the latest send (D1).
+            ep.epoch_at = now
+
+    @staticmethod
+    def _episode_suppress(ep: "WriteEpisode", reason: str) -> bool:
+        ep.suppressed += 1
+        ep.last_suppress_reason = reason
+        _LOGGER.debug(
+            "WriteVerifier: %s re-send suppressed (%s, episode %s, "
+            "suppressed=%d)", ep.surface, reason, ep.episode_id, ep.suppressed,
+        )
+        return True
+
+    def _enphase_ev_cloud_entities(self, cfg_eid: Optional[str]) -> dict[str, str]:
+        """Resolve the enphase_ev cloud-state entities through the entity
+        registry by (platform, translation_key), preferring the config entry
+        that owns the CFG write entity. Never by entity_id."""
+        out: dict[str, str] = {}
+        try:
+            from homeassistant.helpers import entity_registry as er
+            reg = er.async_get(self.hass)
+            entities = getattr(reg, "entities", None)
+            values = list(entities.values()) if hasattr(entities, "values") else []
+            anchor = reg.async_get(cfg_eid) if cfg_eid else None
+            ce = None
+            if (
+                anchor is not None
+                and getattr(anchor, "platform", None) == ENPHASE_EV_PLATFORM
+            ):
+                ce = getattr(anchor, "config_entry_id", None)
+            wanted = (
+                ENPHASE_EV_TK_CLOUD_REACHABLE,
+                ENPHASE_EV_TK_CLOUD_BACKOFF_ENDS,
+                ENPHASE_EV_TK_SERVICE_STATUS,
+            )
+            for ent in values:
+                if getattr(ent, "platform", None) != ENPHASE_EV_PLATFORM:
+                    continue
+                if ce is not None and getattr(ent, "config_entry_id", None) != ce:
+                    continue
+                if getattr(ent, "disabled_by", None) is not None:
+                    continue
+                tk = getattr(ent, "translation_key", None)
+                if tk in wanted and tk not in out:
+                    out[tk] = ent.entity_id
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("enphase_ev cloud entity resolution failed", exc_info=True)
+        return out
+
+    def _cfg_cloud_hold(
+        self, cfg_eid: Optional[str], now: datetime,
+    ) -> tuple[bool, Optional[datetime], Any]:
+        """D3 cloud-state hold: True while the integration itself is backing
+        off (``cloud_backoff_ends`` in the future) or unreachable
+        (``cloud_reachable`` off). Missing / unknown / unavailable → no hold
+        (fail open to the schedule). ``service_status`` is advisory only."""
+        ents = self._enphase_ev_cloud_entities(cfg_eid)
+        hold = False
+        until: Optional[datetime] = None
+        status = None
+        try:
+            st = self.hass.states.get(ents.get(ENPHASE_EV_TK_SERVICE_STATUS, ""))
+            status = st.state if st is not None else None
+        except Exception:  # noqa: BLE001
+            status = None
+        try:
+            st = self.hass.states.get(ents.get(ENPHASE_EV_TK_CLOUD_REACHABLE, ""))
+            if st is not None and st.state == "off":
+                hold = True
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            st = self.hass.states.get(ents.get(ENPHASE_EV_TK_CLOUD_BACKOFF_ENDS, ""))
+            if st is not None and st.state not in (
+                None, "", "unknown", "unavailable",
+            ):
+                ts = dt_util.parse_datetime(str(st.state))
+                if ts is not None:
+                    if ts.tzinfo is None and now.tzinfo is not None:
+                        ts = ts.replace(tzinfo=now.tzinfo)
+                    if ts > now:
+                        hold = True
+                        until = ts
+        except Exception:  # noqa: BLE001
+            pass
+        return hold, until, status
+
+    async def cfg_resend_gate(
+        self, service: str, target: Any, now: Optional[datetime] = None,
+    ) -> bool:
+        """D3: True = suppress this CFG service call (a same-value re-send
+        inside the backoff). Called from ``_execute_service_action`` before
+        ``async_call``. Precedence (first match wins): kill → value change
+        (send, supersede, open) → no open episode (send, open) → cloud-state
+        hold → rollback re-send → stakes-rise bypass → slot open → suppress.
+        Never suppresses a value change (INV-W1)."""
+        if service not in ("switch.turn_on", "switch.turn_off") or not target:
+            return False
+        battery = getattr(self._coord, "_battery", None)
+        if battery is None:
+            return False
+        from .energy_const import DEFAULT_CHARGE_FROM_GRID_ENTITY
+        try:
+            cfg_eid = battery._get_entity(  # noqa: SLF001
+                "charge_from_grid", DEFAULT_CHARGE_FROM_GRID_ENTITY,
+                role="write",
+            )
+        except Exception:  # noqa: BLE001
+            return False
+        if not cfg_eid or target != cfg_eid:
+            return False
+        if not self._episodes_enabled():
+            return False
+        from . import energy_const as _ec  # noqa: PLC0415
+        now = now or dt_util.utcnow()
+        surface = WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID
+        value = service == "switch.turn_on"
+        ep = self._eps().get(surface)
+        # 3. Value change: always sent; the prior episode is superseded.
+        if ep is not None and bool(ep.value) != value:
+            await self._close_episode(ep, "superseded", now)
+            ep = None
+        # 4. Expired → treated as no episode.
+        if ep is not None and (now - ep.opened_at).total_seconds() >= float(
+            _ec.DEFAULT_WRITE_EPISODE_MAX_S
+        ):
+            await self._close_episode(ep, "expired", now)
+            ep = None
+        if ep is None:
+            ep = await self._open_episode(surface, value, now, battery)
+            self._episode_record_send(ep, now, "open", ep.stakes)
+            return False
+        # 2. Kill: every tick re-sends (today's behavior).
+        base_s = float(_ec.DEFAULT_CFG_RESEND_BASE_S)
+        if base_s <= 0:
+            self._episode_record_send(ep, now, "kill")
+            return False
+        # 5. Cloud-state hold (the integration's own backoff).
+        if _ec.CFG_RESEND_RESPECT_CLOUD_BACKOFF:
+            hold, until, status = self._cfg_cloud_hold(cfg_eid, now)
+            ep.service_status = status
+            if hold:
+                ep.hold_until = until
+                return self._episode_suppress(ep, "cloud_backoff")
+        # 6. Rollback re-send (flag set by D1 in the verify sweep).
+        if ep.rollback_resend_due and _ec.CFG_ROLLBACK_IMMEDIATE_RESEND:
+            ep.rollback_resend_due = False
+            self._episode_record_send(ep, now, "rollback")
+            return False
+        # 7. Stakes rose since the last send (one bypass per episode).
+        stakes_now = self._refresh_stakes(ep, battery, now, force=True)
+        if (
+            _ec.CFG_STAKES_RISE_BYPASS
+            and not ep.bypass_used
+            and _STAKES_RANK.get(stakes_now, 0)
+            > _STAKES_RANK.get(ep.stakes_at_last_send, 0)
+        ):
+            ep.bypass_used = True
+            self._episode_record_send(ep, now, "stakes_bypass", stakes_now)
+            return False
+        # 8. Slot k open → send; overdue slots collapse to this one send.
+        anchor = ep.slot_anchor or ep.opened_at
+        factor = float(_ec.DEFAULT_CFG_RESEND_FACTOR)
+        cap_s = float(_ec.DEFAULT_CFG_RESEND_CAP_S)
+        elapsed = (now - anchor).total_seconds()
+        if elapsed >= resend_slot_offset_s(ep.slot_k, base_s, factor, cap_s):
+            ep.slot_k += 1
+            while elapsed >= resend_slot_offset_s(
+                ep.slot_k, base_s, factor, cap_s,
+            ):
+                ep.slot_k += 1
+            self._episode_record_send(ep, now, "slot", stakes_now)
+            return False
+        # 9. Suppress.
+        return self._episode_suppress(ep, "backoff")
+
+    def next_resend_at(self, ep: "WriteEpisode") -> Optional[datetime]:
+        try:
+            from . import energy_const as _ec  # noqa: PLC0415
+            base_s = float(_ec.DEFAULT_CFG_RESEND_BASE_S)
+            if base_s <= 0 or ep.surface != WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+                return None
+            anchor = ep.slot_anchor or ep.opened_at
+            nxt = anchor + timedelta(seconds=resend_slot_offset_s(
+                ep.slot_k, base_s, float(_ec.DEFAULT_CFG_RESEND_FACTOR),
+                float(_ec.DEFAULT_CFG_RESEND_CAP_S),
+            ))
+            if ep.hold_until is not None and ep.hold_until > nxt:
+                nxt = ep.hold_until
+            return nxt
+        except Exception:  # noqa: BLE001
+            return None
+
+    # ---- D1 witness ----------------------------------------------------
+    def _read_cfg_sample(self, battery: Any, now: datetime) -> CfgSample:
+        """One witness sample: B and S through their existing fresh-gated
+        properties, N through a classifier-local fresh read (the
+        `net_power_w` property itself stays ungated). Data time = the net
+        power state's `last_reported` (the three Envoy values share a poll)."""
+        from . import energy_const as _ec  # noqa: PLC0415
+        from .energy_battery import _state_age_s  # noqa: PLC0415
+        b = s = n = None
+        t = now
+        try:
+            b = battery.battery_power_w
+            s = battery.solar_production_w
+            n = battery._read_fresh_power_w(  # noqa: SLF001
+                "net_power", float(_ec.DEFAULT_NET_POWER_MAX_AGE_S),
+                stamp="last_reported",
+            )
+            eid = battery._get_entity("net_power")  # noqa: SLF001
+            st = self.hass.states.get(eid) if eid else None
+            age = _state_age_s(st, stamp="last_reported") if st is not None else None
+            if n is not None and age is not None:
+                t = now - timedelta(seconds=float(age))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("CFG witness sample read failed", exc_info=True)
+        return CfgSample(t=t, b=b, n=n, s=s)
+
+    def _cfg_cloud_switch(self, battery: Any) -> tuple[Optional[bool], Optional[datetime]]:
+        try:
+            oracle = self._oracle_entity_for(WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID)
+            st = self.hass.states.get(oracle) if oracle else None
+            if st is None or st.state not in ("on", "off"):
+                return None, None
+            return st.state == "on", getattr(st, "last_changed", None)
+        except Exception:  # noqa: BLE001
+            return None, None
+
+    def _cfg_headroom_state(self, battery: Any) -> Optional[str]:
+        """Verdict-time headroom (ON leg): reserve pending (pending ladder
+        active, or the local reserve differs from the commanded reserve) →
+        abstain_reserve_pending; R - SOC below the minimum → abstain_headroom.
+        R = local witness if fresh, else commanded. Unknown → None."""
+        from . import energy_const as _ec  # noqa: PLC0415
+        try:
+            if self.is_pending_episode_active(WRITE_VERIFY_SURFACE_RESERVE):
+                return OUT_ABSTAIN_RESERVE_PENDING
+            cmd = getattr(battery, "_last_reserve_level", None)
+            local = self._read_local_reserve_fresh(battery)
+            if local is not None and cmd is not None and abs(
+                float(local) - float(cmd)
+            ) >= 0.5:
+                return OUT_ABSTAIN_RESERVE_PENDING
+            r = local if local is not None else cmd
+            soc = self._read_soc_via_resolver(battery)
+            if r is None or soc is None:
+                return None
+            if float(r) - float(soc) < float(
+                _ec.DEFAULT_CFG_OUTCOME_MIN_HEADROOM_PCT
+            ):
+                return OUT_ABSTAIN_HEADROOM
+        except Exception:  # noqa: BLE001
+            return None
+        return None
+
+    async def _cfg_physics_step(
+        self, ep: "WriteEpisode", battery: Any, now: datetime,
+    ) -> None:
+        from . import energy_const as _ec  # noqa: PLC0415
+        charge_w = float(_ec.DEFAULT_CFG_OUTCOME_CHARGE_W)
+        if charge_w <= 0:
+            ep.physics_outcome = None
+            return
+        off_w = float(_ec.DEFAULT_CFG_OFF_LANDED_W)
+        confirm_s = float(_ec.DEFAULT_CFG_ROLLBACK_CONFIRM_S)
+        ep.samples.append(self._read_cfg_sample(battery, now))
+        if len(ep.samples) > 96:
+            del ep.samples[: len(ep.samples) - 96]
+        value = bool(ep.value)
+        if ep.landed_at is None:
+            po = classify_cfg_outcome(
+                value, ep.epoch_at or ep.opened_at, ep.samples, now,
+                cloud_on=None, cloud_changed_at=None,
+                headroom=self._cfg_headroom_state(battery) if value else None,
+                charge_w=charge_w, off_w=off_w,
+                on_window_s=float(_ec.DEFAULT_CFG_ON_WINDOW_S),
+                off_window_s=float(_ec.DEFAULT_CFG_OFF_WINDOW_S),
+                late_s=float(_ec.DEFAULT_CFG_OUTCOME_LATE_S),
+                confirm_s=confirm_s,
+            )
+            if po in (OUT_LANDED, OUT_LANDED_LATE):
+                ep.landed_at = now
+                ep.landed_epoch = ep.epoch_at or ep.opened_at
+                ep.physics_outcome = po
+            elif po == OUT_PENDING and ep.physics_outcome not in (
+                None, OUT_PENDING, OUT_LANDED, OUT_LANDED_LATE,
+                OUT_CLOUD_DISAGREES,
+            ):
+                pass  # a failing outcome stays until a pass or a new verdict
+            else:
+                ep.physics_outcome = po
+            return
+        cloud_on, changed = self._cfg_cloud_switch(battery)
+        if (
+            ep.cloud_flip_at is None
+            and cloud_on is not None
+            and cloud_on != value
+            and changed is not None
+            and ep.landed_epoch is not None
+            and changed > ep.landed_epoch
+            and changed != ep.flip_resolved
+        ):
+            ep.cloud_flip_at = changed
+        if ep.cloud_flip_at is None:
+            return
+        rb = classify_cfg_rollback(
+            value, ep.cloud_flip_at, ep.samples,
+            charge_w=charge_w, off_w=off_w, confirm_s=confirm_s,
+        )
+        if rb == OUT_ROLLED_BACK:
+            flip = ep.cloud_flip_at
+            ep.flip_resolved = flip
+            ep.cloud_flip_at = None
+            ep.physics_outcome = OUT_ROLLED_BACK
+            ep.landed_at = None
+            ep.landed_epoch = None
+            ep.epoch_at = now
+            ep.landed_detail = flip.isoformat() if flip else None
+            if not ep.rollback_seen:
+                ep.rollback_seen = True
+                ep.rollback_resend_due = True
+        elif rb == OUT_CLOUD_DISAGREES:
+            ep.flip_resolved = ep.cloud_flip_at
+            ep.cloud_flip_at = None
+            ep.physics_outcome = OUT_CLOUD_DISAGREES
+            if not ep.cloud_disagrees_logged:
+                ep.cloud_disagrees_logged = True
+                await self._emit_anomaly(
+                    ep.surface,
+                    "cfg_cloud_disagrees",
+                    {"episode_id": ep.episode_id, "commanded": ep.value},
+                )
+
+    # ---- D2 outcome + paging ---------------------------------------------
+    def _episode_outcome(self, ep: "WriteEpisode") -> tuple[str, bool]:
+        """Effective outcome (and whether it came from the cloud fallback).
+        CFG: the D1 outcome; when D1 cannot speak (undecided / abstain / off)
+        the cloud verifier's latest signal maps onto the same classes.
+        Reserve: the local-witness verifier's signals (A10)."""
+        mapped = None
+        for kind, _at in reversed(ep.evidence):
+            if kind == "cloud_ok":
+                mapped = OUT_LANDED
+            elif kind == "reverted":
+                mapped = OUT_ROLLED_BACK
+            elif kind in ("persistent_mismatch", "pending_write_standdown"):
+                mapped = OUT_NEVER
+            else:
+                continue
+            break
+        if ep.surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+            po = ep.physics_outcome
+            if po is not None and po not in _OUT_FALLBACK_ELIGIBLE:
+                return po, False
+            if mapped is not None:
+                return mapped, True
+            return (po or OUT_PENDING), False
+        return (mapped or OUT_PENDING), False
+
+    async def _episode_evaluate(
+        self, ep: "WriteEpisode", battery: Any, now: datetime,
+    ) -> None:
+        outcome, fallback = self._episode_outcome(ep)
+        changed = outcome != ep.outcome
+        prev = ep.outcome
+        ep.fallback = fallback
+        if changed:
+            ep.outcome = outcome
+            ep.outcome_at = now
+            if ep.surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+                self._cfg_outcome = outcome
+                self._cfg_outcome_at = now
+                if outcome in _OUT_DECISIVE and not fallback:
+                    self._cfg_decisive_at = now
+            # D3: a landed verdict resets the backoff schedule.
+            if outcome in (OUT_LANDED, OUT_LANDED_LATE) and prev not in (
+                OUT_LANDED, OUT_LANDED_LATE, OUT_CLOUD_DISAGREES,
+            ):
+                ep.slot_k = 1
+                ep.slot_anchor = now
+        self._refresh_stakes(ep, battery, now, force=changed)
+        await self._episode_page_step(ep, now)
+        if (
+            ep.surface == WRITE_VERIFY_SURFACE_RESERVE
+            and ep.outcome == OUT_LANDED
+        ):
+            await self._close_episode(ep, "landed", now)
+
+    async def _episode_page_step(self, ep: "WriteEpisode", now: datetime) -> None:
+        """Page matrix (D2). At most one first page, one S2→S1 escalation,
+        one close notice and one landed-late summary line per episode."""
+        if not self._episode_paging_on():
+            return
+        sev = _STAKES_PAGE_SEVERITY.get(ep.stakes)
+        o = ep.outcome
+        if o in (OUT_NEVER, OUT_ROLLED_BACK):
+            if sev is None:
+                return
+            if ep.first_page is None:
+                await self._fire_episode_page(ep, "first", now, severity=sev)
+            elif (
+                ep.first_page == "high"
+                and sev == "critical"
+                and not ep.escalated
+            ):
+                await self._fire_episode_page(ep, "escalation", now, severity=sev)
+            return
+        if o in (OUT_LANDED, OUT_LANDED_LATE, OUT_CLOUD_DISAGREES):
+            if ep.first_page is not None and not ep.close_sent:
+                await self._fire_episode_page(ep, "close", now, reason="landed")
+            elif (
+                o == OUT_LANDED_LATE
+                and sev is not None
+                and ep.first_page is None
+                and not ep.summary_sent
+            ):
+                await self._fire_episode_page(ep, "summary", now, severity=sev)
+
+    def _landed_text(self, ep: "WriteEpisode") -> str:
+        if ep.surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+            last = ep.samples[-1] if ep.samples else None
+            if ep.value and last is not None and last.b is not None:
+                return f"battery charging {float(last.b) / 1000.0:.1f} kW"
+            if not ep.value:
+                return "battery not charging from the grid"
+            return "confirmed by the Enphase cloud"
+        battery = getattr(self._coord, "_battery", None)
+        local = self._read_local_reserve_fresh(battery) if battery else None
+        if local is not None:
+            return f"reserve reads {local:.0f}%"
+        return "confirmed by the Enphase cloud"
+
+    async def _fire_episode_page(
+        self, ep: "WriteEpisode", kind: str, now: datetime, *,
+        severity: Optional[str] = None, reason: Optional[str] = None,
+    ) -> None:
+        """Send one episode page via `_send_nm_alert` with hazard
+        `envoy_write_episode` (no daily latch; the episode bounds it)."""
+        from . import energy_const as _ec  # noqa: PLC0415
+
+        def _hm(t: Optional[datetime]) -> str:
+            try:
+                return dt_util.as_local(t).strftime("%H:%M") if t else "?"
+            except Exception:  # noqa: BLE001
+                return "?"
+
+        cfg = ep.surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID
+        label = "Charge from grid" if cfg else "Battery reserve"
+        val = ("ON" if ep.value else "OFF") if cfg else f"{ep.value}%"
+        tail = f" [episode {ep.episode_id}]"
+        unconfirmed = " (not confirmed at the battery)" if ep.fallback else ""
+        quiet = summary_only = False
+        if kind in ("first", "escalation", "summary"):
+            if ep.outcome == OUT_ROLLED_BACK:
+                title = f"{label} rolled back"
+                resent = (
+                    " URA re-sent it."
+                    if cfg and _ec.CFG_ROLLBACK_IMMEDIATE_RESEND else ""
+                )
+                rb_at = None
+                try:
+                    rb_at = dt_util.parse_datetime(ep.landed_detail) if (
+                        ep.landed_detail
+                    ) else None
+                except Exception:  # noqa: BLE001
+                    rb_at = None
+                msg = (
+                    f"URA set {label.lower()} {val} at {_hm(ep.opened_at)}; "
+                    f"it was switched back at {_hm(rb_at or ep.outcome_at)}"
+                    f"{unconfirmed}.{resent}"
+                )
+            elif kind == "summary":
+                title = f"{label} applied late"
+                msg = (
+                    f"URA set {label.lower()} {val} at {_hm(ep.opened_at)}; "
+                    f"it took effect late ({_hm(ep.outcome_at)})."
+                )
+                summary_only = True
+            else:
+                title = f"{label} not applied"
+                err = f" {ep.last_error}." if ep.last_error else ""
+                nxt = self.next_resend_at(ep)
+                retry = (
+                    f" URA keeps re-sending on a backoff (next {_hm(nxt)})."
+                    if nxt else ""
+                )
+                msg = (
+                    f"URA set {label.lower()} {val} at {_hm(ep.opened_at)} "
+                    f"and it has not taken effect{unconfirmed}.{err}{retry}"
+                )
+            if kind == "escalation":
+                title = f"{title} (now costly)"
+        else:  # close
+            title = f"{label} write resolved"
+            quiet = True
+            if reason == "landed":
+                msg = f"{label} {val} landed at {_hm(now)} ({self._landed_text(ep)})."
+            elif reason == "superseded":
+                msg = (
+                    f"URA changed the command at {_hm(now)}; the earlier write "
+                    "is no longer needed."
+                )
+            else:
+                hours = float(_ec.DEFAULT_WRITE_EPISODE_MAX_S) / 3600.0
+                msg = (
+                    f"{label} {val} still not confirmed after {hours:.0f} h; "
+                    "URA stopped re-sending; next decision takes over."
+                )
+            severity = "critical" if ep.escalated else (ep.first_page or "high")
+        kwargs: dict[str, Any] = {
+            "title": title,
+            "message": msg + tail,
+            "severity": severity or "high",
+            "hazard_type": _ec.WRITE_EPISODE_HAZARD,
+            "location": "battery",
+        }
+        if quiet:
+            kwargs["quiet"] = True
+        if summary_only:
+            kwargs["summary_only"] = True
+        # Latch BEFORE the await so a re-entrant step cannot double-send.
+        if kind == "first":
+            ep.first_page = severity
+        elif kind == "escalation":
+            ep.escalated = True
+        elif kind == "summary":
+            ep.summary_sent = True
+        else:
+            ep.close_sent = True
+        ep.pages.append({"kind": kind, "severity": kwargs["severity"],
+                         "at": now.isoformat()})
+        try:
+            send = getattr(self._coord, "_send_nm_alert", None)
+            if send is not None:
+                await send(**kwargs)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("episode page failed (swallowed)", exc_info=True)
+
+    async def _episode_note_evidence(
+        self, surface: str, kind: str, now: Optional[datetime] = None,
+    ) -> None:
+        """A ROUTED verifier signal (or cloud confirmation) becomes evidence
+        on the surface's open episode (opened from the ledger if none)."""
+        now = now or dt_util.utcnow()
+        battery = getattr(self._coord, "_battery", None)
+        if battery is None:
+            return
+        ledger, _at = self._commanded_ledger(battery, surface)
+        eps = self._eps()
+        ep = eps.get(surface)
+        if (
+            ep is not None
+            and surface == WRITE_VERIFY_SURFACE_RESERVE
+            and ledger is not None
+            and ep.value is not None
+            and int(ledger) != int(ep.value)
+        ):
+            await self._close_episode(ep, "superseded", now)
+            ep = None
+        if ep is None:
+            if kind == "cloud_ok" or ledger is None:
+                return
+            ep = await self._open_episode(surface, ledger, now, battery)
+        if kind == "cloud_ok" and ep.evidence and ep.evidence[-1][0] == "cloud_ok":
+            return
+        ep.evidence.append((kind, now))
+        if kind == "cloud_ok":
+            ep.cloud_ok = True
+        await self._episode_evaluate(ep, battery, now)
+
+    async def _episode_cloud_confirms(self, surface: str) -> None:
+        """Verify OK / local witness confirms → landed evidence."""
+        if not self._episodes_enabled() or surface not in EPISODE_SURFACES:
+            return
+        if surface not in self._eps():
+            return
+        try:
+            await self._episode_note_evidence(surface, "cloud_ok")
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("episode cloud-confirm raised", exc_info=True)
+
+    async def _episodes_step(self, battery: Any, now: Optional[datetime] = None) -> None:
+        """Per verify sweep: expiry, reserve supersession, the D1 sample +
+        outcome, stakes, paging; then the D5 zero-fire trip-wire."""
+        if not self._episodes_enabled():
+            return
+        from . import energy_const as _ec  # noqa: PLC0415
+        now = now or dt_util.utcnow()
+        for surface in list(self._eps()):
+            ep = self._eps().get(surface)
+            if ep is None:
+                continue
+            if (now - ep.opened_at).total_seconds() >= float(
+                _ec.DEFAULT_WRITE_EPISODE_MAX_S
+            ):
+                await self._close_episode(ep, "expired", now)
+                continue
+            if surface == WRITE_VERIFY_SURFACE_RESERVE:
+                cmd = getattr(battery, "_last_reserve_level", None)
+                try:
+                    if cmd is not None and int(cmd) != int(ep.value):
+                        await self._close_episode(ep, "superseded", now)
+                        continue
+                except (TypeError, ValueError):
+                    pass
+            if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+                await self._cfg_physics_step(ep, battery, now)
+            await self._episode_evaluate(ep, battery, now)
+        await self._cfg_witness_silent_check(now)
+
+    async def _cfg_witness_silent_check(self, now: datetime) -> None:
+        """D5 zero-fire trip-wire (§4)."""
+        from . import energy_const as _ec  # noqa: PLC0415
+        nights = int(_ec.DEFAULT_CFG_WITNESS_SILENT_NIGHTS)
+        if nights <= 0 or float(_ec.DEFAULT_CFG_OUTCOME_CHARGE_W) <= 0:
+            return
+        win = timedelta(days=float(_ec.DEFAULT_CFG_WITNESS_SILENT_WINDOW_D))
+        dates = self.__dict__.setdefault("_cfg_on_dates", {})
+        for k in [k for k, t in dates.items() if t < now - win]:
+            del dates[k]
+        if len(dates) < nights:
+            return
+        decisive = getattr(self, "_cfg_decisive_at", None)
+        if decisive is not None and decisive >= now - win:
+            return
+        fired = getattr(self, "_cfg_witness_silent_fired_at", None)
+        if fired is not None and now - fired < win:
+            return
+        self._cfg_witness_silent_fired_at = now
+        await self._emit_anomaly(
+            WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID,
+            "cfg_outcome_witness_silent",
+            {
+                "on_nights": len(dates),
+                "window_d": float(_ec.DEFAULT_CFG_WITNESS_SILENT_WINDOW_D),
+                "severity_class": "HIGH",
+            },
+        )
+
+    def episode_attrs(self) -> dict[str, Any]:
+        """D5 display attributes."""
+        out: dict[str, Any] = {
+            "cfg_outcome": getattr(self, "_cfg_outcome", None),
+            "cfg_outcome_at": (
+                self._cfg_outcome_at.isoformat()
+                if getattr(self, "_cfg_outcome_at", None) else None
+            ),
+            "write_episode": None,
+        }
+        eps = self._eps()
+        ep = eps.get(WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID) or eps.get(
+            WRITE_VERIFY_SURFACE_RESERVE,
+        )
+        if ep is not None:
+            nxt = self.next_resend_at(ep)
+            out["write_episode"] = {
+                "episode_id": ep.episode_id,
+                "surface": ep.surface,
+                "value": ep.value,
+                "opened_at": ep.opened_at.isoformat(),
+                "sends": len(ep.sends),
+                "suppressed": ep.suppressed,
+                "next_resend_at": nxt.isoformat() if nxt else None,
+                "stakes": ep.stakes,
+                "outcome": ep.outcome,
+                "pages": [p.get("kind") for p in ep.pages],
+            }
+        return out
 
     # ------------------------------------------------------------------
     # Teardown (Fix-up B-HIGH-3, Bug Class #38 — timer leaks)
@@ -2963,6 +4208,11 @@ class WriteVerifier:
     # ------------------------------------------------------------------
     def get_status_attrs(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
+        # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D5 (display only).
+        try:
+            out.update(self.episode_attrs())
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("episode attrs failed", exc_info=True)
         # EC reserve oracle phase 2 D4.
         out["reserve_enforced_divergence_s"] = round(
             float(self._enforced_divergence_s or 0.0)

@@ -125,6 +125,7 @@ from ..const import (
     # NM-IMAGE-1 (2026-08-11): security-image force-immediate.
     NM_HAZARD_EXTERIOR_PERSON,
     NM_REPEAT_SKIPPED_ONE_PER_VISIT,
+    NM_REPEAT_SKIPPED_ONE_PER_EPISODE,
     PERIMETER_VISIT_GAP_S,
     NM_SECURITY_HAZARDS,
     NM_ROUTE_REASON_FORCE_IMMEDIATE_SECURITY_IMAGE,
@@ -2351,8 +2352,14 @@ class NotificationManager:
         *,
         quiet: bool = False,
         companion_actions: list[dict[str, Any]] | None = None,
+        summary_only: bool = False,
     ) -> bool:
         """Main notification entry point — called by coordinators.
+
+        ``summary_only`` (EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D2): hold the
+        alert for each recipient's next summary (the same per-person loop as
+        the quiet-hours hold, with its guards) and send no push, whatever the
+        time. False = byte-identical.
 
         ``companion_actions`` (GARAGE-ARRIVE-DEPART-AUTO-1 Amendment 2):
         extra Companion App action buttons placed before the standard ones
@@ -2411,6 +2418,24 @@ class NotificationManager:
         # by every held-for-summary write site, so one alert gives each
         # recipient at most one summary row.
         _queued: set[str] = set()
+
+        # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D2: summary line only, no
+        # push, regardless of quiet hours (landed-late write episodes).
+        if summary_only:
+            _held_any = False
+            for _pcfg in self.persons():
+                if self._v1_explicit_stop(_pcfg, hazard_type, severity):
+                    continue
+                if await self._queue_summary_row(
+                    _pcfg, coordinator_id, severity, title, message,
+                    hazard_type, location, _queued,
+                ):
+                    _held_any = True
+            _LOGGER.debug(
+                "Notification held for summary (summary_only): %s (held=%s)",
+                title, _held_any,
+            )
+            return _held_any
 
         # NM alerts cycle 1 D4 (INV-HOME-AWAKE-QUIET): security while the
         # house is home and awake = one quiet push. Computed before the panel
@@ -4272,6 +4297,14 @@ class NotificationManager:
                 reason=NM_REPEAT_SKIPPED_ONE_PER_VISIT, digest=False,
             )
             return
+        # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D2: an Envoy write-episode
+        # CRITICAL pages once; the episode's close notice is the "resolved"
+        # page. Same slot/ack handling as exterior_person above.
+        if self._write_episode_no_repeat(hazard_type):
+            await self._cap_repeat_home(
+                reason=NM_REPEAT_SKIPPED_ONE_PER_EPISODE, digest=False,
+            )
+            return
 
         # Start repeat timer
         self._alert_state = AlertState.REPEATING
@@ -4284,6 +4317,17 @@ class NotificationManager:
         return (
             hazard_type == NM_HAZARD_EXTERIOR_PERSON
             and PERIMETER_VISIT_GAP_S > 0
+        )
+
+    @staticmethod
+    def _write_episode_no_repeat(hazard_type: str | None) -> bool:
+        """EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D2: True iff this is an Envoy
+        write-episode page and the operator has not opted back into the
+        repeat-until-ack engine (``WRITE_EPISODE_S1_REPEAT_UNTIL_ACK``)."""
+        from . import energy_const as _ec  # noqa: PLC0415 — knob read live
+        return (
+            hazard_type == _ec.WRITE_EPISODE_HAZARD
+            and not _ec.WRITE_EPISODE_S1_REPEAT_UNTIL_ACK
         )
 
     def _life_safety_slot_holds_against(self, new_hazard_type: str | None) -> bool:
@@ -6403,6 +6447,11 @@ class NotificationManager:
         if self._exterior_person_no_repeat(data.get("hazard_type")):
             await self._cap_repeat_home(
                 reason=NM_REPEAT_SKIPPED_ONE_PER_VISIT, digest=False,
+            )
+            return
+        if self._write_episode_no_repeat(data.get("hazard_type")):
+            await self._cap_repeat_home(
+                reason=NM_REPEAT_SKIPPED_ONE_PER_EPISODE, digest=False,
             )
             return
         # NM-PERIMETER-REPEAT-STORM-1: home cap — decided BEFORE any send so

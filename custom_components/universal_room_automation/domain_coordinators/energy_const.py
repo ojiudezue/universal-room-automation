@@ -612,6 +612,59 @@ WRITE_VERIFY_NM_SURFACES: Final = (
 # 0 = no age escalation. The settle timer is parked (revival: >= 10 alerted
 # episodes with more than half converging on their own).
 WRITE_VERIFY_NM_CRITICAL_AFTER_S: Final = 3600
+
+# EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 (v5.109.18,
+# PLANNING_ec_enphase_write_resilience.md §6). All rung 1: protocol and
+# physics thresholds against an external API, a change needs review.
+# D1 CFG outcome witness (meter balance N = L + B - S, house load L >= 0):
+#   grid-charging     G_lo = max(0, B - S) >= CHARGE_W
+#   not grid-charging G_hi = max(0, min(B, N)) < OFF_LANDED_W
+# Idle battery noise <= 180 W, a landed charge ~16 kW (D0). Kill:
+# DEFAULT_CFG_OUTCOME_CHARGE_W <= 0 disables the physics witness (every CFG
+# outcome then comes from the cloud fallback).
+DEFAULT_CFG_OUTCOME_CHARGE_W: Final = 3000
+DEFAULT_CFG_OFF_LANDED_W: Final = 1000
+# Verdict windows from the episode's latest send. D0: worst ON 375 s, URA
+# sent offs stop in 30-75 s; cloud-initiated offs lag the battery 300-375 s.
+DEFAULT_CFG_ON_WINDOW_S: Final = 480
+DEFAULT_CFG_OFF_WINDOW_S: Final = 240
+DEFAULT_CFG_ROLLBACK_CONFIRM_S: Final = 600
+# landed_late upper bound and the never_landed decision time (2x verify).
+DEFAULT_CFG_OUTCOME_LATE_S: Final = 1800
+# 1-pt headroom produced no charge (D0 rows 1, 24): abstain below this.
+DEFAULT_CFG_OUTCOME_MIN_HEADROOM_PCT: Final = 2
+# D3 CFG same-value re-send backoff: capped exponential from episode open
+# (slots +5, +15, +35, +75 min, then hourly), reset on landed, no jitter.
+# Kill: DEFAULT_CFG_RESEND_BASE_S <= 0 = today's every-tick re-send.
+DEFAULT_CFG_RESEND_BASE_S: Final = 300
+DEFAULT_CFG_RESEND_FACTOR: Final = 2
+DEFAULT_CFG_RESEND_CAP_S: Final = 3600
+# Never re-send into the enphase_ev integration's own backoff
+# (cloud_reachable off / cloud_backoff_ends in the future). False = the
+# schedule only. An intent change is never held.
+CFG_RESEND_RESPECT_CLOUD_BACKOFF: Final = True
+# A physics-confirmed rollback re-sends on the next tick without a slot.
+# False = the rollback waits for the schedule.
+CFG_ROLLBACK_IMMEDIATE_RESEND: Final = True
+# One extra send when the episode's stakes rise (e.g. stuck ON into peak).
+# False = no bypass.
+CFG_STAKES_RISE_BYPASS: Final = True
+# D2 write episode: hard close cap (6 h) from open.
+DEFAULT_WRITE_EPISODE_MAX_S: Final = 21600
+# D2 episode paging. False = today's per-signal paging (byte-identical).
+WRITE_EPISODE_PAGING_ENABLED: Final = True
+# Operator 2026-12-25 "Page once. Page when resolved": an S1 CRITICAL pages
+# once (no repeat chain). True = today's repeat-until-ack engine for S1.
+WRITE_EPISODE_S1_REPEAT_UNTIL_ACK: Final = False
+# NM hazard for episode pages (added to NM's no-repeat check).
+WRITE_EPISODE_HAZARD: Final = "envoy_write_episode"
+# CFG ON stakes: S2 when commanded reserve - SOC exceeds this, else S3.
+DEFAULT_TOPUP_S2_GAP_PCT: Final = 10
+# D5 zero-fire trip-wire: CFG dispatched ON on >= NIGHTS local days within
+# WINDOW_D days with no decisive classifier outcome -> one HIGH anomaly
+# `cfg_outcome_witness_silent` (at most once per WINDOW_D). NIGHTS <= 0 = off.
+DEFAULT_CFG_WITNESS_SILENT_NIGHTS: Final = 3
+DEFAULT_CFG_WITNESS_SILENT_WINDOW_D: Final = 7
 # A generator run that starts with the grid up inside this window is the
 # weekly self-test, graded LOW (summary). Mapping weekday (Mon=0) -> list of
 # (start "HH:MM", end "HH:MM") local. From D7a: midday runs on Tue/Wed

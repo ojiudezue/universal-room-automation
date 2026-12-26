@@ -2539,6 +2539,10 @@ PERIMETER_VISIT_STORM_RENOTIFY_S: Final = 86400
 # NM outcome-row reason for an exterior_person CRITICAL that takes the ack
 # slot but starts no repeat chain (D3).
 NM_REPEAT_SKIPPED_ONE_PER_VISIT: Final = "repeat_skipped_one_per_visit"
+# EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D2: NM outcome-row reason for an
+# Envoy write-episode CRITICAL that takes the ack slot but starts no repeat
+# chain (operator 2026-12-25 "Page once. Page when resolved").
+NM_REPEAT_SKIPPED_ONE_PER_EPISODE: Final = "repeat_skipped_one_per_episode"
 
 # ----------------------------------------------------------------------------
 # CONSOL-1 (v-next) — universal llmvision enrichment (D3 + D4).

@@ -214,16 +214,10 @@ def test_fix3_maybe_fire_nm_accepts_severity_default_critical():
     assert 'severity: str = "critical",\n' in WV_SRC
 
 
-def test_fix3_stuck_ladder_demotes_intermediate_to_high():
-    # In the stuck-retry site, attempts < MAX pass severity="high"; final
-    # falls through to "critical".
-    idx = WV_SRC.find("pending_write_stuck_final")
-    assert idx > 0
-    snippet = WV_SRC[idx: idx + 800]
-    assert 'severity=(' in snippet
-    assert '"high"' in snippet
-    assert 'attempt_no < CONF_PENDING_MAX_ATTEMPTS' in snippet
-    assert '"critical"' in snippet
+# test_fix3_stuck_ladder_demotes_intermediate_to_high (a source grep) was
+# converted to a behavioral test in v5.109.18:
+# test_energy_behavioral_write_verify.py::
+#   test_pending_stuck_ladder_severity_high_then_final_critical
 
 
 def test_fix3_standdown_stays_critical():

@@ -25,6 +25,17 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 
+# EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 (v5.109.18): this file asserts the
+# pre-cycle per-signal paging / re-send semantics, which the cycle keeps
+# byte-identical at its kill knobs (INV-W6). Pin them; the new episode
+# behaviour is tested in test_ec_write_resilience.py.
+@pytest.fixture(autouse=True)
+def _legacy_write_paging(monkeypatch):
+    from _ec_write_episode_legacy import pin_legacy_write_paging
+    pin_legacy_write_paging(monkeypatch)
+
+
+
 # ------------------------------------------------------------------
 # HA-module bootstrap — mirrors test_battery_inclement_arbitrage_floor.py.
 # We import BatteryStrategy directly (skip __init__.py which needs HA).

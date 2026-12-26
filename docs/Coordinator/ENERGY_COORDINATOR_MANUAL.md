@@ -348,6 +348,33 @@ read. Three consecutive missed verifies for the same surface
 `STATUS_STALE` was retired in v5.17.2 — a stale record now freezes its
 `verified_at` timestamp so you can see how old the last good verify was.
 
+### 2.6b Write resilience: battery witness, one episode, backoff (v5.109.18)
+
+Card EC-ENPHASE-CONNECTIVITY-RESILIENCE-1; plan `docs/planning/PLANNING_ec_enphase_write_resilience.md`.
+
+- **Did charge-from-grid land? Ask the battery, not the cloud.** Each verify sweep takes one Envoy sample
+  (battery B, net N, solar S; N older than 180 s = missing). Grid-charging if max(0, B - S) >= 3 kW; not
+  grid-charging if max(0, min(B, N)) < 1 kW; otherwise undecided. Outcomes on `cfg_outcome`: `landed` (ON within
+  480 s, OFF within 240 s of the latest send), `landed_late` (by 1800 s), `never_landed` (every sample valid and
+  decided, none passed), `rolled_back` (the cloud switch flipped after the landing with no URA send, confirmed by
+  two battery samples), `cloud_disagrees` (cloud flipped, battery kept doing what URA asked: anomaly row only),
+  `undecided_*` / `abstain_*` (physics cannot speak; the cloud verifier decides). The reserve headroom rule is
+  applied when the verdict is due, not at the send.
+- **One episode per write, one page.** A write opens an episode (`write_episode` attribute, `write_episode_open` /
+  `write_episode_close` anomaly rows, the id is on every row and page). Pages: never landed / rolled back page
+  CRITICAL when costly now (peak OFF stuck, storm pre-charge), HIGH for an ON top-up more than 10 points short, nothing
+  otherwise; landed late is a summary line. At most one escalation (HIGH to CRITICAL) and one quiet close notice
+  ("resolved") per episode. The cloud verifier's mismatch / reverted / persistent / pending-ladder signals on the CFG
+  and reserve surfaces feed the episode instead of paging. CRITICAL episode pages do not repeat
+  (`WRITE_EPISODE_S1_REPEAT_UNTIL_ACK`).
+- **CFG re-send backoff.** The same value is re-sent at +5, +15, +35, +75 min, then hourly (capped exponential, no
+  jitter), restarted when the write lands. Never sent while the Enphase integration is backing off or unreachable.
+  A value change always sends at once; a rollback re-sends once at once; a rise in stakes sends once at once.
+  `battery_settings_update_debounced` is a wait, not a failure.
+- **Kill knobs (all `energy_const.py`):** `DEFAULT_CFG_RESEND_BASE_S <= 0` (every-tick re-send),
+  `WRITE_EPISODE_PAGING_ENABLED = False` (per-signal paging), `DEFAULT_CFG_OUTCOME_CHARGE_W <= 0` (no battery
+  witness). All three at kill = the pre-v5.109.18 behaviour.
+
 ### 2.6a Which "charge from grid" switch is real (operator-confirmed 2026-10-06)
 
 There are three entities with "charge from grid" in the name. Only one tells you what URA commanded.
@@ -852,6 +879,7 @@ Tuning one does not move the other.
 | v5.108.45 | EC strategy revision build 1: R1 "Keep Charge for Planned Refill" (no off-peak drain of energy a grid refill replaces, per-night latch) and R2 "Size Overnight Grid Fill" (winter pre-dawn need-sized fill, fail closed to the cap) behind one effective-buffer-target seam; HVAC pre-heat gate tracks the effective target. See §2.1. |
 | (build 2 part A, unreleased) | R2 zero-fire trip-wire (one NM per winter night the fill could not be sized) + fire-check attrs `buffer_need_sized_evaluations_tonight` / `buffer_need_last_night`; manual §2.1 corrected (no battery export today) and `NET_TOMORROW_MODEL` line corrected. |
 | v5.108.46 (EC strategy Build 2) | Summer Peak Export (R3b, ships OFF): DTG reconciler + fixed daily stop, margin 2.0, REV 6 acceptance rubric. Smart Battery Fill (R1+R2 one switch), R2 evening window, Fill Safety Margin 1.4, R2 shortfall trip-wire. Battery Efficiency Number (0.85) + Measured sensor. very_poor drain tier retired. TCOS 0.020688 (PEC tariff 2026-10-01). See §2.1. |
+| v5.109.18 | Enphase write resilience: battery-physics witness for charge-from-grid (`cfg_outcome`), one write episode with one page + one resolved notice, capped-exponential CFG re-send backoff that respects the Enphase integration's own backoff. See §2.6b. |
 
 ## Charge-onset & the turn-on surface (v3 funnel — SHIP DORMANT)
 

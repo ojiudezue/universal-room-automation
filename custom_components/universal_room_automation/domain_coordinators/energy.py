@@ -9243,6 +9243,28 @@ class EnergyCoordinator(BaseCoordinator):
             )
             return None
 
+        # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D3: the CFG same-value re-send
+        # backoff. The single pre-call site for every service call, so no CFG
+        # write bypasses it. The gate only ever suppresses a same-value
+        # re-send (never a value change); a suppressed send dispatches
+        # nothing and is marked so the tap stamps the ledger and skips the
+        # outcome + verify schedule. Fails open (send) on any gate error.
+        _wv_gate = getattr(self, "_write_verifier", None)
+        if _wv_gate is not None:
+            try:
+                _suppress = await _wv_gate.cfg_resend_gate(service, target)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("CFG re-send gate raised (fail open)", exc_info=True)
+                _suppress = False
+            if _suppress is True:
+                if isinstance(action_spec, dict):
+                    action_spec["_resend_suppressed"] = True
+                _LOGGER.debug(
+                    "Energy: CFG re-send suppressed %s on %s (backoff)",
+                    service, target,
+                )
+                return None
+
         try:
             if "." not in service:
                 _LOGGER.warning("Energy: malformed service string: %s", service)
@@ -11887,6 +11909,18 @@ class EnergyCoordinator(BaseCoordinator):
                 return
             cmd_bool = (svc == "switch.turn_on")
             self._stamp_cfg_ledger(cmd_bool, _now)
+            # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D3: a backoff-suppressed
+            # re-send stamps the intent ledger (same value) but records no
+            # dispatch outcome, no churn count and no new verify schedule
+            # (the last real send's record stays live).
+            if isinstance(action_spec, dict) and action_spec.get(
+                "_resend_suppressed",
+            ):
+                _LOGGER.debug(
+                    "write_verifier tap: CFG %s suppressed by backoff "
+                    "(ledger stamped, no schedule)", svc,
+                )
+                return
             # Ledger semantics UNCHANGED (B2): it is an INTENT ledger and
             # stays stamped on a failed write, so D2b keeps EVs breaker-held
             # after a failed `turn_on` (fail-closed).
@@ -12030,8 +12064,16 @@ class EnergyCoordinator(BaseCoordinator):
         severity: str = "high",
         hazard_type: str = "",
         location: str = "",
+        *,
+        quiet: bool = False,
+        summary_only: bool = False,
     ) -> None:
-        """Send an alert through the Notification Manager."""
+        """Send an alert through the Notification Manager.
+
+        ``quiet`` / ``summary_only`` (EC-ENPHASE-CONNECTIVITY-RESILIENCE-1
+        D2) are passed to ``async_notify`` only when True, so every existing
+        call is byte-identical.
+        """
         from ..const import DOMAIN
         nm = self.hass.data.get(DOMAIN, {}).get("notification_manager")
         if nm is None:
@@ -12040,6 +12082,11 @@ class EnergyCoordinator(BaseCoordinator):
         try:
             severity_map = {"low": Severity.LOW, "medium": Severity.MEDIUM,
                             "high": Severity.HIGH, "critical": Severity.CRITICAL}
+            _extra: dict[str, Any] = {}
+            if quiet:
+                _extra["quiet"] = True
+            if summary_only:
+                _extra["summary_only"] = True
             await nm.async_notify(
                 coordinator_id="energy",
                 severity=severity_map.get(severity, Severity.HIGH),
@@ -12047,6 +12094,7 @@ class EnergyCoordinator(BaseCoordinator):
                 message=message,
                 hazard_type=hazard_type or None,
                 location=location or None,
+                **_extra,
             )
         except Exception:
             # v4.5.20: was debug. Soft-escalate — NM alert failure means
