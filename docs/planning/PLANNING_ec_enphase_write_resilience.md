@@ -1,35 +1,37 @@
-# PLANNING: Enphase write resilience (outcome witness, re-send backoff, outcome-aware paging)
+# PLANNING: Enphase write resilience (outcome witness, CFG re-send backoff, outcome-aware paging)
 
-Card: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1. Written 2026-12-25 by ura-planner. Status: DRAFT, needs two Tier-3 plan
-reviews and operator go before build.
+Card: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1. Written 2026-12-25 by ura-planner, revised the same day after two Tier-3
+plan reviews (`review_plan_ec_write_resilience_completeness.md`, `review_plan_ec_write_resilience_buildpred.md`).
+Status: REVISED, awaiting operator go before build. This cycle = D0, D1, D2, D3, D5. The breaker physics leg (old D4)
+is split out to §12, PARKED to a separate cycle.
 
 Operator direction (verbatim, 2026-12-25): "Ok and make sure #4 is right #2 needs a backoff for sure and the paging
 needs to be curbed depending on the severity and whether the solution materializes eventually".
-- #4 = the outcome witness (R3 in `PLANNING_ec_enphase_resilience_and_p1_adjust.md` §6), never built.
-- #2 = the fixed 5-min re-send with no backoff (CFG self-heal, `energy_battery.py:8715-8835`).
+- #4 = the outcome witness (R3 in `PLANNING_ec_enphase_resilience_and_p1_adjust.md` §6), never built. "Right" means it
+  must speak where money is lost, including daytime peak with solar (§5 D1).
+- #2 = the fixed 5-min CFG re-send with no backoff (self-heal, `energy_battery.py:8715-8835`).
 - Paging = audit gap G1 (7-25 CRITICAL rows per episode, 119 CRITICAL "Envoy write" rows in 30 days).
 
-HVAC and presence state-of-play docs: not read, not touched (energy only).
+HVAC and presence state-of-play docs: not read, not touched (energy only; no HVAC or presence surface).
 
 ---
 
 ## 0. Answer first
 
-1. **Probes ran (§2).** The native Envoy battery-power sensor is a good outcome witness for charge-from-grid (CFG).
-   When a CFG `on` lands at night the battery charges at about 16 kW within 0.5-1.2 min (9 of 9 landed edges).
-   The stream witness the old R3 assumed has zero recorder points this window (unavailable since 12-23), so R3 uses
-   the native sensor, not the stream.
-2. **CFG only charges up to the reserve.** In every window, charging stopped at the reserve level. So a CFG `on`
-   with SOC at or within 1 point of the reserve produces no physics, and the witness must abstain there. This
-   also re-explains two of the nine "rollbacks" in the audit: 12-19 02:49 (SOC 48, reserve 49) and 12-25 03:28
-   (SOC 46, reserve 47) reached the reserve in one tick, so the next tick's `off` was probably URA's own, not
-   Enphase. D0 confirms this against URA's ledger before the rollback count drives anything.
-3. **Off lags physics by up to 6 min at night.** On 12-22 the cloud switch read `off` at 02:41:49, but the battery
-   kept charging at 16 kW for 6 more minutes. That is a measured breaker exposure: an EV resumed in that gap
-   stacks 16 + 7.4 + base kW. D4 adds a tighten-only physics leg to the breaker chokepoint.
-4. **Config-first (§1.4):** no URA knob fixes rollbacks or 502s. There is one Enphase-side hypothesis worth an
-   operator look before build (CFG schedule count is 0 while CFG is used as a manual toggle). It does not block
-   the build: backoff and paging are needed whatever the rollback cause is.
+1. **Witness.** The native Envoy battery-power sensor shows a landed CFG `on` within 0.0-1.2 min at about 16 kW
+   (9 of 9 landed edges). The stream sensor has zero recorder points since 12-23, so it is not used.
+2. **Solar.** Battery power alone cannot tell grid charging from solar charging. D1 uses the meter balance
+   (`net_power_w`, `solar_production_w`, `battery_power_w`) to bound grid-sourced battery charge from both sides.
+   That gives a sound verdict at night and in most daytime states. The remaining blind band (daytime, net import
+   small, battery charging) is measured in D0 and reported as Q2, not silently dropped.
+3. **CFG only charges up to the reserve.** A CFG `on` with SOC within 1 pt of the reserve produces no physics. Two of
+   the nine audit "rollbacks" (12-19 02:49, 12-25 03:28) fit URA's own `off` after SOC hit the reserve. D0 checks this
+   against URA's ledger.
+4. **Backoff is CFG only.** Reserve re-sends are already gated three ways (`_overlay_should_send`,
+   `_reserve_emit_value`, pending ladder). D3 adds one gate inside `_execute_service_action`.
+5. **Paging.** One episode, at most one page plus at most one escalation page plus at most one close notice. S1 pages
+   once by default. Repeat-until-ack is an opt-in knob. Landed-late sends no NM.
+6. **Config-first:** no URA knob fixes rollbacks or 502s. One Enphase-side check (O1) is worth doing but does not block.
 
 ---
 
@@ -39,317 +41,455 @@ HVAC and presence state-of-play docs: not read, not touched (energy only).
 | Doc | Use |
 |---|---|
 | `docs/planning/AUDIT_enphase_cloud_prior_art.md` (full) | A1-A15 inventory, G1-G8 gaps, rollback table, 502 census |
-| `docs/planning/PLANNING_ec_enphase_resilience_and_p1_adjust.md` §0 F8, §2, §6 R0-R6, §9 knobs | P1/P2 definitions, R3 design, knob names `DEFAULT_CFG_OUTCOME_WINDOW_S` / `_CHARGE_W` |
-| `docs/readmes/README_v5.109.17.md` (gentle life-safety repeats) | Repeat conventions; energy is NOT life-safety, CRITICAL still repeats in the generic engine |
-| Card `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` (`kanban.data.yaml:2068+`): `operator_2026_12_25_direction`, `refinement_2026_12_25`, `prior_art_2026_12_25`, `INSTANCE_2026_12_25_overnight`, `INSTANCE_2026_12_23_cloud_502`, `INSTANCE_2026_11_14_real_revert`, `INSTANCE_2026_10_23_reserve_stuck_98`, `INSTANCE_2026_10_22..10_31` (stale-cloud false CRITICALs), `INSTANCE_2026_10_14_reserve_pending_episode`, `operator_guidance_2026_10_04` ("stream must make commanding STRONGER ... never weaker"; extend, never replace), `operator_fact_2026_10_05` | Episode history and constraints |
-| Memory index lines: `reference_ec_reserve_verifiable_backout_knob`, `project_battery_soc_envoy_not_span`, `project_charge_onset_correct_site`, `feedback_suppression_needs_discharge`, `feedback_alert_latency_over_precision` | Constraints; suppression needs a discharge (here: the episode close page) |
+| `docs/planning/PLANNING_ec_enphase_resilience_and_p1_adjust.md` §0 F8, §2 (A3 at :131, A11 at :139), §6 R0-R6, §9 | R3 design; A3 "stale off read is not provably off" deferral; knob names |
+| `docs/readmes/README_v5.109.17.md` | Gentle repeats; energy is NOT life-safety |
+| Card `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` (`kanban.data.yaml:2068+`), incl. `operator_2026_12_25_direction`, `INSTANCE_2026_12_25_overnight`, `INSTANCE_2026_12_23_cloud_502`, `INSTANCE_2026_11_14_real_revert`, `INSTANCE_2026_10_23_reserve_stuck_98`, `operator_guidance_2026_10_04` ("stream must make commanding STRONGER ... never weaker"; extend, never replace) | Episode history and constraints |
+| Both plan reviews (2026-12-25) | Every finding resolved, §13 |
+| Memory index lines: `reference_ec_reserve_verifiable_backout_knob`, `project_battery_soc_envoy_not_span`, `feedback_suppression_needs_discharge`, `feedback_alert_latency_over_precision` | Constraints |
 
-Skills `ura-energy-strategy-reference` / `ura-energy-invariants-campaign`: not loaded in this pass; their rules that
-apply (route through `_result`, never a second reserve emitter, `_floor_reserve` untouched) are honored by design:
-this cycle emits no new reserve or CFG values. Reviewers should load both.
+Skills `ura-energy-strategy-reference` / `ura-energy-invariants-campaign`: code reviewers load both. This cycle emits
+no new reserve or CFG value; `_result`, `_floor_reserve` and the intent ledger are untouched.
 
-### 1.2 Code surveyed (file:line on develop @ 568a14e32)
+### 1.2 Code surveyed (verified by this revision on develop @ c3372cdd1)
 | Site | What |
 |---|---|
-| `energy_battery.py:8715-8800` | CFG ON self-heal: `current_cfg is not True` with intent ON appends `switch.turn_on` every tick; degraded-telemetry suppression at :8733 |
-| `energy_battery.py:8800-8835` | CFG OFF self-heal: appends `switch.turn_off` every tick while cloud reads ON |
-| `energy_battery.py:7484` | Inclement de-escalate `switch.turn_off` on CFG |
-| `energy_battery.py:8494`, `:9174` | Reserve `number.set_value` (strategy path; `force_redispatch` from the pending ladder) |
-| `energy_battery.py:2559-2600` | `battery_power` / `battery_power_w` (sign: + charging; freshness gate `DEFAULT_BATTERY_POWER_MAX_AGE_S`; kW to W) |
-| `energy.py:8691` | `_execute_breaker_safe_dispatch` (breaker chokepoint) |
-| `energy.py:11840-11905` | Dispatch tap: reserve row + `_note_battery_dispatch_outcome` + `verifier.schedule`; CFG branch :11881, intent ledger `_stamp_cfg_ledger` (fail-closed) |
-| `energy_write_verify.py:54-83` | STATUS_* incl. `DISPATCH_FAILED`, `CLOUD_STALE`, `DISPATCH_DEFERRED` |
-| `energy_write_verify.py:297, 1665-1740` | `_deferred_episode_open` latch, `record_dispatch_failed` |
-| `energy_write_verify.py:740-800` | `cloud_write_leg_unavailable` 3-cycle trip + 6-cycle backoff idiom |
-| `energy_write_verify.py:1392-1425` | HIGH first alert, then one CRITICAL `persistent_mismatch` after `WRITE_VERIFY_NM_CRITICAL_AFTER_S` |
-| `energy_write_verify.py:1742-1775` | Churn trip-wire |
-| `energy_write_verify.py:2830-2960` | Pending-write ladder (reserve only) and `force_redispatch` |
-| `energy_const.py:481-483, 614, 747-749` | Verify window 900 s, CRITICAL-after 3600 s, churn 12/h |
+| `energy_battery.py:8715-8835` | CFG self-heal: ON branch appends `switch.turn_on` (`:8788`), OFF branch `switch.turn_off` (`:8828`) every tick while the cloud disagrees; degraded-telemetry suppression `:8733` |
+| `energy_battery.py:7484` | Inclement de-escalate `switch.turn_off` on CFG (same action list) |
+| `energy_battery.py:2547, 2552, 2576-2600, 2693, 2731` | `solar_production`, `net_power` (+ = importing), `battery_power_w` (+ = charging, fresh-gated by `DEFAULT_BATTERY_POWER_MAX_AGE_S` at :2594), `solar_production_w`, `net_power_w` (NOT freshness-gated, by design, comment :81) |
+| `energy_battery.py:403`, `:9149`, `:9155` | `_reserve_emit_value` same-value drop; `force_redispatch` calls the service directly |
+| `energy.py:6555, 6716, 6833-6835` | `_overlay_should_send` (EVSE-hold reserve overlay send/skip gate) and its two emission sites |
+| `energy.py:8691-8887` | `_execute_breaker_safe_dispatch`; battery action loop `:8866-8884` calls `_execute_service_action` (:8873) then `_tap_write_verifier` (:8880) |
+| `energy.py:9215-9268` | `_execute_service_action`: the single pre-call site for every service call; backstop drop returns `None` = nothing dispatched |
+| `energy.py:11780-11934` | `_tap_write_verifier` (post-dispatch): reserve branch; CFG branch `:11881-11905` stamps `_stamp_cfg_ledger` (:11889), `_note_battery_dispatch_outcome` (:11893), `verifier.schedule` (:11905) |
+| `energy.py:12025-12050` | `_send_nm_alert(title, message, severity, hazard_type, location)` → `nm.async_notify` |
+| `energy_write_verify.py:225, 818-916` | `_self_heal_consecutive` (self-heal starvation counter) |
+| `energy_write_verify.py:297, 1665-1740` | `_deferred_episode_open` (D5 `control_change_pending` anomaly coalescer), `record_dispatch_failed` |
+| `energy_write_verify.py:302` | `is_reserve_verifiable` |
+| `energy_write_verify.py:1867-1916` | `_maybe_fire_nm`: once per (surface, alert_type) per calendar day latch, then `_send_nm_alert` |
+| `energy_write_verify.py` NM call sites | `:783` cloud_write_leg_unavailable, `:895` self_heal_starvation, `:1081` mismatch, `:1381` reverted, `:1412` persistent_mismatch, `:1721` dispatch_failed, `:1774` write_churn, `:1848` ev_toggle_tripwire, `:2269` reserve_enforced_divergence, `:2665` hardware_noncompliance (default CRITICAL), `:2857` pending_write_stuck / _final, `:2909` pending_write_standdown (12 total) |
+| `notification_manager.py:4225-4242` | `_exterior_person_no_repeat`: hazard-keyed "CRITICAL keeps the slot, never starts a repeat chain" precedent |
+| `energy_dtg.py:154-180, 308, 336, 418` | DTG `_call` writes Enphase entities with its own `_safe_notify` |
 
 ### 1.3 REUSE / BUILD per proposed piece
 | Piece | Verdict | Evidence |
 |---|---|---|
-| Outcome physics feed | **REUSE** `BatteryStrategy.battery_power_w` (`energy_battery.py:2576`) and `solar_production` (:2547), SOC resolver, local reserve witness `sensor.envoy_*_reserve_battery_level` (already the reserve witness, A10) | Stream path NO-GO: `sensor.envoy_stream_battery_power` 0 recorder points 12-18..12-25 |
-| Outcome classifier `_classify_cfg_outcome` | **BUILD** (no `outcome_witness` symbol in code; audit "Not built" grep) | Lives in `energy_write_verify.py` beside the existing CFG verify record |
-| Episode record (surface, value, opened_at, attempts, outcome, paged_level) | **EXTEND** `_deferred_episode_open` (`energy_write_verify.py:297`) from a set to a per-surface record; same latch semantics | G1 recommendation |
-| Re-send backoff | **EXTEND** the `cloud_write_leg_unavailable` backoff idiom (`:740-800`) into a per-(surface, value) stepped gate; one gate site at the dispatch tap | G2 recommendation; no existing per-value resend gate (grep `backoff` in `energy*.py`: only `:740-800` and pending-ladder cool-off) |
-| Severity classification | **BUILD** small pure function `_episode_severity(surface, value, ctx)`; context REUSES TOU period (`energy_tou`), inclement floor, EVSE hold state already on the strategy | No severity-by-context helper in `energy_write_verify.py` (grep `severity` hits are literal strings) |
-| Page dispatch | **REUSE** the verifier's existing NM call path and the `severity="high"` / `"critical"` strings; no new NM API | `energy_write_verify.py:795, 1091, 1392, 1422` |
-| "Landed late" summary line | **REUSE** existing daily-digest / summary channel used by NM `held_for_summary` (README_v5.109.17 counts) | Exact NM entry point to be cited by builder (verify; do not invent) |
-| Cloud-health sensor `sensor.enphase_cloud_hacs_service_status` | **NOT USED as a gate** (audit: flaps ok/degraded every 15 min; `cloud_reachable` stayed on through the 502s). Recorded as an advisory attribute on the episode only | §1.4 |
-| Strategy sensor attributes | **EXTEND** existing `last_verified_write_charge_from_grid` attribute family on `sensor.ura_energy_coordinator_battery_strategy` with `cfg_outcome`, `write_episode` | Named in old R3 Live criterion |
-| New CONF_* fields | **NONE.** All numbers are rung-1 module constants (§6) | Config-flow minimization |
+| Witness inputs | **REUSE** `battery_power_w` (:2576), `solar_production_w` (:2693), `net_power_w` (:2731), SOC resolver, local reserve witness (A10), commanded reserve `_last_reserve_level` | Stream: NO-GO (0 points 12-18..12-25) |
+| Freshness for `net_power_w` / `solar_production_w` inside the classifier | **REUSE** the age check `battery_power_w` uses (:2594-2600), called on the other two entities by the classifier only. `net_power_w` itself is NOT changed (breaker path reads it as develop does) | Comment `energy_battery.py:81` |
+| Outcome classifier `_classify_cfg_outcome` | **BUILD** in `energy_write_verify.py` (grep `outcome_witness`, `_classify_cfg_outcome`: 0 hits) | — |
+| Episode record | **BUILD** sibling dict `_write_episodes: dict[str, WriteEpisode]` in the verifier. `_deferred_episode_open` is NOT touched (completeness M2) | `:297, 1694-1739` |
+| CFG re-send gate | **BUILD** `_cfg_resend_gate` called from `_execute_service_action`; backoff idiom modeled on `:740-800`. No per-value CFG gate exists (grep `backoff`, `resend` in `energy*.py`). Reserve: **REUSE** existing gates, no new gate | `energy.py:6555`, `energy_battery.py:403`, pending ladder |
+| Stakes function | **BUILD** pure `_episode_stakes(surface, value, ctx)`; context REUSES TOU period, inclement floor, EVSE-hold state | grep `severity` in verifier: literals only |
+| Page-once CRITICAL | **EXTEND** NM's hazard-keyed no-repeat check (`notification_manager.py:4225`) with one more hazard, `envoy_write_episode`, gated by a knob | Precedent: exterior_person D3 |
+| Page dispatch | **REUSE** `_send_nm_alert` via `_maybe_fire_nm` | — |
+| Landed-late summary NM line | **DROPPED.** No verified digest-only NM entry point (LOW severity routing depends on recipient prefs). Landed-late goes to the anomaly row + strategy attribute only | completeness M5, Q4 closed |
+| Cloud-health sensor | **NOT a gate** (flaps; stayed `ok` through 502s); advisory attribute only | Audit |
+| Strategy attributes | **EXTEND** `last_verified_write_charge_from_grid` family on `sensor.ura_energy_coordinator_battery_strategy` | Old R3 Live criterion |
+| New CONF_* | **NONE.** All numbers rung 1 (§6) | — |
 
-### 1.4 Config-first check (live values read 2026-12-25 ~18:04 CST, read-only ssh ha recorder)
+### 1.4 Config-first check (live values read 2026-12-25 ~18:04 CST, read-only recorder)
 | Setting | Live value | Bearing |
 |---|---|---|
-| `sensor.iq_battery_hacs_battery_mode` | `Self-Consumption`, `hide_charge_from_grid: true`, `charge_from_grid_allowed: null` | Enphase hides the CFG control in the app payload; `enphase_ev` decides availability from `cfgControl.show` first (`enphase_ev/coordinator.py:8046-8080`). Unknown whether this relates to rollbacks. |
-| `sensor.iq_battery_hacs_battery_cfg_schedules` | `0` schedules | URA drives CFG as a bare toggle with no CFG schedule window. **Hypothesis H-SCHED (unverified):** the gateway/cloud re-asserts "no CFG window" a few minutes after a bare toggle. Operator check O1. |
-| `sensor.iq_battery_hacs_battery_dtg_schedules` | 1 schedule 16:00-20:00, `enabled: false` | Disabled; not a rollback source unless re-enabled |
-| `sensor.envoy_482543015950_battery_scheduler_mode` | `Zero Net` | Local gateway scheduler mode; informational |
-| `sensor.enphase_cloud_hacs_service_status` | `ok` (flapped 12-22..12-24 per audit) | Advisory only |
-| `switch.envoy_482543015950_battery_maintenance` | `off` | Not a source today |
-| URA knobs | Only `DEFAULT_BATTERY_WRITE_CHURN_MAX_PER_H` (alert), `WRITE_VERIFY_NM_CRITICAL_AFTER_S`; nothing governs re-send cadence or paging per episode | Code needed |
+| `sensor.iq_battery_hacs_battery_mode` | `Self-Consumption`, `hide_charge_from_grid: true` | Unknown relation to rollbacks |
+| `sensor.iq_battery_hacs_battery_cfg_schedules` | 0 schedules | Hypothesis H-SCHED (unverified): cloud re-asserts "no CFG window" after a bare toggle. O1 |
+| `sensor.iq_battery_hacs_battery_dtg_schedules` | 1, 16:00-20:00, disabled | Not a source unless re-enabled |
+| `sensor.enphase_cloud_hacs_service_status` | `ok` (flapped 12-22..12-24) | Advisory only |
+| URA knobs | `DEFAULT_BATTERY_WRITE_CHURN_MAX_PER_H`, `WRITE_VERIFY_NM_CRITICAL_AFTER_S` only | Nothing governs re-send cadence or per-episode paging: code needed |
 
-Operator actions (no code; do these whatever the build decision):
-- **O1:** In the Enphase app, look at Battery > Charge from grid: is a schedule required or shown, and does the
-  installer profile allow CFG without one? If a CFG window covering 00:00-06:00 is allowed while URA still toggles
-  the switch, test it for 2 nights. Falsifier: rollbacks continue with a window set.
-- **O2:** Confirm the gateway reports to Enphase (it has since 12-24 00:11 per the card) and leave it alone.
-Why code is still needed: even with zero rollbacks, a 502 episode (12-23: 21 blind re-sends, 105 min) and the
-paging volume are URA-side behavior that no setting changes.
+Operator actions (no code): **O1** check Enphase app Battery > Charge from grid for a schedule requirement; if a
+00:00-06:00 window is allowed, try it 2 nights (falsifier: rollbacks continue). **O2** leave gateway reporting alone.
+Code is needed regardless: 502 episodes (12-23: 21 blind re-sends in 101 min) and page volume are URA behavior.
 
 ### 1.5 Prior planning docs consulted
-`PLANNING_ec_enphase_resilience_and_p1_adjust.md` (R0/R3/R2/R6, knobs), `AUDIT_enphase_cloud_prior_art.md`,
-`PLANNING_nm_repeat_schedule_gentle.md` (via its README). Filenames skimmed: `PLANNING_envoy_write_verification_and_redundancy`,
-`PLANNING_enphase_cloud_reliance`, `PLANNING_ec_source_failover_class`.
+`PLANNING_ec_enphase_resilience_and_p1_adjust.md`, `AUDIT_enphase_cloud_prior_art.md`, `PLANNING_nm_repeat_schedule_gentle.md`
+(via README). Skimmed: `PLANNING_envoy_write_verification_and_redundancy`, `PLANNING_enphase_cloud_reliance`,
+`PLANNING_ec_source_failover_class`.
 
 ---
 
-## 2. Measure before build: probes run (read-only recorder, `mode=ro`, 2026-12-18 04:12 to 12-25 18:04)
+## 2. Measure before build: probes run (read-only recorder, 2026-12-18 04:12 to 12-25 18:04)
 
-### P1 (stream sign/scale): NOT RUNNABLE, stream path NO-GO
-`sensor.envoy_stream_battery_power` has 0 numeric points in the recorder window (unavailable since 12-23; the card
-already marked the stream NO-GO). P1 is retired for this cycle. The witness uses the native sensor
-`sensor.envoy_482543015950_current_battery_discharge` (unit `kW`, positive = discharging; URA negates it, so
-`battery_power_w` is + charging). Sign confirmed by physics: during landed CFG windows the raw value goes to
--16.1 kW while SOC rises (12-22 02:31 SOC 30 to 36 in 10 min).
+**P1 (stream):** not runnable; stream NO-GO. Witness = native `sensor.envoy_482543015950_current_battery_discharge`
+(kW, + discharging; URA negates, so `battery_power_w` is + charging). Sign confirmed: landed windows read -16.1 kW
+while SOC rises.
 
-### P2 (time to effect after CFG on/off): RUN
-66 edges on `switch.iq_battery_hacs_charge_battery_from_grid` (the local Enpower switch has 0 edges: it is dead, as
-expected on fw 8.x).
-
+**P2 (time to effect):** 66 edges on `switch.iq_battery_hacs_charge_battery_from_grid`.
 | Measure | Result |
 |---|---|
-| CFG `on` landed (SOC below reserve by > 1 pt), time to raw ≤ -1.0 kW | 0.0-1.2 min, n=9 (night and afternoon) |
-| Charge power once landed | -15.9 to -16.2 kW (min over window), every case |
-| Idle noise with CFG on but no charge | -0.05 to -0.18 kW |
-| CFG `on` with SOC within 1 pt of reserve | no charge (12-19 02:49 SOC 48/res 49; 12-25 03:28 SOC 46/res 47; 12-23 03:02 SOC 48/res 48) |
-| CFG `off`, time until charging stops (night, solar 0) | 0.1 / 0.2 / 6.0 min (12-22 02:41: 16 kW for 6 min after the cloud read off) |
-| CFG `off` with solar present | 0.4-11.9 min, confounded by solar; witness abstains there |
-| Charging stops on its own at the reserve | every landed night window (12-23 02:31 charged until SOC 48 = reserve, 02:58) |
+| CFG `on` landed (headroom > 1 pt), time to ≥ 1 kW charge | 0.0-1.2 min, n=9 |
+| Charge power once landed | 15.9-16.2 kW every case |
+| Idle noise, CFG on, no charge | 0.05-0.18 kW |
+| CFG `on`, SOC within 1 pt of reserve | no charge (3 cases) |
+| CFG `off` at night, time to stop | 0.1 / 0.2 / 6.0 min (12-22 02:41: 16 kW for 6 min after cloud `off`) |
+| CFG `off` with solar | 0.4-11.9 min, confounded by solar (this is why D1 uses the meter balance) |
+| Charging stops at reserve | every landed night window |
 
-Implications:
-- Landed threshold `DEFAULT_CFG_OUTCOME_CHARGE_W = 3000` W: 15x above idle noise, 5x below landed power.
-- Landed window `DEFAULT_CFG_OUTCOME_WINDOW_S = 300` (max observed 1.2 min + one 5-min tick of poll lag margin is
-  inside it; the Envoy poll is ~60 s).
-- Late window `DEFAULT_CFG_OUTCOME_LATE_S = 1800` (matches the 900 s verify window x2; a write that lands after
-  this is treated as never landed for paging, and closes as late if it lands later anyway).
-- Abstain when reserve - SOC < `DEFAULT_CFG_OUTCOME_MIN_HEADROOM_PCT = 2`, when `battery_power_w` is None (stale or
-  unavailable), or when solar > `DEFAULT_CFG_OUTCOME_SOLAR_EPS_W = 500` for the `off` leg.
+**P2b (rollback attribution):** 12-22 02:31-02:41 is a real rollback (URA intent ON confirmed). 12-19 and 12-25 are
+probably URA's own `off`. URA does not log CFG writes in `ura_activity_log`; D0 resolves it.
 
-### P2b (rollback attribution): PARTIAL, finished in D0
-- 12-22 02:31-02:41: URA intent ON confirmed (the 08:46Z page says "Commanded charge_from_grid=True ... cloud reports
-  off"). Physics: charged 16 kW for 10 min, then stopped 6 min after the cloud `off`. A real rollback.
-- 12-19 02:49 and 12-25 03:28: SOC reached reserve within the 5-min hold, so URA's own `off` at the next tick is the
-  simplest explanation. URA does not log CFG writes in `ura_activity_log` (only reserve writes), so this is not
-  proven. D0 resolves it.
+**Not yet measured (D0 does it):** `net_power_w` freshness and cadence; share of daytime peak minutes where D1's OFF
+verdict is undecided.
 
 ---
 
 ## 3. Falsifiable invariants
 
-- **INV-W1 (no lost first write):** for any surface, a write whose (surface, value) differs from the last dispatched
-  value for that surface is dispatched on the tick the strategy produces it. Backoff never delays it.
-  Falsify: any reachable path where an intent change (ON to OFF, reserve 30 to 48) is held by the backoff gate.
-- **INV-W2 (bounded re-sends):** within one episode, the number of re-sends of the same (surface, value) in the first
-  hour is at most `len(DEFAULT_WRITE_RESEND_BACKOFF_S)` + 1 TOU-boundary bypass. Falsify: 12-23 replay (21 failed
-  `turn_off` sends in 101 min) produces more than 6 sends.
-- **INV-W3 (one page per episode):** one episode (same surface, same commanded value, from first non-landed signal
-  to close) produces at most one escalation page and at most one close notice; landed-late produces zero pages.
-  Falsify: replay of 12-22 or 12-23 produces two or more page rows (any channel set counts once) for one episode.
-- **INV-W4 (tighten only):** the physics leg can only add grid-charge intent at the breaker chokepoint (EVs stay
-  held); it can never release an EV hold, clear the CFG intent ledger, or change any reserve or CFG value.
-  Falsify: any input combination where the physics leg flips `grid_charge_intent` from True to False, or emits.
-- **INV-W5 (byte-identical when off):** with every new knob at its kill value, dispatch actions, verifier records and
+- **INV-W1 (no lost first write):** a CFG write whose value differs from the last value dispatched for CFG is sent on
+  the tick the strategy produces it. Falsify: any path where the gate holds an ON→OFF or OFF→ON change.
+- **INV-W2 (bounded same-value re-sends):** within one CFG episode, sends of the same value in the first 3600 s after
+  open are at most 1 (opening send) + 3 (offsets ≤ 3600 s) + 1 (rollback re-send) + 1 (stakes-rise bypass) = 6.
+  Falsify: the 12-23 replay (21 failed `turn_off` in 101 min) produces more than 6 sends in 101 min. Value flapping
+  is outside W2 (non-goal, §8) and is caught by the existing churn trip-wire.
+- **INV-W3 (bounded pages per episode):** one episode produces at most one first page, at most one escalation page
+  (only S2→S1), and at most one close notice, across all 12 NM sites. Landed-late produces zero NM. Falsify: replay of
+  12-22 or 12-23 produces more NM rows for one episode id than that.
+- **INV-W4 (gate only suppresses):** the gate never changes a value, never drops a write whose value differs, and
+  never skips the CFG intent-ledger stamp. Falsify: any suppressed CFG action after which `_cfg_ledger_says_on()`
+  differs from develop's for the same inputs.
+- **INV-W5 (no never-landed without evidence):** `never_landed` is only emitted when every witness sample in the
+  window was present and fresh and none passed. Falsify: a window with one None/stale sample that yields `never_landed`.
+- **INV-W6 (byte-identical when off):** with every kill knob at its kill value, dispatch actions, verifier records and
   NM calls equal develop's for the same inputs.
 
 ---
 
 ## 4. Producer and consumer checks
 
-| Value | Producer (arithmetic, health) | Consumers (file:line to be added; trust vs display) |
+| Value | Producer (arithmetic, health) | Consumers (trust vs display) |
 |---|---|---|
-| `battery_power_w` | native Envoy kW x1000, negated, freshness-gated (`energy_battery.py:2576-2600`). Healthy: 8,443 points in 7.5 days; goes None during the nightly Envoy drop (audit: ~20 min 12-25) | Existing: breaker `_effective_import_kw`, drain, conduct check. New: outcome classifier (trust), breaker physics leg (trust, tighten-only) |
-| SOC, reserve (local) | SOC resolver; `sensor.envoy_*_reserve_battery_level` (local witness, A10) | New: abstain rule (headroom) |
-| CFG outcome (`landed` / `landed_late` / `never_landed` / `rolled_back` / `abstain_*`) | New classifier | Episode paging (trust), backoff reset (trust), strategy attribute (display) |
-| Episode record | Extended `_deferred_episode_open` | Paging, backoff, close notice; restart: in memory, rebuilt as "no episode" at boot (a fresh failure opens a new one; accepted, §8) |
-| Backoff state | New gate keyed (surface, value) | Dispatch tap only |
+| `battery_power_w` | native kW ×1000, negated, fresh-gated (:2576-2600). Healthy: 8,443 points in 7.5 d; None during nightly Envoy drop (~20 min) | Existing: breaker `_effective_import_kw`, drain, conduct check (`:2665` path). New: classifier (trust) |
+| `net_power_w`, `solar_production_w` | Envoy meter, W-normalized. `net_power_w` not fresh-gated; the classifier applies its own age check | Existing: breaker, billing. New: classifier only |
+| SOC, reserve | SOC resolver; local reserve witness; commanded `_last_reserve_level` | New: headroom rule |
+| CFG outcome | New classifier | Episode paging (trust), rollback re-send flag (trust), attribute (display) |
+| Episode record (`episode_id`, surface, value, opened_at, sends, offsets_used, outcome, stakes, pages) | New `_write_episodes`; `episode_id` stamped by the producer at open | Gate (trust), paging (trust), anomaly rows and NM text (carry the id), attribute (display). Restart: in memory; first post-boot tick sends and may page once (§8) |
+| `is_reserve_verifiable` | unchanged | D3 does not touch reserve, so no change in reserve verifiability |
 
-Fire check (has it ever fired?): `write_reverted` 26 rows, `write_verification_failed` 21, `battery_write_failed` 26,
-`cloud_write_leg_unavailable` **0 in 60 days** (finding: the only existing backoff has never fired; 12-23 did not trip
-it because the oracle stayed readable). New producers each get a zero-fire trip-wire: if CFG was dispatched ON on
-≥ 3 nights in 7 days and the classifier produced 0 outcomes (all `abstain_no_power`), raise anomaly
-`cfg_outcome_witness_silent` (HIGH, once per week). Forward trace: classifier → paging + backoff reset + breaker
-leg; each has a test that the action happens.
+Fire check: `write_reverted` 26 rows, `write_verification_failed` 21, `battery_write_failed` 26 in 30 d;
+`cloud_write_leg_unavailable` **0 in 60 d** (the only existing backoff never fired; 12-23 left the oracle readable).
+New-producer trip-wire: if CFG was dispatched ON on ≥ `DEFAULT_CFG_WITNESS_SILENT_NIGHTS` nights within
+`DEFAULT_CFG_WITNESS_SILENT_WINDOW_D` days and the classifier produced no non-abstain outcome, emit anomaly
+`cfg_outcome_witness_silent` (HIGH, at most once per `DEFAULT_CFG_WITNESS_SILENT_WINDOW_D`).
+Forward trace: classifier → episode outcome → (page, close notice, rollback re-send flag); each has a test proving the
+action happens.
 
 ---
 
 ## 5. Deliverables
 
-### D0: Rollback attribution and fixture build (read-only, first; go/no-go)
-Hand-build the episode fixture once from the recorder + URA DB for 12-19..12-25: for each CFG edge, URA intent
-(ledger, decision_log, notification rows), cloud switch, native battery power, SOC, reserve, outcome label by hand.
-Commit as `docs/planning/AUDIT_cfg_outcome_fixture.md` (the table the classifier is diffed against).
-**Gate:** if fewer than 3 of the 9 "rollbacks" are Enphase-side (URA intent ON at the off edge), D2's rolled-back
-page class is still built but the card's framing is corrected on the board.
-- **Verify:** every row has a URA-intent column sourced from a DB row or log line, not inference.
-- **Live:** n/a (read-only).
+### D0: Rollback attribution, fixture, and witness coverage (read-only, first; go/no-go)
+Hand-build `docs/planning/AUDIT_cfg_outcome_fixture.md` from recorder + URA DB for 12-19..12-25: per CFG edge, URA
+intent (ledger/decision_log/notification rows), cloud switch, `battery_power_w`, `net_power_w`, `solar_production_w`,
+SOC, commanded and local reserve, hand-labeled outcome. Also report:
+- `net_power_w` update cadence and the share of samples older than `DEFAULT_BATTERY_POWER_MAX_AGE_S`;
+- for 16:00-20:00 on each day, the share of minutes where D1's OFF verdict is `undecided` (§D1 band).
+**Gates:** (a) fewer than 3 of 9 "rollbacks" Enphase-side → card framing corrected, D2 still built. (b) `net_power_w`
+stale > 20 % of samples → D1 daytime leg replaced by the night-only rule and Q2 becomes blocking. (c) undecided share
+in peak > 25 % → Q2 becomes blocking.
+- **Verify:** every row's URA-intent column cites a DB row or log line.
+- **Live:** n/a.
 
-### D1: CFG outcome classifier (R3 done right)
-`_classify_cfg_outcome(record, now)` in `energy_write_verify.py`, called from the existing verify sweep for the CFG
-surface. Definitions (all at the battery, by physics):
-- **landed:** commanded ON, headroom ≥ 2 pt, `battery_power_w ≥ +3000` within 300 s of dispatch. Commanded OFF:
-  `battery_power_w < 1000` within 300 s with solar < 500 W.
-- **landed late:** same test first met between 300 s and 1800 s.
-- **never landed:** not met by 1800 s, and intent unchanged the whole time.
-- **rolled back:** landed (physics or cloud read matched), then the cloud switch reads the opposite value AND physics
-  agrees (charging stops for ON) with no URA dispatch of the opposite value in between (checked against the CFG
-  intent ledger `_stamp_cfg_ledger`).
-- **abstain_headroom / abstain_no_power / abstain_solar:** physics cannot speak; fall back to the existing cloud
-  verifier result, unchanged.
-- **Test:** `test_cfg_outcome_landed_night`, `test_cfg_outcome_late`, `test_cfg_outcome_never`,
-  `test_cfg_outcome_rollback_vs_own_off` (12-25 shape: SOC hits reserve, URA turns off → NOT rolled back),
-  `test_cfg_outcome_abstain_headroom`, `test_cfg_outcome_abstain_stale_power`, replay of each D0 fixture row.
-- **Verify (discriminating):** the 12-22 fixture row classifies `rolled_back`; the 12-25 row classifies `landed`
-  then closed by URA's own off. A classifier that only reads the cloud switch labels both "rolled back".
-- **Live:** next night with a CFG charge: strategy attribute `cfg_outcome` = `landed` within 5 min of the ON
-  dispatch. `abstain_no_power` while `battery_power_w` is non-None means the wiring is broken.
+### D1: CFG outcome classifier (R3, physics at the meter and battery)
+`_classify_cfg_outcome(episode, samples, now)` in `energy_write_verify.py`, fed from the existing verify sweep for the
+CFG surface. Every evaluation takes injected `now`.
 
-### D2: One episode, one page, severity by stakes and outcome
-Episode = (surface, commanded value), opened by the first non-OK signal (dispatch failed, not applied, reverted,
-`never_landed`, `rolled_back`), closed by landed / intent change / 6 h cap.
+**Inputs per sample (all W):** `B = battery_power_w` (+ charging), `N = net_power_w` (+ importing), `S =
+solar_production_w`. A sample is valid only if all three are non-None and each entity's age ≤
+`DEFAULT_BATTERY_POWER_MAX_AGE_S`. Otherwise the sample is `missing`.
 
-Stakes class (pure function of surface + context at open, re-evaluated at each TOU boundary):
-| Class | Examples |
-|---|---|
-| **S1 cost-and-safety** | reserve below an active inclement floor or EVSE-hold floor; CFG stuck ON (physics charging) into mid-peak or peak; CFG ON never landed while an inclement pre-onset floor is active |
-| **S2 cost** | off-peak top-up (CFG ON) never landed or rolled back with SOC more than 10 pt below target; arbitrage reserve raise not landed |
-| **S3 low** | CFG ON with headroom < 2 pt; CFG OFF not landed with solar covering; a write that failed but the next attempt landed |
+**Grid-to-battery bounds** (meter balance `N = L + B - S`, house load `L ≥ 0` unknown):
+- lower bound `G_lo = max(0, B - S)` (grid must supply any charge solar cannot; sound with `L ≥ 0`);
+- upper bound `G_hi = max(0, min(B, N))` (grid charge cannot exceed charge or import).
 
-Page matrix (replaces today's per-signal pages for these surfaces):
+**Verdicts per valid sample:**
+- grid-charging: `G_lo ≥ DEFAULT_CFG_OUTCOME_CHARGE_W` (3000);
+- not grid-charging: `G_hi < DEFAULT_CFG_OFF_LANDED_W` (1000);
+- otherwise `undecided` (daytime with solar and moderate import).
+At night `S ≈ 0` so `G_lo = B` and the rule reduces to the measured P2 rule.
+
+**Headroom (ON leg only):** `headroom = R - SOC`, where `R` is the local reserve witness when fresh and equal to the
+commanded reserve, else the commanded reserve `_last_reserve_level`. If a reserve write is pending (pending ladder
+active, or local ≠ commanded), outcome `abstain_reserve_pending`. If `headroom < DEFAULT_CFG_OUTCOME_MIN_HEADROOM_PCT`,
+outcome `abstain_headroom`.
+
+**Outcomes** (window starts at the episode's latest send):
+- **landed:** a valid sample with the target verdict (ON: grid-charging; OFF: not grid-charging) within
+  `DEFAULT_CFG_OUTCOME_WINDOW_S` = 420 (1.2 min max observed + 60 s poll + one 300 s tick of phase).
+- **landed_late:** first met between 420 s and `DEFAULT_CFG_OUTCOME_LATE_S` (1800).
+- **never_landed:** at 1800 s, intent unchanged, and EVERY sample in the window valid and decided and none passed.
+  Any `missing` or `undecided` sample before a pass makes the outcome `undecided_*` instead (INV-W5).
+- **rolled_back:** after landed, the cloud switch reads the opposite value AND two consecutive valid samples show the
+  opposite verdict, with no URA dispatch of the opposite value in between (checked against the intent ledger and the
+  episode's own sends). Sets `episode.rollback_resend_due = True` the first time only.
+- **undecided_no_power / undecided_band / abstain_headroom / abstain_reserve_pending:** physics cannot speak; the
+  episode uses the cloud-fallback outcome (D2 §fallback).
+
+- **Test:** `test_cfg_outcome_landed_night`, `test_cfg_outcome_landed_day_solar` (B=8 kW, S=6 kW, N=3 kW → G_lo=2 kW,
+  undecided; B=12, S=4, N=9 → landed), `test_cfg_outcome_off_landed_peak_solar` (B=5, S=7, N=-2 → G_hi=0, landed),
+  `test_cfg_outcome_off_stuck_peak` (B=16, S=3, N=14 → G_lo=13 kW, grid-charging), `test_cfg_outcome_late`,
+  `test_cfg_outcome_never`, `test_cfg_outcome_none_sample_blocks_never` (INV-W5), `test_cfg_outcome_stale_net_power`,
+  `test_cfg_outcome_rollback_vs_own_off` (12-25 shape → not rolled back), `test_cfg_outcome_abstain_headroom`,
+  `test_cfg_outcome_abstain_reserve_pending`, plus one parametrized test over every D0 fixture row.
+- **Verify (discriminating):** 12-22 row → `rolled_back`; 12-25 row → `landed` then superseded by URA's own `off`. A
+  cloud-only classifier labels both rolled back. A peak OFF with solar export → `landed`; a battery-only classifier
+  that abstains on solar returns no verdict there.
+- **Live:** next CFG charge: `cfg_outcome` = `landed` within 7 min of the ON dispatch. `undecided_no_power` while all
+  three inputs are fresh means the wiring is broken.
+
+### D2: One episode, bounded pages, severity by stakes and outcome
+**Episode** (`WriteEpisode`, verifier dict `_write_episodes[surface]`): opened by the first send of a new value on the
+surface (CFG) or the first non-OK signal (reserve). `episode_id = f"{surface}:{value}:{opened_at_iso}"`, stamped at
+open by the producer and carried on every anomaly row payload and in every NM message tail. Pagers never infer episode
+boundaries from row timing (Bug Class #67). Close reasons: `landed` (outcome landed or cloud-verified OK),
+`superseded` (intent change), `expired` (`DEFAULT_WRITE_EPISODE_MAX_S`).
+
+**Stakes** (pure function at open, re-evaluated at each TOU boundary and at each outcome change):
+| Class | CFG | Reserve |
+|---|---|---|
+| **S1 cost-and-safety** | OFF not landed (grid-charging verdict) in mid-peak or peak; ON never landed while an inclement pre-onset floor is active | Commanded value is an inclement floor or EVSE-hold floor and the local witness reads below it |
+| **S2 cost** | ON never landed or rolled back with `commanded_reserve - SOC > DEFAULT_TOPUP_S2_GAP_PCT` | Any other reserve raise not landed by `WRITE_VERIFY_NM_CRITICAL_AFTER_S` |
+| **S3 low** | ON with headroom below the S2 gap; OFF not landed off-peak; any write that failed then landed | Reserve lower not landed |
+"Target" in S2 is the commanded reserve (`_last_reserve_level`), because CFG charges to the reserve.
+
+**Outcome sources per surface:**
+- CFG: D1 outcome. **Fallback** when D1 is undecided/abstain: the cloud verifier's signals map onto the same
+  classes (`persistent_mismatch` → never_landed, `reverted` → rolled_back, verify OK → landed), the page text says
+  "not confirmed at the battery", and it routes through the episode exactly like a physics outcome (one page).
+- Reserve: the existing local reserve witness verifier (A10): verify OK → landed; `persistent_mismatch` at
+  `WRITE_VERIFY_NM_CRITICAL_AFTER_S` → never_landed; `reverted` → rolled_back; pending ladder standdown → never_landed.
+
+**Page matrix:**
 | Outcome | S1 | S2 | S3 |
 |---|---|---|---|
-| landed late | summary line | summary line | log only |
-| never landed (at 1800 s) | one CRITICAL | one HIGH | summary line |
-| rolled back | one CRITICAL | one HIGH (names the rollback time and that URA re-sent) | summary line |
-| dispatch failed (502/503, DNS) | no page until never-landed fires | same | same |
-| close after a page | one INFO "landed at HH:MM" on the channels paged | same | none |
+| landed late | none (anomaly row + attribute) | none | none |
+| never landed | one CRITICAL | one HIGH | none |
+| rolled back | one CRITICAL | one HIGH (names rollback time and that URA re-sent) | none |
+| dispatch failed (502/503/DNS) | no page until never_landed/rolled_back | same | same |
+| S2 episode already paged HIGH, stakes rise to S1 | one CRITICAL escalation (the only second page) | — | — |
+| close after a page | one INFO on the channels paged, text by reason (below) | same | none |
 
-- HIGH does not enter the CRITICAL repeat engine (A15). S1 CRITICAL uses the existing ack/repeat machinery
-  unchanged; it is the only energy write page that can repeat (operator Q1).
-- Existing per-signal NM calls for CFG and reserve (`:795`, `:1091`, `:1392`, `:1422`, the self-heal-loop page,
-  `record_dispatch_failed` HIGH) route through the episode: anomaly rows stay as today (one per signal; the anomaly
-  log is the evidence trail), only NM is collapsed. Builder enumerates every NM site in `energy_write_verify.py`
-  and `energy.py` with `alert_type` in the envoy-write family and routes each, or documents why not (Bug Class #53).
-- The pending reserve ladder's own STAND-DOWN CRITICAL (`:2843-2880`) is S1 by definition and stays.
-- **Test:** `test_episode_one_page_12_23_replay` (21 failures → 0 pages if OFF landed before mid-peak; 1 HIGH if not),
-  `test_episode_late_is_summary`, `test_episode_rollback_one_page`, `test_episode_s1_peak_escalates_once`,
-  `test_episode_close_notice`, `test_episode_intent_change_closes`.
-- **Verify (discriminating):** the 12-22 replay yields exactly 1 HIGH + 1 close INFO. Today's code yields 4+ CRITICAL
-  rows x4 channels. A fix that only dedups by day would yield 1 CRITICAL, not HIGH.
-- **Live:** `notification_log` over the 7 days after deploy: energy `envoy_write_verification` CRITICAL rows ≤ the
-  number of S1 episodes (expected 0-1); baseline 119 in 30 d.
+Close notice text: `landed` → "landed at HH:MM (battery charging N kW)" or "(reserve reads R)"; `superseded` → "URA
+changed the command at HH:MM; the earlier write is no longer needed"; `expired` → "still not confirmed after 6 h; URA
+stopped re-sending; next decision takes over".
 
-### D3: Re-send backoff (#2)
-One gate at the dispatch tap, before the service call, for CFG and reserve writes:
-- Key (surface, value). If value differs from the last dispatched value for the surface: **dispatch, reset the
-  schedule** (INV-W1).
-- Same value while the episode is open: allow re-sends at `DEFAULT_WRITE_RESEND_BACKOFF_S = (300, 600, 1200, 2400,
-  3600)` after the episode opened, then every 3600 s. Reset on landed (D1) or cloud-verified OK.
-- **TOU-boundary bypass:** one immediate re-send when the stakes class rises (S2 → S1, e.g. CFG stuck ON at 05:00
-  mid-peak). This is the case that costs money.
-- **Rollback:** the first re-send after a rollback is immediate (the 11-14 re-dispatch landed in 37 s). A second
-  rollback in the same episode enters the backoff schedule.
-- The pending reserve ladder's `force_redispatch` (900/1800/3600) is EXEMPT (already a backoff); the gate must not
-  double-count it. The CFG intent ledger is stamped exactly as today whether or not the gate suppresses the call
-  (INV-W4; EV hold stays fail-closed).
-- Degraded-telemetry suppression at `energy_battery.py:8733` is unchanged and runs first.
+**Repeat:** S1 CRITICAL pages once. It uses hazard `envoy_write_episode`, added to NM's no-repeat check beside
+`_exterior_person_no_repeat` (`notification_manager.py:4225`); the slot and ack still work. Knob
+`WRITE_EPISODE_S1_REPEAT_UNTIL_ACK = False`; True removes the hazard from the no-repeat check (today's engine).
+
+**Composition with `_maybe_fire_nm`:** the episode gate WRAPS the daily latch. At the top of `_maybe_fire_nm`, when
+`WRITE_EPISODE_PAGING_ENABLED` and `(surface, alert_type)` is ROUTED below, the call is recorded on the open episode as
+evidence and returns without sending. Episode pages are sent by `_fire_episode_page(episode, kind)`, which calls
+`_send_nm_alert` directly with hazard `envoy_write_episode` (no daily latch; the episode bounds it). KEPT alert types
+go through the daily latch unchanged.
+
+| Site | alert_type | Decision | Reason |
+|---|---|---|---|
+| `:783` | cloud_write_leg_unavailable | ROUTED | write-landing signal |
+| `:895` | self_heal_starvation | ROUTED | write-landing signal |
+| `:1081` | mismatch | ROUTED | write-landing signal |
+| `:1381` | reverted | ROUTED | rolled_back source |
+| `:1412` | persistent_mismatch | ROUTED | never_landed source |
+| `:1721` | dispatch_failed | ROUTED | no page on failure alone |
+| `:1774` | write_churn | KEPT | trip-wire on URA's own behavior; must stay loud (flap backstop) |
+| `:1848` | ev_toggle_tripwire | KEPT | not a battery write |
+| `:2269` | reserve_enforced_divergence | ROUTED (reserve) | write-landing signal for reserve |
+| `:2665` | hardware_noncompliance | KEPT (CRITICAL, own per-episode latch `:2644-2647`) | physical fault (discharging below commanded floor), not a write-landing event |
+| `:2857` | pending_write_stuck / _final | ROUTED (reserve) | ladder attempts are evidence |
+| `:2909` | pending_write_standdown | ROUTED (reserve) as never_landed | becomes the reserve episode's one page; no second page |
+Anomaly rows are unchanged at every site (evidence trail); they gain `episode_id` in the payload. Builder re-greps
+`_maybe_fire_nm(` and `_send_nm_alert(` across `energy*.py`; any site not in this table is a build blocker.
+
+- **Test:** `test_episode_12_23_replay_pages` (21 failures; OFF landed before mid-peak → 0 pages; not landed into
+  mid-peak with grid-charging → 1 CRITICAL), `test_episode_12_22_replay_one_high_one_close`,
+  `test_episode_landed_late_no_nm`, `test_episode_s2_to_s1_escalates_once`, `test_episode_close_text_by_reason`,
+  `test_episode_fallback_routes_once`, `test_episode_reserve_standdown_single_page`,
+  `test_episode_kept_sites_unchanged` (churn, ev_toggle, hardware_noncompliance), `test_episode_s1_no_repeat`,
+  `test_episode_id_on_anomaly_and_nm`, `test_episode_paging_kill_byte_identical`.
+- **Verify (discriminating):** 12-22 replay → exactly 1 HIGH + 1 close INFO, and distinct ROUTED alert_types for the
+  episode reach NM 0 times. Today it yields 4+ CRITICAL across distinct alert_types × channels. A day-dedup-only fix
+  yields 1 CRITICAL, not HIGH.
+- **Live:** one-shot `notification_log` query at disposition: CRITICAL rows with hazard `envoy_write_verification`
+  or `envoy_write_episode` ≤ count of S1 episodes in the anomaly log; baseline 119 in 30 d.
+
+### D3: CFG re-send backoff (#2)
+**Scope:** CFG only. Reserve re-sends are already gated by `_overlay_should_send` (`energy.py:6555`, sites :6716,
+:6835), `_reserve_emit_value` (`energy_battery.py:403`) and the pending ladder; `force_redispatch` is reserve and
+out of scope.
+
+**Site:** `_cfg_resend_gate(action_spec, now)` is called inside `_execute_service_action` (`energy.py:9215`) right
+after the backstop drop (:9239) and before `async_call`. Every caller of the function is covered, so no CFG write can
+bypass it. It acts only when `target` equals the CFG write entity (`_get_entity("charge_from_grid", role="write")`).
+
+**Schedule** (offsets from episode open, the opening send at offset 0):
+`DEFAULT_CFG_RESEND_OFFSETS_S = (300, 900, 2100, 4500)`, i.e. re-sends allowed at +5, +15, +35, +75 min; after the last
+offset, every `DEFAULT_CFG_RESEND_TAIL_INTERVAL_S` = 3600 s until the episode closes. Overdue slots collapse to one send.
+
+**Precedence for one tick** (first match wins):
+1. Upstream: degraded-telemetry suppression (`energy_battery.py:8733`) already removed the action; the gate never sees it.
+2. Kill: `DEFAULT_CFG_RESEND_OFFSETS_S == ()` → send (today's behavior).
+3. Value differs from the last CFG value dispatched → send; close the prior episode `superseded`; open a new one.
+4. No open episode for this value (expired or none) → send; open a new one.
+5. `episode.rollback_resend_due` and `CFG_ROLLBACK_IMMEDIATE_RESEND` → send; clear the flag. Does not consume a slot.
+   The flag is set by D1 in the verify sweep and consumed on the next strategy tick (≤ 300 s later).
+6. Stakes rose since the last send, bypass unused, and `CFG_STAKES_RISE_BYPASS` → send; mark used. No slot consumed.
+7. `now ≥ opened_at + next unused offset` (or tail interval since last send) → send; consume the slot.
+8. Else suppress.
+
+**A suppressed send:** returns `None` from `_execute_service_action` and sets `action_spec["_resend_suppressed"] = True`.
+In `_tap_write_verifier`'s CFG branch (`energy.py:11881`): the ledger IS stamped (`_stamp_cfg_ledger`, same value);
+`_note_battery_dispatch_outcome` is NOT called (no new dispatch result, no `record_dispatch_failed`, no churn count);
+`verifier.schedule` is NOT called (the record from the last real send stays live); `episode.suppressed += 1`; one
+DEBUG log line. `_self_heal_consecutive` (:831) therefore grows slower, so `self_heal_starvation` fires later; that
+site is ROUTED, so the episode governs paging either way.
+
 - **Test:** `test_backoff_first_write_immediate`, `test_backoff_intent_change_immediate`,
-  `test_backoff_schedule_12_23_replay` (≤ 6 sends in 101 min), `test_backoff_tou_bypass_once`,
-  `test_backoff_rollback_immediate_then_schedule`, `test_backoff_ledger_still_stamped`,
-  `test_backoff_force_redispatch_exempt`, `test_backoff_kill_switch_byte_identical`.
-- **Verify (discriminating):** under a 502 episode the churn trip-wire (A3) stays silent; today it fires at 12/h.
-- **Live:** the next failed CFG write shows re-send times at +5/+10/+20/+40 min in the HA log, not every 5 min.
-
-### D4: Breaker physics leg, tighten-only
-In `_execute_breaker_safe_dispatch` (`energy.py:8691`): if `battery_power_w ≥ DEFAULT_CFG_OUTCOME_CHARGE_W` and solar
-< eps, treat grid charge as ON for the EV-resume guard, whatever the cloud switch or ledger says. Covers the measured
-6-min post-OFF charging (12-22) and any Enphase-autonomous grid charge.
-- **Test:** `test_breaker_physics_holds_ev_after_cfg_off`, `test_breaker_physics_never_releases`,
-  `test_breaker_physics_none_power_no_effect`, config extremes (threshold 0 = off, threshold huge = never).
-- **Verify (discriminating):** EV resume is blocked during the 6-min tail; with the leg off it resumes at the next tick.
-- **Live:** strategy attribute `breaker_physics_hold` true during the tail after the next CFG OFF at night with SOC
-  below reserve.
+  `test_backoff_offsets_12_23_replay` (≤ 6 sends in 101 min, sends at +0/+5/+15/+35/+75),
+  `test_backoff_rollback_flag_once`, `test_backoff_stakes_bypass_once`, `test_backoff_precedence_same_tick` (rollback
+  flag and slot both due → one send, slot not consumed), `test_backoff_suppressed_stamps_ledger_skips_schedule`,
+  `test_backoff_reserve_untouched`, `test_backoff_covers_all_callers` (CFG action via a non-battery caller is gated),
+  `test_backoff_kill_byte_identical`, config extremes (single offset; offsets beyond the episode cap).
+- **Verify (discriminating):** in the 12-23 replay the churn trip-wire stays silent (5 sends), where today it fires at
+  12/h. A gate placed in the strategy instead of the pre-call site fails `test_backoff_suppressed_stamps_ledger_skips_schedule`.
+- **Live:** next failed CFG write: HA log `Energy: executed switch.turn_*` lines at +0/+5/+15/+35 min, DEBUG
+  suppression lines between.
 
 ### D5: Episode and outcome surfaced (display)
-Strategy sensor attributes `cfg_outcome`, `cfg_outcome_at`, `write_episode` {surface, value, opened_at, attempts,
-next_resend_at, stakes, outcome, paged}. Episode open/close as one anomaly row each (`write_episode_open`,
-`write_episode_close`), batched through the existing write queue (no per-tick rows).
+Strategy attributes `cfg_outcome`, `cfg_outcome_at`, `write_episode` {episode_id, surface, value, opened_at, sends,
+suppressed, next_resend_at, stakes, outcome, pages}. Anomaly rows `write_episode_open` / `write_episode_close` (one each
+per episode) through the existing write queue; `cfg_outcome_witness_silent` trip-wire (§4).
+- **Test:** `test_episode_attributes_shape`, `test_witness_silent_tripwire` (fires at threshold, not below).
 - **Live:** attributes present and non-null after the first CFG dispatch post-restart.
+
+### Test discipline (all deliverables)
+Every test injects `now`. Tests drive the real `BatteryStrategy` and the real `WriteVerifier` with stubbed HA state,
+never a fake coordinator (v5.8.0 incident). One end-to-end replay, `test_e2e_d0_fixture_replay`, feeds each D0 fixture
+day through strategy tick → `_execute_service_action` gate → tap → verifier → classifier → NM, and asserts send count,
+outcome, and NM rows per episode against the fixture. Tier-3 mutation targets: the gate call in
+`_execute_service_action`, the tap's suppressed branch, the classifier bounds, `_maybe_fire_nm` wrap, each ROUTED site,
+the NM no-repeat hazard.
 
 ---
 
-## 6. Knobs (all rung 1, module constants in `energy_const.py`; review-gated because they are protocol and physics
-thresholds against an external API)
+## 6. Knobs (all rung 1, `energy_const.py`; protocol and physics thresholds against an external API, change needs review)
 
 | Name | Value | Why | Kill |
 |---|---|---|---|
-| `DEFAULT_CFG_OUTCOME_CHARGE_W` | 3000 | P2: idle ≤ 180 W, landed ~16,000 W | `<= 0` disables D1 and D4 |
-| `DEFAULT_CFG_OUTCOME_WINDOW_S` | 300 | P2: max 1.2 min | — |
-| `DEFAULT_CFG_OUTCOME_LATE_S` | 1800 | 2x verify window | — |
-| `DEFAULT_CFG_OUTCOME_MIN_HEADROOM_PCT` | 2 | P2: 1-pt headroom produced no charge | — |
-| `DEFAULT_CFG_OUTCOME_SOLAR_EPS_W` | 500 | OFF leg confounded by solar | — |
-| `DEFAULT_CFG_OFF_LANDED_W` | 1000 | charging below this = stopped | — |
-| `DEFAULT_WRITE_RESEND_BACKOFF_S` | (300, 600, 1200, 2400, 3600) | 12-23: 21 sends in 101 min | empty tuple = today's every-tick re-send |
-| `DEFAULT_WRITE_RESEND_MAX_INTERVAL_S` | 3600 | cap | — |
+| `DEFAULT_CFG_OUTCOME_CHARGE_W` | 3000 | idle ≤ 180 W, landed ~16 kW | `<= 0` disables D1 (all outcomes fall back to cloud) |
+| `DEFAULT_CFG_OFF_LANDED_W` | 1000 | below this, not grid-charging | — |
+| `DEFAULT_CFG_OUTCOME_WINDOW_S` | 420 | 1.2 min + 60 s poll + tick phase | — |
+| `DEFAULT_CFG_OUTCOME_LATE_S` | 1800 | 2× verify window | — |
+| `DEFAULT_CFG_OUTCOME_MIN_HEADROOM_PCT` | 2 | 1-pt headroom produced no charge | — |
+| `DEFAULT_CFG_RESEND_OFFSETS_S` | (300, 900, 2100, 4500) | 12-23: 21 sends in 101 min | `()` = today's every-tick re-send |
+| `DEFAULT_CFG_RESEND_TAIL_INTERVAL_S` | 3600 | cap after last offset | — |
+| `CFG_ROLLBACK_IMMEDIATE_RESEND` | True | 11-14 re-dispatch landed in 37 s | False = rollback waits for the schedule |
+| `CFG_STAKES_RISE_BYPASS` | True | stuck ON into peak costs money now | False = no bypass |
 | `DEFAULT_WRITE_EPISODE_MAX_S` | 21600 | 6 h close cap | — |
-| `WRITE_EPISODE_PAGING_ENABLED` | True | D2 switch | False = today's per-signal paging |
-| `DEFAULT_TOPUP_S2_GAP_PCT` | 10 | S2 vs S3 boundary | — |
-| `DEFAULT_CFG_WITNESS_SILENT_NIGHTS` | 3 | zero-fire trip-wire | `<= 0` off |
+| `WRITE_EPISODE_PAGING_ENABLED` | True | D2 switch | False = today's per-signal paging (byte-identical) |
+| `WRITE_EPISODE_S1_REPEAT_UNTIL_ACK` | False | energy is not life-safety; operator opt-in | True = today's repeat engine for S1 |
+| `DEFAULT_TOPUP_S2_GAP_PCT` | 10 | S2 vs S3 | — |
+| `DEFAULT_CFG_WITNESS_SILENT_NIGHTS` | 3 | zero-fire trip-wire threshold | `<= 0` off |
+| `DEFAULT_CFG_WITNESS_SILENT_WINDOW_D` | 7 | trip-wire window and re-fire spacing | — |
+D0 gate thresholds (20 %, 25 %) are one-shot audit criteria, not runtime numbers.
 
 ---
 
-## 7. Emission and decision sites (builder re-greps; this list is a hypothesis)
-- CFG writes: `energy_battery.py:7484` (de-escalate off), `:8788` (ON), `:8828` (OFF). EV switch writes in
-  `energy.py:10866-11068` target `switch_entity` / `entity_id` of chargers, not CFG; builder confirms.
-- Reserve writes: `energy_battery.py:8494`, `:9174` (`force_redispatch`, exempt), timer path into `energy.py:11840`.
-- Dispatch tap (single gate site for D3): `energy.py:11840-11905`; the gate must sit before the service call, so the
-  builder finds the call site that produces `dispatch_result` and anchors there (wire-in anchor mandatory).
-- NM sites to route through D2: `energy_write_verify.py:795, 1091, 1392, 1422, 1731, 1783, 1859, 2278, 2843-2880`
-  and the self-heal-loop page (grep `self-heal loop`). Each gets a decision row: ROUTED or KEPT (with reason).
+## 7. Emission and decision sites (builder re-greps; the list is a hypothesis)
+- CFG writes: `energy_battery.py:7484`, `:8788`, `:8828`, all dispatched through `_execute_service_action`. Builder
+  greps every `_execute_service_action(` caller (`energy.py:5150, 8089-8420, 8873, 11096`, ...) and the backstop
+  confirms CFG cannot be reached another way (`test_backoff_covers_all_callers`).
+- Reserve writes (not gated by D3): `energy_battery.py:8494`, `:9155` (`force_redispatch`), `energy.py:6716`, `:6835`.
+- D3 gate: `energy.py` `_execute_service_action` after the backstop (:9239), before `async_call` (:9255). Suppressed
+  branch: `_tap_write_verifier` CFG branch (:11881-11905).
+- NM: the 12 `_maybe_fire_nm` sites in the D2 table; wrap at `_maybe_fire_nm` (:1867); episode pages via
+  `_send_nm_alert` (`energy.py:12025`); NM no-repeat check `notification_manager.py:4225`.
+- Classifier inputs: `energy_battery.py:2576`, `:2693`, `:2731`; freshness helper at `:2594`.
 
 ---
 
 ## 8. Non-goals
-- No HTTP-status mapping (G3), no repair-issue listener (R2 follow-up), no token alert (R5), no R4 reads, no R6
-  retirement. Cards stay as they are.
-- No use of `cloud_reachable` / `cloud_error_code` / `service_status` as gates (falsified by the audit).
-- No change to any reserve or CFG value, `_floor_reserve`, `_result`, `is_reserve_verifiable`,
-  `CONF_RESERVE_VERIFIABLE_MAX_AGE_S`, or the intent ledger semantics.
-- No stream re-enable; no second command path.
-- No persistence of episodes across restart (a restart mid-episode can produce one extra page; accepted, same posture
-  as v5.109.17 known limits).
-- No reserve physics witness (the local reserve witness already covers it).
+- **Breaker physics leg (old D4):** split out, §12.
+- **Value flapping** (ON/OFF/ON when SOC touches the reserve and the reserve rises): every value change sends
+  (INV-W1). Backstop: the KEPT `write_churn` trip-wire (`:1774`, `DEFAULT_BATTERY_WRITE_CHURN_MAX_PER_H` = 12/h).
+- **Reserve re-send backoff:** already gated three ways.
+- **`force_redispatch`:** out of scope (reserve, has its own 900/1800/3600 ladder).
+- **DTG reconciler (`energy_dtg.py`):** out of scope. It writes Enphase DTG entities with its own `_safe_notify`. A DTG
+  502 is the same failure class; carded as EC-DTG-WRITE-EPISODE-1 (revival trigger: a DTG write-failure page storm,
+  or DTG schedule re-enabled).
+- No HTTP-status mapping (G3), repair-issue listener, token alert (R5), R4 reads, R6 retirement.
+- No `cloud_reachable` / `service_status` gates. No stream re-enable; no second command path.
+- No change to any reserve or CFG value, `_floor_reserve`, `_result`, `is_reserve_verifiable`, the intent ledger, or
+  `_deferred_episode_open`.
+- No persistence of episodes or backoff across restart. After a restart the first tick sends (no backoff state) and a
+  still-failing write may page once more.
 
 ## 9. Tier
-**Tier 3.** Triggers: battery write path, the breaker chokepoint (D4), a shared verifier primitive with many NM and
-dispatch sites (Bug Class #53 risk), cost-and-safety surface. Two plan reviews (completeness; adversarial build
-prediction) plus framing G (goal fidelity vs the operator's three asks). Build: `ura-super-builder`. Code review:
-A/B/C(mutation per site: gate, classifier, each routed NM site, breaker leg)/D, orchestrator mutation re-run,
-operator checkpoint before deploy. D4 can split into its own Tier-3 cycle if review finds the chokepoint change
-grows; D0-D3 + D5 still ship together.
+**Tier 3.** Triggers: battery write path, a shared verifier primitive with 12 NM sites (Bug Class #53), a shared
+pre-call site used by every service call, an NM repeat-engine touch, cost-and-safety surface. Build:
+`ura-super-builder`. Code review A/B/C (per-site mutation: gate call, suppressed tap branch, classifier bounds,
+`_maybe_fire_nm` wrap, each ROUTED site, no-repeat hazard)/D + framing G, orchestrator mutation re-run, operator
+checkpoint before deploy.
 
 ## 10. Open operator questions
-1. **Q1:** Should an S1 energy CRITICAL repeat until acked (today's engine), or page once like S2? Default in this
-   plan: repeat (existing machinery), S2 never repeats.
-2. **Q2:** Do the S1 examples match your sense of "severe"? In particular: CFG stuck ON into mid-peak with the
-   battery charging (S1) vs SOC already at reserve (S3, no cost, as on 12-23).
-3. **Q3:** O1, the Enphase app CFG schedule look. Can you check it before the build, or should D0 note it as
-   unverified?
-4. **Q4:** Landed-late summary: daily digest line is the default. Want it at all?
+1. **Q1 (has a default):** S1 energy CRITICAL pages once (default). Want repeat-until-ack instead? It is one knob.
+2. **Q2:** D1 covers night CFG fully and daytime where the meter balance is decisive. In the undecided band (daytime,
+   battery charging, import moderate), #4 falls back to the cloud, labeled "not confirmed at the battery". D0
+   measures how often that happens in 16:00-20:00. Accept that limit, or should a house-load sensor be added as a
+   fourth input to narrow it (a follow-up)?
+3. **Q3:** Do the S1 examples match "severe"? CFG stuck ON into peak while grid-charging = S1; SOC already at
+   reserve = S3.
+4. **Q4:** O1 Enphase app CFG schedule look: before build, or D0 marks it unverified?
 
 ## 11. Plan completion
-Carried from the prior plan and NOT in this cycle: R2 follow-up, R4, R5, R6, P3, P4 (all on their existing cards).
-P1 retired for now (stream NO-GO); revival trigger: the stream is back with > 24 h of data, then compare against the
-native witness as a second witness.
+Not in this cycle: breaker physics leg (§12), DTG episodes (EC-DTG-WRITE-EPISODE-1), R2 follow-up, R4, R5, R6, P3, P4.
+On ship, A11 (`p1_adjust.md:139`, R3 Live criterion) closes via D1's Live criterion. Prior-plan A3 moves to §12. P1
+retired (stream NO-GO); revival: stream back with > 24 h data, then compare as a second witness.
+
+---
+
+## 12. PARKED to a separate cycle: breaker physics leg (card EC-BREAKER-PHYSICS-HOLD-1)
+Measured exposure: 12-22 the battery charged 16 kW for 6 min after the cloud read `off`; an EV resumed in that gap
+stacks 16 + 7.4 kW + base.
+
+**Invariant (INV-B1, tighten only and narrow):** the physics hold can only add an EV pause/start-block. It never
+changes `grid_charge_intent`, any `grid_charge_on=` argument, the R2-8 page, the intent ledger, or any reserve/CFG
+value, and it never releases an existing hold. Falsify: any input where a downstream `grid_charge_on` consumer sees a
+different value than develop.
+
+**Requirements carried from review:**
+- **Both consumers** (completeness H1): `_execute_breaker_safe_dispatch` (`energy.py:8691`, `pause_reason` at
+  :8825-8835) AND the EV-start gate `_cfg_breaker_blocks_ev_start()` (:9156, used at :9013). One helper, two call sites,
+  test `test_breaker_physics_blocks_ev_start_path`.
+- **Separate local** (build-prediction HIGH-1): a local `physics_charge_hold` feeds only `pause_reason`; it must not
+  OR into `grid_charge_intent` (:8807), which flows to `energy.py:8324, 8338, 8387, 8411, 8420, 8939, 8967` and
+  `_note_cfg_unknown_forced`. Test: every one of those receives develop's value.
+- **Input:** D1's grid-charging verdict (`G_lo ≥ CHARGE_W`), so solar charging never holds EVs.
+- **Discharge:** the hold releases when the verdict is not grid-charging for 2 consecutive valid samples, or a sample
+  goes missing (then the existing ledger/cloud rules govern). If Enphase grid-charges with no URA intent for >
+  30 min, one HIGH page (autonomous grid charge), no repeat.
+- **Prior-plan A3** (stale `off` read is not provably off, `p1_adjust.md:131`): in scope for that cycle.
+Revival trigger: this cycle ships with D1 live-validated (the verdict it consumes exists).
+
+---
+
+## 13. Review resolution
+| Finding | Change |
+|---|---|
+| Completeness H1 (second breaker consumer) | D4 split out; §12 requires both sites + test |
+| Completeness H2 (reserve gates missed) | D3 CFG only; reserve gates cited §1.2/§1.3; :6716/:6835 in §7 |
+| Completeness M1 (post-dispatch site) | Gate in `_execute_service_action`; suppressed-send semantics specified (D3) |
+| Completeness M2 (`_deferred_episode_open`) | Sibling `_write_episodes`; non-goal not to touch it |
+| Completeness M3 (12 NM sites, daily latch) | Full 12-site table incl. :2665 KEPT and :2909 ROUTED; gate wraps the latch; criterion counts alert_types |
+| Completeness M4 (flap) | Non-goal with churn trip-wire backstop; INV-W2 scoped to same value |
+| Completeness M5 (summary channel) | Landed-late NM line dropped; anomaly + attribute only |
+| Completeness M6 (DTG, force_redispatch) | Both explicitly out of scope (§8), DTG carded |
+| Completeness LOWs | Trip-wire window knob; kill knobs for rollback and bypass; `is_reserve_verifiable` unchanged (§4); A11 closes on ship (§11) |
+| Build-pred HIGH-1 (D4 widening) | §12 separate local, consumer list, discharge rule |
+| Build-pred HIGH-2 (backoff ambiguity) | Offsets from open, precedence list, D1→gate flag crossing, slot accounting, gate site fixed |
+| Build-pred G1 (witness abstains at peak) | Meter-balance bounds in D1; residual band measured in D0; Q2 |
+| Build-pred M1 (escalation) | At most one S2→S1 escalation page; INV-W3 restated |
+| Build-pred M2 (reserve never-landed) | Reserve outcome sources from the local witness verifier (D2) |
+| Build-pred M3 (abstain fallback) | Fallback routes through the episode, one page, labeled |
+| Build-pred M4 (close text, #67) | Close text per reason; `episode_id` stamped by producer |
+| Build-pred M5 (headroom input, target) | `R` defined (local if fresh and equal, else commanded; pending → abstain); target = commanded reserve |
+| Build-pred M6 (None in window) | INV-W5; any missing sample forbids never_landed |
+| Build-pred M7 (repeat default) | S1 pages once; opt-in knob; NM no-repeat hazard |
+| Build-pred LOWs | Injected `now`, real strategy + verifier, e2e D0 replay; window 420 s; S2 reserve threshold defined; restart behavior stated |
+| Framing G (D4 over-build) | D4 parked to §12 |
