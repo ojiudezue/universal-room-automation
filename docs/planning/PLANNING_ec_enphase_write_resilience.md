@@ -2,7 +2,7 @@
 
 Card: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1. Written 2026-12-25 by ura-planner, revised the same day after two Tier-3
 plan reviews (`review_plan_ec_write_resilience_completeness.md`, `review_plan_ec_write_resilience_buildpred.md`).
-Status: REVISED, awaiting operator go before build. This cycle = D0, D1, D2, D3, D5. The breaker physics leg (old D4)
+Status: REVISED twice (reviews, then operator answers 2026-12-25), awaiting operator go before build. This cycle = D0, D1, D2, D3, D5. The breaker physics leg (old D4)
 is split out to §12, PARKED to a separate cycle.
 
 Operator direction (verbatim, 2026-12-25): "Ok and make sure #4 is right #2 needs a backoff for sure and the paging
@@ -27,10 +27,13 @@ HVAC and presence state-of-play docs: not read, not touched (energy only; no HVA
 3. **CFG only charges up to the reserve.** A CFG `on` with SOC within 1 pt of the reserve produces no physics. Two of
    the nine audit "rollbacks" (12-19 02:49, 12-25 03:28) fit URA's own `off` after SOC hit the reserve. D0 checks this
    against URA's ledger.
-4. **Backoff is CFG only.** Reserve re-sends are already gated three ways (`_overlay_should_send`,
-   `_reserve_emit_value`, pending ladder). D3 adds one gate inside `_execute_service_action`.
-5. **Paging.** One episode, at most one page plus at most one escalation page plus at most one close notice. S1 pages
-   once by default. Repeat-until-ack is an opt-in knob. Landed-late sends no NM.
+4. **Backoff is CFG only**, capped exponential from episode open (5, 10, 20, 40 min steps, cap 60 min), reset on
+   landed, no jitter, and never sent while the Enphase integration itself is backing off or unreachable. Reserve
+   re-sends are already gated three ways. D3 sits inside `_execute_service_action`. enphase_ev error keys map to
+   plain text; `battery_settings_update_debounced` is wait, not fail.
+5. **Paging (operator: "Page once. Page when resolved").** One episode: at most one page, one S2→S1 escalation, and
+   one close notice. Repeat-until-ack is an opt-in knob, default off. Landed-late goes to the next summary without a
+   push, via a small `summary_only` hook on `async_notify` (§D2).
 6. **Config-first:** no URA knob fixes rollbacks or 502s. One Enphase-side check (O1) is worth doing but does not block.
 
 ---
@@ -81,8 +84,9 @@ no new reserve or CFG value; `_result`, `_floor_reserve` and the intent ledger a
 | Stakes function | **BUILD** pure `_episode_stakes(surface, value, ctx)`; context REUSES TOU period, inclement floor, EVSE-hold state | grep `severity` in verifier: literals only |
 | Page-once CRITICAL | **EXTEND** NM's hazard-keyed no-repeat check (`notification_manager.py:4225`) with one more hazard, `envoy_write_episode`, gated by a knob | Precedent: exterior_person D3 |
 | Page dispatch | **REUSE** `_send_nm_alert` via `_maybe_fire_nm` | — |
-| Landed-late summary NM line | **DROPPED.** No verified digest-only NM entry point (LOW severity routing depends on recipient prefs). Landed-late goes to the anomaly row + strategy attribute only | completeness M5, Q4 closed |
-| Cloud-health sensor | **NOT a gate** (flaps; stayed `ok` through 502s); advisory attribute only | Audit |
+| Landed-late summary line | **EXTEND** NM: `_queue_summary_row` (`notification_manager.py:9182`) already holds one item per recipient for the next summary (`bucket_outcome=held_for_summary`, `:501`, `:9251`) and `_fire_held_summary` (`:9896`) delivers it. Today it is reached only via quiet-hours/DND branches (`:2696-2712`, `:2858`, `:3133`). Minimal hook: keyword `summary_only: bool = False` on `async_notify` (`:2338`); when True, run the same per-person loop as `:2699-2712` (respecting `_v1_explicit_stop` and the row guards) and return, regardless of quiet hours. `_send_nm_alert` (`energy.py:12025`) passes it through. Default False = byte-identical | Operator wants it ("Sure") |
+| Enphase integration backoff state | **REUSE, as a send-deferral input only** (D3): `binary_sensor.*cloud_reachable` (translation_key `cloud_reachable`), `sensor.*cloud_backoff_ends` (`cloud_backoff_ends`, device_class TIMESTAMP, `enphase_ev/sensor.py:3588`), `sensor.*service_status` (`site_service_status`); all platform `enphase_ev`. Resolved via the entity registry by (platform, translation_key), never by entity_id. Not used for verdicts or paging (they flap and stayed `ok` through 502s) | Live registry read 2026-12-25; audit: nothing reads them today |
+| enphase_ev error keys | **REUSE** `dispatch_result.translation_key` (already threaded, `energy.py:9262-9267`); keys verified in `enphase_ev/translations/en.json:208, 265, 268` | R2 follow-up folded in |
 | Strategy attributes | **EXTEND** `last_verified_write_charge_from_grid` family on `sensor.ura_energy_coordinator_battery_strategy` | Old R3 Live criterion |
 | New CONF_* | **NONE.** All numbers rung 1 (§6) | — |
 
@@ -135,12 +139,14 @@ verdict is undecided.
 
 - **INV-W1 (no lost first write):** a CFG write whose value differs from the last value dispatched for CFG is sent on
   the tick the strategy produces it. Falsify: any path where the gate holds an ON→OFF or OFF→ON change.
-- **INV-W2 (bounded same-value re-sends):** within one CFG episode, sends of the same value in the first 3600 s after
-  open are at most 1 (opening send) + 3 (offsets ≤ 3600 s) + 1 (rollback re-send) + 1 (stakes-rise bypass) = 6.
+- **INV-W2 (bounded same-value re-sends):** within one CFG episode with no landed verdict, sends of the same value in
+  the first 3600 s after open are at most 1 (opening send) + 3 (slots at +5/+15/+35 min) + 1 (rollback re-send) + 1
+  (stakes-rise bypass) = 6, and no send occurs while the integration's backoff end is in the future (except an intent
+  change).
   Falsify: the 12-23 replay (21 failed `turn_off` in 101 min) produces more than 6 sends in 101 min. Value flapping
   is outside W2 (non-goal, §8) and is caught by the existing churn trip-wire.
 - **INV-W3 (bounded pages per episode):** one episode produces at most one first page, at most one escalation page
-  (only S2→S1), and at most one close notice, across all 12 NM sites. Landed-late produces zero NM. Falsify: replay of
+  (only S2→S1), and at most one close notice, across all 12 NM sites. Landed-late produces zero pushes (summary line only). Falsify: replay of
   12-22 or 12-23 produces more NM rows for one episode id than that.
 - **INV-W4 (gate only suppresses):** the gate never changes a value, never drops a write whose value differs, and
   never skips the CFG intent-ledger stamp. Falsify: any suppressed CFG action after which `_cfg_ledger_says_on()`
@@ -259,7 +265,7 @@ boundaries from row timing (Bug Class #67). Close reasons: `landed` (outcome lan
 **Page matrix:**
 | Outcome | S1 | S2 | S3 |
 |---|---|---|---|
-| landed late | none (anomaly row + attribute) | none | none |
+| landed late | one summary line (`summary_only=True`) | one summary line | none |
 | never landed | one CRITICAL | one HIGH | none |
 | rolled back | one CRITICAL | one HIGH (names rollback time and that URA re-sent) | none |
 | dispatch failed (502/503/DNS) | no page until never_landed/rolled_back | same | same |
@@ -270,7 +276,7 @@ Close notice text: `landed` → "landed at HH:MM (battery charging N kW)" or "(r
 changed the command at HH:MM; the earlier write is no longer needed"; `expired` → "still not confirmed after 6 h; URA
 stopped re-sending; next decision takes over".
 
-**Repeat:** S1 CRITICAL pages once. It uses hazard `envoy_write_episode`, added to NM's no-repeat check beside
+**Repeat (operator: page once, page when resolved):** S1 CRITICAL pages once; the close notice is the "resolved" page. It uses hazard `envoy_write_episode`, added to NM's no-repeat check beside
 `_exterior_person_no_repeat` (`notification_manager.py:4225`); the slot and ack still work. Knob
 `WRITE_EPISODE_S1_REPEAT_UNTIL_ACK = False`; True removes the hazard from the no-repeat check (today's engine).
 
@@ -299,7 +305,7 @@ Anomaly rows are unchanged at every site (evidence trail); they gain `episode_id
 
 - **Test:** `test_episode_12_23_replay_pages` (21 failures; OFF landed before mid-peak → 0 pages; not landed into
   mid-peak with grid-charging → 1 CRITICAL), `test_episode_12_22_replay_one_high_one_close`,
-  `test_episode_landed_late_no_nm`, `test_episode_s2_to_s1_escalates_once`, `test_episode_close_text_by_reason`,
+  `test_episode_landed_late_summary_only` (row held, no push), `test_nm_summary_only_outside_quiet_hours`, `test_nm_summary_only_default_byte_identical`, `test_episode_s2_to_s1_escalates_once`, `test_episode_close_text_by_reason`,
   `test_episode_fallback_routes_once`, `test_episode_reserve_standdown_single_page`,
   `test_episode_kept_sites_unchanged` (churn, ev_toggle, hardware_noncompliance), `test_episode_s1_no_repeat`,
   `test_episode_id_on_anomaly_and_nm`, `test_episode_paging_kill_byte_identical`.
@@ -318,20 +324,43 @@ out of scope.
 after the backstop drop (:9239) and before `async_call`. Every caller of the function is covered, so no CFG write can
 bypass it. It acts only when `target` equals the CFG write entity (`_get_entity("charge_from_grid", role="write")`).
 
-**Schedule** (offsets from episode open, the opening send at offset 0):
-`DEFAULT_CFG_RESEND_OFFSETS_S = (300, 900, 2100, 4500)`, i.e. re-sends allowed at +5, +15, +35, +75 min; after the last
-offset, every `DEFAULT_CFG_RESEND_TAIL_INTERVAL_S` = 3600 s until the episode closes. Overdue slots collapse to one send.
+**Algorithm: capped exponential backoff, measured from episode open, no jitter.**
+Slot k (k = 1, 2, ...) opens at `opened_at + sum_{i<k} min(BASE × FACTOR^i, CAP)`: with BASE = 300 s, FACTOR = 2,
+CAP = 3600 s the slots are +5, +15, +35, +75 min, then every 60 min until the episode closes. Overdue slots collapse to
+one send. A **landed** verdict (D1 or cloud-verified OK) resets the schedule: the episode stays open, `k` returns to 1
+and the clock restarts at the landed time, so a later rollback starts the ladder fresh. No jitter: URA is one client
+writing one account's one setting; jitter de-synchronizes many clients hitting a shared server, and here it would only
+make send times harder to read in the log and test. Revisit if URA runs more than one battery site per account.
+
+**Cloud-state hold (reliability against the integration's own backoff):** before any send that steps 3-7 below
+would allow, read the three enphase_ev entities resolved by registry (§1.3). If `cloud_reachable` is `off`, or
+`cloud_backoff_ends` is a timestamp in the future, the send is deferred: next send = max(schedule slot,
+`cloud_backoff_ends`), or the next tick after `cloud_reachable` returns `on`. `service_status` is recorded on the
+episode (advisory) but does not gate, because the audit showed it flapping. Entities missing, `unknown` or
+`unavailable` → no hold (fail-open to the schedule; the schedule already bounds sends). Exception: step 3
+(intent change) is never held by the cloud-state hold either, so INV-W1 holds; if the integration is backing off,
+the call will raise and the result is recorded as today.
+
+**enphase_ev error handling (R2 follow-up, folded in):** in the CFG tap branch, `dispatch_result.translation_key`:
+| Key | Treatment | Page text (when the episode pages) |
+|---|---|---|
+| `battery_settings_update_debounced` | **wait, not fail**: recorded as `STATUS_DISPATCH_DEFERRED` like `control_change_pending` (`energy_write_verify.py:80-84`); no `dispatch_failed`; does not consume a slot; next send at the next slot | "Enphase asked URA to wait before changing battery settings again" |
+| `charge_from_grid_toggle_not_applied` | fail; evidence for never_landed | "Enphase did not apply the charge-from-grid change" |
+| `charge_from_grid_unavailable` | fail; evidence; stakes unchanged | "Enphase reports charge-from-grid is unavailable on this system right now" |
+| any other / None | as today | "Enphase cloud rejected the write (<error class>)" |
+Repair-issue listener: out (not trivial; needs an issue-registry subscription).
 
 **Precedence for one tick** (first match wins):
-1. Upstream: degraded-telemetry suppression (`energy_battery.py:8733`) already removed the action; the gate never sees it.
-2. Kill: `DEFAULT_CFG_RESEND_OFFSETS_S == ()` → send (today's behavior).
+1. Upstream: degraded-telemetry suppression (`energy_battery.py:8733`) already removed the action.
+2. Kill: `DEFAULT_CFG_RESEND_BASE_S <= 0` → send (today's behavior).
 3. Value differs from the last CFG value dispatched → send; close the prior episode `superseded`; open a new one.
 4. No open episode for this value (expired or none) → send; open a new one.
-5. `episode.rollback_resend_due` and `CFG_ROLLBACK_IMMEDIATE_RESEND` → send; clear the flag. Does not consume a slot.
+5. Cloud-state hold active → suppress (reason `cloud_backoff`).
+6. `episode.rollback_resend_due` and `CFG_ROLLBACK_IMMEDIATE_RESEND` → send; clear the flag; no slot consumed.
    The flag is set by D1 in the verify sweep and consumed on the next strategy tick (≤ 300 s later).
-6. Stakes rose since the last send, bypass unused, and `CFG_STAKES_RISE_BYPASS` → send; mark used. No slot consumed.
-7. `now ≥ opened_at + next unused offset` (or tail interval since last send) → send; consume the slot.
-8. Else suppress.
+7. Stakes rose since the last send, bypass unused, and `CFG_STAKES_RISE_BYPASS` → send; mark used; no slot consumed.
+8. Slot k open → send; k += 1.
+9. Else suppress (reason `backoff`).
 
 **A suppressed send:** returns `None` from `_execute_service_action` and sets `action_spec["_resend_suppressed"] = True`.
 In `_tap_write_verifier`'s CFG branch (`energy.py:11881`): the ledger IS stamped (`_stamp_cfg_ledger`, same value);
@@ -342,6 +371,10 @@ site is ROUTED, so the episode governs paging either way.
 
 - **Test:** `test_backoff_first_write_immediate`, `test_backoff_intent_change_immediate`,
   `test_backoff_offsets_12_23_replay` (≤ 6 sends in 101 min, sends at +0/+5/+15/+35/+75),
+  `test_backoff_reset_on_landed`, `test_cloud_hold_backoff_ends_future`, `test_cloud_hold_unreachable`,
+  `test_cloud_hold_missing_entities_fail_open`, `test_cloud_hold_never_blocks_intent_change`,
+  `test_cloud_entities_resolved_by_registry` (renamed entity_id still found), `test_debounced_is_deferred_not_failed`,
+  `test_translation_key_page_text`,
   `test_backoff_rollback_flag_once`, `test_backoff_stakes_bypass_once`, `test_backoff_precedence_same_tick` (rollback
   flag and slot both due → one send, slot not consumed), `test_backoff_suppressed_stamps_ledger_skips_schedule`,
   `test_backoff_reserve_untouched`, `test_backoff_covers_all_callers` (CFG action via a non-battery caller is gated),
@@ -377,8 +410,11 @@ the NM no-repeat hazard.
 | `DEFAULT_CFG_OUTCOME_WINDOW_S` | 420 | 1.2 min + 60 s poll + tick phase | — |
 | `DEFAULT_CFG_OUTCOME_LATE_S` | 1800 | 2× verify window | — |
 | `DEFAULT_CFG_OUTCOME_MIN_HEADROOM_PCT` | 2 | 1-pt headroom produced no charge | — |
-| `DEFAULT_CFG_RESEND_OFFSETS_S` | (300, 900, 2100, 4500) | 12-23: 21 sends in 101 min | `()` = today's every-tick re-send |
-| `DEFAULT_CFG_RESEND_TAIL_INTERVAL_S` | 3600 | cap after last offset | — |
+| `DEFAULT_CFG_RESEND_BASE_S` | 300 | one strategy tick; 12-23: 21 sends in 101 min | `<= 0` = today's every-tick re-send |
+| `DEFAULT_CFG_RESEND_FACTOR` | 2 | standard doubling | — |
+| `DEFAULT_CFG_RESEND_CAP_S` | 3600 | hourly ceiling | — |
+| `CFG_RESEND_RESPECT_CLOUD_BACKOFF` | True | never send into the integration's own backoff | False = schedule only |
+| `NM summary_only` (call argument, not a knob) | False | — | — |
 | `CFG_ROLLBACK_IMMEDIATE_RESEND` | True | 11-14 re-dispatch landed in 37 s | False = rollback waits for the schedule |
 | `CFG_STAKES_RISE_BYPASS` | True | stuck ON into peak costs money now | False = no bypass |
 | `DEFAULT_WRITE_EPISODE_MAX_S` | 21600 | 6 h close cap | — |
@@ -428,17 +464,20 @@ pre-call site used by every service call, an NM repeat-engine touch, cost-and-sa
 checkpoint before deploy.
 
 ## 10. Open operator questions
-1. **Q1 (has a default):** S1 energy CRITICAL pages once (default). Want repeat-until-ack instead? It is one knob.
-2. **Q2:** D1 covers night CFG fully and daytime where the meter balance is decisive. In the undecided band (daytime,
+1. **Q2 (only open question):** D1 covers night CFG fully and daytime where the meter balance is decisive. In the undecided band (daytime,
    battery charging, import moderate), #4 falls back to the cloud, labeled "not confirmed at the battery". D0
    measures how often that happens in 16:00-20:00. Accept that limit, or should a house-load sensor be added as a
    fourth input to narrow it (a follow-up)?
-3. **Q3:** Do the S1 examples match "severe"? CFG stuck ON into peak while grid-charging = S1; SOC already at
-   reserve = S3.
-4. **Q4:** O1 Enphase app CFG schedule look: before build, or D0 marks it unverified?
+(Q1 answered 2026-12-25: page once, page when resolved; repeat opt-in default off. Q3 answered "Ok". Q4 answered: operator will check O1; D0 marks O1 "pending operator".)
 
 ## 11. Plan completion
-Not in this cycle: breaker physics leg (§12), DTG episodes (EC-DTG-WRITE-EPISODE-1), R2 follow-up, R4, R5, R6, P3, P4.
+Folded in: R2 follow-up (translation-key mapping, debounced = wait; repair-issue listener left out). P3 (cloud-health
+signals) is covered by D3's cloud-state hold, which reads `cloud_reachable` and `cloud_backoff_ends`; what remains of
+P3 is using `service_status` as anything but an advisory field, which the audit argues against.
+Not in this cycle: breaker physics leg (§12, carded as EC-BREAKER-PHYSICS-HOLD-1), DTG episodes (carded as
+EC-DTG-WRITE-EPISODE-1), R5 + P4 (carded as EC-ENPHASE-TOKEN-AUTH-ALERT-1), R6 (carded as
+EC-ENPHASE-RETIRE-OBSOLETE-PATHS-1), R4 (folded into ENPHASE-REALTIME-TRIAL-1), repair-issue listener (stays on the
+main card).
 On ship, A11 (`p1_adjust.md:139`, R3 Live criterion) closes via D1's Live criterion. Prior-plan A3 moves to §12. P1
 retired (stream NO-GO); revival: stream back with > 24 h data, then compare as a second witness.
 
@@ -478,7 +517,7 @@ Revival trigger: this cycle ships with D1 live-validated (the verdict it consume
 | Completeness M2 (`_deferred_episode_open`) | Sibling `_write_episodes`; non-goal not to touch it |
 | Completeness M3 (12 NM sites, daily latch) | Full 12-site table incl. :2665 KEPT and :2909 ROUTED; gate wraps the latch; criterion counts alert_types |
 | Completeness M4 (flap) | Non-goal with churn trip-wire backstop; INV-W2 scoped to same value |
-| Completeness M5 (summary channel) | Landed-late NM line dropped; anomaly + attribute only |
+| Completeness M5 (summary channel) | Entry point verified and named: `summary_only` hook reusing `_queue_summary_row` (`notification_manager.py:9182`) |
 | Completeness M6 (DTG, force_redispatch) | Both explicitly out of scope (§8), DTG carded |
 | Completeness LOWs | Trip-wire window knob; kill knobs for rollback and bypass; `is_reserve_verifiable` unchanged (§4); A11 closes on ship (§11) |
 | Build-pred HIGH-1 (D4 widening) | §12 separate local, consumer list, discharge rule |
@@ -492,4 +531,9 @@ Revival trigger: this cycle ships with D1 live-validated (the verdict it consume
 | Build-pred M6 (None in window) | INV-W5; any missing sample forbids never_landed |
 | Build-pred M7 (repeat default) | S1 pages once; opt-in knob; NM no-repeat hazard |
 | Build-pred LOWs | Injected `now`, real strategy + verifier, e2e D0 replay; window 420 s; S2 reserve threshold defined; restart behavior stated |
-| Framing G (D4 over-build) | D4 parked to §12 |
+| Framing G (D4 over-build) | D4 parked to §12 (operator confirmed "card this only") |
+| Operator Q1 | S1 page once + close notice; `WRITE_EPISODE_S1_REPEAT_UNTIL_ACK` default False |
+| Operator Q3, Q4 | S1 table accepted; O1 pending operator in D0 |
+| Operator: landed-late summary | Restored via `summary_only` hook on `async_notify`, reusing `_queue_summary_row` |
+| Operator: backoff algorithm | Named capped exponential, reset on landed, no jitter (why), cloud-state hold via registry |
+| Operator: R2 follow-up, leftovers | Translation keys mapped, debounced = wait; R4/R5/R6/P3/P4 dispositioned in §11 |
