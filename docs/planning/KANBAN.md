@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-27T11:34:07-06:00_ - _Data commit: `12a0fec1eae8`_ - _last_reconciled: 2026-12-27_
+_Generated: 2026-12-27T11:42:07-06:00_ - _Data commit: `00fef04fc1d0`_ - _last_reconciled: 2026-12-27_
 
 
 ## Columns
@@ -2364,9 +2364,27 @@ _created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
   - `live_2026_12_22_wigton`: Wigton v9 saved 07:16 with the Setup tab and the zone Climate page; switch.ura_coordinator_manager_show_setup_page on at both houses.
   - `save_fix_2026_12_22`: Madrone v9 save was failing because the document (4.28 MB as sent) exceeded HA's 4 MiB websocket frame limit once the Setup tab landed (HA log: 'Message size 4276892 exceeds limit 4194304'). It was not the SSH tunnel. Fix in scripts/ura_...
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#9 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#9 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+thread: **notifications** - status: **shipped_organic** - approval: **explicit**
+_created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
+- **Problem / Solution:**
+  - Problem: an unacknowledged alarm repeats on all four channels (push, Pushover, WhatsApp, iMessage); smoke/CO/flood repeat about 60 times in the first day and intruder alarms every 30 seconds with no end, so one false trip while away can ...
+- **Origin:** 2026-12-23/25 - Operator 12-23: 'Repeat forever? Is that ideal?'; 12-25: 'Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both'; picked the gentler option.
+- **Why:** Measured 30 days at Madrone: 745 repeat rows, every one on all four channels. Repeats exist to make sure someone saw it; after the first half hour more pings add noise, not safety.
+- **Next:** Dispose on the first real life-safety alarm (query notification_log for the discriminator), or by 2027-01-08 convert to the existing ls trip-wires and close.
+- **Tags:** tier-3, life-safety-path
+- **Forensic keys (7):**
+  - `operator_2026-12-25_scheme`: Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both (doesn't have to be the same though it can) -> picked 'Yes, but gentler': smoke/CO/flood +5, +15, +30 min then every 6 h; intruder +2, +10 min then ...
+  - `operator_2026-12-25_answers`: Build: 'Build (Recommended)'. Speech: 'Hmm. No announcement yet or builds it but needs to be activated and a speaker set. First alert only'. Pushover: 'No, phone push only (Recommended)'. After ack with hazard still present: 'Stay quiet'.
+  - `fixup_status_2026_12_25`: Five reviews -> fix-up 16c551300 (all MUST FIX + LOWs; 72 drilled sites RED). Orchestrator drills RED: stay-quiet block, severity-increase branch, first-row anchor. D re-review: 3 MEDIUM Q3 leaks (bulk ack, restart, relapse timing) -> d2...
+  - `operator_2026_12_25_deploy_checkpoint`: Tier-3 deploy go: 'Deploy (Recommended)'. G2 intruder after +10 min: 'Add a 6-hourly push (Recommended)' (push every 6 h until acked, plus the summary line). G3: 'Keep one escalation (Recommended)' (one WhatsApp+iMessage at the last fast...
+  - `final_review_2026_12_25`: Fix-ups through 556566dde: Safety per-key clear counter (bumped on every removal, per-instance token) ends Q3 records; rebuild-at-load removed (restart pages once). D final: SHIP. Orchestrator drills RED. Full suite 26,485 passed / 0 fai...
+  - `validated_2026_12_25`: Live 17:45 at both houses after the 17:39 restarts: boot clean, NM healthy, ls_next_due_at present, no ls_ anomalies; schedule paths in-suite only (no live alarm). README table written.
+  - `organic_discriminator`: First real life-safety alarm at either house: its repeat rows (route_reason repeat) land at +5/+15/+30 min then every 6 h, push only, with one WhatsApp+iMessage at +30; an acknowledged still-present alarm produces only ls_acked_still_pre...
+
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#10 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-20 10:40 · updated 2026-12-21 15:41 · refined ×7_
+_created 2026-12-20 10:40 · updated 2026-12-27 11:43 · refined ×7_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: first real Garage A drive-in/out by Oji (allowlisted). Check garage_auto_car_last_gone path cross_agree, departure sources, no open from a car count; then disposition.
 - **Problem / Solution:**
   - Problem: at both houses the garage only closes on URA's hourly sweep (Madrone) or a phone timer, and nothing opens it on arrival; Omonele asked Wigton's garage to recognize her car pulling up, open and close as it leaves and comes back, ...
@@ -2376,7 +2394,7 @@ _created 2026-12-20 10:40 · updated 2026-12-21 15:41 · refined ×7_
 - **Tags:** tier-3, measure-before-build, institutional-context, numbers-get-knobs
 - **Parsimony:** [SIMPLIFY: ship empty-garage close first (captures most of the security value, safe direction); approach-open as a separate Tier-3 phase after its D0 measurement.] An open garage stays open up to 60 min after the last car leaves, and nothing opens it on arrival.
 - **Refs:** docs/planning/PLANNING_sc_garage_remote_lockout.md; docs/planning/AUDIT_arrival_to_garage_open_gap.md; domain_coordinators/security.py:1946-2045 (hourly sweep); docs/planning/PLANNING_garage_arrive_depart.md; docs/planning/PLANNING_decision_training_mode.md
-- **Forensic keys (44):**
+- **Forensic keys (45):**
   - `signals_2026_12_20`: phone_location: HA app GPS with speed + course attributes. Android High Accuracy Mode (5 s default) can be constrained to a trigger ring around home AND to car-Bluetooth connected (both required when the combination switch is on), and HA can command_hig...
   - `operator_decision_2026_12_20`: Picks at recommended defaults; false opens via fast close, misses via I'm-arriving fail-safe + ask prompt.
   - `build_d1d2_2026_12_20`: Built on garage-arrive-depart-d1d2 (be2e00304, 655875ce6, 65b85963d): GarageAutoController (security_garage_auto.py) as the only URA garage command path; sweep + lockdown routed through it; empty-garage close; departure fast-close; Amend...
@@ -2421,24 +2439,7 @@ _created 2026-12-20 10:40 · updated 2026-12-21 15:41 · refined ×7_
   - `orchestrator_verify_2026_12_21`: My own drills on garage-car-count 21ea9295c: removing the person check on car bindings -> RED; bypassing the 5 s seen hold -> RED; waiver always on -> RED; baseline green, git clean. Grep: no added line emits open_cover; note_car_entry o...
   - `INSTANCE_2026-12-21_live`: v5.109.5 deployed 15:08 (combined with v5.109.3/4) and v5.109.6 15:24 (publishes the controller snapshot on sensor.ura_security_coordinator_security_armed_state, unrecorded, 2.8 KB). Madrone config done 15:17-15:22: perimeter list +camer...
   - `INSTANCE_2026-12-21_v5_109_7`: v5.109.7 live 15:38: garage_auto_car_sources Garage A -> camera.garage_a_2, Garage B -> camera.garage_b_2 (derived, no health notes); Garage A approach legs = doorbell_lite + g5_bullet vehicle sensors; no URA errors. Review MED-1 (boot-t...
-
-### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#10 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
-thread: **notifications** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
-- **Problem / Solution:**
-  - Problem: an unacknowledged alarm repeats on all four channels (push, Pushover, WhatsApp, iMessage); smoke/CO/flood repeat about 60 times in the first day and intruder alarms every 30 seconds with no end, so one false trip while away can ...
-- **Origin:** 2026-12-23/25 - Operator 12-23: 'Repeat forever? Is that ideal?'; 12-25: 'Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both'; picked the gentler option.
-- **Why:** Measured 30 days at Madrone: 745 repeat rows, every one on all four channels. Repeats exist to make sure someone saw it; after the first half hour more pings add noise, not safety.
-- **Next:** Dispose on the first real life-safety alarm (query notification_log for the discriminator), or by 2027-01-08 convert to the existing ls trip-wires and close.
-- **Tags:** tier-3, life-safety-path
-- **Forensic keys (7):**
-  - `operator_2026-12-25_scheme`: Slow down. But even the safety stuff is a bit much too. Suggest a better scheme for both (doesn't have to be the same though it can) -> picked 'Yes, but gentler': smoke/CO/flood +5, +15, +30 min then every 6 h; intruder +2, +10 min then ...
-  - `operator_2026-12-25_answers`: Build: 'Build (Recommended)'. Speech: 'Hmm. No announcement yet or builds it but needs to be activated and a speaker set. First alert only'. Pushover: 'No, phone push only (Recommended)'. After ack with hazard still present: 'Stay quiet'.
-  - `fixup_status_2026_12_25`: Five reviews -> fix-up 16c551300 (all MUST FIX + LOWs; 72 drilled sites RED). Orchestrator drills RED: stay-quiet block, severity-increase branch, first-row anchor. D re-review: 3 MEDIUM Q3 leaks (bulk ack, restart, relapse timing) -> d2...
-  - `operator_2026_12_25_deploy_checkpoint`: Tier-3 deploy go: 'Deploy (Recommended)'. G2 intruder after +10 min: 'Add a 6-hourly push (Recommended)' (push every 6 h until acked, plus the summary line). G3: 'Keep one escalation (Recommended)' (one WhatsApp+iMessage at the last fast...
-  - `final_review_2026_12_25`: Fix-ups through 556566dde: Safety per-key clear counter (bumped on every removal, per-instance token) ends Q3 records; rebuild-at-load removed (restart pages once). D final: SHIP. Orchestrator drills RED. Full suite 26,485 passed / 0 fai...
-  - `validated_2026_12_25`: Live 17:45 at both houses after the 17:39 restarts: boot clean, NM healthy, ls_next_due_at present, no ls_ anomalies; schedule paths in-suite only (no live alarm). README table written.
-  - `organic_discriminator`: First real life-safety alarm at either house: its repeat rows (route_reason repeat) land at +5/+15/+30 min then every 6 h, push only, with one WhatsApp+iMessage at +30; an acknowledged still-present alarm produces only ls_acked_still_pre...
+  - `operator_2026_12_27_wigton_myq`: Operator 12-27: 'Adding a 3rd party my q integration tonwigton shortly. Will be an alternative till ratgdo'. Plan on install (config first, no code expected): run RUNBOOK_wigton_ura_reenable.md Stage 3b against the MyQ cover instead of t...
 
 ## 🅿️ Parked (167)
 _revisit-trigger set_
