@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <meta name="generator" content="kanban_render.py (URA)">
 <title>URA Decisions</title>
 <meta name="theme-color" content="#fafaf8">
@@ -130,6 +131,24 @@ header.top h1 .gen { color:var(--muted); font-size:10.5px; letter-spacing:0.08em
 .instruct button:disabled { opacity:0.4; cursor:default; }
 .pending-chip.op-instruct { background:transparent; color:var(--info); border-color:var(--info); }
 .pending-chip.op-ack { background:transparent; color:var(--ok); border-color:var(--ok); }
+/* KANBAN-BOARD-WEB-STANDARDS-1: visually hidden text (labels + unique button names) */
+.vh { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  white-space:nowrap; }
+/* target size: 24px floor (WCAG 2.5.8), 44px on touch (2.5.5) */
+:root { --target-size:24px; }
+@media (pointer: coarse) { :root { --target-size:44px; } }
+button, input, select, textarea { min-block-size:var(--target-size); }
+button { min-inline-size:var(--target-size); }
+/* 16px controls on touch so iOS does not zoom on focus */
+@media (pointer: coarse) {
+  input, select, textarea, .instruct input, .autonomy .feed .feed-instruct input,
+  .decision form.answer textarea { font-size:16px; }
+}
+/* no transitions/animations for reduced-motion viewers */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition:none !important; animation:none !important;
+    scroll-behavior:auto !important; }
+}
 
 main.board { padding:6px 22px 30px; }
 .lane { margin-top:18px; }
@@ -229,7 +248,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 .decision .ask b { color:var(--accent); }
 .decision .picks { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 .decision .picks button { font-family:var(--font-sans); font-size:12.5px; text-align:left;
-  padding:7px 12px; min-height:36px; cursor:pointer; max-width:100%;
+  padding:7px 12px; min-height:max(36px, var(--target-size)); cursor:pointer; max-width:100%;
   background:var(--code-bg); color:var(--fg); border:1px solid var(--accent); }
 .decision .picks button b { font-family:var(--font-mono); color:var(--accent); margin-right:6px; }
 .decision .picks button:hover:not(:disabled) { background:var(--accent); color:var(--card-bg); }
@@ -242,7 +261,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
   background:var(--bg); color:var(--fg); border:1px solid var(--border); }
 .decision form.answer textarea:focus { outline:none; border-color:var(--accent); }
 .decision form.answer button { font-family:var(--font-mono); font-size:11px; padding:7px 14px;
-  min-height:36px; cursor:pointer; background:var(--accent); color:var(--card-bg);
+  min-height:max(36px, var(--target-size)); cursor:pointer; background:var(--accent); color:var(--card-bg);
   border:1px solid var(--accent); }
 .decision .dactions { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
 .decision .dactions button { font-family:var(--font-mono); font-size:10.5px; padding:3px 9px;
@@ -264,8 +283,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-26T02:06:33-06:00</b></span>
-<span>data <b>9adb82e4eb23</b></span>
+<span>generated <b>2026-12-27T02:06:42-06:00</b></span>
+<span>data <b>beadc7d6b999</b></span>
 <span>reconciled <b>2026-12-27</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
@@ -277,8 +296,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Exterior camera seams (handoff points) listed for operator validation — 12 cameras, 27 seams</div>
 <p class="ask"><b>REVIEW</b> the seam sheet (docs/planning/VALIDATE_exterior_camera_seams.md) and tick/strike each of the 27, plus ANSWER Q1/Q2/Q3. -&gt; I apply the accepted edits to EXTERIOR_ADJACENCY_GRAPH (rung-1 module constant, reviewed code change; declare one direction, it symmetrizes). Note the direction of harm when deciding: a MISSING seam fragments one person into several weaker alerts (noisier), a WRONG seam merges two people into one track (suppresses the second).</p>
-<form class="answer"><label for="ans-CAMERA-SEAM-VALIDATION-1">Your answer for CAMERA-SEAM-VALIDATION-1</label><textarea id="ans-CAMERA-SEAM-VALIDATION-1" rows="2" placeholder="Your answer for CAMERA-SEAM-VALIDATION-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-CAMERA-SEAM-VALIDATION-1">Your answer for CAMERA-SEAM-VALIDATION-1</label><textarea id="ans-CAMERA-SEAM-VALIDATION-1" rows="2" placeholder="Your answer for CAMERA-SEAM-VALIDATION-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for CAMERA-SEAM-VALIDATION-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> CAMERA-SEAM-VALIDATION-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> CAMERA-SEAM-VALIDATION-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> CAMERA-SEAM-VALIDATION-1</span></button></div>
 </article>
 <article class="decision" data-id="ROADMAP-UNDONE-REVIEW-1">
 <div class="dhd">
@@ -287,8 +306,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Review ROADMAP/VISION — surface undone-but-worthwhile</div>
 <p class="ask"><b>REVIEW</b> the delivered ROADMAP/VISION undone-but-worthwhile doc. -&gt; your read drives the roadmap rewrite / close-out.</p>
-<form class="answer"><label for="ans-ROADMAP-UNDONE-REVIEW-1">Your answer for ROADMAP-UNDONE-REVIEW-1</label><textarea id="ans-ROADMAP-UNDONE-REVIEW-1" rows="2" placeholder="Your answer for ROADMAP-UNDONE-REVIEW-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-ROADMAP-UNDONE-REVIEW-1">Your answer for ROADMAP-UNDONE-REVIEW-1</label><textarea id="ans-ROADMAP-UNDONE-REVIEW-1" rows="2" placeholder="Your answer for ROADMAP-UNDONE-REVIEW-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for ROADMAP-UNDONE-REVIEW-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> ROADMAP-UNDONE-REVIEW-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> ROADMAP-UNDONE-REVIEW-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> ROADMAP-UNDONE-REVIEW-1</span></button></div>
 </article>
 <article class="decision" data-id="EVCARD-1">
 <div class="dhd">
@@ -297,8 +316,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">EV charging detail card for the URA v8 Energy tab</div>
 <p class="ask"><b>REVIEW</b> + APPROVE: the redesigned EV card spec (verdict header with live kW, per-charger table, plugged-but-not-drawing anomaly, estimate labelling). -&gt; On APPROVE I build it into the v8 Energy tab (fold into the DASHBOARD-V8-FIX-BATCH-1 dashboard pass).</p>
-<form class="answer"><label for="ans-EVCARD-1">Your answer for EVCARD-1</label><textarea id="ans-EVCARD-1" rows="2" placeholder="Your answer for EVCARD-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-EVCARD-1">Your answer for EVCARD-1</label><textarea id="ans-EVCARD-1" rows="2" placeholder="Your answer for EVCARD-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for EVCARD-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> EVCARD-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> EVCARD-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> EVCARD-1</span></button></div>
 </article>
 <article class="decision" data-id="FRIGATE-THRESHOLD-CLAIM-DISPUTED-1">
 <div class="dhd">
@@ -307,8 +326,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">The &#x27;98-99% of detections score below 0.70&#x27; claim is DISPUTED by the operator and unverified by me</div>
 <p class="ask"><b>ANSWER</b>: share the score distribution you see on the Frigate host, or name a host I can query read-only. -&gt; If your read is right, this card closes and the seven cameras stay at 0.7; if the agents is right, the sweep becomes a real (operator-owned, homelab-side) change.</p>
-<form class="answer"><label for="ans-FRIGATE-THRESHOLD-CLAIM-DISPUTED-1">Your answer for FRIGATE-THRESHOLD-CLAIM-DISPUTED-1</label><textarea id="ans-FRIGATE-THRESHOLD-CLAIM-DISPUTED-1" rows="2" placeholder="Your answer for FRIGATE-THRESHOLD-CLAIM-DISPUTED-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-FRIGATE-THRESHOLD-CLAIM-DISPUTED-1">Your answer for FRIGATE-THRESHOLD-CLAIM-DISPUTED-1</label><textarea id="ans-FRIGATE-THRESHOLD-CLAIM-DISPUTED-1" rows="2" placeholder="Your answer for FRIGATE-THRESHOLD-CLAIM-DISPUTED-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for FRIGATE-THRESHOLD-CLAIM-DISPUTED-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> FRIGATE-THRESHOLD-CLAIM-DISPUTED-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> FRIGATE-THRESHOLD-CLAIM-DISPUTED-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> FRIGATE-THRESHOLD-CLAIM-DISPUTED-1</span></button></div>
 </article>
 <article class="decision" data-id="JEV-DECISION-CLASSIFIER-SPIKE-1">
 <div class="dhd">
@@ -318,11 +337,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness</div>
 <p class="ask"><b>PICK</b> (operator): (A) provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty or occupied), or (B) approve me sourcing a disjoint truth signal (door count / manual log). -&gt; I re-run the same committed harness (code + logistic floor). The official-Jev arm is deferred (waitlist), so signing up is no longer the blocker. Do NOT read the leaked 100%/88.9% as evidence for a build.</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupa...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>approve me sourcing a disjoint truth signal (door count / manual log)</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupa...<span class="vh"> for JEV-DECISION-CLASSIFIER-SPIKE-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>approve me sourcing a disjoint truth signal (door count / manual log)<span class="vh"> for JEV-DECISION-CLASSIFIER-SPIKE-1</span></button>
 </div>
-<form class="answer"><label for="ans-JEV-DECISION-CLASSIFIER-SPIKE-1">Your answer for JEV-DECISION-CLASSIFIER-SPIKE-1</label><textarea id="ans-JEV-DECISION-CLASSIFIER-SPIKE-1" rows="2" placeholder="Your answer for JEV-DECISION-CLASSIFIER-SPIKE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-JEV-DECISION-CLASSIFIER-SPIKE-1">Your answer for JEV-DECISION-CLASSIFIER-SPIKE-1</label><textarea id="ans-JEV-DECISION-CLASSIFIER-SPIKE-1" rows="2" placeholder="Your answer for JEV-DECISION-CLASSIFIER-SPIKE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for JEV-DECISION-CLASSIFIER-SPIKE-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> JEV-DECISION-CLASSIFIER-SPIKE-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> JEV-DECISION-CLASSIFIER-SPIKE-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> JEV-DECISION-CLASSIFIER-SPIKE-1</span></button></div>
 </article>
 <article class="decision" data-id="CENSUS-GROUND-TRUTH-CSV-FIX-1">
 <div class="dhd">
@@ -331,8 +350,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">The 10-03 census ground-truth fixture still carries truth the operator has since corrected</div>
 <p class="ask"><b>ANSWER</b> (plan OP-1, one reply): on 10-03, who left by car around 12:13 CDT and who left around 13:55 (trackers say Ezinne ~12:13, you + Jaya ~13:55; your earlier note said you + Jaya ~12:00), and roughly when did the long-stay guest come back? -&gt; I rewrite est_house_total for the 12:00-14:00 slots of quality/tests/fixtures/census_ground_truth_2026_10_03.csv from your answer, with a changelog note per slot, before the replay is re-run.</p>
-<form class="answer"><label for="ans-CENSUS-GROUND-TRUTH-CSV-FIX-1">Your answer for CENSUS-GROUND-TRUTH-CSV-FIX-1</label><textarea id="ans-CENSUS-GROUND-TRUTH-CSV-FIX-1" rows="2" placeholder="Your answer for CENSUS-GROUND-TRUTH-CSV-FIX-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-CENSUS-GROUND-TRUTH-CSV-FIX-1">Your answer for CENSUS-GROUND-TRUTH-CSV-FIX-1</label><textarea id="ans-CENSUS-GROUND-TRUTH-CSV-FIX-1" rows="2" placeholder="Your answer for CENSUS-GROUND-TRUTH-CSV-FIX-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for CENSUS-GROUND-TRUTH-CSV-FIX-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> CENSUS-GROUND-TRUTH-CSV-FIX-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> CENSUS-GROUND-TRUTH-CSV-FIX-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> CENSUS-GROUND-TRUTH-CSV-FIX-1</span></button></div>
 </article>
 <article class="decision" data-id="NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1">
 <div class="dhd">
@@ -342,11 +361,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Night lights already on when the house goes to Sleep stay warm white until someone re-enters the room</div>
 <p class="ask"><b>PICK</b>: (A) yes, re-colour lit night lights to the sleep red at house Sleep onset; (B) no, leave lit lights alone until the next room entry (today&#x27;s behaviour). -&gt; On A I build it to review (Tier 1, one writer through the shared resolver); on B I close this card.</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>yes, re-colour lit night lights to the sleep red at house Sleep onset</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>no, leave lit lights alone until the next room entry (today&#x27;s behav...</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>yes, re-colour lit night lights to the sleep red at house Sleep onset<span class="vh"> for NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>no, leave lit lights alone until the next room entry (today&#x27;s behav...<span class="vh"> for NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1</span></button>
 </div>
-<form class="answer"><label for="ans-NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1">Your answer for NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1</label><textarea id="ans-NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1" rows="2" placeholder="Your answer for NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1">Your answer for NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1</label><textarea id="ans-NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1" rows="2" placeholder="Your answer for NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> NIGHTLIGHT-SLEEP-ONSET-RECOLOUR-1</span></button></div>
 </article>
 <article class="decision" data-id="DASH-QUICK-ACTIONS-1">
 <div class="dhd">
@@ -355,8 +374,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Quick Actions tab first in URA v8 dashboard: close all blinds, garage doors each/all, patio covers each/all, common-area lights+fans off (rooms untouched)</div>
 <p class="ask"><b>PICK</b>: common-area definition (room_type=common_area vs +hallways) and scene contents for Leaving/Good night -&gt; build scripts + first tab driven by URA config.</p>
-<form class="answer"><label for="ans-DASH-QUICK-ACTIONS-1">Your answer for DASH-QUICK-ACTIONS-1</label><textarea id="ans-DASH-QUICK-ACTIONS-1" rows="2" placeholder="Your answer for DASH-QUICK-ACTIONS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-DASH-QUICK-ACTIONS-1">Your answer for DASH-QUICK-ACTIONS-1</label><textarea id="ans-DASH-QUICK-ACTIONS-1" rows="2" placeholder="Your answer for DASH-QUICK-ACTIONS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for DASH-QUICK-ACTIONS-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> DASH-QUICK-ACTIONS-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> DASH-QUICK-ACTIONS-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> DASH-QUICK-ACTIONS-1</span></button></div>
 </article>
 <article class="decision" data-id="CENSUS-ATHOME-RESIDENT-CORROBORATOR-1">
 <div class="dhd">
@@ -365,8 +384,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor</div>
 <p class="ask"><b>ANSWER</b> two plan questions (docs/planning/PLANNING_census_garage_resident_corroborator.md section 7): (Q2) should the garage vouch default OFF on new installs such as the second house, so each house opts in? (Q3) do you want a visible mis-vouch-rate sensor now, or later? -&gt; I fix the room-name defect (section 8), run the Tier-2 plan review, then build to review.</p>
-<form class="answer"><label for="ans-CENSUS-ATHOME-RESIDENT-CORROBORATOR-1">Your answer for CENSUS-ATHOME-RESIDENT-CORROBORATOR-1</label><textarea id="ans-CENSUS-ATHOME-RESIDENT-CORROBORATOR-1" rows="2" placeholder="Your answer for CENSUS-ATHOME-RESIDENT-CORROBORATOR-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-CENSUS-ATHOME-RESIDENT-CORROBORATOR-1">Your answer for CENSUS-ATHOME-RESIDENT-CORROBORATOR-1</label><textarea id="ans-CENSUS-ATHOME-RESIDENT-CORROBORATOR-1" rows="2" placeholder="Your answer for CENSUS-ATHOME-RESIDENT-CORROBORATOR-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for CENSUS-ATHOME-RESIDENT-CORROBORATOR-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> CENSUS-ATHOME-RESIDENT-CORROBORATOR-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> CENSUS-ATHOME-RESIDENT-CORROBORATOR-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> CENSUS-ATHOME-RESIDENT-CORROBORATOR-1</span></button></div>
 </article>
 <article class="decision" data-id="WIFI-ACTUATOR-FLEET-FLAP-1">
 <div class="dhd">
@@ -375,8 +394,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">About 80 Wi-Fi lights, switches and plugs drop out of HA for a few seconds dozens of times a day (mostly while still on Wi-Fi), so a light command can occasionally miss</div>
 <p class="ask"><b>APPROVE</b> directly (it was only relayed via homelab): test (b) put stable firmware 2.1.0 on ONE switch, Dining1 cc:ba, as an A/B against Dining2. Default I take next attended session either way: re-arm the aioshelly debug capture for ~1 h and read it with ha_get_logs. -&gt; If neither shows a cause, I recommend ACCEPT + park (drops are seconds long; low harm).</p>
-<form class="answer"><label for="ans-WIFI-ACTUATOR-FLEET-FLAP-1">Your answer for WIFI-ACTUATOR-FLEET-FLAP-1</label><textarea id="ans-WIFI-ACTUATOR-FLEET-FLAP-1" rows="2" placeholder="Your answer for WIFI-ACTUATOR-FLEET-FLAP-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-WIFI-ACTUATOR-FLEET-FLAP-1">Your answer for WIFI-ACTUATOR-FLEET-FLAP-1</label><textarea id="ans-WIFI-ACTUATOR-FLEET-FLAP-1" rows="2" placeholder="Your answer for WIFI-ACTUATOR-FLEET-FLAP-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for WIFI-ACTUATOR-FLEET-FLAP-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> WIFI-ACTUATOR-FLEET-FLAP-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> WIFI-ACTUATOR-FLEET-FLAP-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> WIFI-ACTUATOR-FLEET-FLAP-1</span></button></div>
 </article>
 <article class="decision" data-id="SAFETY-RATE-DETECTOR-DEAD-WINDOW-1">
 <div class="dhd">
@@ -385,8 +404,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">The safety &quot;rapid change&quot; detector almost never runs, because its 30-minute window check can only pass at an exact instant</div>
 <p class="ask"><b>APPROVE</b>: B (recommended - your 10-15 answer) repair the 30-min window, keep OVERHEAT rate-of-rise, gate the HVAC_FAILURE/WATER_LEAK rate hazards behind corroboration, and prove quiet with the 7-day replay before it can alert; or PICK A (retire on purpose with a doc note). -&gt; On B I write the Tier-2 plan and plan-review it; on A I write the doc note + code comment.</p>
-<form class="answer"><label for="ans-SAFETY-RATE-DETECTOR-DEAD-WINDOW-1">Your answer for SAFETY-RATE-DETECTOR-DEAD-WINDOW-1</label><textarea id="ans-SAFETY-RATE-DETECTOR-DEAD-WINDOW-1" rows="2" placeholder="Your answer for SAFETY-RATE-DETECTOR-DEAD-WINDOW-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-SAFETY-RATE-DETECTOR-DEAD-WINDOW-1">Your answer for SAFETY-RATE-DETECTOR-DEAD-WINDOW-1</label><textarea id="ans-SAFETY-RATE-DETECTOR-DEAD-WINDOW-1" rows="2" placeholder="Your answer for SAFETY-RATE-DETECTOR-DEAD-WINDOW-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for SAFETY-RATE-DETECTOR-DEAD-WINDOW-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> SAFETY-RATE-DETECTOR-DEAD-WINDOW-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> SAFETY-RATE-DETECTOR-DEAD-WINDOW-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> SAFETY-RATE-DETECTOR-DEAD-WINDOW-1</span></button></div>
 </article>
 <article class="decision" data-id="ELK-M1-HA-USABILITY-1">
 <div class="dhd">
@@ -395,8 +414,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Make ELK M1 usable in HA — only 1 of 15 wired zones (Front Door) is live; 12 read a static short, so the panel can&#x27;t arm without bypassing them</div>
 <p class="ask"><b>DO</b> (when back, or anyone at home): check the 12 shorted zone loops at the ELK panel terminals (sensor removed / jumpered / wrong EOL) using the zone list on this card -&gt; then decide Konnected interface kit in parallel for the control surface. Me: write the zone-by-zone list.</p>
-<form class="answer"><label for="ans-ELK-M1-HA-USABILITY-1">Your answer for ELK-M1-HA-USABILITY-1</label><textarea id="ans-ELK-M1-HA-USABILITY-1" rows="2" placeholder="Your answer for ELK-M1-HA-USABILITY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-ELK-M1-HA-USABILITY-1">Your answer for ELK-M1-HA-USABILITY-1</label><textarea id="ans-ELK-M1-HA-USABILITY-1" rows="2" placeholder="Your answer for ELK-M1-HA-USABILITY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for ELK-M1-HA-USABILITY-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> ELK-M1-HA-USABILITY-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> ELK-M1-HA-USABILITY-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> ELK-M1-HA-USABILITY-1</span></button></div>
 </article>
 <article class="decision" data-id="MASTER-BATH-NO-TRUSTED-PRESENCE-1">
 <div class="dhd">
@@ -406,12 +425,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Master Bathroom has no trusted presence sensor (InvisOutlet is do-not-use), so it is the largest remaining source of someone-home AWAY misses (17 on ordinary days)</div>
 <p class="ask"><b>PICK</b>: A (recommended) add a ZK/ZX presence radar to Master Bathroom - the A788 measures as motion-class (~1 min hold), so only new hardware closes the 17-per-ordinary-day Away misses; or B first DO check the InvisOutlet&#x27;s own app/web settings for an occupancy hold-time or mmWave mode (no knob is exposed in HA), or C accept the miss. -&gt; On A/B I wire/re-measure and re-run P3; on C I close the card.</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) add a ZK/ZX presence radar to Master Bathroom - the A...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>first DO check the InvisOutlet&#x27;s own app/web settings for an occupa...</button>
-<button type="button" data-pick="C" title="send: PICK C"><b>PICK C</b>accept the miss</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) add a ZK/ZX presence radar to Master Bathroom - the A...<span class="vh"> for MASTER-BATH-NO-TRUSTED-PRESENCE-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>first DO check the InvisOutlet&#x27;s own app/web settings for an occupa...<span class="vh"> for MASTER-BATH-NO-TRUSTED-PRESENCE-1</span></button>
+<button type="button" data-pick="C" title="send: PICK C"><b>PICK C</b>accept the miss<span class="vh"> for MASTER-BATH-NO-TRUSTED-PRESENCE-1</span></button>
 </div>
-<form class="answer"><label for="ans-MASTER-BATH-NO-TRUSTED-PRESENCE-1">Your answer for MASTER-BATH-NO-TRUSTED-PRESENCE-1</label><textarea id="ans-MASTER-BATH-NO-TRUSTED-PRESENCE-1" rows="2" placeholder="Your answer for MASTER-BATH-NO-TRUSTED-PRESENCE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-MASTER-BATH-NO-TRUSTED-PRESENCE-1">Your answer for MASTER-BATH-NO-TRUSTED-PRESENCE-1</label><textarea id="ans-MASTER-BATH-NO-TRUSTED-PRESENCE-1" rows="2" placeholder="Your answer for MASTER-BATH-NO-TRUSTED-PRESENCE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for MASTER-BATH-NO-TRUSTED-PRESENCE-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> MASTER-BATH-NO-TRUSTED-PRESENCE-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> MASTER-BATH-NO-TRUSTED-PRESENCE-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> MASTER-BATH-NO-TRUSTED-PRESENCE-1</span></button></div>
 </article>
 <article class="decision" data-id="CENSUS-UNIDENTIFIED-SNAPSHOT-1">
 <div class="dhd">
@@ -421,11 +440,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Attach a camera snapshot to unidentified/guest census events so the operator can check who it was</div>
 <p class="ask"><b>PICK</b>: A (recommended, no URA code): a v8 dashboard card that appears only when the unidentified count is above 0 and shows the latest Frigate person snapshots from the interior cameras, stored locally by Frigate already; or B: URA attaches an at-detection snapshot to the guest-arming notification (reuses the SNAP-1 local-file delivery, Tier 2, interior images leave the house via the message channel) -&gt; on A I build the card in an attended session; on B I write a Tier-2 plan.</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended, no URA code): a v8 dashboard card that appears only w...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>URA attaches an at-detection snapshot to the guest-arming notificat...</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended, no URA code): a v8 dashboard card that appears only w...<span class="vh"> for CENSUS-UNIDENTIFIED-SNAPSHOT-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>URA attaches an at-detection snapshot to the guest-arming notificat...<span class="vh"> for CENSUS-UNIDENTIFIED-SNAPSHOT-1</span></button>
 </div>
-<form class="answer"><label for="ans-CENSUS-UNIDENTIFIED-SNAPSHOT-1">Your answer for CENSUS-UNIDENTIFIED-SNAPSHOT-1</label><textarea id="ans-CENSUS-UNIDENTIFIED-SNAPSHOT-1" rows="2" placeholder="Your answer for CENSUS-UNIDENTIFIED-SNAPSHOT-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-CENSUS-UNIDENTIFIED-SNAPSHOT-1">Your answer for CENSUS-UNIDENTIFIED-SNAPSHOT-1</label><textarea id="ans-CENSUS-UNIDENTIFIED-SNAPSHOT-1" rows="2" placeholder="Your answer for CENSUS-UNIDENTIFIED-SNAPSHOT-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for CENSUS-UNIDENTIFIED-SNAPSHOT-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> CENSUS-UNIDENTIFIED-SNAPSHOT-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> CENSUS-UNIDENTIFIED-SNAPSHOT-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> CENSUS-UNIDENTIFIED-SNAPSHOT-1</span></button></div>
 </article>
 <article class="decision" data-id="WALLPANEL-BROWSER-MOD-POPUPS-1">
 <div class="dhd">
@@ -434,8 +453,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Wall panels: Browser Mod fixed IDs + view-independent pop-ups (doorbell/security/timer/laundry) instead of select-driven view reloads</div>
 <p class="ask"><b>APPROVE</b>: (a) the trimmed scope (Step 0 gate on Study B by HomeLab, register 7 IDs, per-browser hide sidebar/header, one doorbell popup automation on Entry+Kitchen via browser_mod.popup), and (b) that the doorbell automation is house-visible -&gt; on OK I snapshot automations, build script.panel_popup + doorbell automation, test on Kitchen.</p>
-<form class="answer"><label for="ans-WALLPANEL-BROWSER-MOD-POPUPS-1">Your answer for WALLPANEL-BROWSER-MOD-POPUPS-1</label><textarea id="ans-WALLPANEL-BROWSER-MOD-POPUPS-1" rows="2" placeholder="Your answer for WALLPANEL-BROWSER-MOD-POPUPS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-WALLPANEL-BROWSER-MOD-POPUPS-1">Your answer for WALLPANEL-BROWSER-MOD-POPUPS-1</label><textarea id="ans-WALLPANEL-BROWSER-MOD-POPUPS-1" rows="2" placeholder="Your answer for WALLPANEL-BROWSER-MOD-POPUPS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for WALLPANEL-BROWSER-MOD-POPUPS-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> WALLPANEL-BROWSER-MOD-POPUPS-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> WALLPANEL-BROWSER-MOD-POPUPS-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> WALLPANEL-BROWSER-MOD-POPUPS-1</span></button></div>
 </article>
 <article class="decision" data-id="BLE-PROXY-PLACEMENT-1">
 <div class="dhd">
@@ -444,8 +463,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Where to put new ESPHome Bluetooth proxies (main house) + two free config fixes</div>
 <p class="ask"><b>DO</b> (when you are back and building more proxies): place them in the ranked order, Foyer first -&gt; I check each new scanner reports in the right area. BP1_B needs nothing more.</p>
-<form class="answer"><label for="ans-BLE-PROXY-PLACEMENT-1">Your answer for BLE-PROXY-PLACEMENT-1</label><textarea id="ans-BLE-PROXY-PLACEMENT-1" rows="2" placeholder="Your answer for BLE-PROXY-PLACEMENT-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-BLE-PROXY-PLACEMENT-1">Your answer for BLE-PROXY-PLACEMENT-1</label><textarea id="ans-BLE-PROXY-PLACEMENT-1" rows="2" placeholder="Your answer for BLE-PROXY-PLACEMENT-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for BLE-PROXY-PLACEMENT-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> BLE-PROXY-PLACEMENT-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> BLE-PROXY-PLACEMENT-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> BLE-PROXY-PLACEMENT-1</span></button></div>
 </article>
 <article class="decision" data-id="OC-AI-TASK-LEVERAGE-1">
 <div class="dhd">
@@ -455,11 +474,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Investigate whether better use of HA AI Task (model choice, structured output, context) would make the Optimization Coordinator succeed where it keeps failing</div>
 <p class="ask"><b>PICK</b>: A (recommended) accept the verdict: no model swap now; the levers go to the redesign card (persistent dedup of repeated tier-1 findings + a shadow grader) and OC-CONTEXT-PACK-1 (house state + tier-1 reasons in the corpus, stop trimming findings_recent to 0, an LLM call log with a zero-fire trip-wire); this card closes. Or B APPROVE a small paid bake-off (Haiku 4.5 vs Sonnet on the 6-8 known incidents, after the context fix and after the API limit is lifted, see ANTHROPIC-API-USAGE-LIMIT-OC-LLM-1). -&gt; On A I fold the levers onto those cards and close this; on B I write the bake-off harness.</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) accept the verdict: no model swap now; the levers go...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>APPROVE a small paid bake-off (Haiku 4.5 vs Sonnet on the 6-8 known...</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) accept the verdict: no model swap now; the levers go...<span class="vh"> for OC-AI-TASK-LEVERAGE-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>APPROVE a small paid bake-off (Haiku 4.5 vs Sonnet on the 6-8 known...<span class="vh"> for OC-AI-TASK-LEVERAGE-1</span></button>
 </div>
-<form class="answer"><label for="ans-OC-AI-TASK-LEVERAGE-1">Your answer for OC-AI-TASK-LEVERAGE-1</label><textarea id="ans-OC-AI-TASK-LEVERAGE-1" rows="2" placeholder="Your answer for OC-AI-TASK-LEVERAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-OC-AI-TASK-LEVERAGE-1">Your answer for OC-AI-TASK-LEVERAGE-1</label><textarea id="ans-OC-AI-TASK-LEVERAGE-1" rows="2" placeholder="Your answer for OC-AI-TASK-LEVERAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for OC-AI-TASK-LEVERAGE-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> OC-AI-TASK-LEVERAGE-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> OC-AI-TASK-LEVERAGE-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> OC-AI-TASK-LEVERAGE-1</span></button></div>
 </article>
 <article class="decision" data-id="EGRESS-OUTCOME-WEEKLY-LABEL-1">
 <div class="dhd">
@@ -468,8 +487,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Weekly labelling of egress identity outcomes (recurring) so Phase 2 of person sightings becomes decidable</div>
 <p class="ask"><b>ANSWER</b>: was Jaya&#x27;s phone with her all day 11-11; do Ojini and Ziri carry phones with trackers? (resolves ~20 of 30 REVIEW rows) -&gt; I finish labels and compute the misrecognition rate; ship D8a soon to stop losing vetoed names.</p>
-<form class="answer"><label for="ans-EGRESS-OUTCOME-WEEKLY-LABEL-1">Your answer for EGRESS-OUTCOME-WEEKLY-LABEL-1</label><textarea id="ans-EGRESS-OUTCOME-WEEKLY-LABEL-1" rows="2" placeholder="Your answer for EGRESS-OUTCOME-WEEKLY-LABEL-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-EGRESS-OUTCOME-WEEKLY-LABEL-1">Your answer for EGRESS-OUTCOME-WEEKLY-LABEL-1</label><textarea id="ans-EGRESS-OUTCOME-WEEKLY-LABEL-1" rows="2" placeholder="Your answer for EGRESS-OUTCOME-WEEKLY-LABEL-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for EGRESS-OUTCOME-WEEKLY-LABEL-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> EGRESS-OUTCOME-WEEKLY-LABEL-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> EGRESS-OUTCOME-WEEKLY-LABEL-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> EGRESS-OUTCOME-WEEKLY-LABEL-1</span></button></div>
 </article>
 <article class="decision" data-id="CENSUS-DECONFLICTION-LEDGER-1">
 <div class="dhd">
@@ -479,11 +498,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Core census: one dedup function (deconflict_house), the crossing ledger with its empty-house anchor, the awareness view and Vision Assisted Census switch (ships dark, trust view unchanged)</div>
 <p class="ask"><b>PICK</b> (doctrine call, Tier 3 vision arc): A (recommended) the empty-house anchor ignores HELD inputs and requires only that no LIVE input fired and every camera saw nobody: held sensors still never create or end room occupancy, they just stop vetoing the anchor; or B keep held inputs blocking the anchor (today&#x27;s behaviour, consistent with &#x27;dead sensor holds&#x27;) and accept the ledger stays unknown while any sensor is held. Either way I add a ledger-unknown-while-AWAY trip-wire. -&gt; On your pick I plan it inside VISION-CROSSING-ANALYSIS-1 (Tier 3, attended).</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) the empty-house anchor ignores HELD inputs and requir...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>keep held inputs blocking the anchor (today&#x27;s behaviour, consistent...</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) the empty-house anchor ignores HELD inputs and requir...<span class="vh"> for CENSUS-DECONFLICTION-LEDGER-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>keep held inputs blocking the anchor (today&#x27;s behaviour, consistent...<span class="vh"> for CENSUS-DECONFLICTION-LEDGER-1</span></button>
 </div>
-<form class="answer"><label for="ans-CENSUS-DECONFLICTION-LEDGER-1">Your answer for CENSUS-DECONFLICTION-LEDGER-1</label><textarea id="ans-CENSUS-DECONFLICTION-LEDGER-1" rows="2" placeholder="Your answer for CENSUS-DECONFLICTION-LEDGER-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-CENSUS-DECONFLICTION-LEDGER-1">Your answer for CENSUS-DECONFLICTION-LEDGER-1</label><textarea id="ans-CENSUS-DECONFLICTION-LEDGER-1" rows="2" placeholder="Your answer for CENSUS-DECONFLICTION-LEDGER-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for CENSUS-DECONFLICTION-LEDGER-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> CENSUS-DECONFLICTION-LEDGER-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> CENSUS-DECONFLICTION-LEDGER-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> CENSUS-DECONFLICTION-LEDGER-1</span></button></div>
 </article>
 <article class="decision" data-id="DASH-V8-VEHICLE-STATUS-CARD-1">
 <div class="dhd">
@@ -492,8 +511,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Add ngocjohn/vehicle-status-card for the CX-90 PHEV to the Now tab of the URA v8 dashboard</div>
 <p class="ask"><b>APPROVE</b>: install the third-party HACS frontend card ngocjohn/vehicle-status-card (new frontend code in HA) for the CX-90 on the v8 Now tab -&gt; I check its latest release and open issues, install it in an attended session, and add a card bound to the mazda_cs entities (doors/lock, plug, charge level, range, tyres).</p>
-<form class="answer"><label for="ans-DASH-V8-VEHICLE-STATUS-CARD-1">Your answer for DASH-V8-VEHICLE-STATUS-CARD-1</label><textarea id="ans-DASH-V8-VEHICLE-STATUS-CARD-1" rows="2" placeholder="Your answer for DASH-V8-VEHICLE-STATUS-CARD-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-DASH-V8-VEHICLE-STATUS-CARD-1">Your answer for DASH-V8-VEHICLE-STATUS-CARD-1</label><textarea id="ans-DASH-V8-VEHICLE-STATUS-CARD-1" rows="2" placeholder="Your answer for DASH-V8-VEHICLE-STATUS-CARD-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for DASH-V8-VEHICLE-STATUS-CARD-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> DASH-V8-VEHICLE-STATUS-CARD-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> DASH-V8-VEHICLE-STATUS-CARD-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> DASH-V8-VEHICLE-STATUS-CARD-1</span></button></div>
 </article>
 <article class="decision" data-id="CENSUS-PATIO-THROUGH-GLASS-1">
 <div class="dhd">
@@ -502,8 +521,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">The family-room camera counts people on the covered patio through the glass as being inside</div>
 <p class="ask"><b>DO</b> (config, no URA code): exclude the covered patio seen through the family-room glass in BOTH NVRs that feed the census - (1) Frigate2: add a motion mask or a required zone on camera family_room (feeds camera.family_room / binary_sensor.family_room_person_occupancy / sensor.family_room_person_count), (2) UniFi Protect: draw a detection zone on the family-room camera that leaves out the window area (feeds camera.family_room_high_resolution_channel / binary_sensor.family_room_person_detected). -&gt; I re-check the next gathering (or a staged walk on the patio) for indoor counts while only the patio is occupied.</p>
-<form class="answer"><label for="ans-CENSUS-PATIO-THROUGH-GLASS-1">Your answer for CENSUS-PATIO-THROUGH-GLASS-1</label><textarea id="ans-CENSUS-PATIO-THROUGH-GLASS-1" rows="2" placeholder="Your answer for CENSUS-PATIO-THROUGH-GLASS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-CENSUS-PATIO-THROUGH-GLASS-1">Your answer for CENSUS-PATIO-THROUGH-GLASS-1</label><textarea id="ans-CENSUS-PATIO-THROUGH-GLASS-1" rows="2" placeholder="Your answer for CENSUS-PATIO-THROUGH-GLASS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for CENSUS-PATIO-THROUGH-GLASS-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> CENSUS-PATIO-THROUGH-GLASS-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> CENSUS-PATIO-THROUGH-GLASS-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> CENSUS-PATIO-THROUGH-GLASS-1</span></button></div>
 </article>
 <article class="decision" data-id="CROSSING-LEDGER-RESTART-RESTORE-1">
 <div class="dhd">
@@ -513,11 +532,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Every Home Assistant restart wipes the crossing ledger&#x27;s known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time</div>
 <p class="ask"><b>PICK</b>: A (recommended) approve option (a) as a Tier-3 cycle: I write the plan (persist + guarded boot restore, falsifiable invariant &quot;a restored ledger never differs from what an unbroken run would hold&quot;) for your plan review; or B first run one strict (c) week (at most one restart a day, mornings only) and re-measure F-K on 12-01 -&gt; on A I plan it in an attended session; on B I re-date the check.</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) approve option (a) as a Tier-3 cycle: I write the pla...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>first run one strict (c) week (at most one restart a day, mornings...</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) approve option (a) as a Tier-3 cycle: I write the pla...<span class="vh"> for CROSSING-LEDGER-RESTART-RESTORE-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>first run one strict (c) week (at most one restart a day, mornings...<span class="vh"> for CROSSING-LEDGER-RESTART-RESTORE-1</span></button>
 </div>
-<form class="answer"><label for="ans-CROSSING-LEDGER-RESTART-RESTORE-1">Your answer for CROSSING-LEDGER-RESTART-RESTORE-1</label><textarea id="ans-CROSSING-LEDGER-RESTART-RESTORE-1" rows="2" placeholder="Your answer for CROSSING-LEDGER-RESTART-RESTORE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-CROSSING-LEDGER-RESTART-RESTORE-1">Your answer for CROSSING-LEDGER-RESTART-RESTORE-1</label><textarea id="ans-CROSSING-LEDGER-RESTART-RESTORE-1" rows="2" placeholder="Your answer for CROSSING-LEDGER-RESTART-RESTORE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for CROSSING-LEDGER-RESTART-RESTORE-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> CROSSING-LEDGER-RESTART-RESTORE-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> CROSSING-LEDGER-RESTART-RESTORE-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> CROSSING-LEDGER-RESTART-RESTORE-1</span></button></div>
 </article>
 <article class="decision" data-id="NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1">
 <div class="dhd">
@@ -527,11 +546,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">When the home repeat cap stops a perimeter page, the other same-burst pages from other cameras stay unacknowledged and come back at the next restart</div>
 <p class="ask"><b>PICK</b>: A (recommended - small, mirrors the human ack) the home cap also acks every unacked CRITICAL row of the same coordinator + hazard created at or before the capped page, so nothing from the burst survives a restart; Tier 2 NM build to review with a burst-of-3-locations + restart test. Or B leave it (rare: needs a restart within 24 h of a capped multi-camera burst; at home the harm is one stray digest line). Default if no answer by the next attended session: A. -&gt; I build it to review (not deploy).</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended - small, mirrors the human ack) the home cap also acks...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>leave it (rare: needs a restart within 24 h of a capped multi-camer...</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended - small, mirrors the human ack) the home cap also acks...<span class="vh"> for NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>leave it (rare: needs a restart within 24 h of a capped multi-camer...<span class="vh"> for NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1</span></button>
 </div>
-<form class="answer"><label for="ans-NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1">Your answer for NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1</label><textarea id="ans-NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1" rows="2" placeholder="Your answer for NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1">Your answer for NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1</label><textarea id="ans-NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1" rows="2" placeholder="Your answer for NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1</span></button></div>
 </article>
 <article class="decision" data-id="PERIMETER-FP-GATES-DISPOSE-1">
 <div class="dhd">
@@ -540,8 +559,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Perimeter false-positive gates D3/D5 shipped shadow-first but D3 can never evaluate (zone sensors never configured) and no shadow counts are kept; no disposal date</div>
 <p class="ask"><b>PICK</b> the D5 settle wait (D5 itself disposed KEEP 11-28): A (recommended, &#x27;alert latency over precision, waits ship at 0&#x27;) set PERIMETER_SS_SETTLE_S 8 -&gt; 0 so D5 judges on lookback only; or B raise it to 12 s (covers g5_bullet p90 lag 10.2 s, delays single-source alerts up to 12 s). AND, whenever you want D3 back: DO set perimeter_zone_sensors (URA options -&gt; Perimeter) to the four Frigate property-zone person-occupancy sensors (ids in AUDIT_perimeter_fp_gates_disposal_2026_11_14.md) -&gt; that is D3&#x27;s revival trigger; I then dispose it at its first 30 rows. On A/B I make the constant change (Tier 1, reviewed).</p>
-<form class="answer"><label for="ans-PERIMETER-FP-GATES-DISPOSE-1">Your answer for PERIMETER-FP-GATES-DISPOSE-1</label><textarea id="ans-PERIMETER-FP-GATES-DISPOSE-1" rows="2" placeholder="Your answer for PERIMETER-FP-GATES-DISPOSE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-PERIMETER-FP-GATES-DISPOSE-1">Your answer for PERIMETER-FP-GATES-DISPOSE-1</label><textarea id="ans-PERIMETER-FP-GATES-DISPOSE-1" rows="2" placeholder="Your answer for PERIMETER-FP-GATES-DISPOSE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for PERIMETER-FP-GATES-DISPOSE-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> PERIMETER-FP-GATES-DISPOSE-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> PERIMETER-FP-GATES-DISPOSE-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> PERIMETER-FP-GATES-DISPOSE-1</span></button></div>
 </article>
 <article class="decision" data-id="COVERAGE-EVENING-ATTRIBUTION-DRIFT-1">
 <div class="dhd">
@@ -550,8 +569,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Every evening the room-by-room energy totals creep past the whole-house meter and keep growing until midnight, and nobody has explained why</div>
 <p class="ask"><b>ANSWER</b> + PICK: do the two SPAN panel main meters measure the house loads AFTER the Enphase battery (i.e. they see battery-supplied evening load)? A (recommended if yes): switch the coverage whole-house source to the sum of sensor.span_panel_main_meter_consumed_energy + _2 (Tier 1, display-only sensor) -&gt; I hand-check one evening&#x27;s SPAN mains vs room total first, then build to review. B: keep the Envoy counter and add a battery-discharge term (EC already reads battery power) -&gt; Tier 2. C: accept and retire the evening ANOMALOUS rating (display-only, no consumer).</p>
-<form class="answer"><label for="ans-COVERAGE-EVENING-ATTRIBUTION-DRIFT-1">Your answer for COVERAGE-EVENING-ATTRIBUTION-DRIFT-1</label><textarea id="ans-COVERAGE-EVENING-ATTRIBUTION-DRIFT-1" rows="2" placeholder="Your answer for COVERAGE-EVENING-ATTRIBUTION-DRIFT-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-COVERAGE-EVENING-ATTRIBUTION-DRIFT-1">Your answer for COVERAGE-EVENING-ATTRIBUTION-DRIFT-1</label><textarea id="ans-COVERAGE-EVENING-ATTRIBUTION-DRIFT-1" rows="2" placeholder="Your answer for COVERAGE-EVENING-ATTRIBUTION-DRIFT-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for COVERAGE-EVENING-ATTRIBUTION-DRIFT-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> COVERAGE-EVENING-ATTRIBUTION-DRIFT-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> COVERAGE-EVENING-ATTRIBUTION-DRIFT-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> COVERAGE-EVENING-ATTRIBUTION-DRIFT-1</span></button></div>
 </article>
 <article class="decision" data-id="EGRESS-ANCHOR-COVERAGE-1">
 <div class="dhd">
@@ -561,12 +580,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Door notices rarely name the person, because the phone-confirmed naming path almost never gets the face evidence it needs</div>
 <p class="ask"><b>PICK</b>: A (recommended - your 11-17 answer &#x27;phone is more reliable now, face after phone&#x27;) let the phone-confirmed path also accept a single-camera face (0.6) or a relayed Frigate face when the person&#x27;s own phone arrival edge is in the window, which lifts the no_live_face_legs and provenance blocks; B leave naming alone and only change the text to &#x27;Someone (probably Jaya)&#x27; at 0.6, display only; C widen the second-camera window so more single faces reach 0.9. -&gt; On A or C I plan it as a Tier 2 cycle with a replay over the 516 stored rows first; on B it is a Tier 1 text change.</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended - your 11-17 answer &#x27;phone is more reliable now, face...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>leave naming alone and only change the text to &#x27;Someone (probably J...</button>
-<button type="button" data-pick="C" title="send: PICK C"><b>PICK C</b>widen the second-camera window so more single faces reach 0.9</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended - your 11-17 answer &#x27;phone is more reliable now, face...<span class="vh"> for EGRESS-ANCHOR-COVERAGE-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>leave naming alone and only change the text to &#x27;Someone (probably J...<span class="vh"> for EGRESS-ANCHOR-COVERAGE-1</span></button>
+<button type="button" data-pick="C" title="send: PICK C"><b>PICK C</b>widen the second-camera window so more single faces reach 0.9<span class="vh"> for EGRESS-ANCHOR-COVERAGE-1</span></button>
 </div>
-<form class="answer"><label for="ans-EGRESS-ANCHOR-COVERAGE-1">Your answer for EGRESS-ANCHOR-COVERAGE-1</label><textarea id="ans-EGRESS-ANCHOR-COVERAGE-1" rows="2" placeholder="Your answer for EGRESS-ANCHOR-COVERAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-EGRESS-ANCHOR-COVERAGE-1">Your answer for EGRESS-ANCHOR-COVERAGE-1</label><textarea id="ans-EGRESS-ANCHOR-COVERAGE-1" rows="2" placeholder="Your answer for EGRESS-ANCHOR-COVERAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for EGRESS-ANCHOR-COVERAGE-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> EGRESS-ANCHOR-COVERAGE-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> EGRESS-ANCHOR-COVERAGE-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> EGRESS-ANCHOR-COVERAGE-1</span></button></div>
 </article>
 <article class="decision" data-id="PERIMETER-DETECTION-WENT-DARK-1">
 <div class="dhd">
@@ -576,11 +595,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Exterior person detection went fully dark for ~26h on 2026-09-14/15 and then recovered on its own — nothing noticed either the outage or the recovery</div>
 <p class="ask"><b>PICK</b> (when back): A (recommended) treat it as a host problem: keep the ping power-cycle automation, and have HomeLab read the Frigate2 host logs for 11-01 03:53 and 11-07 13:14 (kernel/USB/network) plus /api/stats detectors to confirm which detector runs; B swap/reseat the Coral. -&gt; A: I hand the log read to HomeLab and close the Coral framing.</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) treat it as a host problem: keep the ping power-cycle...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>swap/reseat the Coral</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended) treat it as a host problem: keep the ping power-cycle...<span class="vh"> for PERIMETER-DETECTION-WENT-DARK-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>swap/reseat the Coral<span class="vh"> for PERIMETER-DETECTION-WENT-DARK-1</span></button>
 </div>
-<form class="answer"><label for="ans-PERIMETER-DETECTION-WENT-DARK-1">Your answer for PERIMETER-DETECTION-WENT-DARK-1</label><textarea id="ans-PERIMETER-DETECTION-WENT-DARK-1" rows="2" placeholder="Your answer for PERIMETER-DETECTION-WENT-DARK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-PERIMETER-DETECTION-WENT-DARK-1">Your answer for PERIMETER-DETECTION-WENT-DARK-1</label><textarea id="ans-PERIMETER-DETECTION-WENT-DARK-1" rows="2" placeholder="Your answer for PERIMETER-DETECTION-WENT-DARK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for PERIMETER-DETECTION-WENT-DARK-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> PERIMETER-DETECTION-WENT-DARK-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> PERIMETER-DETECTION-WENT-DARK-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> PERIMETER-DETECTION-WENT-DARK-1</span></button></div>
 </article>
 <article class="decision" data-id="PWA-CENSUS-P12-RELEASE-1">
 <div class="dhd">
@@ -589,8 +608,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">PWA main is ~12 commits behind — D3 exterior card (+ design/control work) unshipped</div>
 <p class="ask"><b>APPROVE</b>: promote census-p12-exterior-dashboard to main and deploy ura.phalanxmadrone.com. -&gt; I run the PWA release with its own review. (The HA dashboard D3 cards are already live; only the PWA leg is pending.)</p>
-<form class="answer"><label for="ans-PWA-CENSUS-P12-RELEASE-1">Your answer for PWA-CENSUS-P12-RELEASE-1</label><textarea id="ans-PWA-CENSUS-P12-RELEASE-1" rows="2" placeholder="Your answer for PWA-CENSUS-P12-RELEASE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-PWA-CENSUS-P12-RELEASE-1">Your answer for PWA-CENSUS-P12-RELEASE-1</label><textarea id="ans-PWA-CENSUS-P12-RELEASE-1" rows="2" placeholder="Your answer for PWA-CENSUS-P12-RELEASE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for PWA-CENSUS-P12-RELEASE-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> PWA-CENSUS-P12-RELEASE-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> PWA-CENSUS-P12-RELEASE-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> PWA-CENSUS-P12-RELEASE-1</span></button></div>
 </article>
 <article class="decision" data-id="FOYER-FISHEYE-DEWARP-1">
 <div class="dhd">
@@ -599,8 +618,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Dewarp the Foyer fisheye still before any interior vision read; the Foyer camera also sees the Living Room (cross-room overlap)</div>
 <p class="ask"><b>DO</b> (daylight, someone standing in the foyer, 1 min): send &#x27;describe foyer&#x27; and tell me if the count is right -&gt; right: I close the dewarp leg; wrong: I re-fit INTERIOR_DEWARP_VIEWS_BY_DEVICE (reviewed constant). The overlap zone (residual_overlap_2026_11_25) I do at the next attended session with you on the still.</p>
-<form class="answer"><label for="ans-FOYER-FISHEYE-DEWARP-1">Your answer for FOYER-FISHEYE-DEWARP-1</label><textarea id="ans-FOYER-FISHEYE-DEWARP-1" rows="2" placeholder="Your answer for FOYER-FISHEYE-DEWARP-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-FOYER-FISHEYE-DEWARP-1">Your answer for FOYER-FISHEYE-DEWARP-1</label><textarea id="ans-FOYER-FISHEYE-DEWARP-1" rows="2" placeholder="Your answer for FOYER-FISHEYE-DEWARP-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for FOYER-FISHEYE-DEWARP-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> FOYER-FISHEYE-DEWARP-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> FOYER-FISHEYE-DEWARP-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> FOYER-FISHEYE-DEWARP-1</span></button></div>
 </article>
 <article class="decision" data-id="INTERIOR-PATH-ZERO-1120-1">
 <div class="dhd">
@@ -609,8 +628,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Entries seen by the doorbell_lite camera (Garage A door) never get an interior path, because the path map has no inward edge from it, so the &#x27;no path&#x27; alarm fires on days when only that camera sees entries</div>
 <p class="ask"><b>APPROVE</b> (recommended A): A) I add one inward edge {from: camera.doorbell_lite, to: camera.garage_a_2, kind: inward} to /config/universal_room_automation/interior_paths.json in an attended session (backup first; the map revalidates live within 30 s, no restart), then check the next doorbell_lite entry writes an interior_path row; or B) leave the map and stop counting doorbell_lite entries toward the alarm (code, Tier 1). VERIFY with A: a person entering at Garage A passes doorbell_lite (outside the lintel) and then camera.garage_a_2 - correct?</p>
-<form class="answer"><label for="ans-INTERIOR-PATH-ZERO-1120-1">Your answer for INTERIOR-PATH-ZERO-1120-1</label><textarea id="ans-INTERIOR-PATH-ZERO-1120-1" rows="2" placeholder="Your answer for INTERIOR-PATH-ZERO-1120-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-INTERIOR-PATH-ZERO-1120-1">Your answer for INTERIOR-PATH-ZERO-1120-1</label><textarea id="ans-INTERIOR-PATH-ZERO-1120-1" rows="2" placeholder="Your answer for INTERIOR-PATH-ZERO-1120-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for INTERIOR-PATH-ZERO-1120-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> INTERIOR-PATH-ZERO-1120-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> INTERIOR-PATH-ZERO-1120-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> INTERIOR-PATH-ZERO-1120-1</span></button></div>
 </article>
 <article class="decision" data-id="WALLPANEL-URA-NOTIFY-1">
 <div class="dhd">
@@ -619,8 +638,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">URA drives the wall-panel bezel LEDs and room-targeted announcements (NM surface)</div>
 <p class="ask"><b>DO</b>: when convenient, turn on switch.ura_nm_panel_channel and run a test leak (plan steps 1-7) -&gt; I confirm only the targeted panels lit and that the ack released them, then close Halo S1b. APPROVE S2 (NM drives room alert lights) separately whenever you want it built.</p>
-<form class="answer"><label for="ans-WALLPANEL-URA-NOTIFY-1">Your answer for WALLPANEL-URA-NOTIFY-1</label><textarea id="ans-WALLPANEL-URA-NOTIFY-1" rows="2" placeholder="Your answer for WALLPANEL-URA-NOTIFY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-WALLPANEL-URA-NOTIFY-1">Your answer for WALLPANEL-URA-NOTIFY-1</label><textarea id="ans-WALLPANEL-URA-NOTIFY-1" rows="2" placeholder="Your answer for WALLPANEL-URA-NOTIFY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for WALLPANEL-URA-NOTIFY-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> WALLPANEL-URA-NOTIFY-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> WALLPANEL-URA-NOTIFY-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> WALLPANEL-URA-NOTIFY-1</span></button></div>
 </article>
 <article class="decision" data-id="SAFETY-SENSOR-FLEET-HEALTH-1">
 <div class="dhd">
@@ -629,8 +648,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">The house&#x27;s only smoke detector has been invisible to Home Assistant since the 10-15 restart, and several leak and gas sensors are dead or misfiled, so Safety cannot see those hazards</div>
 <p class="ask"><b>APPROVE</b>: a Tier-2 Safety change that pages once when a life-safety sensor stays unavailable/unknown &gt; 1 h (smoke/gas/CO) or &gt; 6 h (leak), reusing the stuck-signal page with a daily latch -&gt; I write the plan, fold it with SAFETY-NO-INITIAL-SENSOR-PASS-1 and build it to review. (Laundry puck battery, ghost Ziri leak entry and Jaya leak key are yours, acknowledged 10-17; not re-asked. Overnight re-reports them only if they change.)</p>
-<form class="answer"><label for="ans-SAFETY-SENSOR-FLEET-HEALTH-1">Your answer for SAFETY-SENSOR-FLEET-HEALTH-1</label><textarea id="ans-SAFETY-SENSOR-FLEET-HEALTH-1" rows="2" placeholder="Your answer for SAFETY-SENSOR-FLEET-HEALTH-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-SAFETY-SENSOR-FLEET-HEALTH-1">Your answer for SAFETY-SENSOR-FLEET-HEALTH-1</label><textarea id="ans-SAFETY-SENSOR-FLEET-HEALTH-1" rows="2" placeholder="Your answer for SAFETY-SENSOR-FLEET-HEALTH-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for SAFETY-SENSOR-FLEET-HEALTH-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> SAFETY-SENSOR-FLEET-HEALTH-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> SAFETY-SENSOR-FLEET-HEALTH-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> SAFETY-SENSOR-FLEET-HEALTH-1</span></button></div>
 </article>
 <article class="decision" data-id="MB-SONOS-DELETED-ENTITY-REFS-1">
 <div class="dhd">
@@ -639,8 +658,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos</div>
 <p class="ask"><b>PICK</b>: part 2 (nm_tts_speakers[0]) - A (recommended) leave it until spoken alerts are wanted and fix the NM persons step to prefill first, or B you edit the speaker list in the UI and re-enter your person delivery details on the persons step -&gt; I then confirm.</p>
-<form class="answer"><label for="ans-MB-SONOS-DELETED-ENTITY-REFS-1">Your answer for MB-SONOS-DELETED-ENTITY-REFS-1</label><textarea id="ans-MB-SONOS-DELETED-ENTITY-REFS-1" rows="2" placeholder="Your answer for MB-SONOS-DELETED-ENTITY-REFS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-MB-SONOS-DELETED-ENTITY-REFS-1">Your answer for MB-SONOS-DELETED-ENTITY-REFS-1</label><textarea id="ans-MB-SONOS-DELETED-ENTITY-REFS-1" rows="2" placeholder="Your answer for MB-SONOS-DELETED-ENTITY-REFS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for MB-SONOS-DELETED-ENTITY-REFS-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> MB-SONOS-DELETED-ENTITY-REFS-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> MB-SONOS-DELETED-ENTITY-REFS-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> MB-SONOS-DELETED-ENTITY-REFS-1</span></button></div>
 </article>
 <article class="decision" data-id="GENERATOR-OVERLOAD-OUTAGE-1">
 <div class="dhd">
@@ -649,8 +668,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW</div>
 <p class="ask"><b>DO</b>: ask Nomic / the Enphase installer to check Enlighten generator config: rated output set to the natural-gas rating (~19.5 kW for a 22 kW Generac, with margin) not 22 kW, plus any battery charge-from-generator rate; then clear E2100 and run a test outage at low SOC -&gt; I read the meters the same day and confirm or close.</p>
-<form class="answer"><label for="ans-GENERATOR-OVERLOAD-OUTAGE-1">Your answer for GENERATOR-OVERLOAD-OUTAGE-1</label><textarea id="ans-GENERATOR-OVERLOAD-OUTAGE-1" rows="2" placeholder="Your answer for GENERATOR-OVERLOAD-OUTAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-GENERATOR-OVERLOAD-OUTAGE-1">Your answer for GENERATOR-OVERLOAD-OUTAGE-1</label><textarea id="ans-GENERATOR-OVERLOAD-OUTAGE-1" rows="2" placeholder="Your answer for GENERATOR-OVERLOAD-OUTAGE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for GENERATOR-OVERLOAD-OUTAGE-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> GENERATOR-OVERLOAD-OUTAGE-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> GENERATOR-OVERLOAD-OUTAGE-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> GENERATOR-OVERLOAD-OUTAGE-1</span></button></div>
 </article>
 <article class="decision" data-id="WIGTON-PEOPLE-PLACES-1">
 <div class="dhd">
@@ -659,8 +678,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Wigton dashboard presence is sparse: only Omonele&#x27;s Android has GPS, no addresses; add Places (and iCloud3 only if family iPhones exist) and show addresses to Omonele&#x27;s account</div>
 <p class="ask"><b>DO</b>: Omonele runs the phone steps (logins in the doc&#x27;s Logins tab; Oji fills the passwords) -&gt; as each phone appears I add its tracker to the person and create its Places entry; then registry lookup for Places sensors in the dashboard and addresses visible to Omonele only.</p>
-<form class="answer"><label for="ans-WIGTON-PEOPLE-PLACES-1">Your answer for WIGTON-PEOPLE-PLACES-1</label><textarea id="ans-WIGTON-PEOPLE-PLACES-1" rows="2" placeholder="Your answer for WIGTON-PEOPLE-PLACES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-WIGTON-PEOPLE-PLACES-1">Your answer for WIGTON-PEOPLE-PLACES-1</label><textarea id="ans-WIGTON-PEOPLE-PLACES-1" rows="2" placeholder="Your answer for WIGTON-PEOPLE-PLACES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for WIGTON-PEOPLE-PLACES-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> WIGTON-PEOPLE-PLACES-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> WIGTON-PEOPLE-PLACES-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> WIGTON-PEOPLE-PLACES-1</span></button></div>
 </article>
 <article class="decision" data-id="NM-BB-CHATGUID-SELFSEND-1">
 <div class="dhd">
@@ -670,11 +689,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">BlueBubbles v0.7.0 adds send-by-chat-GUID — lets NM target a chat by GUID instead of address, decoupling alert sends from the iMessage account so URA stops messaging the operator&#x27;s own thread</div>
 <p class="ask"><b>PICK</b>: A (recommended — turn on BlueBubbles inbound with a sender allow-list of the operator&#x27;s numbers, then wire NM replies; the chat-GUID self-send rides along) or B leave iMessage one-way -&gt; on A I enable inbound and test one reply round-trip.</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended — turn on BlueBubbles inbound with a sender allow-list...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>leave iMessage one-way</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended — turn on BlueBubbles inbound with a sender allow-list...<span class="vh"> for NM-BB-CHATGUID-SELFSEND-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>leave iMessage one-way<span class="vh"> for NM-BB-CHATGUID-SELFSEND-1</span></button>
 </div>
-<form class="answer"><label for="ans-NM-BB-CHATGUID-SELFSEND-1">Your answer for NM-BB-CHATGUID-SELFSEND-1</label><textarea id="ans-NM-BB-CHATGUID-SELFSEND-1" rows="2" placeholder="Your answer for NM-BB-CHATGUID-SELFSEND-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-NM-BB-CHATGUID-SELFSEND-1">Your answer for NM-BB-CHATGUID-SELFSEND-1</label><textarea id="ans-NM-BB-CHATGUID-SELFSEND-1" rows="2" placeholder="Your answer for NM-BB-CHATGUID-SELFSEND-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for NM-BB-CHATGUID-SELFSEND-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> NM-BB-CHATGUID-SELFSEND-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> NM-BB-CHATGUID-SELFSEND-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> NM-BB-CHATGUID-SELFSEND-1</span></button></div>
 </article>
 <article class="decision" data-id="BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1">
 <div class="dhd">
@@ -683,8 +702,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Breakfast Nook has three media players and no configured room speaker, so music following guesses one and warns 185 times</div>
 <p class="ask"><b>APPROVE</b> (default: I apply both at the next attended session unless you veto - Tier 1, reversible, one options edit per room): set Breakfast Nook room_media_player = media_player.breakfast_3 and Game Room room_media_player = media_player.game_room_3 (both the WiiM base players by registry) -&gt; both &#x27;has N media players&#x27; warnings stop and the speakers no longer depend on registry order.</p>
-<form class="answer"><label for="ans-BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1">Your answer for BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</label><textarea id="ans-BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1" rows="2" placeholder="Your answer for BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1">Your answer for BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</label><textarea id="ans-BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1" rows="2" placeholder="Your answer for BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> BREAKFAST-NOOK-MUSIC-PLAYER-AMBIGUOUS-1</span></button></div>
 </article>
 <article class="decision" data-id="MEDIA-CLOSET-ENERGY-SELF-REF-1">
 <div class="dhd">
@@ -694,11 +713,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">Media Room Closet reads its own URA energy and power sensors as inputs, so its energy is always empty and it logs a warning every hour</div>
 <p class="ask"><b>PICK</b>: A (recommended, default at the next attended session unless you veto) remove both self-references so the warning stops and the room just shows no energy; or B also point it at the Shelly media-closet relay power/energy plus the four AC Infinity port powers -&gt; I make the options edit and confirm the hourly warning is gone.</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended, default at the next attended session unless you veto)...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>also point it at the Shelly media-closet relay power/energy plus th...</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended, default at the next attended session unless you veto)...<span class="vh"> for MEDIA-CLOSET-ENERGY-SELF-REF-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>also point it at the Shelly media-closet relay power/energy plus th...<span class="vh"> for MEDIA-CLOSET-ENERGY-SELF-REF-1</span></button>
 </div>
-<form class="answer"><label for="ans-MEDIA-CLOSET-ENERGY-SELF-REF-1">Your answer for MEDIA-CLOSET-ENERGY-SELF-REF-1</label><textarea id="ans-MEDIA-CLOSET-ENERGY-SELF-REF-1" rows="2" placeholder="Your answer for MEDIA-CLOSET-ENERGY-SELF-REF-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-MEDIA-CLOSET-ENERGY-SELF-REF-1">Your answer for MEDIA-CLOSET-ENERGY-SELF-REF-1</label><textarea id="ans-MEDIA-CLOSET-ENERGY-SELF-REF-1" rows="2" placeholder="Your answer for MEDIA-CLOSET-ENERGY-SELF-REF-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for MEDIA-CLOSET-ENERGY-SELF-REF-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> MEDIA-CLOSET-ENERGY-SELF-REF-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> MEDIA-CLOSET-ENERGY-SELF-REF-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> MEDIA-CLOSET-ENERGY-SELF-REF-1</span></button></div>
 </article>
 <article class="decision" data-id="ROOM-CONFIG-LEGACY-MMWAVE-KEY-1">
 <div class="dhd">
@@ -707,8 +726,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Study A carries an inert legacy &#x27;mmwave_sensors&#x27; key (dead Athom radar) in entry.data that no code reads and no form can clear</div>
 <p class="ask"><b>APPROVE</b>: a small migration step (async_migrate_entry or setup-time scrub) that drops the legacy &#x27;mmwave_sensors&#x27; key from entry.data, plus removing the stale strings.json labels -&gt; I build it Tier 1 and ship it with the next deploy (needs one restart, at a time you pick).</p>
-<form class="answer"><label for="ans-ROOM-CONFIG-LEGACY-MMWAVE-KEY-1">Your answer for ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</label><textarea id="ans-ROOM-CONFIG-LEGACY-MMWAVE-KEY-1" rows="2" placeholder="Your answer for ROOM-CONFIG-LEGACY-MMWAVE-KEY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-ROOM-CONFIG-LEGACY-MMWAVE-KEY-1">Your answer for ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</label><textarea id="ans-ROOM-CONFIG-LEGACY-MMWAVE-KEY-1" rows="2" placeholder="Your answer for ROOM-CONFIG-LEGACY-MMWAVE-KEY-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> ROOM-CONFIG-LEGACY-MMWAVE-KEY-1</span></button></div>
 </article>
 <article class="decision" data-id="ZIRI-LD2410-MOVING-TARGET-AS-PIR-1">
 <div class="dhd">
@@ -717,8 +736,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Ziri Bedroom is force-vacated during sleep because its LD2410 radar &#x27;moving target&#x27; bit is treated as a PIR</div>
 <p class="ask"><b>APPROVE</b> (default: I apply it at the next attended session unless you veto - Tier 1, reversible, one options edit on Ziri Bedroom): add sensor_capabilities {binary_sensor.ziri_3_moving_target: {kind: mmwave}} -&gt; I confirm the room keeps lighting on entry, the next 4 h+ night has no &#x27;Forcing vacancy&#x27; line for Ziri Bedroom, and the D2 log shows the room as no-PIR.</p>
-<form class="answer"><label for="ans-ZIRI-LD2410-MOVING-TARGET-AS-PIR-1">Your answer for ZIRI-LD2410-MOVING-TARGET-AS-PIR-1</label><textarea id="ans-ZIRI-LD2410-MOVING-TARGET-AS-PIR-1" rows="2" placeholder="Your answer for ZIRI-LD2410-MOVING-TARGET-AS-PIR-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-ZIRI-LD2410-MOVING-TARGET-AS-PIR-1">Your answer for ZIRI-LD2410-MOVING-TARGET-AS-PIR-1</label><textarea id="ans-ZIRI-LD2410-MOVING-TARGET-AS-PIR-1" rows="2" placeholder="Your answer for ZIRI-LD2410-MOVING-TARGET-AS-PIR-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for ZIRI-LD2410-MOVING-TARGET-AS-PIR-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> ZIRI-LD2410-MOVING-TARGET-AS-PIR-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> ZIRI-LD2410-MOVING-TARGET-AS-PIR-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> ZIRI-LD2410-MOVING-TARGET-AS-PIR-1</span></button></div>
 </article>
 <article class="decision" data-id="LANDSCAPE-RETRY-POSTFIX-CHECK-1">
 <div class="dhd">
@@ -727,8 +746,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Landscape Lighting retry loop — post-fix dropout check vs 62/10-day Matter baseline</div>
 <p class="ask"><b>APPROVE</b>: let me add continue_on_error: true to the first step of automation.landscape_lighting_lifx_matter_version (the Dewenwils transformer switch.turn_on). Re-read 10-28: that step still has no continue_on_error; the retry loops already have it. HA automation edit, attended session, reversible. AND DO: check the 7 GK/Hampton fixtures that stayed unavailable through the whole 10-27 evening on-window: GK perimeter 4, 7, 8, side-approach 10, 11, 12, Hampton spot 2 (side-approach 9 lit for about 2 minutes on 10-26 only). Perimeter 1 and 3 came on normally. -&gt; On APPROVE I make the edit and re-measure two nights after.</p>
-<form class="answer"><label for="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1">Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1</label><textarea id="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1" rows="2" placeholder="Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1">Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1</label><textarea id="ans-LANDSCAPE-RETRY-POSTFIX-CHECK-1" rows="2" placeholder="Your answer for LANDSCAPE-RETRY-POSTFIX-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for LANDSCAPE-RETRY-POSTFIX-CHECK-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> LANDSCAPE-RETRY-POSTFIX-CHECK-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> LANDSCAPE-RETRY-POSTFIX-CHECK-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> LANDSCAPE-RETRY-POSTFIX-CHECK-1</span></button></div>
 </article>
 <article class="decision" data-id="NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">
 <div class="dhd">
@@ -737,8 +756,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Prove the text &#x27;diag&#x27; menu answers on WhatsApp and the HA app (only iMessage is proven live)</div>
 <p class="ask"><b>DO</b>: reply &#x27;diag&#x27; to any URA notification in the HA app -&gt; a channel=companion row closes this card (WhatsApp proven 11-30).</p>
-<form class="answer"><label for="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</label><textarea id="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1" rows="2" placeholder="Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1">Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</label><textarea id="ans-NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1" rows="2" placeholder="Your answer for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> NM-DIAG-WHATSAPP-COMPANION-LIVE-CHECK-1</span></button></div>
 </article>
 <article class="decision" data-id="PEOPLE-SCREEN-1">
 <div class="dhd">
@@ -747,8 +766,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet</div>
 <p class="ask"><b>DO</b> (1 min): in URA -&gt; Coordinator Manager options -&gt; People, clear one room pick on any person and save -&gt; I read person_profiles; the key gone/empty closes this. Profile saving without a reload is already proven.</p>
-<form class="answer"><label for="ans-PEOPLE-SCREEN-1">Your answer for PEOPLE-SCREEN-1</label><textarea id="ans-PEOPLE-SCREEN-1" rows="2" placeholder="Your answer for PEOPLE-SCREEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-PEOPLE-SCREEN-1">Your answer for PEOPLE-SCREEN-1</label><textarea id="ans-PEOPLE-SCREEN-1" rows="2" placeholder="Your answer for PEOPLE-SCREEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for PEOPLE-SCREEN-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> PEOPLE-SCREEN-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> PEOPLE-SCREEN-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> PEOPLE-SCREEN-1</span></button></div>
 </article>
 <article class="decision" data-id="MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1">
 <div class="dhd">
@@ -757,8 +776,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Master Bedroom night light driven by the bed sensor, not motion (HA automation)</div>
 <p class="ask"><b>DO</b> first on return: clear anything lying on the right side of the bed (it reads 60% with nobody home). PICK: A (recommended) lay_down for a side also fires when that side&#x27;s calibrated pressure is back above ~15% for 2 s, so a light-sleeper who barely moves the pad still turns the light off; or B you recalibrate the right pad (Calibrate Unoccupied with the bed empty and clear, then Occupied) so the fast binary sees her weight, and I re-measure. -&gt; I edit the automation (backup first) or re-measure after recal, then score one more night and close.</p>
-<form class="answer"><label for="ans-MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1">Your answer for MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</label><textarea id="ans-MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1" rows="2" placeholder="Your answer for MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1">Your answer for MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</label><textarea id="ans-MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1" rows="2" placeholder="Your answer for MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1</span></button></div>
 </article>
 <article class="decision" data-id="WIGTON-ECOBEE-PRESET-DRIVEN-1">
 <div class="dhd">
@@ -767,8 +786,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Wigton ecobees switch between Home/Sleep/Away like the Bryants instead of holding a temperature</div>
 <p class="ask"><b>DO</b> (Omonele): on each ecobee set Heat/Cool Min Delta to 3 F first, then set Comfort Settings in the ecobee app, and write done in the round-2 doc -&gt; I clear the per-zone ranges on Upstairs/Downstairs zones, set hold style select on all zones, verify select changes Home/Sleep/Away and no manual holds. Master Suite keeps a 1 F URA display offset until WIGTON-ECOBEE-ZONE-PRESET-MATCH-1. (The doc does not ask for Min Delta yet; I add it on your OK, see WIGTON-NARROW-RANGES-1.)</p>
-<form class="answer"><label for="ans-WIGTON-ECOBEE-PRESET-DRIVEN-1">Your answer for WIGTON-ECOBEE-PRESET-DRIVEN-1</label><textarea id="ans-WIGTON-ECOBEE-PRESET-DRIVEN-1" rows="2" placeholder="Your answer for WIGTON-ECOBEE-PRESET-DRIVEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-WIGTON-ECOBEE-PRESET-DRIVEN-1">Your answer for WIGTON-ECOBEE-PRESET-DRIVEN-1</label><textarea id="ans-WIGTON-ECOBEE-PRESET-DRIVEN-1" rows="2" placeholder="Your answer for WIGTON-ECOBEE-PRESET-DRIVEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for WIGTON-ECOBEE-PRESET-DRIVEN-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> WIGTON-ECOBEE-PRESET-DRIVEN-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> WIGTON-ECOBEE-PRESET-DRIVEN-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> WIGTON-ECOBEE-PRESET-DRIVEN-1</span></button></div>
 </article>
 <article class="decision" data-id="FRIGATE-FACE-MISLABEL-OJI-1">
 <div class="dhd">
@@ -777,8 +796,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor &#x27;Oji&#x27; hits on 10-24 while Oji was on a flight</div>
 <p class="ask"><b>ANSWER</b>: who was at Madrone 12-23 about 13:40-14:00 CST (pool service, sitter, other)? -&gt; I add it as a labelled case. Then PICK (recommended A): A) an exterior-camera face of a resident whose trackers are all away does not put them inside the house (census only counts it once a door crossing or interior sensor agrees), carded under CENSUS-DECONFLICTION-LEDGER-1 for the Tier-3 vision arc; or B) keep today&#x27;s behaviour and only retrain faces (DO: add/clean Oji + Ezinne + Jaya samples).</p>
-<form class="answer"><label for="ans-FRIGATE-FACE-MISLABEL-OJI-1">Your answer for FRIGATE-FACE-MISLABEL-OJI-1</label><textarea id="ans-FRIGATE-FACE-MISLABEL-OJI-1" rows="2" placeholder="Your answer for FRIGATE-FACE-MISLABEL-OJI-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-FRIGATE-FACE-MISLABEL-OJI-1">Your answer for FRIGATE-FACE-MISLABEL-OJI-1</label><textarea id="ans-FRIGATE-FACE-MISLABEL-OJI-1" rows="2" placeholder="Your answer for FRIGATE-FACE-MISLABEL-OJI-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for FRIGATE-FACE-MISLABEL-OJI-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> FRIGATE-FACE-MISLABEL-OJI-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> FRIGATE-FACE-MISLABEL-OJI-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> FRIGATE-FACE-MISLABEL-OJI-1</span></button></div>
 </article>
 <article class="decision" data-id="OPTIMIZER-META-NEVER-PAGES-1">
 <div class="dhd">
@@ -788,11 +807,11 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <div class="dtitle">The optimizer&#x27;s AI layer pages CRITICAL on all 4 channels (often at night) to complain that its own input was truncated: never page on a &#x27;meta&#x27; finding</div>
 <p class="ask"><b>PICK</b>: A (recommended - small Tier-2 change in _notify_if_severe, policy in the consumer) findings created by the AI layer can never page CRITICAL: they are capped at HIGH, so they follow the normal digest/allowlist route like every other HIGH; deterministic Tier-1 CRITICALs are untouched. Or B: keep AI CRITICAL pages and only drop ones whose text is about truncation (text match, brittle - the wording changes every time). -&gt; On A I build it with a mutation-anchored test and leave it in review; separately the corpus trim (newest findings dropped first) goes to OC-CONTEXT-PACK-1.</p>
 <div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended - small Tier-2 change in _notify_if_severe, policy in...</button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>keep AI CRITICAL pages and only drop ones whose text is about trunc...</button>
+<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended - small Tier-2 change in _notify_if_severe, policy in...<span class="vh"> for OPTIMIZER-META-NEVER-PAGES-1</span></button>
+<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>keep AI CRITICAL pages and only drop ones whose text is about trunc...<span class="vh"> for OPTIMIZER-META-NEVER-PAGES-1</span></button>
 </div>
-<form class="answer"><label for="ans-OPTIMIZER-META-NEVER-PAGES-1">Your answer for OPTIMIZER-META-NEVER-PAGES-1</label><textarea id="ans-OPTIMIZER-META-NEVER-PAGES-1" rows="2" placeholder="Your answer for OPTIMIZER-META-NEVER-PAGES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-OPTIMIZER-META-NEVER-PAGES-1">Your answer for OPTIMIZER-META-NEVER-PAGES-1</label><textarea id="ans-OPTIMIZER-META-NEVER-PAGES-1" rows="2" placeholder="Your answer for OPTIMIZER-META-NEVER-PAGES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for OPTIMIZER-META-NEVER-PAGES-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> OPTIMIZER-META-NEVER-PAGES-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> OPTIMIZER-META-NEVER-PAGES-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> OPTIMIZER-META-NEVER-PAGES-1</span></button></div>
 </article>
 <article class="decision" data-id="EC-ATTAIN-RATE-DUP-SAMPLE-1">
 <div class="dhd">
@@ -801,8 +820,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window</div>
 <p class="ask"><b>APPROVE</b> together with EC-CFG-STRATEGY-FLAP-1 (recommended: one energy cycle, same function) -&gt; one answer there covers both. Or PICK park: the effect alone is a noisier rate, not a wrong sign.</p>
-<form class="answer"><label for="ans-EC-ATTAIN-RATE-DUP-SAMPLE-1">Your answer for EC-ATTAIN-RATE-DUP-SAMPLE-1</label><textarea id="ans-EC-ATTAIN-RATE-DUP-SAMPLE-1" rows="2" placeholder="Your answer for EC-ATTAIN-RATE-DUP-SAMPLE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-EC-ATTAIN-RATE-DUP-SAMPLE-1">Your answer for EC-ATTAIN-RATE-DUP-SAMPLE-1</label><textarea id="ans-EC-ATTAIN-RATE-DUP-SAMPLE-1" rows="2" placeholder="Your answer for EC-ATTAIN-RATE-DUP-SAMPLE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for EC-ATTAIN-RATE-DUP-SAMPLE-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> EC-ATTAIN-RATE-DUP-SAMPLE-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> EC-ATTAIN-RATE-DUP-SAMPLE-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> EC-ATTAIN-RATE-DUP-SAMPLE-1</span></button></div>
 </article>
 <article class="decision" data-id="EC-CFG-STRATEGY-FLAP-1">
 <div class="dhd">
@@ -811,8 +830,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">URA itself flipped the battery&#x27;s grid-charge switch on and off 7 times in 70 minutes on 12-20 (4 on 12-21) and the churn alarm never fired -&gt; find why the strategy flaps and fix the alarm</div>
 <p class="ask"><b>APPROVE</b> (recommended): a Tier 3 energy cycle with three small parts: (1) once URA starts a grid charge it finishes it (stops only at target, peak handoff, the import guard or lost trust), the same rule the &#x27;attain&#x27; path already follows; (2) sample the charge rate once per tick (EC-ATTAIN-RATE-DUP-SAMPLE-1, same function); (3) alarm at more than 5 grid-charge switch writes an hour instead of 12 -&gt; I write the plan for your review, after the Enphase write-resilience branch lands (same file). Or PICK park: the cost seen so far is small (12-20 reached peak about 5 points short, roughly 2 kWh).</p>
-<form class="answer"><label for="ans-EC-CFG-STRATEGY-FLAP-1">Your answer for EC-CFG-STRATEGY-FLAP-1</label><textarea id="ans-EC-CFG-STRATEGY-FLAP-1" rows="2" placeholder="Your answer for EC-CFG-STRATEGY-FLAP-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-EC-CFG-STRATEGY-FLAP-1">Your answer for EC-CFG-STRATEGY-FLAP-1</label><textarea id="ans-EC-CFG-STRATEGY-FLAP-1" rows="2" placeholder="Your answer for EC-CFG-STRATEGY-FLAP-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for EC-CFG-STRATEGY-FLAP-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> EC-CFG-STRATEGY-FLAP-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> EC-CFG-STRATEGY-FLAP-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> EC-CFG-STRATEGY-FLAP-1</span></button></div>
 </article>
 <article class="decision" data-id="WIGTON-NARROW-RANGES-1">
 <div class="dhd">
@@ -822,8 +841,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 </div>
 <div class="dtitle">Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers</div>
 <p class="ask"><b>PICK</b>: A (recommended) set the gap to 5 on all four Wigton zones, keeping Omonele&#x27;s exact heat numbers (cooling goes up 1 degree, which does not matter in winter) -&gt; the ecobees stop nudging URA&#x27;s writes and zones stop dropping off the schedule for hours. B leave gap 4 and turn the override guard back on (it would also revert wall changes, which you turned off on 12-25). No hand reset is needed any more. On A, I read the HVAC state-of-play doc in full, apply it through the Zone Manager form and re-count nudges after a day.</p>
-<form class="answer"><label for="ans-WIGTON-NARROW-RANGES-1">Your answer for WIGTON-NARROW-RANGES-1</label><textarea id="ans-WIGTON-NARROW-RANGES-1" rows="2" placeholder="Your answer for WIGTON-NARROW-RANGES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer</button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done</button><button type="button" data-action="deferred">⏸ deferred</button><button type="button" data-action="declined">✕ declined</button></div>
+<form class="answer"><label for="ans-WIGTON-NARROW-RANGES-1">Your answer for WIGTON-NARROW-RANGES-1</label><textarea id="ans-WIGTON-NARROW-RANGES-1" rows="2" placeholder="Your answer for WIGTON-NARROW-RANGES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for WIGTON-NARROW-RANGES-1</span></button></form>
+<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> WIGTON-NARROW-RANGES-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> WIGTON-NARROW-RANGES-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> WIGTON-NARROW-RANGES-1</span></button></div>
 </article>
 </section>
 <div id="toast"></div>
