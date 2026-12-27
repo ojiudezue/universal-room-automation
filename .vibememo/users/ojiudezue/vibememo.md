@@ -256,3 +256,6 @@ Shipped v5.109.13 the same evening: one outdoor alert per visit with no repeats,
 
 ## 2026-12-25 — Quiet after an ack must never mean quiet for a new fire
 The operator asked that an acknowledged, still-present alarm stop paging. Three attempts in one day showed why NM cannot infer when a hazard "really" ended from its own polling: each time-based rule either re-paged an acknowledged alarm or, worse, could silence a re-ignition. The settled shape: Safety, which owns the clear-hold, exposes a per-key clear counter; NM forgets an ack the moment that counter moves; acks are not rebuilt after a restart, so a restart re-pages once. Extra pages are an annoyance; a silent fire is a failure. → [479](users/ojiudezue/entries/479_gentle_repeat_q3_fail_toward_paging.json)
+
+
+**2026-12-27, WhatsApp second line.** Alerts that arrive as a chat with yourself never ring, so URA will send from the second WhatsApp line instead, as a setting switched on at deploy. That line also carries Hermes, so in that chat URA acts on the safe word only and stays silent otherwise; the plan review caught that collision before any code. → [482](entries/482_whatsapp_second_line_safe_word_only.json)

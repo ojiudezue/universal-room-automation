@@ -1,0 +1,30 @@
+{
+  "format_version": "2.1",
+  "entry_id": "482",
+  "author": "ojiudezue",
+  "session_id": "claude_20261227_wa_second_line",
+  "timestamp": "2026-12-27T18:35:54Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "WhatsApp alerts move to the second line; the shared Hermes chat accepts only the safe word",
+  "summary": "URA WhatsApp alerts were self-chat on the operator's main number and never made the phone ring. They will be sent from the second line (WhatsApp 2, ..7544) via a new Coordinator Manager option, switched on at deploy. Because Hermes also uses ..7544, URA acts only on the safe word in that chat and never replies there.",
+  "why": "Operator 12-27: 'Self messages don't page. Should be config.' Config-first check found no existing setting: URA passed no bridge entry, so wa_bridge used its first entry (main line). Reordering bridge entries would have broken reply handling (URA's inbound accepts only self-chat) and changed every default sender. Plan review found the real hazard: Hermes shares the ..7544 chat, so treating it like the self-chat would make operator messages to Hermes ('1', 'status', short text) act on URA and draw 'Sorry, I didn't understand' replies. Operator chose 'Alerts only and safe word only' and 'On at deploy'.",
+  "alternatives_considered": [
+    "Reorder wa_bridge entries (config only): rejected, breaks inbound and other default senders",
+    "Full command set on the second line: rejected, collides with Hermes",
+    "Alerts only, no replies at all: operator chose safe word as the one allowed reply",
+    "Safe word + 1/2/3 within 10 min of an alert: offered, operator narrowed to safe word only"
+  ],
+  "implications": "Inbound trust widens by exactly one rule: on the configured sender entry, from a configured person (strict >=10-digit match), never fromMe, body = safe word. Everything else there is counted and dropped silently. Main self-chat unchanged. A safe word typed to Hermes there will ack URA alerts, by operator choice.",
+  "confidence": "high",
+  "revisit_trigger": "If Hermes moves off ..7544, or the operator wants 1/2/3 menu replies from the phone, widen the second-line allowlist.",
+  "refs": {
+    "cards": [
+      "NM-WHATSAPP-SECOND-LINE-SENDER-1"
+    ],
+    "files": [
+      "docs/planning/PLANNING_nm_whatsapp_second_line_sender.md",
+      "docs/reviews/code-review/PLANREVIEW_nm_whatsapp_second_line_sender.md"
+    ]
+  }
+}
