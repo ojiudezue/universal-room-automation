@@ -7552,6 +7552,15 @@ MEMORY_BASELINE_ALLOWLIST: Final = (
     "living_room",
 )
 
+# MEMORY-ALLOWLIST-MADRONE-ONLY-1: the allowlist above names one house's rooms.
+# memory_baseline.resolve_baseline_rooms keeps only the names this house has
+# (unknown names are skipped, never looked up) and tops the list up from rooms
+# that own BOTH a temperature and a humidity sensor, to at most this many
+# rooms. Module constant (rung 1), not a knob: every extra room adds
+# metric_baselines writes each 5-min cycle, so raising it needs a reviewed
+# write-volume check (write-flood postmortem).
+MEMORY_BASELINE_MAX_ROOMS: Final = 5
+
 # Welford sample-count clamp — exponential-decay-by-cap knob (arch §5).
 MEMORY_BASELINE_SAMPLE_CAP: Final = 2000
 

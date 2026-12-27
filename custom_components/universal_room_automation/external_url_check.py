@@ -5,7 +5,14 @@ HA's ``external_url`` (notification_manager / perimeter_alert._absolutize);
 WhatsApp and iMessage attach the file, so a dead external URL went unnoticed
 for weeks. This check GETs ``<external_url>/manifest.json`` from the HA host
 (shared aiohttp session, short timeout, no auth) once HA has started and then
-daily. Unreachable (timeout / DNS / connection error / non-2xx) -> one
+daily. A 403 served by Cloudflare (Server: cloudflare + CF-Ray) counts as
+reachable-but-locked (the public address sits behind Cloudflare mTLS).
+Limit (accepted, v5.109.18 review): with mTLS on, Cloudflare refuses this
+uncertified probe at the edge, so the check then proves only that DNS and
+the Cloudflare edge are up; a down HA or tunnel behind the lock, a WAF block
+or an Access login page all read as reachable-but-locked. URA holds no
+client certificate by design.
+Unreachable (timeout / DNS / connection error / any other non-2xx) -> one
 Repairs issue; reachable -> the issue is deleted. external_url unset -> no-op
 (debug log only). Never raises.
 
@@ -35,6 +42,20 @@ ISSUE_ID = "external_url_unreachable"
 PROBE_PATH = "/manifest.json"
 
 
+def _is_cloudflare_response(resp: Any) -> bool:
+    """True when Cloudflare's edge served this response.
+
+    Both markers required: ``Server: cloudflare`` and a ``CF-Ray`` header
+    (aiohttp ``ClientResponse.headers`` is a case-insensitive multidict).
+    """
+    try:
+        headers = resp.headers
+        server = str(headers.get("Server") or "").strip().lower()
+        return server == "cloudflare" and bool(headers.get("CF-Ray"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 async def _async_probe(hass: HomeAssistant, url: str) -> tuple[bool, str]:
     """GET url; return (reachable, reason). Never raises."""
     try:
@@ -50,6 +71,12 @@ async def _async_probe(hass: HomeAssistant, url: str) -> tuple[bool, str]:
         ) as resp:
             if 200 <= resp.status < 300:
                 return True, f"HTTP {resp.status}"
+            if resp.status == 403 and _is_cloudflare_response(resp):
+                # EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1: the public address
+                # is deliberately behind Cloudflare mTLS; this un-certified
+                # probe is refused AT Cloudflare. The path resolves and the
+                # edge answers, so the URL is reachable-but-locked, not broken.
+                return True, "HTTP 403 (Cloudflare, locked)"
             return False, f"HTTP {resp.status}"
     except Exception as err:  # noqa: BLE001 — timeout, DNS, TLS, refused
         return False, type(err).__name__
@@ -66,6 +93,11 @@ async def async_check_external_url(hass: HomeAssistant) -> dict[str, Any]:
     status = {"external_url": base, "reachable": reachable, "reason": reason}
     try:
         if reachable:
+            if "locked" in reason:
+                _LOGGER.debug(
+                    "External URL %s answered %s; treating as reachable",
+                    base, reason,
+                )
             ir.async_delete_issue(hass, DOMAIN, ISSUE_ID)
         else:
             _LOGGER.warning(
