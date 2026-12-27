@@ -283,12 +283,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://DECISIONS<span class="gen">GENERATED - waiting_operator cards from kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2026-12-27T06:39:58-06:00</b></span>
-<span>data <b>dca8a31ccde9</b></span>
+<span>generated <b>2026-12-27T06:41:34-06:00</b></span>
+<span>data <b>e460d7e02e3b</b></span>
 <span>reconciled <b>2026-12-27</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
-<h2 id="decisions-h">Decisions <span class="count">50</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
+<h2 id="decisions-h">Decisions <span class="count">45</span><span class="hint">waiting on you, oldest first · tap a PICK or type an answer; it is applied at the next groom</span></h2>
 <article class="decision" data-id="CAMERA-SEAM-VALIDATION-1">
 <div class="dhd">
 <span class="id">CAMERA-SEAM-VALIDATION-1</span>
@@ -788,61 +788,6 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <p class="ask"><b>DO</b> (Omonele): on each ecobee set Heat/Cool Min Delta to 3 F first, then set Comfort Settings in the ecobee app, and write done in the round-2 doc -&gt; I clear the per-zone ranges on Upstairs/Downstairs zones, set hold style select on all zones, verify select changes Home/Sleep/Away and no manual holds. Master Suite keeps a 1 F URA display offset until WIGTON-ECOBEE-ZONE-PRESET-MATCH-1. (The doc does not ask for Min Delta yet; I add it on your OK, see WIGTON-NARROW-RANGES-1.)</p>
 <form class="answer"><label for="ans-WIGTON-ECOBEE-PRESET-DRIVEN-1">Your answer for WIGTON-ECOBEE-PRESET-DRIVEN-1</label><textarea id="ans-WIGTON-ECOBEE-PRESET-DRIVEN-1" rows="2" placeholder="Your answer for WIGTON-ECOBEE-PRESET-DRIVEN-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for WIGTON-ECOBEE-PRESET-DRIVEN-1</span></button></form>
 <div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> WIGTON-ECOBEE-PRESET-DRIVEN-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> WIGTON-ECOBEE-PRESET-DRIVEN-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> WIGTON-ECOBEE-PRESET-DRIVEN-1</span></button></div>
-</article>
-<article class="decision" data-id="FRIGATE-FACE-MISLABEL-OJI-1">
-<div class="dhd">
-<span class="id">FRIGATE-FACE-MISLABEL-OJI-1</span>
-<span class="since">waiting since 2026-12-25 02:20</span>
-</div>
-<div class="dtitle">Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor &#x27;Oji&#x27; hits on 10-24 while Oji was on a flight</div>
-<p class="ask"><b>ANSWER</b>: who was at Madrone 12-23 about 13:40-14:00 CST (pool service, sitter, other)? -&gt; I add it as a labelled case. Then PICK (recommended A): A) an exterior-camera face of a resident whose trackers are all away does not put them inside the house (census only counts it once a door crossing or interior sensor agrees), carded under CENSUS-DECONFLICTION-LEDGER-1 for the Tier-3 vision arc; or B) keep today&#x27;s behaviour and only retrain faces (DO: add/clean Oji + Ezinne + Jaya samples).</p>
-<form class="answer"><label for="ans-FRIGATE-FACE-MISLABEL-OJI-1">Your answer for FRIGATE-FACE-MISLABEL-OJI-1</label><textarea id="ans-FRIGATE-FACE-MISLABEL-OJI-1" rows="2" placeholder="Your answer for FRIGATE-FACE-MISLABEL-OJI-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for FRIGATE-FACE-MISLABEL-OJI-1</span></button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> FRIGATE-FACE-MISLABEL-OJI-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> FRIGATE-FACE-MISLABEL-OJI-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> FRIGATE-FACE-MISLABEL-OJI-1</span></button></div>
-</article>
-<article class="decision" data-id="OPTIMIZER-META-NEVER-PAGES-1">
-<div class="dhd">
-<span class="id">OPTIMIZER-META-NEVER-PAGES-1</span>
-<span class="since">waiting since 2026-12-25 02:20</span>
-</div>
-<div class="dtitle">The optimizer&#x27;s AI layer pages CRITICAL on all 4 channels (often at night) to complain that its own input was truncated: never page on a &#x27;meta&#x27; finding</div>
-<p class="ask"><b>PICK</b>: A (recommended - small Tier-2 change in _notify_if_severe, policy in the consumer) findings created by the AI layer can never page CRITICAL: they are capped at HIGH, so they follow the normal digest/allowlist route like every other HIGH; deterministic Tier-1 CRITICALs are untouched. Or B: keep AI CRITICAL pages and only drop ones whose text is about truncation (text match, brittle - the wording changes every time). -&gt; On A I build it with a mutation-anchored test and leave it in review; separately the corpus trim (newest findings dropped first) goes to OC-CONTEXT-PACK-1.</p>
-<div class="picks">
-<button type="button" data-pick="A" title="send: PICK A"><b>PICK A</b>(recommended - small Tier-2 change in _notify_if_severe, policy in...<span class="vh"> for OPTIMIZER-META-NEVER-PAGES-1</span></button>
-<button type="button" data-pick="B" title="send: PICK B"><b>PICK B</b>keep AI CRITICAL pages and only drop ones whose text is about trunc...<span class="vh"> for OPTIMIZER-META-NEVER-PAGES-1</span></button>
-</div>
-<form class="answer"><label for="ans-OPTIMIZER-META-NEVER-PAGES-1">Your answer for OPTIMIZER-META-NEVER-PAGES-1</label><textarea id="ans-OPTIMIZER-META-NEVER-PAGES-1" rows="2" placeholder="Your answer for OPTIMIZER-META-NEVER-PAGES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for OPTIMIZER-META-NEVER-PAGES-1</span></button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> OPTIMIZER-META-NEVER-PAGES-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> OPTIMIZER-META-NEVER-PAGES-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> OPTIMIZER-META-NEVER-PAGES-1</span></button></div>
-</article>
-<article class="decision" data-id="EC-ATTAIN-RATE-DUP-SAMPLE-1">
-<div class="dhd">
-<span class="id">EC-ATTAIN-RATE-DUP-SAMPLE-1</span>
-<span class="since">waiting since 2026-12-26 02:06</span>
-</div>
-<div class="dtitle">The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window</div>
-<p class="ask"><b>APPROVE</b> together with EC-CFG-STRATEGY-FLAP-1 (recommended: one energy cycle, same function) -&gt; one answer there covers both. Or PICK park: the effect alone is a noisier rate, not a wrong sign.</p>
-<form class="answer"><label for="ans-EC-ATTAIN-RATE-DUP-SAMPLE-1">Your answer for EC-ATTAIN-RATE-DUP-SAMPLE-1</label><textarea id="ans-EC-ATTAIN-RATE-DUP-SAMPLE-1" rows="2" placeholder="Your answer for EC-ATTAIN-RATE-DUP-SAMPLE-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for EC-ATTAIN-RATE-DUP-SAMPLE-1</span></button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> EC-ATTAIN-RATE-DUP-SAMPLE-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> EC-ATTAIN-RATE-DUP-SAMPLE-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> EC-ATTAIN-RATE-DUP-SAMPLE-1</span></button></div>
-</article>
-<article class="decision" data-id="EC-CFG-STRATEGY-FLAP-1">
-<div class="dhd">
-<span class="id">EC-CFG-STRATEGY-FLAP-1</span>
-<span class="since">waiting since 2026-12-26 02:06</span>
-</div>
-<div class="dtitle">URA itself flipped the battery&#x27;s grid-charge switch on and off 7 times in 70 minutes on 12-20 (4 on 12-21) and the churn alarm never fired -&gt; find why the strategy flaps and fix the alarm</div>
-<p class="ask"><b>APPROVE</b> (recommended): a Tier 3 energy cycle with three small parts: (1) once URA starts a grid charge it finishes it (stops only at target, peak handoff, the import guard or lost trust), the same rule the &#x27;attain&#x27; path already follows; (2) sample the charge rate once per tick (EC-ATTAIN-RATE-DUP-SAMPLE-1, same function); (3) alarm at more than 5 grid-charge switch writes an hour instead of 12 -&gt; I write the plan for your review, after the Enphase write-resilience branch lands (same file). Or PICK park: the cost seen so far is small (12-20 reached peak about 5 points short, roughly 2 kWh).</p>
-<form class="answer"><label for="ans-EC-CFG-STRATEGY-FLAP-1">Your answer for EC-CFG-STRATEGY-FLAP-1</label><textarea id="ans-EC-CFG-STRATEGY-FLAP-1" rows="2" placeholder="Your answer for EC-CFG-STRATEGY-FLAP-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for EC-CFG-STRATEGY-FLAP-1</span></button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> EC-CFG-STRATEGY-FLAP-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> EC-CFG-STRATEGY-FLAP-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> EC-CFG-STRATEGY-FLAP-1</span></button></div>
-</article>
-<article class="decision" data-id="WIGTON-NARROW-RANGES-1">
-<div class="dhd">
-<span class="id">WIGTON-NARROW-RANGES-1</span>
-<span class="since">waiting since 2026-12-27 02:06</span>
-<span class="due-chip" data-due="2026-12-27T09:00" data-label="2026-12-27 09:00">due 2026-12-27 09:00</span>
-</div>
-<div class="dtitle">Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers</div>
-<p class="ask"><b>PICK</b>: A (recommended) set the gap to 5 on all four Wigton zones, keeping Omonele&#x27;s exact heat numbers (cooling goes up 1 degree, which does not matter in winter) -&gt; the ecobees stop nudging URA&#x27;s writes and zones stop dropping off the schedule for hours. B leave gap 4 and turn the override guard back on (it would also revert wall changes, which you turned off on 12-25). No hand reset is needed any more. On A, I read the HVAC state-of-play doc in full, apply it through the Zone Manager form and re-count nudges after a day.</p>
-<form class="answer"><label for="ans-WIGTON-NARROW-RANGES-1">Your answer for WIGTON-NARROW-RANGES-1</label><textarea id="ans-WIGTON-NARROW-RANGES-1" rows="2" placeholder="Your answer for WIGTON-NARROW-RANGES-1 (Cmd/Ctrl+Enter sends)"></textarea><button type="submit">send answer<span class="vh"> for WIGTON-NARROW-RANGES-1</span></button></form>
-<div class="dactions"><button type="button" data-action="done">✓ done<span class="vh"> WIGTON-NARROW-RANGES-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> WIGTON-NARROW-RANGES-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> WIGTON-NARROW-RANGES-1</span></button></div>
 </article>
 </section>
 <div id="toast"></div>
