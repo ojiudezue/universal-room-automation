@@ -808,6 +808,24 @@ header.top h1 .gen { color:var(--muted); font-size:10.5px; letter-spacing:0.08em
 .instruct button:disabled { opacity:0.4; cursor:default; }
 .pending-chip.op-instruct { background:transparent; color:var(--info); border-color:var(--info); }
 .pending-chip.op-ack { background:transparent; color:var(--ok); border-color:var(--ok); }
+/* KANBAN-BOARD-WEB-STANDARDS-1: visually hidden text (labels + unique button names) */
+.vh { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  white-space:nowrap; }
+/* target size: 24px floor (WCAG 2.5.8), 44px on touch (2.5.5) */
+:root { --target-size:24px; }
+@media (pointer: coarse) { :root { --target-size:44px; } }
+button, input, select, textarea { min-block-size:var(--target-size); }
+button { min-inline-size:var(--target-size); }
+/* 16px controls on touch so iOS does not zoom on focus */
+@media (pointer: coarse) {
+  input, select, textarea, .instruct input, .autonomy .feed .feed-instruct input,
+  .decision form.answer textarea { font-size:16px; }
+}
+/* no transitions/animations for reduced-motion viewers */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition:none !important; animation:none !important;
+    scroll-behavior:auto !important; }
+}
 
 main.board { padding:6px 22px 30px; }
 .lane { margin-top:18px; }
@@ -907,7 +925,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 .decision .ask b { color:var(--accent); }
 .decision .picks { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 .decision .picks button { font-family:var(--font-sans); font-size:12.5px; text-align:left;
-  padding:7px 12px; min-height:36px; cursor:pointer; max-width:100%;
+  padding:7px 12px; min-height:max(36px, var(--target-size)); cursor:pointer; max-width:100%;
   background:var(--code-bg); color:var(--fg); border:1px solid var(--accent); }
 .decision .picks button b { font-family:var(--font-mono); color:var(--accent); margin-right:6px; }
 .decision .picks button:hover:not(:disabled) { background:var(--accent); color:var(--card-bg); }
@@ -920,7 +938,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
   background:var(--bg); color:var(--fg); border:1px solid var(--border); }
 .decision form.answer textarea:focus { outline:none; border-color:var(--accent); }
 .decision form.answer button { font-family:var(--font-mono); font-size:11px; padding:7px 14px;
-  min-height:36px; cursor:pointer; background:var(--accent); color:var(--card-bg);
+  min-height:max(36px, var(--target-size)); cursor:pointer; background:var(--accent); color:var(--card-bg);
   border:1px solid var(--accent); }
 .decision .dactions { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
 .decision .dactions button { font-family:var(--font-mono); font-size:10.5px; padding:3px 9px;
@@ -1352,18 +1370,20 @@ def render_decisions_section(data: dict, pending: dict[str, list[dict]] | None =
             parts.append('<div class="picks">')
             for letter, snip in opts:
                 parts.append(f'<button type="button" data-pick="{letter}" '
-                             f'title="send: PICK {letter}"><b>PICK {letter}</b>{_h(snip)}</button>')
+                             f'title="send: PICK {letter}"><b>PICK {letter}</b>{_h(snip)}'
+                             f'<span class="vh"> for {_h(cid)}</span></button>')
             parts.append('</div>')
         tid = "ans-" + re.sub(r"[^A-Za-z0-9_-]", "-", cid)
         parts.append('<form class="answer">'
                      f'<label for="{_h(tid)}">Your answer for {_h(cid)}</label>'
                      f'<textarea id="{_h(tid)}" rows="2" '
                      f'placeholder="Your answer for {_h(cid)} (Cmd/Ctrl+Enter sends)"></textarea>'
-                     '<button type="submit">send answer</button></form>')
+                     f'<button type="submit">send answer<span class="vh"> for {_h(cid)}</span></button></form>')
+        _vh = f'<span class="vh"> {_h(cid)}</span>'
         parts.append('<div class="dactions">'
-                     '<button type="button" data-action="done">✓ done</button>'
-                     '<button type="button" data-action="deferred">⏸ deferred</button>'
-                     '<button type="button" data-action="declined">✕ declined</button>'
+                     f'<button type="button" data-action="done">✓ done{_vh}</button>'
+                     f'<button type="button" data-action="deferred">⏸ deferred{_vh}</button>'
+                     f'<button type="button" data-action="declined">✕ declined{_vh}</button>'
                      '</div>')
         parts.append('</article>')
     parts.append('</section>')
@@ -1375,6 +1395,7 @@ def _html_head(title: str) -> list[str]:
     parts.append('<!doctype html><html lang="en"><head>')
     parts.append('<meta charset="utf-8">')
     parts.append('<meta name="viewport" content="width=device-width, initial-scale=1">')
+    parts.append('<meta name="color-scheme" content="light dark">')
     parts.append('<meta name="generator" content="kanban_render.py (URA)">')
     parts.append(f'<title>{title}</title>')
     parts.append('<meta name="theme-color" content="#fafaf8">')
@@ -1494,7 +1515,8 @@ def render_html(data: dict, meta_extras: dict) -> str:
             if acked:
                 parts.append('<span class="ackmark">✓ acked — pending apply</span>')
             else:
-                parts.append(f'<button type="button" class="ack" data-fid="{_h(fid)}">✓ ack</button>')
+                parts.append(f'<button type="button" class="ack" data-fid="{_h(fid)}">✓ ack'
+                             f'<span class="vh"> {_h(fid)}</span></button>')
             parts.append('</li>')
             # waiting_operator feed entries get an inline DECISION box too, so the
             # operator can decide straight from the progress digest (not just on
@@ -1503,12 +1525,15 @@ def render_html(data: dict, meta_extras: dict) -> str:
             # ack"): waiting_operator = decision, anything else = comment.
             if card_id:
                 _kind = "decision" if oc == "waiting_operator" else "comment"
+                _fiid = "fi-" + re.sub(r"[^A-Za-z0-9_-]", "-", str(fid))
                 parts.append(f'<li class="decision-row" data-card="{_h(card_id)}">'
                              '<span class="oc"></span>'
                              '<div class="instruct feed-instruct">'
-                             f'<input type="text" placeholder="{_kind} for {_h(card_id)}…" '
-                             'aria-label="operator decision">'
-                             '<button type="button" data-action="instruct">send</button>'
+                             f'<label class="vh" for="{_h(_fiid)}">{_kind} for {_h(card_id)}</label>'
+                             f'<input type="text" id="{_h(_fiid)}" '
+                             f'placeholder="{_kind} for {_h(card_id)}…">'
+                             '<button type="button" data-action="instruct">send'
+                             f'<span class="vh"> {_kind} for {_h(fid)}</span></button>'
                              '</div></li>')
         parts.append('</ul></details>')
     parts.append('</section>')
@@ -1522,6 +1547,7 @@ def render_html(data: dict, meta_extras: dict) -> str:
     parts.append('</div>')
 
     parts.append('<main class="board">')
+    _dom_seen: dict[tuple[str, str], int] = {}
     for key, emoji, label, hint in COLUMN_META:
         cards_here = buckets.get(key, [])
         if not cards_here and key == "other":
@@ -1534,7 +1560,12 @@ def render_html(data: dict, meta_extras: dict) -> str:
         else:
             parts.append('<div class="cards">')
             for c in cards_here:
-                parts.append(_render_card_html(c, meta_extras.get("pending", {})))
+                # a card can repeat (even within a lane); suffix repeats so DOM ids stay unique
+                _seen_key = (key, str(c.get("id", "?")))
+                _rep = _dom_seen.get(_seen_key, 0)
+                _dom_seen[_seen_key] = _rep + 1
+                parts.append(_render_card_html(c, meta_extras.get("pending", {}),
+                                               lane=key if not _rep else f"{key}{_rep}"))
             parts.append('</div>')
         parts.append('</section>')
     parts.append('</main>')
@@ -1571,7 +1602,8 @@ def render_html(data: dict, meta_extras: dict) -> str:
     return "\n".join(parts) + "\n"
 
 
-def _render_card_html(c: dict, pending: dict[str, list[dict]] | None = None) -> str:
+def _render_card_html(c: dict, pending: dict[str, list[dict]] | None = None,
+                      lane: str = "") -> str:
     cid = str(c.get("id", "?"))
     title = str(c.get("title", ""))
     thread = str(c.get("thread", ""))
@@ -1695,10 +1727,13 @@ def _render_card_html(c: dict, pending: dict[str, list[dict]] | None = None) -> 
     if str(c.get("status", "")) in ("inbox", "investigating", "pre_planning"):
         extra = ('<button type="button" data-action="approve">▶ approve</button>'
                  '<button type="button" data-action="investigate">🔍 investigate</button>')
+    _vh = f'<span class="vh"> {_h(cid)}</span>'
+    if extra:
+        extra = extra.replace('</button>', _vh + '</button>')
     out.append('<div class="actions">'
-               '<button type="button" data-action="done">✓ done</button>'
-               '<button type="button" data-action="deferred">⏸ deferred</button>'
-               '<button type="button" data-action="declined">✕ declined</button>'
+               f'<button type="button" data-action="done">✓ done{_vh}</button>'
+               f'<button type="button" data-action="deferred">⏸ deferred{_vh}</button>'
+               f'<button type="button" data-action="declined">✕ declined{_vh}</button>'
                + extra +
                '</div>')
     # WAITING-OP-INSTRUCTIONS-1: free-form instruction channel on the operator
@@ -1706,10 +1741,13 @@ def _render_card_html(c: dict, pending: dict[str, list[dict]] | None = None) -> 
     # (action=instruct, with text) at session start.
     # Operator 2026-10-02: every card, not only waiting_operator.
     if str(c.get("status", "")) != "done":
+        # lane in the id: one card can render in two lanes (unique DOM ids)
+        _ciid = "ci-" + re.sub(r"[^A-Za-z0-9_-]", "-", f"{lane}-{cid}" if lane else cid)
         out.append('<div class="instruct">'
-                   '<input type="text" placeholder="comment / instruction for the agent…" '
-                   'aria-label="operator instruction">'
-                   '<button type="button" data-action="instruct">send</button>'
+                   f'<label class="vh" for="{_h(_ciid)}">Instruction for {_h(cid)}</label>'
+                   f'<input type="text" id="{_h(_ciid)}" '
+                   'placeholder="comment / instruction for the agent…">'
+                   f'<button type="button" data-action="instruct">send{_vh}</button>'
                    '</div>')
     out.append('</div></details>')
     return "".join(out)
