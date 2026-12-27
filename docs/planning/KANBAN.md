@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-27T16:23:00-06:00_ - _Data commit: `20c52de62dab`_ - _last_reconciled: 2026-12-27_
+_Generated: 2026-12-27T16:56:27-06:00_ - _Data commit: `281e3450dd8b`_ - _last_reconciled: 2026-12-27_
 
 
 ## Columns
@@ -13,11 +13,11 @@ _Generated: 2026-12-27T16:23:00-06:00_ - _Data commit: `20c52de62dab`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 33 |
-| 🔨 In progress | 6 |
+| 🔨 In progress | 4 |
 | 🔍 Review | 1 |
 | ⏸️ Waiting on operator | 45 |
 | ⏳ Waiting on me (Claude) | 4 |
-| 🚀 Shipped (organic open) | 15 |
+| 🚀 Shipped (organic open) | 17 |
 | 🅿️ Parked | 167 |
 | ✅ Done | 567 |
 
@@ -684,9 +684,10 @@ _created 2026-11-12 14:13 · updated 2026-12-27 11:12 · initial_
 
 ### `SUITE-ORDER-POLLUTION-1` - Presence tests fail order-dependently in large batches (suite hygiene) — _#28 · WSJF 1.9 · v8 tc3 u4 /e8_
 thread: **platform** - status: **planned**
-_created 2026-08-18 03:00 · updated 2026-12-25 09:35 · refined_
+_created 2026-08-18 03:00 · updated 2026-12-27 17:14 · refined_
 - **Next:** Me (attended or next overnight once review < 3): apply fix_recipe_2026_12_25, run the 4-file repro + the file alone + the mutation drill, Tier-1 review, merge (test-only, no restart). Then close; test_row1_site_skips_sweep_when_lighting_...
-- **Forensic keys (22):**
+- **Forensic keys (23):**
+  - `INSTANCE_2026_12_27_nm_slot_precedence`: test_nm_life_safety_slot_precedence.py: test_db_targeted_ack_hits_slot_row_not_latest, _null_hazard_row and _discriminates_hazard_same_coordinator fail in EVERY full-suite run since at least v5.109.19 (26,843 / 26,880 runs, 3 failed each...
   - `INSTANCE_2026_12_25_energy`: Full suite on feat/nm-repeat-gentle (no energy file changed): 5 failures in test_dp_drain_target_value_stamp.py (debounce/stamp tests) that pass when the file runs alone (19 passed). Same class as the 12-25 v5.109.16 energy flakes (diffe...
   - `fix_recipe_2026_12_25`: Tier 1, test-only, ~15 lines: in test_arrival_departure_notify.py delete the Severity stub block and import the real Severity from domain_coordinators.notification_manager (other files already import NotificationManager in this env, so t...
   - `measured_2026_12_25_overnight`: (1) Full suite on develop 48720c20a, -n 6 --dist loadfile --timeout=120, foreground 02:08 CST: 26269 passed, 114 skipped, 0 failed (194 s). The 12-24 leftover test_row1_site_skips_sweep_when_lighting_occupied did NOT fail: it also passes...
@@ -822,26 +823,10 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (6)
+## 🔨 In progress (4)
 _being built_
 
-### `NM-OPTIONS-STALE-UNTIL-RESTART-1` - Notification settings saved in URA's options don't take effect until HA restarts: read them live (or reload the parent) so a save applies at once — _#1 · WSJF 5.0 · v5 tc3 u2 /e2_
-thread: **notifications** - status: **in_progress** - approval: **implied**
-_created 2026-12-27 15:17 · updated 2026-12-27 16:22 · refined_
-- **Problem / Solution:**
-  - Problem: the Notification Manager is built once when URA's main entry starts and keeps a copy of its settings. Saving the notification settings in URA's options only reloads the Coordinator Manager entry, which does not rebuild the Notif...
-- **Origin:** 2026-12-27 - mid-turn find while switching WhatsApp alerts to the second line after the v5.109.19 deploy
-- **Why:** Live proof 2026-12-27: options saved 21:07Z with nm_whatsapp_sender_entry set (diff vs snapshot: only that key changed); sensor.ura_notification_manager_notification_diagnostics still showed whatsapp_sender_entry null at 21:09Z and after...
-- **Next:** Make _wa_sender_option read the live CM entry options (registry by entry id), with a test that saves the option and asserts the next send carries the new config_entry_id without a rebuild; then grep every self._config read in notificatio...
-- **Tags:** tier-1, no-fabrication-verify, institutional-context
-- **Parsimony:** [BUILD] A saved notification setting is not used by NM until HA restarts.
-- **Refs:** docs/readmes/README_v5.109.19.md; custom_components/universal_room_automation/__init__.py:4592; custom_components/universal_room_automation/domain_coordinators/notification_manager.py:3921
-- **Forensic keys (3):**
-  - `my_miss`: Review A for v5.109.19 asserted 'the key is in neither OPTIONS_RELOAD_SUPPRESS_KEYS nor _NM_C_KEYS, so a save reloads the entry and NM rebuilds', and the README/NM doc repeated it. WRONG: the CM reload does not rebuild NM; only an HA res...
-  - `correction_2026_12_27`: CARD-WAS-WRONG in part: I said the save did not reach NM until restart. Builder (branch feat/nm-wa-rate-cap-live-option) found NM re-reads CM options at the start of every async_notify / _repeat_alert via _refresh_config (notification_ma...
-  - `operator_2026_12_27_ls_cap`: Operator picked "Looser cap, 1/10 s and 60/h" for life-safety WhatsApp sends on the second line (homelab suggestion: a flapping smoke or leak sensor must not burst the line; push carries the alert).
-
-### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#2 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-07 14:10 · updated 2026-12-22 02:14_
 - **⏰ Due:** 2026-12-29 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
@@ -874,7 +859,7 @@ _created 2026-12-07 14:10 · updated 2026-12-22 02:14_
   - `fixed_2026_12_19_regex_split`: Applied 08:20 (morning check): live /config/packages/ura_wall_aggregates.yaml line now {{ ew | regex_replace('[.;].*$', '') if ew else '' }} (backup .claude/scratch/ura_wall_aggregates.yaml.bak-20261219-regexsplit); same line committed o...
   - `gap_watch_2026_12_22`: Ran scripts/ura_v9/ks_release_watch.py: ks_version_seen 2026.12.6, 23 newer releases (to 2026.12.29). Keyword matches only, none verified on a panel: chart cards (12.8-12.27) -> home.tiles, energy.charts; popups/page depth (12.8-12.28) -...
 
-### `WIGTON-G5-BASELINE-WEEK-1` - Measure the Wigton presence re-trigger baseline over an ordinary week — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-G5-BASELINE-WEEK-1` - Measure the Wigton presence re-trigger baseline over an ordinary week — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
 _created 2026-11-28 23:45 · updated 2026-12-22 08:29_
 - **⏰ Due:** 2026-12-29 09:00 — One-shot recorder read: did any anti_interference switch go off from the device side again?
@@ -887,7 +872,7 @@ _created 2026-11-28 23:45 · updated 2026-12-22 08:29_
   - `measured_2026_12_07_overnight`: MEASURED (ura-prober, read-only, recorder 11-30 00:00..12-07 00:00 CST; full tables in docs/planning/AUDIT_wigton_g5_baseline_week_2026_12_07.md; runbook G5 row updated). Fleet median 2.4 re-triggers/unit/day (Thanksgiving 2.0), so the G...
   - `default_taken_2026_12_08_overnight`: Leg (1) default taken (recommend-don't-menu rule 2: Tier 1, reversible, docs only, no veto since 12-07 02:05): 11-30..12-06 accepted as the G5 baseline week (fleet 2.4/day, pass line ~1.2; Master Bath excluded as a burst). Added on the r...
 
-### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
 _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
@@ -954,24 +939,7 @@ _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **notifications** - status: **in_progress** - approval: **explicit**
-_created 2026-12-22 14:12 · updated 2026-12-27 15:19 · initial_
-- **Problem / Solution:**
-  - Problem: URA sends WhatsApp alerts from Oji's main number to Oji's main number. That is a chat with yourself, so the phone never makes a sound for them. Solution: let URA send through the second WhatsApp line (the 'WhatsApp 2' bridge ent...
-- **Origin:** 2026-12-22 - operator, alongside PICK A on the alert storm
-- **Why:** NM payload has no entry_id (notification_manager.py:2903-2918), so wa_bridge uses its default entry = main line -> silent self-chat. homelab-notify already sends via entry 'WhatsApp 2' (01M8Q2H4JP1MY1M7TS3CCD771M, line ..7544, consumer a...
-- **Next:** Planner writing docs/planning/PLANNING_nm_whatsapp_second_line_sender.md -> 1 plan review -> build -> 2 reviews -> ship.
-- **Tags:** tier-2
-- **Parsimony:** [BUILD] URA WhatsApp alerts never make the phone notify because they are self-chat
-- **Refs:** homelab-automation docs/CONFIGS.md (alert engine homelab-notify, WhatsApp 2 entry)
-- **Forensic keys (4):**
-  - `operator_2026_12_27`: Operator: 'I thought we agreed the messages would start coming from the second number to alert me. Self messages don't page. Should be config'.
-  - `config_check_2026_12_27`: Config-first: NOT config-only today. URA's WhatsApp send passes no bridge entry, so wa_bridge picks its first loaded entry (main line, self-chat). wa_bridge supports data.config_entry_id (live __init__.py _resolve_bridge 77-105). Reorder...
-  - `residual_2026_12_27_rate_cap`: Live since v5.109.19 (15:12 CST 12-27): alerts now leave on ..7544, the line WhatsApp banned on 12-06 about an hour after automated sends began (then a Business account; now consumer per operator). URA has no send-rate cap. Measured deli...
-  - `live_validation_2026_12_27`: Option set at Madrone via options flow (diff: only nm_whatsapp_sender_entry changed); NM picked it up only after an HA restart (see NM-OPTIONS-STALE-UNTIL-RESTART-1). Diagnostics: whatsapp_sender_entry=WhatsApp 2, fallbacks 0. Phone-ring...
-
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-27 16:30_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -2114,7 +2082,7 @@ _created 2026-12-20 17:47 · updated 2026-12-26 02:06 · refined ×2_
   - `recount_2026_12_26_overnight`: One new all-away flip since the 12-25 read: 12-25 07:25:16 CST, census frigate_count 1 -> arriving -> home_day 07:26:17 -> away 07:28:18. HVAC zone_1 went away -> home -> away (2 min). Source: Frigate camera family_room, event 1798205100...
   - `finding_2026_12_26_corroboration`: The fallback rule on this card ('require corroboration before home_day') would NOT have stopped this one if a room radar counts as corroboration: the Living Room radar (binary_sensor.mmwave_lux_temp_hum_zigbee_livingroom_presence) had tu...
 
-## 🚀 Shipped (organic open) (15)
+## 🚀 Shipped (organic open) (17)
 _live, awaiting proof_
 
 ### `V9-WIGTON-ENERGY-TAB-1` - Wigton v9 gets an Energy tab built around its car charger — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -2167,7 +2135,23 @@ _created 2026-12-27 11:56 · initial_
 - **Forensic keys (1):**
   - `operator_2026_12_27_channels`: Operator 12-27: 'Texts do arrive with images but we have pulled back from the text channel. As the first channel for perimeter notifications I think'. So push (phone app) is now the first perimeter channel and is the one that must carry ...
 
-### `MEMORY-ALLOWLIST-MADRONE-ONLY-1` - Wigton gets a daily 'room lookups missed' warning because one feature has Madrone's room names built in — _#4 · WSJF 4.5 · v4 tc3 u2 /e2_
+### `NM-OPTIONS-STALE-UNTIL-RESTART-1` - Notification settings saved in URA's options don't take effect until HA restarts: read them live (or reload the parent) so a save applies at once — _#4 · WSJF 5.0 · v5 tc3 u2 /e2_
+thread: **notifications** - status: **shipped_organic** - approval: **implied**
+_created 2026-12-27 15:17 · updated 2026-12-27 16:22 · refined_
+- **Problem / Solution:**
+  - Problem: the Notification Manager is built once when URA's main entry starts and keeps a copy of its settings. Saving the notification settings in URA's options only reloads the Coordinator Manager entry, which does not rebuild the Notif...
+- **Origin:** 2026-12-27 - mid-turn find while switching WhatsApp alerts to the second line after the v5.109.19 deploy
+- **Why:** Live proof 2026-12-27: options saved 21:07Z with nm_whatsapp_sender_entry set (diff vs snapshot: only that key changed); sensor.ura_notification_manager_notification_diagnostics still showed whatsapp_sender_entry null at 21:09Z and after...
+- **Next:** Make _wa_sender_option read the live CM entry options (registry by entry id), with a test that saves the option and asserts the next send carries the new config_entry_id without a rebuild; then grep every self._config read in notificatio...
+- **Tags:** tier-1, no-fabrication-verify, institutional-context
+- **Parsimony:** [BUILD] A saved notification setting is not used by NM until HA restarts.
+- **Refs:** docs/readmes/README_v5.109.19.md; custom_components/universal_room_automation/__init__.py:4592; custom_components/universal_room_automation/domain_coordinators/notification_manager.py:3921
+- **Forensic keys (3):**
+  - `my_miss`: Review A for v5.109.19 asserted 'the key is in neither OPTIONS_RELOAD_SUPPRESS_KEYS nor _NM_C_KEYS, so a save reloads the entry and NM rebuilds', and the README/NM doc repeated it. WRONG: the CM reload does not rebuild NM; only an HA res...
+  - `correction_2026_12_27`: CARD-WAS-WRONG in part: I said the save did not reach NM until restart. Builder (branch feat/nm-wa-rate-cap-live-option) found NM re-reads CM options at the start of every async_notify / _repeat_alert via _refresh_config (notification_ma...
+  - `operator_2026_12_27_ls_cap`: Operator picked "Looser cap, 1/10 s and 60/h" for life-safety WhatsApp sends on the second line (homelab suggestion: a flapping smoke or leak sensor must not burst the line; push carries the alert).
+
+### `MEMORY-ALLOWLIST-MADRONE-ONLY-1` - Wigton gets a daily 'room lookups missed' warning because one feature has Madrone's room names built in — _#5 · WSJF 4.5 · v4 tc3 u2 /e2_
 thread: **memory** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-27 02:06 · updated 2026-12-27 06:41 · initial_
 - **Problem / Solution:**
@@ -2182,7 +2166,7 @@ _created 2026-12-27 02:06 · updated 2026-12-27 06:41 · initial_
   - `sweep_2026_12_27`: NEW. Parked MEMORY-* cards are about new writers and retention, not the room list.
   - `build_2026_12_27`: ura-builder dispatched 06:4x on branch fix/false-alarms-url-memory (worktree), ships with v5.109.18.
 
-### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#5 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#6 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **kanban-infra** - status: **shipped_organic**
 _created 2026-11-30 12:00 · updated 2026-12-27 06:39_
 - **Origin:** 2026-11-30 - Cross-session from Factotum 1126: Oji had it run Google's Modern Web Guidance audit on its board (derived from Homelab's renderer) and asked URA to absorb and adjust. Audit: ~/Code/Factotum/docs/reviews/board-web-standards-a...
@@ -2196,7 +2180,7 @@ _created 2026-11-30 12:00 · updated 2026-12-27 06:39_
   - `tier`: 1
   - `verified_2026_12_08_overnight`: PARTIALLY-DONE (read of scripts/kanban_render.py, ~02:05 CST). Already fine: OS dark mode exists (@media prefers-color-scheme at render:702; there is no theme toggle, so item 5 does not apply); the Decisions view textarea has a real <lab...
 
-### `EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1` - URA warns every day that the house's web address is broken, but the address is deliberately locked to devices with a certificate — _#6 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1` - URA warns every day that the house's web address is broken, but the address is deliberately locked to devices with a certificate — _#7 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **notifications** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-27 02:06 · updated 2026-12-27 06:41 · initial_
 - **Problem / Solution:**
@@ -2212,7 +2196,7 @@ _created 2026-12-27 02:06 · updated 2026-12-27 06:41 · initial_
   - `sweep_2026_12_27`: NEW. No card or history entry for the external-URL check (v5.107.3 shipped without one by operator instruction).
   - `build_2026_12_27`: ura-builder dispatched 06:4x on branch fix/false-alarms-url-memory (worktree), ships with v5.109.18.
 
-### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
 - **Problem / Solution:**
@@ -2248,7 +2232,7 @@ _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
   - `smart_meter_texas_2026-12-21`: HA core integration smart_meter_texas exists (one sensor per meter = cumulative meter reading); forum reports mixed reliability (login/auth failures; a 2024 report of clean setup). Needs Omonele's SMT account (free, ESI ID from bill). Ca...
   - `operator_2026-12-21_rate_go`: "Your recommendation is fine" -> 18:01 charge-by-rate OFF; 18:02 CM options energy_rate_plan_source=rate_file (backup core.config_entries.bak-2026-12-21-rateplan). Live 18:03: rate_plan_source rate_file, tou_file_status ok, effective 0.1...
 
-### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#9 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **garage** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
 - **Problem / Solution:**
@@ -2263,7 +2247,7 @@ _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
   - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
   - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
 
-### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#9 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#10 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-21 18:04 · updated 2026-12-23 02:11 · initial_
 - **Problem / Solution:**
@@ -2280,7 +2264,7 @@ _created 2026-12-21 18:04 · updated 2026-12-23 02:11 · initial_
   - `INSTANCE_2026-12-21_wigton_live`: Live repro at Wigton: the HVAC options save at 19:01:35 (parent reload) flipped evse_tou_management off->ON and energy_saver_pre_cool on->OFF (constructor defaults). Found via a Puppet screenshot ~19:40; restored by hand (tou off, pre_co...
   - `groom_2026_12_23_overnight`: Lane check: the old 'next' (plan review running, then build B) was stale; B shipped in v5.109.8 and the README carries a Validated 12-21 table (switches held at Wigton across the 12-22 07:08 HVAC save + restart). Still unexercised: the r...
 
-### `WIGTON-ECOBEE-ZONE-PRESET-MATCH-1` - Let a zone with its own comfort numbers still be driven by Home/Sleep/Away on an ecobee — _#10 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-ECOBEE-ZONE-PRESET-MATCH-1` - Let a zone with its own comfort numbers still be driven by Home/Sleep/Away on an ecobee — _#11 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **hvac** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-23 02:45 · updated 2026-12-25 09:35 · initial_
 - **Problem / Solution:**
@@ -2296,7 +2280,7 @@ _created 2026-12-23 02:45 · updated 2026-12-25 09:35 · initial_
   - `carried_2026_12_24`: Carried from DPM-PER-ZONE-HEAT-1 at close: sensor 55_hvac_zone_preset_zone_N lags the zone decision on ecobee zones (reads home while Away, or none after -> home). Display only; check it with this build. Branch feat/ecobee-preset-match h...
   - `validated_2026_12_25`: Madrone 07:38 restart: 0 climate_write rows to 09:40 and 0 same hours 12-24 (away, Carrier unaffected); Wigton 09:32 restart clean, ecobees on range hold. L1-L6 wait on the hold-style switch, which waits on Omonele's ecobee steps (WIGTON...
 
-### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#11 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#12 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-22 16:23 · updated 2026-12-27 02:06 · refined ×1_
 - **⏰ Due:** 2027-01-02 09:00 — D4 at Madrone after the family returns; D7 (two-week volume) by 2027-01-08.
@@ -2325,7 +2309,7 @@ _created 2026-12-22 16:23 · updated 2026-12-27 02:06 · refined ×1_
   - `validated_2026_12_27_wigton`: Wigton D2/D5 PASS on the 07:30 CST 12-26 summary: 37 held rows (from 12-25 19:26 on) are marked delivered (state 2); the oldest row still held now is stamped in the same second as that summary, so nothing older was left behind. 31 rows a...
   - `input_cycle2_2026_12_27`: Three recurring alerts that are not real problems, for cycle 2: the external-URL repair ([[EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1]]), 'room entity lookups missed' at Wigton ([[MEMORY-ALLOWLIST-MADRONE-ONLY-1]]), and the zone-stuck warning...
 
-### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#12 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#13 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **explicit**
 _created 2026-10-04 01:00 · updated 2026-12-27 11:14 · refined_
 - **Why:** Operator 2026-10-04: "Did you also use the Enphase latest moves on connectivity and commanding as part of the plan and resiliency?" Answer: only partly — phase 1 was planned before the 2026-10-03 research (local battery control removed 8...
@@ -2369,7 +2353,24 @@ _created 2026-10-04 01:00 · updated 2026-12-27 11:14 · refined_
   - `recount_2026_10_19_overnight`: RECOUNT DONE (per your 10-17 instruction). Recorder, sensor.envoy_482543015950_current_battery_discharge unavailable episodes by local day: 10-11 9 drops/266 min down, 10-12 4/297, 10-13 4/145, 10-14 13/109, 10-15 1/586, 10-16 1/714, 10-...
   - `INSTANCE_2026_10_24_2311_reverted_page`: CRITICAL envoy_write_verification page at 23:11:04 CDT 10-24 (4 channels; acked 00:39 by safe word). URA DB ura_activity_log reserve_write rows: 21:00:39 CDT commanded 15 (pre_state 11, reference local); 23:11:04.134 re-issued 15 (pre_st...
 
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#13 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#14 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **notifications** - status: **shipped_organic** - approval: **explicit**
+_created 2026-12-22 14:12 · updated 2026-12-27 15:19 · initial_
+- **Problem / Solution:**
+  - Problem: URA sends WhatsApp alerts from Oji's main number to Oji's main number. That is a chat with yourself, so the phone never makes a sound for them. Solution: let URA send through the second WhatsApp line (the 'WhatsApp 2' bridge ent...
+- **Origin:** 2026-12-22 - operator, alongside PICK A on the alert storm
+- **Why:** NM payload has no entry_id (notification_manager.py:2903-2918), so wa_bridge uses its default entry = main line -> silent self-chat. homelab-notify already sends via entry 'WhatsApp 2' (01M8Q2H4JP1MY1M7TS3CCD771M, line ..7544, consumer a...
+- **Next:** Planner writing docs/planning/PLANNING_nm_whatsapp_second_line_sender.md -> 1 plan review -> build -> 2 reviews -> ship.
+- **Tags:** tier-2
+- **Parsimony:** [BUILD] URA WhatsApp alerts never make the phone notify because they are self-chat
+- **Refs:** homelab-automation docs/CONFIGS.md (alert engine homelab-notify, WhatsApp 2 entry)
+- **Forensic keys (4):**
+  - `operator_2026_12_27`: Operator: 'I thought we agreed the messages would start coming from the second number to alert me. Self messages don't page. Should be config'.
+  - `config_check_2026_12_27`: Config-first: NOT config-only today. URA's WhatsApp send passes no bridge entry, so wa_bridge picks its first loaded entry (main line, self-chat). wa_bridge supports data.config_entry_id (live __init__.py _resolve_bridge 77-105). Reorder...
+  - `residual_2026_12_27_rate_cap`: Live since v5.109.19 (15:12 CST 12-27): alerts now leave on ..7544, the line WhatsApp banned on 12-06 about an hour after automated sends began (then a Business account; now consumer per operator). URA has no send-rate cap. Measured deli...
+  - `live_validation_2026_12_27`: Option set at Madrone via options flow (diff: only nm_whatsapp_sender_entry changed); NM picked it up only after an HA restart (see NM-OPTIONS-STALE-UNTIL-RESTART-1). Diagnostics: whatsapp_sender_entry=WhatsApp 2, fallbacks 0. Phone-ring...
+
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#15 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
 - **Problem / Solution:**
@@ -2399,7 +2400,7 @@ _created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
   - `live_2026_12_22_wigton`: Wigton v9 saved 07:16 with the Setup tab and the zone Climate page; switch.ura_coordinator_manager_show_setup_page on at both houses.
   - `save_fix_2026_12_22`: Madrone v9 save was failing because the document (4.28 MB as sent) exceeded HA's 4 MiB websocket frame limit once the Setup tab landed (HA log: 'Message size 4276892 exceeds limit 4194304'). It was not the SSH tunnel. Fix in scripts/ura_...
 
-### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#14 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#16 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
 - **Problem / Solution:**
@@ -2417,7 +2418,7 @@ _created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
   - `validated_2026_12_25`: Live 17:45 at both houses after the 17:39 restarts: boot clean, NM healthy, ls_next_due_at present, no ls_ anomalies; schedule paths in-suite only (no live alarm). README table written.
   - `organic_discriminator`: First real life-safety alarm at either house: its repeat rows (route_reason repeat) land at +5/+15/+30 min then every 6 h, push only, with one WhatsApp+iMessage at +30; an acknowledged still-present alarm produces only ls_acked_still_pre...
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#15 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#17 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 10:40 · updated 2026-12-27 11:43 · refined ×7_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: first real Garage A drive-in/out by Oji (allowlisted). Check garage_auto_car_last_gone path cross_agree, departure sources, no open from a car count; then disposition.
