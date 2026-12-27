@@ -1,0 +1,32 @@
+{
+  "format_version": "2.1",
+  "entry_id": "484",
+  "author": "ojiudezue",
+  "session_id": "claude_20261227_v5_109_19_combined",
+  "timestamp": "2026-12-27T20:32:25Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Enphase write resilience cleared its Tier-3 gate and ships with the WhatsApp second line as one release (v5.109.19)",
+  "summary": "Operator approved 'Deploy both' at the Tier-3 checkpoint. Enphase write resilience needed four review rounds; the WhatsApp second-line sender needed one fix-up round after review B found self-chat replies would leave on the Hermes-shared line. Both merged into develop as v5.109.19, one restart per house.",
+  "why": "Each release costs a restart at both houses and an install round. Both changes were independently reviewed and green on their domain test sets (5,282 energy, 1,300 notification). The Enphase fix got its final catch from the full suite, not review: a period-name literal banned by a source-grep guard test. That miss also produced the new agent read-first rule (483). The WhatsApp B1 finding (replies following the alert line) was missed by the build because the shared test harness modelled the 2.x WhatsApp integration that never sends config_entry_id; the fix-up added a two-line wa_bridge fixture.",
+  "alternatives_considered": [
+    "Two releases (5.109.19 Enphase, 5.109.20 WhatsApp): rejected, two restarts for no isolation gain since both were green",
+    "WhatsApp only, hold Enphase: offered, operator chose both"
+  ],
+  "implications": "Rollback of one change means reverting its merge commit and re-releasing; README_v5.109.19.md carries both card lines. The second WhatsApp line is switched on at Madrone right after deploy (operator: 'On at deploy').",
+  "confidence": "high",
+  "revisit_trigger": "If either change misbehaves live, revert its merge commit alone (e28d2f087 Enphase, 9480e31fa WhatsApp) rather than the release.",
+  "refs": {
+    "cards": [
+      "EC-ENPHASE-CONNECTIVITY-RESILIENCE-1",
+      "NM-WHATSAPP-SECOND-LINE-SENDER-1"
+    ],
+    "entries": [
+      "482",
+      "483"
+    ],
+    "files": [
+      "docs/readmes/README_v5.109.19.md"
+    ]
+  }
+}
