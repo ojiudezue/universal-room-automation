@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-27T06:41:34-06:00_ - _Data commit: `e460d7e02e3b`_ - _last_reconciled: 2026-12-27_
+_Generated: 2026-12-27T11:14:19-06:00_ - _Data commit: `6debc1fd2328`_ - _last_reconciled: 2026-12-27_
 
 
 ## Columns
@@ -13,10 +13,10 @@ _Generated: 2026-12-27T06:41:34-06:00_ - _Data commit: `e460d7e02e3b`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 34 |
-| 🔨 In progress | 9 |
+| 🔨 In progress | 8 |
 | 🔍 Review | 1 |
 | ⏸️ Waiting on operator | 45 |
-| ⏳ Waiting on me (Claude) | 3 |
+| ⏳ Waiting on me (Claude) | 4 |
 | 🚀 Shipped (organic open) | 10 |
 | 🅿️ Parked | 167 |
 | ✅ Done | 567 |
@@ -833,7 +833,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (9)
+## 🔨 In progress (8)
 _being built_
 
 ### `OPTIMIZER-META-NEVER-PAGES-1` - The optimizer's AI layer pages CRITICAL on all 4 channels (often at night) to complain that its own input was truncated: never page on a 'meta' finding — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -862,49 +862,7 @@ _created 2026-11-04 02:11 · updated 2026-12-27 11:12 · initial_
   - `soak_2026_11_11_overnight`: Stale 'APPROVE ship' next replaced (shipped v5.108.6, 11-10 17:52). 02:20 CST: 0 notification_log rows titled like 'Optimizer...meta' since the restart.
   - `disposition_2026_11_17_overnight`: DONE (soak exit). URA DB notification_log: 0 rows titled 'URA Optimizer — meta' since the v5.108.6 restart (11-10 17:51) to 11-17 ~02:07, against 2 page bursts (11-04, 11-07, 5 channels each) in the week before. Honest caveat: the live d...
 
-### `WIGTON-NARROW-RANGES-1` - Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers — _#2 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
-thread: **hvac** - status: **in_progress** - approval: **explicit**
-_created 2026-12-22 14:49 · updated 2026-12-27 11:12 · initial_
-- **⏰ Due:** 2026-12-27 09:00
-- **Problem / Solution:**
-  - Problem: Omonele asked for narrow day/night ranges (e.g. Upstairs day heat 72 / cool 74), but URA set cool 5 degrees above heat because the ecobees, and URA's gap setting, both require at least 5. Her heat numbers are right; only the coo...
-- **Origin:** 2026-12-22 - operator remembered narrower ranges; questionnaire PDF Q13-14 confirms
-- **Why:** Questionnaire Q13-14: Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73. 12-20 plan widened cool to heat+5 for the ecobee gap. The gap is already a per-thermostat setting (hvac_thermosta...
-- **Next:** Me: apply gap 5 on all four zones after the read-only interaction check (AUDIT_wigton_gap5_interactions.md), then recount nudges after a day.
-- **Tags:** tier-1
-- **Parsimony:** [SIMPLIFY (floor 3, not her 1-2 degree gaps)] Wigton cool targets are 3 degrees wider than the household asked
-- **Forensic keys (29):**
-  - `omonele_doc_2026_12_22`: Added to Omonele's Wigton doc (section 2 Thermostats, after 'Done'), tagged @Omonele: change Heat/Cool Min Delta to 3F on all three ecobees; lists the resulting ranges; asks for 'done'.
-  - `review_2026_12_22`: Tier-1 review SHIP (1e42ea918). LOW-1 gap refreshed only at discovery -> fixing in-cycle. LOW-2 (pre-existing): arrival pre-heat low = live high - MIN_DEADBAND 2 (hvac_predict.py:1765) and funnel guard 2 (hvac_setpoint.py:159) can send a...
-  - `residual_low2`: Pre-heat/funnel 2F gap vs ecobee min delta 3: make those writes honour max(3, per-thermostat gap) before Wigton goes to gap 3.
-  - `live_2026_12_22`: v5.109.12 live at both houses 15:02; Wigton gap still 5 everywhere, ranges unchanged, form min 3 (README validation table).
-  - `operator_2026-12-23_cool`: Yes. Use the clients desire. Now. What goes wrong if we don't wait for her? / Clear signal the interim setting is wrong for what the house wants
-  - `config_2026-12-23_0040`: Wigton ZM zone ranges set to Omonele's cooling picks keeping gap 5 (thermostats still at Min Delta 5): Back hallway, Entertainment, Upstairs Home 70/75 Sleep 69/74 Away 68/78; Master Suite Home 69/74 Sleep 68/73 Away 67/77. Read back fro...
-  - `refinement_add`: 9 resident dial-downs to 70-74 on 12-22 evening -> interim 76/77 cool bounds were wrong for the house; cooling bound moved to her picks now, heat narrowing waits for the Min Delta step.
-  - `live_2026-12-23_0045`: Applied on the next HVAC full pass (00:45, ~5 min after the save, no restart): Master Suite 68/73, Upstairs 69/74, Downstairs 69/74, all three now cooling (rooms 75-76 F).
-  - `operator_2026-12-23_exact`: Ok just match her desire as exactly as possible from the doc / For day and night / If the gap is 2, you have some flex to do a midpoint of that she wants with a 3 degree gap / Interpolation / Ok adjust the house values to match / Dpm hou...
-  - `correction_2026-12-23`: WRONG earlier: I used the 3-degree-gap numbers from my Dec 22 doc update (cool 75/74) as her picks. Her original answers (Q13-14): Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73.
-  - `thermostat_test_2026-12-23`: Direct HomeKit writes held 70/73 and 71/73 on Upstairs and 71/72 on Master Suite for 30-60 s: the ecobees accept bands down to 1 F, so the Min Delta ask to Omonele is not needed. The limit is URA's own 3 F floor (BASELINE_MIN_DEADBAND, H...
-  - `config_2026-12-23_0120`: Gap 3 on all zones. Bands = her midpoints at 3 F, rounded cooler: Upstairs/Downstairs Home 71/74 Sleep 70/73; Master Suite Home 70/73 Sleep 69/73 (exact). Away unchanged. House baseline (CM hvac_baseline_presets, summer/shoulder/winter) ...
-  - `groom_2026_12_23_overnight`: The PICK in 'next' is answered: operator 12-23 ('match her desire as exactly as possible... midpoint with a 3 degree gap') and config_2026-12-23_0120 applied it (gap 3, her midpoints). Next rewritten to the dispose step. OPEN RISK carrie...
-  - `dispose_check_2026_12_24`: FAILED its discriminator. Wigton recorder + ura_activity_log, 12-23 01:36 to 12-24 02:00 CST: of 40 URA writes with a gap under 5 F, 9 were changed by the thermostat within 3 s to exactly a 5 F gap (usually cool +1, then heat -1; e.g. 70...
-  - `correction_2026_12_24`: WRONG: thermostat_test_2026-12-23 ('Direct HomeKit writes held for 30-60 s ... the Min Delta ask to Omonele is not needed'). A few test writes held, but in ordinary running about a quarter are rewritten to 5 F, which matches the units' o...
-  - `operator_2026-12-25_interim`: Gap 4 for now (Recommended)
-  - `interim_applied_2026_12_25`: 01:10 CST via ZM options flow, read back: gap 4 on all four zones (form refuses gap 4 with 3-degree zone ranges, so heat lowered 1 to keep Omonele's cooling picks): Upstairs/Back Hallway/Entertainment Home 70/74, Sleep 69/73, Away 68/78;...
-  - `doc_2026_12_25`: Round-2 doc: Min Delta step now REQUIRED (was conditional), explains the interim 4-degree ranges.
-  - `recount_gap4_2026_12_25`: Measured 17:55 (early, on operator ask), writes since the 01:10 gap-4 change: 10 writes at a 4-degree gap; 9 held exactly (unit state at +90 s and +10 min = requested). 1 was bumped to a 5-degree gap: 04:06 Downstairs revert to 69/73 -> ...
-  - `INSTANCE_2026_12_25_master_suite_override`: 19:03 URA set Master Suite Away (67) as 'vacant past grace' (7th time today) while people were in the suite; Master Bedroom read 63-67F. 19:09 a person raised heat to 70 then 72 (her Home heat is 71), consistent with her doc ('Changing t...
-  - `operator_2026_12_25_master_suite`: Go back to her answers and stop drifting in what she wants
-  - `applied_2026_12_25_1915`: Master Suite set 72/77; override guard switch OFF at Wigton (temp pause ON too); zone ranges = her exact heat numbers, 4-degree gap taken from cooling: Master Suite 71/75, 69/73, 67/77; Upstairs, Back hallway, Entertainment 72/76, 71/75,...
-  - `check_2026_12_26_overnight`: Read 02:05 CST (Wigton URA DB, recorder, live REST), since the 19:15 change. PASS: no Master Suite away flip, no reverts. PROBLEM: two of three thermostats have been locked out of the schedule. (1) Master Suite has sat at 72/77 'manual' ...
-  - `correction_2026_12_26`: The 12-25 early recount (1 in 10 nudged at gap 4) understated it: 2 of 6 last evening. While the guard is off each nudge has a bigger cost, because the zone then stays out of the schedule until it reads vacant.
-  - `bedroom_radar_2026_12_26`: Master Bedroom radar (binary_sensor.mmwave_lux_temp_humidity_zigbee_masterbedroom_presence) changed state 79 times from 18:00 to 02:05 and was on for only 2.6 of 8 hours, typically a few minutes at a time, while people were apparently in...
-  - `caveat_2026_12_26`: Option A was reasoned from the measurements and hvac_preset.py. The HVAC state-of-play doc was only searched, not read in full; read it before applying.
-  - `check_2026_12_27_overnight`: Read 02:02 CST (Wigton URA DB + recorder, since 12-26 02:05). All three thermostats are back on Omonele's schedule WITHOUT a hand reset: each left 'manual' when its zone read empty (Master Suite 12-26 11:44 after about 16.5 h at 72/77; U...
-  - `correction_2026_12_27`: The 12-26 ask to put Master Suite back on her schedule by hand is no longer needed.
-  - `operator_2026_12_27_gap`: Gap 5, keep her heat (Recommended)
-
-### `MEMORY-ALLOWLIST-MADRONE-ONLY-1` - Wigton gets a daily 'room lookups missed' warning because one feature has Madrone's room names built in — _#3 · WSJF 4.5 · v4 tc3 u2 /e2_
+### `MEMORY-ALLOWLIST-MADRONE-ONLY-1` - Wigton gets a daily 'room lookups missed' warning because one feature has Madrone's room names built in — _#2 · WSJF 4.5 · v4 tc3 u2 /e2_
 thread: **memory** - status: **in_progress** - approval: **implied**
 _created 2026-12-27 02:06 · updated 2026-12-27 06:41 · initial_
 - **Problem / Solution:**
@@ -919,7 +877,7 @@ _created 2026-12-27 02:06 · updated 2026-12-27 06:41 · initial_
   - `sweep_2026_12_27`: NEW. Parked MEMORY-* cards are about new writers and retention, not the room list.
   - `build_2026_12_27`: ura-builder dispatched 06:4x on branch fix/false-alarms-url-memory (worktree), ships with v5.109.18.
 
-### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#4 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#3 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-07 14:10 · updated 2026-12-22 02:14_
 - **⏰ Due:** 2026-12-29 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
@@ -952,7 +910,7 @@ _created 2026-12-07 14:10 · updated 2026-12-22 02:14_
   - `fixed_2026_12_19_regex_split`: Applied 08:20 (morning check): live /config/packages/ura_wall_aggregates.yaml line now {{ ew | regex_replace('[.;].*$', '') if ew else '' }} (backup .claude/scratch/ura_wall_aggregates.yaml.bak-20261219-regexsplit); same line committed o...
   - `gap_watch_2026_12_22`: Ran scripts/ura_v9/ks_release_watch.py: ks_version_seen 2026.12.6, 23 newer releases (to 2026.12.29). Keyword matches only, none verified on a panel: chart cards (12.8-12.27) -> home.tiles, energy.charts; popups/page depth (12.8-12.28) -...
 
-### `EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1` - URA warns every day that the house's web address is broken, but the address is deliberately locked to devices with a certificate — _#5 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1` - URA warns every day that the house's web address is broken, but the address is deliberately locked to devices with a certificate — _#4 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **notifications** - status: **in_progress** - approval: **implied**
 _created 2026-12-27 02:06 · updated 2026-12-27 06:41 · initial_
 - **Problem / Solution:**
@@ -968,7 +926,7 @@ _created 2026-12-27 02:06 · updated 2026-12-27 06:41 · initial_
   - `sweep_2026_12_27`: NEW. No card or history entry for the external-URL check (v5.107.3 shipped without one by operator instruction).
   - `build_2026_12_27`: ura-builder dispatched 06:4x on branch fix/false-alarms-url-memory (worktree), ships with v5.109.18.
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -1003,7 +961,7 @@ _created 2026-12-05 02:10 · updated 2026-12-21 14:20_
   - `INSTANCE_2026_12_21_android_tab_bar`: Operator screenshot (Wigton, Android phone, HA app): the phone bottom tab bar sat under Android's own navigation buttons (back / recents drawn over the icons). Cause: bar pinned at bottom:0, fixed 58px, ignoring the screen-edge inset. FI...
   - `INSTANCE_2026_12_21_charger_only_energy_page`: Found while saving: since Energy was switched on at Wigton for the car charger only (v5.109.1), the generator added Madrone's battery/solar Energy page and refused every Wigton save (UNRESOLVED: Envoy/SPAN/battery sensors). FIXED: the En...
 
-### `WIGTON-G5-BASELINE-WEEK-1` - Measure the Wigton presence re-trigger baseline over an ordinary week — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-G5-BASELINE-WEEK-1` - Measure the Wigton presence re-trigger baseline over an ordinary week — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
 _created 2026-11-28 23:45 · updated 2026-12-22 08:29_
 - **⏰ Due:** 2026-12-29 09:00 — One-shot recorder read: did any anti_interference switch go off from the device side again?
@@ -1016,7 +974,7 @@ _created 2026-11-28 23:45 · updated 2026-12-22 08:29_
   - `measured_2026_12_07_overnight`: MEASURED (ura-prober, read-only, recorder 11-30 00:00..12-07 00:00 CST; full tables in docs/planning/AUDIT_wigton_g5_baseline_week_2026_12_07.md; runbook G5 row updated). Fleet median 2.4 re-triggers/unit/day (Thanksgiving 2.0), so the G...
   - `default_taken_2026_12_08_overnight`: Leg (1) default taken (recommend-don't-menu rule 2: Tier 1, reversible, docs only, no veto since 12-07 02:05): 11-30..12-06 accepted as the G5 baseline week (fleet 2.4/day, pass line ~1.2; Master Bath excluded as a burst). Added on the r...
 
-### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
 _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
@@ -1083,7 +1041,7 @@ _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#9 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **in_progress** - approval: **explicit**
 _created 2026-10-04 01:00 · updated 2026-12-27 11:14 · refined_
 - **Why:** Operator 2026-10-04: "Did you also use the Enphase latest moves on connectivity and commanding as part of the plan and resiliency?" Answer: only partly — phase 1 was planned before the 2026-10-03 research (local battery control removed 8...
@@ -2112,10 +2070,53 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (3)
+## ⏳ Waiting on me (Claude) (4)
 _I owe something_
 
-### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-NARROW-RANGES-1` - Wigton thermostats run wider ranges than Omonele asked for: lower the gap floor to 3 and apply her narrower cool numbers — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
+thread: **hvac** - status: **waiting_me** - approval: **explicit**
+_created 2026-12-22 14:49 · updated 2026-12-27 11:14 · initial_
+- **⏰ Due:** 2026-12-28 09:00
+- **Problem / Solution:**
+  - Problem: Omonele asked for narrow day/night ranges (e.g. Upstairs day heat 72 / cool 74), but URA set cool 5 degrees above heat because the ecobees, and URA's gap setting, both require at least 5. Her heat numbers are right; only the coo...
+- **Origin:** 2026-12-22 - operator remembered narrower ranges; questionnaire PDF Q13-14 confirms
+- **Why:** Questionnaire Q13-14: Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73. 12-20 plan widened cool to heat+5 for the ecobee gap. The gap is already a per-thermostat setting (hvac_thermosta...
+- **Next:** Me 12-28: recount climate_write rows followed by override_detected since the change (expect 0) and 'not holding' alerts; then dispose. When Omonele sets Min Delta 3 on the units, the gap can come down (WIGTON-ECOBEE-PRESET-DRIVEN-1).
+- **Tags:** tier-1
+- **Parsimony:** [SIMPLIFY (floor 3, not her 1-2 degree gaps)] Wigton cool targets are 3 degrees wider than the household asked
+- **Forensic keys (30):**
+  - `omonele_doc_2026_12_22`: Added to Omonele's Wigton doc (section 2 Thermostats, after 'Done'), tagged @Omonele: change Heat/Cool Min Delta to 3F on all three ecobees; lists the resulting ranges; asks for 'done'.
+  - `review_2026_12_22`: Tier-1 review SHIP (1e42ea918). LOW-1 gap refreshed only at discovery -> fixing in-cycle. LOW-2 (pre-existing): arrival pre-heat low = live high - MIN_DEADBAND 2 (hvac_predict.py:1765) and funnel guard 2 (hvac_setpoint.py:159) can send a...
+  - `residual_low2`: Pre-heat/funnel 2F gap vs ecobee min delta 3: make those writes honour max(3, per-thermostat gap) before Wigton goes to gap 3.
+  - `live_2026_12_22`: v5.109.12 live at both houses 15:02; Wigton gap still 5 everywhere, ranges unchanged, form min 3 (README validation table).
+  - `operator_2026-12-23_cool`: Yes. Use the clients desire. Now. What goes wrong if we don't wait for her? / Clear signal the interim setting is wrong for what the house wants
+  - `config_2026-12-23_0040`: Wigton ZM zone ranges set to Omonele's cooling picks keeping gap 5 (thermostats still at Min Delta 5): Back hallway, Entertainment, Upstairs Home 70/75 Sleep 69/74 Away 68/78; Master Suite Home 69/74 Sleep 68/73 Away 67/77. Read back fro...
+  - `refinement_add`: 9 resident dial-downs to 70-74 on 12-22 evening -> interim 76/77 cool bounds were wrong for the house; cooling bound moved to her picks now, heat narrowing waits for the Min Delta step.
+  - `live_2026-12-23_0045`: Applied on the next HVAC full pass (00:45, ~5 min after the save, no restart): Master Suite 68/73, Upstairs 69/74, Downstairs 69/74, all three now cooling (rooms 75-76 F).
+  - `operator_2026-12-23_exact`: Ok just match her desire as exactly as possible from the doc / For day and night / If the gap is 2, you have some flex to do a midpoint of that she wants with a 3 degree gap / Interpolation / Ok adjust the house values to match / Dpm hou...
+  - `correction_2026-12-23`: WRONG earlier: I used the 3-degree-gap numbers from my Dec 22 doc update (cool 75/74) as her picks. Her original answers (Q13-14): Upstairs day 72/74 night 71/73; Master Suite day 71/72 night 69/73; Downstairs day 72/74 night 71/73.
+  - `thermostat_test_2026-12-23`: Direct HomeKit writes held 70/73 and 71/73 on Upstairs and 71/72 on Master Suite for 30-60 s: the ecobees accept bands down to 1 F, so the Min Delta ask to Omonele is not needed. The limit is URA's own 3 F floor (BASELINE_MIN_DEADBAND, H...
+  - `config_2026-12-23_0120`: Gap 3 on all zones. Bands = her midpoints at 3 F, rounded cooler: Upstairs/Downstairs Home 71/74 Sleep 70/73; Master Suite Home 70/73 Sleep 69/73 (exact). Away unchanged. House baseline (CM hvac_baseline_presets, summer/shoulder/winter) ...
+  - `groom_2026_12_23_overnight`: The PICK in 'next' is answered: operator 12-23 ('match her desire as exactly as possible... midpoint with a 3 degree gap') and config_2026-12-23_0120 applied it (gap 3, her midpoints). Next rewritten to the dispose step. OPEN RISK carrie...
+  - `dispose_check_2026_12_24`: FAILED its discriminator. Wigton recorder + ura_activity_log, 12-23 01:36 to 12-24 02:00 CST: of 40 URA writes with a gap under 5 F, 9 were changed by the thermostat within 3 s to exactly a 5 F gap (usually cool +1, then heat -1; e.g. 70...
+  - `correction_2026_12_24`: WRONG: thermostat_test_2026-12-23 ('Direct HomeKit writes held for 30-60 s ... the Min Delta ask to Omonele is not needed'). A few test writes held, but in ordinary running about a quarter are rewritten to 5 F, which matches the units' o...
+  - `operator_2026-12-25_interim`: Gap 4 for now (Recommended)
+  - `interim_applied_2026_12_25`: 01:10 CST via ZM options flow, read back: gap 4 on all four zones (form refuses gap 4 with 3-degree zone ranges, so heat lowered 1 to keep Omonele's cooling picks): Upstairs/Back Hallway/Entertainment Home 70/74, Sleep 69/73, Away 68/78;...
+  - `doc_2026_12_25`: Round-2 doc: Min Delta step now REQUIRED (was conditional), explains the interim 4-degree ranges.
+  - `recount_gap4_2026_12_25`: Measured 17:55 (early, on operator ask), writes since the 01:10 gap-4 change: 10 writes at a 4-degree gap; 9 held exactly (unit state at +90 s and +10 min = requested). 1 was bumped to a 5-degree gap: 04:06 Downstairs revert to 69/73 -> ...
+  - `INSTANCE_2026_12_25_master_suite_override`: 19:03 URA set Master Suite Away (67) as 'vacant past grace' (7th time today) while people were in the suite; Master Bedroom read 63-67F. 19:09 a person raised heat to 70 then 72 (her Home heat is 71), consistent with her doc ('Changing t...
+  - `operator_2026_12_25_master_suite`: Go back to her answers and stop drifting in what she wants
+  - `applied_2026_12_25_1915`: Master Suite set 72/77; override guard switch OFF at Wigton (temp pause ON too); zone ranges = her exact heat numbers, 4-degree gap taken from cooling: Master Suite 71/75, 69/73, 67/77; Upstairs, Back hallway, Entertainment 72/76, 71/75,...
+  - `check_2026_12_26_overnight`: Read 02:05 CST (Wigton URA DB, recorder, live REST), since the 19:15 change. PASS: no Master Suite away flip, no reverts. PROBLEM: two of three thermostats have been locked out of the schedule. (1) Master Suite has sat at 72/77 'manual' ...
+  - `correction_2026_12_26`: The 12-25 early recount (1 in 10 nudged at gap 4) understated it: 2 of 6 last evening. While the guard is off each nudge has a bigger cost, because the zone then stays out of the schedule until it reads vacant.
+  - `bedroom_radar_2026_12_26`: Master Bedroom radar (binary_sensor.mmwave_lux_temp_humidity_zigbee_masterbedroom_presence) changed state 79 times from 18:00 to 02:05 and was on for only 2.6 of 8 hours, typically a few minutes at a time, while people were apparently in...
+  - `caveat_2026_12_26`: Option A was reasoned from the measurements and hvac_preset.py. The HVAC state-of-play doc was only searched, not read in full; read it before applying.
+  - `check_2026_12_27_overnight`: Read 02:02 CST (Wigton URA DB + recorder, since 12-26 02:05). All three thermostats are back on Omonele's schedule WITHOUT a hand reset: each left 'manual' when its zone read empty (Master Suite 12-26 11:44 after about 16.5 h at 72/77; U...
+  - `correction_2026_12_27`: The 12-26 ask to put Master Suite back on her schedule by hand is no longer needed.
+  - `operator_2026_12_27_gap`: Gap 5, keep her heat (Recommended)
+  - `applied_2026_12_27_gap5`: 2026-12-27 11:14 via the Zone Manager options flow, read back from core.config_entries (options win): gap 5.0 on all four zones; Master Suite 71/76, 69/74, 67/77; Upstairs, Back hallway, Entertainment 72/77, 71/76, 68/78. Heat = Omonele'...
+
+### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
 _created 2026-12-10 18:30 · updated 2026-12-17 02:06 · refined ×1_
 - **Origin:** 2026-12-10 - Found while bisecting the 0.5.71 'hang' on Study B (KIOSK-NATIVE-DASH-PORT-1, operator 'drive task 1-6'). Not a plugin effect.
@@ -2136,7 +2137,7 @@ _created 2026-12-10 18:30 · updated 2026-12-17 02:06 · refined ×1_
   - `measured_2026_12_17_overnight_watchdog_log`: Passive read (pve1 pct exec 107, /var/log/ks-watchdog.log render lines, 02:0x CST): no cold starts since 12-12 10:59; tally unchanged at 4 scored starts (Master 1/1, Study B 1/1, Study A 0/2). Five nights with no new data.
   - `lane_move_2026_12_17`: investigating -> waiting_me. The passive arm has added nothing for 5 nights, and the remaining step (stuck-vs-loaded compare with a Homelab hold) is an attended daytime job I owe, so it belongs in Waiting on me, not Investigating. The ov...
 
-### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
 _created 2026-12-16 · updated 2026-12-22 13:01_
 - **Next:** Me: the Why-paused line on the CX-90 tile renders only when sensor.ura_energy_coordinator_ev_charging_status == paused; preview Energy the first time it reads paused (family away until the new year, so no car charges before then), then c...
@@ -2158,7 +2159,7 @@ _created 2026-12-16 · updated 2026-12-22 13:01_
   - `pushed_2026_12_19`: Native ura-wall + ura-cards 0.4.4 pushed to Master 06:5x (EV_WHY in cards.py:366-374 is in the pushed plugin). Preview at 07:00 shows the EV tile as Not charging while HA reads paused: the panel kept stale state for entities unchanged si...
   - `probe_2026_12_20`: sensor.ura_energy_coordinator_ev_charging_status changed ~13 times since the 12-19 06:43 restart (paused/charging/idle with pause_reason_human per charger); paused since 12-20 05:00:46 with TOU peak/mid-peak pause on both garages. The pr...
 
-### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **waiting_me** - approval: **unreviewed**
 _created 2026-12-20 17:47 · updated 2026-12-26 02:06 · refined ×2_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: watch for the hallway ghost under normal occupancy; decide on any temp mask removal.
