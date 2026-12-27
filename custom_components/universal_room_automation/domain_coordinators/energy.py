@@ -6574,6 +6574,9 @@ class EnergyCoordinator(BaseCoordinator):
                 if _fn is not None:
                     _missing = object()
                     _nudge_saved = getattr(_bat, "_reserve_last_nudge_at", _missing)
+                    # Round 2 D2-LOW-1: the overlay never applies the nudge,
+                    # so it must not record one either.
+                    _pair_saved = getattr(_bat, "_reserve_last_nudge_pair", _missing)
                     try:
                         # Display-only side effect (intended): this overlay
                         # call is the tick's last writer of
@@ -6583,6 +6586,8 @@ class EnergyCoordinator(BaseCoordinator):
                     finally:
                         if _nudge_saved is not _missing:
                             _bat._reserve_last_nudge_at = _nudge_saved  # noqa: SLF001
+                        if _pair_saved is not _missing:
+                            _bat._reserve_last_nudge_pair = _pair_saved  # noqa: SLF001
                     if isinstance(_res, tuple) and len(_res) == 2:
                         send = bool(_res[0])
             except Exception:  # noqa: BLE001
@@ -9256,12 +9261,19 @@ class EnergyCoordinator(BaseCoordinator):
         # Fails open (send) on any gate error. Close notices the gate raises
         # are sent AFTER the write (fix-up B2), in the `finally` below.
         _wv_gate = getattr(self, "_write_verifier", None)
+        _my_pages: Any = None
         if _wv_gate is not None:
             try:
                 _suppress = await _wv_gate.cfg_resend_gate(service, target)
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("CFG re-send gate raised (fail open)", exc_info=True)
                 _suppress = False
+            # Fix-up round 2 B-LOW-1: take the pages THIS call's gate queued,
+            # so a concurrent service call cannot flush them early.
+            try:
+                _my_pages = _wv_gate.take_episode_pages()
+            except Exception:  # noqa: BLE001
+                _my_pages = None
             if _suppress is True:
                 if isinstance(action_spec, dict):
                     action_spec["_resend_suppressed"] = True
@@ -9298,9 +9310,9 @@ class EnergyCoordinator(BaseCoordinator):
             # Fix-up B2 / D-LOW-1: close notices the gate queued go out only
             # now, after the write was dispatched (tracked tasks).
             _flush = getattr(_wv_gate, "flush_episode_pages", None)
-            if _flush is not None:
+            if _flush is not None and _my_pages:
                 try:
-                    _flush()
+                    _flush(_my_pages)
                 except Exception:  # noqa: BLE001
                     _LOGGER.debug("episode page flush raised", exc_info=True)
         return ServiceDispatchResult(True, None, None)

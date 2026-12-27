@@ -1314,7 +1314,8 @@ async def test_episode_close_text_by_reason(sh, clock):
         at(c, clock, t)
         await sweep(c, clock)
     exp = [p for p in pages(c)
-           if "still not applied after 6 hours; URA keeps trying hourly" in p["message"]]
+           if ("still not applied after 6 hours; URA keeps re-sending it on a backoff "
+                   "(next in about 5 min, then up to hourly)") in p["message"]]
     assert len(exp) == 1
     assert exp[0]["title"] == "Charge from grid still not applied"
 

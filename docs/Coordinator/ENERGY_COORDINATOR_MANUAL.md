@@ -389,10 +389,23 @@ Card EC-ENPHASE-CONNECTIVITY-RESILIENCE-1; plan `docs/planning/PLANNING_ec_enpha
     slip a re-send by a whole tick.
   - *Cloud-only evidence.* While the battery witness has no verdict the outcome is pending. If the witness window
     passes with no verdict (Envoy dropped), the cloud verifier decides but the page is at most HIGH.
-  - *Page memory (24 h, `DEFAULT_WRITE_EPISODE_PAGE_MEMORY_S`).* A CFG episode reopened for the same value after the
-    6 h expiry, any reserve episode for the same desire, and an episode paged before a restart (persisted with the
-    verifier records) inherit the earlier page: no fresh first page, and still a "resolved" notice when it lands.
-    The 6 h expiry notice now reads "still not applied after 6 hours; URA keeps trying hourly".
+  - *Page memory (continuity only; round 2).* A paged episode that closes UNRESOLVED (6 h expiry, superseded, or
+    open at a restart) is remembered. A new episode for the same value inherits it (no fresh first page, still a
+    "resolved" notice when it lands) only if it opens within 30 min of that close
+    (`DEFAULT_WRITE_EPISODE_INHERIT_GAP_S`). A resolved close clears the memory, so a new failure after a
+    "resolved" notice always pages again. The memory is also dropped when the command or a fresh desire flips to the
+    other value (reserve: outside URA's own nudge). It never carries to the next night.
+  - *Restart.* Page state open at a restart is persisted with the verifier records. On the first sweep after boot,
+    if no episode is open for it: the wanted value is live → "resolved" notice; the desire moved → "no longer
+    needed" notice; otherwise it is adopted into an episode that sends its own close later.
+  - *In-flight.* A ledger or desire stamp older than the episode's own last send cannot supersede it (an alert in the
+    middle of the value-change call, or a blind de-escalation `turn_off`, keeps its episode).
+  - *Reserve nudge (round 2).* Only the nudge URA itself applied (`_reserve_last_nudge_pair`) is the same desire; a
+    1-point slider move is a new desire.
+  - *Expiry notice.* "still not applied after 6 hours; URA keeps re-sending it on a backoff (next in about 5 min,
+    then up to hourly)": the reopened episode restarts the schedule, so "hourly" is said only when that is true.
+  - *Page queue.* Close notices queued by a value change are sent by that same call (a concurrent service call
+    cannot flush them), and none is spawned after teardown.
   - *Second failure.* After a "resolved" notice, a second rollback in the same CFG episode pages again (once per
     episode), and the 6 h expiry notice is sent.
 

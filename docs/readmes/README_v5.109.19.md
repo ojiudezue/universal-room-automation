@@ -101,6 +101,35 @@ that snapped back after a send but before the battery was seen in the commanded 
 flip. Harmless before (the latch swallowed it); with decision 12's re-arm it would have paged. It is now the data time
 of the first passing sample.
 
+## Review fix-ups round 2 (re-reviews B / D, `docs/reviews/code-review/v5.109.18_ec_write_resilience_fixup_{B,D}.md`)
+Orchestrator decisions ("Page once. Page when resolved."; a new failure after a resolved one is a new episode):
+1. **D2-HIGH-1.** Page memory is inherited only if the remembered episode closed UNRESOLVED (expiry, restart,
+   supersede without landing) AND the new same-value episode opens within `DEFAULT_WRITE_EPISODE_INHERIT_GAP_S = 1800`
+   (rung 1) of that close. A resolved close (reason `landed`, or outcome landed / landed_late / cloud_disagrees)
+   clears the memory; a resolved open episode is not persisted at a restart. An inheriting episode always owes its
+   close notice. Supersedes decisions 6 and 11 of round 1 (24 h memory, "silent if resolved").
+2. **D2-MED-1.** The memory is dropped on each sweep when the command or a fresh desire wants the other value
+   (reserve: outside the tracked nudge band).
+3. **B-HIGH-1.** `_settle_page_memory` (first thing in `_episodes_step`): restored page state with no open episode
+   gets "no longer needed" (desire moved), "resolved" (wanted value live: cloud switch for CFG, local witness for
+   reserve), or is adopted into an episode.
+4. **B-MED-1.** Smaller of the two options: in `_cfg_episode_superseded`, a ledger stamp older than the episode's last
+   send is not a supersede (no change to the tap ordering).
+5. **D2-LOW-1.** `_reserve_last_nudge_pair` is stamped where the strategy emits the nudge (the EVSE overlay restores
+   it, as it does the nudge clock); only that pair counts as one desire.
+6. **D2-LOW-2.** Expiry text: "URA keeps re-sending it on a backoff (next in about 5 min, then up to hourly)" at the
+   defaults; "keeps trying hourly" only when the first step is already the cap; "every decision cycle" at kill.
+7. **D2-LOW-3.** Traced: a cloud-only reserve `reverted` is reachable but cannot page CRITICAL, because the outcome
+   change forces a stakes refresh and reserve S1 needs a fresh local reading. No code change; anchored by a test.
+8. **B-LOW-1** (each call flushes only the pages its own gate queued), **B-LOW-2** (no page task after
+   `cancel_all`; re-allowed on the next live sweep), **B-LOW-4** (desire stamp older than the last send does not
+   supersede, same rule as 4) fixed. **B-LOW-3 deferred**: saving the KV blob on first page adds a new write trigger
+   to the 15-min persist cadence; the residual is a duplicate first page after an unclean stop within 15 min of a
+   page.
+
+Known residual: `_reserve_last_nudge_pair` is RAM-only, so the first nudge-valued send after a restart reads as a new
+desire (at worst one extra "no longer needed" + first page pair).
+
 ## Live Validation (prospective)
 - **D1:** next CFG charge: `cfg_outcome` = `landed` within 8 min of the ON dispatch. `undecided_no_power` while all
   three Envoy inputs are fresh means the wiring is broken.

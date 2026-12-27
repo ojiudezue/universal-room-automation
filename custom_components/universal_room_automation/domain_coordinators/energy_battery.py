@@ -577,6 +577,7 @@ class BatteryStrategy:
         # Fix-up D-MED-1: decision time of the last emitted nudge (a raise
         # nudges at most once per RESERVE_RESEND_MIN_GAP_S).
         self._reserve_last_nudge_at: Any = None
+        self._reserve_last_nudge_pair: Any = None
         # D1.3 — which reference the last sighted `_reserve_action` used
         # (exposed as `reserve_reference_source`).
         self._reserve_reference_source: str | None = None
@@ -8588,6 +8589,9 @@ class BatteryStrategy:
                 if _nage is not None and _nage < gap:
                     return True, target
             self._reserve_last_nudge_at = dt_util.utcnow()
+            # Fix-up round 2 D2-LOW-1: the nudge URA itself applied, so the
+            # verifier treats only THIS pair as one desire.
+            self._reserve_last_nudge_pair = (int(target), int(emit))
         return True, emit
 
     def _result(

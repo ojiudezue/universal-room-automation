@@ -173,6 +173,8 @@ _OUT_FALLBACK_ELIGIBLE = frozenset({
     OUT_UNDECIDED_NO_POWER, OUT_UNDECIDED_BAND,
     OUT_ABSTAIN_HEADROOM, OUT_ABSTAIN_RESERVE_PENDING,
 })
+# Fix-up round 2 D2-HIGH-1: outcomes that mean the wanted value is live.
+_OUT_RESOLVED = frozenset({OUT_LANDED, OUT_LANDED_LATE, OUT_CLOUD_DISAGREES})
 _OUT_DECISIVE = frozenset({
     OUT_LANDED, OUT_LANDED_LATE, OUT_NEVER, OUT_ROLLED_BACK,
     OUT_CLOUD_DISAGREES,
@@ -484,6 +486,26 @@ def _same_reserve_desire(a: Any, b: Any) -> bool:
     except (TypeError, ValueError):
         return False
     return _matches_desire(ia, ib) or _matches_desire(ib, ia)
+
+
+def _same_reserve_desire_tracked(a: Any, b: Any, battery: Any) -> bool:
+    """v5.109.18 fix-up round 2 D2-LOW-1: equal values are one desire; a
+    nudge-distance pair is one desire ONLY when it is the nudge URA itself
+    applied (`_reserve_last_nudge_pair`, stamped where the nudge is emitted).
+    A slider move 30 -> 31 is a new desire."""
+    try:
+        ia, ib = int(round(float(a))), int(round(float(b)))
+    except (TypeError, ValueError):
+        return False
+    if ia == ib:
+        return True
+    if not _same_reserve_desire(ia, ib):
+        return False
+    pair = getattr(battery, "_reserve_last_nudge_pair", None)
+    try:
+        return pair is not None and {int(pair[0]), int(pair[1])} == {ia, ib}
+    except (TypeError, ValueError, IndexError):
+        return False
 
 
 def _normalize_percent(
@@ -2514,22 +2536,32 @@ class WriteVerifier:
         return self.__dict__.setdefault("_episode_page_memory", {})
 
     @staticmethod
-    def _same_episode_value(surface: str, a: Any, b: Any) -> bool:
+    def _same_episode_value(
+        surface: str, a: Any, b: Any, battery: Any = None,
+    ) -> bool:
         if a is None or b is None:
             return False
         if surface == WRITE_VERIFY_SURFACE_RESERVE:
-            return _same_reserve_desire(a, b)
+            return _same_reserve_desire_tracked(a, b, battery)
         if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
             return bool(a) == bool(b)
         return a == b
 
-    def _remember_pages(self, ep: "WriteEpisode", reason: str) -> None:
-        """Page memory (fix-up B4/B5/D-MED-3): the last paged episode per
-        surface, kept for `DEFAULT_WRITE_EPISODE_PAGE_MEMORY_S` from its
-        first page."""
+    def _remember_pages(
+        self, ep: "WriteEpisode", reason: str, now: Optional[datetime] = None,
+    ) -> None:
+        """Page memory (fix-up B4/B5): the last paged, UNRESOLVED episode per
+        surface. Fix-up round 2 D2-HIGH-1: a resolved close (landed, or the
+        episode's outcome is a landing) CLEARS the memory, so a later new
+        failure always pages; the close time bounds inheritance."""
+        if reason == "landed" or ep.outcome in _OUT_RESOLVED:
+            self._page_memory().pop(ep.surface, None)
+            return
         if ep.first_page is None:
             return
         self._page_memory()[ep.surface] = {
+            "episode_id": ep.episode_id,
+            "closed_at": now or dt_util.utcnow(),
             "value": ep.value,
             "first_page": ep.first_page,
             "escalated": bool(ep.escalated),
@@ -2538,41 +2570,40 @@ class WriteVerifier:
             "closed": bool(ep.close_sent),
         }
 
-    def _inherit_page_memory(self, ep: "WriteEpisode", now: datetime) -> None:
+    def _inherit_page_memory(
+        self, ep: "WriteEpisode", now: datetime, *, force: bool = False,
+    ) -> None:
         """A new episode for the SAME value inherits the paged state of the
-        last paged one within the memory window, so it sends no fresh first
-        page: a CFG episode reopened after the 6 h expiry (B5), any reserve
-        episode (D-MED-3: the old at-most-one-first-page per day per
-        desire), and an episode paged before a restart (B4). It still sends
-        its close notice when it resolves, unless the remembered episode
-        had already been resolved (then it stays silent)."""
+        last paged, UNRESOLVED episode (expired, superseded, or open at a
+        restart) only for continuity: it must open within
+        `DEFAULT_WRITE_EPISODE_INHERIT_GAP_S` of that episode closing (fix-up
+        round 2 D2-HIGH-1 / D2-MED-1; `force` = the restored-page adoption in
+        `_settle_page_memory`). It then sends no fresh first page and still
+        sends its close notice when it resolves. (The memory is replaced or
+        cleared when this episode closes.)"""
         from . import energy_const as _ec  # noqa: PLC0415
         mem = self._page_memory().get(ep.surface)
+        battery = getattr(self._coord, "_battery", None)
         if not mem or not self._same_episode_value(
-            ep.surface, mem.get("value"), ep.value,
+            ep.surface, mem.get("value"), ep.value, battery,
         ):
             return
-        at = mem.get("at")
-        try:
-            if at is None or (now - at).total_seconds() >= float(
-                _ec.DEFAULT_WRITE_EPISODE_PAGE_MEMORY_S
-            ):
+        if not force:
+            closed_at = mem.get("closed_at") or mem.get("at")
+            try:
+                if closed_at is None or (now - closed_at).total_seconds() >= float(
+                    _ec.DEFAULT_WRITE_EPISODE_INHERIT_GAP_S
+                ):
+                    return
+            except Exception:  # noqa: BLE001
                 return
-        except Exception:  # noqa: BLE001
-            return
-        reason = mem.get("reason")
-        if not (
-            ep.surface == WRITE_VERIFY_SURFACE_RESERVE
-            or reason in ("expired", "restart")
-        ):
-            return
         ep.first_page = mem.get("first_page")
         ep.escalated = bool(mem.get("escalated"))
-        ep.first_page_at = at
-        ep.close_sent = bool(mem.get("closed")) and reason != "expired"
-        # A silent (already resolved) inheritance is not re-armed (D-MED-4
-        # re-arm is for a failure after THIS episode's own close).
-        ep.repaged = ep.close_sent
+        ep.first_page_at = mem.get("at")
+        # Unresolved by construction (a resolved close clears the memory),
+        # so the new episode still owes its close notice.
+        ep.close_sent = False
+        ep.repaged = False
 
     async def _close_episode(
         self, ep: "WriteEpisode", reason: str, now: datetime, *,
@@ -2596,7 +2627,7 @@ class WriteVerifier:
                 )
             else:
                 await self._fire_episode_page(ep, "close", now, reason=reason)
-        self._remember_pages(ep, reason)
+        self._remember_pages(ep, reason, now)
         await self._emit_anomaly(
             ep.surface,
             "write_episode_close",
@@ -2845,22 +2876,61 @@ class WriteVerifier:
             return False
         v = bool(ep.value)
         cmd = getattr(battery, "_last_charge_from_grid_command", None)
-        if cmd is not None and bool(cmd) != v:
+        if cmd is not None and bool(cmd) != v and not self._stamp_predates_send(
+            ep, getattr(battery, "_last_charge_from_grid_command_at", None),
+        ):
             return True
         des = getattr(battery, "_last_charge_from_grid_desired", None)
-        if des is not None and bool(des) != v and self._desire_stamp_fresh(battery):
+        if (
+            des is not None and bool(des) != v
+            and self._desire_stamp_fresh(battery)
+            and not self._stamp_predates_send(
+                ep, getattr(battery, "_desired_stamped_at", None),
+            )
+        ):
             return True
         return False
 
-    def flush_episode_pages(self) -> None:
+    @staticmethod
+    def _stamp_predates_send(ep: "WriteEpisode", stamp: Any) -> bool:
+        """Fix-up round 2 B-MED-1 / B-LOW-4: a ledger or desire stamp OLDER
+        than the episode's own last send cannot supersede it. Covers the
+        in-flight window (the gate opened the episode and sent; the tap
+        stamps the ledger only after `async_call` returns) and a blind
+        de-escalate send made after the last desire stamp. Unknown → False
+        (supersede as before)."""
+        last = ep.last_send_at
+        if last is None or stamp is None:
+            return False
+        try:
+            return stamp < last
+        except Exception:  # noqa: BLE001
+            return False
+
+    def take_episode_pages(self) -> list[dict[str, Any]]:
+        """Fix-up round 2 B-LOW-1: hand the pages THIS gate call queued to
+        its own caller, so a concurrent call cannot flush them early."""
+        queued = self.__dict__.get("_deferred_episode_pages") or []
+        self._deferred_episode_pages = []
+        return list(queued)
+
+    def flush_episode_pages(
+        self, pages: Optional[list[dict[str, Any]]] = None,
+    ) -> None:
         """Fix-up B2 / D-LOW-1: send the close notices queued by the gate,
         AFTER the write went out, each as a tracked background task (strong
         reference kept in `_episode_page_tasks`, cancelled by `cancel_all`).
         Never raises."""
-        queued = self.__dict__.get("_deferred_episode_pages") or []
+        if pages is None:
+            queued = self.__dict__.get("_deferred_episode_pages") or []
+            self._deferred_episode_pages = []
+        else:
+            queued = list(pages)
         if not queued:
             return
-        self._deferred_episode_pages = []
+        # Fix-up round 2 B-LOW-2: nothing is spawned after teardown.
+        if self.__dict__.get("_episode_pages_torn_down"):
+            return
         tasks = self.__dict__.setdefault("_episode_page_tasks", set())
         for kwargs in queued:
             try:
@@ -3085,6 +3155,13 @@ class WriteVerifier:
             if mapped is not None:
                 return mapped, True
             return (po or OUT_PENDING), False
+        # Fix-up round 2 D2-LOW-3 (traced, unreachable): a reserve
+        # `reverted` / `persistent_mismatch` CAN be raised on the cloud
+        # oracle alone when the local witness is unreadable, but it can never
+        # page CRITICAL: the outcome change forces `_refresh_stakes`, whose
+        # ctx reads the same `_read_local_reserve_fresh`, and
+        # `episode_stakes` returns S1 for reserve only when that local
+        # reading is not None. So no HIGH cap is needed here.
         return (mapped or OUT_PENDING), False
 
     async def _episode_evaluate(
@@ -3155,6 +3232,28 @@ class WriteVerifier:
                 and not ep.summary_sent
             ):
                 await self._fire_episode_page(ep, "summary", now, severity=sev)
+
+    @staticmethod
+    def _expiry_retry_text() -> str:
+        """Fix-up round 2 D2-LOW-2: say what the gate really does after an
+        expiry. The gate reopens the episode at slot 1, so "hourly" is true
+        only when the schedule's FIRST step is already the hourly cap."""
+        from . import energy_const as _ec  # noqa: PLC0415
+        base = float(_ec.DEFAULT_CFG_RESEND_BASE_S)
+        cap = float(_ec.DEFAULT_CFG_RESEND_CAP_S)
+        if base <= 0:
+            return "; URA re-sends it every decision cycle"
+        first = resend_slot_offset_s(
+            1, base, float(_ec.DEFAULT_CFG_RESEND_FACTOR), cap,
+        )
+        cap = cap if cap > 0 else base
+        every = "hourly" if cap == 3600 else f"every {cap / 60.0:.0f} min"
+        if first >= cap:
+            return f"; URA keeps trying {every}"
+        return (
+            f"; URA keeps re-sending it on a backoff (next in about "
+            f"{first / 60.0:.0f} min, then up to {every})"
+        )
 
     def _landed_text(self, ep: "WriteEpisode") -> str:
         if ep.surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
@@ -3266,7 +3365,7 @@ class WriteVerifier:
                 # Fix-up B5: say plainly what happened (the gate reopens the
                 # episode and keeps re-sending on its schedule).
                 hours = float(_ec.DEFAULT_WRITE_EPISODE_MAX_S) / 3600.0
-                keeps = "; URA keeps trying hourly" if cfg else ""
+                keeps = self._expiry_retry_text() if cfg else ""
                 msg = (
                     f"{label} {val} still not applied after {hours:.0f} "
                     f"hours{keeps}."
@@ -3314,7 +3413,7 @@ class WriteVerifier:
             and surface == WRITE_VERIFY_SURFACE_RESERVE
             and ledger is not None
             and ep.value is not None
-            and not _same_reserve_desire(ledger, ep.value)
+            and not _same_reserve_desire_tracked(ledger, ep.value, battery)
         ):
             await self._close_episode(ep, "superseded", now)
             ep = None
@@ -3359,6 +3458,10 @@ class WriteVerifier:
             return
         from . import energy_const as _ec  # noqa: PLC0415
         now = now or dt_util.utcnow()
+        # A live sweep means the coordinator is (re)set up: re-allow page
+        # tasks after a teardown + re-setup of the same verifier (B-LOW-2).
+        self._episode_pages_torn_down = False
+        await self._settle_page_memory(battery, now)
         for surface in list(self._eps()):
             ep = self._eps().get(surface)
             if ep is None:
@@ -3373,7 +3476,7 @@ class WriteVerifier:
                 # Fix-up A-HIGH-1: the plain/nudge alternation of one
                 # desire is not a new command.
                 if cmd is not None and ep.value is not None and not (
-                    _same_reserve_desire(cmd, ep.value)
+                    _same_reserve_desire_tracked(cmd, ep.value, battery)
                 ):
                     await self._close_episode(ep, "superseded", now)
                     continue
@@ -3386,6 +3489,72 @@ class WriteVerifier:
                 await self._cfg_physics_step(ep, battery, now)
             await self._episode_evaluate(ep, battery, now)
         await self._cfg_witness_silent_check(now)
+
+    def _memory_value_flipped(self, surface: str, value: Any, battery: Any) -> bool:
+        """Fix-up round 2 D2-MED-1: the command or a FRESH desire now wants a
+        different value than the remembered one (CFG: the opposite value;
+        reserve: a value outside the tracked nudge band)."""
+        if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+            cmd = getattr(battery, "_last_charge_from_grid_command", None)
+            des = getattr(battery, "_last_charge_from_grid_desired", None)
+            same = lambda x: bool(x) == bool(value)  # noqa: E731
+        else:
+            cmd = getattr(battery, "_last_reserve_level", None)
+            des = getattr(battery, "_last_reserve_level_desired", None)
+            same = lambda x: _same_reserve_desire_tracked(  # noqa: E731
+                x, value, battery,
+            )
+        if cmd is not None and not same(cmd):
+            return True
+        return bool(
+            des is not None and not same(des) and self._desire_stamp_fresh(battery)
+        )
+
+    def _wanted_value_live(self, surface: str, value: Any, battery: Any) -> bool:
+        if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+            live, _at = self._cfg_cloud_switch(battery)
+            return live is not None and bool(live) == bool(value)
+        return self._local_confirms(battery, value)
+
+    async def _settle_page_memory(self, battery: Any, now: datetime) -> None:
+        """Fix-up round 2 B-HIGH-1 + D2-MED-1, once per verify sweep, for each
+        surface with page memory and NO open episode:
+        - a restored page (``restart``, close notice not yet sent): desire
+          moved → "no longer needed" close; wanted value live → "resolved"
+          close; else adopt it into an episode (it pages its close later);
+        - otherwise a flipped command / fresh desire drops the memory."""
+        mem_all = self._page_memory()
+        for surface in list(mem_all):
+            mem = mem_all.get(surface)
+            if not mem or surface in self._eps():
+                continue
+            value = mem.get("value")
+            flipped = self._memory_value_flipped(surface, value, battery)
+            if mem.get("reason") == "restart" and not mem.get("closed"):
+                at = mem.get("at") or now
+                ep = WriteEpisode(
+                    episode_id=str(
+                        mem.get("episode_id") or f"{surface}:{value}:{at.isoformat()}"
+                    ),
+                    surface=surface, value=value, opened_at=at,
+                    slot_anchor=at, epoch_at=at, unlanded_since=at,
+                )
+                ep.first_page = mem.get("first_page")
+                ep.escalated = bool(mem.get("escalated"))
+                ep.first_page_at = at
+                if flipped:
+                    await self._close_episode(ep, "superseded", now)
+                    mem_all.pop(surface, None)
+                elif self._wanted_value_live(surface, value, battery):
+                    ep.outcome = OUT_LANDED
+                    await self._close_episode(ep, "landed", now)
+                else:
+                    new = await self._open_episode(surface, value, now, battery)
+                    if new.first_page is None:  # not adopted (value mismatch)
+                        self._inherit_page_memory(new, now, force=True)
+                continue
+            if flipped:
+                mem_all.pop(surface, None)
 
     async def _cfg_witness_silent_check(self, now: datetime) -> None:
         """D5 zero-fire trip-wire (§4)."""
@@ -3476,8 +3645,14 @@ class WriteVerifier:
             for surface in EPISODE_SURFACES:
                 ep = self._eps().get(surface)
                 if ep is not None and ep.first_page is not None:
+                    # Fix-up round 2 D2-HIGH-1: a resolved episode leaves no
+                    # page memory (a later failure is a new episode).
+                    if ep.outcome in _OUT_RESOLVED:
+                        continue
                     at = ep.first_page_at or ep.opened_at
                     pages[surface] = {
+                        "episode_id": ep.episode_id,
+                        "closed_at": dt_util.utcnow().isoformat(),
                         "value": ep.value,
                         "first_page": ep.first_page,
                         "escalated": bool(ep.escalated),
@@ -3491,9 +3666,14 @@ class WriteVerifier:
                     pages[surface] = {
                         **{k: mem.get(k) for k in (
                             "value", "first_page", "escalated", "closed",
-                            "reason",
+                            "reason", "episode_id",
                         )},
                         "at": mem["at"].isoformat(),
+                        "closed_at": (
+                            mem["closed_at"].isoformat()
+                            if mem.get("closed_at") is not None
+                            else mem["at"].isoformat()
+                        ),
                     }
         except Exception:  # noqa: BLE001
             _LOGGER.debug("episode page state dump failed", exc_info=True)
@@ -3520,7 +3700,13 @@ class WriteVerifier:
             fp = d.get("first_page")
             if at is None or fp not in ("high", "critical"):
                 continue
+            try:
+                closed_at = dt_util.parse_datetime(str(d.get("closed_at")))
+            except Exception:  # noqa: BLE001
+                closed_at = None
             mem[surface] = {
+                "episode_id": d.get("episode_id"),
+                "closed_at": closed_at or at,
                 "value": d.get("value"),
                 "first_page": fp,
                 "escalated": bool(d.get("escalated")),
@@ -3582,6 +3768,7 @@ class WriteVerifier:
         EnergyCoordinator teardown / async_shutdown path so
         async_call_later handles do not leak past coordinator lifetime.
         """
+        self._episode_pages_torn_down = True
         for task in list(self.__dict__.get("_episode_page_tasks") or ()):
             try:
                 if not task.done():

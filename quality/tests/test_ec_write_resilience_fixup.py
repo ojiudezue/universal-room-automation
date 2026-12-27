@@ -187,6 +187,8 @@ async def test_reserve_nudge_alternation_one_episode_one_critical(sh, clock):
     s._last_inclement_decision = SimpleNamespace(
         preonset_floor=50, hold_depth="allow_discharge", reserve_floor=10)
     wv = c._write_verifier
+    # Round 2 D2-LOW-1: the 50/51 alternation is the nudge URA applied.
+    s._reserve_last_nudge_pair = (50, 51)
     for i, val in enumerate([50, 51, 50, 51, 50, 51]):
         at(c, clock, i * 300)
         s._last_reserve_level = val
@@ -405,43 +407,37 @@ async def test_expiry_reopen_same_value_inherits_page(sh, clock):
 
 
 @pytest.mark.asyncio
-async def test_page_memory_window_literal(sh, clock):
-    """Reserve: a new episode for the same desire 86399 s after the first
-    page inherits it (no page); at 86401 s it pages fresh."""
-    c, s = sh(soc=30, cmd=48, local=30)
-    wv = c._write_verifier
-    await wv._maybe_fire_nm(RES, "t", "m", alert_type="pending_write_standdown")
-    assert len(pages(c)) == 1
-    c.local = 48
-    refresh(c, clock)
-    await wv._episode_cloud_confirms(RES)
-    assert len(pages(c)) == 2                     # resolved close
-    c.local = 30
-    at(c, clock, 86399)
-    refresh(c, clock)
-    await wv._maybe_fire_nm(RES, "t", "m", alert_type="reverted")
-    assert len(pages(c)) == 2
-    c.local = 48
-    refresh(c, clock)
-    await wv._episode_cloud_confirms(RES)
-    assert len(pages(c)) == 2                     # silent inheritance
-    c.local = 30
-    at(c, clock, 86401)
-    refresh(c, clock)
-    await wv._maybe_fire_nm(RES, "t", "m", alert_type="reverted")
-    assert [p["title"] for p in pages(c)][2:] == ["Battery reserve rolled back"]
+async def test_page_memory_inherit_gap_literal(sh, clock):
+    """Round 2 D2-HIGH-1 / D2-MED-1: an UNRESOLVED (expired) paged episode's
+    state is inherited by a same-value episode opened 1799 s after it
+    closed; at 1801 s the new episode pages fresh."""
+    for gap, inherits in ((1799, True), (1801, False)):
+        c, s = sh(soc=30, cmd=48, local=48)
+        c.power = (0.1, 2.4, 0.0)
+        await send(c, clock, True)
+        for t in range(300, 1801, 300):
+            at(c, clock, t)
+            await sweep(c, clock)
+        assert [p["severity"] for p in pages(c)] == ["high"]
+        wv = c._write_verifier
+        at(c, clock, 20000)
+        await wv._close_episode(ep(c), "expired", clock.t)
+        at(c, clock, 20000 + gap)
+        new = await wv._open_episode(CFG, True, clock.t, s)
+        assert (new.first_page == "high") is inherits, gap
 
 
 @pytest.mark.asyncio
-async def test_reserve_revert_cycle_no_fresh_critical(sh, clock):
-    """D-MED-3: floor 60 commanded, witness 20 (S1). Revert → re-land →
-    revert for the same desire within 24 h: ONE CRITICAL first page."""
+async def test_reserve_revert_after_resolved_pages_again(sh, clock):
+    """Round 2 D2-HIGH-1 (review repro): floor 60, witness 20 (S1). Each
+    revert that follows a RESOLVED landing is a new episode: it pages its
+    own CRITICAL first page and its own resolved close (3 cycles → 3 + 3)."""
     c, s = sh(soc=30, cmd=60, local=20)
     s._last_inclement_decision = SimpleNamespace(
         preonset_floor=60, hold_depth="allow_discharge", reserve_floor=10)
     wv = c._write_verifier
     for cyc in range(3):
-        at(c, clock, cyc * 3600)
+        at(c, clock, cyc * 28800)
         c.local = 20
         refresh(c, clock)
         await wv._maybe_fire_nm(RES, "t", "m", alert_type="reverted")
@@ -450,7 +446,8 @@ async def test_reserve_revert_cycle_no_fresh_critical(sh, clock):
         await wv._episode_cloud_confirms(RES)
     crit = [p for p in pages(c) if p["severity"] == "critical"
             and not p.get("quiet")]
-    assert len(crit) == 1
+    assert len(crit) == 3
+    assert len([p for p in pages(c) if p.get("quiet")]) == 3
 
 
 # ===========================================================================
@@ -996,21 +993,20 @@ async def test_stale_desire_does_not_supersede(sh, clock):
 
 
 @pytest.mark.asyncio
-async def test_page_memory_window_from_first_page_time(sh, clock):
-    """The 24 h memory runs from the FIRST PAGE (here +1800 s), not from the
-    episode open: an expiry-reopen at open + 86401 s (= page + 84601 s)
-    still inherits."""
+async def test_page_memory_gap_runs_from_close_not_first_page(sh, clock):
+    """Round 2: the inherit gap runs from the remembered episode's CLOSE
+    (+20000 s), not its first page (+1800 s): a reopen at close + 1700 s
+    (= page + 19900 s) still inherits."""
     c, s = sh(soc=30, cmd=48, local=48)
     c.power = (0.1, 2.4, 0.0)
     await send(c, clock, True)
     for t in range(300, 1801, 300):
         at(c, clock, t)
         await sweep(c, clock)
-    assert [p["severity"] for p in pages(c)] == ["high"]
     wv = c._write_verifier
-    at(c, clock, 2000)
+    at(c, clock, 20000)
     await wv._close_episode(ep(c), "expired", clock.t)
-    at(c, clock, 86401)
+    at(c, clock, 21700)
     new = await wv._open_episode(CFG, True, clock.t, s)
     assert new.first_page == "high"
 

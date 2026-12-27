@@ -664,6 +664,12 @@ DEFAULT_WRITE_EPISODE_MAX_S: Final = 21600
 # after the 6 h expiry, any reserve episode (old at-most-one-first-page per
 # day per desire), and an episode paged before a restart (persisted).
 DEFAULT_WRITE_EPISODE_PAGE_MEMORY_S: Final = 86400
+# v5.109.18 fix-up round 2 (D2-HIGH-1 / D2-MED-1): page memory is inherited
+# only for CONTINUITY: the new same-value episode must open within this gap
+# of the remembered (unresolved) episode closing. Why 30 min: covers the
+# expiry→next-tick reopen and a restart, but never carries to the next night.
+# A resolved close clears the memory outright. Rung 1 (paging policy).
+DEFAULT_WRITE_EPISODE_INHERIT_GAP_S: Final = 1800
 # D2 episode paging. False = today's per-signal paging (byte-identical).
 WRITE_EPISODE_PAGING_ENABLED: Final = True
 # Operator 2026-12-25 "Page once. Page when resolved": an S1 CRITICAL pages
