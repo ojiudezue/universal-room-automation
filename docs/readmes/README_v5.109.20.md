@@ -24,16 +24,23 @@ Alerts now leave on the second line (..7544), which WhatsApp banned once (12-06)
 began, and which also carries the operator's Hermes assistant. Measured: 2-12 WhatsApp sends a day lately, but a
 100-in-one-hour peak on 12-21 (perimeter storm). The old homelab engine kept <= 1 per 30 s and <= 20 per hour.
 
-`_send_whatsapp` now caps ALERTS on a non-default sender line: `NM_WHATSAPP_LINE_MIN_GAP_S` = 30 and
-`NM_WHATSAPP_LINE_MAX_PER_HOUR` = 20 (rung 1 module constants; 0 disables that limit) over a sliding 3600 s window,
-per line, in memory (a restart resets it). The main self-chat line is never capped, nor is a send that fell back to it.
-Replies (the second-line safe-word confirmation) are exempt. Life-safety sends (severity >= HIGH and
-`is_life_safety_hazard`, plus the LS repeat rounds, LS floor fallback and LS all-clears) are NOT uncapped (operator
-2026-12-27, "Looser cap, 1/10 s and 60/h"): `NM_WHATSAPP_LINE_LS_MIN_GAP_S` = 10 and `NM_WHATSAPP_LINE_LS_MAX_PER_HOUR`
-= 60, so a flapping smoke/leak sensor cannot burst the line; push, Pushover and speakers stay uncapped. Both classes
-check ONE per-line window of real sends, so life-safety sends also count toward the ordinary 20/hour. Over cap: no
-WhatsApp send, `_send_whatsapp` returns False like a failed send, counted in `whatsapp_line_rate_limited` or
-`whatsapp_line_rate_limited_life_safety` (NM diagnostics), DEBUG per skip, WARNING once per hour per class.
+`_send_whatsapp` now caps ALERTS on a non-default sender line (rung 1 module constants, 0 = that limit off):
+
+- ordinary alerts: one per `NM_WHATSAPP_LINE_MIN_GAP_S` = 30 s to the same chat, `NM_WHATSAPP_LINE_MAX_PER_HOUR` = 20
+  per line;
+- life-safety (severity >= HIGH and `is_life_safety_hazard`, plus the LS repeat rounds, floor fallback and all-clears),
+  operator 2026-12-27 "Looser cap, 1/10 s and 60/h": `NM_WHATSAPP_LINE_LS_MIN_GAP_S` = 10 s to the same chat,
+  `NM_WHATSAPP_LINE_LS_MAX_PER_HOUR` = 60 per line. Push, Pushover and speakers stay uncapped.
+
+The min gap is per (line, recipient chat), so one alert to several persons reaches all of them (Review B B-1). The
+hourly caps count every send on the line in ONE sliding `NM_WHATSAPP_LINE_WINDOW_S` = 3600 s window: all recipients,
+both classes and replies (replies are never capped but are counted). `NM_WHATSAPP_LINE_WINDOW_S = 0` turns off both
+hourly caps. The slot is reserved before the bridge call and released if the send fails or falls back to the main line
+(Review B B-2), so concurrent alert tasks cannot all pass. The main self-chat line and fallback sends on it are never
+capped. In memory; a restart resets the window. Over cap: no WhatsApp send, `_send_whatsapp` returns False like a failed
+send, counted in `whatsapp_line_rate_limited` or `whatsapp_line_rate_limited_life_safety`, DEBUG per skip, WARNING
+once per hour per class naming the active limits. On token-bucket paths the bucket token is spent before the line cap
+rejects (order documented, not changed; Review B B-3).
 
 What a capped alert does per caller:
 
@@ -41,22 +48,22 @@ What a capped alert does per caller:
 |---|---|
 | `async_notify` (immediate alert) | WhatsApp row logged as failed, other routed channels (push, iMessage) still send; if WhatsApp was the person's only routed channel the alert is held for the summary (`_queue_summary_row`), not lost |
 | `_repeat_alert` slot loop (non-life-safety slot) | no WhatsApp repeat this round; other repeat channels unaffected; next round retries |
-| digest (`_deliver_digest`) selected channels | WhatsApp does not count as sent; other selected channels still send; if WhatsApp was the only one, the digest counts as not delivered |
+| digest (`_deliver_digest`) selected channels | WhatsApp does not count as sent; other selected channels still send; if WhatsApp was the only one, the digest is DELAYED to the next flush (flush time not advanced, rows not marked), not lost |
 | digest legacy first-wins chain | falls through to iMessage |
 | `async_test_notification` (channel=whatsapp) | test message skipped (result ignored) |
 | life-safety callers (notify, repeats, floor, all-clear) | capped at 10 s / 60 per hour; WhatsApp skipped, push / Pushover / speakers in the same alert still send |
 | replies | never capped |
 
-No alert class reaches zero channels because of the cap except a non-life-safety digest/alert for a person whose ONLY
-routed channel is WhatsApp; the immediate alert is then held for the summary, the digest is not delivered. No reroute
-was built (flagged, not needed at the current 2-12/day volume).
+No alert is lost because of the cap. For a person whose ONLY routed channel is WhatsApp, a capped immediate alert is
+held for the summary and a capped digest is delayed to the next flush. No reroute was built (flagged, not needed at
+the current 2-12/day volume).
 
 ## Tests
 
 `quality/tests/test_nm_wa_rate_cap_live_option.py`, `quality/tests/test_nm_wa_rate_cap_repeat.py` drive the real
-`_send_whatsapp`, `async_notify`, `_repeat_alert` (real sqlite DB), `_send_on_channel`, `_ls_send_text`. 24 per-site
-source mutations, 23 RED (dropping the `gap > 0` guard is an equivalent mutant: `now - last < 0` is never true).
-NM domain: 1,294 passed, 0 failed (before: 0 failed).
+`_send_whatsapp`, `async_notify`, `_repeat_alert` (real sqlite DB), `_send_on_channel`, `_ls_send_text`. 36 per-site
+source mutations across three rounds, 35 RED (dropping the `gap > 0` guard is an equivalent mutant: `now - last < 0` is never true).
+NM domain: 1,305 passed, 0 failed (before: 0 failed).
 
 ## Live acceptance (prospective)
 

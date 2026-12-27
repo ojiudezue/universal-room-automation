@@ -336,3 +336,142 @@ def test_ls_all_clear_text_uses_ls_limits(clock):
     assert run(nm._ls_send_text(cfg, {"whatsapp"}, "All clear", "x")) == [
         "whatsapp"]
     assert len(_wa_payloads(hass)) == 2
+
+
+# ---------------------------------------------------------------------------
+# Review B fixes: per-recipient gap (B-1), reserve-before-await (B-2)
+# ---------------------------------------------------------------------------
+
+PA, PB = "+15550101", "+15550202"
+
+
+def _two_person_nm():
+    from test_nm_image_delivery import _immediate_person
+    nm, hass = _send_nm(option=E)
+    a = _immediate_person("person.a")
+    a["nm_person_whatsapp_phone"] = PA
+    b = _immediate_person("person.b")
+    b["nm_person_whatsapp_phone"] = PB
+    nm._config["nm_persons"] = [a, b]
+    hass.data[DOMAIN]["coordinator_manager"] = SimpleNamespace(
+        house_state="home_day")
+    _install_db(hass)
+    nm._migrate_legacy_severity_to_matrix()
+    return nm, hass
+
+
+def _wa_numbers(hass):
+    return [c_.args[2]["number"]
+            for c_ in hass.services.async_call.await_args_list
+            if c_.args[0] == "wa_bridge" and c_.args[1] == "send_message"]
+
+
+@pytest.mark.parametrize("sev,hazard", [
+    (Severity.HIGH, "indoor_humidity"), (Severity.CRITICAL, "smoke")])
+def test_one_alert_reaches_every_whatsapp_person(clock, sev, hazard):
+    nm, hass = _two_person_nm()
+    run(nm.async_notify("safety", sev, "Alert", "msg",
+                        hazard_type=hazard, location="kitchen"))
+    assert sorted(_wa_numbers(hass)) == [PA, PB]
+
+
+def test_gap_is_per_recipient_ordinary(clock):
+    nm, hass = _send_nm(option=E)
+    assert run(nm._send_whatsapp("T", "b", PA)) is True
+    assert run(nm._send_whatsapp("T", "b", PB)) is True
+    _advance(clock, 5)
+    assert run(nm._send_whatsapp("T", "b", PA)) is False
+    assert _wa_numbers(hass) == [PA, PB]
+
+
+def test_gap_is_per_recipient_life_safety(clock):
+    nm, hass = _send_nm(option=E)
+    ls = lambda ph: run(nm._send_whatsapp("F", "f", ph, life_safety=True))  # noqa: E731
+    assert ls(PA) is True and ls(PB) is True
+    _advance(clock, 5)
+    assert ls(PA) is False
+    _advance(clock, 5)
+    assert ls(PA) is True
+
+
+def test_hourly_cap_counts_all_recipients(clock):
+    nm, hass = _send_nm(option=E)
+    for i in range(20):
+        assert run(nm._send_whatsapp("T", "b", f"+1555{i:04d}")) is True
+    assert run(nm._send_whatsapp("T", "b", "+15559999")) is False
+
+
+def test_concurrent_sends_reserve_before_await(clock):
+    import asyncio
+    nm, hass = _send_nm(option=E)
+
+    async def _slow(*a, **k):
+        await asyncio.sleep(0.01)
+
+    hass.services.async_call = AsyncMock(side_effect=_slow)
+
+    async def _both():
+        return await asyncio.gather(
+            nm._send_whatsapp("T", "b", PA), nm._send_whatsapp("T", "b", PA))
+
+    assert sorted(run(_both())) == [False, True]
+    assert hass.services.async_call.await_count == 1
+
+
+def test_failed_send_releases_slot(clock):
+    nm, hass = _send_nm(option=E)
+    hass.services.async_call = AsyncMock(side_effect=RuntimeError("boom"))
+    assert _send(nm) is False
+    assert len(nm._wa_line_sends[E]) == 0
+    hass.services.async_call = AsyncMock()
+    assert _send(nm) is True                   # gap not held by the failure
+
+
+def test_sender_rejected_fallback_releases_slot(clock, stuck):
+    from homeassistant.exceptions import ServiceValidationError
+    nm, hass = _send_nm(option=E)
+    hass.services.async_call = AsyncMock(
+        side_effect=[ServiceValidationError("gone"), None])
+    assert _send(nm) is True                   # went out on the main line
+    assert "config_entry_id" not in _wa_payloads(hass)[-1]
+    assert len(nm._wa_line_sends[E]) == 0
+    hass.services.async_call = AsyncMock()
+    assert _send(nm) is True
+    assert _wa_payloads(hass)[-1]["config_entry_id"] == E
+
+
+def test_reply_counts_toward_hourly_window(clock):
+    nm, hass = _send_nm(option=E)
+    for i in range(20):
+        assert run(nm._send_whatsapp(
+            "URA", "ack", f"+1555{i:04d}", menu_safe=True, sender_entry=E))
+    assert run(nm._send_whatsapp("T", "b", "+15559999")) is False
+
+
+def test_warning_prints_only_active_limits(clock, caplog, monkeypatch):
+    monkeypatch.setattr(nm_mod, "NM_WHATSAPP_LINE_MIN_GAP_S", 0)
+    monkeypatch.setattr(nm_mod, "NM_WHATSAPP_LINE_MAX_PER_HOUR", 1)
+    nm, hass = _send_nm(option=E)
+    assert _send(nm) is True
+    with caplog.at_level(logging.WARNING, logger=nm_mod.__name__):
+        assert _send(nm) is False
+    msg = [r.getMessage() for r in caplog.records if "rate-capped" in r.message][0]
+    assert "<=1 per hour" in msg and "per 0s" not in msg
+
+
+def test_concurrent_sends_reserve_hourly_slot(clock, monkeypatch):
+    import asyncio
+    monkeypatch.setattr(nm_mod, "NM_WHATSAPP_LINE_MAX_PER_HOUR", 1)
+    nm, hass = _send_nm(option=E)
+
+    async def _slow(*a, **k):
+        await asyncio.sleep(0.01)
+
+    hass.services.async_call = AsyncMock(side_effect=_slow)
+
+    async def _both():
+        return await asyncio.gather(
+            nm._send_whatsapp("T", "b", PA), nm._send_whatsapp("T", "b", PB))
+
+    assert sorted(run(_both())) == [False, True]
+    assert hass.services.async_call.await_count == 1

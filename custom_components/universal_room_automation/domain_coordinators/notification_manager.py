@@ -491,7 +491,9 @@ NM_WHATSAPP_SENDER_BOOT_GRACE_S: int = 120
 # In-memory: a restart resets the window. Kill switch: 0 disables that limit.
 NM_WHATSAPP_LINE_MIN_GAP_S: int = 30  # 0 = no minimum gap
 NM_WHATSAPP_LINE_MAX_PER_HOUR: int = 20  # 0 = no hourly cap
-NM_WHATSAPP_LINE_WINDOW_S: int = 3600  # sliding window for the hourly cap
+# Sliding window for both hourly caps; 0 empties the window on every check,
+# which disables BOTH hourly caps (the per-chat min gaps still apply).
+NM_WHATSAPP_LINE_WINDOW_S: int = 3600
 # Life-safety sends on the sender line get their own LOOSER limits (operator
 # 2026-12-27): a flapping smoke/leak sensor must not burst the line banned
 # 12-06 that also carries Hermes; push/Pushover/speakers stay uncapped, so the
@@ -1001,6 +1003,9 @@ class NotificationManager:
         # timestamps inside the sliding window, the skip counter and the
         # once-per-hour WARNING stamp. RAM only (restart resets).
         self._wa_line_sends: dict[str, deque[float]] = {}
+        # Review B B-1: the min gap is per (line, recipient chat); the hourly
+        # caps stay per line across all recipients.
+        self._wa_line_last: dict[tuple[str, str], float] = {}
         self._wa_line_rate_limited: int = 0
         self._wa_line_rate_limited_ls: int = 0
         self._wa_line_warned_at: dict[bool, float] = {}
@@ -3846,6 +3851,7 @@ class NotificationManager:
         if self._dry_run_active:
             await self._log_dry_run(channel="whatsapp", target=phone, title=title)
             return True
+        _wa_res: tuple | None = None
         try:
             outbound_text = f"*{title}*\n{message}"
             _echo_stamp = None
@@ -3899,11 +3905,16 @@ class NotificationManager:
                 # v5.109.20 rate cap: alerts on a non-default line only;
                 # replies (sender_entry given) are exempt; life-safety gets
                 # the looser LS limits.
-                if (
-                    sender_entry is None
-                    and not self._wa_line_allow(_sender_id, life_safety)
-                ):
-                    return False
+                # Review B B-2: the slot is RESERVED here (before the await)
+                # and released if the send fails or leaves the line.
+                if sender_entry is None:
+                    _wa_res = self._wa_line_allow(_sender_id, phone, life_safety)
+                    if _wa_res is None:
+                        return False
+                else:
+                    # Replies are never capped but count toward the line's
+                    # hourly window (real traffic on the line).
+                    _wa_res = self._wa_line_count(_sender_id)
             # NM-ECHO-GUARD-SEND-RACE-1 (supersedes Review B B2 order): seed
             # the echo buffer BEFORE the blocking send. BlueBubbles reflects
             # the outbound back through the inbound webhook WHILE this await
@@ -3934,10 +3945,11 @@ class NotificationManager:
                         raise
                     _retries_left -= 1
                     payload.pop("config_entry_id", None)
+                    # B-2: the retry goes out on the default line.
+                    self._wa_line_release(_wa_res)
+                    _wa_res = None
                     _fell_back = True
                     self._wa_sender_fallback("sender_rejected", _sender_id)
-            if "config_entry_id" in payload:
-                self._wa_line_record(payload["config_entry_id"])
             if _fell_back:
                 # Review A A1: count fallback SENDS (this call succeeded
                 # without the chosen line), not fallback decisions.
@@ -3949,6 +3961,8 @@ class NotificationManager:
             # Proof-of-send (Review B B2): a failed dispatch must not leave
             # the slot this call seeded in the echo buffer.
             self._forget_outbound_text(outbound_text, _echo_stamp)
+            # B-2: a failed send frees its reserved slot.
+            self._wa_line_release(_wa_res)
             self._update_channel_health("whatsapp", False)
             return False
         finally:
@@ -3965,13 +3979,19 @@ class NotificationManager:
         {"auth_failed", "error", "reconnecting", "disconnected"}
     )
 
-    def _wa_line_allow(self, line: str, life_safety: bool = False) -> bool:
-        """True when an alert may leave on ``line`` now (rate cap).
+    def _wa_line_allow(
+        self, line: str, recipient: str, life_safety: bool = False,
+    ) -> tuple | None:
+        """Reserve a send slot on ``line`` for ``recipient`` (rate cap).
 
-        Prunes the sliding window; never records (``_wa_line_record`` does,
-        after the send went out on that line). A skip counts and logs.
+        Returns a reservation (pass to ``_wa_line_release`` if the send fails
+        or leaves the line) or None when capped. The hourly caps count every
+        send on the line; the min gap is per (line, recipient). Reserving
+        before the send await stops concurrent alert tasks all passing the
+        check. A skip counts and logs.
         """
         now = dt_util.utcnow().timestamp()
+        key = (line, str(recipient))
         sends = self._wa_line_sends.setdefault(line, deque())
         while sends and now - sends[0] >= NM_WHATSAPP_LINE_WINDOW_S:
             sends.popleft()
@@ -3980,12 +4000,15 @@ class NotificationManager:
         else:
             gap, cap = NM_WHATSAPP_LINE_MIN_GAP_S, NM_WHATSAPP_LINE_MAX_PER_HOUR
         reason = ""
-        if gap > 0 and sends and now - sends[-1] < gap:
+        last_sent = self._wa_line_last.get(key)
+        if gap > 0 and last_sent is not None and now - last_sent < gap:
             reason = "min_gap"
         elif cap > 0 and len(sends) >= cap:
             reason = "hourly_cap"
         if not reason:
-            return True
+            sends.append(now)
+            self._wa_line_last[key] = now
+            return (line, key, now, last_sent)
         cls = "life-safety" if life_safety else "ordinary"
         if life_safety:
             self._wa_line_rate_limited_ls += 1
@@ -3998,19 +4021,40 @@ class NotificationManager:
         last = self._wa_line_warned_at.get(life_safety)
         if last is None or now - last >= NM_WHATSAPP_LINE_WINDOW_S:
             self._wa_line_warned_at[life_safety] = now
+            limits = ", ".join(
+                [f"<=1 per {gap}s per chat"] * (gap > 0)
+                + [f"<={cap} per hour"] * (cap > 0)
+            )
             _LOGGER.warning(
                 "WhatsApp sending line %s is rate-capped for %s alerts (%s; "
-                "<=1 per %ss, <=%s per hour); those alerts are skipped on "
-                "WhatsApp while capped (other channels unaffected)",
-                line, cls, reason, gap, cap,
+                "%s); those alerts are skipped on WhatsApp while capped "
+                "(other channels unaffected)",
+                line, cls, reason, limits,
             )
-        return False
+        return None
 
-    def _wa_line_record(self, line: str) -> None:
-        """Stamp one send that went out on ``line``."""
-        self._wa_line_sends.setdefault(line, deque()).append(
-            dt_util.utcnow().timestamp()
-        )
+    def _wa_line_count(self, line: str) -> tuple:
+        """Count an uncapped send (reply) in the line window; releasable."""
+        now = dt_util.utcnow().timestamp()
+        self._wa_line_sends.setdefault(line, deque()).append(now)
+        return (line, None, now, None)
+
+    def _wa_line_release(self, res: tuple | None) -> None:
+        """Undo a reservation from ``_wa_line_allow`` (send failed / moved)."""
+        if res is None:
+            return
+        line, key, stamp, prev = res
+        sends = self._wa_line_sends.get(line)
+        if sends is not None:
+            try:
+                sends.remove(stamp)
+            except ValueError:
+                pass
+        if key is not None and self._wa_line_last.get(key) == stamp:
+            if prev is None:
+                self._wa_line_last.pop(key, None)
+            else:
+                self._wa_line_last[key] = prev
 
     def _wa_sender_option(self) -> str:
         """The configured sender entry id, or "" (sentinel/empty/absent).
