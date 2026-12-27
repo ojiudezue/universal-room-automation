@@ -1,0 +1,32 @@
+{
+  "format_version": "2.1",
+  "entry_id": "488",
+  "author": "ojiudezue",
+  "session_id": "claude_20261227_wa_cap_fixup",
+  "timestamp": "2026-12-27T22:33:25Z",
+  "type": "decision",
+  "weight": "notable",
+  "title": "WhatsApp cap gap is per chat; sends reserve their slot before going out",
+  "summary": "Both reviews found that a per-line minimum gap would leave every WhatsApp recipient after the first without the alert, including the single life-safety escalation. They also found that check-then-send let concurrent alerts all pass the check. Fix: the gap is keyed per (line, chat), the hourly caps stay per line, and each send reserves its slot before the bridge call and releases it on failure or fallback.",
+  "why": "The ban risk the cap exists for is total volume and repeated sends to one chat, not fan-out within one alert. A per-line gap only looked right because Madrone has one WhatsApp person today, and URA is going to other homes (portability imperative). Without the reservation, a perimeter storm fanning out concurrent tasks recreates the 12-06 burst pattern.",
+  "alternatives_considered": [
+    "Per-line gap with fan-out exempted: per-chat keying was cleaner",
+    "Document the limit as single-recipient only: rejected on portability"
+  ],
+  "implications": "The window counts replies but never refuses them. A capped digest is delayed, not lost. A send cancelled mid-flight over-counts for one window, the safe direction. Gate order: the token bucket runs first, then the line cap.",
+  "confidence": "high",
+  "revisit_trigger": "If a second WhatsApp person is added and alerts arrive late or are skipped, re-check the per-chat gap against the 3 s bridge latency.",
+  "refs": {
+    "cards": [
+      "NM-WHATSAPP-SECOND-LINE-SENDER-1",
+      "NM-OPTIONS-STALE-UNTIL-RESTART-1"
+    ],
+    "entries": [
+      "485",
+      "486"
+    ],
+    "files": [
+      "docs/reviews/code-review/v5.109.20_nm_wa_rate_cap_B.md"
+    ]
+  }
+}
