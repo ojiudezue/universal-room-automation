@@ -51,6 +51,17 @@ from custom_components.universal_room_automation.domain_coordinators.energy_cons
 )
 
 
+# EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 (v5.109.18): this file asserts the
+# pre-cycle per-signal paging / re-send semantics, which the cycle keeps
+# byte-identical at its kill knobs (INV-W6). Pin them; the new episode
+# behaviour is tested in test_ec_write_resilience.py.
+@pytest.fixture(autouse=True)
+def _legacy_write_paging(monkeypatch):
+    from _ec_write_episode_legacy import pin_legacy_write_paging
+    pin_legacy_write_paging(monkeypatch)
+
+
+
 SURFACE = "reserve_soc"
 LOCAL_RESERVE_EID = "sensor.envoy_reserve_battery_level"
 CLOUD_RESERVE_EID = "number.iq_battery_hacs_battery_reserve"
@@ -610,6 +621,60 @@ async def test_pending_stuck_ladder_fires_three_and_stands_down(hass):
         assert len(retries) == CONF_PENDING_MAX_ATTEMPTS
     finally:
         ewv.dt_util.utcnow = real_utcnow
+
+
+@pytest.mark.asyncio
+async def test_pending_stuck_ladder_severity_high_then_final_critical(hass):
+    """Behavioral replacement (v5.109.18) for the source-grep
+    `test_notification_hygiene.test_fix3_stuck_ladder_demotes_intermediate_to_high`:
+    drive the real ladder and capture each `_maybe_fire_nm` call. Attempts
+    1..MAX-1 page `pending_write_stuck` at "high"; the final attempt pages
+    `pending_write_stuck_final` at "critical"; the stand-down page keeps the
+    default (critical)."""
+    coord = _Coord(hass)
+    bat = coord._battery
+    v = ewv.WriteVerifier(hass, coord)
+
+    async def _fake_emit(surface, type_str, extra):
+        return None
+    v._emit_anomaly = _fake_emit  # type: ignore
+
+    async def _fake_redispatch(surface):
+        return None
+    bat.force_redispatch = _fake_redispatch  # type: ignore[attr-defined]
+
+    pages: list[tuple[str, str]] = []
+
+    async def _spy(surface, title, message, alert_type="mismatch",
+                   severity="critical", **kw):
+        pages.append((alert_type, severity))
+    v._maybe_fire_nm = _spy  # type: ignore
+
+    real_utcnow = ewv.dt_util.utcnow
+    t0 = real_utcnow()
+    _install_local_witness(bat, hass, 63)
+    bat._last_reserve_level = 10
+    bat._last_reserve_level_desired = 10
+    bat._last_reserve_level_at = t0 - timedelta(seconds=60)
+
+    def _clock(offset_s):
+        ewv.dt_util.utcnow = lambda: t0 + timedelta(seconds=offset_s)
+        bat._desired_stamped_at = t0 + timedelta(seconds=offset_s)
+    try:
+        for age in (
+            CONF_PENDING_ATTEMPT_1_AGE_S, CONF_PENDING_ATTEMPT_2_AGE_S,
+            CONF_PENDING_ATTEMPT_3_AGE_S,
+        ):
+            _clock(age)
+            await v._pending_watchdog_reserve(bat)
+    finally:
+        ewv.dt_util.utcnow = real_utcnow
+    assert pages == [
+        ("pending_write_stuck", "high"),
+        ("pending_write_stuck", "high"),
+        ("pending_write_stuck_final", "critical"),
+        ("pending_write_standdown", "critical"),
+    ]
 
 
 @pytest.mark.asyncio

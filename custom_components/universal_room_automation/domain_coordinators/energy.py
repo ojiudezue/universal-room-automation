@@ -6574,6 +6574,9 @@ class EnergyCoordinator(BaseCoordinator):
                 if _fn is not None:
                     _missing = object()
                     _nudge_saved = getattr(_bat, "_reserve_last_nudge_at", _missing)
+                    # Round 2 D2-LOW-1: the overlay never applies the nudge,
+                    # so it must not record one either.
+                    _pair_saved = getattr(_bat, "_reserve_last_nudge_pair", _missing)
                     try:
                         # Display-only side effect (intended): this overlay
                         # call is the tick's last writer of
@@ -6583,6 +6586,8 @@ class EnergyCoordinator(BaseCoordinator):
                     finally:
                         if _nudge_saved is not _missing:
                             _bat._reserve_last_nudge_at = _nudge_saved  # noqa: SLF001
+                        if _pair_saved is not _missing:
+                            _bat._reserve_last_nudge_pair = _pair_saved  # noqa: SLF001
                     if isinstance(_res, tuple) and len(_res) == 2:
                         send = bool(_res[0])
             except Exception:  # noqa: BLE001
@@ -9243,6 +9248,41 @@ class EnergyCoordinator(BaseCoordinator):
             )
             return None
 
+        # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D3: the CFG same-value re-send
+        # backoff, at the pre-call site of every TICK-path service call. NOT
+        # every CFG write passes here: the CoordinatorManager evaluate path
+        # (`_evaluate_battery`, TOU transitions) executes its CFG action in
+        # the manager. That path stamps the CFG ledger, and the verifier
+        # supersedes the open CFG episode on a ledger / desire change
+        # (fix-up B1 / D-HIGH-1), so it can never be paged as a rollback.
+        # The gate only ever suppresses a same-value re-send (never a value
+        # change); a suppressed send dispatches nothing and is marked so the
+        # tap stamps the ledger and skips the outcome + verify schedule.
+        # Fails open (send) on any gate error. Close notices the gate raises
+        # are sent AFTER the write (fix-up B2), in the `finally` below.
+        _wv_gate = getattr(self, "_write_verifier", None)
+        _my_pages: Any = None
+        if _wv_gate is not None:
+            try:
+                _suppress = await _wv_gate.cfg_resend_gate(service, target)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("CFG re-send gate raised (fail open)", exc_info=True)
+                _suppress = False
+            # Fix-up round 2 B-LOW-1: take the pages THIS call's gate queued,
+            # so a concurrent service call cannot flush them early.
+            try:
+                _my_pages = _wv_gate.take_episode_pages()
+            except Exception:  # noqa: BLE001
+                _my_pages = None
+            if _suppress is True:
+                if isinstance(action_spec, dict):
+                    action_spec["_resend_suppressed"] = True
+                _LOGGER.debug(
+                    "Energy: CFG re-send suppressed %s on %s (backoff)",
+                    service, target,
+                )
+                return None
+
         try:
             if "." not in service:
                 _LOGGER.warning("Energy: malformed service string: %s", service)
@@ -9266,6 +9306,15 @@ class EnergyCoordinator(BaseCoordinator):
                 type(exc).__name__,
                 getattr(exc, "translation_key", None),
             )
+        finally:
+            # Fix-up B2 / D-LOW-1: close notices the gate queued go out only
+            # now, after the write was dispatched (tracked tasks).
+            _flush = getattr(_wv_gate, "flush_episode_pages", None)
+            if _flush is not None and _my_pages:
+                try:
+                    _flush(_my_pages)
+                except Exception:  # noqa: BLE001
+                    _LOGGER.debug("episode page flush raised", exc_info=True)
         return ServiceDispatchResult(True, None, None)
 
     def _log_charger_actuation(
@@ -11887,6 +11936,18 @@ class EnergyCoordinator(BaseCoordinator):
                 return
             cmd_bool = (svc == "switch.turn_on")
             self._stamp_cfg_ledger(cmd_bool, _now)
+            # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D3: a backoff-suppressed
+            # re-send stamps the intent ledger (same value) but records no
+            # dispatch outcome, no churn count and no new verify schedule
+            # (the last real send's record stays live).
+            if isinstance(action_spec, dict) and action_spec.get(
+                "_resend_suppressed",
+            ):
+                _LOGGER.debug(
+                    "write_verifier tap: CFG %s suppressed by backoff "
+                    "(ledger stamped, no schedule)", svc,
+                )
+                return
             # Ledger semantics UNCHANGED (B2): it is an INTENT ledger and
             # stays stamped on a failed write, so D2b keeps EVs breaker-held
             # after a failed `turn_on` (fail-closed).
@@ -12030,8 +12091,16 @@ class EnergyCoordinator(BaseCoordinator):
         severity: str = "high",
         hazard_type: str = "",
         location: str = "",
+        *,
+        quiet: bool = False,
+        summary_only: bool = False,
     ) -> None:
-        """Send an alert through the Notification Manager."""
+        """Send an alert through the Notification Manager.
+
+        ``quiet`` / ``summary_only`` (EC-ENPHASE-CONNECTIVITY-RESILIENCE-1
+        D2) are passed to ``async_notify`` only when True, so every existing
+        call is byte-identical.
+        """
         from ..const import DOMAIN
         nm = self.hass.data.get(DOMAIN, {}).get("notification_manager")
         if nm is None:
@@ -12040,6 +12109,11 @@ class EnergyCoordinator(BaseCoordinator):
         try:
             severity_map = {"low": Severity.LOW, "medium": Severity.MEDIUM,
                             "high": Severity.HIGH, "critical": Severity.CRITICAL}
+            _extra: dict[str, Any] = {}
+            if quiet:
+                _extra["quiet"] = True
+            if summary_only:
+                _extra["summary_only"] = True
             await nm.async_notify(
                 coordinator_id="energy",
                 severity=severity_map.get(severity, Severity.HIGH),
@@ -12047,6 +12121,7 @@ class EnergyCoordinator(BaseCoordinator):
                 message=message,
                 hazard_type=hazard_type or None,
                 location=location or None,
+                **_extra,
             )
         except Exception:
             # v4.5.20: was debug. Soft-escalate — NM alert failure means

@@ -1,6 +1,6 @@
 """Constants for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.18
+# Universal Room Automation vv5.109.19
 # Build: 2026-03-20
 # File: const.py
 # v3.3.5.1: Fixed OptionsFlow abort messages (no_zones_configured), expanded device sensors,
@@ -31,7 +31,7 @@ DOMAIN: Final = "universal_room_automation"
 
 # Integration info
 NAME: Final = "Universal Room Automation"
-VERSION: Final = "v5.109.18"
+VERSION: Final = "v5.109.19"
 
 # EC-LOADED-VS-INSTALLED-VERSION-1 — how often the on-disk manifest is re-read
 # to detect an installed-but-not-restarted deploy. Rung 1 (module constant):
@@ -2539,6 +2539,10 @@ PERIMETER_VISIT_STORM_RENOTIFY_S: Final = 86400
 # NM outcome-row reason for an exterior_person CRITICAL that takes the ack
 # slot but starts no repeat chain (D3).
 NM_REPEAT_SKIPPED_ONE_PER_VISIT: Final = "repeat_skipped_one_per_visit"
+# EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D2: NM outcome-row reason for an
+# Envoy write-episode CRITICAL that takes the ack slot but starts no repeat
+# chain (operator 2026-12-25 "Page once. Page when resolved").
+NM_REPEAT_SKIPPED_ONE_PER_EPISODE: Final = "repeat_skipped_one_per_episode"
 
 # ----------------------------------------------------------------------------
 # CONSOL-1 (v-next) — universal llmvision enrichment (D3 + D4).

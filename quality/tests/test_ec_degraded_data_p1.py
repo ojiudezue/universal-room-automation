@@ -2014,6 +2014,14 @@ _CFG_OFF_DECISION = {
 
 
 class TestB2WriteOutcome:
+    # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 (v5.109.18): these assert the
+    # pre-cycle per-signal paging / every-tick re-send; pinned to the
+    # cycle's kill knobs (INV-W6). New behaviour: test_ec_write_resilience.py.
+    @pytest.fixture(autouse=True)
+    def _legacy_write_paging(self, monkeypatch):
+        from _ec_write_episode_legacy import pin_legacy_write_paging
+        pin_legacy_write_paging(monkeypatch)
+
     @pytest.mark.asyncio
     async def test_cfg_turn_off_failure_records_dispatch_failed(self, clock):
         """I-R1: a raised CFG write → `dispatch_failed`, 1 anomaly, 1 NM;

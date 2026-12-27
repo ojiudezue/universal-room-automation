@@ -173,10 +173,15 @@ def test_overlay_does_not_move_nudge_clock(sh):
     _hold(c, 60)
     _booted(c)
     s._reserve_last_nudge_at = None
+    s._reserve_last_nudge_pair = None
     assert _vals(_append(c, s, desired=60)) == [60]
     assert s._reserve_last_nudge_at is None
+    # v5.109.18 round 2 D2-LOW-1: nor the nudge pair (overlay never nudges).
+    assert s._reserve_last_nudge_pair is None
     _, a = s._reserve_action(60)
     assert a["data"]["value"] == _nudge_value(60)
+    # ...while the strategy's own nudge records the pair it applied.
+    assert s._reserve_last_nudge_pair == (60, 61)
 
 
 def test_hold_100_never_emits_99(sh):
