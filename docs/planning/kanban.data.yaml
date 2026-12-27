@@ -1916,7 +1916,8 @@ cards:
   adjacency_2026_10_21: 'Swept board (OC-*, HVAC funnel cards), PLANNING_/AUDIT_ request-API audit: ADJACENT to HVAC-OPTIMIZER-CLIMATE-FUNNEL-ROUTING-1 (P3 path) and OC-SHADOW-SAMPLES-EMPTY-1 (action log). NEW as a mechanism.'
   next: 'Seed at docs/planning/PLANNING_oc_request_fix_dispatcher_SEED.md -> full plan (prior-art scan + one plan review) when slice 2 starts.'
 - id: OC-SHADOW-SAMPLES-EMPTY-1
-  updated: "2026-11-09 02:09"
+  INSTANCE_2026_12_27_llm_digest: "Same mechanism, second consumer (v5.109.18 review B of fix/optimizer-ai-critical-cap, MEDIUM, pre-existing, Bug Class #53): the daily digest is built from _last_findings (optimization.py:6312, read by notification_manager.py:10162), which is replaced every 5-min cycle (:1287); the LLM tier returns [] on cycles it does not run, so an LLM finding is in the digest source for one cycle only. LLM HIGHs (and capped LLM CRITICALs) are stored but effectively never digested. A pending buffer that carries findings across cycles fixes both the shadow scorer and the digest."
+  updated: "2026-12-27 11:17"
   links_added_2026_10_21: "related+OC-SELF-OPTIMIZING-HOUSE-REDESIGN-1: Default A taken 10-17: the validator fix is folded into the redesign first slice."
   links: {"related": ["OC-SELF-OPTIMIZING-HOUSE-REDESIGN-1"], "context": "Default A taken 10-17: the validator fix is folded into the redesign first slice."}
   operator_instruction_2026_10_17: "inside the redesign (board, 2026-10-18T03:51:55.526Z)"

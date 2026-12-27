@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-27T11:14:19-06:00_ - _Data commit: `6debc1fd2328`_ - _last_reconciled: 2026-12-27_
+_Generated: 2026-12-27T11:14:57-06:00_ - _Data commit: `5c9502ac6488`_ - _last_reconciled: 2026-12-27_
 
 
 ## Columns
@@ -207,12 +207,13 @@ _created 2026-11-16 00:20 · updated 2026-11-16 02:25 · refined_
 
 ### `OC-SHADOW-SAMPLES-EMPTY-1` - Optimization Coordinator shadow track record never accumulates: optimizer_shadow_samples has 0 rows while OC logged 6,822 findings in 14 days (~90% tier-1 noise), so the v2 promotion gate can never be met — _#13 · WSJF 1.4 · v6 tc3 u2 /e8_
 thread: **optimization** - status: **pre_planning**
-_created 2026-10-16 · updated 2026-11-09 02:09 · refined_
+_created 2026-10-16 · updated 2026-12-27 11:17 · refined_
 - **Problem / Solution:**
   - Problem: the Optimization Coordinator is supposed to build a track record of whether its suggestions would have been right before it is allowed to act on its own, but that record is empty: the checker only looks at suggestions made in th...
 - **Next:** No separate action: folded into the first slice of OC-SELF-OPTIMIZING-HOUSE-REDESIGN-1 (default A, taken 10-17, confirmed by your 10-17 board instruction 'inside the redesign'). Moves with that card.
 - **Parsimony:** [BUILD, but where is a PICK: standalone Tier 2-DB now vs first slice of the OC redesign] The OC shadow validator never scores a finding because it only looks at the current 5-minute cycle's findings and requires them to be 15 minutes old, so 0 samples exist and OC can never qualify to leave shadow.
-- **Forensic keys (6):**
+- **Forensic keys (7):**
+  - `INSTANCE_2026_12_27_llm_digest`: Same mechanism, second consumer (v5.109.18 review B of fix/optimizer-ai-critical-cap, MEDIUM, pre-existing, Bug Class #53): the daily digest is built from _last_findings (optimization.py:6312, read by notification_manager.py:10162), whic...
   - `links_added_2026_10_21`: related+OC-SELF-OPTIMIZING-HOUSE-REDESIGN-1: Default A taken 10-17: the validator fix is folded into the redesign first slice.
   - `operator_instruction_2026_10_17`: inside the redesign (board, 2026-10-18T03:51:55.526Z)
   - `triage_2026_10_17`: Default A taken: fold the shadow-validator fix into the first slice of OC-SELF-OPTIMIZING-HOUSE-REDESIGN-1.
