@@ -104,3 +104,84 @@ async def test_high_finding_honours_should_defer_helper(
     await _coord(nm)._notify_if_severe(f)
     assert calls == [f]
     assert len(nm.bound) == expected_pages
+
+
+# ---------------------------------------------------------------------------
+# OPTIMIZER-META-NEVER-PAGES-1 residual (2026-12-27): LLM findings are capped
+# at HIGH for paging. The real defer gate (no allowlist configured) is used.
+# ---------------------------------------------------------------------------
+
+def _llm(dimension, severity, key):
+    f = _finding(dimension, severity, key)
+    f.created_by = "tier2_llm"  # literal, not the imported const
+    return f
+
+
+@pytest.mark.asyncio
+async def test_llm_critical_sensor_health_takes_high_route_not_page():
+    nm = _BindingNM()
+    coord = _coord(nm)
+    f = _llm(OptimizationDimension.SENSOR_HEALTH, "critical", "llm_sh_c")
+    await coord._notify_if_severe(f)
+    assert nm.bound == []
+    # Stored severity untouched: the object handed to persistence is unchanged.
+    assert f.severity == "critical"
+    # Deferred before the dedup latch, exactly like any other digest HIGH.
+    assert coord._notify_dedup_state == {}
+
+
+@pytest.mark.asyncio
+async def test_llm_critical_allowlisted_pages_as_high(monkeypatch):
+    from custom_components.universal_room_automation.domain_coordinators import (
+        _nm_cycle_a,
+    )
+    seen = []
+
+    def _fake(hass, finding):
+        seen.append(finding.severity)
+        return False  # as if sensor_health were allowlisted
+
+    monkeypatch.setattr(_nm_cycle_a, "should_defer_high_to_digest", _fake)
+    nm = _BindingNM()
+    f = _llm(OptimizationDimension.SENSOR_HEALTH, "critical", "llm_sh_a")
+    await _coord(nm)._notify_if_severe(f)
+    assert seen == ["high"]
+    assert len(nm.bound) == 1
+    assert nm.bound[0].arguments["severity"].name == "HIGH"
+    assert f.severity == "critical"
+
+
+@pytest.mark.asyncio
+async def test_deterministic_critical_still_pages_immediately():
+    nm = _BindingNM()
+    f = _finding(OptimizationDimension.SENSOR_HEALTH, "critical", "t1_sh_c")
+    assert f.created_by == "tier1"
+    await _coord(nm)._notify_if_severe(f)
+    assert len(nm.bound) == 1
+
+
+@pytest.mark.asyncio
+async def test_llm_meta_critical_still_never_pages(monkeypatch):
+    from custom_components.universal_room_automation.domain_coordinators import (
+        _nm_cycle_a,
+    )
+    monkeypatch.setattr(
+        _nm_cycle_a, "should_defer_high_to_digest", lambda hass, f: False)
+    nm = _BindingNM()
+    await _coord(nm)._notify_if_severe(
+        _llm(OptimizationDimension.META, "critical", "llm_meta_c2"))
+    assert nm.bound == []
+
+
+def test_llm_sensor_health_rows_not_swallowed_by_stuck_sensor_suppressor():
+    coord = _coord(_BindingNM())
+    coord._sensor_health_last_persisted = {}
+    first = _llm(OptimizationDimension.SENSOR_HEALTH, "medium", "llm_sh_p")
+    second = _llm(OptimizationDimension.SENSOR_HEALTH, "critical", "llm_sh_p")
+    assert coord._filter_repeat_sensor_health([first]) == [first]
+    assert coord._filter_repeat_sensor_health([second]) == [second]
+    # Deterministic repeats are still suppressed (unchanged behaviour).
+    t1a = _finding(OptimizationDimension.SENSOR_HEALTH, "high", "t1_p")
+    t1b = _finding(OptimizationDimension.SENSOR_HEALTH, "high", "t1_p")
+    assert coord._filter_repeat_sensor_health([t1a]) == [t1a]
+    assert coord._filter_repeat_sensor_health([t1b]) == []
