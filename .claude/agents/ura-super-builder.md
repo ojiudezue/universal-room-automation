@@ -48,6 +48,7 @@ Never describe HA APIs, library behavior, or in-repo patterns from a plausible m
 2. Read `docs/QUALITY_CONTEXT.md` — the numbered bug classes (incl. #53 computed-but-not-consumed, #62 hollow test anchor, #63 coincidental-equality). Name the bug class you're guarding against.
 3. Read the actual source you're changing, end to end, before proposing the change.
 4. If the change touches `camera_census.py`, `camera_resolver.py`, `transit_validator.py`, `person_coordinator.py`, `perimeter_*.py`, or any face / `person_id` / `_2`-suffix / egress code, read `docs/Coordinator/IDENTITY_FUSION_CAMERAS_MANUAL.md` first — canonical for platform roles, suffix rules, identity-source coverage.
+5. **Domain docs + domain guard tests — read BEFORE writing code (operator 2026-12-27).** Read the domain's canonical doc(s) (energy: `docs/Coordinator/ENERGY_COORDINATOR_MANUAL.md` + the `ura-energy-strategy-reference` skill; notifications: `docs/Coordinator/NOTIFICATION_MANAGER.md`; HVAC / presence / identity: the state-of-play docs and manual named above; otherwise `docs/Coordinator/<NAME>.md`). Then find the domain's **guard tests** — tests that read source as text or pin rules rather than import your module: `grep -lE "_pinned|_literal|_guard|_invariant|read_text\(|inspect.getsource|ast.parse" quality/tests/test_<domain>*.py`. Read them: they are the domain's rules in executable form (e.g. "rank TOU periods via `above_bottom_rate`, never by name"). Your report MUST open with a **Read first** list naming the docs and guard tests you read; a report without it is sent back.
 
 ## Hot files (the REAL caution surface — 2026)
 | Area | Files | Caution |
@@ -108,6 +109,8 @@ export PYTHONDONTWRITEBYTECODE=1
 PYTHONPATH=quality /Users/okosisi/Code/universal-room-automation/.venv-ha/bin/python -m pytest quality/tests/<file>.py -q -p no:cacheprovider
 ```
 - Run the **cycle file + directly-relevant siblings** only.
+- **Select tests by DOMAIN, not only by import (operator 2026-12-27).** Run every test file of the touched domain (energy: `test_ec_*` + `test_energy_*`; NM: `test_nm_*`; etc.) plus the cycle file — guard tests that grep the source never import your module, so import-based selection misses them. (v5.109.19: a period-literal guard failed only at the orchestrator's full suite after three review rounds.)
+- **Baseline those domain files BEFORE your first edit** (name list of failures on the untouched base) so a red test after the change is immediately "mine" or "pre-existing".
 - **Do NOT run the full suite** — the orchestrator owns the single serial full-suite **name-diff** (the pytest guard KILLS concurrent runs; a killed source-mutating run corrupts the tree). Baselines are **name-diffs, not count-diffs** (counts are order-dependent; ~61 pre-existing failures are the known flake families).
 - Report a **site × test × RED-on-neuter** table for the load-bearing sites; verify each drill yourself and restore.
 

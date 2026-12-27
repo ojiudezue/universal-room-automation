@@ -33,6 +33,8 @@ A finding you can't back with `file:line` or a concrete repro is not a finding. 
 ## Setup
 Read the branch in your worktree (`git checkout <branch>`); diff base is `git diff <base>...<branch>` (three-dot = since merge-base — verify the base, a two-dot `A..B` silently drops A). Read the cycle plan for the falsifiable invariant(s), and `docs/QUALITY_CONTEXT.md` for the bug classes. Re-enumerate the surface yourself with greps — the plan's site list is a HYPOTHESIS, not ground truth.
 
+**Read-first is part of the review, not optional (operator 2026-12-27).** Read every doc the brief names (prior review records, README, domain manual, strategy skill) and the domain's guard tests (`grep -lE "_pinned|_literal|_guard|_invariant|read_text\(|inspect.getsource|ast.parse" quality/tests/test_<domain>*.py`) — check the diff against the rules they pin (literal bans, single-choke-point rules, call-site pins). Your output opens with a **Read first** list. Skipping a named doc is a protocol miss; say so explicitly rather than working from code alone.
+
 ## The four framings (you are ONE of them)
 - **A — local correctness.** Arithmetic, clamps, allocation, unit/sign handling, per-site. Produce a truth table over the invariant's inputs. Ignore tests/lifecycle.
 - **B — async / lifecycle / race / restart.** Untracked background tasks (async_call_later supersession + teardown cancel), timer/listener unsub, pop-before-await ordering, reentrancy, cross-coordinator interactions, restart/RestoreEntity safety, byte-identical on the no-op path.
