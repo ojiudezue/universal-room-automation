@@ -19,8 +19,10 @@ URL = "https://madronehaos.phalanxmadrone.com"
 
 
 class _Resp:
-    def __init__(self, status):
+    def __init__(self, status, headers=None):
+        from multidict import CIMultiDictProxy, CIMultiDict
         self.status = status
+        self.headers = CIMultiDictProxy(CIMultiDict(headers or {}))
 
     async def __aenter__(self):
         return self
@@ -30,15 +32,15 @@ class _Resp:
 
 
 class _Session:
-    def __init__(self, status=200, exc=None):
-        self.status, self.exc = status, exc
+    def __init__(self, status=200, exc=None, headers=None):
+        self.status, self.exc, self.headers = status, exc, headers
         self.calls: list = []
 
     def get(self, url, **kw):
         self.calls.append((url, kw))
         if self.exc is not None:
             raise self.exc
-        return _Resp(self.status)
+        return _Resp(self.status, self.headers)
 
 
 def _hass(url=URL):
@@ -231,3 +233,51 @@ def test_translation_strings_present():
         issue = json.loads((root / name).read_text(encoding="utf-8"))["issues"][ISSUE]
         assert "{url}" in issue["description"]
         assert "Settings → System → Network" in issue["description"]
+
+
+# --- EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1 --------------------------------
+
+_CF = {"server": "cloudflare", "cf-ray": "8f1a2b3c4d5e6f70-DFW"}
+
+
+def test_cloudflare_403_is_reachable_locked_and_clears_issue():
+    hass = _hass()
+    status, ir = _run(hass, _Session(403, headers=_CF))
+    assert status == {
+        "external_url": URL, "reachable": True,
+        "reason": "HTTP 403 (Cloudflare, locked)",
+    }
+    ir.async_delete_issue.assert_called_once_with(hass, DOMAIN, ISSUE)
+    ir.async_create_issue.assert_not_called()
+
+
+@pytest.mark.parametrize("headers", [
+    None,
+    {"server": "nginx"},
+    {"server": "cloudflare"},             # no CF-Ray
+    {"cf-ray": "8f1a2b3c4d5e6f70-DFW"},   # no Server: cloudflare
+])
+def test_403_without_both_cloudflare_markers_raises_repair(headers):
+    hass = _hass()
+    status, ir = _run(hass, _Session(403, headers=headers))
+    assert status["reachable"] is False
+    _assert_created(ir, hass, URL, "HTTP 403")
+
+
+@pytest.mark.parametrize("code", [404, 500, 502, 503])
+def test_cloudflare_non_403_still_raises_repair(code):
+    hass = _hass()
+    status, ir = _run(hass, _Session(code, headers=_CF))
+    assert status["reachable"] is False
+    _assert_created(ir, hass, URL, f"HTTP {code}")
+
+
+@pytest.mark.parametrize("exc,name", [
+    (asyncio.TimeoutError(), "TimeoutError"),
+    (OSError("dns"), "OSError"),
+])
+def test_timeout_and_dns_failure_still_raise_repair(exc, name):
+    hass = _hass()
+    status, ir = _run(hass, _Session(exc=exc))
+    assert status["reachable"] is False
+    _assert_created(ir, hass, URL, name)
