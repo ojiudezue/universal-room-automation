@@ -225,8 +225,15 @@ def classify_cfg_outcome(
     off_window_s: float,
     late_s: float,
     confirm_s: float,
+    unlanded_since: Optional[datetime] = None,
 ) -> str:
     """D1 outcome of the CFG write ``value`` sent at ``send_at`` (pure).
+
+    v5.109.18 fix-up A-MED-1: ``never_landed`` is judged from
+    ``unlanded_since`` (the episode open, or the rollback instant; default
+    ``send_at``) over every sample since then, not from the latest re-send,
+    so backoff re-sends cannot push a stuck write's page out. The latest
+    send still anchors landed vs landed_late and the leg's window.
 
     Samples with data time <= ``send_at`` are ignored (they describe the
     state before the write). ``landed`` = a sample with the target verdict;
@@ -277,10 +284,16 @@ def classify_cfg_outcome(
         return OUT_PENDING
     if value and headroom in (OUT_ABSTAIN_RESERVE_PENDING, OUT_ABSTAIN_HEADROOM):
         return headroom
-    if elapsed < float(late_s):
+    anchor = unlanded_since if unlanded_since is not None else send_at
+    if anchor > send_at:
+        anchor = send_at
+    if (now - anchor).total_seconds() < float(late_s):
         return OUT_PENDING
     in_win = [
-        v for t, v in post if (t - send_at).total_seconds() <= float(late_s)
+        classify_cfg_sample(smp.b, smp.n, smp.s, charge_w, off_w)
+        for smp in sorted(samples, key=lambda x: x.t)
+        if smp.t > anchor
+        and (smp.t - anchor).total_seconds() <= float(late_s)
     ]
     if not in_win or V_MISSING in in_win:
         return OUT_UNDECIDED_NO_POWER
@@ -304,7 +317,10 @@ def classify_cfg_rollback(
     consecutive samples after the flip with the opposite verdict →
     ``rolled_back``; a sample later than ``confirm_s`` after the flip still
     showing the commanded state → ``cloud_disagrees`` (oracle wrong, battery
-    fine); else None (not yet decided)."""
+    fine); else None (not yet decided).
+
+    v5.109.18 fix-up A-LOW-2: both opposite samples must fall within
+    ``confirm_s`` of the flip (plan §D1)."""
     target = V_GRID if value else V_NOT_GRID
     opposite = V_NOT_GRID if value else V_GRID
     after = [
@@ -313,7 +329,10 @@ def classify_cfg_rollback(
         if smp.t > flip_at
     ]
     for i in range(len(after) - 1):
-        if after[i][1] == opposite and after[i + 1][1] == opposite:
+        if (
+            after[i][1] == opposite and after[i + 1][1] == opposite
+            and (after[i + 1][0] - flip_at).total_seconds() <= float(confirm_s)
+        ):
             return OUT_ROLLED_BACK
     if any(
         v == target and (t - flip_at).total_seconds() > float(confirm_s)
@@ -326,13 +345,19 @@ def classify_cfg_rollback(
 def resend_slot_offset_s(k: int, base_s: float, factor: float, cap_s: float) -> float:
     """Capped exponential schedule (D3): slot k opens at
     ``sum_{i<k} min(base * factor**i, cap)`` after the anchor
-    (300/2/3600 → +5, +15, +35, +75 min, then hourly)."""
+    (300/2/3600 → +5, +15, +35, +75 min, then hourly).
+
+    v5.109.18 fix-up A-LOW-1: factor is clamped to >= 1 and a cap <= 0
+    falls back to the base, so offsets never stop growing."""
+    base = float(base_s)
+    fac = max(1.0, float(factor))
+    cap = float(cap_s) if float(cap_s) > 0 else base
     total = 0.0
-    step = float(base_s)
+    step = base
     for _ in range(max(0, int(k))):
-        total += min(step, float(cap_s))
-        if step < float(cap_s):
-            step *= float(factor)
+        total += min(step, cap)
+        if step < cap:
+            step *= fac
     return total
 
 
@@ -367,10 +392,18 @@ def episode_stakes(surface: str, value: Any, ctx: dict[str, Any]) -> str:
         return STAKES_S3
     local = ctx.get("local_reserve")
     floors = ctx.get("protected_floors") or ()
-    if local is not None and any(
-        abs(cmd - float(f)) < 0.5 for f in floors
-    ) and float(local) < cmd:
-        return STAKES_S1
+    # v5.109.18 fix-up A-HIGH-1: the commanded value may be the floor's
+    # same-value nudge (`_nudge_value`); S1 = the witness reads below the
+    # FLOOR itself.
+    if local is not None:
+        for f in floors:
+            try:
+                if _matches_desire(int(round(cmd)), int(round(float(f)))) and (
+                    float(local) < float(f)
+                ):
+                    return STAKES_S1
+            except (TypeError, ValueError):
+                continue
     observed = ctx.get("observed_reserve")
     if observed is not None and cmd > float(observed):
         return STAKES_S2
@@ -422,6 +455,14 @@ class WriteEpisode:
     landed_epoch: Optional[datetime] = None
     cloud_flip_at: Optional[datetime] = None
     flip_resolved: Optional[datetime] = None
+    # v5.109.18 fix-up A-MED-1: never_landed is judged from here (episode
+    # open, the first real send of an evidence-opened episode, or the
+    # rollback instant), not from the latest re-send.
+    unlanded_since: Optional[datetime] = None
+    # v5.109.18 fix-up: when the first page went out (page memory, B4/B5).
+    first_page_at: Optional[datetime] = None
+    # D-MED-4: one re-arm of the page latches after a resolved close.
+    repaged: bool = False
 
 
 def _matches_desire(commanded: int, desire: int) -> bool:
@@ -431,6 +472,18 @@ def _matches_desire(commanded: int, desire: int) -> bool:
     return int(commanded) == int(desire) or int(commanded) == _nudge_value(
         int(desire)
     )
+
+
+def _same_reserve_desire(a: Any, b: Any) -> bool:
+    """v5.109.18 fix-up A-HIGH-1: True iff reserve values ``a`` and ``b`` are
+    the same desire (equal, or one is the other's same-value nudge). Reuses
+    `_matches_desire` in both directions (the plain/nudge alternation of
+    `_reserve_emit_value`). Unparseable → False."""
+    try:
+        ia, ib = int(round(float(a))), int(round(float(b)))
+    except (TypeError, ValueError):
+        return False
+    return _matches_desire(ia, ib) or _matches_desire(ib, ia)
 
 
 def _normalize_percent(
@@ -2436,9 +2489,11 @@ class WriteVerifier:
             opened_at=now,
             slot_anchor=now,
             epoch_at=now,
+            unlanded_since=now,
         )
         self._refresh_stakes(ep, battery, now, force=True)
         ep.stakes_at_last_send = ep.stakes
+        self._inherit_page_memory(ep, now)
         self._eps()[surface] = ep
         if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID and value is True:
             self.__dict__.setdefault("_cfg_on_dates", {})[
@@ -2455,9 +2510,77 @@ class WriteVerifier:
         )
         return ep
 
+    def _page_memory(self) -> dict[str, dict[str, Any]]:
+        return self.__dict__.setdefault("_episode_page_memory", {})
+
+    @staticmethod
+    def _same_episode_value(surface: str, a: Any, b: Any) -> bool:
+        if a is None or b is None:
+            return False
+        if surface == WRITE_VERIFY_SURFACE_RESERVE:
+            return _same_reserve_desire(a, b)
+        if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+            return bool(a) == bool(b)
+        return a == b
+
+    def _remember_pages(self, ep: "WriteEpisode", reason: str) -> None:
+        """Page memory (fix-up B4/B5/D-MED-3): the last paged episode per
+        surface, kept for `DEFAULT_WRITE_EPISODE_PAGE_MEMORY_S` from its
+        first page."""
+        if ep.first_page is None:
+            return
+        self._page_memory()[ep.surface] = {
+            "value": ep.value,
+            "first_page": ep.first_page,
+            "escalated": bool(ep.escalated),
+            "at": ep.first_page_at or ep.opened_at,
+            "reason": reason,
+            "closed": bool(ep.close_sent),
+        }
+
+    def _inherit_page_memory(self, ep: "WriteEpisode", now: datetime) -> None:
+        """A new episode for the SAME value inherits the paged state of the
+        last paged one within the memory window, so it sends no fresh first
+        page: a CFG episode reopened after the 6 h expiry (B5), any reserve
+        episode (D-MED-3: the old at-most-one-first-page per day per
+        desire), and an episode paged before a restart (B4). It still sends
+        its close notice when it resolves, unless the remembered episode
+        had already been resolved (then it stays silent)."""
+        from . import energy_const as _ec  # noqa: PLC0415
+        mem = self._page_memory().get(ep.surface)
+        if not mem or not self._same_episode_value(
+            ep.surface, mem.get("value"), ep.value,
+        ):
+            return
+        at = mem.get("at")
+        try:
+            if at is None or (now - at).total_seconds() >= float(
+                _ec.DEFAULT_WRITE_EPISODE_PAGE_MEMORY_S
+            ):
+                return
+        except Exception:  # noqa: BLE001
+            return
+        reason = mem.get("reason")
+        if not (
+            ep.surface == WRITE_VERIFY_SURFACE_RESERVE
+            or reason in ("expired", "restart")
+        ):
+            return
+        ep.first_page = mem.get("first_page")
+        ep.escalated = bool(mem.get("escalated"))
+        ep.first_page_at = at
+        ep.close_sent = bool(mem.get("closed")) and reason != "expired"
+        # A silent (already resolved) inheritance is not re-armed (D-MED-4
+        # re-arm is for a failure after THIS episode's own close).
+        ep.repaged = ep.close_sent
+
     async def _close_episode(
-        self, ep: "WriteEpisode", reason: str, now: datetime,
+        self, ep: "WriteEpisode", reason: str, now: datetime, *,
+        defer_page: bool = False,
     ) -> None:
+        """Close an episode. ``defer_page`` (fix-up B2 / D-LOW-1): the close
+        notice is queued and sent by `flush_episode_pages` AFTER the write
+        that caused the close has been dispatched, as a tracked task."""
         eps = self._eps()
         if eps.get(ep.surface) is ep:
             del eps[ep.surface]
@@ -2466,7 +2589,14 @@ class WriteVerifier:
             and ep.first_page is not None
             and not ep.close_sent
         ):
-            await self._fire_episode_page(ep, "close", now, reason=reason)
+            if defer_page:
+                kwargs = self._episode_page_kwargs(ep, "close", now, reason=reason)
+                self.__dict__.setdefault("_deferred_episode_pages", []).append(
+                    kwargs,
+                )
+            else:
+                await self._fire_episode_page(ep, "close", now, reason=reason)
+        self._remember_pages(ep, reason)
         await self._emit_anomaly(
             ep.surface,
             "write_episode_close",
@@ -2484,6 +2614,13 @@ class WriteVerifier:
         self, ep: "WriteEpisode", now: datetime, kind: str,
         stakes: Optional[str] = None,
     ) -> None:
+        if not ep.sends:
+            # Fix-up B3: the first REAL send behaves like a new episode
+            # (an evidence-opened episode had no send yet).
+            ep.slot_k = 1
+            ep.slot_anchor = now
+            if ep.landed_at is None:
+                ep.unlanded_since = now
         ep.sends.append({"at": now.isoformat(), "value": ep.value, "kind": kind})
         ep.last_send_at = now
         ep.hold_until = None
@@ -2514,12 +2651,19 @@ class WriteVerifier:
             entities = getattr(reg, "entities", None)
             values = list(entities.values()) if hasattr(entities, "values") else []
             anchor = reg.async_get(cfg_eid) if cfg_eid else None
-            ce = None
+            # Fix-up A-LOW-3: only the config entry that owns the CFG write
+            # entity. A CFG entity that is not itself an enphase_ev entity
+            # (or has no config entry) → no hold (fail open); never the
+            # first enphase_ev entity of some other entry.
             if (
-                anchor is not None
-                and getattr(anchor, "platform", None) == ENPHASE_EV_PLATFORM
+                anchor is None
+                or getattr(anchor, "platform", None) != ENPHASE_EV_PLATFORM
             ):
-                ce = getattr(anchor, "config_entry_id", None)
+                return {}
+            ce = getattr(anchor, "config_entry_id", None)
+            if ce is None:
+                return {}
+            dup: set[str] = set()
             wanted = (
                 ENPHASE_EV_TK_CLOUD_REACHABLE,
                 ENPHASE_EV_TK_CLOUD_BACKOFF_ENDS,
@@ -2528,13 +2672,19 @@ class WriteVerifier:
             for ent in values:
                 if getattr(ent, "platform", None) != ENPHASE_EV_PLATFORM:
                     continue
-                if ce is not None and getattr(ent, "config_entry_id", None) != ce:
+                if getattr(ent, "config_entry_id", None) != ce:
                     continue
                 if getattr(ent, "disabled_by", None) is not None:
                     continue
                 tk = getattr(ent, "translation_key", None)
-                if tk in wanted and tk not in out:
+                if tk not in wanted:
+                    continue
+                if tk in out:
+                    dup.add(tk)
+                else:
                     out[tk] = ent.entity_id
+            for tk in dup:  # ambiguous within the entry → no hold for it
+                out.pop(tk, None)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("enphase_ev cloud entity resolution failed", exc_info=True)
         return out
@@ -2608,18 +2758,30 @@ class WriteVerifier:
         surface = WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID
         value = service == "switch.turn_on"
         ep = self._eps().get(surface)
+        # Close pages raised here are queued and sent AFTER this write is
+        # dispatched (fix-up B2): `_execute_service_action` flushes them.
+        # Fix-up B1 / D-HIGH-1: a CFG change made outside this gate (the
+        # CoordinatorManager evaluate path) or a desire change supersedes.
+        if ep is not None and self._cfg_episode_superseded(ep, battery):
+            await self._close_episode(ep, "superseded", now, defer_page=True)
+            ep = None
         # 3. Value change: always sent; the prior episode is superseded.
         if ep is not None and bool(ep.value) != value:
-            await self._close_episode(ep, "superseded", now)
+            await self._close_episode(ep, "superseded", now, defer_page=True)
             ep = None
         # 4. Expired → treated as no episode.
         if ep is not None and (now - ep.opened_at).total_seconds() >= float(
             _ec.DEFAULT_WRITE_EPISODE_MAX_S
         ):
-            await self._close_episode(ep, "expired", now)
+            await self._close_episode(ep, "expired", now, defer_page=True)
             ep = None
         if ep is None:
             ep = await self._open_episode(surface, value, now, battery)
+            self._episode_record_send(ep, now, "open", ep.stakes)
+            return False
+        # Fix-up B3: an episode with no send yet (opened from verifier
+        # evidence) behaves like a new one: its first real send goes out.
+        if not ep.sends:
             self._episode_record_send(ep, now, "open", ep.stakes)
             return False
         # 2. Kill: every tick re-sends (today's behavior).
@@ -2654,17 +2816,68 @@ class WriteVerifier:
         anchor = ep.slot_anchor or ep.opened_at
         factor = float(_ec.DEFAULT_CFG_RESEND_FACTOR)
         cap_s = float(_ec.DEFAULT_CFG_RESEND_CAP_S)
-        elapsed = (now - anchor).total_seconds()
+        # Fix-up A-MED-2: tick tolerance (a slot opens `tol` s early).
+        tol = max(0.0, float(_ec.DEFAULT_CFG_RESEND_SLOT_TOLERANCE_S))
+        elapsed = (now - anchor).total_seconds() + tol
         if elapsed >= resend_slot_offset_s(ep.slot_k, base_s, factor, cap_s):
             ep.slot_k += 1
-            while elapsed >= resend_slot_offset_s(
+            # Overdue slots collapse to this one send (bounded, A-LOW-1).
+            guard = int(_ec.CFG_RESEND_SLOT_LOOP_MAX)
+            while guard > 0 and elapsed >= resend_slot_offset_s(
                 ep.slot_k, base_s, factor, cap_s,
             ):
                 ep.slot_k += 1
+                guard -= 1
             self._episode_record_send(ep, now, "slot", stakes_now)
             return False
         # 9. Suppress.
         return self._episode_suppress(ep, "backoff")
+
+    def _cfg_episode_superseded(self, ep: "WriteEpisode", battery: Any) -> bool:
+        """Fix-up B1 / D-HIGH-1 / D-MED-1: a CFG episode is superseded when
+        the last CFG value URA commanded (`_last_charge_from_grid_command`,
+        stamped by BOTH the tick tap and the CoordinatorManager evaluate
+        path) or the strategy's current desire
+        (`_last_charge_from_grid_desired`, only while its stamp is fresh)
+        differs from the episode's value. URA's own change is never a
+        rollback and never pages as one."""
+        if ep.surface != WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+            return False
+        v = bool(ep.value)
+        cmd = getattr(battery, "_last_charge_from_grid_command", None)
+        if cmd is not None and bool(cmd) != v:
+            return True
+        des = getattr(battery, "_last_charge_from_grid_desired", None)
+        if des is not None and bool(des) != v and self._desire_stamp_fresh(battery):
+            return True
+        return False
+
+    def flush_episode_pages(self) -> None:
+        """Fix-up B2 / D-LOW-1: send the close notices queued by the gate,
+        AFTER the write went out, each as a tracked background task (strong
+        reference kept in `_episode_page_tasks`, cancelled by `cancel_all`).
+        Never raises."""
+        queued = self.__dict__.get("_deferred_episode_pages") or []
+        if not queued:
+            return
+        self._deferred_episode_pages = []
+        tasks = self.__dict__.setdefault("_episode_page_tasks", set())
+        for kwargs in queued:
+            try:
+                coro = self._send_episode_page(kwargs)
+                bg = getattr(self.hass, "async_create_background_task", None)
+                task = (
+                    bg(coro, "ura_ec_write_episode_page") if bg is not None
+                    else self.hass.async_create_task(coro)
+                )
+                tasks.add(task)
+                task.add_done_callback(tasks.discard)
+            except Exception:  # noqa: BLE001
+                try:
+                    coro.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                _LOGGER.debug("episode page spawn failed (swallowed)", exc_info=True)
 
     def next_resend_at(self, ep: "WriteEpisode") -> Optional[datetime]:
         try:
@@ -2673,10 +2886,11 @@ class WriteVerifier:
             if base_s <= 0 or ep.surface != WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
                 return None
             anchor = ep.slot_anchor or ep.opened_at
-            nxt = anchor + timedelta(seconds=resend_slot_offset_s(
+            tol = max(0.0, float(_ec.DEFAULT_CFG_RESEND_SLOT_TOLERANCE_S))
+            nxt = anchor + timedelta(seconds=max(0.0, resend_slot_offset_s(
                 ep.slot_k, base_s, float(_ec.DEFAULT_CFG_RESEND_FACTOR),
                 float(_ec.DEFAULT_CFG_RESEND_CAP_S),
-            ))
+            ) - tol))
             if ep.hold_until is not None and ep.hold_until > nxt:
                 nxt = ep.hold_until
             return nxt
@@ -2730,9 +2944,10 @@ class WriteVerifier:
                 return OUT_ABSTAIN_RESERVE_PENDING
             cmd = getattr(battery, "_last_reserve_level", None)
             local = self._read_local_reserve_fresh(battery)
-            if local is not None and cmd is not None and abs(
-                float(local) - float(cmd)
-            ) >= 0.5:
+            # Fix-up A-HIGH-1: a nudged command is the same desire.
+            if local is not None and cmd is not None and not (
+                _same_reserve_desire(local, cmd)
+            ):
                 return OUT_ABSTAIN_RESERVE_PENDING
             r = local if local is not None else cmd
             soc = self._read_soc_via_resolver(battery)
@@ -2770,10 +2985,25 @@ class WriteVerifier:
                 off_window_s=float(_ec.DEFAULT_CFG_OFF_WINDOW_S),
                 late_s=float(_ec.DEFAULT_CFG_OUTCOME_LATE_S),
                 confirm_s=confirm_s,
+                unlanded_since=ep.unlanded_since or ep.opened_at,
             )
             if po in (OUT_LANDED, OUT_LANDED_LATE):
                 ep.landed_at = now
-                ep.landed_epoch = ep.epoch_at or ep.opened_at
+                # Fix-up (D-MED-4 safety): the rollback attribution anchor
+                # is the data time of the first passing sample, so a cloud
+                # switch that snapped back BEFORE the battery was seen in
+                # the commanded state is never read as a post-landing flip.
+                _ep0 = ep.epoch_at or ep.opened_at
+                _tgt = V_GRID if value else V_NOT_GRID
+                ep.landed_epoch = next(
+                    (
+                        x.t for x in sorted(ep.samples, key=lambda y: y.t)
+                        if x.t > _ep0 and classify_cfg_sample(
+                            x.b, x.n, x.s, charge_w, off_w,
+                        ) == _tgt
+                    ),
+                    _ep0,
+                )
                 ep.physics_outcome = po
             elif po == OUT_PENDING and ep.physics_outcome not in (
                 None, OUT_PENDING, OUT_LANDED, OUT_LANDED_LATE,
@@ -2808,6 +3038,7 @@ class WriteVerifier:
             ep.landed_at = None
             ep.landed_epoch = None
             ep.epoch_at = now
+            ep.unlanded_since = now
             ep.landed_detail = flip.isoformat() if flip else None
             if not ep.rollback_seen:
                 ep.rollback_seen = True
@@ -2842,9 +3073,15 @@ class WriteVerifier:
                 continue
             break
         if ep.surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+            from . import energy_const as _ec  # noqa: PLC0415
             po = ep.physics_outcome
             if po is not None and po not in _OUT_FALLBACK_ELIGIBLE:
                 return po, False
+            # Fix-up D-MED-2: while the physics witness is on and has no
+            # verdict yet (no samples, or its window has not closed), the
+            # outcome is pending: cloud evidence alone does not decide.
+            if po is None and float(_ec.DEFAULT_CFG_OUTCOME_CHARGE_W) > 0:
+                return OUT_PENDING, False
             if mapped is not None:
                 return mapped, True
             return (po or OUT_PENDING), False
@@ -2885,10 +3122,20 @@ class WriteVerifier:
         if not self._episode_paging_on():
             return
         sev = _STAKES_PAGE_SEVERITY.get(ep.stakes)
+        # Fix-up D-MED-2: cloud-only evidence never sends S1/CRITICAL.
+        if ep.fallback and sev == "critical":
+            sev = "high"
         o = ep.outcome
         if o in (OUT_NEVER, OUT_ROLLED_BACK):
             if sev is None:
                 return
+            # Fix-up D-MED-4: a new failure after the "resolved" close of
+            # this episode re-arms the page latches once per episode.
+            if ep.close_sent and ep.first_page is not None and not ep.repaged:
+                ep.repaged = True
+                ep.first_page = None
+                ep.escalated = False
+                ep.close_sent = False
             if ep.first_page is None:
                 await self._fire_episode_page(ep, "first", now, severity=sev)
             elif (
@@ -2929,6 +3176,25 @@ class WriteVerifier:
     ) -> None:
         """Send one episode page via `_send_nm_alert` with hazard
         `envoy_write_episode` (no daily latch; the episode bounds it)."""
+        kwargs = self._episode_page_kwargs(
+            ep, kind, now, severity=severity, reason=reason,
+        )
+        await self._send_episode_page(kwargs)
+
+    async def _send_episode_page(self, kwargs: dict[str, Any]) -> None:
+        try:
+            send = getattr(self._coord, "_send_nm_alert", None)
+            if send is not None:
+                await send(**kwargs)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("episode page failed (swallowed)", exc_info=True)
+
+    def _episode_page_kwargs(
+        self, ep: "WriteEpisode", kind: str, now: datetime, *,
+        severity: Optional[str] = None, reason: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Build one episode page and set its latch (before any await, so a
+        re-entrant step cannot double-send)."""
         from . import energy_const as _ec  # noqa: PLC0415
 
         def _hm(t: Optional[datetime]) -> str:
@@ -2984,7 +3250,10 @@ class WriteVerifier:
             if kind == "escalation":
                 title = f"{title} (now costly)"
         else:  # close
-            title = f"{label} write resolved"
+            title = (
+                f"{label} still not applied" if reason == "expired"
+                else f"{label} write resolved"
+            )
             quiet = True
             if reason == "landed":
                 msg = f"{label} {val} landed at {_hm(now)} ({self._landed_text(ep)})."
@@ -2994,10 +3263,13 @@ class WriteVerifier:
                     "is no longer needed."
                 )
             else:
+                # Fix-up B5: say plainly what happened (the gate reopens the
+                # episode and keeps re-sending on its schedule).
                 hours = float(_ec.DEFAULT_WRITE_EPISODE_MAX_S) / 3600.0
+                keeps = "; URA keeps trying hourly" if cfg else ""
                 msg = (
-                    f"{label} {val} still not confirmed after {hours:.0f} h; "
-                    "URA stopped re-sending; next decision takes over."
+                    f"{label} {val} still not applied after {hours:.0f} "
+                    f"hours{keeps}."
                 )
             severity = "critical" if ep.escalated else (ep.first_page or "high")
         kwargs: dict[str, Any] = {
@@ -3014,6 +3286,7 @@ class WriteVerifier:
         # Latch BEFORE the await so a re-entrant step cannot double-send.
         if kind == "first":
             ep.first_page = severity
+            ep.first_page_at = now
         elif kind == "escalation":
             ep.escalated = True
         elif kind == "summary":
@@ -3022,12 +3295,7 @@ class WriteVerifier:
             ep.close_sent = True
         ep.pages.append({"kind": kind, "severity": kwargs["severity"],
                          "at": now.isoformat()})
-        try:
-            send = getattr(self._coord, "_send_nm_alert", None)
-            if send is not None:
-                await send(**kwargs)
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("episode page failed (swallowed)", exc_info=True)
+        return kwargs
 
     async def _episode_note_evidence(
         self, surface: str, kind: str, now: Optional[datetime] = None,
@@ -3046,13 +3314,25 @@ class WriteVerifier:
             and surface == WRITE_VERIFY_SURFACE_RESERVE
             and ledger is not None
             and ep.value is not None
-            and int(ledger) != int(ep.value)
+            and not _same_reserve_desire(ledger, ep.value)
         ):
+            await self._close_episode(ep, "superseded", now)
+            ep = None
+        # Fix-up B1 / D-HIGH-1 / D-MED-1: CFG command or desire changed.
+        if ep is not None and self._cfg_episode_superseded(ep, battery):
             await self._close_episode(ep, "superseded", now)
             ep = None
         if ep is None:
             if kind == "cloud_ok" or ledger is None:
                 return
+            # Never open a CFG episode for a value URA no longer wants.
+            if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
+                des = getattr(battery, "_last_charge_from_grid_desired", None)
+                if (
+                    des is not None and bool(des) != bool(ledger)
+                    and self._desire_stamp_fresh(battery)
+                ):
+                    return
             ep = await self._open_episode(surface, ledger, now, battery)
         if kind == "cloud_ok" and ep.evidence and ep.evidence[-1][0] == "cloud_ok":
             return
@@ -3090,12 +3370,18 @@ class WriteVerifier:
                 continue
             if surface == WRITE_VERIFY_SURFACE_RESERVE:
                 cmd = getattr(battery, "_last_reserve_level", None)
-                try:
-                    if cmd is not None and int(cmd) != int(ep.value):
-                        await self._close_episode(ep, "superseded", now)
-                        continue
-                except (TypeError, ValueError):
-                    pass
+                # Fix-up A-HIGH-1: the plain/nudge alternation of one
+                # desire is not a new command.
+                if cmd is not None and ep.value is not None and not (
+                    _same_reserve_desire(cmd, ep.value)
+                ):
+                    await self._close_episode(ep, "superseded", now)
+                    continue
+            # Fix-up B1 / D-HIGH-1 / D-MED-1: supersede BEFORE the physics
+            # step, so URA's own change can never classify as a rollback.
+            if self._cfg_episode_superseded(ep, battery):
+                await self._close_episode(ep, "superseded", now)
+                continue
             if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
                 await self._cfg_physics_step(ep, battery, now)
             await self._episode_evaluate(ep, battery, now)
@@ -3181,7 +3467,67 @@ class WriteVerifier:
                 "verified_at": rec.verified_at,
                 "status": rec.status,
             }
+        # Fix-up B4: each surface's paged state (open paged episode, else
+        # the page memory) rides the same KV blob, so a page sent before a
+        # restart still gets its close notice after it. Absent when nothing
+        # was paged (byte-identical payload otherwise).
+        pages: dict[str, dict[str, Any]] = {}
+        try:
+            for surface in EPISODE_SURFACES:
+                ep = self._eps().get(surface)
+                if ep is not None and ep.first_page is not None:
+                    at = ep.first_page_at or ep.opened_at
+                    pages[surface] = {
+                        "value": ep.value,
+                        "first_page": ep.first_page,
+                        "escalated": bool(ep.escalated),
+                        "closed": bool(ep.close_sent),
+                        "at": at.isoformat(),
+                        "reason": "restart",
+                    }
+                    continue
+                mem = self._page_memory().get(surface)
+                if mem and mem.get("at") is not None:
+                    pages[surface] = {
+                        **{k: mem.get(k) for k in (
+                            "value", "first_page", "escalated", "closed",
+                            "reason",
+                        )},
+                        "at": mem["at"].isoformat(),
+                    }
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("episode page state dump failed", exc_info=True)
+        if pages:
+            out["_episode_pages"] = pages
         return out
+
+    def _restore_episode_pages(self, payload: Any) -> None:
+        """Fix-up B4: re-adopt the persisted page state as page memory. An
+        episode open at the restart comes back with reason ``restart`` (the
+        next episode for the same value inherits it: no new first page, and
+        the close notice when it resolves)."""
+        if not isinstance(payload, dict):
+            return
+        mem = self._page_memory()
+        for surface in EPISODE_SURFACES:
+            d = payload.get(surface)
+            if not isinstance(d, dict) or surface in mem:
+                continue
+            try:
+                at = dt_util.parse_datetime(str(d.get("at")))
+            except Exception:  # noqa: BLE001
+                at = None
+            fp = d.get("first_page")
+            if at is None or fp not in ("high", "critical"):
+                continue
+            mem[surface] = {
+                "value": d.get("value"),
+                "first_page": fp,
+                "escalated": bool(d.get("escalated")),
+                "closed": bool(d.get("closed")),
+                "at": at,
+                "reason": str(d.get("reason") or "restart"),
+            }
 
     def restore_records_from_persist(
         self, payload: dict[str, Any]
@@ -3204,6 +3550,10 @@ class WriteVerifier:
         """
         if not isinstance(payload, dict):
             return
+        try:
+            self._restore_episode_pages(payload.get("_episode_pages"))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("episode page state restore failed", exc_info=True)
         for surface in WRITE_VERIFY_NM_SURFACES:
             data = payload.get(surface)
             if not isinstance(data, dict):
@@ -3232,6 +3582,12 @@ class WriteVerifier:
         EnergyCoordinator teardown / async_shutdown path so
         async_call_later handles do not leak past coordinator lifetime.
         """
+        for task in list(self.__dict__.get("_episode_page_tasks") or ()):
+            try:
+                if not task.done():
+                    task.cancel()
+            except Exception:  # noqa: BLE001
+                pass
         for surface, handle in list(self._pending_by_surface.items()):
             try:
                 if handle is not None:
@@ -4208,9 +4564,11 @@ class WriteVerifier:
     # ------------------------------------------------------------------
     def get_status_attrs(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
-        # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D5 (display only).
+        # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D5 (display only). Fix-up
+        # B6: only while episodes are enabled (kill = old attribute set).
         try:
-            out.update(self.episode_attrs())
+            if self._episodes_enabled():
+                out.update(self.episode_attrs())
         except Exception:  # noqa: BLE001
             _LOGGER.debug("episode attrs failed", exc_info=True)
         # EC reserve oracle phase 2 D4.

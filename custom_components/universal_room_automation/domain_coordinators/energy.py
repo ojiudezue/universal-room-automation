@@ -9244,12 +9244,35 @@ class EnergyCoordinator(BaseCoordinator):
             return None
 
         # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D3: the CFG same-value re-send
-        # backoff. The single pre-call site for every service call, so no CFG
-        # write bypasses it. The gate only ever suppresses a same-value
-        # re-send (never a value change); a suppressed send dispatches
-        # nothing and is marked so the tap stamps the ledger and skips the
-        # outcome + verify schedule. Fails open (send) on any gate error.
+        # backoff, at the pre-call site of every TICK-path service call. NOT
+        # every CFG write passes here: the CoordinatorManager evaluate path
+        # (`_evaluate_battery`, TOU transitions) executes its CFG action in
+        # the manager. That path stamps the CFG ledger, and the verifier
+        # supersedes the open CFG episode on a ledger / desire change
+        # (fix-up B1 / D-HIGH-1), so it can never be paged as a rollback.
+        # The gate only ever suppresses a same-value re-send (never a value
+        # change); a suppressed send dispatches nothing and is marked so the
+        # tap stamps the ledger and skips the outcome + verify schedule.
+        # Fails open (send) on any gate error. Close notices the gate raises
+        # are sent AFTER the write (fix-up B2), in the `finally` below.
         _wv_gate = getattr(self, "_write_verifier", None)
+        try:
+            return await self._execute_service_action_gated(
+                _wv_gate, action_spec, service, target, data,
+            )
+        finally:
+            _flush = getattr(_wv_gate, "flush_episode_pages", None)
+            if _flush is not None:
+                try:
+                    _flush()
+                except Exception:  # noqa: BLE001
+                    _LOGGER.debug("episode page flush raised", exc_info=True)
+
+    async def _execute_service_action_gated(
+        self, _wv_gate: Any, action_spec: dict[str, Any], service: str,
+        target: str, data: dict[str, Any],
+    ) -> ServiceDispatchResult | None:
+        """The gate + dispatch body of `_execute_service_action`."""
         if _wv_gate is not None:
             try:
                 _suppress = await _wv_gate.cfg_resend_gate(service, target)

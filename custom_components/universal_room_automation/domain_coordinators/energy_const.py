@@ -639,6 +639,13 @@ DEFAULT_CFG_OUTCOME_MIN_HEADROOM_PCT: Final = 2
 DEFAULT_CFG_RESEND_BASE_S: Final = 300
 DEFAULT_CFG_RESEND_FACTOR: Final = 2
 DEFAULT_CFG_RESEND_CAP_S: Final = 3600
+# v5.109.18 fix-up A-MED-2: a slot counts as open this many seconds early,
+# so a 5-min decision tick that runs a little sooner than the opening tick
+# does not slip a whole tick (elapsed + tol >= offset). 0 = exact compare.
+DEFAULT_CFG_RESEND_SLOT_TOLERANCE_S: Final = 30
+# v5.109.18 fix-up A-LOW-1: hard bound on the overdue-slot collapse loop
+# (a bad factor / cap can never spin the event loop).
+CFG_RESEND_SLOT_LOOP_MAX: Final = 1000
 # Never re-send into the enphase_ev integration's own backoff
 # (cloud_reachable off / cloud_backoff_ends in the future). False = the
 # schedule only. An intent change is never held.
@@ -651,6 +658,12 @@ CFG_ROLLBACK_IMMEDIATE_RESEND: Final = True
 CFG_STAKES_RISE_BYPASS: Final = True
 # D2 write episode: hard close cap (6 h) from open.
 DEFAULT_WRITE_EPISODE_MAX_S: Final = 21600
+# v5.109.18 fix-up B5 / D-MED-3 / B4: page memory per (surface, value). A new
+# episode for the SAME value opened within this window of a paged one
+# inherits its page state (no fresh first page): a CFG episode reopened
+# after the 6 h expiry, any reserve episode (old at-most-one-first-page per
+# day per desire), and an episode paged before a restart (persisted).
+DEFAULT_WRITE_EPISODE_PAGE_MEMORY_S: Final = 86400
 # D2 episode paging. False = today's per-signal paging (byte-identical).
 WRITE_EPISODE_PAGING_ENABLED: Final = True
 # Operator 2026-12-25 "Page once. Page when resolved": an S1 CRITICAL pages

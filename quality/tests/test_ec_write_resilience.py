@@ -758,19 +758,22 @@ async def test_backoff_offsets_12_23_replay(sh, clock):
 
 @pytest.mark.asyncio
 async def test_backoff_slot_boundary_literals(sh, clock):
-    """Slot 1 opens at exactly +300 s from the opening send (literal): a tick
-    at +299 s is suppressed, +300 s sends. (No tick-jitter tolerance: the plan
-    specifies none; D0 rows 13->14 had a 297 s tick gap -- see README.)"""
+    """Fix-up A-MED-2: slot 1 (+300 s) opens 30 s early (tick tolerance,
+    literal): +269 s is suppressed, +270 s sends; a tick that runs 3 s early
+    (+297 s, D0 rows 13->14) no longer slips a whole tick."""
     c, s = sh()
     c.power = (None, None, None)
     set_cloud_cfg(c, clock, "on")
     await strategy_tick(c, s, clock, False)
-    at(c, clock, 299)
+    at(c, clock, 269)
     await strategy_tick(c, s, clock, False)
     assert len(cfg_calls(c)) == 1
-    at(c, clock, 300)
+    at(c, clock, 270)
     await strategy_tick(c, s, clock, False)
     assert len(cfg_calls(c)) == 2
+    # next_resend_at shows the tolerant slot 2 time (+900 - 30 = +870 s)
+    we = c._write_verifier.get_status_attrs()["write_episode"]
+    assert we["next_resend_at"] == (c.t0 + timedelta(seconds=870)).isoformat()
 
 
 @pytest.mark.asyncio
@@ -1212,10 +1215,13 @@ async def test_episode_12_23_replay_pages(sh, clock):
     c2.power = (16.0, 18.4, 0.0)
     set_cloud_cfg(c2, clock, "on")
     at(c2, clock, 0)
-    await _run_ticks(c2, s2, clock, False, 2400, snap_back="on")
-    # the verdict window starts at the LATEST send (+35 min slot = 2100 s)
+    await _run_ticks(c2, s2, clock, False, 1500, snap_back="on")
     assert ep(c2).outcome == "pending"
-    await _run_ticks(c2, s2, clock, False, 3900, snap_back="on", start=2700)
+    # Fix-up A-MED-1: never_landed is judged 1800 s after the episode OPEN
+    # (literal), not 1800 s after the latest backoff re-send (+35 min).
+    await _run_ticks(c2, s2, clock, False, 1800, snap_back="on", start=1800)
+    assert ep(c2).outcome == "never_landed"
+    await _run_ticks(c2, s2, clock, False, 3900, snap_back="on", start=2100)
     assert ep(c2).outcome == "never_landed"
     assert ep(c2).stakes == "S3"
     assert pages(c2) == []
@@ -1307,8 +1313,10 @@ async def test_episode_close_text_by_reason(sh, clock):
     for t in range(2200, 2200 + 21600 + 1, 300):
         at(c, clock, t)
         await sweep(c, clock)
-    exp = [p for p in pages(c) if "still not confirmed after 6 h" in p["message"]]
+    exp = [p for p in pages(c)
+           if "still not applied after 6 hours; URA keeps trying hourly" in p["message"]]
     assert len(exp) == 1
+    assert exp[0]["title"] == "Charge from grid still not applied"
 
 
 @pytest.mark.asyncio
@@ -1432,7 +1440,7 @@ async def test_episode_attributes_shape(sh, clock):
                        "suppressed", "next_resend_at", "stakes", "outcome", "pages"}
     assert (we["surface"], we["value"], we["sends"], we["suppressed"]) == (
         CFG, False, 1, 1)
-    assert we["next_resend_at"] == (c.t0 + timedelta(seconds=300)).isoformat()
+    assert we["next_resend_at"] == (c.t0 + timedelta(seconds=270)).isoformat()
     assert "cfg_outcome" in a and "cfg_outcome_at" in a
 
 
