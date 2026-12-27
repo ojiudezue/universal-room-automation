@@ -36,3 +36,4 @@
 - 2026-12-23 04:20 **v5.109.15** — URA v5.109.15: NM multi-alarm repeat + stop-on-clear (cards: NM-MULTI-ALARM-REPEAT-1)
 - 2026-12-25 07:32 **v5.109.16** — URA v5.109.16: ecobee zone preset match (select the comfort when it carries the zone's numbers) (cards: WIGTON-ECOBEE-ZONE-PRESET-MATCH-1)
 - 2026-12-25 17:34 **v5.109.17** — URA v5.109.17: gentle life-safety repeat schedule (cards: NM-REPEAT-SCHEDULE-GENTLE-1)
+- 2026-12-27 12:20 **v5.109.18** — URA v5.109.18: perimeter photo on the phone push, Pushover attachment, two false alarms, AI-finding page cap (cards: NM-PUSH-IMAGE-FORM-1,EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1,MEMORY-ALLOWLIST-MADRONE-ONLY-1,OPTIMIZER-META-NEVER-PAGES-1)
