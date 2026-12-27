@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-27T15:18:28-06:00_ - _Data commit: `7765bfc3409a`_ - _last_reconciled: 2026-12-27_
+_Generated: 2026-12-27T15:20:05-06:00_ - _Data commit: `3ef4dbd38285`_ - _last_reconciled: 2026-12-27_
 
 
 ## Columns
@@ -827,7 +827,7 @@ _being built_
 
 ### `NM-OPTIONS-STALE-UNTIL-RESTART-1` - Notification settings saved in URA's options don't take effect until HA restarts: read them live (or reload the parent) so a save applies at once — _#1 · WSJF 5.0 · v5 tc3 u2 /e2_
 thread: **notifications** - status: **in_progress** - approval: **implied**
-_created 2026-12-27 15:17 · updated 2026-12-27 15:19 · initial_
+_created 2026-12-27 15:17 · updated 2026-12-27 16:22 · refined_
 - **Problem / Solution:**
   - Problem: the Notification Manager is built once when URA's main entry starts and keeps a copy of its settings. Saving the notification settings in URA's options only reloads the Coordinator Manager entry, which does not rebuild the Notif...
 - **Origin:** 2026-12-27 - mid-turn find while switching WhatsApp alerts to the second line after the v5.109.19 deploy
@@ -836,8 +836,10 @@ _created 2026-12-27 15:17 · updated 2026-12-27 15:19 · initial_
 - **Tags:** tier-1, no-fabrication-verify, institutional-context
 - **Parsimony:** [BUILD] A saved notification setting is not used by NM until HA restarts.
 - **Refs:** docs/readmes/README_v5.109.19.md; custom_components/universal_room_automation/__init__.py:4592; custom_components/universal_room_automation/domain_coordinators/notification_manager.py:3921
-- **Forensic keys (1):**
+- **Forensic keys (3):**
   - `my_miss`: Review A for v5.109.19 asserted 'the key is in neither OPTIONS_RELOAD_SUPPRESS_KEYS nor _NM_C_KEYS, so a save reloads the entry and NM rebuilds', and the README/NM doc repeated it. WRONG: the CM reload does not rebuild NM; only an HA res...
+  - `correction_2026_12_27`: CARD-WAS-WRONG in part: I said the save did not reach NM until restart. Builder (branch feat/nm-wa-rate-cap-live-option) found NM re-reads CM options at the start of every async_notify / _repeat_alert via _refresh_config (notification_ma...
+  - `operator_2026_12_27_ls_cap`: Operator picked "Looser cap, 1/10 s and 60/h" for life-safety WhatsApp sends on the second line (homelab suggestion: a flapping smoke or leak sensor must not burst the line; push carries the alert).
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#2 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
