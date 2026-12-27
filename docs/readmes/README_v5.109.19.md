@@ -182,7 +182,10 @@ me. Self messages don't page. Should be config." Decisions: "Alerts only and saf
 - **D1 option.** Notifications step, "WhatsApp sending line" (`nm_whatsapp_sender_entry`, rung 2). The dropdown lists
   "Default (first bridge)" plus each `wa_bridge` config entry by title, and stores the entry id. Hidden when the install
   has no `wa_bridge` entries (Wigton). A stored id that no longer exists shows as Default. The key is not in
-  `OPTIONS_RELOAD_SUPPRESS_KEYS`, so a save reloads the CM entry and NM rebuilds with the new line.
+  `OPTIONS_RELOAD_SUPPRESS_KEYS`. (Corrected v5.109.20: the CM reload does NOT rebuild NM. NM re-copies the CM options
+  only at the top of `async_notify` / `_repeat_alert`, so diagnostics, inbound line matching and other non-alert
+  reads kept the old value until the next alert or a restart. Since v5.109.20 `_wa_sender_option` reads the live CM
+  entry options, so a save applies on the next send.)
 - **D2 send (alerts only).** `_send_whatsapp` is the single WhatsApp send site. Its alert callers (`async_notify`,
   `_send_on_channel`, `_ls_send_text`, `_ls_round_send_combined`, `_repeat_alert`, `_deliver_digest` x2,
   `async_test_notification`) leave `sender_entry=None`, which applies the option: top-level `config_entry_id` when it
@@ -256,3 +259,18 @@ all RED) is in `docs/reviews/code-review/v5.109.19_nm_whatsapp_second_line_B.md`
 - One addition beyond the plan text: the second-line window pre-check also drops a bad window shape (`duke 0m`), a
   window form while `NM_SAFEWORD_WINDOW_ENABLED` is False, and an over-cap request from an unauthorised sender. In each
   of these cases `_process_inbound_reply` would otherwise send its unknown reply, which INV-SILENT forbids.
+
+## Validated 2026-12-27 (post-restart; Madrone restarted 14:57 and 15:12 CST, Wigton 15:05 CST)
+| Criterion | Result | Evidence |
+|---|---|---|
+| Installed at both houses | PASS | marketplace install v5.109.19 at Madrone and Wigton; on-disk manifest `v5.109.19`, `_settle_restored_page` and `_NM_WA_REPLY_LINE` present in the installed files |
+| No URA errors after restart | PASS | supervisor core log scan at both houses: no `universal_room_automation` ERROR/Traceback |
+| Enphase D5 attributes after first CFG dispatch | PENDING organic | `sensor.ura_energy_coordinator_battery_strategy.write_episode` = null at 15:15 (no episode open; no CFG dispatch since restart). Next overnight charge window decides D1/D3/D5 |
+| Enphase D2 page count | PENDING disposition | one-shot `notification_log` query at disposition against the 119-in-30-days baseline |
+| WhatsApp option set (live 2) | PASS (config side) | CM options diff vs pre-save snapshot: only `nm_whatsapp_sender_entry` changed (None -> WhatsApp 2 entry id); `sensor.ura_notification_manager_notification_diagnostics.whatsapp_sender_entry` = `{"title": "WhatsApp 2"}`, `whatsapp_sender_fallbacks` = 0 |
+| WhatsApp option applies on save | FAIL, carded | the save did NOT reach NM until an HA restart (NM is built in the integration entry's setup; the CM reload does not rebuild it). The claim above that "a save reloads the CM entry and NM rebuilds with it" is WRONG. Card NM-OPTIONS-STALE-UNTIL-RESTART-1 |
+| WhatsApp live 7: restart with option set, no boot fallback page | PASS | after the 15:12 restart, fallbacks = 0, no `nm_whatsapp_sender_fallback` log line |
+| WhatsApp live 2-5 (phone rings from ..7544; Hermes traffic ignored; safe word acks in that chat; `diag` stays in the self-chat) | PENDING operator / organic | needs the next real alert and an operator text in each chat; no test notification sent on the operator's behalf |
+| WhatsApp live 6 (forced fallback) | NOT RUN | needs the operator to disable WhatsApp 2 briefly |
+
+Full suite on the merged release: 26,843 passed / 3 failed. The three failures are the `test_nm_life_safety_slot_precedence.py` DB-ack tests that fail the same way on the pre-merge base (write-queue timing under load), not this release. Energy domain 5,282/5,282 and notification domain 1,300/1,300 green on the branches.

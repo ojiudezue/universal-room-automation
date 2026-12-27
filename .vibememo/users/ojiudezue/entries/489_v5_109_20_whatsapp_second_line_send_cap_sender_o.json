@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "489",
+  "author": "ojiudezue",
+  "session_id": "claude_20261227_225627_ship_v5_109_20",
+  "timestamp": "2026-12-27T22:56:27Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.20 shipped: WhatsApp second-line send cap + sender option applies without restart",
+  "summary": "WhatsApp second-line send cap + sender option applies without restart",
+  "why": "The second WhatsApp line now carries URA alerts. It was banned on 12-06 about an hour after automated sends began, and it also carries the operator's Hermes assistant. URA had no send cap, and measured a 100-in-one-hour peak on 12-21. The homelab session asked for the cap, the operator chose a looser life-safety cap, and the sender option only reached non-alert paths after a restart.",
+  "implications": "Shipped NM-WHATSAPP-SECOND-LINE-SENDER-1, NM-OPTIONS-STALE-UNTIL-RESTART-1 at v5.109.20; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.20.md (Live criteria).",
+  "revisit_trigger": "If WhatsApp flags the line again, or a second WhatsApp person reports skipped alerts",
+  "refs": {
+    "cards": [
+      "NM-WHATSAPP-SECOND-LINE-SENDER-1",
+      "NM-OPTIONS-STALE-UNTIL-RESTART-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.20.md"
+    ],
+    "release_notes": "Caps alerts on the second WhatsApp line: per chat at most 1 per 30 s (life-safety 1 per 10 s), per line at most 20 per hour (life-safety 60); over the cap the WhatsApp copy is skipped and other channels still carry the alert. Each send reserves its slot before going out. Replies are never refused. The sending-line option is read live, so saving it applies without a restart."
+  }
+}
