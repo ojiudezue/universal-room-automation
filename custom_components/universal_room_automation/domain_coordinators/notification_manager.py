@@ -12,6 +12,7 @@ v3.9.8: C4b+ — BlueBubbles/iMessage channel, Pushover device targeting fix.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import logging
 import os
 import re
@@ -474,6 +475,17 @@ NM_WHATSAPP_STRICT_PHONE_MIN_DIGITS: int = 10
 # stuck_signal kind for the sender-fallback trip-wire (alerts went silent
 # again because the chosen line is unusable).
 NM_WHATSAPP_SENDER_FALLBACK_KIND = "nm_whatsapp_sender_fallback"
+# Rung 1 (fix-up B2): a sender fallback while HA is not yet running, or
+# within this many seconds of NM setup (boot / CM reload, when the sender
+# entry may still be loading), logs but does not page and does not consume
+# the trip-wire latches. 0 = page immediately (pre-fix-up behaviour).
+NM_WHATSAPP_SENDER_BOOT_GRACE_S: int = 120
+# Fix-up B1: the line a WhatsApp REPLY goes out on (the line its inbound
+# arrived on). "" = the default (main) line, i.e. no config_entry_id. Set
+# per inbound by _process_inbound_reply; alerts never read it.
+_NM_WA_REPLY_LINE: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "nm_wa_reply_line", default=""
+)
 
 
 def _is_service_validation_error(err: BaseException) -> bool:
@@ -964,7 +976,10 @@ class NotificationManager:
         # one-shot INFO latch for a 2.x install ignoring the option.
         self._wa_sender_fallbacks: int = 0
         self._wa_sender_state: str = ""
+        self._wa_sender_state_entry: str | None = None
         self._wa_sender_2x_logged: bool = False
+        # Fix-up B2: boot / reload grace anchor for the fallback page.
+        self._wa_sender_grace_anchor: datetime = dt_util.utcnow()
         # Review B LOW-4: (from, timestamp, body) -> first-seen time.
         self._wa_inbound_seen: dict[tuple[str, Any, str], datetime] = {}
 
@@ -3735,8 +3750,14 @@ class NotificationManager:
         snapshot_path: str | None = None,
         *,
         menu_safe: bool = False,
+        sender_entry: str | None = None,
     ) -> bool:
         """Send notification via WhatsApp (ha-wa-bridge).
+
+        ``sender_entry`` (fix-up B1): None = an ALERT, sent from the
+        configured sender line (option); "" = force the default line (no
+        ``config_entry_id``, the payload of today); an entry id = that line.
+        Replies pass the line their inbound arrived on (``_send_reply``).
 
         PERIMETER-FP D7 (v5.107.0): returns True only when the send was
         attempted without a known-bad bridge status AND the service call did
@@ -3781,12 +3802,17 @@ class NotificationManager:
             )
             # NM-WHATSAPP-SECOND-LINE-SENDER-1 D2: the chosen sender line.
             # Unset option -> no key -> payload byte-identical to pre-cycle.
-            _sender_opt = self._wa_sender_option()
+            _sender_opt = (
+                self._wa_sender_option() if sender_entry is None
+                else sender_entry
+            )
             _sender_id: str | None = None
+            _fell_back = False
             if wa_domain == "wa_bridge":
                 if _sender_opt:
                     _sender_id, _reason = self._wa_sender_resolve(_sender_opt)
                     if _sender_id is None:
+                        _fell_back = True
                         self._wa_sender_fallback(_reason, _sender_opt)
                     else:
                         self._wa_sender_ok()
@@ -3836,7 +3862,12 @@ class NotificationManager:
                         raise
                     _retries_left -= 1
                     payload.pop("config_entry_id", None)
+                    _fell_back = True
                     self._wa_sender_fallback("sender_rejected", _sender_id)
+            if _fell_back:
+                # Review A A1: count fallback SENDS (this call succeeded
+                # without the chosen line), not fallback decisions.
+                self._wa_sender_fallbacks += 1
             self._update_channel_health("whatsapp", True)
             return True
         except Exception as e:
@@ -3893,15 +3924,36 @@ class NotificationManager:
             pass
         return entry_id, ""
 
+    def _wa_sender_page_suppressed(self) -> bool:
+        """Fix-up B2: True while HA is not running yet or within
+        NM_WHATSAPP_SENDER_BOOT_GRACE_S of NM setup (boot ordering: the
+        sender entry may load after URA)."""
+        if getattr(self.hass, "is_running", False) is not True:
+            return True
+        age = (dt_util.utcnow() - self._wa_sender_grace_anchor).total_seconds()
+        return age < NM_WHATSAPP_SENDER_BOOT_GRACE_S
+
     def _wa_sender_fallback(self, reason: str, entry_id: str | None) -> None:
-        """Count one fallback send; WARN + trip-wire once per state change."""
-        self._wa_sender_fallbacks += 1
+        """A fallback decision: WARN + trip-wire once per state change.
+
+        Inside the boot grace the fallback is logged only: no page, and
+        neither the local state latch nor the per-day stuck-signal latch
+        is consumed, so a real fallback after the grace still pages.
+        """
         health = self._channel_health.get("whatsapp")
         if isinstance(health, dict):
             health["sender_fallback"] = reason
         if reason == self._wa_sender_state:
             return
+        if self._wa_sender_page_suppressed():
+            _LOGGER.info(
+                "WhatsApp sender line %s unusable (%s) during startup; "
+                "sending via the default line, not paging",
+                entry_id, reason,
+            )
+            return
         self._wa_sender_state = reason
+        self._wa_sender_state_entry = entry_id
         _LOGGER.warning(
             "WhatsApp sender line %s unusable (%s); sending via the default "
             "line, alerts will not notify", entry_id, reason,
@@ -3929,11 +3981,30 @@ class NotificationManager:
         )
 
     def _wa_sender_ok(self) -> None:
-        """Chosen line usable again: clear the fallback state."""
-        if self._wa_sender_state:
-            _LOGGER.info("WhatsApp sender line usable again")
-            self._wa_sender_state = ""
+        """Chosen line usable again: clear the fallback state; after a paged
+        fallback, log the recovery, stamp it and pair the stuck-signal
+        recovery (Review B B2)."""
         health = self._channel_health.get("whatsapp")
+        if self._wa_sender_state:
+            prior, entry_id = self._wa_sender_state, self._wa_sender_state_entry
+            _LOGGER.info(
+                "WhatsApp sender line %s usable again (was %s)", entry_id, prior,
+            )
+            self._wa_sender_state = ""
+            self._wa_sender_state_entry = None
+            if isinstance(health, dict):
+                health["sender_recovered_at"] = dt_util.utcnow().isoformat()
+            from ._stuck_signal_nm import fire_stuck_signal_recovered  # noqa: PLC0415
+
+            self._dead_spawn(
+                fire_stuck_signal_recovered(
+                    self.hass,
+                    NM_WHATSAPP_SENDER_FALLBACK_KIND,
+                    (str(entry_id), prior),
+                    f"The WhatsApp sending line ({entry_id}) is usable again.",
+                ),
+                "ura_nm_wa_sender_recovered",
+            )
         if isinstance(health, dict):
             health.pop("sender_fallback", None)
 
@@ -7498,6 +7569,16 @@ class NotificationManager:
         if person_id is None:
             _LOGGER.debug("WhatsApp message from unknown phone %s (ignored)", phone[-4:] if phone else "?")
             return
+        if rule == "second_line":
+            # Fix-up B1: the safe-word ack goes back on the second line.
+            self.hass.async_create_task(
+                self._process_inbound_reply(
+                    person_id, "whatsapp", message,
+                    reply_line=self._wa_sender_option(),
+                )
+            )
+            return
+        # Self-chat / legacy: reply on the default (main) line, as today.
         self.hass.async_create_task(
             self._process_inbound_reply(person_id, "whatsapp", message)
         )
@@ -7608,7 +7689,9 @@ class NotificationManager:
         non_direct = ("@g.us", "@newsletter", "@broadcast")
         if data.get("isGroup") or frm.endswith(non_direct) or to.endswith(non_direct):
             return "", "", ""
-        if "message" in data or "phone" in data:
+        # Review C LOW-3 / B B5: legacy keys only on events without a bridge
+        # entry id; a bridge event carrying them goes through the gates below.
+        if ("message" in data or "phone" in data) and not data.get("config_entry_id"):
             return (
                 str(data.get("phone", "") or ""),
                 str(data.get("message", "") or ""),
@@ -7623,7 +7706,7 @@ class NotificationManager:
         if (
             sender_entry
             and data.get("config_entry_id") == sender_entry
-            and data.get("fromMe") is not True
+            and not data.get("fromMe")  # Review C LOW-1: any truthy value
         ):
             return frm_digits, str(data.get("body", "") or ""), "second_line"
         return "", "", ""  # not the self-chat: personal conversation
@@ -7792,8 +7875,16 @@ class NotificationManager:
         person_id: str | None,
         channel: str,
         raw_text: str,
+        *,
+        reply_line: str = "",
     ) -> str:
-        """Process an inbound text reply. Returns response text."""
+        """Process an inbound text reply. Returns response text.
+
+        ``reply_line`` (fix-up B1): the WhatsApp line every reply produced
+        by this inbound goes out on ("" = the default / main line). Set
+        unconditionally on entry (no reset needed: only replies read it, and
+        every inbound sets its own value before any reply)."""
+        _NM_WA_REPLY_LINE.set(reply_line)
         # NM-INBOUND-HOUSE-QUERIES-1 step 0 (HIGH-1): capture the send-rail
         # epoch and the clock BEFORE any await on this path. Every diag window
         # write / comparison below uses these locals, never a re-read, so a
@@ -8650,6 +8741,8 @@ class NotificationManager:
         self, person_id: str, channel: str, message: str
     ) -> None:
         """Send a text response back via the originating channel."""
+        # WhatsApp (fix-up B1): on the line the inbound arrived on (the
+        # per-inbound reply line set by _process_inbound_reply; "" = main).
         persons = self.persons()
         person_cfg = next(
             (p for p in persons if p.get(CONF_NM_PERSON_ENTITY) == person_id),
@@ -8661,7 +8754,10 @@ class NotificationManager:
         if channel == "whatsapp":
             phone = person_cfg.get(CONF_NM_PERSON_WHATSAPP_PHONE, "")
             if phone:
-                await self._send_whatsapp("URA", message, phone, menu_safe=True)
+                await self._send_whatsapp(
+                    "URA", message, phone, menu_safe=True,
+                    sender_entry=_NM_WA_REPLY_LINE.get(),
+                )
         elif channel == "imessage":
             handle = person_cfg.get(CONF_NM_PERSON_IMESSAGE_HANDLE, "")
             if handle:
@@ -11690,6 +11786,9 @@ class NotificationManager:
 
     def _dead_spawn(self, coro: Any, name: str) -> bool:
         """Run coro as a tracked background task (cancelled in teardown)."""
+        if self._ls_torn_down:  # Review B B3: never spawn after teardown
+            coro.close()
+            return False
         task = self.hass.async_create_background_task(coro, name)
         if isinstance(task, asyncio.Task):
             self._dead_tasks.add(task)

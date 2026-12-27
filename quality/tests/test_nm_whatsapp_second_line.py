@@ -16,6 +16,7 @@ import asyncio
 import importlib
 import logging
 import sys
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -58,6 +59,7 @@ def _entry(entry_id, state=ConfigEntryState.LOADED, domain="wa_bridge", title=No
 def _send_nm(option=None, e_state=ConfigEntryState.LOADED, e_present=True,
              bridges=None, registered=("wa_bridge",)):
     hass = _make_hass()
+    hass.is_running = True
     hass.services.has_service = lambda d, s: d in registered
     main = _entry(MAIN, title="WhatsApp")
     sec = _entry(E, state=e_state, title="WhatsApp 2")
@@ -76,6 +78,8 @@ def _send_nm(option=None, e_state=ConfigEntryState.LOADED, e_present=True,
     nm = NotificationManager(hass, cfg)
     nm._dry_run_active = False
     nm._channel_health.setdefault("whatsapp", {"status": "ok", "failures": 0})
+    # Past the B2 boot grace (literal 1 h, not the const).
+    nm._wa_sender_grace_anchor = nm_mod.dt_util.utcnow() - timedelta(hours=1)
     return nm, hass
 
 
@@ -116,14 +120,15 @@ def test_wa_send_sets_config_entry_id():
     assert nm._wa_sender_fallbacks == 0
 
 
-def test_wa_send_main_dispatch_path_carries_entry_id():
-    """Wire-in through a real caller: _send_reply (menu_safe) -> _send_whatsapp."""
+def test_wa_send_reply_outside_inbound_stays_on_main_line():
+    """Fix-up B1: a reply is not an alert. _send_reply with no inbound line
+    goes out on the main line (no config_entry_id) with the option set."""
     nm, hass = _send_nm(option=E)
     nm._config[c.CONF_NM_PERSONS] = [{
         c.CONF_NM_PERSON_ENTITY: PERSON, c.CONF_NM_PERSON_WHATSAPP_PHONE: OP_CFG,
     }]
     run(nm._send_reply(PERSON, "whatsapp", "hello"))
-    assert [p.get("config_entry_id") for p in _wa_payloads(hass)] == [E]
+    assert _wa_payloads(hass) == [{"number": OP_CFG, "message": "*URA*\nhello"}]
 
 
 def test_wa_send_falls_back_when_entry_not_loaded(stuck, caplog):
@@ -331,9 +336,9 @@ class _Spy:
         self.calls = []
         real = nm._process_inbound_reply
 
-        async def _wrapped(person_id, channel, text):
+        async def _wrapped(person_id, channel, text, **kw):
             self.calls.append((person_id, channel, text))
-            return await real(person_id, channel, text)
+            return await real(person_id, channel, text, **kw)
         nm._process_inbound_reply = _wrapped
 
 
@@ -664,3 +669,188 @@ def test_nm_whatsapp_sender_key_not_reload_suppressed(pkg):
     cm.options = {**cm.options, KEY: E}
     asyncio.new_event_loop().run_until_complete(pkg._async_update_listener(hass, cm))
     assert hass.async_create_task.call_count == 1   # full CM reload scheduled
+
+
+# ---------------------------------------------------------------------------
+# Fix-up round 1 (reviews A/B/C, v5.109.20)
+# ---------------------------------------------------------------------------
+
+def _wire_wa_bridge(nm, running=True, past_grace=True):
+    """Give an inbound-harness NM a wa_bridge 3.x install with MAIN + E
+    loaded (the harness default is a 2.x install, which never carries a
+    config_entry_id and so hid Review B B1)."""
+    hass = nm.hass
+    hass.is_running = running
+    hass.services.has_service = lambda d, s: d == "wa_bridge"
+    entries = [_entry(MAIN, title="WhatsApp"), _entry(E, title="WhatsApp 2")]
+    hass.config_entries.async_get_entry = MagicMock(
+        side_effect=lambda eid: next((x for x in entries if x.entry_id == eid), None))
+    hass.data["wa_bridge"] = {
+        MAIN: SimpleNamespace(connection_status="connected"),
+        E: SimpleNamespace(connection_status="connected"),
+    }
+    if past_grace:
+        nm._wa_sender_grace_anchor = nm_mod.dt_util.utcnow() - timedelta(hours=1)
+    nm._channel_health.setdefault("whatsapp", {"status": "ok", "failures": 0})
+    return nm
+
+
+def _send_payloads(nm):
+    return [x.args[2] for x in nm.hass.services.async_call.call_args_list
+            if x.args[:2] == ("wa_bridge", "send_message")]
+
+
+@pytest.mark.parametrize("body", ["diag", "status", "hello there"])
+def test_wa_reply_self_chat_command_stays_on_main_line(clock, body):
+    """B1: a self-chat command's reply (menu, status, unknown reply) goes
+    out on the MAIN line with no config_entry_id, option set to E."""
+    nm = _wire_wa_bridge(_in_nm(option=E))
+    nm._notifications_today_count = 3
+    out = _drive(nm, _evt(body, frm=OP, to=OP, entry=MAIN, from_me=True))
+    assert len(out) == 1 and out[0]
+    pays = _send_payloads(nm)
+    assert len(pays) == 1
+    assert pays[0] == {"number": OP_CFG, "message": f"*URA*\n{out[0]}"}
+
+
+def test_wa_reply_second_line_safe_word_ack_on_second_line(clock):
+    """B1: the second-line safe-word ack confirmation goes back on E."""
+    nm = _wire_wa_bridge(_in_nm(option=E))
+    out = _drive(nm, _evt(SAFE_WORD))
+    assert len(out) == 1 and out[0]
+    pays = _send_payloads(nm)
+    assert len(pays) == 1
+    assert pays[0].get("config_entry_id") == E
+    assert pays[0]["message"] == f"*URA*\n{out[0]}"
+
+
+def test_wa_alert_send_on_channel_carries_entry_id(clock):
+    """B1: an alert (the dispatch path _send_on_channel) uses the option."""
+    nm = _wire_wa_bridge(_in_nm(option=E))
+    person_cfg = nm._config[h.CONF_NM_PERSONS][0]
+    assert run(nm._send_on_channel(
+        "whatsapp", person_cfg, "Door", "open", "open", nm_mod.Severity.HIGH,
+        snapshot_url=None, snapshot_path=None, companion_actions=None,
+    )) is True
+    assert [p.get("config_entry_id") for p in _send_payloads(nm)] == [E]
+
+
+@pytest.mark.parametrize("sender_entry,expected", [(None, E), ("", None), (MAIN, MAIN)])
+def test_wa_send_sender_entry_override(sender_entry, expected):
+    """None = alert rule (option), "" = force the default line, id = that line."""
+    nm, hass = _send_nm(option=E)
+    run(nm._send_whatsapp("T", "b", "+1", sender_entry=sender_entry))
+    assert _wa_payloads(hass)[0].get("config_entry_id") == expected
+
+
+def test_wa_sender_fallback_before_running_does_not_page_or_latch(stuck, caplog):
+    """B2: a boot-ordering fallback before HA runs logs, sends via default,
+    does not page, and leaves both latches free for a real fallback."""
+    nm, hass = _send_nm(option=E, e_state=ConfigEntryState.NOT_LOADED)
+    hass.is_running = False
+    with caplog.at_level(logging.INFO):
+        assert run(nm._send_whatsapp("T", "a", "+1")) is True
+    assert "config_entry_id" not in _wa_payloads(hass)[0]
+    assert stuck.call_count == 0
+    assert nm._wa_sender_state == ""
+    assert "during startup" in caplog.text
+    assert nm._channel_health["whatsapp"]["sender_fallback"] == "sender_not_loaded"
+    hass.is_running = True
+    run(nm._send_whatsapp("T", "b", "+1"))
+    assert stuck.call_count == 1
+    assert nm._wa_sender_state == "sender_not_loaded"
+
+
+@pytest.mark.parametrize("age_s,pages", [(119, False), (121, True)])
+def test_wa_sender_fallback_grace_after_setup(stuck, age_s, pages):
+    """B2: inside 120 s of NM setup (literal) no page; just past it, a page."""
+    nm, hass = _send_nm(option=E, e_state=ConfigEntryState.NOT_LOADED)
+    nm._wa_sender_grace_anchor = nm_mod.dt_util.utcnow() - timedelta(seconds=age_s)
+    run(nm._send_whatsapp("T", "a", "+1"))
+    assert (stuck.call_count == 1) is pages
+    assert (nm._wa_sender_state == "sender_not_loaded") is pages
+
+
+def test_wa_sender_recovery_logs_stamps_and_pairs(stuck, monkeypatch, caplog):
+    """B2: after a paged fallback, the line coming back logs, stamps
+    sender_recovered_at and fires the paired stuck-signal recovery."""
+    from custom_components.universal_room_automation.domain_coordinators import (
+        _stuck_signal_nm,
+    )
+    rec = AsyncMock(return_value=True)
+    monkeypatch.setattr(_stuck_signal_nm, "fire_stuck_signal_recovered", rec)
+    nm, hass = _send_nm(option=E, e_state=ConfigEntryState.NOT_LOADED)
+    spawned = []
+    hass.async_create_background_task = lambda coro, name: spawned.append(name) or coro.close()
+    run(nm._send_whatsapp("T", "a", "+1"))
+    hass.config_entries.async_get_entry = MagicMock(return_value=_entry(E))
+    with caplog.at_level(logging.INFO):
+        run(nm._send_whatsapp("T", "b", "+1"))
+    assert spawned == ["ura_nm_wa_sender_fallback", "ura_nm_wa_sender_recovered"]
+    assert rec.call_args.args[1] == "nm_whatsapp_sender_fallback"
+    assert rec.call_args.args[2] == (E, "sender_not_loaded")
+    assert "usable again" in caplog.text
+    assert nm._channel_health["whatsapp"].get("sender_recovered_at")
+    # No recovery pair when nothing was paged.
+    run(nm._send_whatsapp("T", "c", "+1"))
+    assert spawned.count("ura_nm_wa_sender_recovered") == 1
+
+
+def test_dead_spawn_after_teardown_does_not_spawn():
+    """B3: nothing is spawned on a torn-down NM; the coroutine is closed."""
+    nm, hass = _send_nm(option=E)
+    hass.async_create_background_task = MagicMock()
+
+    async def _c():
+        return None
+    coro = _c()
+    nm._ls_torn_down = True
+    assert nm._dead_spawn(coro, "x") is False
+    assert hass.async_create_background_task.call_count == 0
+    assert coro.cr_frame is None  # closed, never awaited
+
+
+@pytest.mark.parametrize("from_me", ["true", 1, "1", "yes"])
+def test_wa_inbound_sender_line_truthy_from_me_rejected(clock, from_me):
+    """C LOW-1: any truthy fromMe is our own / the other agent's send."""
+    nm = _in_nm()
+    spy = _Spy(nm)
+    assert _drive(nm, _evt(SAFE_WORD, from_me=from_me)) == []
+    assert spy.calls == []
+    assert nm.hass.services.async_call.call_count == 0
+
+
+def test_wa_inbound_legacy_keys_on_bridge_event_go_through_gates(clock):
+    """C LOW-3 / B5: a bridge event (config_entry_id set) carrying legacy
+    message/phone keys is parsed as a bridge event, so the second-line gate
+    applies: 'status' is ignored, not answered."""
+    nm = _in_nm()
+    spy = _Spy(nm)
+    ev = _evt("status")
+    ev.data["message"] = "status"
+    ev.data["phone"] = OP
+    assert _drive(nm, ev) == []
+    assert spy.calls == []
+    assert nm._inbound_by_command["second_line_ignored"] == 1
+
+
+def test_wa_inbound_legacy_keys_without_entry_still_accepted(clock):
+    """The legacy shape (no config_entry_id) is unchanged."""
+    nm = _in_nm()
+    spy = _Spy(nm)
+    _drive(nm, SimpleNamespace(data={"message": "status", "phone": OP_CFG}))
+    assert spy.calls == [(PERSON, "whatsapp", "status")]
+
+
+def test_wa_sender_fallback_counter_counts_sends_not_decisions(stuck):
+    """A1: a fallback whose default send is skipped (bridge not ready) or
+    whose retry also fails is not counted; a delivered one is."""
+    nm, hass = _send_nm(option=E, e_state=ConfigEntryState.NOT_LOADED, bridges={
+        MAIN: SimpleNamespace(connection_status="auth_failed"),
+    })
+    assert run(nm._send_whatsapp("T", "a", "+1")) is False
+    assert nm._wa_sender_fallbacks == 0
+    nm2, hass2 = _send_nm(option=E)
+    hass2.services.async_call = AsyncMock(side_effect=ServiceValidationError("x"))
+    assert run(nm2._send_whatsapp("T", "a", "+1")) is False
+    assert nm2._wa_sender_fallbacks == 0
