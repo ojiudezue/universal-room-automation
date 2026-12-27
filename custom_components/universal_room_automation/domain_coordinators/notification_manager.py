@@ -3582,7 +3582,7 @@ class NotificationManager:
             # NM-PUSH-IMAGE-FORM-1: HA's pushover notify reads ONLY
             # data["attachment"] as a LOCAL file path, gated on
             # hass.config.is_allowed_path (attachment_url is unsupported).
-            _att = self._pushover_attachment_path(snapshot_path)
+            _att = NotificationManager._pushover_attachment_path(self, snapshot_path)
             if _att:
                 extra["attachment"] = _att
             if extra:
@@ -3675,7 +3675,7 @@ class NotificationManager:
             # form (fetched over the app's authenticated HA connection —
             # the external URL may sit behind mTLS the phone can't pass);
             # fall back to the absolute URL when no media dir holds it.
-            _img = self._companion_media_path(snapshot_path) or snapshot_url
+            _img = NotificationManager._companion_media_path(self, snapshot_path) or snapshot_url
             if _img:
                 data.setdefault("data", {})["image"] = _img
             await self.hass.services.async_call(domain, service, data, blocking=True)
