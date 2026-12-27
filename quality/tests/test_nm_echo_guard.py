@@ -185,7 +185,7 @@ def _real_nm(monkeypatch):
     hass = _tnm._make_hass()
     nm = _tnm.NotificationManager(hass, _tnm._make_config())
     nm._dry_run_active = False
-    nm._wa_bridge_ready = lambda: (True, "connected")
+    nm._wa_bridge_ready = lambda entry_id=None: (True, "connected")
     nm._update_channel_health = lambda *a, **k: None
     return nm
 
