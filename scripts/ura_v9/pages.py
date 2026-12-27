@@ -299,15 +299,26 @@ ${col('Rate now',`<div class="big">${isNaN(rate)?'—':(rate*100).toFixed(1)}<sp
 ${col('Spent',li('Today',$(E.cost))+li('This cycle',$(E.cyc_cost))+li('Bill forecast',$(E.bill)))}
 ${col('Saved vs grid prices',li('Today',$(E.saved),'green')+li('This cycle',$(E.cyc_saved),'green')+li('All time',$(E.life),'green'))}</div>
 ${(()=>{
-// Energy today, one compact strip (operator 2026-12-16). Battery discharged has only a lifetime counter, so today's
-// value is its recorder 'change' since local midnight, cached for 10 minutes like the EV-history fetch.
-const Q=window.__v9etd=window.__v9etd||{els:new Set(),v:null,at:0,busy:false};try{if(this&&this.setConfig)Q.els.add(this)}catch(e){}
-if(E.bdis&&hass&&hass.connection&&!Q.busy&&Date.now()-Q.at>600000){Q.busy=true;const m=new Date();m.setHours(0,0,0,0);
- hass.connection.sendMessagePromise({type:'recorder/statistics_during_period',start_time:m.toISOString(),period:'day',statistic_ids:[E.bdis],types:['change'],units:{energy:'kWh'}})
- .then(r=>{const x=((r||{})[E.bdis]||[]).reduce((s,q)=>s+(parseFloat(q.change)||0),0);Q.v=x;Q.at=Date.now();Q.busy=false;Q.els.forEach(el=>{if(el.isConnected){try{el.setConfig(el._config)}catch(e){}}else Q.els.delete(el)})})
- .catch(()=>{Q.busy=false;Q.at=Date.now()-540000});}
+// Energy today, one compact strip (operator 2026-12-16). The battery has only lifetime counters (Envoy discharged /
+// charged), so today = live counter - its value at the HOUSE's midnight. The midnight value is the recorder's hourly
+// statistic 'state' for the hour ending at midnight, fetched once per house day; the live part comes from the state
+// itself, so it never lags. (12-27: the earlier 'change since midnight' fetch lagged up to an hour, and it began at the
+// PHONE's midnight: a Lagos phone on the Chicago house showed Battery out 32.2 vs 8.2 kWh.)
+const Q=window.__v9etd=window.__v9etd||{els:new Set(),b:null,at:0,busy:false};try{if(this&&this.setConfig)Q.els.add(this)}catch(e){}
+const _n=new Date(),_w=HD(_n),_w0=new Date(_w);_w0.setHours(0,0,0,0);const m=new Date(_w0.getTime()-(_w.getTime()-_n.getTime()));const dkey=_w0.toDateString();
+if(Q.day!==dkey){Q.b=null;Q.at=0;Q.day=dkey}
+const bids=[E.bdis,E.bchg].filter(Boolean);
+if(bids.length&&!Q.b&&hass&&hass.connection&&!Q.busy&&Date.now()-Q.at>60000){Q.busy=true;Q.at=Date.now();
+ hass.connection.sendMessagePromise({type:'recorder/statistics_during_period',start_time:new Date(m.getTime()-3600000).toISOString(),end_time:m.toISOString(),period:'hour',statistic_ids:bids,types:['state'],units:{energy:'kWh'}})
+ .then(r=>{Q.busy=false;if(Q.day!==dkey)return;const b={};bids.forEach(id=>{const q=((r||{})[id]||[]).slice(-1)[0];const v=q?parseFloat(q.state):NaN;if(!isNaN(v))b[id]=v});Q.b=b;Q.els.forEach(el=>{if(el.isConnected){try{el.setConfig(el._config)}catch(e){}}else Q.els.delete(el)})})
+ .catch(()=>{Q.busy=false});}
+const kwhNow=id=>{const s=id&&states[id];if(!s)return NaN;const v=parseFloat(s.state);const u=(s.attributes||{}).unit_of_measurement;return isNaN(v)?NaN:v*(u==='MWh'?1000:(u==='Wh'?0.001:1))};
+const today=id=>{const b=Q.b&&Q.b[id];const v=kwhNow(id);return b==null||isNaN(v)?NaN:Math.max(0,v-b)};
 const n=x=>{const v=parseFloat(x);return isNaN(v)?NaN:v};const f=v=>isNaN(v)?'—':v.toFixed(1);
-const gin=n(A(E.exp_imp,'import_kwh')),gout=n(V(E.exp)),sol=n(V(E.solt)),bin=n(V(E.bcg))+n(V(E.bcs)),bout=Q.v==null?NaN:Q.v;
+const gin=n(A(E.exp_imp,'import_kwh')),gout=n(V(E.exp)),sol=n(V(E.solt)),bout=today(E.bdis),
+// Battery in from the same Envoy lifetime counter as Battery out: URA's sun/grid split counters undercount charging
+// (5.0 / 2.0 / 1.8 kWh short on 12-21/22/23), and every missed kWh read as extra House used. Split kept as a fallback.
+bin=(v=>isNaN(v)?n(V(E.bcg))+n(V(E.bcs)):v)(today(E.bchg));
 const used=gin-gout+sol+bout-bin;const net=gin-gout;
 const it=(l,v,c='')=>`<div style="min-width:0"><div class="xs dim" style="white-space:nowrap">${l}</div><div class="${c}" style="font-size:19px;font-weight:600;white-space:nowrap">${f(v)}<span class="xs dim" style="font-weight:400"> kWh</span></div></div>`;
 const ci=n(A(E.cyc_cost,'import_kwh_cycle')),co=n(A(E.cyc_cost,'export_kwh_cycle'));
@@ -563,7 +574,7 @@ def energy(R):
     # L1 chargers (Garage A wall plugs, unmetered): the sockets URA is configured to drive (CM option energy_l1_charger_entities)
     l1s = [R.ext(x, required=False) for x in next((o.get("energy_l1_charger_entities") for o in R.entry_opts.values() if o.get("energy_l1_charger_entities")), [])]
     l1s = [x for x in l1s if x]
-    post = tile("auto", EN_POSTURE, E=dict(tou=tou, bs=bs, cost=U("sensor.ura_energy_coordinator_energy_cost_today"), exp=U("sensor.ura_energy_coordinator_energy_export_today"), exp_imp=U("sensor.ura_energy_coordinator_energy_import_today"), solt=R.ext("sensor.solar_production_today", required=False), bcg=U("sensor.ura_energy_coordinator_battery_charged_from_grid_today"), bcs=U("sensor.ura_energy_coordinator_battery_charged_from_sun_today"), bdis=R.ext("sensor.envoy_482543015950_lifetime_battery_energy_discharged", required=False), saved=U("sensor.ura_energy_coordinator_energy_savings_total_today"),
+    post = tile("auto", EN_POSTURE, E=dict(tou=tou, bs=bs, cost=U("sensor.ura_energy_coordinator_energy_cost_today"), exp=U("sensor.ura_energy_coordinator_energy_export_today"), exp_imp=U("sensor.ura_energy_coordinator_energy_import_today"), solt=R.ext("sensor.solar_production_today", required=False), bcg=U("sensor.ura_energy_coordinator_battery_charged_from_grid_today"), bcs=U("sensor.ura_energy_coordinator_battery_charged_from_sun_today"), bdis=R.ext("sensor.envoy_482543015950_lifetime_battery_energy_discharged", required=False), bchg=R.ext("sensor.envoy_482543015950_lifetime_battery_energy_charged", required=False), saved=U("sensor.ura_energy_coordinator_energy_savings_total_today"),
                                            sit=U("sensor.ura_energy_coordinator_energy_situation"), grid=R.ext("binary_sensor.enpower_482348004678_grid_status"),
                                            inc=U("sensor.ura_energy_coordinator_inclement_state"), cyc_saved=U("sensor.ura_energy_coordinator_energy_savings_total_this_cycle"),
                                            cyc_cost=U("sensor.ura_energy_coordinator_energy_cost_this_cycle"), bill=U("sensor.ura_energy_coordinator_predicted_bill"),

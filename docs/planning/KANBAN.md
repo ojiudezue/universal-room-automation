@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-27T11:17:17-06:00_ - _Data commit: `dac7cfeb6192`_ - _last_reconciled: 2026-12-27_
+_Generated: 2026-12-27T11:34:07-06:00_ - _Data commit: `12a0fec1eae8`_ - _last_reconciled: 2026-12-27_
 
 
 ## Columns
@@ -1053,11 +1053,11 @@ _created 2026-10-04 01:00 · updated 2026-12-27 11:14 · refined_
 
 ### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
-_created 2026-12-05 02:10 · updated 2026-12-27 11:33_
+_created 2026-12-05 02:10 · updated 2026-12-27 11:41_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
 - **Next:** Me: (1) D4 CPU gate on the real build (harness per reference_panel_cpu_gate_harness; Master, Study A, Media; Homelab pauses ks-watchdog first; Master in daytime only); (2) build reviews A + B (plan Reviews) on the v9 generator; (3) READM...
 - **Parsimony:** [BUILD (design first: outline + 2 reviews + 2 prototypes)] ura-v8 is dense and utilitarian; the house's intelligence isn't legible at a glance.
-- **Forensic keys (28):**
+- **Forensic keys (29):**
   - `tier`: 2
   - `operator_2026_12_05_v9_brief`: Lovelace + custom cards (not React); 4 reference images (wall tablet + phone, photo hero, Electra price bar, car charging, lights, weather, vacuum, ventilation, room pages for garage/bedroom); leave-out discipline is the main design act.
   - `operator_2026_12_05_differentiation`: Operator: 'We have to make sure to balance simple with the power of URA. If every HA instance's dashboard can look like ours then whats the point?' -> design rule: the polish is table stakes; every tab leads with URA's reasoning layer (w...
@@ -1086,6 +1086,7 @@ _created 2026-12-05 02:10 · updated 2026-12-27 11:33_
   - `INSTANCE_2026_12_21_android_tab_bar`: Operator screenshot (Wigton, Android phone, HA app): the phone bottom tab bar sat under Android's own navigation buttons (back / recents drawn over the icons). Cause: bar pinned at bottom:0, fixed 58px, ignoring the screen-edge inset. FI...
   - `INSTANCE_2026_12_21_charger_only_energy_page`: Found while saving: since Energy was switched on at Wigton for the car charger only (v5.109.1), the generator added Madrone's battery/solar Energy page and refused every Wigton save (UNRESOLVED: Envoy/SPAN/battery sensors). FIXED: the En...
   - `INSTANCE_2026_12_27_admin_tabs`: Operator 12-27: 'No setup tab at wigton... More tabs at Madrone and all tabs show'. Cause: Health and Setup nav buttons were gated to the HA OWNER account only (views.py rail, user condition [owner]); at Wigton the owner is Omonele, so O...
+  - `INSTANCE_2026_12_27_house_used`: Operator 12-27 (screenshot, phone in Lagos): Energy tab 'House used' 59.8 kWh, 'higher than normal and the enlighten and emporia... usually wrong at end of day'. Ground truth (recorder + Envoy lifetime counters, read-only): Battery out s...
 
 ## 🔍 Review (1)
 _under review_
