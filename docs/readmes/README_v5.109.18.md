@@ -48,3 +48,15 @@ OC-SHADOW-SAMPLES-EMPTY-1: digest-deferred AI findings are rebuilt every cycle a
 - `repairs`: `external_url_unreachable` absent after the first probe.
 - Wigton `sensor` memory baseline lists rooms; Madrone unchanged.
 - No AI-layer finding pages CRITICAL (notification_log).
+
+## Validated 2026-12-27 (post-restart, both houses restarted 12:32 CST)
+| Criterion | Result | Evidence |
+|---|---|---|
+| Installed at both houses | PASS | `update.universal_room_automation_update` installed_version v5.109.18 at Madrone and Wigton (marketplace install via websocket `marketplace/repository/install`; the `update.install` service returned "No update available" until `marketplace/repository/refresh` ran) |
+| No URA errors after restart | PASS | supervisor core log scan: no `universal_room_automation` ERROR/Traceback lines after restart |
+| `external_url_unreachable` repair cleared | PASS | `.storage/repairs.issue_registry` holds no external_url issue at either house (Madrone's had been open since 12-17) |
+| Phone push shows the perimeter photo | PENDING organic | needs the next perimeter alert; check the companion payload `image` = `/media/local/ura/snapshots/<file>` and the photo on the phone |
+| Pushover attachment | as-expected, not exercised | Pushover is off for perimeter alerts by the person's routing; proven in-suite (`test_nm_push_image_form.py`) |
+| AI findings never page CRITICAL | PENDING organic | next tier2_llm finding; proven in-suite (`test_optimizer_meta_never_pages.py`) |
+
+Full suite before deploy: 26,539 passed / 4 failed. Three were `test_nm_life_safety_slot_precedence.py` DB-ack tests that pass alone and on the pre-merge base (write-queue timing flake under load, not this change); one was `test_garage_auto_d1_d2.py::test_companion_push_carries_extra_actions`, caused by this change (a stand-in sender object lacked the new helper) and fixed in 2f8794d2f by calling the helpers through the class (941 sender-touching tests green after).
