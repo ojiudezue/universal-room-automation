@@ -1,0 +1,33 @@
+{
+  "format_version": "2.1",
+  "entry_id": "485",
+  "author": "ojiudezue",
+  "session_id": "claude_20261227_wa_rate_cap",
+  "timestamp": "2026-12-27T21:21:15Z",
+  "type": "counseling",
+  "weight": "significant",
+  "title": "Second WhatsApp line went live without a send-rate cap; a per-line cap is being built, and NM settings were found to need a restart to apply",
+  "summary": "After v5.109.19 the second line (..7544) carries URA alerts. The homelab session pointed out the line was banned on 12-06 about an hour after automated sends began and now also carries Hermes. URA had no WhatsApp rate cap (measured peak 100/hour on 12-21). Building a per-line cap (1 per 30 s, 20 per hour, life-safety exempt, over-cap skipped to push). Switching the option on also exposed that NM reads its settings only at integration setup, so an options save needs a restart.",
+  "why": "The existing NM token bucket is shared across channels at ~360/hour and drops over-cap sends, so no knob setting fixes it without throttling push. Ban risk on a line that also carries the operator's assistant makes even a rare storm costly. The restart finding came from live validation: the options diff showed only the sender key changed, yet NM diagnostics kept the old value until restart. A review claim that a CM save rebuilds NM was wrong and had been copied into the README and NM doc.",
+  "alternatives_considered": [
+    "Tighten the shared token bucket: rejected, throttles push and drops",
+    "Hold the second line until a cap exists: operator had approved on-at-deploy and said the ban was stale; the cap follows as a fast patch",
+    "Parent-entry reload on NM option saves: rejected in favour of live reads (parent reload has a watchdog-restart hazard)"
+  ],
+  "implications": "Until v5.109.20 lands, a perimeter storm could exceed the old ban-era limits on a line Hermes depends on. NM option changes other than live-read knobs still need a restart; the build produces a table of which reads are startup copies. Scripted options-flow saves must fill multi-step forms from stored values (the people step does not prefill) and diff before/after.",
+  "confidence": "high",
+  "revisit_trigger": "If WhatsApp flags or bans ..7544 again, drop the cap lower or move alerts back to the main line; if more NM settings prove startup-only, sweep them in NM-OPTIONS-STALE-UNTIL-RESTART-1.",
+  "refs": {
+    "cards": [
+      "NM-WHATSAPP-SECOND-LINE-SENDER-1",
+      "NM-OPTIONS-STALE-UNTIL-RESTART-1"
+    ],
+    "entries": [
+      "482",
+      "484"
+    ],
+    "files": [
+      "docs/readmes/README_v5.109.19.md"
+    ]
+  }
+}
