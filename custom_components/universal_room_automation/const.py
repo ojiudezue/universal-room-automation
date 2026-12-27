@@ -5163,6 +5163,14 @@ CONF_NM_COMPANION_ENABLED: Final = "nm_companion_enabled"
 CONF_NM_COMPANION_SEVERITY: Final = "nm_companion_severity"
 CONF_NM_WHATSAPP_ENABLED: Final = "nm_whatsapp_enabled"
 CONF_NM_WHATSAPP_SEVERITY: Final = "nm_whatsapp_severity"
+# NM-WHATSAPP-SECOND-LINE-SENDER-1 (rung 2, options flow): the wa_bridge config
+# entry id NM sends WhatsApp alerts from, so they arrive from a second number
+# and the phone notifies. Sentinel "default" (or empty/absent) = no
+# config_entry_id in the payload: the bridge's first loaded entry sends, which
+# is the pre-cycle behaviour and the kill value. Deliberately NOT in
+# OPTIONS_RELOAD_SUPPRESS_KEYS: a save reloads the CM entry so NM rebuilds.
+CONF_NM_WHATSAPP_SENDER_ENTRY: Final = "nm_whatsapp_sender_entry"
+NM_WHATSAPP_SENDER_DEFAULT: Final = "default"
 CONF_NM_IMESSAGE_ENABLED: Final = "nm_imessage_enabled"
 CONF_NM_IMESSAGE_SEVERITY: Final = "nm_imessage_severity"
 CONF_NM_TTS_ENABLED: Final = "nm_tts_enabled"

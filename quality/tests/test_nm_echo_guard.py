@@ -22,6 +22,8 @@ import textwrap
 from collections import deque
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 
 HERE = os.path.dirname(__file__)
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -138,19 +140,22 @@ def test_ring_buffer_bounded():
 # ---------------------------------------------------------------------------
 # Source anchors — hook sites must stay wired
 # ---------------------------------------------------------------------------
-def test_process_inbound_checks_echo_before_command_parse():
-    src = _load_fn(NM_SRC, "_process_inbound_reply", is_async=True)
-    assert src is not None
-    echo_at = src.index("_is_self_echo")
-    parse_at = src.index("RESPONSE_COMMANDS.get")
-    assert echo_at < parse_at, "echo drop must precede command parsing"
-    # Review A M-3: the incident pathology was the SILENCE branch firing
-    # on an echo — pin that echo drop precedes the silence check too.
-    assert echo_at < src.index("_silence_until"), (
-        "echo drop must precede the silenced auto-reply branch"
-    )
-    # Drop applies to the two loop-capable channels.
-    assert '"imessage", "whatsapp"' in src
+@pytest.mark.parametrize("channel", ["whatsapp", "imessage"])
+@pytest.mark.parametrize("text", ["3", "stop", "status"])
+def test_process_inbound_checks_echo_before_command_parse(channel, text):
+    """Behavioural (v5.109.20 fix-up; replaces a source-order grep): an
+    inbound equal to a just-sent body is dropped as an echo before command
+    parsing — the silence command does not silence, status does not reply."""
+    import nm_diag_harness as _h
+
+    nm = _h.make_nm()
+    nm._record_outbound_text(text)
+    out = _h.run(nm._process_inbound_reply(_h.PERSON, channel, text))
+    assert out == ""
+    assert nm._inbound_by_command.get("echo") == 1
+    assert nm._silence_until is None
+    assert nm.hass.services.async_call.call_count == 0
+    assert nm._test_db.log_inbound.call_count == 0
 
 
 # --------------------------------------------------------------------------
@@ -185,7 +190,7 @@ def _real_nm(monkeypatch):
     hass = _tnm._make_hass()
     nm = _tnm.NotificationManager(hass, _tnm._make_config())
     nm._dry_run_active = False
-    nm._wa_bridge_ready = lambda: (True, "connected")
+    nm._wa_bridge_ready = lambda entry_id=None: (True, "connected")
     nm._update_channel_health = lambda *a, **k: None
     return nm
 
@@ -255,13 +260,16 @@ def test_failed_send_does_not_remove_slot_restamped_by_later_send(_real_nm):
     assert list(nm._recent_outbound_texts) == [("hello", seed_b[0])]
 
 
-def test_send_reply_routes_through_recording_senders():
-    """Review A M-5: rail 1 is self-consistent only if every URA reply
-    goes out via a recording sender."""
-    src = _load_fn(NM_SRC, "_send_reply", is_async=True)
-    assert src is not None
-    assert '_send_imessage("URA"' in src
-    assert '_send_whatsapp("URA"' in src
+@pytest.mark.parametrize("channel", ["whatsapp", "imessage"])
+def test_send_reply_routes_through_recording_senders(channel):
+    """Review A M-5 (behavioural since v5.109.20): every URA reply goes
+    out via a recording sender, so its echo is recognised."""
+    import nm_diag_harness as _h
+
+    nm = _h.make_nm()
+    _h.run(nm._send_reply(_h.PERSON, channel, "hello there"))
+    assert nm.hass.services.async_call.call_count == 1
+    assert nm._is_self_echo(_body(channel, "URA", "hello there"))
 
 
 def test_log_and_reply_rate_limit_gates_send_not_processing():
@@ -362,13 +370,20 @@ def test_knob_defaults_present():
     assert '"safe_word_window_rejected"' in NM_SRC
 
 
-def test_echo_drop_counts_in_inbound_telemetry():
-    """Review A M-1: dropped echoes stay visible in inbound totals."""
-    src = _load_fn(NM_SRC, "_process_inbound_reply", is_async=True)
-    assert src is not None
-    echo_block = src[src.index("_is_self_echo"): src.index("RESPONSE_COMMANDS.get")]
-    assert "_inbound_today_count += 1" in echo_block
-    assert '"echo"' in echo_block
+@pytest.mark.parametrize("channel", ["whatsapp", "imessage"])
+def test_echo_drop_counts_in_inbound_telemetry(channel):
+    """Review A M-1 (behavioural since v5.109.20): dropped echoes stay
+    visible in inbound totals."""
+    import nm_diag_harness as _h
+
+    nm = _h.make_nm()
+    nm._record_outbound_text("thanks")
+    today0 = nm._inbound_today_count
+    ch0 = nm._inbound_by_channel.get(channel, 0)
+    _h.run(nm._process_inbound_reply(_h.PERSON, channel, "thanks"))
+    assert nm._inbound_today_count == today0 + 1
+    assert nm._inbound_by_channel.get(channel) == ch0 + 1
+    assert nm._inbound_by_command.get("echo") == 1
 
 
 def test_counter_surfaced_on_sensor():

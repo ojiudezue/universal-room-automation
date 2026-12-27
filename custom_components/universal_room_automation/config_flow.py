@@ -9683,6 +9683,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             CONF_NM_PUSHOVER_ENABLED, CONF_NM_PUSHOVER_SEVERITY, CONF_NM_PUSHOVER_SERVICE,
             CONF_NM_COMPANION_ENABLED, CONF_NM_COMPANION_SEVERITY,
             CONF_NM_WHATSAPP_ENABLED, CONF_NM_WHATSAPP_SEVERITY,
+            CONF_NM_WHATSAPP_SENDER_ENTRY, NM_WHATSAPP_SENDER_DEFAULT,
             CONF_NM_IMESSAGE_ENABLED, CONF_NM_IMESSAGE_SEVERITY,
             CONF_NM_TTS_ENABLED, CONF_NM_TTS_SEVERITY, CONF_NM_TTS_SPEAKERS,
             CONF_NM_LIGHTS_ENABLED, CONF_NM_LIGHTS_SEVERITY, CONF_NM_ALERT_LIGHTS,
@@ -9718,7 +9719,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     derived = False
             return self._get_current(key, derived)
 
-        data_schema = vol.Schema({
+        _fields: dict = {
             vol.Optional(
                 CONF_NM_PUSHOVER_ENABLED,
                 default=_enabled_default(CONF_NM_PUSHOVER_ENABLED, "pushover"),
@@ -9753,6 +9754,33 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             ): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=severity_options, mode=selector.SelectSelectorMode.DROPDOWN)
             ),
+        }
+        # NM-WHATSAPP-SECOND-LINE-SENDER-1 D1: the sending line, chosen by
+        # wa_bridge config entry id from the registry (never by title).
+        # Omitted when the install has no wa_bridge entries.
+        _wa_entries = list(self.hass.config_entries.async_entries("wa_bridge"))
+        if _wa_entries:
+            _sender_options = [
+                {"value": NM_WHATSAPP_SENDER_DEFAULT, "label": "Default (first bridge)"},
+            ] + [
+                {"value": e.entry_id, "label": e.title or e.entry_id}
+                for e in _wa_entries
+            ]
+            _known = {o["value"] for o in _sender_options}
+            _cur = self._get_current(
+                CONF_NM_WHATSAPP_SENDER_ENTRY, NM_WHATSAPP_SENDER_DEFAULT,
+            ) or NM_WHATSAPP_SENDER_DEFAULT
+            if _cur not in _known:
+                _cur = NM_WHATSAPP_SENDER_DEFAULT  # stored id no longer exists
+            _fields[vol.Optional(
+                CONF_NM_WHATSAPP_SENDER_ENTRY, default=_cur,
+            )] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=_sender_options,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            )
+        _fields.update({
             vol.Optional(
                 CONF_NM_IMESSAGE_ENABLED,
                 default=_enabled_default(CONF_NM_IMESSAGE_ENABLED, "imessage"),
@@ -9796,6 +9824,7 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 selector.EntitySelectorConfig(domain="light", multiple=True)
             ),
         })
+        data_schema = vol.Schema(_fields)
 
         return self.async_show_form(
             step_id="coordinator_notifications",
