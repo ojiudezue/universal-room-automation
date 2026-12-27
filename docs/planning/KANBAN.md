@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-27T11:56:20-06:00_ - _Data commit: `2508f794b4a8`_ - _last_reconciled: 2026-12-27_
+_Generated: 2026-12-27T11:56:43-06:00_ - _Data commit: `129f0bae3dc2`_ - _last_reconciled: 2026-12-27_
 
 
 ## Columns
@@ -12,8 +12,8 @@ _Generated: 2026-12-27T11:56:20-06:00_ - _Data commit: `2508f794b4a8`_ - _last_r
 | 📥 Inbox | 0 |
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 15 |
-| 📝 Planned | 34 |
-| 🔨 In progress | 9 |
+| 📝 Planned | 33 |
+| 🔨 In progress | 10 |
 | 🔍 Review | 1 |
 | ⏸️ Waiting on operator | 45 |
 | ⏳ Waiting on me (Claude) | 4 |
@@ -247,7 +247,7 @@ _updated 2026-10-21 22:05_
   - `verified_capabilities`: Per-room MQTT identity already fleet-safe: clientId wall-tablet-<room>, topics home/wallpanel/<room>/{led,sensors,status}; LWT availability; self-registers via MQTT Discovery (no YAML).
   - `orchestrator_assessment`: HIGHEST VALUE IS THE SENSORS, NOT THE CONTROL SURFACE. Per-room lux is a first-class input URA's lighting logic already consumes; a tablet in every room is a lux+temp+humidity fleet arriving for free. That likely beats the quick-action U...
 
-## 📝 Planned (34)
+## 📝 Planned (33)
 _has plan / acceptance_
 
 ### `DASH-ANOMALY-COVERAGE-BADGE-1` - PWA badge shows anomaly severity only: add coverage (e.g. HVAC 3/5 partial) so blind coordinators are visible without reading attributes — _#1 · WSJF 5.0 · v2 tc1 u2 /e1_
@@ -669,19 +669,7 @@ _created 2026-12-05 02:00 · updated 2026-12-10 02:09_
   - `recheck_2026_12_09_overnight`: Still waiting (HA REST ~02:03 CST): sensor.ups_battery_voltage 25.7 V, self-test 'No test initiated'. Not replaced.
   - `verified_2026_12_10_overnight`: HARDWARE DONE (recorder + HA REST, ~02:05 CST): sensor.ups_battery_voltage stepped up from 25.7 V to 26.1-26.5 V at 09:48-09:50 CST 12-09 (battery swapped), sensor.ups_self_test_result 'Done and passed' at 10:04 CST, float 27.0 V from 13...
 
-### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#27 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **notifications** - status: **planned** - approval: **explicit**
-_created 2026-12-22 14:12 · initial_
-- **Problem / Solution:**
-  - Problem: URA sends WhatsApp alerts from Oji's main number to Oji's main number. That is a chat with yourself, so the phone never makes a sound for them. Solution: let URA send through the second WhatsApp line (the 'WhatsApp 2' bridge ent...
-- **Origin:** 2026-12-22 - operator, alongside PICK A on the alert storm
-- **Why:** NM payload has no entry_id (notification_manager.py:2903-2918), so wa_bridge uses its default entry = main line -> silent self-chat. homelab-notify already sends via entry 'WhatsApp 2' (01M8Q2H4JP1MY1M7TS3CCD771M, line ..7544, consumer a...
-- **Next:** Me: Tier 2 plan (sender-entry option, entry_id in payload, inbound path from the second line, echo/replay guard, fallback), build after PERIMETER-ALERT-STORM-AWAY-1 dedup.
-- **Tags:** tier-2
-- **Parsimony:** [BUILD] URA WhatsApp alerts never make the phone notify because they are self-chat
-- **Refs:** homelab-automation docs/CONFIGS.md (alert engine homelab-notify, WhatsApp 2 entry)
-
-### `EC-ATTAIN-RATE-DUP-SAMPLE-1` - The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window — _#28 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-ATTAIN-RATE-DUP-SAMPLE-1` - The battery charge-rate window can record the same reading twice in one tick, shortening its 15-minute window — _#27 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **planned** - approval: **explicit**
 _created 2026-11-12 14:13 · updated 2026-12-27 11:12 · initial_
 - **Problem / Solution:**
@@ -694,7 +682,7 @@ _created 2026-11-12 14:13 · updated 2026-12-27 11:12 · initial_
   - `verified_2026_11_15_overnight`: STILL-REAL (code read on develop): energy_battery.py:4189 (_classify_attain_rung, every tick) and :6049 (_run_attain_branch) both call _record_attain_sample (:5055), which appends (now, soc) with no same-timestamp check; the call-site co...
   - `tier`: 2-DB
 
-### `SUITE-ORDER-POLLUTION-1` - Presence tests fail order-dependently in large batches (suite hygiene) — _#29 · WSJF 1.9 · v8 tc3 u4 /e8_
+### `SUITE-ORDER-POLLUTION-1` - Presence tests fail order-dependently in large batches (suite hygiene) — _#28 · WSJF 1.9 · v8 tc3 u4 /e8_
 thread: **platform** - status: **planned**
 _created 2026-08-18 03:00 · updated 2026-12-25 09:35 · refined_
 - **Next:** Me (attended or next overnight once review < 3): apply fix_recipe_2026_12_25, run the 4-file repro + the file alone + the mutation drill, Tier-1 review, merge (test-only, no restart). Then close; test_row1_site_skips_sweep_when_lighting_...
@@ -722,7 +710,7 @@ _created 2026-08-18 03:00 · updated 2026-12-25 09:35 · refined_
   - `problem`: test_presence_coordinator + test_presence_guest_latch_and_veto_gap (D3 edge/zone-log tests) PASS in isolation but FAIL when run inside a large multi-file batch — order-dependent pollution from some other test file leaking module state. P...
   - `subsumed_note`: Subsumed under TEST-STRATEGY-REARCH-1 (pollution = section B of that investigation). Keep as the concrete pollution instance; the broader re-arch owns the fix.
 
-### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#30 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EGRESS-INTERIOR-COUNT-REINFORCE-1` - Use exterior->interior egress transitions to STRENGTHEN interior count accuracy (scope 2 of egress) — _#29 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **presence** - status: **planned** - approval: **pre_approved_gated**
 _updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -739,7 +727,7 @@ _updated 2026-09-29 01:05_
   - `d0_impact_2026_08_17`: D0 probe impact: the gate ("D1 identity accurate") CANNOT be met via faces — face coverage at egress is ~7% even post-suffix-fix. So the identity-based interior-count reinforcement is not viable on current sensing. IF cycle 3 rescopes to...
   - `coverage_ceiling_2026_08_18`: CORRECTION 2026-08-18 (operator): the ~7% figure is NOT a coverage ceiling and must not be cited as one. It came from PROBE_protect_face_egress.md which measured the WRONG camera (front door madrone_g6_entry). Most family entries are via...
 
-### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#31 · WSJF 1.6 · v7 tc4 u2 /e8_
+### `RESTART-SAFETY-DOCTRINE-1` - URA is not universally restart-safe — islands of persistence built ad hoc after each burn, no shared standard, and at least three detectors that can never reach their own threshold — _#30 · WSJF 1.6 · v7 tc4 u2 /e8_
 thread: **platform** - status: **planned** - approval: **needs_operator**
 _updated 2026-10-15 02:14_
 - **Origin:** 2026-08-21 - Operator, on the governed-excursion primitive: "Especially the restartability. I almost want to generalize that. Ura is not universally restart safe." Correct, and this session produced four independent instances without loo...
@@ -759,7 +747,7 @@ _updated 2026-10-15 02:14_
   - `SCOPE_DECISION_NO_CARD_SPRAY_2026_08_21`: The audit recommends CHECKLIST + one narrow primitive, and I agree with that shape — the existing persistence mechanisms are diverse because each is fitted to its data shape, and a shared library would flatten correct choices. The real g...
   - `INSTANCE_2026_09_16_TEARDOWN_ONLY_BASELINES`: MEASURED INSTANCE of this card's general rule, found while confirming residual B on HVAC-ANOMALY-BLIND-1 (see its MEASURED_2026_09_16 for the evidence and the method, including the immutable=1 freshness validation). Filed here as an inst...
 
-### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#32 · WSJF 1.5 · v9 tc8 u2 /e13_
+### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#31 · WSJF 1.5 · v9 tc8 u2 /e13_
 thread: **platform** - status: **planned** - approval: **explicit**
 _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
 - **Next:** Epic, open: the next slice (what poisons test_v47x_weather_manager.py in suite order) is the same production-stub shadowing class carried by TEST-SUITE-ORDER-INDEP-PRODSTUBS-1; drive it there. Keep this card as the parent of the test-ord...
@@ -801,7 +789,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
 
-### `EC-CFG-STRATEGY-FLAP-1` - URA itself flipped the battery's grid-charge switch on and off 7 times in 70 minutes on 12-20 (4 on 12-21) and the churn alarm never fired -> find why the strategy flaps and fix the alarm — _#33 · WSJF 1.4 · v5 tc4 u2 /e8_
+### `EC-CFG-STRATEGY-FLAP-1` - URA itself flipped the battery's grid-charge switch on and off 7 times in 70 minutes on 12-20 (4 on 12-21) and the churn alarm never fired -> find why the strategy flaps and fix the alarm — _#32 · WSJF 1.4 · v5 tc4 u2 /e8_
 thread: **energy** - status: **planned** - approval: **explicit**
 _created 2026-12-25 18:40 · updated 2026-12-27 11:12 · refined_
 - **Problem / Solution:**
@@ -819,7 +807,7 @@ _created 2026-12-25 18:40 · updated 2026-12-27 11:12 · refined_
   - `root_cause_2026_12_26`: MECHANISM FOUND (recorder strategy-sensor attributes 12-19..12-23 + code on develop 51166f0a3). The ladder asks 'will solar alone reach the target by 17:00?' (rung_0, energy_battery.py _classify_attain_rung ~4434-4584). It projects the O...
   - `tier`: 3
 
-### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#34 · WSJF 1.0 · v4 tc2 u2 /e8_
+### `ROUTINE-CARE-DASHBOARD-1` - "Unusual for this person" routine care surface — DASHBOARD color signature, sensor-only (no notifications) — _#33 · WSJF 1.0 · v4 tc2 u2 /e8_
 thread: **presence** - status: **planned** - approval: **unreviewed**
 _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -834,7 +822,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (9)
+## 🔨 In progress (10)
 _being built_
 
 ### `OPTIMIZER-META-NEVER-PAGES-1` - The optimizer's AI layer pages CRITICAL on all 4 channels (often at night) to complain that its own input was truncated: never page on a 'meta' finding — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -1100,6 +1088,21 @@ _created 2026-12-05 02:10 · updated 2026-12-27 11:41_
   - `INSTANCE_2026_12_21_charger_only_energy_page`: Found while saving: since Energy was switched on at Wigton for the car charger only (v5.109.1), the generator added Madrone's battery/solar Energy page and refused every Wigton save (UNRESOLVED: Envoy/SPAN/battery sensors). FIXED: the En...
   - `INSTANCE_2026_12_27_admin_tabs`: Operator 12-27: 'No setup tab at wigton... More tabs at Madrone and all tabs show'. Cause: Health and Setup nav buttons were gated to the HA OWNER account only (views.py rail, user condition [owner]); at Wigton the owner is Omonele, so O...
   - `INSTANCE_2026_12_27_house_used`: Operator 12-27 (screenshot, phone in Lagos): Energy tab 'House used' 59.8 kWh, 'higher than normal and the enlighten and emporia... usually wrong at end of day'. Ground truth (recorder + Envoy lifetime counters, read-only): Battery out s...
+
+### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#10 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **notifications** - status: **in_progress** - approval: **explicit**
+_created 2026-12-22 14:12 · updated 2026-12-27 12:04 · initial_
+- **Problem / Solution:**
+  - Problem: URA sends WhatsApp alerts from Oji's main number to Oji's main number. That is a chat with yourself, so the phone never makes a sound for them. Solution: let URA send through the second WhatsApp line (the 'WhatsApp 2' bridge ent...
+- **Origin:** 2026-12-22 - operator, alongside PICK A on the alert storm
+- **Why:** NM payload has no entry_id (notification_manager.py:2903-2918), so wa_bridge uses its default entry = main line -> silent self-chat. homelab-notify already sends via entry 'WhatsApp 2' (01M8Q2H4JP1MY1M7TS3CCD771M, line ..7544, consumer a...
+- **Next:** Planner writing docs/planning/PLANNING_nm_whatsapp_second_line_sender.md -> 1 plan review -> build -> 2 reviews -> ship.
+- **Tags:** tier-2
+- **Parsimony:** [BUILD] URA WhatsApp alerts never make the phone notify because they are self-chat
+- **Refs:** homelab-automation docs/CONFIGS.md (alert engine homelab-notify, WhatsApp 2 entry)
+- **Forensic keys (2):**
+  - `operator_2026_12_27`: Operator: 'I thought we agreed the messages would start coming from the second number to alert me. Self messages don't page. Should be config'.
+  - `config_check_2026_12_27`: Config-first: NOT config-only today. URA's WhatsApp send passes no bridge entry, so wa_bridge picks its first loaded entry (main line, self-chat). wa_bridge supports data.config_entry_id (live __init__.py _resolve_bridge 77-105). Reorder...
 
 ## 🔍 Review (1)
 _under review_
