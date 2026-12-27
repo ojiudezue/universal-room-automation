@@ -7,6 +7,11 @@ for weeks. This check GETs ``<external_url>/manifest.json`` from the HA host
 (shared aiohttp session, short timeout, no auth) once HA has started and then
 daily. A 403 served by Cloudflare (Server: cloudflare + CF-Ray) counts as
 reachable-but-locked (the public address sits behind Cloudflare mTLS).
+Limit (accepted, v5.109.18 review): with mTLS on, Cloudflare refuses this
+uncertified probe at the edge, so the check then proves only that DNS and
+the Cloudflare edge are up; a down HA or tunnel behind the lock, a WAF block
+or an Access login page all read as reachable-but-locked. URA holds no
+client certificate by design.
 Unreachable (timeout / DNS / connection error / any other non-2xx) -> one
 Repairs issue; reachable -> the issue is deleted. external_url unset -> no-op
 (debug log only). Never raises.
