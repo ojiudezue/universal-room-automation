@@ -348,7 +348,7 @@ read. Three consecutive missed verifies for the same surface
 `STATUS_STALE` was retired in v5.17.2 — a stale record now freezes its
 `verified_at` timestamp so you can see how old the last good verify was.
 
-### 2.6b Write resilience: battery witness, one episode, backoff (v5.109.18)
+### 2.6b Write resilience: battery witness, one episode, backoff (v5.109.19)
 
 Card EC-ENPHASE-CONNECTIVITY-RESILIENCE-1; plan `docs/planning/PLANNING_ec_enphase_write_resilience.md`.
 
@@ -373,7 +373,7 @@ Card EC-ENPHASE-CONNECTIVITY-RESILIENCE-1; plan `docs/planning/PLANNING_ec_enpha
   `battery_settings_update_debounced` is a wait, not a failure.
 - **Kill knobs (all `energy_const.py`):** `DEFAULT_CFG_RESEND_BASE_S <= 0` (every-tick re-send),
   `WRITE_EPISODE_PAGING_ENABLED = False` (per-signal paging), `DEFAULT_CFG_OUTCOME_CHARGE_W <= 0` (no battery
-  witness). All three at kill = the pre-v5.109.18 behaviour.
+  witness). All three at kill = the pre-v5.109.19 behaviour.
 - **Review fix-ups (same version, before ship):**
   - *URA's own change is never a rollback.* A CFG episode closes "superseded" whenever the last CFG value URA
     commanded (`_last_charge_from_grid_command`, stamped by the tick tap AND by the CoordinatorManager path that
@@ -395,13 +395,21 @@ Card EC-ENPHASE-CONNECTIVITY-RESILIENCE-1; plan `docs/planning/PLANNING_ec_enpha
     (`DEFAULT_WRITE_EPISODE_INHERIT_GAP_S`). A resolved close clears the memory, so a new failure after a
     "resolved" notice always pages again. The memory is also dropped when the command or a fresh desire flips to the
     other value (reserve: outside URA's own nudge). It never carries to the next night.
-  - *Restart.* Page state open at a restart is persisted with the verifier records. On the first sweep after boot,
-    if no episode is open for it: the wanted value is live → "resolved" notice; the desire moved → "no longer
-    needed" notice; otherwise it is adopted into an episode that sends its own close later.
+  - *Restart (round 3).* Page state open at a restart is persisted with the verifier records ({value, severity,
+    escalated, closed, reserve nudge pair}). Every restored, unclosed page goes through ONE settle point,
+    `_settle_restored_page`, called at the top of `_open_episode` (gate, evidence and sweep opens all pass through
+    it) and by the first sweep: same desire → the opening episode adopts it (no new first page, owes the close; the
+    30-min inherit gap never applies to a restored page); desire moved or a different value is opening → the old
+    page's "no longer needed" close first (queued after the write on the gate path), then a fresh episode. The sweep
+    sends "resolved" at restart only for the reserve, on the LOCAL Envoy witness; a charge-from-grid page is always
+    adopted and closed later by the live battery-power verdict (the cloud switch is never proof).
   - *In-flight.* A ledger or desire stamp older than the episode's own last send cannot supersede it (an alert in the
     middle of the value-change call, or a blind de-escalation `turn_off`, keeps its episode).
   - *Reserve nudge (round 2).* Only the nudge URA itself applied (`_reserve_last_nudge_pair`) is the same desire; a
     1-point slider move is a new desire.
+    When comparing against restored page memory, the pair stored with the page is used if the live pair is unset;
+    with no pair known at all, a value and its nudge neighbour are one desire (round 3), so a nudge alternation
+    never gets "no longer needed".
   - *Expiry notice.* "still not applied after 6 hours; URA keeps re-sending it on a backoff (next in about 5 min,
     then up to hourly)": the reopened episode restarts the schedule, so "hourly" is said only when that is true.
   - *Page queue.* Close notices queued by a value change are sent by that same call (a concurrent service call
@@ -913,7 +921,7 @@ Tuning one does not move the other.
 | v5.108.45 | EC strategy revision build 1: R1 "Keep Charge for Planned Refill" (no off-peak drain of energy a grid refill replaces, per-night latch) and R2 "Size Overnight Grid Fill" (winter pre-dawn need-sized fill, fail closed to the cap) behind one effective-buffer-target seam; HVAC pre-heat gate tracks the effective target. See §2.1. |
 | (build 2 part A, unreleased) | R2 zero-fire trip-wire (one NM per winter night the fill could not be sized) + fire-check attrs `buffer_need_sized_evaluations_tonight` / `buffer_need_last_night`; manual §2.1 corrected (no battery export today) and `NET_TOMORROW_MODEL` line corrected. |
 | v5.108.46 (EC strategy Build 2) | Summer Peak Export (R3b, ships OFF): DTG reconciler + fixed daily stop, margin 2.0, REV 6 acceptance rubric. Smart Battery Fill (R1+R2 one switch), R2 evening window, Fill Safety Margin 1.4, R2 shortfall trip-wire. Battery Efficiency Number (0.85) + Measured sensor. very_poor drain tier retired. TCOS 0.020688 (PEC tariff 2026-10-01). See §2.1. |
-| v5.109.18 | Enphase write resilience: battery-physics witness for charge-from-grid (`cfg_outcome`), one write episode with one page + one resolved notice, capped-exponential CFG re-send backoff that respects the Enphase integration's own backoff. See §2.6b. |
+| v5.109.19 | Enphase write resilience: battery-physics witness for charge-from-grid (`cfg_outcome`), one write episode with one page + one resolved notice, capped-exponential CFG re-send backoff that respects the Enphase integration's own backoff. See §2.6b. |
 
 ## Charge-onset & the turn-on surface (v3 funnel — SHIP DORMANT)
 

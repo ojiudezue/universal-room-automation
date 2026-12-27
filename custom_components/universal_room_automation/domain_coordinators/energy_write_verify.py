@@ -465,6 +465,10 @@ class WriteEpisode:
     first_page_at: Optional[datetime] = None
     # D-MED-4: one re-arm of the page latches after a resolved close.
     repaged: bool = False
+    # Fix-up round 3 D3-MED-3: an episode that adopted a restored reserve
+    # page carries the page's nudge pair (None + unknown=True: pair lost).
+    restored_pair: Optional[tuple] = None
+    restored_pair_unknown: bool = False
 
 
 def _matches_desire(commanded: int, desire: int) -> bool:
@@ -506,6 +510,16 @@ def _same_reserve_desire_tracked(a: Any, b: Any, battery: Any) -> bool:
         return pair is not None and {int(pair[0]), int(pair[1])} == {ia, ib}
     except (TypeError, ValueError, IndexError):
         return False
+
+
+def _coerce_nudge_pair(pair: Any) -> Optional[tuple[int, int]]:
+    """Fix-up round 3 D3-MED-3: a persisted nudge pair, or None."""
+    try:
+        if pair is None or len(pair) != 2:
+            return None
+        return (int(pair[0]), int(pair[1]))
+    except (TypeError, ValueError):
+        return None
 
 
 def _normalize_percent(
@@ -1533,6 +1547,7 @@ class WriteVerifier:
         NM-latch once per day. Coalesce so a standing-reverted state does
         not spam every 5 min.
         """
+        gen = int(self.__dict__.get("_teardown_gen", 0))
         try:
             battery = getattr(self._coord, "_battery", None)
             if battery is None:
@@ -1541,7 +1556,7 @@ class WriteVerifier:
                 await self._sweep_surface(battery, surface)
             # EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 D1/D2/D5: episode step.
             try:
-                await self._episodes_step(battery)
+                await self._episodes_step(battery, gen=gen)
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("episodes step raised (swallowed)", exc_info=True)
             # v5.19.0 — behavioral tripwires on the reserve surface only.
@@ -2502,8 +2517,15 @@ class WriteVerifier:
         return ep.stakes
 
     async def _open_episode(
-        self, surface: str, value: Any, now: datetime, battery: Any,
+        self, surface: str, value: Any, now: datetime, battery: Any, *,
+        sink: Optional[list] = None,
     ) -> "WriteEpisode":
+        # Fix-up round 3 D3-MED-1/2: every open (gate, evidence, sweep) first
+        # settles a restored, unclosed page for this surface: same desire →
+        # this episode adopts it; otherwise its "no longer needed" close.
+        adopt = await self._settle_restored_page(
+            surface, battery, now, value, sink=sink,
+        )
         ep = WriteEpisode(
             episode_id=f"{surface}:{value}:{now.isoformat()}",
             surface=surface,
@@ -2515,7 +2537,14 @@ class WriteVerifier:
         )
         self._refresh_stakes(ep, battery, now, force=True)
         ep.stakes_at_last_send = ep.stakes
-        self._inherit_page_memory(ep, now)
+        self._inherit_page_memory(ep, now, force=adopt)
+        if adopt:
+            # The restored page now lives in this episode (persisted from
+            # it, closed by it); consume the record so no later open can
+            # send a second close for it.
+            mem = self._page_memory().pop(surface, None) or {}
+            ep.restored_pair = _coerce_nudge_pair(mem.get("nudge_pair"))
+            ep.restored_pair_unknown = ep.restored_pair is None
         self._eps()[surface] = ep
         if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID and value is True:
             self.__dict__.setdefault("_cfg_on_dates", {})[
@@ -2568,7 +2597,65 @@ class WriteVerifier:
             "at": ep.first_page_at or ep.opened_at,
             "reason": reason,
             "closed": bool(ep.close_sent),
+            "nudge_pair": self._battery_nudge_pair(ep.surface),
         }
+
+    def _battery_nudge_pair(self, surface: str) -> Optional[tuple[int, int]]:
+        if surface != WRITE_VERIFY_SURFACE_RESERVE:
+            return None
+        battery = getattr(self._coord, "_battery", None)
+        return _coerce_nudge_pair(
+            getattr(battery, "_reserve_last_nudge_pair", None),
+        )
+
+    @staticmethod
+    def _ep_same_reserve(ep: "WriteEpisode", x: Any, battery: Any) -> bool:
+        """Reserve ``x`` is the episode's desire: the tracked rule, plus (round
+        3 D3-MED-3) for an episode that adopted a restored page while no live
+        nudge pair is known, the page's stored pair, or, if that was lost
+        too, the value's nudge neighbour."""
+        if _same_reserve_desire_tracked(x, ep.value, battery):
+            return True
+        if not _same_reserve_desire(x, ep.value) or _coerce_nudge_pair(
+            getattr(battery, "_reserve_last_nudge_pair", None),
+        ) is not None:
+            return False
+        if ep.restored_pair is not None:
+            try:
+                return set(ep.restored_pair) == {
+                    int(round(float(x))), int(round(float(ep.value))),
+                }
+            except (TypeError, ValueError):
+                return False
+        return bool(ep.restored_pair_unknown)
+
+    def _mem_same_value(
+        self, surface: str, mem: dict[str, Any], x: Any, battery: Any,
+    ) -> bool:
+        """Fix-up round 3 D3-MED-3: is ``x`` the same desire as the page
+        memory's value? Reserve: the live nudge pair, else the pair stored
+        with the page, else (pair unknown, e.g. after a restart) a value and
+        its nudge neighbour are one desire (the pre-round-2 rule)."""
+        a = mem.get("value")
+        if surface != WRITE_VERIFY_SURFACE_RESERVE:
+            return self._same_episode_value(surface, a, x, battery)
+        if a is None or x is None:
+            return False
+        pair = _coerce_nudge_pair(
+            getattr(battery, "_reserve_last_nudge_pair", None),
+        ) or _coerce_nudge_pair(mem.get("nudge_pair"))
+        if pair is None:
+            # Pair lost only across a restart; live memory keeps round 2.
+            if mem.get("reason") != "restart":
+                return self._same_episode_value(surface, a, x, battery)
+            return _same_reserve_desire(a, x)
+        try:
+            ia, ib = int(round(float(a))), int(round(float(x)))
+        except (TypeError, ValueError):
+            return False
+        return ia == ib or (
+            _same_reserve_desire(ia, ib) and set(pair) == {ia, ib}
+        )
 
     def _inherit_page_memory(
         self, ep: "WriteEpisode", now: datetime, *, force: bool = False,
@@ -2584,9 +2671,7 @@ class WriteVerifier:
         from . import energy_const as _ec  # noqa: PLC0415
         mem = self._page_memory().get(ep.surface)
         battery = getattr(self._coord, "_battery", None)
-        if not mem or not self._same_episode_value(
-            ep.surface, mem.get("value"), ep.value, battery,
-        ):
+        if not mem or not self._mem_same_value(ep.surface, mem, ep.value, battery):
             return
         if not force:
             closed_at = mem.get("closed_at") or mem.get("at")
@@ -2607,7 +2692,7 @@ class WriteVerifier:
 
     async def _close_episode(
         self, ep: "WriteEpisode", reason: str, now: datetime, *,
-        defer_page: bool = False,
+        defer_page: bool = False, sink: Optional[list] = None,
     ) -> None:
         """Close an episode. ``defer_page`` (fix-up B2 / D-LOW-1): the close
         notice is queued and sent by `flush_episode_pages` AFTER the write
@@ -2620,11 +2705,12 @@ class WriteVerifier:
             and ep.first_page is not None
             and not ep.close_sent
         ):
-            if defer_page:
+            if defer_page or sink is not None:
                 kwargs = self._episode_page_kwargs(ep, "close", now, reason=reason)
-                self.__dict__.setdefault("_deferred_episode_pages", []).append(
-                    kwargs,
-                )
+                # Round 3 LOW: a gate call queues into its OWN sink.
+                (sink if sink is not None else self.__dict__.setdefault(
+                    "_deferred_episode_pages", [],
+                )).append(kwargs)
             else:
                 await self._fire_episode_page(ep, "close", now, reason=reason)
         self._remember_pages(ep, reason, now)
@@ -2789,25 +2875,40 @@ class WriteVerifier:
         surface = WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID
         value = service == "switch.turn_on"
         ep = self._eps().get(surface)
+        mine: list = []
+        try:
+            return await self._cfg_resend_gate_inner(
+                surface, value, ep, now, battery, cfg_eid, mine,
+            )
+        finally:
+            # No await between this and the caller's `take_episode_pages`:
+            # each gate call hands over exactly the closes it raised.
+            self.__dict__.setdefault("_deferred_episode_pages", []).extend(mine)
+
+    async def _cfg_resend_gate_inner(
+        self, surface: str, value: bool, ep: Any, now: datetime,
+        battery: Any, cfg_eid: str, mine: list,
+    ) -> bool:
+        from . import energy_const as _ec  # noqa: PLC0415
         # Close pages raised here are queued and sent AFTER this write is
         # dispatched (fix-up B2): `_execute_service_action` flushes them.
         # Fix-up B1 / D-HIGH-1: a CFG change made outside this gate (the
         # CoordinatorManager evaluate path) or a desire change supersedes.
         if ep is not None and self._cfg_episode_superseded(ep, battery):
-            await self._close_episode(ep, "superseded", now, defer_page=True)
+            await self._close_episode(ep, "superseded", now, sink=mine)
             ep = None
         # 3. Value change: always sent; the prior episode is superseded.
         if ep is not None and bool(ep.value) != value:
-            await self._close_episode(ep, "superseded", now, defer_page=True)
+            await self._close_episode(ep, "superseded", now, sink=mine)
             ep = None
         # 4. Expired → treated as no episode.
         if ep is not None and (now - ep.opened_at).total_seconds() >= float(
             _ec.DEFAULT_WRITE_EPISODE_MAX_S
         ):
-            await self._close_episode(ep, "expired", now, defer_page=True)
+            await self._close_episode(ep, "expired", now, sink=mine)
             ep = None
         if ep is None:
-            ep = await self._open_episode(surface, value, now, battery)
+            ep = await self._open_episode(surface, value, now, battery, sink=mine)
             self._episode_record_send(ep, now, "open", ep.stakes)
             return False
         # Fix-up B3: an episode with no send yet (opened from verifier
@@ -3413,7 +3514,7 @@ class WriteVerifier:
             and surface == WRITE_VERIFY_SURFACE_RESERVE
             and ledger is not None
             and ep.value is not None
-            and not _same_reserve_desire_tracked(ledger, ep.value, battery)
+            and not self._ep_same_reserve(ep, ledger, battery)
         ):
             await self._close_episode(ep, "superseded", now)
             ep = None
@@ -3451,7 +3552,10 @@ class WriteVerifier:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("episode cloud-confirm raised", exc_info=True)
 
-    async def _episodes_step(self, battery: Any, now: Optional[datetime] = None) -> None:
+    async def _episodes_step(
+        self, battery: Any, now: Optional[datetime] = None,
+        gen: Optional[int] = None,
+    ) -> None:
         """Per verify sweep: expiry, reserve supersession, the D1 sample +
         outcome, stakes, paging; then the D5 zero-fire trip-wire."""
         if not self._episodes_enabled():
@@ -3460,7 +3564,11 @@ class WriteVerifier:
         now = now or dt_util.utcnow()
         # A live sweep means the coordinator is (re)set up: re-allow page
         # tasks after a teardown + re-setup of the same verifier (B-LOW-2).
-        self._episode_pages_torn_down = False
+        # Round 3 LOW: only a sweep that STARTED after the latest teardown
+        # (its generation, captured before its first await) may re-allow.
+        cur = int(self.__dict__.get("_teardown_gen", 0))
+        if gen is None or gen == cur:
+            self._episode_pages_torn_down = False
         await self._settle_page_memory(battery, now)
         for surface in list(self._eps()):
             ep = self._eps().get(surface)
@@ -3476,7 +3584,7 @@ class WriteVerifier:
                 # Fix-up A-HIGH-1: the plain/nudge alternation of one
                 # desire is not a new command.
                 if cmd is not None and ep.value is not None and not (
-                    _same_reserve_desire_tracked(cmd, ep.value, battery)
+                    self._ep_same_reserve(ep, cmd, battery)
                 ):
                     await self._close_episode(ep, "superseded", now)
                     continue
@@ -3490,19 +3598,21 @@ class WriteVerifier:
             await self._episode_evaluate(ep, battery, now)
         await self._cfg_witness_silent_check(now)
 
-    def _memory_value_flipped(self, surface: str, value: Any, battery: Any) -> bool:
+    def _memory_value_flipped(
+        self, surface: str, mem: dict[str, Any], battery: Any,
+    ) -> bool:
         """Fix-up round 2 D2-MED-1: the command or a FRESH desire now wants a
         different value than the remembered one (CFG: the opposite value;
         reserve: a value outside the tracked nudge band)."""
         if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
             cmd = getattr(battery, "_last_charge_from_grid_command", None)
             des = getattr(battery, "_last_charge_from_grid_desired", None)
-            same = lambda x: bool(x) == bool(value)  # noqa: E731
+            same = lambda x: bool(x) == bool(mem.get("value"))  # noqa: E731
         else:
             cmd = getattr(battery, "_last_reserve_level", None)
             des = getattr(battery, "_last_reserve_level_desired", None)
-            same = lambda x: _same_reserve_desire_tracked(  # noqa: E731
-                x, value, battery,
+            same = lambda x: self._mem_same_value(  # noqa: E731
+                surface, mem, x, battery,
             )
         if cmd is not None and not same(cmd):
             return True
@@ -3510,50 +3620,84 @@ class WriteVerifier:
             des is not None and not same(des) and self._desire_stamp_fresh(battery)
         )
 
-    def _wanted_value_live(self, surface: str, value: Any, battery: Any) -> bool:
-        if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
-            live, _at = self._cfg_cloud_switch(battery)
-            return live is not None and bool(live) == bool(value)
+    def _reserve_value_live(self, value: Any, battery: Any) -> bool:
+        """Restart close-out evidence, reserve only: the LOCAL Envoy witness
+        confirms the value. Fix-up round 3 D3-HIGH-1: CFG has no restart
+        close-out; its restored page is always adopted and the live D1
+        battery-power verdict closes it (the cloud switch is never proof)."""
         return self._local_confirms(battery, value)
 
+    def _restored_episode(
+        self, surface: str, mem: dict[str, Any], now: datetime,
+    ) -> "WriteEpisode":
+        value = mem.get("value")
+        at = mem.get("at") or now
+        ep = WriteEpisode(
+            episode_id=str(
+                mem.get("episode_id") or f"{surface}:{value}:{at.isoformat()}"
+            ),
+            surface=surface, value=value, opened_at=at,
+            slot_anchor=at, epoch_at=at, unlanded_since=at,
+        )
+        ep.first_page = mem.get("first_page")
+        ep.escalated = bool(mem.get("escalated"))
+        ep.first_page_at = at
+        return ep
+
+    async def _settle_restored_page(
+        self, surface: str, battery: Any, now: datetime,
+        value: Any = None, *, sink: Optional[list] = None,
+    ) -> bool:
+        """Fix-up round 3: the ONE settle point for a restored, unclosed page
+        (``reason == "restart"``). Called before any episode for the surface
+        opens (`_open_episode`: gate, evidence, sweep). Returns True when the
+        episode about to open (for ``value``; None = the page's own value)
+        must ADOPT the page (no new first page, owes the close; never subject
+        to the inherit gap). When the desire moved or ``value`` is a
+        different desire, the old page gets its "no longer needed" close
+        (queued into ``sink`` when given) and is dropped → False."""
+        mem = self._page_memory().get(surface)
+        if not mem or mem.get("reason") != "restart" or mem.get("closed"):
+            return False
+        moved = self._memory_value_flipped(surface, mem, battery) or (
+            value is not None
+            and not self._mem_same_value(surface, mem, value, battery)
+        )
+        if not moved:
+            return True
+        old = self._restored_episode(surface, mem, now)
+        await self._close_episode(old, "superseded", now, sink=sink)
+        self._page_memory().pop(surface, None)
+        return False
+
     async def _settle_page_memory(self, battery: Any, now: datetime) -> None:
-        """Fix-up round 2 B-HIGH-1 + D2-MED-1, once per verify sweep, for each
-        surface with page memory and NO open episode:
-        - a restored page (``restart``, close notice not yet sent): desire
-          moved → "no longer needed" close; wanted value live → "resolved"
-          close; else adopt it into an episode (it pages its close later);
+        """Once per verify sweep, for each surface with page memory and NO
+        open episode:
+        - a restored page (``restart``, close not yet sent): settled by
+          `_settle_restored_page`; if still wanted, reserve whose LOCAL
+          witness shows the value → "resolved" close; otherwise (and always
+          for CFG, D3-HIGH-1) adopted into an episode that pages its close;
         - otherwise a flipped command / fresh desire drops the memory."""
         mem_all = self._page_memory()
         for surface in list(mem_all):
             mem = mem_all.get(surface)
             if not mem or surface in self._eps():
                 continue
-            value = mem.get("value")
-            flipped = self._memory_value_flipped(surface, value, battery)
             if mem.get("reason") == "restart" and not mem.get("closed"):
-                at = mem.get("at") or now
-                ep = WriteEpisode(
-                    episode_id=str(
-                        mem.get("episode_id") or f"{surface}:{value}:{at.isoformat()}"
-                    ),
-                    surface=surface, value=value, opened_at=at,
-                    slot_anchor=at, epoch_at=at, unlanded_since=at,
-                )
-                ep.first_page = mem.get("first_page")
-                ep.escalated = bool(mem.get("escalated"))
-                ep.first_page_at = at
-                if flipped:
-                    await self._close_episode(ep, "superseded", now)
-                    mem_all.pop(surface, None)
-                elif self._wanted_value_live(surface, value, battery):
+                if not await self._settle_restored_page(surface, battery, now):
+                    continue
+                value = mem.get("value")
+                if (
+                    surface == WRITE_VERIFY_SURFACE_RESERVE
+                    and self._reserve_value_live(value, battery)
+                ):
+                    ep = self._restored_episode(surface, mem, now)
                     ep.outcome = OUT_LANDED
                     await self._close_episode(ep, "landed", now)
                 else:
-                    new = await self._open_episode(surface, value, now, battery)
-                    if new.first_page is None:  # not adopted (value mismatch)
-                        self._inherit_page_memory(new, now, force=True)
+                    await self._open_episode(surface, value, now, battery)
                 continue
-            if flipped:
+            if self._memory_value_flipped(surface, mem, battery):
                 mem_all.pop(surface, None)
 
     async def _cfg_witness_silent_check(self, now: datetime) -> None:
@@ -3659,6 +3803,9 @@ class WriteVerifier:
                         "closed": bool(ep.close_sent),
                         "at": at.isoformat(),
                         "reason": "restart",
+                        "nudge_pair": (
+                            self._battery_nudge_pair(surface) or ep.restored_pair
+                        ),
                     }
                     continue
                 mem = self._page_memory().get(surface)
@@ -3666,7 +3813,7 @@ class WriteVerifier:
                     pages[surface] = {
                         **{k: mem.get(k) for k in (
                             "value", "first_page", "escalated", "closed",
-                            "reason", "episode_id",
+                            "reason", "episode_id", "nudge_pair",
                         )},
                         "at": mem["at"].isoformat(),
                         "closed_at": (
@@ -3713,6 +3860,7 @@ class WriteVerifier:
                 "closed": bool(d.get("closed")),
                 "at": at,
                 "reason": str(d.get("reason") or "restart"),
+                "nudge_pair": _coerce_nudge_pair(d.get("nudge_pair")),
             }
 
     def restore_records_from_persist(
@@ -3769,6 +3917,7 @@ class WriteVerifier:
         async_call_later handles do not leak past coordinator lifetime.
         """
         self._episode_pages_torn_down = True
+        self._teardown_gen = int(self.__dict__.get("_teardown_gen", 0)) + 1
         for task in list(self.__dict__.get("_episode_page_tasks") or ()):
             try:
                 if not task.done():

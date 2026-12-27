@@ -1,4 +1,4 @@
-# URA v5.109.18: Enphase write resilience (battery witness, one page per episode, CFG backoff)
+# URA v5.109.19: Enphase write resilience (battery witness, one page per episode, CFG backoff)
 
 Card: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1
 
@@ -127,8 +127,31 @@ Orchestrator decisions ("Page once. Page when resolved."; a new failure after a 
    to the 15-min persist cadence; the residual is a duplicate first page after an unclean stop within 15 min of a
    page.
 
-Known residual: `_reserve_last_nudge_pair` is RAM-only, so the first nudge-valued send after a restart reads as a new
-desire (at worst one extra "no longer needed" + first page pair).
+Known residual (round 2, fixed in round 3 item 3): `_reserve_last_nudge_pair` was RAM-only.
+
+## Review fix-ups round 3 (framing D re-pass, `docs/reviews/code-review/v5.109.18_ec_write_resilience_round2_D.md`)
+Version note: this release moved from v5.109.18 to **v5.109.19** (v5.109.18 shipped separately: push image form,
+URL check, memory baseline, AI cap). Review record filenames keep the v5.109.18 prefix.
+
+Design: the restart-memory surface leaked in rounds 1, 2 and 3 because restored pages were settled in the sweep
+only, while the gate and evidence paths could open an episode first. Round 3 routes every restored, unclosed page
+through ONE function, `_settle_restored_page`, called at the top of `_open_episode` (so every open path passes it)
+and by the sweep. Persisted record = {value, severity, escalated, closed, reason, nudge pair}.
+1. **D3-HIGH-1.** No restart "resolved" for charge-from-grid on the cloud switch: the CFG page is always adopted
+   into an episode and the live battery-power verdict (D1) closes it (landed close) or keeps it open (never landed:
+   no second page). The reserve keeps its restart close-out on the local Envoy witness.
+2. **D3-MED-1.** Same value opening first (gate tick or evidence) adopts the restored page, regardless of downtime
+   (the 30-min inherit gap never applies to a restored page). No second first page.
+3. **D3-MED-2.** A different value opening first sends the restored page's "no longer needed" close first (queued
+   after the write on the gate path), then opens fresh.
+4. **D3-MED-3.** The nudge pair is persisted with the page; when neither the live nor the stored pair is known, a
+   value and its nudge neighbour are one desire (pre-round-2 rule, scoped to page-memory comparisons only).
+5. **LOW teardown.** `cancel_all` bumps a teardown generation; a sweep re-allows page tasks only if it started
+   (captured the generation before its first await) after the latest teardown.
+6. **LOW close ownership.** Each gate call queues its closes into its own list and hands them over at return (no
+   await between that and the caller's take), so a concurrent call can no longer take them.
+Existing test `test_restart_write_landed_during_restart_gets_resolved_close` (round 2) pinned the cloud-only
+resolved close (the D3-HIGH-1 defect); it now asserts the close comes from the battery verdict.
 
 ## Live Validation (prospective)
 - **D1:** next CFG charge: `cfg_outcome` = `landed` within 8 min of the ON dispatch. `undecided_no_power` while all

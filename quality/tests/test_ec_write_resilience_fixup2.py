@@ -74,9 +74,16 @@ async def test_restart_write_landed_during_restart_gets_resolved_close(
     set_cloud_cfg(c2, clock, "off")
     await strategy_tick(c2, s2, clock, False)      # live == desire: no send
     assert cfg_calls(c2) == []
+    # Round 3 D3-HIGH-1: never "resolved" on the cloud switch alone; the
+    # adopted episode's battery verdict closes it once the OFF window passes.
+    assert pages(c2) == []
+    for t in (2700, 3000):
+        at(c2, clock, t)
+        await sweep(c2, clock)
     ps = pages(c2)
     assert [(p["severity"], p.get("quiet", False), p["title"]) for p in ps] == [
         ("critical", True, "Charge from grid write resolved")]
+    assert "landed" in ps[0]["message"]
     assert CFG not in c2._write_verifier._page_memory()
     # a second sweep sends nothing more
     await sweep(c2, clock)
