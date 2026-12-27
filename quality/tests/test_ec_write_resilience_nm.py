@@ -135,3 +135,15 @@ async def test_other_hazard_still_repeats(monkeypatch, repeat_all):
     await rig.arm("intruder")
     assert rig.nm.alert_state == AlertState.REPEATING
     assert rig.rows(SKIP) == []
+
+
+@pytest.mark.asyncio
+async def test_nm_summary_only_honours_explicit_stop(real_schema_db, monkeypatch):
+    """v5.109.18 fix-up (Review C NM2b): a recipient whose routing sends this
+    alert nowhere (`_v1_explicit_stop`) gets no summary row, and nothing is
+    pushed."""
+    nm, db, sends = build(real_schema_db, live_cfg([person()]), quiet=False)
+    monkeypatch.setattr(nm, "_v1_explicit_stop", lambda *a, **k: True)
+    assert await notify(nm, HAZ, Severity.HIGH, "late", summary_only=True) is False
+    assert sends.calls == []
+    assert held(real_schema_db, OJI) == []
