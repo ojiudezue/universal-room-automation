@@ -259,3 +259,5 @@ The operator asked that an acknowledged, still-present alarm stop paging. Three 
 
 
 **2026-12-27, WhatsApp second line.** Alerts that arrive as a chat with yourself never ring, so URA will send from the second WhatsApp line instead, as a setting switched on at deploy. That line also carries Hermes, so in that chat URA acts on the safe word only and stays silent otherwise; the plan review caught that collision before any code. → [482](entries/482_whatsapp_second_line_safe_word_only.json)
+
+**2026-12-27, agents read the rules first.** A test that bans checking rate periods by name never imports the code it guards, so builders choosing tests by import missed it through three reviews. Builders and reviewers now read the domain manual and its guard tests first, run tests by domain, baseline before editing, and list what they read. → [483](entries/483_agents_read_domain_docs_and_guard_tests.json)
