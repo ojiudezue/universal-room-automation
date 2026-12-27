@@ -1,0 +1,28 @@
+{
+  "format_version": "2.1",
+  "entry_id": "486",
+  "author": "ojiudezue",
+  "session_id": "claude_20261227_ls_cap_and_options_correction",
+  "timestamp": "2026-12-27T22:24:37Z",
+  "type": "pivot",
+  "weight": "notable",
+  "title": "Life-safety WhatsApp sends get a looser cap, not an exemption; the 'settings need a restart' finding was narrower than claimed",
+  "summary": "Operator chose a looser second-line cap for life-safety alerts (1 per 10 s, 60 per hour) over no cap, on the homelab session's point that a flapping smoke or leak sensor could burst the line. The builder also showed NM re-reads options at every alert, so only non-alert reads (diagnostics, second-line inbound matching, test sends, digests) were stale.",
+  "why": "Push, Pushover and speakers are never capped, so a capped life-safety WhatsApp send never leaves the operator uninformed, while an uncapped storm risks a second ban on a line Hermes depends on. The correction came from reading _refresh_config at the start of async_notify; my live proof had read the diagnostics sensor before any alert fired.",
+  "alternatives_considered": [
+    "No cap for life-safety: rejected by the operator",
+    "Same cap as ordinary alerts: too tight for a real multi-hazard event"
+  ],
+  "implications": "Card NM-OPTIONS-STALE-UNTIL-RESTART-1 was corrected on the board (CARD-WAS-WRONG in part). v5.109.20 carries both limiters and the live sender read.",
+  "confidence": "high",
+  "revisit_trigger": "If a real life-safety event shows WhatsApp sends skipped by the cap, re-tune the life-safety limits.",
+  "refs": {
+    "cards": [
+      "NM-WHATSAPP-SECOND-LINE-SENDER-1",
+      "NM-OPTIONS-STALE-UNTIL-RESTART-1"
+    ],
+    "entries": [
+      "485"
+    ]
+  }
+}
