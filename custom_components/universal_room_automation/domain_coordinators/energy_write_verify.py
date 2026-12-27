@@ -374,10 +374,14 @@ def episode_stakes(surface: str, value: Any, ctx: dict[str, Any]) -> str:
     from . import energy_const as _ec  # noqa: PLC0415
     if surface == WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID:
         if not value:
-            return (
-                STAKES_S1 if ctx.get("period") in ("peak", "mid_peak")
-                else STAKES_S3
-            )
+            # Rank the period against the season's bottom rate through the
+            # shared TOU helper (no period-name literals here); a ctx built
+            # without the ranked flag falls back to the helper's pinned rule.
+            above = ctx.get("above_bottom")
+            if above is None:
+                from .energy_tou import above_bottom_rate  # noqa: PLC0415
+                above = above_bottom_rate(None, None, ctx.get("period"))
+            return STAKES_S1 if above else STAKES_S3
         if ctx.get("inclement_floor_active"):
             return STAKES_S1
         cmd = ctx.get("commanded_reserve")
@@ -2456,6 +2460,7 @@ class WriteVerifier:
     def _episode_ctx(self, battery: Any, now: datetime) -> dict[str, Any]:
         """Inputs to `episode_stakes` (REUSES TOU, inclement, EVSE-hold)."""
         ctx: dict[str, Any] = {}
+        tou: Any = None
         try:
             tou = getattr(battery, "_tou", None) or getattr(
                 self._coord, "_tou", None,
@@ -2466,6 +2471,14 @@ class WriteVerifier:
             )
         except Exception:  # noqa: BLE001
             ctx["period"] = None
+        try:
+            from .energy_tou import above_bottom_rate, season_at  # noqa: PLC0415
+            ctx["above_bottom"] = above_bottom_rate(
+                tou, season_at(tou, dt_util.as_local(now)),
+                ctx["period"],
+            )
+        except Exception:  # noqa: BLE001
+            ctx["above_bottom"] = None
         dec = getattr(battery, "_last_inclement_decision", None)
         ctx["inclement_floor_active"] = (
             getattr(dec, "preonset_floor", None) is not None

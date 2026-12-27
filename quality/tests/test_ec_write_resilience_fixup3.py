@@ -307,3 +307,36 @@ async def test_gate_supersede_close_owned_by_its_own_call(sh, clock):
     mine = wv.take_episode_pages()
     assert stolen == []
     assert [p["title"] for p in mine] == [RESOLVED]
+
+
+def test_cfg_off_stakes_follow_the_tou_rank_not_the_period_name():
+    """The CFG-OFF stakes use the shared TOU rank (above the season's bottom
+    rate), not period-name literals: a tariff whose 'peak' sits at the bottom
+    rate is S3, an 'off_peak' ranked above the bottom is S1. A ctx with no
+    ranked flag falls back to the helper's pinned legacy rule."""
+    from custom_components.universal_room_automation.domain_coordinators import (
+        energy_write_verify as _ewv,
+    )
+    cfg = _ewv.WRITE_VERIFY_SURFACE_CHARGE_FROM_GRID
+    assert _ewv.episode_stakes(cfg, False, {"period": "peak", "above_bottom": False}) == "S3"
+    assert _ewv.episode_stakes(cfg, False, {"period": "off_peak", "above_bottom": True}) == "S1"
+    assert _ewv.episode_stakes(cfg, False, {"period": "peak"}) == "S1"
+    assert _ewv.episode_stakes(cfg, False, {"period": "off_peak"}) == "S3"
+
+
+def test_episode_ctx_ranks_the_period_through_the_tou_engine(sh, clock):
+    """Wire-in: `_episode_ctx` asks the live TOU engine for the season rank,
+    so a tariff that puts 'peak' at its bottom rate yields above_bottom False."""
+    from types import SimpleNamespace
+    c, s = sh(soc=30, cmd=48, local=48)
+    tou = SimpleNamespace(
+        get_current_period=lambda now: "peak",
+        get_season=lambda now: "winter",
+        period_rank=lambda season, period: 0,
+    )
+    battery = SimpleNamespace(_tou=tou)
+    ctx = c._write_verifier._episode_ctx(battery, clock.t)
+    assert ctx["period"] == "peak" and ctx["above_bottom"] is False
+    tou.period_rank = lambda season, period: 2
+    ctx = c._write_verifier._episode_ctx(battery, clock.t)
+    assert ctx["above_bottom"] is True
