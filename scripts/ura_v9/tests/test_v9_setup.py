@@ -29,6 +29,9 @@ DT = "sensor.ura_decision_training"
 SA = "sensor.ura_security_coordinator_security_armed_state"
 CM_DEV = "0a839889cb5ac3f42d2edc47ce2ab92a"
 OWNER = next(u["id"] for u in json.loads((FX / "madrone_inputs.json").read_text())["users"] if u.get("is_owner"))
+MEMBERS = sorted(u["id"] for u in json.loads((FX / "madrone_inputs.json").read_text())["users"]
+                 if not u.get("system_generated") and not u.get("is_owner"))
+WHO = {"condition": "user", "users": [OWNER]}
 
 
 def _reg(eid, uid):
@@ -152,8 +155,8 @@ def test_nav_button_is_conditional_on_the_switch():
     assert all(c.get("type") != "conditional" or c["conditions"][0].get("condition") == "user" for c in wall["cards"][:-1])
     # phone/tablet: one bar per switch state, so a hidden Setup leaves no empty slot
     bars = [c for c in grid[1:3] if c.get("type") == "conditional"]
-    assert [b["conditions"] for b in bars] == [[{"condition": "state", "entity": SW, "state": "on"}],
-                                              [{"condition": "state", "entity": SW, "state_not": "on"}]]
+    assert [b["conditions"] for b in bars] == [[{"condition": "state", "entity": SW, "state": "on"}, WHO],
+                                              [{"condition": "state", "entity": SW, "state_not": "on"}, WHO]]
     sc = [c for c in bars[0]["card"]["cards"] if c.get("type") == "conditional"
           and c["card"].get("tap_action", {}).get("navigation_path") == "/ura-v9/setup"]
     assert len(sc) == 1 and sc[0]["conditions"] == [{"condition": "user", "users": [OWNER]}]
@@ -280,15 +283,51 @@ def _cond_true(c, state):
 
 
 @pytest.mark.parametrize("state", ["on", "off", "unavailable", "unknown"])
-def test_exactly_one_phone_bar_for_every_switch_state(state):
+@pytest.mark.parametrize("user", ["owner", "member"])
+def test_exactly_one_phone_bar_for_every_switch_state(state, user):
     cfg, _ = _build(**AT_75)
     grid = _view(cfg, "home")["cards"][0]["cards"]
     bars = [c for c in grid if c.get("type") == "conditional" and (c.get("view_layout") or {}).get("grid-area") == "rail"]
-    assert len(bars) == 2
-    shown = [b for b in bars if all(_cond_true(c, state) for c in b["conditions"])]
+    assert len(bars) == 3
+    uid = OWNER if user == "owner" else MEMBERS[0]
+
+    def met(c):
+        return uid in c["users"] if c["condition"] == "user" else _cond_true(c, state)
+    shown = [b for b in bars if all(met(c) for c in b["conditions"])]
     assert len(shown) == 1
     has_setup = "/ura-v9/setup" in json.dumps(shown[0])
-    assert has_setup is (state == "on")
+    assert has_setup is (state == "on" and user == "owner")
+    # members never get the admin tabs, so their bar has no hidden (empty) slots
+    if user == "member":
+        assert "/ura-v9/health" not in json.dumps(shown[0])
+        assert not [c for c in shown[0]["card"]["cards"] if c.get("type") == "conditional"]
+
+
+def test_second_admin_sees_health_and_setup():
+    """Wigton 12-27: Oji is an HA admin but not the owner and lost both tabs. Every admin gets them."""
+    ins, _ = _ins(**AT_75)
+    second = MEMBERS[0]
+    for u in ins[3]:
+        if u["id"] == second:
+            u["group_ids"] = ["system-admin"]
+    cfg, _ = generate.build_v9(ins, "madrone")
+    wall = _view(cfg, "home")["cards"][0]["cards"][0]
+    gated = [c for c in wall["cards"] if c.get("type") == "conditional"]
+    assert gated and all({"condition": "user", "users": [OWNER, second]} in c["conditions"] for c in gated)
+    others = [m for m in MEMBERS if m != second]
+    grid = _view(cfg, "home")["cards"][0]["cards"]
+    member_bar = [c for c in grid if c.get("type") == "conditional" and c["conditions"] == [{"condition": "user", "users": others}]]
+    assert len(member_bar) == 1
+
+
+def test_no_members_means_no_audience_condition():
+    ins, _ = _ins(**AT_75)
+    ins = (ins[0], ins[1], ins[2], [u for u in ins[3] if u.get("is_owner") or u.get("system_generated")]) + tuple(ins[4:])
+    cfg, _ = generate.build_v9(ins, "madrone")
+    grid = _view(cfg, "home")["cards"][0]["cards"]
+    bars = [c for c in grid if c.get("type") == "conditional" and (c.get("view_layout") or {}).get("grid-area") == "rail"]
+    assert [b["conditions"] for b in bars] == [[{"condition": "state", "entity": SW, "state": "on"}],
+                                              [{"condition": "state", "entity": SW, "state_not": "on"}]]
 
 
 @pytest.mark.parametrize("kw", [dict(dt_state="unavailable"), dict(dt_state="unknown"), dict(dt_state=None), dict(dt_attr=False),

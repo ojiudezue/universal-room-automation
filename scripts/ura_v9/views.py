@@ -26,6 +26,8 @@ NAV_ITEMS = {"home": ("home", "Home"), "actions": ("power", "Quick actions"), "r
              "setup": ("check", "Setup")}
 # Setup (DECISION-TRAINING-MODE-1 D5): its nav button shows only while this switch is on (set by build()).
 SETUP_SWITCH = None
+ADMINS: list = []   # set by build(R): owner + HA admins see Health / Setup
+MEMBERS: list = []  # every other person account: own bottom bar, no admin tabs
 # The rail for the house being built: house.House.pages() order (set by build()). Default = Madrone's full set.
 NAV = [(p, *NAV_ITEMS[p]) for p in ("home", "actions", "rooms", "climate", "energy", "security", "people", "health")]
 
@@ -136,6 +138,8 @@ def back_bar(label, path, extra=None):
 
 
 def rail(active, owner):
+    admins = ADMINS or [owner]
+    members = [m for m in MEMBERS if m not in admins]
     cards = []
     for path, icon, label in NAV:
         on = path == active
@@ -151,10 +155,10 @@ def rail(active, owner):
             "custom_fields": {},
         }
         if path == "health":
-            b = {"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}], "card": b}
+            b = {"type": "conditional", "conditions": [{"condition": "user", "users": admins}], "card": b}
         elif path == "setup":
             b = {"type": "conditional", "conditions": [{"condition": "state", "entity": SETUP_SWITCH, "state": "on"},
-                                                       {"condition": "user", "users": [owner]}], "card": b}
+                                                       {"condition": "user", "users": admins}], "card": b}
         cards.append(b)
     # Way out of the kiosk: the same page with kiosk_mode switched off (?disable_km shows HA's header + sidebar).
     # Not "/": once v9 is the default dashboard, "/" lands back on v9 with the sidebar hidden, a loop with no way out.
@@ -195,28 +199,36 @@ def rail(active, owner):
                                   f"max-width:none !important;z-index:6 !important;background:rgba(18,20,21,.97);display:block !important;"
                                   f"border-top:1px solid rgba(255,255,255,.06)}}")
         return pcards
-    pcards = phone_bar(cards)
     # Wall rail stays put while long views (Energy, All rooms, Cameras, room pages) scroll: each button is pinned to
     # the viewport at its own slot; the grid's 64 px rail column keeps the space.
     for i, b in enumerate(cards):
         bb = b.get("card", b)
         bb["extra_styles"] = f":host{{position:fixed !important;top:{22 + i * 54}px !important;left:10px !important;width:44px !important;z-index:6 !important}}"
-    phone = {"type": "horizontal-stack", "cards": pcards, "view_layout": {"grid-area": "rail", "show": {"mediaquery": COMPACT}},
-             "card_mod": {"style": "#root { gap: 2px !important; justify-content: space-between; }"}}
-    if not setup_card:
-        return [wall, phone]
-    # Phone/tablet slots are 100vw/n wide, so a hidden Setup would leave an empty slot: two bars, one per switch state,
-    # each sized for its own buttons; the conditional that is not met renders nothing.
-    # the "on" bar keeps Setup owner-only; the bar itself follows the switch alone
-    on_cards = [c for c in cards if c is not setup_card] + [{"type": "conditional", "conditions": [{"condition": "user", "users": [owner]}],
-                                                              "card": setup_card["card"]}]
-    off_cards = [c for c in cards if c is not setup_card]
+    card_mod = {"style": "#root { gap: 2px !important; justify-content: space-between; }"}
+    vl = {"grid-area": "rail", "show": {"mediaquery": COMPACT}}
+    health_card = next((c for c in cards if c.get("type") == "conditional" and c is not setup_card
+                        and (c["card"].get("tap_action") or {}).get("navigation_path", "").endswith("/health")), None)
+
+    def bar(src, conds):
+        b = {"type": "horizontal-stack", "cards": phone_bar(src), "card_mod": card_mod}
+        return {"type": "conditional", "conditions": conds, "card": b, "view_layout": vl} if conds else dict(b, view_layout=vl)
+
+    # Phone/tablet slots are 100vw/n wide, so a hidden button would leave an empty slot. One bar per audience
+    # (admins; other people) and, with a Setup switch, per switch state; each is sized for its own buttons and the
+    # conditionals that are not met render nothing. Members never get the admin tabs (gaps on their phones, 12-27).
+    who = [{"condition": "user", "users": admins}] if members else []
     bars = []
-    # "off" bar = anything but on (off, unavailable, unknown, deleted): exactly one bar always shows.
-    for cond, src in (({"state": "on"}, on_cards), ({"state_not": "on"}, off_cards)):
-        bar = {"type": "horizontal-stack", "cards": phone_bar(src), "card_mod": phone["card_mod"]}
-        bars.append({"type": "conditional", "conditions": [dict({"condition": "state", "entity": SETUP_SWITCH}, **cond)], "card": bar,
-                     "view_layout": phone["view_layout"]})
+    if not setup_card:
+        bars.append(bar(cards, who))
+    else:
+        on_cards = [c for c in cards if c is not setup_card] + [{"type": "conditional", "conditions": [{"condition": "user", "users": admins}],
+                                                                  "card": setup_card["card"]}]
+        off_cards = [c for c in cards if c is not setup_card]
+        # "off" bar = anything but on (off, unavailable, unknown, deleted): exactly one bar always shows per audience.
+        for cond, src in (({"state": "on"}, on_cards), ({"state_not": "on"}, off_cards)):
+            bars.append(bar(src, [dict({"condition": "state", "entity": SETUP_SWITCH}, **cond)] + who))
+    if members:
+        bars.append(bar([c for c in cards if c is not setup_card and c is not health_card], [{"condition": "user", "users": members}]))
     return [wall] + bars
 
 
@@ -598,8 +610,9 @@ def build(R):
     import rooms
     import pages
     import setup_page
-    global NAV, SETUP_SWITCH
+    global NAV, SETUP_SWITCH, ADMINS, MEMBERS
     H = R.house
+    ADMINS, MEMBERS = R.admin_ids(), R.member_ids()
     P = H.pages()
     SETUP_SWITCH = R.ura(setup_page.SWITCH_UID, required=False)
     if SETUP_SWITCH:

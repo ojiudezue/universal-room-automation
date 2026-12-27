@@ -24,6 +24,7 @@ from homeassistant.core import HomeAssistant
 from .const import (
     DOMAIN,
     MEMORY_BASELINE_ALLOWLIST,
+    MEMORY_BASELINE_MAX_ROOMS,
     MEMORY_BASELINE_SAMPLE_CAP,
     MEMORY_BASELINE_WRITER_ENABLED,
 )
@@ -51,6 +52,55 @@ def _stats(hass: HomeAssistant) -> dict:
             "cycles_run": 0,
         },
     )
+
+
+def resolve_baseline_rooms(hass: HomeAssistant) -> tuple[str, ...]:
+    """Room slugs the baseline writer folds this cycle.
+
+    MEMORY-ALLOWLIST-MADRONE-ONLY-1. Reads URA's own room config entries:
+    1. Allowlist names that match exactly one configured room, in allowlist
+       order. Names with no room (or two rooms slugging alike) are skipped
+       and never looked up, so they cannot count resolve misses.
+    2. If fewer than MEMORY_BASELINE_MAX_ROOMS remain, fill from configured
+       rooms (config-entry order) that own BOTH a temperature and a humidity
+       sensor, up to the cap.
+    No room config -> empty tuple (writer no-ops).
+    """
+    try:
+        from .const import (  # noqa: PLC0415
+            CONF_HUMIDITY_SENSOR,
+            CONF_TEMPERATURE_SENSOR,
+        )
+        from .room_entities import (  # noqa: PLC0415
+            _room_entries,
+            _room_name_of,
+        )
+
+        rooms: list[tuple[str, dict]] = []
+        for entry in _room_entries(hass):
+            merged = {**(entry.data or {}), **(entry.options or {})}
+            slug = _mem_slugify(_room_name_of(entry))
+            if slug:
+                rooms.append((slug, merged))
+    except Exception:  # noqa: BLE001 — never fail the writer
+        return ()
+    counts: dict[str, int] = {}
+    for slug, _m in rooms:
+        counts[slug] = counts.get(slug, 0) + 1
+    unique = {slug for slug, n in counts.items() if n == 1}
+    chosen: list[str] = [
+        slug for slug in MEMORY_BASELINE_ALLOWLIST if slug in unique
+    ][:MEMORY_BASELINE_MAX_ROOMS]
+    for slug, merged in rooms:
+        if len(chosen) >= MEMORY_BASELINE_MAX_ROOMS:
+            break
+        if slug not in unique or slug in chosen:
+            continue
+        if merged.get(CONF_TEMPERATURE_SENSOR) and merged.get(
+            CONF_HUMIDITY_SENSOR,
+        ):
+            chosen.append(slug)
+    return tuple(chosen)
 
 
 def _is_room_suppressed(
@@ -165,16 +215,18 @@ async def async_fold_samples(hass: HomeAssistant) -> int:
     """
     if not MEMORY_BASELINE_WRITER_ENABLED:
         return 0
-    if not MEMORY_BASELINE_ALLOWLIST:
-        return 0
     db = hass.data.get(DOMAIN, {}).get("database")
     if db is None:
         return 0
+    rooms = resolve_baseline_rooms(hass)
+    stats = _stats(hass)
+    stats["rooms"] = list(rooms)
+    if not rooms:
+        return 0
     family = _get_house_family(hass)
     hour_bin = utc_to_local_hour_bin(datetime.now(timezone.utc))
-    stats = _stats(hass)
     rows_written = 0
-    for room_slug in MEMORY_BASELINE_ALLOWLIST:
+    for room_slug in rooms:
         if _is_room_suppressed(hass, room_slug):
             _LOGGER.debug(
                 "memory_baseline: skipping %s (D2/fan-gate suppression)",
@@ -212,7 +264,7 @@ async def async_fold_samples(hass: HomeAssistant) -> int:
     try:
         facade = hass.data.get(DOMAIN, {}).get("memory_facade")
         if facade is not None:
-            for room_slug in MEMORY_BASELINE_ALLOWLIST:
+            for room_slug in rooms:
                 try:
                     ans = await facade.unusual(f"room:{room_slug}")
                     if ans.verdict == "ok" and ans.value:
@@ -254,7 +306,7 @@ async def async_fold_samples(hass: HomeAssistant) -> int:
         _LOGGER.info(
             "memory_baseline fold: %d rows across %d rooms "
             "(bin=h%02d family=%s)",
-            rows_written, len(MEMORY_BASELINE_ALLOWLIST),
+            rows_written, len(rooms),
             hour_bin, family,
         )
     return rows_written

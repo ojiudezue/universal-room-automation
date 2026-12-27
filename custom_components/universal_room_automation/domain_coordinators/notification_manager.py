@@ -15,6 +15,7 @@ import asyncio
 import logging
 import os
 import re
+from urllib.parse import quote
 from collections import defaultdict, deque
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
@@ -3495,6 +3496,43 @@ class NotificationManager:
     # Channel dispatchers
     # =========================================================================
 
+    def _companion_media_path(self, snapshot_path: str | None) -> str | None:
+        """Map a local snapshot file to ``/media/<key>/<rel>`` using
+        ``hass.config.media_dirs`` (read at send time; never hard-coded).
+        Returns None when no media dir contains the file."""
+        if not snapshot_path:
+            return None
+        try:
+            media_dirs = dict(getattr(self.hass.config, "media_dirs", None) or {})
+        except (TypeError, ValueError):
+            return None
+        target = os.path.realpath(snapshot_path)
+        for key, base in media_dirs.items():
+            if not isinstance(key, str) or not isinstance(base, str) or not base:
+                continue
+            root = os.path.realpath(base)
+            try:
+                if os.path.commonpath([target, root]) != root or target == root:
+                    continue
+            except ValueError:
+                continue
+            rel = os.path.relpath(target, root).replace(os.sep, "/")
+            return "/media/" + quote(key, safe="") + "/" + "/".join(
+                quote(seg, safe="") for seg in rel.split("/")
+            )
+        return None
+
+    def _pushover_attachment_path(self, snapshot_path: str | None) -> str | None:
+        """Local snapshot path for Pushover ``attachment``, only when HA
+        would accept it (``hass.config.is_allowed_path``)."""
+        if not snapshot_path:
+            return None
+        try:
+            allowed = self.hass.config.is_allowed_path(snapshot_path)
+        except Exception:  # noqa: BLE001 — never block the send
+            return None
+        return snapshot_path if allowed is True else None
+
     async def _send_pushover(
         self,
         title: str,
@@ -3513,11 +3551,9 @@ class NotificationManager:
         ``quiet``: send at NM_QUIET_PUSHOVER_PRIORITY with no sound override
         regardless of severity (non-siren follow-up).
 
-        SNAP-1: URL form retained (Pushover ``attachment_url`` — the
-        integration's URL fetch path). Local-file delivery
-        (``attachment`` w/ path) was not verified against the installed
-        pushover build during SNAP-1 planning, so we do not attempt it
-        here; the URL form remains the ratified path for this channel.
+        NM-PUSH-IMAGE-FORM-1: HA pushover notify reads only
+        ``data["attachment"]`` (a local path, allow-listed); the old
+        ``attachment_url`` key was silently ignored and is no longer sent.
         """
         # NM-INBOUND-HOUSE-QUERIES-1 send rail (see _send_companion).
         if not menu_safe:
@@ -3543,8 +3579,12 @@ class NotificationManager:
                 extra = {"priority": 1, "sound": "siren"}
             elif severity == Severity.HIGH:
                 extra = {"priority": 1}
-            if snapshot_url:
-                extra["attachment_url"] = snapshot_url
+            # NM-PUSH-IMAGE-FORM-1: HA's pushover notify reads ONLY
+            # data["attachment"] as a LOCAL file path, gated on
+            # hass.config.is_allowed_path (attachment_url is unsupported).
+            _att = NotificationManager._pushover_attachment_path(self, snapshot_path)
+            if _att:
+                extra["attachment"] = _att
             if extra:
                 data["data"] = extra
             await self.hass.services.async_call(domain, service, data, blocking=True)
@@ -3631,8 +3671,13 @@ class NotificationManager:
             # were NOT verified against the installed companion build;
             # we therefore keep the URL form for this channel and only
             # populate `image` when a URL is threaded.
-            if snapshot_url:
-                data.setdefault("data", {})["image"] = snapshot_url
+            # NM-PUSH-IMAGE-FORM-1: prefer the relative /media/<key>/...
+            # form (fetched over the app's authenticated HA connection —
+            # the external URL may sit behind mTLS the phone can't pass);
+            # fall back to the absolute URL when no media dir holds it.
+            _img = NotificationManager._companion_media_path(self, snapshot_path) or snapshot_url
+            if _img:
+                data.setdefault("data", {})["image"] = _img
             await self.hass.services.async_call(domain, service, data, blocking=True)
             self._update_channel_health("companion", True)
             # NM alerts cycle 1 D2.4 (V6): True = the service call

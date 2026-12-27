@@ -1,6 +1,6 @@
 """Constants for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.17
+# Universal Room Automation vv5.109.18
 # Build: 2026-03-20
 # File: const.py
 # v3.3.5.1: Fixed OptionsFlow abort messages (no_zones_configured), expanded device sensors,
@@ -31,7 +31,7 @@ DOMAIN: Final = "universal_room_automation"
 
 # Integration info
 NAME: Final = "Universal Room Automation"
-VERSION: Final = "v5.109.17"
+VERSION: Final = "v5.109.18"
 
 # EC-LOADED-VS-INSTALLED-VERSION-1 — how often the on-disk manifest is re-read
 # to detect an installed-but-not-restarted deploy. Rung 1 (module constant):
@@ -7551,6 +7551,15 @@ MEMORY_BASELINE_ALLOWLIST: Final = (
     "jaya_bedroom",
     "living_room",
 )
+
+# MEMORY-ALLOWLIST-MADRONE-ONLY-1: the allowlist above names one house's rooms.
+# memory_baseline.resolve_baseline_rooms keeps only the names this house has
+# (unknown names are skipped, never looked up) and tops the list up from rooms
+# that own BOTH a temperature and a humidity sensor, to at most this many
+# rooms. Module constant (rung 1), not a knob: every extra room adds
+# metric_baselines writes each 5-min cycle, so raising it needs a reviewed
+# write-volume check (write-flood postmortem).
+MEMORY_BASELINE_MAX_ROOMS: Final = 5
 
 # Welford sample-count clamp — exponential-decay-by-cap knob (arch §5).
 MEMORY_BASELINE_SAMPLE_CAP: Final = 2000

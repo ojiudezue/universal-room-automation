@@ -28,6 +28,7 @@ import asyncio
 import logging
 import uuid
 from collections import deque
+import dataclasses
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -79,6 +80,7 @@ from ..const import (
     OPTIMIZER_AUTONOMY_LEVELS,
     OPTIMIZER_CONFIG_CLAMP_FRACTION,
     OPTIMIZER_DIMENSION_COMFORT,
+    OPTIMIZER_CREATED_BY_TIER2_LLM,
     OPTIMIZER_DIMENSION_META,
     OPTIMIZER_DIMENSION_SENSOR_HEALTH,
     # v4.7.36 Phase 3 — additional dimensions.
@@ -5440,6 +5442,18 @@ class OptimizationCoordinator(BaseCoordinator):
             if f.dimension != OptimizationDimension.SENSOR_HEALTH:
                 kept.append(f)
                 continue
+            # OPTIMIZER-META-NEVER-PAGES-1 residual (2026-12-27): this
+            # suppressor is for the deterministic stuck-sensor evaluator
+            # (keyed on payload.stuck_state). LLM findings carry no
+            # stuck_state and a description-free dedup_key, so one LLM
+            # sensor_health row silenced EVERY later LLM sensor_health row
+            # for that target for 24h (whatever its severity) while
+            # `_notify_if_severe` (1h dedup) still paged it — the 12-24
+            # page with no matching critical row. LLM volume is already
+            # bounded by `_cap_findings` + the tier's own gates.
+            if getattr(f, "created_by", None) == OPTIMIZER_CREATED_BY_TIER2_LLM:
+                kept.append(f)
+                continue
             payload = getattr(f, "payload", None) or {}
             key = (
                 str(getattr(f, "dedup_key", None)),
@@ -5957,6 +5971,18 @@ class OptimizationCoordinator(BaseCoordinator):
     async def _notify_if_severe(self, finding: OptimizationFinding) -> None:
         if finding.severity not in ("critical", "high"):
             return
+        # OPTIMIZER-META-NEVER-PAGES-1 residual (operator 2026-12-27, "Cap AI
+        # findings at HIGH"): an LLM-tier finding is capped at HIGH FOR
+        # PAGING ONLY, so it takes the normal HIGH route (digest unless
+        # allowlisted). Policy lives here in the consumer: the finding
+        # object (persisted row, dashboard, digest) keeps its original
+        # severity. Deterministic (tier1) CRITICALs are untouched. 12-24:
+        # the LLM labelled a corpus-truncation complaint sensor_health, so
+        # the META guard below missed it and CRITICAL paged all channels.
+        if (finding.severity == "critical"
+                and getattr(finding, "created_by", None)
+                == OPTIMIZER_CREATED_BY_TIER2_LLM):
+            finding = dataclasses.replace(finding, severity="high")
         # OPTIMIZER-META-NEVER-PAGES-1 (2026-11-04): META findings are about
         # the optimizer itself (the only deterministic META producer is the
         # low-severity cycle_ok sentinel, so any critical/high META comes

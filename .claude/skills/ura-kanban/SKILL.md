@@ -973,6 +973,12 @@ Its contract, in order, every run:
 1. **Reconcile first.** Load this skill, apply any queued operator dispositions
    (`kanban.dispositions.pending.jsonl`, incl. `instruct`/`ack`), run `kanban_render.py --check`,
    move disposed cards to their lanes, prune acked / >7-day `autonomy_feed` entries.
+   Then run `python3 scripts/kanban_trigger_check.py`: it runs the `trigger_sql` of every parked card
+   (ONE read-only SELECT on the URA DB that returns a row only when the revival trigger has fired).
+   Exit 2 = something fired: move that card out of `parked` and list it in the handoff. Exit 1 = a query
+   was not evaluated: report it, never count it as quiet. When you park a card on an event that shows in
+   the URA DB, store its `trigger_sql` and first prove the query matches a known row; `notification_log`
+   keeps about 30 days. Date triggers use `due:`.
 2. **Verify-before-work, then drive the WSJF-ranked eligible queue through the FOUR-step gate**
    (validity → prior-art → parsimony → cost/benefit). Prioritise `waiting_operator` grooming and the
    `investigating` lane: for each investigation run its one-shot read-only measurement, then

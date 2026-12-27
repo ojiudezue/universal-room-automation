@@ -1,0 +1,26 @@
+{
+  "format_version": "2.1",
+  "entry_id": "481",
+  "author": "ojiudezue",
+  "session_id": "claude_20261227_182027_ship_v5_109_18",
+  "timestamp": "2026-12-27T18:20:27Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.18 shipped: Perimeter photo on the phone push, Pushover attachment, mTLS URL-check and memory-baseline false alarms, AI findings capped at HIGH",
+  "summary": "Perimeter photo on the phone push, Pushover attachment, mTLS URL-check and memory-baseline false alarms, AI findings capped at HIGH",
+  "why": "Operator made phone push the first channel for perimeter alerts, but the push photo link pointed at the external address behind Cloudflare client-certificate mTLS so the phone could not load it; Pushover was sent an unsupported key. Two standing false alarms (external URL repair under mTLS, Wigton memory baseline empty) and AI findings paging CRITICAL on all channels were reviewed and ready, so they ride along.",
+  "implications": "Shipped NM-PUSH-IMAGE-FORM-1, EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1, MEMORY-ALLOWLIST-MADRONE-ONLY-1, OPTIMIZER-META-NEVER-PAGES-1 at v5.109.18; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.18.md (Live criteria).",
+  "revisit_trigger": "If the next perimeter push still shows no photo, read the companion payload image field and the app log; if /media/local is refused, fall back to a signed /api/camera_proxy path.",
+  "refs": {
+    "cards": [
+      "NM-PUSH-IMAGE-FORM-1",
+      "EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1",
+      "MEMORY-ALLOWLIST-MADRONE-ONLY-1",
+      "OPTIMIZER-META-NEVER-PAGES-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.18.md"
+    ],
+    "release_notes": "Phone-app pushes carry the alert photo as a relative /media path fetched over the app's own HA connection; Pushover gets the snapshot file; Cloudflare-locked external URL no longer raises a repair; memory baseline resolves this house's rooms; AI optimizer findings page at most HIGH."
+  }
+}

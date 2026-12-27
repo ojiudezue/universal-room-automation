@@ -31,7 +31,7 @@ KEYS = ("entities", "entries", "states", "users", "opts", "devices", "areas")
 # sha256 of out/ura_v9.json (json.dumps(cfg, indent=1)) and out/entity_map.json built from madrone_inputs.json by the
 # generator BEFORE the house-facts refactor (develop 7b1a84e99). The refactor must reproduce them exactly; the same was
 # checked on the full live 12-19 snapshot (v9, entity map and every native artefact identical).
-MADRONE_V9_SHA = "c4d19eeb84c51d856ef5c9eee0c56c526b69f327cdccfdffc2d6eb8de1acdea0"
+MADRONE_V9_SHA = "9499c70431080889a76e610ff33c6466c7866a162d78b962c26d0ead5f447aa7"
 # entity map: review M1 moved the 16 URA person sensors from entity-id lookup to unique_id (R.ura_person). The same 1726
 # entities resolve; only the 16 provenance strings changed ("ura entity (registry platform check)" -> "ura person <k> <suffix>").
 MADRONE_MAP_SHA = "afc3acce19dd1f45945147840c9e74f0ed0af31877e803324eae56c6036bd981"
