@@ -63,6 +63,23 @@ class Resolver:
     def owner_id(self) -> str:
         return next(u["id"] for u in self.users if u.get("is_owner"))
 
+    def _people(self):
+        return [u for u in self.users if not u.get("system_generated")]
+
+    def admin_ids(self) -> list:
+        """Accounts that see the admin tabs (Health, Setup): the owner plus every HA admin, owner first.
+
+        A second admin (Oji at Wigton, where Omonele is the owner) lost both tabs while they were owner-only (12-27).
+        Group data comes from config/auth/list; a snapshot without it falls back to the owner alone."""
+        owner = self.owner_id()
+        return [owner] + sorted(u["id"] for u in self._people()
+                                if u["id"] != owner and "system-admin" in (u.get("group_ids") or []))
+
+    def member_ids(self) -> list:
+        """Every other person account: they get a bottom bar without the admin tabs, so it has no empty slots."""
+        admins = set(self.admin_ids())
+        return sorted(u["id"] for u in self._people() if u["id"] not in admins)
+
     def owner_first_name(self, default="the owner") -> str:
         u = next((u for u in self.users if u.get("is_owner")), {})
         return (u.get("name") or "").split(" ")[0] or default
