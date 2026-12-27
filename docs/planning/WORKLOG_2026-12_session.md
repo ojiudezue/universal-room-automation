@@ -37,3 +37,4 @@
 - 2026-12-25 07:32 **v5.109.16** — URA v5.109.16: ecobee zone preset match (select the comfort when it carries the zone's numbers) (cards: WIGTON-ECOBEE-ZONE-PRESET-MATCH-1)
 - 2026-12-25 17:34 **v5.109.17** — URA v5.109.17: gentle life-safety repeat schedule (cards: NM-REPEAT-SCHEDULE-GENTLE-1)
 - 2026-12-27 12:20 **v5.109.18** — URA v5.109.18: perimeter photo on the phone push, Pushover attachment, two false alarms, AI-finding page cap (cards: NM-PUSH-IMAGE-FORM-1,EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1,MEMORY-ALLOWLIST-MADRONE-ONLY-1,OPTIMIZER-META-NEVER-PAGES-1)
+- 2026-12-27 14:55 **v5.109.19** — URA v5.109.19: Enphase write resilience (battery witness, one page per episode, CFG backoff) + WhatsApp alerts from the second line (cards: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1,NM-WHATSAPP-SECOND-LINE-SENDER-1)

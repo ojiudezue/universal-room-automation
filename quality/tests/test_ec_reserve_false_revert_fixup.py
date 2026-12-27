@@ -49,6 +49,17 @@ from custom_components.universal_room_automation.domain_coordinators import (
     energy_write_verify as ewv,
 )
 
+
+# EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 (v5.109.18): this file asserts the
+# pre-cycle per-signal paging / re-send semantics, which the cycle keeps
+# byte-identical at its kill knobs (INV-W6). Pin them; the new episode
+# behaviour is tested in test_ec_write_resilience.py.
+@pytest.fixture(autouse=True)
+def _legacy_write_paging(monkeypatch):
+    from _ec_write_episode_legacy import pin_legacy_write_paging
+    pin_legacy_write_paging(monkeypatch)
+
+
 # 10-30 replay (plan §5 D1): command 21:00:38, local confirms 21:00:46,
 # native drop 23:06. The harness clock starts at 21:00:00 (t0).
 T_CMD_S = 38

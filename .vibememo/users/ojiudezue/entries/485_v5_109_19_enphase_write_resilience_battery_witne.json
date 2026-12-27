@@ -1,0 +1,24 @@
+{
+  "format_version": "2.1",
+  "entry_id": "485",
+  "author": "ojiudezue",
+  "session_id": "claude_20261227_205528_ship_v5_109_19",
+  "timestamp": "2026-12-27T20:55:28Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.19 shipped: Enphase write resilience (battery witness, one page per episode, command backoff) + WhatsApp alerts from the second line",
+  "summary": "Enphase write resilience (battery witness, one page per episode, command backoff) + WhatsApp alerts from the second line",
+  "why": "Enphase accepts cloud battery commands then silently reverts them, and the overnight cloud outage on 12-23 left grid top-ups failing with seven untracked page storms since 11-24; the operator asked for a check that the change took effect, a backoff on resends, and paging curbed by severity and by whether the problem resolves. Separately, WhatsApp alerts arrived as self-chat on the operator's own number and never ring; the operator asked for them to come from the second number as config, with that Hermes-shared chat limited to alerts and the safe word.",
+  "implications": "Shipped EC-ENPHASE-CONNECTIVITY-RESILIENCE-1, NM-WHATSAPP-SECOND-LINE-SENDER-1 at v5.109.19; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.19.md (Live criteria).",
+  "revisit_trigger": "If a battery episode pages twice for one problem, or a grid-charge resend fires faster than the backoff, reopen EC-ENPHASE-CONNECTIVITY-RESILIENCE-1; if any reply lands in the second-line chat other than a safe-word confirmation, or a self-chat reply carries config_entry_id, reopen NM-WHATSAPP-SECOND-LINE-SENDER-1.",
+  "refs": {
+    "cards": [
+      "EC-ENPHASE-CONNECTIVITY-RESILIENCE-1",
+      "NM-WHATSAPP-SECOND-LINE-SENDER-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.19.md"
+    ],
+    "release_notes": "Enphase: verifies battery changes against the battery's own readings, backs off resending a failed grid-charge command (+5/+15/+35/+75 min then hourly), one page per problem sized to the stakes with a resolved note. WhatsApp: alerts can be sent from a chosen second line so the phone rings; on that shared chat URA acts only on the safe word; replies stay on the line they came in on."
+  }
+}

@@ -56,6 +56,17 @@ from custom_components.universal_room_automation.domain_coordinators.energy_batt
     _nudge_value,
 )
 
+
+# EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 (v5.109.18): this file asserts the
+# pre-cycle per-signal paging / re-send semantics, which the cycle keeps
+# byte-identical at its kill knobs (INV-W6). Pin them; the new episode
+# behaviour is tested in test_ec_write_resilience.py.
+@pytest.fixture(autouse=True)
+def _legacy_write_paging(monkeypatch):
+    from _ec_write_episode_legacy import pin_legacy_write_paging
+    pin_legacy_write_paging(monkeypatch)
+
+
 SURFACE = "reserve_soc"
 SERIAL = "482543015950"
 LOCAL_EID = "sensor.envoy_482543015950_reserve_battery_level"

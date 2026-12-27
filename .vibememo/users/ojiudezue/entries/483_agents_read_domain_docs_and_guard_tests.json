@@ -1,0 +1,30 @@
+{
+  "format_version": "2.1",
+  "entry_id": "483",
+  "author": "ojiudezue",
+  "session_id": "claude_20261227_agent_read_first",
+  "timestamp": "2026-12-27T18:59:02Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Agents must read domain docs and domain guard tests first, and run tests by domain rather than by import",
+  "summary": "Builder, super-builder and reviewer definitions now require a Read-first step (domain manual + guard tests that grep the source), test selection by domain file prefix, a baseline of those files before the first edit, and a Read-first list at the top of every report.",
+  "why": "Operator 12-27 asked whether agents still read ground-truth docs and code before planning and building, and whether they should also look at their area's tests. Evidence: v5.109.19 Enphase code used peak/mid_peak period names; the guard test that bans them reads source as text and never imports the changed module, so the builder's import-selected 2,210 tests and three review rounds all missed it, and only the orchestrator's full suite caught it. A round-2 completeness reviewer also said outright it skipped the docs its brief named.",
+  "alternatives_considered": [
+    "Rely on the orchestrator's full suite as the only net: rejected, it catches late and costs a fix-up round",
+    "Have builders run the full suite: rejected, the pytest guard kills concurrent runs and one serial suite is the rule",
+    "Name docs per brief only: kept, but not sufficient alone since agents skipped named docs"
+  ],
+  "implications": "Domain test runs grow by a few hundred tests (a minute or two). Reports without a Read-first list get sent back. Guard tests become the cheap early catch for standing rules like the TOU period-literal ban.",
+  "confidence": "high",
+  "revisit_trigger": "If a guard-test failure again first appears at the orchestrator's full suite, widen the domain prefixes or add a repo-wide guard-test run to builder briefs.",
+  "refs": {
+    "files": [
+      ".claude/agents/ura-builder.md",
+      ".claude/agents/ura-super-builder.md",
+      ".claude/agents/ura-reviewer.md"
+    ],
+    "entries": [
+      "482"
+    ]
+  }
+}
