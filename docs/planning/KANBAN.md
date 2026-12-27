@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-27T11:43:21-06:00_ - _Data commit: `35dfae07123c`_ - _last_reconciled: 2026-12-27_
+_Generated: 2026-12-27T11:56:20-06:00_ - _Data commit: `2508f794b4a8`_ - _last_reconciled: 2026-12-27_
 
 
 ## Columns
@@ -870,9 +870,11 @@ _created 2026-12-27 11:56 · initial_
   - Problem: the phone-app push builds its photo link from the house's outside address, which sits behind the Cloudflare certificate lock, so the phone may not load it; Pushover is sent a link field it does not support, so it never shows a p...
 - **Origin:** 2026-12-27 - Operator: 'perimeter pages not reaching text with the images and it looks like push can't carry images? If it can, fix. Also can push send back the ack code?'
 - **Why:** Probe docs/planning/AUDIT_perimeter_alert_images_and_push_ack_2026_12_27.md: WhatsApp media sends logged for 116/142 perimeter rows (none text-only); iMessage and Pushover are OFF for exterior_person by the per-person override (nm_person...
-- **Next:** Builder on fix/nm-push-image-form (Tier 1, notification_manager _send_companion/_send_pushover) -> 1 review -> ship with v5.109.18; operator to say whether iMessage should get perimeter pages again.
+- **Next:** Builder on fix/nm-push-image-form (Tier 1) -> 1 review -> ship with v5.109.18 -> live check: next perimeter push shows the photo on the phone.
 - **Tags:** tier-1, no-fabrication-verify
 - **Refs:** docs/planning/AUDIT_perimeter_alert_images_and_push_ack_2026_12_27.md
+- **Forensic keys (1):**
+  - `operator_2026_12_27_channels`: Operator 12-27: 'Texts do arrive with images but we have pulled back from the text channel. As the first channel for perimeter notifications I think'. So push (phone app) is now the first perimeter channel and is the one that must carry ...
 
 ### `MEMORY-ALLOWLIST-MADRONE-ONLY-1` - Wigton gets a daily 'room lookups missed' warning because one feature has Madrone's room names built in — _#3 · WSJF 4.5 · v4 tc3 u2 /e2_
 thread: **memory** - status: **in_progress** - approval: **implied**
