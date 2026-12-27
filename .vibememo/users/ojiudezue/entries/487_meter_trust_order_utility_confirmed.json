@@ -1,0 +1,27 @@
+{
+  "format_version": "2.1",
+  "entry_id": "487",
+  "author": "ojiudezue",
+  "session_id": "claude_20261227_meter_trust",
+  "timestamp": "2026-12-27T22:30:34Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Meter trust order Emporia > SPAN > Enphase, confirmed against the utility meter; counters stay on house time",
+  "summary": "The operator set the CT trust order and the house-time rule for counters. The utility meter's SmartHub statistics, already configured in URA, settled the House-used dispute: Emporia matches the utility within about 1 kWh a day, while the Envoy is off by 2-7 kWh.",
+  "why": "The dashboard total differed from Enlighten by 2-4 kWh a day, and two meters disagreed. I had told the operator only the utility meter could decide, without checking that its statistics were already in the CM options. A 16-day daily comparison showed Emporia import 0.1-0.8 kWh low (max 1.5) and export within 0.3, against Envoy import up to 7 low and export 1.6-6.1 high. URA acts on house time, so counters are never translated to the viewer's phone zone.",
+  "alternatives_considered": [
+    "Reconcile the dashboard toward Enlighten: rejected, Enlighten is the inaccurate source",
+    "Average the meters: rejected, the utility statistic is ground truth"
+  ],
+  "implications": "Future energy-total disputes start with the SmartHub statistic, not a debate between meters. The legacy grid_import_sensor settings pointing at the Envoy are unread. Any view of today's totals must use house midnight.",
+  "confidence": "high",
+  "revisit_trigger": "If Emporia drifts from the utility statistic by more than 2 kWh a day, re-rank or recalibrate.",
+  "refs": {
+    "cards": [
+      "URA-V9-DASHBOARD-1"
+    ],
+    "files": [
+      "scripts/ura_v9/pages.py"
+    ]
+  }
+}
