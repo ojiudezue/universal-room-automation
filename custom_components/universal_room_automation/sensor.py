@@ -5877,6 +5877,7 @@ class URAMemoryStatusSensor(AggregationEntity, SensorEntity):
                 MEMORY_BASELINE_WRITER_ENABLED,
             ),
             "baseline_allowlist": list(MEMORY_BASELINE_ALLOWLIST),
+            "baseline_rooms": list(stats.get("rooms") or []),
             # MEMORY-COMPACTOR-1 D5 (LOW-2): observation-only compactor
             # attributes; NOT knobs, in-process only, cleared on
             # restart. Missing (before first run) renders as None.
