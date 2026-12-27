@@ -148,12 +148,58 @@ def test_send_within_30s_is_skipped(clock):
     assert len(_wa_payloads(hass)) == 2
 
 
-def test_life_safety_passes_while_capped(clock):
+def _ls(nm):
+    return run(nm._send_whatsapp("F", "fire", "+1", life_safety=True))
+
+
+def test_life_safety_passes_while_ordinary_cap_hit(clock):
     nm, hass = _send_nm(option=E)
     assert _send(nm) is True
-    assert _send(nm) is False                  # capped (min gap)
-    assert run(nm._send_whatsapp("F", "fire", "+1", life_safety=True)) is True
+    _advance(clock, 10)
+    assert _send(nm) is False                  # ordinary cap (30 s gap) hit
+    assert _ls(nm) is True                     # LS gap 10 s satisfied
     assert _wa_payloads(hass)[-1]["config_entry_id"] == E
+
+
+def test_life_safety_min_gap_10s(clock):
+    nm, hass = _send_nm(option=E)
+    assert _ls(nm) is True
+    _advance(clock, 9)
+    assert _ls(nm) is False
+    _advance(clock, 1)
+    assert _ls(nm) is True
+    assert nm._wa_line_rate_limited_ls == 1
+    assert nm._wa_line_rate_limited == 0
+
+
+def test_life_safety_61st_in_hour_skipped(clock):
+    nm, hass = _send_nm(option=E)
+    for _ in range(60):
+        assert _ls(nm) is True
+        _advance(clock, 10)
+    assert _ls(nm) is False
+    assert len(_wa_payloads(hass)) == 60
+    assert nm.diagnostics_summary[
+        "whatsapp_line_rate_limited_life_safety"] == 1
+
+
+def test_shared_window_ls_sends_count_toward_ordinary_cap(clock):
+    """Choice: ONE per-line window of real sends for both classes."""
+    nm, hass = _send_nm(option=E)
+    for _ in range(20):
+        assert _ls(nm) is True
+        _advance(clock, 31)
+    assert _send(nm) is False                  # 20 LS sends fill the ordinary cap
+    assert nm._wa_line_rate_limited == 1
+    assert _ls(nm) is True                     # LS still under 60/h
+
+
+def test_ls_limits_zero_disable(clock, monkeypatch):
+    monkeypatch.setattr(nm_mod, "NM_WHATSAPP_LINE_LS_MIN_GAP_S", 0)
+    monkeypatch.setattr(nm_mod, "NM_WHATSAPP_LINE_LS_MAX_PER_HOUR", 0)
+    nm, hass = _send_nm(option=E)
+    for _ in range(70):
+        assert _ls(nm) is True
 
 
 def test_reply_on_second_line_exempt(clock):
@@ -270,9 +316,10 @@ async def test_async_notify_low_severity_life_safety_hazard_is_capped():
 # Caller wire-in: life-safety repeat paths and the LS floor / all-clear
 # ---------------------------------------------------------------------------
 
-def test_ls_floor_send_on_channel_is_exempt(clock):
+def test_ls_floor_send_on_channel_uses_ls_limits(clock):
     nm, hass = _send_nm(option=E)
-    assert _send(nm) is True                   # line now capped (min gap)
+    assert _send(nm) is True
+    _advance(clock, 10)                        # ordinary gap hit, LS gap met
     cfg = {"nm_person_whatsapp_phone": "+15550001"}
     assert run(nm._send_on_channel(
         "whatsapp", cfg, "Smoke", "m", "m", Severity.CRITICAL,
@@ -281,9 +328,10 @@ def test_ls_floor_send_on_channel_is_exempt(clock):
     assert _wa_payloads(hass)[-1]["config_entry_id"] == E
 
 
-def test_ls_all_clear_text_is_exempt(clock):
+def test_ls_all_clear_text_uses_ls_limits(clock):
     nm, hass = _send_nm(option=E)
-    assert _send(nm) is True                   # line now capped (min gap)
+    assert _send(nm) is True
+    _advance(clock, 10)                        # ordinary gap hit, LS gap met
     cfg = {"nm_person_whatsapp_phone": "+15550001"}
     assert run(nm._ls_send_text(cfg, {"whatsapp"}, "All clear", "x")) == [
         "whatsapp"]

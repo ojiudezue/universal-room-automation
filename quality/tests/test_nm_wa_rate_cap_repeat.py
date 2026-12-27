@@ -1,4 +1,4 @@
-"""v5.109.20 WhatsApp line rate cap: life-safety repeat rounds are exempt.
+"""v5.109.20 WhatsApp line rate cap: life-safety repeat rounds use the life-safety limits.
 
 Drives the REAL async_notify -> _repeat_alert over the multi-alarm rig (real
 sqlite DB); spies _send_whatsapp kwargs. Covers both the combined LS composer
@@ -35,7 +35,7 @@ def _wa_spy(m, monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("ls_multi", [True, False])
-async def test_life_safety_repeat_round_is_exempt(mr, monkeypatch, ls_multi):
+async def test_life_safety_repeat_round_flags_life_safety(mr, monkeypatch, ls_multi):
     monkeypatch.setattr(nm_mod, "NM_LS_MULTI_ENABLED", ls_multi)
     calls = _wa_spy(mr, monkeypatch)
     await _page(mr, "smoke", "kitchen")
