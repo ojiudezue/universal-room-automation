@@ -193,7 +193,7 @@ from ..const import (
     NM_PANEL_TTL_S_MIN,
 )
 from .base import Severity
-from ._nm_cycle_a import is_life_safety_hazard
+from ._nm_cycle_a import is_life_safety_hazard, nm_cycle_a_knob
 from .energy_pool import _parse_hhmm
 from .signals import SIGNAL_NM_ALERT_STATE_CHANGED, SIGNAL_NM_ENTITIES_UPDATE
 
@@ -481,6 +481,26 @@ NM_WHATSAPP_SENDER_FALLBACK_KIND = "nm_whatsapp_sender_fallback"
 # entry may still be loading), logs but does not page and does not consume
 # the trip-wire latches. 0 = page immediately (pre-fix-up behaviour).
 NM_WHATSAPP_SENDER_BOOT_GRACE_S: int = 120
+# NM-WHATSAPP-SECOND-LINE-SENDER-1 residual (rung 1, v5.109.20): per-sending-
+# line rate cap, applied ONLY to alerts leaving on a non-default sender line
+# (the second number was banned once, 2026-12-06, ~1 h after automated sends
+# began; the old homelab engine kept <=1 per 30 s and <=20 per hour). The main
+# self-chat line is never capped. Exempt: HIGH+ life-safety alerts and replies
+# (the second-line safe-word confirmation). Over cap = not sent on WhatsApp,
+# _send_whatsapp returns False, counted in `whatsapp_line_rate_limited`.
+# In-memory: a restart resets the window. Kill switch: 0 disables that limit.
+NM_WHATSAPP_LINE_MIN_GAP_S: int = 30  # 0 = no minimum gap
+NM_WHATSAPP_LINE_MAX_PER_HOUR: int = 20  # 0 = no hourly cap
+# Sliding window for both hourly caps; 0 empties the window on every check,
+# which disables BOTH hourly caps (the per-chat min gaps still apply).
+NM_WHATSAPP_LINE_WINDOW_S: int = 3600
+# Life-safety sends on the sender line get their own LOOSER limits (operator
+# 2026-12-27): a flapping smoke/leak sensor must not burst the line banned
+# 12-06 that also carries Hermes; push/Pushover/speakers stay uncapped, so the
+# alert still reaches the operator. Both classes check against ONE per-line
+# window of real sends (life-safety sends also count toward the ordinary cap).
+NM_WHATSAPP_LINE_LS_MIN_GAP_S: int = 10  # 0 = no minimum gap
+NM_WHATSAPP_LINE_LS_MAX_PER_HOUR: int = 60  # 0 = no hourly cap
 # Fix-up B1: the line a WhatsApp REPLY goes out on (the line its inbound
 # arrived on). "" = the default (main) line, i.e. no config_entry_id. Set
 # per inbound by _process_inbound_reply; alerts never read it.
@@ -979,6 +999,16 @@ class NotificationManager:
         self._wa_sender_state: str = ""
         self._wa_sender_state_entry: str | None = None
         self._wa_sender_2x_logged: bool = False
+        # WhatsApp line rate cap (v5.109.20): per sender entry id, the send
+        # timestamps inside the sliding window, the skip counter and the
+        # once-per-hour WARNING stamp. RAM only (restart resets).
+        self._wa_line_sends: dict[str, deque[float]] = {}
+        # Review B B-1: the min gap is per (line, recipient chat); the hourly
+        # caps stay per line across all recipients.
+        self._wa_line_last: dict[tuple[str, str], float] = {}
+        self._wa_line_rate_limited: int = 0
+        self._wa_line_rate_limited_ls: int = 0
+        self._wa_line_warned_at: dict[bool, float] = {}
         # Fix-up B2: boot / reload grace anchor for the fallback page.
         self._wa_sender_grace_anchor: datetime = dt_util.utcnow()
         # Review B LOW-4: (from, timestamp, body) -> first-seen time.
@@ -1397,6 +1427,10 @@ class NotificationManager:
             # NM-WHATSAPP-SECOND-LINE-SENDER-1 D4.
             "whatsapp_sender_entry": self._wa_sender_display(),
             "whatsapp_sender_fallbacks": self._wa_sender_fallbacks,
+            "whatsapp_line_rate_limited": self._wa_line_rate_limited,
+            "whatsapp_line_rate_limited_life_safety": (
+                self._wa_line_rate_limited_ls
+            ),
             "inbound_channels_active": [
                 ch for ch, enabled in [
                     ("whatsapp", self._wa_unsub is not None),
@@ -3086,7 +3120,13 @@ class NotificationManager:
                 if _phone and effective_pref == NM_DELIVERY_IMMEDIATE:
                     _attempted.add("whatsapp")
                     # PERIMETER-FP D7: count WhatsApp only when it was sent.
-                    _wa_ok = await self._send_whatsapp(title, message_with_dict, _phone, snapshot_url=snapshot_url, snapshot_path=snapshot_path)
+                    _wa_ok = await self._send_whatsapp(
+                        title, message_with_dict, _phone,
+                        snapshot_url=snapshot_url, snapshot_path=snapshot_path,
+                        life_safety=(
+                            severity >= Severity.HIGH and life_safety_hazard
+                        ),
+                    )
                     if _wa_ok:
                         channels_fired.append("whatsapp")
                         fired_for_person.append("whatsapp")
@@ -3776,8 +3816,12 @@ class NotificationManager:
         *,
         menu_safe: bool = False,
         sender_entry: str | None = None,
+        life_safety: bool = False,
     ) -> bool:
         """Send notification via WhatsApp (ha-wa-bridge).
+
+        ``life_safety`` (v5.109.20): True exempts the send from the
+        second-line rate cap (HIGH+ life-safety alerts and their all-clears).
 
         ``sender_entry`` (fix-up B1): None = an ALERT, sent from the
         configured sender line (option); "" = force the default line (no
@@ -3807,6 +3851,7 @@ class NotificationManager:
         if self._dry_run_active:
             await self._log_dry_run(channel="whatsapp", target=phone, title=title)
             return True
+        _wa_res: tuple | None = None
         try:
             outbound_text = f"*{title}*\n{message}"
             _echo_stamp = None
@@ -3857,6 +3902,19 @@ class NotificationManager:
                 )
             if _sender_id is not None:
                 payload["config_entry_id"] = _sender_id
+                # v5.109.20 rate cap: alerts on a non-default line only;
+                # replies (sender_entry given) are exempt; life-safety gets
+                # the looser LS limits.
+                # Review B B-2: the slot is RESERVED here (before the await)
+                # and released if the send fails or leaves the line.
+                if sender_entry is None:
+                    _wa_res = self._wa_line_allow(_sender_id, phone, life_safety)
+                    if _wa_res is None:
+                        return False
+                else:
+                    # Replies are never capped but count toward the line's
+                    # hourly window (real traffic on the line).
+                    _wa_res = self._wa_line_count(_sender_id)
             # NM-ECHO-GUARD-SEND-RACE-1 (supersedes Review B B2 order): seed
             # the echo buffer BEFORE the blocking send. BlueBubbles reflects
             # the outbound back through the inbound webhook WHILE this await
@@ -3887,6 +3945,9 @@ class NotificationManager:
                         raise
                     _retries_left -= 1
                     payload.pop("config_entry_id", None)
+                    # B-2: the retry goes out on the default line.
+                    self._wa_line_release(_wa_res)
+                    _wa_res = None
                     _fell_back = True
                     self._wa_sender_fallback("sender_rejected", _sender_id)
             if _fell_back:
@@ -3900,6 +3961,8 @@ class NotificationManager:
             # Proof-of-send (Review B B2): a failed dispatch must not leave
             # the slot this call seeded in the echo buffer.
             self._forget_outbound_text(outbound_text, _echo_stamp)
+            # B-2: a failed send frees its reserved slot.
+            self._wa_line_release(_wa_res)
             self._update_channel_health("whatsapp", False)
             return False
         finally:
@@ -3916,9 +3979,96 @@ class NotificationManager:
         {"auth_failed", "error", "reconnecting", "disconnected"}
     )
 
+    def _wa_line_allow(
+        self, line: str, recipient: str, life_safety: bool = False,
+    ) -> tuple | None:
+        """Reserve a send slot on ``line`` for ``recipient`` (rate cap).
+
+        Returns a reservation (pass to ``_wa_line_release`` if the send fails
+        or leaves the line) or None when capped. The hourly caps count every
+        send on the line; the min gap is per (line, recipient). Reserving
+        before the send await stops concurrent alert tasks all passing the
+        check. A skip counts and logs.
+        """
+        now = dt_util.utcnow().timestamp()
+        key = (line, str(recipient))
+        sends = self._wa_line_sends.setdefault(line, deque())
+        while sends and now - sends[0] >= NM_WHATSAPP_LINE_WINDOW_S:
+            sends.popleft()
+        if life_safety:
+            gap, cap = NM_WHATSAPP_LINE_LS_MIN_GAP_S, NM_WHATSAPP_LINE_LS_MAX_PER_HOUR
+        else:
+            gap, cap = NM_WHATSAPP_LINE_MIN_GAP_S, NM_WHATSAPP_LINE_MAX_PER_HOUR
+        reason = ""
+        last_sent = self._wa_line_last.get(key)
+        if gap > 0 and last_sent is not None and now - last_sent < gap:
+            reason = "min_gap"
+        elif cap > 0 and len(sends) >= cap:
+            reason = "hourly_cap"
+        if not reason:
+            sends.append(now)
+            self._wa_line_last[key] = now
+            return (line, key, now, last_sent)
+        cls = "life-safety" if life_safety else "ordinary"
+        if life_safety:
+            self._wa_line_rate_limited_ls += 1
+        else:
+            self._wa_line_rate_limited += 1
+        _LOGGER.debug(
+            "WhatsApp %s alert skipped on line %s: rate cap (%s)",
+            cls, line, reason,
+        )
+        last = self._wa_line_warned_at.get(life_safety)
+        if last is None or now - last >= NM_WHATSAPP_LINE_WINDOW_S:
+            self._wa_line_warned_at[life_safety] = now
+            limits = ", ".join(
+                [f"<=1 per {gap}s per chat"] * (gap > 0)
+                + [f"<={cap} per hour"] * (cap > 0)
+            )
+            _LOGGER.warning(
+                "WhatsApp sending line %s is rate-capped for %s alerts (%s; "
+                "%s); those alerts are skipped on WhatsApp while capped "
+                "(other channels unaffected)",
+                line, cls, reason, limits,
+            )
+        return None
+
+    def _wa_line_count(self, line: str) -> tuple:
+        """Count an uncapped send (reply) in the line window; releasable."""
+        now = dt_util.utcnow().timestamp()
+        self._wa_line_sends.setdefault(line, deque()).append(now)
+        return (line, None, now, None)
+
+    def _wa_line_release(self, res: tuple | None) -> None:
+        """Undo a reservation from ``_wa_line_allow`` (send failed / moved)."""
+        if res is None:
+            return
+        line, key, stamp, prev = res
+        sends = self._wa_line_sends.get(line)
+        if sends is not None:
+            try:
+                sends.remove(stamp)
+            except ValueError:
+                pass
+        if key is not None and self._wa_line_last.get(key) == stamp:
+            if prev is None:
+                self._wa_line_last.pop(key, None)
+            else:
+                self._wa_line_last[key] = prev
+
     def _wa_sender_option(self) -> str:
-        """The configured sender entry id, or "" (sentinel/empty/absent)."""
-        raw = str(self._config.get(CONF_NM_WHATSAPP_SENDER_ENTRY, "") or "").strip()
+        """The configured sender entry id, or "" (sentinel/empty/absent).
+
+        NM-OPTIONS-STALE-UNTIL-RESTART-1 (v5.109.20): reads the LIVE CM entry
+        options through ``nm_cycle_a_knob`` (cache flushed by the CM update
+        listener), so a save applies on the next send with no rebuild;
+        ``self._config`` (the startup copy) is the fallback when the CM entry
+        or key is absent.
+        """
+        live = nm_cycle_a_knob(self.hass, CONF_NM_WHATSAPP_SENDER_ENTRY, None)
+        if live is None:
+            live = self._config.get(CONF_NM_WHATSAPP_SENDER_ENTRY, "")
+        raw = str(live or "").strip()
         if not raw or raw == NM_WHATSAPP_SENDER_DEFAULT:
             return ""
         return raw
@@ -5552,7 +5702,10 @@ class NotificationManager:
                 phone = cfg.get(CONF_NM_PERSON_WHATSAPP_PHONE, "")
                 if phone:
                     fired.append(ch)
-                    await self._send_whatsapp(title, message, phone)
+                    # Life-safety all-clear: exempt from the line rate cap.
+                    await self._send_whatsapp(
+                        title, message, phone, life_safety=True,
+                    )
             elif ch == "imessage":
                 handle = cfg.get(CONF_NM_PERSON_IMESSAGE_HANDLE, "")
                 if handle:
@@ -5743,6 +5896,7 @@ class NotificationManager:
                     if await self._send_whatsapp(
                         title, message, phone,
                         snapshot_url=s_url, snapshot_path=s_path,
+                        life_safety=True,
                     ):
                         repeated.add(person_id)
             if "imessage" in union:
@@ -6900,6 +7054,7 @@ class NotificationManager:
                     if await self._send_whatsapp(
                         data["title"], data["message"], phone,
                         snapshot_url=_snap_url, snapshot_path=_snap_path,
+                        life_safety=life_safety_hazard,
                     ):
                         _repeated_ids.add(person_id)
             if _channel_gate.get("imessage", False) and "imessage" in _router_allowed:
@@ -9845,9 +10000,11 @@ class NotificationManager:
                 snapshot_url=snapshot_url, snapshot_path=snapshot_path,
             ))
         if channel == "whatsapp":
+            # LS floor fallback only: exempt from the line rate cap.
             return bool(await self._send_whatsapp(
                 title, message_with_dict, handle,
                 snapshot_url=snapshot_url, snapshot_path=snapshot_path,
+                life_safety=True,
             ))
         if channel == "imessage":
             return bool(await self._send_imessage(

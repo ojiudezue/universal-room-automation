@@ -182,7 +182,10 @@ me. Self messages don't page. Should be config." Decisions: "Alerts only and saf
 - **D1 option.** Notifications step, "WhatsApp sending line" (`nm_whatsapp_sender_entry`, rung 2). The dropdown lists
   "Default (first bridge)" plus each `wa_bridge` config entry by title, and stores the entry id. Hidden when the install
   has no `wa_bridge` entries (Wigton). A stored id that no longer exists shows as Default. The key is not in
-  `OPTIONS_RELOAD_SUPPRESS_KEYS`, so a save reloads the CM entry and NM rebuilds with the new line.
+  `OPTIONS_RELOAD_SUPPRESS_KEYS`. (Corrected v5.109.20: the CM reload does NOT rebuild NM. NM re-copies the CM options
+  only at the top of `async_notify` / `_repeat_alert`, so diagnostics, inbound line matching and other non-alert
+  reads kept the old value until the next alert or a restart. Since v5.109.20 `_wa_sender_option` reads the live CM
+  entry options, so a save applies on the next send.)
 - **D2 send (alerts only).** `_send_whatsapp` is the single WhatsApp send site. Its alert callers (`async_notify`,
   `_send_on_channel`, `_ls_send_text`, `_ls_round_send_combined`, `_repeat_alert`, `_deliver_digest` x2,
   `async_test_notification`) leave `sender_entry=None`, which applies the option: top-level `config_entry_id` when it
