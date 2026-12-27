@@ -46,19 +46,69 @@ False`, `CFG_STAKES_RISE_BYPASS = False`, `WRITE_EPISODE_S1_REPEAT_UNTIL_ACK = T
 ## Build notes (interpretations reviewers should check)
 - Samples come from the 5-min verify sweep, so the 240 s OFF window is shorter than the cadence: `landed_late` needs
   positive evidence (an opposite sample after the window); otherwise the first pass is `landed`.
-- The verdict window starts at the episode's latest send (plan D1), so under the backoff `never_landed` for a
-  stuck write arrives 30 min after the latest slot send (about +65 min from open), not +30 min.
-- Slots have no tick-jitter tolerance (plan specifies none). With a 300 s strategy tick, a tick at +297 s misses
-  slot 1 and the re-send happens on the following tick.
+- ~~The verdict window starts at the episode's latest send~~ (superseded by fix-up A-MED-1 below).
+- ~~Slots have no tick-jitter tolerance~~ (superseded by fix-up A-MED-2 below).
 - A landed verdict resets the schedule, so a self-heal re-send after a rollback may land without paging.
 - The close notice is the paged severity with `quiet=True` (NM has no INFO severity on this path).
+
+## Review fix-ups (reviews A-D, `docs/reviews/code-review/v5.109.18_ec_write_resilience_{A,B,C,D}.md`)
+Orchestrator decisions applied as given:
+1. **CFG changes made outside the gate (B1 = D-HIGH-1, D-MED-1).** The CoordinatorManager path (`evaluate()` on a TOU
+   transition → `_evaluate_battery`) executes its CFG switch in the manager, never through `_execute_service_action`.
+   The open CFG episode is now superseded whenever `_last_charge_from_grid_command` or the fresh
+   `_last_charge_from_grid_desired` differs from its value, checked in `_episodes_step` (before the physics step),
+   `_episode_note_evidence` and at the top of `cfg_resend_gate`. A superseded episode is never classed rolled back
+   and sends no rollback page; a later tick-path send of the old value opens a new episode and goes out at once. The
+   false comment in `_execute_service_action` ("no CFG write bypasses it") is corrected. A routed signal never opens
+   a CFG episode for a value URA no longer wants.
+2. **Reserve nudge (A-HIGH-1).** `_same_reserve_desire` (reuses `_matches_desire` in both directions) at the four
+   sites: supersede in `_episodes_step` and `_episode_note_evidence`, the S1 floor match in `episode_stakes` (S1 =
+   witness below the floor itself), local-vs-commanded in `_cfg_headroom_state`.
+3. **Page after write (B2, D-LOW-1).** Close notices raised in the gate are queued and sent by
+   `WriteVerifier.flush_episode_pages`, called in a `finally` after the service call, each as a background task kept
+   in `_episode_page_tasks` and cancelled by `cancel_all`.
+4. **First send after a gap (B3).** An episode with no send yet treats its first real send as an open (sent, slot
+   schedule and never-landed anchor restart).
+5. **Restart (B4).** Each surface's paged state (open paged episode, else the page memory) rides the existing
+   `wv_verified_records` KV blob under `_episode_pages` (absent when nothing was paged). Restored as page memory with
+   reason `restart`; the next episode for the same value inherits it, so a CRITICAL sent before a restart still gets
+   its "resolved" notice.
+6. **Expiry (B5).** The 6 h close reads "still not applied after 6 hours; URA keeps trying hourly" (title "... still
+   not applied"); a CFG episode reopened for the same value within 24 h (`DEFAULT_WRITE_EPISODE_PAGE_MEMORY_S`,
+   rung 1) inherits the page state (no new first page, still a resolved notice).
+7. **B6.** Episode attributes appear on the status sensor only while episodes are enabled.
+8. **never_landed timing (A-MED-1).** Judged from `unlanded_since` (episode open, first real send, or rollback
+   instant) over every sample since then; the latest send still anchors landed vs landed_late and the leg window.
+9. **Slot jitter (A-MED-2).** `DEFAULT_CFG_RESEND_SLOT_TOLERANCE_S = 30` (rung 1; 0 = exact) in the slot check, the
+   collapse loop and `next_resend_at`.
+10. **Cloud-only evidence (D-MED-2).** With the witness on and no verdict (`physics_outcome is None`) the outcome is
+    pending (fixes the zero-sample first-sweep page). After the window with no verdict the cloud decides, capped at
+    HIGH.
+11. **Reserve page cap (D-MED-3).** A reserve episode for the same desire within 24 h inherits the earlier page
+    (silent if it had been resolved).
+12. **Second rollback (D-MED-4).** After a resolved close, a new failure in the same CFG episode re-arms the page
+    latches once per episode, so it pages and the 6 h expiry close is sent. Interpretation: "bounded by the 24 h rule"
+    = the cross-episode memory in 6/11; within one episode the bound is one re-arm.
+13. **LOWs.** `resend_slot_offset_s` clamps factor >= 1 and cap > 0 (else base); the collapse loop is bounded by
+    `CFG_RESEND_SLOT_LOOP_MAX = 1000` (rung 1); rollback needs both opposite samples within 600 s of the flip; the
+    cloud-hold lookup fails open unless the CFG write entity is itself an `enphase_ev` entity with a config entry, and
+    drops a translation key that is ambiguous inside that entry (registry only).
+14. **Review C sites.** New tests in `quality/tests/test_ec_write_resilience_fixup.py` (and one in
+    `test_ec_write_resilience_nm.py`) anchor every GREEN site in review C's list, plus the config extremes.
+
+Found during the fix-up: the rollback attribution anchor (`landed_epoch`) was the latest send time, so a cloud switch
+that snapped back after a send but before the battery was seen in the commanded state could be read as a post-landing
+flip. Harmless before (the latch swallowed it); with decision 12's re-arm it would have paged. It is now the data time
+of the first passing sample.
 
 ## Live Validation (prospective)
 - **D1:** next CFG charge: `cfg_outcome` = `landed` within 8 min of the ON dispatch. `undecided_no_power` while all
   three Envoy inputs are fresh means the wiring is broken.
 - **D2:** one-shot `notification_log` query at disposition: CRITICAL rows with hazard `envoy_write_verification` or
   `envoy_write_episode` <= count of S1 episodes in the anomaly log; baseline 119 in 30 d.
-- **D3:** next failed CFG write: HA log `Energy: executed switch.turn_*` lines at +0/+5/+15/+35 min, DEBUG
-  suppression lines between.
+- **D3:** next failed CFG write: HA log `Energy: executed switch.turn_*` lines at about +0/+5/+15/+35 min (each up to
+  30 s early, slot tolerance), DEBUG suppression lines between.
+- **Fix-up B1:** on the next TOU transition that turns CFG OFF through the manager path, a `write_episode_close` row
+  with reason `superseded` and no "rolled back" page.
 - **D5:** attributes `cfg_outcome`, `cfg_outcome_at`, `write_episode` present and non-null after the first CFG
   dispatch post-restart.

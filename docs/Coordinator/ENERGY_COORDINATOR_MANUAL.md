@@ -374,6 +374,27 @@ Card EC-ENPHASE-CONNECTIVITY-RESILIENCE-1; plan `docs/planning/PLANNING_ec_enpha
 - **Kill knobs (all `energy_const.py`):** `DEFAULT_CFG_RESEND_BASE_S <= 0` (every-tick re-send),
   `WRITE_EPISODE_PAGING_ENABLED = False` (per-signal paging), `DEFAULT_CFG_OUTCOME_CHARGE_W <= 0` (no battery
   witness). All three at kill = the pre-v5.109.18 behaviour.
+- **Review fix-ups (same version, before ship):**
+  - *URA's own change is never a rollback.* A CFG episode closes "superseded" whenever the last CFG value URA
+    commanded (`_last_charge_from_grid_command`, stamped by the tick tap AND by the CoordinatorManager path that
+    runs on TOU transitions) or the strategy's fresh desire (`_last_charge_from_grid_desired`) differs from the
+    episode's value. Checked on every sweep, on every routed verifier signal and at the top of the re-send gate. The
+    manager path still does not pass through the gate; it does not need to.
+  - *Reserve nudge.* The plain/nudge alternation (50 / 51) of one reserve desire is the same desire everywhere the
+    episode compares values (supersede, S1 floor match, headroom).
+  - *Page after the write.* Close notices raised by a value change go out after the service call, as tracked tasks.
+  - *never_landed timing.* Judged 1800 s after the episode opened (or after a rollback), not after the latest
+    backoff re-send: a stuck OFF at peak start pages about 30 min in.
+  - *Slot tolerance.* A slot opens 30 s early (`DEFAULT_CFG_RESEND_SLOT_TOLERANCE_S`), so tick jitter does not
+    slip a re-send by a whole tick.
+  - *Cloud-only evidence.* While the battery witness has no verdict the outcome is pending. If the witness window
+    passes with no verdict (Envoy dropped), the cloud verifier decides but the page is at most HIGH.
+  - *Page memory (24 h, `DEFAULT_WRITE_EPISODE_PAGE_MEMORY_S`).* A CFG episode reopened for the same value after the
+    6 h expiry, any reserve episode for the same desire, and an episode paged before a restart (persisted with the
+    verifier records) inherit the earlier page: no fresh first page, and still a "resolved" notice when it lands.
+    The 6 h expiry notice now reads "still not applied after 6 hours; URA keeps trying hourly".
+  - *Second failure.* After a "resolved" notice, a second rollback in the same CFG episode pages again (once per
+    episode), and the 6 h expiry notice is sent.
 
 ### 2.6a Which "charge from grid" switch is real (operator-confirmed 2026-10-06)
 
