@@ -66,7 +66,7 @@ def test_named_entry_notifies_arrived():
     kwargs = nm.async_notify.await_args.kwargs
     assert kwargs["title"] == "Oji arrived"
     assert kwargs["message"] == "Oji arrived"
-    assert kwargs["severity"].name == "LOW"
+    assert kwargs["severity"] is Severity.LOW
 
 
 def test_named_exit_notifies_left():
