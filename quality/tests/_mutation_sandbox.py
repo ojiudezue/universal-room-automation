@@ -231,9 +231,9 @@ def apply_mutation_in_sandbox(
 # ``importlib.reload`` the module, restoring in ``finally``. Any exception
 # between the write and the ``try`` (or a hard kill) leaked the mutant into
 # the tree. This helper compiles the mutated source and executes it into the
-# EXISTING module's namespace — exactly what ``importlib.reload`` does, minus
-# the disk round-trip — then re-executes the pristine on-disk source to
-# restore. The production file is only ever READ; an md5 invariant proves it.
+# EXISTING module's namespace, minus the disk round-trip, then puts the
+# module's original objects back. The production file is only ever READ; an
+# md5 invariant proves it.
 import contextlib as _contextlib  # noqa: E402
 
 
@@ -243,8 +243,10 @@ def mutated_module_in_memory(module, mutator=None, *, swap_from=None, swap_to=No
 
     ``mutator(original_text) -> mutated_text`` OR a single-shot
     ``swap_from`` -> ``swap_to`` replacement (must be present, must change).
-    On exit the module namespace is re-executed from the unchanged on-disk
-    source (reload semantics), and the file's md5 is asserted unchanged.
+    On exit the module gets its ORIGINAL objects back (same classes, enums and
+    sentinels), and the file's md5 is asserted unchanged. Re-executing the
+    source instead would build new ones, and files that imported the old ones
+    then fail identity checks later in the run (SUITE-ORDER-POLLUTION-1).
     """
     path = Path(module.__file__)
     original = path.read_text(encoding="utf-8")
@@ -260,12 +262,14 @@ def mutated_module_in_memory(module, mutator=None, *, swap_from=None, swap_to=No
         mutated = original.replace(swap_from, swap_to, 1)
     assert mutated != original, "mutation was a no-op"
     md5_before = _md5(path)
+    saved = dict(module.__dict__)
     try:
         exec(compile(mutated, str(path), "exec"), module.__dict__)
         yield module, mutated
     finally:
-        exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"),
-             module.__dict__)
+        for name in [n for n in module.__dict__ if n not in saved]:
+            del module.__dict__[name]
+        module.__dict__.update(saved)
         assert _md5(path) == md5_before, (
             f"in-memory mutation invariant violated: {path} changed on disk"
         )

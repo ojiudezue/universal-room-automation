@@ -68,7 +68,8 @@ def _mutate_energy(replacement_fn):
     Yields ``(module, mutated_text)``. TEST-HARNESS D1: the mutant is
     executed IN MEMORY (reload semantics) via mutated_module_in_memory —
     energy.py on disk is never written, so a failure or hard kill cannot
-    leave it mutated. On exit the pristine on-disk source is re-executed and
+    leave it mutated. On exit the module gets its
+    original objects back and
     the file's md5 is asserted unchanged.
     """
     import importlib

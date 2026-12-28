@@ -338,9 +338,9 @@ def test_normal_fast_path_no_warnings(tmp_path, monkeypatch, caplog):
 
 
 def test_mutation_single_stage_raise_makes_t1_red(tmp_path, monkeypatch):
-    """Rewrite the two-stage wait back to a single 35s (soft) raise, reload,
-    re-run the T1 scenario, assert it now RAISES (proving the two-stage
-    machinery is what makes T1 pass). Restore byte-for-byte."""
+    """Rewrite the two-stage wait back to a single 35s (soft) raise in a
+    throwaway namespace, re-run the T1 scenario, assert it now RAISES (proving
+    the two-stage machinery is what makes T1 pass)."""
     src_path = ura_db.__file__
     with open(src_path, "rb") as fh:
         original = fh.read()
@@ -353,16 +353,19 @@ def test_mutation_single_stage_raise_makes_t1_red(tmp_path, monkeypatch):
     mutated_block = b"            if False:  # MUTATION: single-stage raise\n"
     mutated = original.replace(old_block, mutated_block, 1)
     assert mutated != original
+    live_before = dict(ura_db.__dict__)
 
     try:
-        # TEST-HARNESS D1: execute the mutant into the module namespace in
-        # memory (reload semantics) — the production file is NEVER written.
-        exec(compile(mutated, src_path, "exec"), ura_db.__dict__)
-        MutatedDB = ura_db.UniversalRoomDatabase
+        # Execute the mutant in a THROWAWAY copy of the module namespace: the
+        # production file is never written and the live module (its classes and
+        # sentinels) is never replaced (SUITE-ORDER-POLLUTION-1).
+        ns = dict(ura_db.__dict__)
+        exec(compile(mutated, src_path, "exec"), ns)
+        MutatedDB = ns["UniversalRoomDatabase"]
 
-        # Tiny values via module attr (post-reload).
-        ura_db.DB_WRITE_READY_SOFT_WARN_S = 0.05
-        ura_db.DB_WRITE_READY_HARD_CAP_S = 2.0
+        # Tiny values in the mutant's own globals.
+        ns["DB_WRITE_READY_SOFT_WARN_S"] = 0.05
+        ns["DB_WRITE_READY_HARD_CAP_S"] = 2.0
 
         hass = MagicMock()
         hass.config.path = lambda *parts: os.path.join(str(tmp_path), *parts)
@@ -426,13 +429,8 @@ def test_mutation_single_stage_raise_makes_t1_red(tmp_path, monkeypatch):
 
         asyncio.get_event_loop().run_until_complete(_scenario())
     finally:
-        # Re-execute the untouched on-disk source (reload) so later tests see
-        # the real module; then prove the file was never modified.
-        # TEST-SUITE-PARALLEL-1: re-exec the original source into the same
-        # namespace instead of importlib.reload, which needs ura_db to still be
-        # THE sys.modules entry (an earlier file's eviction made it raise
-        # ImportError -> order-dependent RED).
-        exec(compile(original, src_path, "exec"), ura_db.__dict__)
+        assert ura_db._ACK_ANY_LOCATION is live_before["_ACK_ANY_LOCATION"]
+        assert ura_db.UniversalRoomDatabase is live_before["UniversalRoomDatabase"]
         with open(src_path, "rb") as fh:
             assert fh.read() == original, "production database.py changed on disk"
 

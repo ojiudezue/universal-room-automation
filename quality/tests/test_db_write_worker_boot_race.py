@@ -16,9 +16,9 @@ HA plumbing that database.py imports at module load).
 Mutation guard: if the buffer is removed (raise reinstated), the
 ``test_pre_start_submit_buffers_and_drains_on_worker_start`` test must
 FAIL. The mutation is EXECUTED in
-``test_mutation_remove_buffering_makes_test_red`` by patch-editing the
-production source in-place, re-importing the module, running the test
-factory, then restoring the file byte-for-byte.
+``test_mutation_remove_buffering_makes_test_red`` by running a mutated copy of
+the production source in a throwaway namespace; the file and the live module
+are never changed.
 """
 
 from __future__ import annotations
@@ -199,9 +199,9 @@ def test_pre_start_submit_buffers_and_drains_on_worker_start(tmp_path):
 def test_mutation_remove_buffering_makes_test_red(tmp_path):
     """Mutate database.py to reinstate the raise, confirm the buffer test fails.
 
-    We rewrite database.py in-place, reload the module, run the same scenario,
-    assert it raises RuntimeError (proving the buffer is what makes the good
-    test pass), then restore the file byte-for-byte and reload again.
+    The mutant runs in a throwaway namespace: assert it raises RuntimeError
+    (proving the buffer is what makes the good test pass), and that neither the
+    file nor the live module changed.
     """
     src_path = ura_db.__file__
     with open(src_path, "rb") as fh:
@@ -227,12 +227,18 @@ def test_mutation_remove_buffering_makes_test_red(tmp_path):
         "The Tier-1 buffer block must be present."
     )
     mutated = original.replace(old_block, new_block, 1)
+    live_before = dict(ura_db.__dict__)
 
     try:
-        # TEST-HARNESS D1: execute the mutant into the module namespace in
-        # memory (reload semantics) — the production file is NEVER written.
-        exec(compile(mutated, src_path, "exec"), ura_db.__dict__)
-        MutatedDB = ura_db.UniversalRoomDatabase
+        # Execute the mutant in a THROWAWAY copy of the module namespace: the
+        # production file is never written and the live module is never
+        # touched. Re-executing into ura_db.__dict__ replaced module-level
+        # sentinels (_ACK_ANY_LOCATION), so classes imported earlier compared
+        # their old default against a new object and every untargeted DB ack in
+        # later files matched no row (SUITE-ORDER-POLLUTION-1).
+        ns = dict(ura_db.__dict__)
+        exec(compile(mutated, src_path, "exec"), ns)
+        MutatedDB = ns["UniversalRoomDatabase"]
 
         # Rebuild the DB fixture against the mutated module.
         hass = MagicMock()
@@ -254,12 +260,7 @@ def test_mutation_remove_buffering_makes_test_red(tmp_path):
 
         asyncio.get_event_loop().run_until_complete(_scenario())
     finally:
-        # Re-execute the untouched on-disk source (reload) so later tests see
-        # the real module; then prove the file was never modified.
-        # TEST-SUITE-PARALLEL-1: re-exec the original source into the same
-        # namespace instead of importlib.reload, which needs ura_db to still be
-        # THE sys.modules entry (an earlier file's eviction made it raise
-        # ImportError -> order-dependent RED).
-        exec(compile(original, src_path, "exec"), ura_db.__dict__)
+        assert ura_db._ACK_ANY_LOCATION is live_before["_ACK_ANY_LOCATION"]
+        assert ura_db.UniversalRoomDatabase is live_before["UniversalRoomDatabase"]
         with open(src_path, "rb") as fh:
             assert fh.read() == original, "production database.py changed on disk"
