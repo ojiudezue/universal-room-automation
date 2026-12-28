@@ -29,28 +29,13 @@ if "homeassistant.helpers.event" not in _sys.modules:
     _ev.async_track_time_interval = lambda *a, **kw: (lambda: None)
     _sys.modules["homeassistant.helpers.event"] = _ev
 
-# The helper does a local `from .domain_coordinators.notification_manager
-# import Severity` at runtime. NM's full module chain pulls HA symbols
-# that are not present in the quality test env, so pre-install a minimal
-# stub module carrying just the Severity enum. Production code path is
-# unchanged; only the test env's resolution of the local import differs.
-import enum as _enum
-
-_dc_pkg_name = "custom_components.universal_room_automation.domain_coordinators"
-_nm_name = _dc_pkg_name + ".notification_manager"
-if _nm_name not in _sys.modules or not hasattr(_sys.modules[_nm_name], "Severity"):
-    _nm_stub = _types.ModuleType(_nm_name)
-    class Severity(str, _enum.Enum):
-        LOW = "LOW"
-        MEDIUM = "MEDIUM"
-        HIGH = "HIGH"
-        CRITICAL = "CRITICAL"
-    _nm_stub.Severity = Severity
-    _sys.modules[_nm_name] = _nm_stub
-else:
-    Severity = _sys.modules[_nm_name].Severity
-
 from custom_components.universal_room_automation.const import DOMAIN
+# The real enum. This file used to install a Severity-only stub module in
+# sys.modules and never removed it, so any later file importing
+# NotificationManager in the same process failed (SUITE-ORDER-POLLUTION-1).
+from custom_components.universal_room_automation.domain_coordinators.notification_manager import (
+    Severity,
+)
 from custom_components.universal_room_automation.transit_validator import (
     EgressDirectionTracker,
 )
