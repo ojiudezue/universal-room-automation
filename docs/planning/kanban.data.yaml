@@ -37955,13 +37955,13 @@ cards:
   updated: '2026-12-28 08:27'
   refinement_status: refined
   problem_solution:
-  - 'Problem: Tendril (Oji's people assistant, a separate project) needs to see WhatsApp messages on Oji's main
+  - 'Problem: Tendril (Oji''s people assistant, a separate project) needs to see WhatsApp messages on Oji''s main
     number to know who wrote and draft replies, and it has no way in except through Home Assistant. Solution: one
     Home Assistant automation sends only what Tendril needs to its hub on the home network: direct chats with
-    text, group messages without text. It never sends Oji's self-chat (URA commands), anything involving the
+    text, group messages without text. It never sends Oji''s self-chat (URA commands), anything involving the
     second WhatsApp number, newsletters or broadcasts, and it can never send or reply on WhatsApp.'
   approval: explicit
-  approved_by: 'operator 2026-12-28 ("It's a yes but my question really is is there a better option than the copy?
+  approved_by: 'operator 2026-12-28 ("It''s a yes but my question really is is there a better option than the copy?
     Eval that first collaboratively"; then "Build it" on option 2, filtered). History: "Keep it".'
   tags: [ha-config, privacy, cross-session]
   origin:
@@ -37972,7 +37972,7 @@ cards:
     discard, and the hub's own drops become a second layer, not the only one.
   constraints:
   - 'Receive only: no WhatsApp send, reply or other change. The send half (Tendril SEND-TAP-1) is NOT approved.'
-  - Leave URA's own WhatsApp handling untouched.
+  - Leave URA''s own WhatsApp handling untouched.
   - 'No message text in logs: rest_command logs payloads at WARNING on 4xx/5xx, so its logger is set to error.'
   - Second line filtered by number as well as by bridge entry (its alerts arrive on the main line as ordinary messages).
   parked_alts:
@@ -37995,13 +37995,15 @@ cards:
     tendril_wa_feed, mode parallel max 50); secrets.yaml keys tendril_wa_hook_auth + wa_second_line_digits
     (backup secrets.yaml.bak-20261228-tendril); configuration.yaml logger homeassistant.components.rest_command:
     error (backup configuration.yaml.bak-20261228-tendril); HA restarted 08:22 (house away) because rest_command
-    was a new domain. Second-line number written to Tendril's private file (mode 600), never printed.'
+    was a new domain. Second-line number written to Tendril''s private file (mode 600), never printed.'
   validation_2026_12_28: 'Synthetic events: self-chat, second-line number on main line, and second-line bridge entry
     all dropped (automation never ran); direct and group sent with the right keys (group has no body). Retry on
-    non-200 confirmed (hub 400s retried). Hub answers 200 {"result":"unreadable"} to the fixed payload: Tendril to
-    fix its parser. Real messages 08:25-08:26 lost (400 then reload); messages after that marked unreadable on the
-    hub and not retried.'
-  next: 'Tendril fixes its parser; then run the five real-event check with Tendril (direct each way, group without
+    non-200 confirmed (hub 400s retried). Hub answered 200 {"result":"unreadable"} to the
+    fixed synthetic payload; I first read that as a parser fault: WRONG. Tendril: the hub refuses timestamps older
+    than 30 days and my synthetic events used 1970 timestamps; fields are exactly right, nothing synthetic stored.
+    Real messages 08:25-08:26 were lost (400 then reload); none lost since. Do not send synthetic events with a
+    current timestamp and a made-up number (stored as a real person).'
+  next: 'Run the five real-event check with Tendril (direct each way, group without
     body, second-line alert absent, self-chat absent), the refused-connection retry check (Tendril stops the hub
     ~1 min), then set stored_traces to 0.'
   refs:
