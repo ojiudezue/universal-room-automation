@@ -37950,9 +37950,9 @@ cards:
 - id: TENDRIL-WA-FEED-1
   title: Pass filtered WhatsApp messages from the main line to the Tendril hub (receive only)
   thread: notifications / cross-project
-  status: in_progress
+  status: done
   created: '2026-12-28 08:27'
-  updated: '2026-12-28 08:27'
+  updated: '2026-12-28 08:40'
   refinement_status: refined
   problem_solution:
   - 'Problem: Tendril (Oji''s people assistant, a separate project) needs to see WhatsApp messages on Oji''s main
@@ -38003,9 +38003,12 @@ cards:
     than 30 days and my synthetic events used 1970 timestamps; fields are exactly right, nothing synthetic stored.
     Real messages 08:25-08:26 were lost (400 then reload); none lost since. Do not send synthetic events with a
     current timestamp and a made-up number (stored as a real person).'
-  next: 'Run the five real-event check with Tendril (direct each way, group without
-    body, second-line alert absent, self-chat absent), the refused-connection retry check (Tendril stops the hub
-    ~1 min), then set stored_traces to 0.'
+  closed_2026_12_28: 'Retry proven live: hub stopped 08:35:01-08:36:01; synthetic 1970 event failed at
+    08:35:15 and 08:35:45 (refused), got 200 at the 2-min try. Real group messages stored without text within 1 s.
+    Run traces set to 0 at Tendril''s request (they held message text); 0 in memory and 0 saved. Tendril accepts
+    the synthetic filter tests plus its own hub rule for self-chat and second line. Direct messages each way are
+    watched by Tendril, who reports back only if one looks wrong.'
+  next: 'None on the URA side. Reopen if Tendril reports a bad direct message or asks for another field.'
   refs:
   - /Users/okosisi/Code/tendril/docs/plans/whatsapp-home-assistant.md
   - /config/packages/tendril_wa_feed.yaml (Madrone)

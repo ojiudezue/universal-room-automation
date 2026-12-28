@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-28T08:27:37-06:00_ - _Data commit: `ba3a9bea01cc`_ - _last_reconciled: 2026-12-28_
+_Generated: 2026-12-28T08:28:14-06:00_ - _Data commit: `629bba677f8c`_ - _last_reconciled: 2026-12-28_
 
 
 ## Columns
@@ -13,13 +13,13 @@ _Generated: 2026-12-28T08:27:37-06:00_ - _Data commit: `ba3a9bea01cc`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 15 |
 | 📝 Planned | 33 |
-| 🔨 In progress | 5 |
+| 🔨 In progress | 4 |
 | 🔍 Review | 1 |
 | ⏸️ Waiting on operator | 45 |
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 14 |
 | 🅿️ Parked | 167 |
-| ✅ Done | 571 |
+| ✅ Done | 572 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -830,7 +830,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (5)
+## 🔨 In progress (4)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -983,20 +983,6 @@ _created 2026-12-05 02:10 · updated 2026-12-27 16:30_
   - `INSTANCE_2026_12_27_admin_tabs`: Operator 12-27: 'No setup tab at wigton... More tabs at Madrone and all tabs show'. Cause: Health and Setup nav buttons were gated to the HA OWNER account only (views.py rail, user condition [owner]); at Wigton the owner is Omonele, so O...
   - `INSTANCE_2026_12_27_house_used`: Operator 12-27 (screenshot, phone in Lagos): Energy tab 'House used' 59.8 kWh, 'higher than normal and the enlighten and emporia... usually wrong at end of day'. Ground truth (recorder + Envoy lifetime counters, read-only): Battery out s...
   - `house_used_meter_verdict_2026_12_27`: Operator: "We trust emporia > span > enphase for ct accuracy" and "We tend to use the time zone of the [house] since Ura acts on it and do not really translate counters to viewing phone time". Utility meter (SmartHub statistics already c...
-
-### `TENDRIL-WA-FEED-1` - Pass filtered WhatsApp messages from the main line to the Tendril hub (receive only) — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **notifications / cross-project** - status: **in_progress** - approval: **explicit**
-_created 2026-12-28 08:27 · refined ×2_
-- **Problem / Solution:**
-  - Problem: Tendril (Oji's people assistant, a separate project) needs to see WhatsApp messages on Oji's main number to know who wrote and draft replies, and it has no way in except through Home Assistant. Solution: one Home Assistant autom...
-- **Origin:** 2026-12-28 - Tendril session asked URA to build the receive half of its WhatsApp design (Tendril card HA-PUSH-1, slice A5)
-- **Why:** Tendril's own doc rules out giving the hub a Home Assistant login (no scoped logins; would open the whole house), so Home Assistant pushes instead. Filtering in HA (option 2) means the hub never holds text it would discard, and the hub's...
-- **Next:** Run the five real-event check with Tendril (direct each way, group without body, second-line alert absent, self-chat absent), the refused-connection retry check (Tendril stops the hub ~1 min), then set stored_traces to 0.
-- **Tags:** ha-config, privacy, cross-session
-- **Refs:** /Users/okosisi/Code/tendril/docs/plans/whatsapp-home-assistant.md; /config/packages/tendril_wa_feed.yaml (Madrone)
-- **Forensic keys (2):**
-  - `build_2026_12_28`: packages/tendril_wa_feed.yaml (input_boolean + rest_command.tendril_wa_push + automation tendril_wa_feed, mode parallel max 50); secrets.yaml keys tendril_wa_hook_auth + wa_second_line_digits (backup secrets.yaml.bak-20261228-tendril); c...
-  - `validation_2026_12_28`: Synthetic events: self-chat, second-line number on main line, and second-line bridge entry all dropped (automation never ran); direct and group sent with the right keys (group has no body). Retry on non-200 confirmed (hub 400s retried). ...
 
 ## 🔍 Review (1)
 _under review_
@@ -4879,8 +4865,23 @@ _created 2026-12-25 18:16 · updated 2026-12-27 02:06 · initial_
   - `INSTANCE_2026_12_26_false_page`: 12-26 18:15 CST, HIGH phone push: 'The Discharge-To-Grid switch did not reach OFF after 3 attempts'. False alarm. The switch read off all day, went unavailable 18:03-18:15 in an internet drop, and came back off; the three attempts (18:05...
   - `revival_trigger`: DTG pages more than once for one failure episode after the main cycle ships.
 
-## ✅ Done (571)
+## ✅ Done (572)
 _closed, evidence in refs_
+
+### `TENDRIL-WA-FEED-1` - Pass filtered WhatsApp messages from the main line to the Tendril hub (receive only) — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **notifications / cross-project** - status: **done** - approval: **explicit**
+_created 2026-12-28 08:27 · updated 2026-12-28 08:40 · refined ×2_
+- **Problem / Solution:**
+  - Problem: Tendril (Oji's people assistant, a separate project) needs to see WhatsApp messages on Oji's main number to know who wrote and draft replies, and it has no way in except through Home Assistant. Solution: one Home Assistant autom...
+- **Origin:** 2026-12-28 - Tendril session asked URA to build the receive half of its WhatsApp design (Tendril card HA-PUSH-1, slice A5)
+- **Why:** Tendril's own doc rules out giving the hub a Home Assistant login (no scoped logins; would open the whole house), so Home Assistant pushes instead. Filtering in HA (option 2) means the hub never holds text it would discard, and the hub's...
+- **Next:** None on the URA side. Reopen if Tendril reports a bad direct message or asks for another field.
+- **Tags:** ha-config, privacy, cross-session
+- **Refs:** /Users/okosisi/Code/tendril/docs/plans/whatsapp-home-assistant.md; /config/packages/tendril_wa_feed.yaml (Madrone)
+- **Forensic keys (3):**
+  - `build_2026_12_28`: packages/tendril_wa_feed.yaml (input_boolean + rest_command.tendril_wa_push + automation tendril_wa_feed, mode parallel max 50); secrets.yaml keys tendril_wa_hook_auth + wa_second_line_digits (backup secrets.yaml.bak-20261228-tendril); c...
+  - `validation_2026_12_28`: Synthetic events: self-chat, second-line number on main line, and second-line bridge entry all dropped (automation never ran); direct and group sent with the right keys (group has no body). Retry on non-200 confirmed (hub 400s retried). ...
+  - `closed_2026_12_28`: Retry proven live: hub stopped 08:35:01-08:36:01; synthetic 1970 event failed at 08:35:15 and 08:35:45 (refused), got 200 at the 2-min try. Real group messages stored without text within 1 s. Run traces set to 0 at Tendril's request (the...
 
 ### `OPTIMIZER-META-NEVER-PAGES-1` - The optimizer's AI layer pages CRITICAL on all 4 channels (often at night) to complain that its own input was truncated: never page on a 'meta' finding — _WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
 thread: **optimizer** - status: **done** - approval: **explicit**
