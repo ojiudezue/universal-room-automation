@@ -231,8 +231,9 @@ def apply_mutation_in_sandbox(
 # ``importlib.reload`` the module, restoring in ``finally``. Any exception
 # between the write and the ``try`` (or a hard kill) leaked the mutant into
 # the tree. This helper compiles the mutated source and executes it into the
-# EXISTING module's namespace — exactly what ``importlib.reload`` does, minus
-# the disk round-trip — then puts the module's original objects back. The production file is only ever READ; an md5 invariant proves it.
+# EXISTING module's namespace, minus the disk round-trip, then puts the
+# module's original objects back. The production file is only ever READ; an
+# md5 invariant proves it.
 import contextlib as _contextlib  # noqa: E402
 
 
