@@ -30,12 +30,9 @@ if "homeassistant.helpers.event" not in _sys.modules:
     _sys.modules["homeassistant.helpers.event"] = _ev
 
 from custom_components.universal_room_automation.const import DOMAIN
-# The real enum. This file used to install a Severity-only stub module in
-# sys.modules and never removed it, so any later file importing
-# NotificationManager in the same process failed (SUITE-ORDER-POLLUTION-1).
-from custom_components.universal_room_automation.domain_coordinators.notification_manager import (
-    Severity,
-)
+# No notification_manager stub here: production's runtime Severity import gets
+# the real module. A stub left in sys.modules broke later files in the same
+# process (SUITE-ORDER-POLLUTION-1).
 from custom_components.universal_room_automation.transit_validator import (
     EgressDirectionTracker,
 )
@@ -66,7 +63,9 @@ def test_named_entry_notifies_arrived():
     kwargs = nm.async_notify.await_args.kwargs
     assert kwargs["title"] == "Oji arrived"
     assert kwargs["message"] == "Oji arrived"
-    assert kwargs["severity"] is Severity.LOW
+    # By name: another test file can load a second copy of the NM module, so
+    # identity with an enum imported here would depend on file order.
+    assert kwargs["severity"].name == "LOW"
 
 
 def test_named_exit_notifies_left():
