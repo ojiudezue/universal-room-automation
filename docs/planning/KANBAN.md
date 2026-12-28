@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-28T08:40:18-06:00_ - _Data commit: `6d4c324c644d`_ - _last_reconciled: 2026-12-28_
+_Generated: 2026-12-28T09:37:33-06:00_ - _Data commit: `316e660ee197`_ - _last_reconciled: 2026-12-28_
 
 
 ## Columns
@@ -15,11 +15,11 @@ _Generated: 2026-12-28T08:40:18-06:00_ - _Data commit: `6d4c324c644d`_ - _last_r
 | 📝 Planned | 33 |
 | 🔨 In progress | 4 |
 | 🔍 Review | 1 |
-| ⏸️ Waiting on operator | 46 |
+| ⏸️ Waiting on operator | 45 |
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 14 |
 | 🅿️ Parked | 167 |
-| ✅ Done | 572 |
+| ✅ Done | 573 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -1003,7 +1003,7 @@ _created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
   - `root_cause_2026_12_20`: Not a design gap: the v9 home header shows a mood photo chosen by sun elevation + weather (scripts/ura_v9/js.py:91, /local/wallpanel/moods/<mood>/nature_0N.jpg). Madrone has the set in /config/www/wallpanel/moods (8 moods x 6 nature phot...
   - `fix_2026_12_20`: Copied the 48 nature_0*.jpg mood photos (18 MB) from Madrone to Wigton /config/www/wallpanel/moods. No code change, no restart (/config/www existed at Wigton boot so /local is registered). Could not fetch /local from the ssh add-on (no r...
 
-## ⏸️ Waiting on operator (46)
+## ⏸️ Waiting on operator (45)
 _needs a human call — groomed first_
 
 ### `MB-SONOS-DELETED-ENTITY-REFS-1` - Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos — _#1 · WSJF 18.0 · v7 tc7 u4 /e1_
@@ -1878,19 +1878,7 @@ _created 2026-12-18 09:30 · updated 2026-12-24 02:14_
   - `result_2026_12_20_first_clean_night`: First clean night 12-19/20 (left 0.5 s, right 3 s), recorder + automation_triggered events: 8 got-up fires, 7 real exits, 1 early-but-real (04:19:35, a 6.6 s dip then a 35 min exit). 12-19 03:00-07:00 under the same rule: 5 fires, 4 real...
   - `finding_2026_12_24`: Something is probably resting on the RIGHT side of the bed: with the family away since 12-20 04:42, right calibrated pressure has read 31-65% the whole time (raw 38-55), against ~0 for the left pad and ~0.5 raw on the empty bed on 12-19....
 
-### `HVAC-NOT-HOLDING-PAGE-ON-WALL-CHANGE-1` - With the override guard off, a person's wall change still sends a HIGH 'thermostat is not holding' push — _#41 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **hvac** - status: **waiting_operator** - approval: **unreviewed**
-_created 2026-12-28 09:37 · initial_
-- **Problem / Solution:**
-  - Problem: at Wigton the override guard is switched off so a change made at the wall stands (operator 12-25, matching Omonele's doc). The 'thermostat is not holding URA's setting' check still counts that change as the thermostat failing an...
-- **Origin:** 2026-12-28 - Found during the Wigton gap-5 morning check after the operator said 'Ok' to the recount.
-- **Why:** The check was designed to report arrester-off as a cause (HVAC state of play, D3: 'NOT gate d: arrester-off is a cause the Repair reports'). That made sense when 'off' meant a fault; at Wigton 'off' is the chosen policy, so the page is n...
-- **Next:** PICK: A (recommended: no page when the guard is off and the zone is on a person's hold URA recorded; still page a thermostat that drifts on its own) or B (keep paging) -> on A I plan + build Tier 2 with two reviews.
-- **Tags:** tier-2, institutional-context
-- **Parsimony:** [BUILD if operator agrees] A recorded person's hold with the guard off pages HIGH as a thermostat fault
-- **Refs:** custom_components/universal_room_automation/domain_coordinators/hvac_strategy.py:1950; docs/Coordinator/HVAC_ARCHITECTURE_STATE_OF_PLAY.md:18
-
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#42 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#41 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1910,7 +1898,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#43 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#42 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -1933,7 +1921,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#44 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#43 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -1953,7 +1941,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#45 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#44 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1968,7 +1956,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#46 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#45 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
@@ -4878,8 +4866,22 @@ _created 2026-12-25 18:16 · updated 2026-12-27 02:06 · initial_
   - `INSTANCE_2026_12_26_false_page`: 12-26 18:15 CST, HIGH phone push: 'The Discharge-To-Grid switch did not reach OFF after 3 attempts'. False alarm. The switch read off all day, went unavailable 18:03-18:15 in an internet drop, and came back off; the three attempts (18:05...
   - `revival_trigger`: DTG pages more than once for one failure episode after the main cycle ships.
 
-## ✅ Done (572)
+## ✅ Done (573)
 _closed, evidence in refs_
+
+### `HVAC-NOT-HOLDING-PAGE-ON-WALL-CHANGE-1` - With the override guard off, a person's wall change still sends a HIGH 'thermostat is not holding' push — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **hvac** - status: **done** - approval: **unreviewed**
+_created 2026-12-28 09:37 · updated 2026-12-28 09:39 · initial_
+- **Problem / Solution:**
+  - Problem: at Wigton the override guard is switched off so a change made at the wall stands (operator 12-25, matching Omonele's doc). The 'thermostat is not holding URA's setting' check still counts that change as the thermostat failing an...
+- **Origin:** 2026-12-28 - Found during the Wigton gap-5 morning check after the operator said 'Ok' to the recount.
+- **Why:** The check was designed to report arrester-off as a cause (HVAC state of play, D3: 'NOT gate d: arrester-off is a cause the Repair reports'). That made sense when 'off' meant a fault; at Wigton 'off' is the chosen policy, so the page is n...
+- **Next:** None. Operator chose to keep the HIGH push on wall changes (12-28). Revisit only if the operator asks.
+- **Tags:** tier-2, institutional-context
+- **Parsimony:** [BUILD if operator agrees] A recorded person's hold with the guard off pages HIGH as a thermostat fault
+- **Refs:** custom_components/universal_room_automation/domain_coordinators/hvac_strategy.py:1950; docs/Coordinator/HVAC_ARCHITECTURE_STATE_OF_PLAY.md:18
+- **Forensic keys (1):**
+  - `operator_2026_12_28_decision`: Keep paging
 
 ### `TENDRIL-WA-FEED-1` - Pass filtered WhatsApp messages from the main line to the Tendril hub (receive only) — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications / cross-project** - status: **done** - approval: **explicit**
