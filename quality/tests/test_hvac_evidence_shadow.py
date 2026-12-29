@@ -39,17 +39,45 @@ def _diff_first(golden: list[dict], got: list[dict]) -> str:
     return ""
 
 
+def _wake_pin_normalise(golden: list[dict], got: list[dict]) -> list[dict]:
+    """HVAC-STALE-FAILSAFE-WAKE-AWAY-1 D1b: the ONLY allowed delta vs the
+    pre-build golden is zones.*.continuous_occupied_since, and only on a
+    `sleep` pass (where it must equal the pass time when the zone is
+    HVAC-occupied and processed) or on a pass after a sleep segment while
+    the zone stays occupied (carry-forward). Returns `got` with those
+    allowed deltas copied from golden, so the caller's == stays strict for
+    every other field and every other pass."""
+    import copy
+    out = copy.deepcopy(got)
+    seen_sleep = False
+    for g, o in zip(golden, out):
+        hs = o["_pass"]["house_state"]
+        if hs == "sleep":
+            seen_sleep = True
+        for zid, oz in o.get("zones", {}).items():
+            gz = g.get("zones", {}).get(zid, {})
+            if oz.get("continuous_occupied_since") == gz.get("continuous_occupied_since"):
+                continue
+            assert seen_sleep, f"clock delta before any sleep pass: {o['_pass']} {zid}"
+            assert oz["any_room_hvac_occupied"], f"delta on unoccupied zone {o['_pass']} {zid}"
+            zf = o["_pass"]["zone_ids"]
+            if hs == "sleep" and (zf is None or zid in zf):
+                assert oz["continuous_occupied_since"] == o["_pass"]["t"], (o["_pass"], zid)
+            oz["continuous_occupied_since"] = gz.get("continuous_occupied_since")
+    return out
+
+
 def test_inv_shadow_golden_const_on(monkeypatch):
     monkeypatch.setattr(HC, "HVAC_EVIDENCE_SHADOW_ENABLED", True, raising=False)
     golden = R.load_golden()["passes"]
-    got = R.run_replay()
+    got = _wake_pin_normalise(golden, R.run_replay())
     assert got == golden, _diff_first(golden, got)
 
 
 def test_inv_shadow_golden_const_off(monkeypatch):
     monkeypatch.setattr(HC, "HVAC_EVIDENCE_SHADOW_ENABLED", False, raising=False)
     golden = R.load_golden()["passes"]
-    got = R.run_replay()
+    got = _wake_pin_normalise(golden, R.run_replay())
     assert got == golden, _diff_first(golden, got)
 
 
