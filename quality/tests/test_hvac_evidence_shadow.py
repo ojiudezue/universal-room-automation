@@ -44,25 +44,27 @@ def _wake_pin_normalise(golden: list[dict], got: list[dict]) -> list[dict]:
     pre-build golden is zones.*.continuous_occupied_since, and only on a
     `sleep` pass (where it must equal the pass time when the zone is
     HVAC-occupied and processed) or on a pass after a sleep segment while
-    the zone stays occupied (carry-forward). Returns `got` with those
+    the zone stays occupied (carry-forward: exactly the last pin). Returns `got` with those
     allowed deltas copied from golden, so the caller's == stays strict for
     every other field and every other pass."""
     import copy
     out = copy.deepcopy(got)
-    seen_sleep = False
+    last_pin: dict = {}
     for g, o in zip(golden, out):
-        hs = o["_pass"]["house_state"]
-        if hs == "sleep":
-            seen_sleep = True
+        p = o["_pass"]
         for zid, oz in o.get("zones", {}).items():
             gz = g.get("zones", {}).get(zid, {})
-            if oz.get("continuous_occupied_since") == gz.get("continuous_occupied_since"):
+            clock = oz.get("continuous_occupied_since")
+            processed = p["zone_ids"] is None or zid in p["zone_ids"]
+            if p["house_state"] == "sleep" and processed and oz["any_room_hvac_occupied"]:
+                # Checked even when it matches golden: a missed pin is a bug.
+                assert clock == p["t"], f"sleep pass did not pin {p} {zid}"
+                last_pin[zid] = p["t"]
+            if clock == gz.get("continuous_occupied_since"):
                 continue
-            assert seen_sleep, f"clock delta before any sleep pass: {o['_pass']} {zid}"
-            assert oz["any_room_hvac_occupied"], f"delta on unoccupied zone {o['_pass']} {zid}"
-            zf = o["_pass"]["zone_ids"]
-            if hs == "sleep" and (zf is None or zid in zf):
-                assert oz["continuous_occupied_since"] == o["_pass"]["t"], (o["_pass"], zid)
+            assert oz["any_room_hvac_occupied"], f"delta on unoccupied zone {p} {zid}"
+            assert zid in last_pin, f"clock delta before any sleep pin: {p} {zid}"
+            assert clock == last_pin[zid], f"clock is not the last sleep pin: {p} {zid}"
             oz["continuous_occupied_since"] = gz.get("continuous_occupied_since")
     return out
 
