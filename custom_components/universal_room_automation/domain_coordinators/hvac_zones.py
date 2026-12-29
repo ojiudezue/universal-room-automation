@@ -1604,6 +1604,8 @@ class ZoneManager:
                 if zone.window_start is not None
                 else 0.0
             ),
+            # Hours since the later of entry or the last Sleep pass (the clock
+            # is pinned in Sleep, HVAC-STALE-FAILSAFE-WAKE-AWAY-1).
             "continuous_occupied_hours": (
                 round(
                     (dt_util.utcnow() - zone.continuous_occupied_since).total_seconds()
