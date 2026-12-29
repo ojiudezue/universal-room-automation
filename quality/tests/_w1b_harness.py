@@ -56,6 +56,13 @@ _FUNNEL_HOSTS = ("hvac", "hvac_override", "hvac_predict", "hvac_egress")
 _CLOCK_HOSTS = ("hvac", "hvac_override", "hvac_predict", "hvac_egress", "hvac_zones",
                 "hvac_setpoint", "hvac_preset")
 _DC = "custom_components.universal_room_automation.domain_coordinators."
+# Module-level registries in hvac_strategy keyed by entity / platform. The
+# suites share entity ids (climate.test_zone_1), so an ecobee resolved in one
+# file would still be the adapter for that id in the next one.
+_STRATEGY_REGISTRIES = (
+    "_STRATEGY_BY_PLATFORM", "_STRATEGY_BY_PROFILE", "_RESOLVED_BY_ENTITY",
+    "_MISS_ENTITIES", "_PENDING_ADAPTER_STATE", "_PROFILE_SWITCHES",
+)
 
 
 def snapshot_shims():
@@ -75,7 +82,13 @@ def snapshot_shims():
         m = sys.modules.get(_DC + host)
         if m is not None and getattr(m, "__file__", None) and hasattr(m, "dt_util"):
             attrs[(host, "dt_util")] = m.dt_util
-    return {"keys": keys, "attrs": attrs}
+    strat = sys.modules.get(_DC + "hvac_strategy")
+    registries = []
+    if strat is not None and getattr(strat, "__file__", None):
+        for n in _STRATEGY_REGISTRIES:
+            live = getattr(strat, n)
+            registries.append((live, live.copy()))
+    return {"keys": keys, "attrs": attrs, "registries": registries}
 
 
 def restore_shims(baseline):
@@ -90,6 +103,10 @@ def restore_shims(baseline):
         m = sys.modules.get(_DC + host)
         if m is not None:
             setattr(m, n, v)
+    # In place: production code holds these containers by module global.
+    for live, saved in baseline["registries"]:
+        live.clear()
+        (live.extend if isinstance(live, list) else live.update)(saved)
 
 
 def rebind_real_funnels(mods):
