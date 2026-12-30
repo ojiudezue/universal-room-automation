@@ -554,8 +554,9 @@ def test_force_charge_preempts_dp_pause_release():
     # `determine_actions`. Pin `dt_util.utcnow` to a fixed moment and
     # restore in a finally.
     from datetime import timedelta as _td
-    import sys as _sys
-    _dt_mod = _sys.modules["homeassistant.util.dt"]
+    import importlib as _importlib_dt
+    # An earlier file may have dropped the module; import re-binds it.
+    _dt_mod = _importlib_dt.import_module("homeassistant.util.dt")
     _orig_utcnow = getattr(_dt_mod, "utcnow")
     _pinned = datetime(2026, 7, 17, 2, 0, 0)
     _dt_mod.utcnow = lambda: _pinned
