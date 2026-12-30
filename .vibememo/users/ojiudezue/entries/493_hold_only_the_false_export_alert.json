@@ -1,0 +1,25 @@
+{
+  "format_version": "2.1",
+  "entry_id": "493",
+  "author": "ojiudezue",
+  "session_id": "claude_20261230_overnight",
+  "timestamp": "2026-12-30T08:28:02Z",
+  "type": "decision",
+  "weight": "notable",
+  "title": "Hold only the false export-switch alert; leave the 'unhealthy for the day' rule alone",
+  "summary": "All three 'battery export schedule not responding' alerts since 12-26 were false: the switch was off, went unreadable in a cloud drop, and came back off. The overnight pass now holds the alert while the switch cannot be read and its last real reading was off. The same three unreadable ticks also cancel export for the rest of the day; that was found and deliberately not changed. Built and reviewed by the agent; not shipped.",
+  "why": "Skipping unreadable ticks altogether would be simpler and would fix both the alert and the lost export. But it changes when the battery strategy believes it can export, which is an energy decision the overnight pass may not make alone, and summer export is months away. Holding only the alert changes no switch write and no strategy input, so it can go out with the next deploy.",
+  "alternatives_considered": [
+    "Do not count unreadable ticks at all (also fixes the summer case, but changes a battery-strategy input; needs Tier 3 review)",
+    "Wait for the parked Tier-3 card that moves these writes into one-alert-per-episode (its trigger has not fired; false HIGH alerts would continue)"
+  ],
+  "implications": "In summer a 15-minute morning cloud drop still cancels that afternoon's export until EC-DTG-WRITE-EPISODE-1 settles it. A remembered reading is only good until URA tries to change the switch: review found that a turn-on which errors but lands would have left a stale 'off' hiding a real alert, so any turn-on attempt now clears it.",
+  "confidence": "high",
+  "revisit_trigger": "Before summer peak export is needed, or if a real export problem goes unannounced during an outage",
+  "refs": [
+    "docs/planning/kanban.data.yaml#DTG-UNREACHABLE-FALSE-PAGE-1",
+    "docs/planning/kanban.data.yaml#EC-DTG-WRITE-EPISODE-1",
+    "branch:fix/dtg-unreachable-false-page",
+    "490"
+  ]
+}
