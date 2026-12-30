@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-30T02:27:31-06:00_ - _Data commit: `7e9fb6dcd944`_ - _last_reconciled: 2026-12-30_
+_Generated: 2026-12-30T14:40:07-06:00_ - _Data commit: `fa0ba0e1fa29`_ - _last_reconciled: 2026-12-30_
 
 
 ## Columns
@@ -16,7 +16,7 @@ _Generated: 2026-12-30T02:27:31-06:00_ - _Data commit: `7e9fb6dcd944`_ - _last_r
 | 🔨 In progress | 3 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 47 |
-| ⏳ Waiting on me (Claude) | 3 |
+| ⏳ Waiting on me (Claude) | 4 |
 | 🚀 Shipped (organic open) | 14 |
 | 🅿️ Parked | 167 |
 | ✅ Done | 574 |
@@ -1960,10 +1960,23 @@ _created 2026-11-24 02:08 · initial_
   - `tier`: 3
   - `evidence`: See VISION-INTERIOR-SIGHTINGS-1 due_check_2026_11_24_overnight_FK for the rows, restarts and arithmetic.
 
-## ⏳ Waiting on me (Claude) (3)
+## ⏳ Waiting on me (Claude) (4)
 _I owe something_
 
-### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#1 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `PANEL-CAMS-NEW-ROOMS-PRESENCE-1` - Three new wall-panel cameras (Study B, Media Room, Entry) are in Frigate but no URA room uses them -> add each one's person sensor to its room's presence list — _#1 · WSJF 8.0 · v4 tc2 u2 /e1_
+thread: **presence** - status: **waiting_me** - approval: **implied**
+_created 2026-12-30 14:46 · initial_
+- **Problem / Solution:**
+  - Problem: Homelab added the Study B, Media Room and Entry wall-panel cameras to Frigate on 12-30 (detect only, no recording). URA ignores a camera until a room lists it, so those rooms gain nothing. Solution: once Home Assistant shows the...
+- **Origin:** 2026-12-30 - Homelab cross-session note 12-30: Ground Control on all 7 panels; panel cameras Study B, Media Room, Entry joined Frigate (Master excluded).
+- **Why:** Same pattern as three rooms already in service; a camera that sees a still person is what radar-poor rooms lack.
+- **Next:** Me: when the Frigate person sensors for the three panels appear in HA, add each to its room's presence_sensors via the room options, confirm the room sees it, and record it here. If a camera's room is unclear, ask.
+- **Tags:** config-only, registry-not-names
+- **Forensic keys (2):**
+  - `tier`: 1
+  - `measured_2026_12_30`: Madrone registry (ssh ha, core.entity_registry/device_registry): Frigate devices with 'panel' in the name are only Study a Panel, Kitchen Panel, Up Hallway Panel, all with no area. The three new cameras have no HA entities yet. URA confi...
+
+### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
 _created 2026-12-10 18:30 · updated 2026-12-17 02:06 · refined ×1_
 - **Origin:** 2026-12-10 - Found while bisecting the 0.5.71 'hang' on Study B (KIOSK-NATIVE-DASH-PORT-1, operator 'drive task 1-6'). Not a plugin effect.
@@ -1984,7 +1997,7 @@ _created 2026-12-10 18:30 · updated 2026-12-17 02:06 · refined ×1_
   - `measured_2026_12_17_overnight_watchdog_log`: Passive read (pve1 pct exec 107, /var/log/ks-watchdog.log render lines, 02:0x CST): no cold starts since 12-12 10:59; tally unchanged at 4 scored starts (Master 1/1, Study B 1/1, Study A 0/2). Five nights with no new data.
   - `lane_move_2026_12_17`: investigating -> waiting_me. The passive arm has added nothing for 5 nights, and the remaining step (stuck-vs-loaded compare with a Homelab hold) is an attended daytime job I owe, so it belongs in Waiting on me, not Investigating. The ov...
 
-### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `V9-ENERGY-CONTROLS-HEADER-AND-EXPORT-1` - ura-v9 energy page: Controls header hidden behind the controls; grid export not in the top summary — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
 _created 2026-12-16 · updated 2026-12-22 13:01_
 - **Next:** Me: the Why-paused line on the CX-90 tile renders only when sensor.ura_energy_coordinator_ev_charging_status == paused; preview Energy the first time it reads paused (family away until the new year, so no car charges before then), then c...
@@ -2006,7 +2019,7 @@ _created 2026-12-16 · updated 2026-12-22 13:01_
   - `pushed_2026_12_19`: Native ura-wall + ura-cards 0.4.4 pushed to Master 06:5x (EV_WHY in cards.py:366-374 is in the pushed plugin). Preview at 07:00 shows the EV tile as Not charging while HA reads paused: the panel kept stale state for entities unchanged si...
   - `probe_2026_12_20`: sensor.ura_energy_coordinator_ev_charging_status changed ~13 times since the 12-19 06:43 restart (paused/charging/idle with pause_reason_human per charger); paused since 12-20 05:00:46 with TOU peak/mid-peak pause on both garages. The pr...
 
-### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **waiting_me** - approval: **unreviewed**
 _created 2026-12-20 17:47 · updated 2026-12-30 02:27 · refined ×2_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: watch for the hallway ghost under normal occupancy; decide on any temp mask removal.

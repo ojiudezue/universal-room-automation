@@ -2095,6 +2095,32 @@ cards:
   links:
     related: [EC-ENPHASE-CONNECTIVITY-RESILIENCE-1]
     context: "Split from the Enphase write-resilience cycle so that cycle stays on the operator three asks (witness, backoff, outcome paging)."
+- id: PANEL-CAMS-NEW-ROOMS-PRESENCE-1
+  title: "Three new wall-panel cameras (Study B, Media Room, Entry) are in Frigate but no URA room uses them -> add each one's person sensor to its room's presence list"
+  thread: presence
+  status: waiting_me
+  tier: 1
+  created: "2026-12-30 14:46"
+  updated: "2026-12-30 14:46"
+  refinement_status: initial
+  problem_solution:
+  - "Problem: Homelab added the Study B, Media Room and Entry wall-panel cameras to Frigate on 12-30 (detect only, no recording). URA ignores a camera until a room lists it, so those rooms gain nothing. Solution: once Home Assistant shows their person sensors, add each to its room's presence sensors, the same way Study A, Kitchen and Upstairs Hallway already use their panel cameras."
+  approval: implied
+  tags: [config-only, registry-not-names]
+  origin:
+    date: "2026-12-30"
+    gist: "Homelab cross-session note 12-30: Ground Control on all 7 panels; panel cameras Study B, Media Room, Entry joined Frigate (Master excluded)."
+  why: "Same pattern as three rooms already in service; a camera that sees a still person is what radar-poor rooms lack."
+  measured_2026_12_30: "Madrone registry (ssh ha, core.entity_registry/device_registry): Frigate devices with 'panel' in the name are only Study a Panel, Kitchen Panel, Up Hallway Panel, all with no area. The three new cameras have no HA entities yet. URA config: presence_sensors hold binary_sensor.study_a_panel_person_occupancy (Study A), kitchen_panel_person_occupancy (Kitchen), up_hallway_panel_person_occupancy (Upstairs Hallway). No panel camera is in the integration-level interior camera list (CONF_CAMERA_PERSON_ENTITIES), so the house census does not count them; camera_census only counts configured cameras."
+  constraints:
+  - "Resolve the new sensors through the registry (Frigate device -> person_occupancy entity), not by guessing names."
+  - "Room presence lists only; do not add them to the census interior camera list without a separate decision."
+  - "Which URA room the Entry panel belongs to is read from the room configs, not assumed."
+  next: "Me: when the Frigate person sensors for the three panels appear in HA, add each to its room's presence_sensors via the room options, confirm the room sees it, and record it here. If a camera's room is unclear, ask."
+  rank: {value: 4, time_criticality: 2, effort: 1}
+  links:
+    related: [PANEL-KS-HEALTH-AS-INPUT-1]
+    context: "PANEL-KS-HEALTH-AS-INPUT-1 is the stream-health guard that stops a dead panel camera freezing a room occupied; it covers these inputs once they are in a room's list."
 - id: DTG-UNREACHABLE-FALSE-PAGE-1
   title: "Phone alert says the battery export switch will not turn off when it is already off and only out of reach -> hold the alert until the switch can be read"
   thread: energy
