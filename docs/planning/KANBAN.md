@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-29T02:30:16-06:00_ - _Data commit: `008011dc9cc1`_ - _last_reconciled: 2026-12-29_
+_Generated: 2026-12-29T02:31:10-06:00_ - _Data commit: `e38a6af1ecd3`_ - _last_reconciled: 2026-12-29_
 
 
 ## Columns
@@ -13,7 +13,7 @@ _Generated: 2026-12-29T02:30:16-06:00_ - _Data commit: `008011dc9cc1`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 31 |
-| 🔨 In progress | 3 |
+| 🔨 In progress | 4 |
 | 🔍 Review | 2 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 3 |
@@ -764,10 +764,24 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (3)
+## 🔨 In progress (4)
 _being built_
 
-### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `DTG-UNREACHABLE-FALSE-PAGE-1` - Phone alert says the battery export switch will not turn off when it is already off and only out of reach -> hold the alert until the switch can be read — _#1 · WSJF 6.5 · v5 tc6 u2 /e2_
+thread: **energy** - status: **in_progress** - approval: **implied**
+_created 2026-12-30 02:04 · initial_
+- **Problem / Solution:**
+  - Problem: when the Enphase cloud drops out for about 10 minutes, the export switch reads unavailable. URA counts that as not off and sends a high-priority phone alert, although the switch was off before the drop and off after it. Solution...
+- **Origin:** 2026-12-30 - Overnight pass: three of these alerts in four days; follows INSTANCE_2026_12_26_false_page on EC-DTG-WRITE-EPISODE-1.
+- **Why:** A HIGH phone alert that is wrong every time teaches people to ignore it.
+- **Next:** Me: build on a branch, two reviews, to review. No deploy overnight.
+- **Tags:** tier-1, mutation-drill
+- **Forensic keys (3):**
+  - `tier`: 1
+  - `measured_2026_12_30`: All three 'not responding' pages since the feature shipped are false (URA DB notification_log against the recorder): 12-26 18:15, 12-27 10:30, 12-29 07:21 CST. Each time the switch went off -> unavailable -> off (18:03-18:15, 10:16-10:54...
+  - `gate_2026_12_30`: (1) VALID: page of 12-29, code unchanged on develop (energy_dtg.py _reconcile). (1b) CONFIG: no setting covers it. (2) REUSE: DtgReconciler._observe, _count_failure, _alert_unhealthy; one new remembered reading. Swept: EC-DTG-WRITE-EPISO...
+
+### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#2 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-07 14:10 · updated 2026-12-29 02:29_
 - **⏰ Due:** 2027-01-05 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
@@ -801,7 +815,7 @@ _created 2026-12-07 14:10 · updated 2026-12-29 02:29_
   - `gap_watch_2026_12_22`: Ran scripts/ura_v9/ks_release_watch.py: ks_version_seen 2026.12.6, 23 newer releases (to 2026.12.29). Keyword matches only, none verified on a panel: chart cards (12.8-12.27) -> home.tiles, energy.charts; popups/page depth (12.8-12.28) -...
   - `gap_watch_2026_12_29`: Ran scripts/ura_v9/ks_release_watch.py: newest release now 2026.12.36. New since 12-22 by keyword, none checked on a panel: bar charts (12.31), more popup options and a Fan card (12.30), chart changes (12.33, 12.34, 12.36). Same matrix r...
 
-### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
 _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
@@ -868,7 +882,7 @@ _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-27 16:30_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...

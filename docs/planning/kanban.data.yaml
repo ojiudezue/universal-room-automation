@@ -2101,6 +2101,32 @@ cards:
   links:
     related: [EC-ENPHASE-CONNECTIVITY-RESILIENCE-1]
     context: "Split from the Enphase write-resilience cycle so that cycle stays on the operator three asks (witness, backoff, outcome paging)."
+- id: DTG-UNREACHABLE-FALSE-PAGE-1
+  title: "Phone alert says the battery export switch will not turn off when it is already off and only out of reach -> hold the alert until the switch can be read"
+  thread: energy
+  status: in_progress
+  tier: 1
+  created: "2026-12-30 02:04"
+  updated: "2026-12-30 02:04"
+  refinement_status: initial
+  problem_solution:
+  - "Problem: when the Enphase cloud drops out for about 10 minutes, the export switch reads unavailable. URA counts that as not off and sends a high-priority phone alert, although the switch was off before the drop and off after it. Solution: when the last real reading was off and URA did not turn it on today, hold the alert; if the switch comes back on, or still will not turn off, alert as now."
+  approval: implied
+  tags: [tier-1, mutation-drill]
+  origin:
+    date: "2026-12-30"
+    gist: "Overnight pass: three of these alerts in four days; follows INSTANCE_2026_12_26_false_page on EC-DTG-WRITE-EPISODE-1."
+  why: "A HIGH phone alert that is wrong every time teaches people to ignore it."
+  measured_2026_12_30: "All three 'not responding' pages since the feature shipped are false (URA DB notification_log against the recorder): 12-26 18:15, 12-27 10:30, 12-29 07:21 CST. Each time the switch went off -> unavailable -> off (18:03-18:15, 10:16-10:54, 07:06-07:28) and never read on. HA logged at 07:11 on 12-29 that the switch was 'missing or not currently available', so the retries could not do anything."
+  gate_2026_12_30: "(1) VALID: page of 12-29, code unchanged on develop (energy_dtg.py _reconcile). (1b) CONFIG: no setting covers it. (2) REUSE: DtgReconciler._observe, _count_failure, _alert_unhealthy; one new remembered reading. Swept: EC-DTG-WRITE-EPISODE-1 is adjacent (routing writes into episodes, Tier 3, its trigger has not fired); no duplicate. (3) SIMPLIFY: change only when the page is sent. (4) Small, no write or energy decision changes."
+  constraints:
+  - "Switch writes, retry count, the unhealthy-today latch and healthy() stay exactly as they are; only the page is held."
+  - "A held page must still go out the same day if the switch comes back reading on."
+  next: "Me: build on a branch, two reviews, to review. No deploy overnight."
+  rank: {value: 5, time_criticality: 6, effort: 2}
+  links:
+    related: [EC-DTG-WRITE-EPISODE-1, EC-ENPHASE-CONNECTIVITY-RESILIENCE-1]
+    context: "EC-DTG-WRITE-EPISODE-1 is the larger write-routing change this was split from; EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 covers why the cloud drops."
 - id: EC-DTG-WRITE-EPISODE-1
   INSTANCE_2026_12_26_false_page: "12-26 18:15 CST, HIGH phone push: 'The Discharge-To-Grid switch did not reach OFF after 3 attempts'. False alarm. The switch read off all day, went unavailable 18:03-18:15 in an internet drop, and came back off; the three attempts (18:05, 18:10, 18:15) were calls to a missing entity. No other reading of the switch as on was recorded since noon. URA counts 'unavailable' as 'not off'. One page for one episode, so the revival trigger has NOT fired. When this card is built: an unavailable switch whose last reading was off should wait, not page HIGH."
   title: "The DTG reconciler makes its own Enphase cloud writes and pages outside the new episode paging -> bring it under one episode per failure"
