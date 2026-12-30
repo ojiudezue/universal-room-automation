@@ -2096,12 +2096,13 @@ cards:
     related: [EC-ENPHASE-CONNECTIVITY-RESILIENCE-1]
     context: "Split from the Enphase write-resilience cycle so that cycle stays on the operator three asks (witness, backoff, outcome paging)."
 - id: PANEL-CAMS-NEW-ROOMS-PRESENCE-1
+  done_2026_12_30: "Applied 2026-12-30 14:48 via each room's options flow (sensors step, all existing values resubmitted): Foyer += binary_sensor.entry_panel_person_occupancy (Entry Way Panel is in area Foyer per Homelab), Study B += binary_sensor.study_b_panel_person_occupancy, Media += binary_sensor.media_room_panel_person_occupancy. Sensors resolved in the registry to Frigate devices Entry Panel / Study B Panel / Media Room Panel (Homelab reloaded Frigate 2). After save: each room's motion, temperature, humidity, illuminance and other options intact (option counts 37/73/51), room occupancy entities reloaded and read off (house away). Not added to the census interior camera list (separate decision). Undo: remove the sensor from the room's presence sensors in the room options."
   title: "Three new wall-panel cameras (Study B, Media Room, Entry) are in Frigate but no URA room uses them -> add each one's person sensor to its room's presence list"
   thread: presence
-  status: waiting_me
+  status: "done"
   tier: 1
   created: "2026-12-30 14:46"
-  updated: "2026-12-30 14:46"
+  updated: "2026-12-30 14:48"
   refinement_status: initial
   problem_solution:
   - "Problem: Homelab added the Study B, Media Room and Entry wall-panel cameras to Frigate on 12-30 (detect only, no recording). URA ignores a camera until a room lists it, so those rooms gain nothing. Solution: once Home Assistant shows their person sensors, add each to its room's presence sensors, the same way Study A, Kitchen and Upstairs Hallway already use their panel cameras."
@@ -2116,7 +2117,7 @@ cards:
   - "Resolve the new sensors through the registry (Frigate device -> person_occupancy entity), not by guessing names."
   - "Room presence lists only; do not add them to the census interior camera list without a separate decision."
   - "Which URA room the Entry panel belongs to is read from the room configs, not assumed."
-  next: "Me: when the Frigate person sensors for the three panels appear in HA, add each to its room's presence_sensors via the room options, confirm the room sees it, and record it here. If a camera's room is unclear, ask."
+  next: "None."
   rank: {value: 4, time_criticality: 2, effort: 1}
   links:
     related: [PANEL-KS-HEALTH-AS-INPUT-1]
