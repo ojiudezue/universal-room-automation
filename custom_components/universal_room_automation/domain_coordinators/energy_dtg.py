@@ -395,6 +395,11 @@ class DtgReconciler:
                 self.armed_day = today
             self.last_outcome = {"action": "none", "state": observed}
             return self.last_outcome
+        if want_on:
+            # An ON attempt (even one that raises: the vendor can answer 400
+            # on a write that lands) voids the remembered OFF reading, so a
+            # drop right after it still pages. Holds across midnight too.
+            self._last_read = None
         ok = await self._call(
             "switch", "turn_on" if want_on else "turn_off", {"entity_id": sw},
         )

@@ -2837,6 +2837,36 @@ async def test_dtg_unreadable_want_on_low_page_unchanged():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("next_day", [False, True])
+async def test_dtg_unreadable_after_raised_on_attempt_pages(next_day):
+    """Review A MEDIUM: the ON write raises but may have landed (armed_day
+    stays unset); the cloud then drops. The stale OFF reading must not hold
+    the HIGH page, same day or past midnight."""
+    hass = _RHass(sw="off", land=False)
+    r, notes = _rec(hass)
+    real = hass.services.async_call
+
+    async def _raise_on(domain, service, data, blocking=False):
+        await real(domain, service, data, blocking=blocking)
+        if service == "turn_on" and data["entity_id"] == _SW:
+            raise RuntimeError("400")
+    hass.services.async_call = _raise_on
+    wd = _JUL15_1700.weekday()
+    hass._st[_DAYS[wd]].state = "on"
+    hass._st[_LIM].state = "22"
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert ("switch", "turn_on", {"entity_id": _SW}) in hass.calls
+    assert r.armed_day is None and notes == []
+    hass._st[_SW].state = "unavailable"
+    t = _JUL15_1700 + timedelta(hours=8 if next_day else 4)
+    for _ in range(3):
+        await r.reconcile(t, (False, None, "x"), observation_mode=False,
+                          in_summer_peak=False)
+    assert notes == [("Battery export schedule not responding", "high")]
+
+
+@pytest.mark.asyncio
 async def test_dtg_page_sent_today_not_repeated_after_hold():
     hass = _RHass(sw="on", land=False)
     r, notes = _rec(hass)
