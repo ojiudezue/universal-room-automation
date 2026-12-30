@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-30T02:04:40-06:00_ - _Data commit: `8f5e95bbd579`_ - _last_reconciled: 2026-12-29_
+_Generated: 2026-12-30T02:04:40-06:00_ - _Data commit: `8f5e95bbd579`_ - _last_reconciled: 2026-12-30_
 
 
 ## Columns
@@ -13,8 +13,8 @@ _Generated: 2026-12-30T02:04:40-06:00_ - _Data commit: `8f5e95bbd579`_ - _last_r
 | 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 31 |
-| 🔨 In progress | 4 |
-| 🔍 Review | 2 |
+| 🔨 In progress | 3 |
+| 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 47 |
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 14 |
@@ -691,9 +691,9 @@ _updated 2026-10-15 02:14_
 
 ### `TEST-STRATEGY-REARCH-1` - Investigate + possibly re-architect the automated test strategy (never examined; slow + collides + hollow at boundaries) — _#29 · WSJF 1.5 · v9 tc8 u2 /e13_
 thread: **platform** - status: **planned** - approval: **explicit**
-_created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
+_created 2026-08-19 07:45 · updated 2026-12-30 02:27 · refined_
 - **Next:** Epic, open: the next slice (what poisons test_v47x_weather_manager.py in suite order) is the same production-stub shadowing class carried by TEST-SUITE-ORDER-INDEP-PRODSTUBS-1; drive it there. Keep this card as the parent of the test-ord...
-- **Forensic keys (36):**
+- **Forensic keys (37):**
   - `arc_cut_v5_109_10`: separate re-architecture investigation
   - `INSTANCE_2026_11_29_profile`: infra/suite-runtime (aa318793e cache fix, 2cb46fe65 cost removal). Profile on develop 416ea0d9d: 24,020 tests, 766 s serial; in-test 685 s, collection ~80 s; median test 3 ms. hass-fixture hypothesis REFUTED: top 10 tests = 156 s, top 10...
   - `INSTANCE_2026_11_29_runtime`: Operator asked to record suite runtime (2026-11-29). Serial full suite now ~12-13 min per side (~23.9k tests): 713-790 s across the last 7 name-diffs (v5.108.40 merged 766 s; NM dead-channel 724/729 s; combo2 790/752 s). Up from ~4 min a...
@@ -730,6 +730,7 @@ _created 2026-08-19 07:45 · updated 2026-11-06 02:37 · refined_
   - `UNBLOCKED_2026_09_21`: UNBLOCKED, and the number this card is built around finally has a fresh measurement. The blocker (TEST-HARNESS-REAL-HA-DEFAULT-1) rested on the claim that the harness errored out of 10,560 of 10,588 tests, which made the ~87 order-depend...
   - `INSTANCE_2026_10_18_unload_hygiene_order`: Overnight build observation: test_unload_symmetry_task_hygiene.py::test_room_name_desync_retry_registers_on_unload_when_loaded and ::test_room_name_desync_retry_cancels_inline_when_not_loaded fail with AttributeError when run together wi...
   - `INSTANCE_2026_11_03_optimization_isolation`: Found during overnight merge-prep. quality/tests/test_optimization_coordinator.py run ALONE on develop @30e4c61a gives 10 failed (registration, arrester_via_coordinator_manager, handshake_suppresses_hvac, handshake_veto, kill_switch_abor...
+  - `INSTANCE_2026_12_30_order_victims`: Two full runs of tonight's candidate failed on file order: run 1 had 11 (test_carrier_freshness 8, b2b_ii 2, b2b_i 1), run 2 had 1 (test_tou_schedule_today). Causes reproduced on the old files with small probes: an earlier file drops or ...
 
 ### `EC-CFG-STRATEGY-FLAP-1` - URA itself flipped the battery's grid-charge switch on and off 7 times in 70 minutes on 12-20 (4 on 12-21) and the churn alarm never fired -> find why the strategy flaps and fix the alarm — _#30 · WSJF 1.4 · v5 tc4 u2 /e8_
 thread: **energy** - status: **planned** - approval: **explicit**
@@ -764,24 +765,10 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (4)
+## 🔨 In progress (3)
 _being built_
 
-### `DTG-UNREACHABLE-FALSE-PAGE-1` - Phone alert says the battery export switch will not turn off when it is already off and only out of reach -> hold the alert until the switch can be read — _#1 · WSJF 6.5 · v5 tc6 u2 /e2_
-thread: **energy** - status: **in_progress** - approval: **implied**
-_created 2026-12-30 02:04 · initial_
-- **Problem / Solution:**
-  - Problem: when the Enphase cloud drops out for about 10 minutes, the export switch reads unavailable. URA counts that as not off and sends a high-priority phone alert, although the switch was off before the drop and off after it. Solution...
-- **Origin:** 2026-12-30 - Overnight pass: three of these alerts in four days; follows INSTANCE_2026_12_26_false_page on EC-DTG-WRITE-EPISODE-1.
-- **Why:** A HIGH phone alert that is wrong every time teaches people to ignore it.
-- **Next:** Me: build on a branch, two reviews, to review. No deploy overnight.
-- **Tags:** tier-1, mutation-drill
-- **Forensic keys (3):**
-  - `tier`: 1
-  - `measured_2026_12_30`: All three 'not responding' pages since the feature shipped are false (URA DB notification_log against the recorder): 12-26 18:15, 12-27 10:30, 12-29 07:21 CST. Each time the switch went off -> unavailable -> off (18:03-18:15, 10:16-10:54...
-  - `gate_2026_12_30`: (1) VALID: page of 12-29, code unchanged on develop (energy_dtg.py _reconcile). (1b) CONFIG: no setting covers it. (2) REUSE: DtgReconciler._observe, _count_failure, _alert_unhealthy; one new remembered reading. Swept: EC-DTG-WRITE-EPISO...
-
-### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#2 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-07 14:10 · updated 2026-12-29 02:29_
 - **⏰ Due:** 2027-01-05 09:00 — KS gap watch (weekly, roll forward each time): run scripts/ura_v9/ks_release_watch.py; for each KS release since ks_version_seen, list matrix rows it may unblock; upgrade those rows (flag flip in KS_CAPS + emitter branch + matrix status)...
@@ -815,7 +802,7 @@ _created 2026-12-07 14:10 · updated 2026-12-29 02:29_
   - `gap_watch_2026_12_22`: Ran scripts/ura_v9/ks_release_watch.py: ks_version_seen 2026.12.6, 23 newer releases (to 2026.12.29). Keyword matches only, none verified on a panel: chart cards (12.8-12.27) -> home.tiles, energy.charts; popups/page depth (12.8-12.28) -...
   - `gap_watch_2026_12_29`: Ran scripts/ura_v9/ks_release_watch.py: newest release now 2026.12.36. New since 12-22 by keyword, none checked on a panel: bar charts (12.31), more popup options and a Fan card (12.30), chart changes (12.33, 12.34, 12.36). Same matrix r...
 
-### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
 _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
@@ -882,7 +869,7 @@ _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-27 16:30_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -920,12 +907,27 @@ _created 2026-12-05 02:10 · updated 2026-12-27 16:30_
   - `INSTANCE_2026_12_27_house_used`: Operator 12-27 (screenshot, phone in Lagos): Energy tab 'House used' 59.8 kWh, 'higher than normal and the enlighten and emporia... usually wrong at end of day'. Ground truth (recorder + Envoy lifetime counters, read-only): Battery out s...
   - `house_used_meter_verdict_2026_12_27`: Operator: "We trust emporia > span > enphase for ct accuracy" and "We tend to use the time zone of the [house] since Ura acts on it and do not really translate counters to viewing phone time". Utility meter (SmartHub statistics already c...
 
-## 🔍 Review (2)
+## 🔍 Review (3)
 _under review_
 
-### `HVAC-STALE-FAILSAFE-WAKE-AWAY-1` - Heating or cooling switches to Away at wake-up in a bedroom zone that people slept in, because sleep hours count toward the stuck-sensor limit — _#1 · WSJF 2.4 · v6 tc4 u2 /e5_
+### `DTG-UNREACHABLE-FALSE-PAGE-1` - Phone alert says the battery export switch will not turn off when it is already off and only out of reach -> hold the alert until the switch can be read — _#1 · WSJF 6.5 · v5 tc6 u2 /e2_
+thread: **energy** - status: **review** - approval: **implied**
+_created 2026-12-30 02:04 · updated 2026-12-30 02:27 · initial_
+- **Problem / Solution:**
+  - Problem: when the Enphase cloud drops out for about 10 minutes, the export switch reads unavailable. URA counts that as not off and sends a high-priority phone alert, although the switch was off before the drop and off after it. Solution...
+- **Origin:** 2026-12-30 - Overnight pass: three of these alerts in four days; follows INSTANCE_2026_12_26_false_page on EC-DTG-WRITE-EPISODE-1.
+- **Why:** A HIGH phone alert that is wrong every time teaches people to ignore it.
+- **Next:** Me: ship at the next daytime deploy together with HVAC-STALE-FAILSAFE-WAKE-AWAY-1 (both are on candidate/overnight-1230, tested together); needs a README and version. After it ships, close on the first cloud drop of 15 min or more that s...
+- **Tags:** tier-1, mutation-drill
+- **Forensic keys (4):**
+  - `tier`: 1
+  - `measured_2026_12_30`: All three 'not responding' pages since the feature shipped are false (URA DB notification_log against the recorder): 12-26 18:15, 12-27 10:30, 12-29 07:21 CST. Each time the switch went off -> unavailable -> off (18:03-18:15, 10:16-10:54...
+  - `gate_2026_12_30`: (1) VALID: page of 12-29, code unchanged on develop (energy_dtg.py _reconcile). (1b) CONFIG: no setting covers it. (2) REUSE: DtgReconciler._observe, _count_failure, _alert_unhealthy; one new remembered reading. Swept: EC-DTG-WRITE-EPISO...
+  - `built_2026_12_30`: Branch fix/dtg-unreachable-false-page (pushed, not merged, not deployed). The alert is held while the switch cannot be read, its last real reading was off and URA has not tried to turn it on since; it still goes out the same day if the s...
+
+### `HVAC-STALE-FAILSAFE-WAKE-AWAY-1` - Heating or cooling switches to Away at wake-up in a bedroom zone that people slept in, because sleep hours count toward the stuck-sensor limit — _#2 · WSJF 2.4 · v6 tc4 u2 /e5_
 thread: **hvac** - status: **review** - approval: **implied**
-_created 2026-12-27 02:06 · updated 2026-12-29 02:29 · initial_
+_created 2026-12-27 02:06 · updated 2026-12-30 02:27 · initial_
 - **Problem / Solution:**
   - Problem: URA treats a zone that has read occupied for more than 4 hours, with only one kind of sensor agreeing, as a stuck sensor and sets it to Away. The check is off during Sleep, but its clock keeps running. So the moment the house wa...
 - **Origin:** 2026-12-27 - Overnight check of Wigton alerts: 'HVAC zone Master Suite stuck ... forcing away' at 06:00 on 12-26 with the family home
@@ -934,7 +936,7 @@ _created 2026-12-27 02:06 · updated 2026-12-29 02:29 · initial_
 - **Tags:** tier-2db, no-fabrication-verify, mutation-drill
 - **Parsimony:** [BUILD (smallest version: restart the clock when Sleep ends; nothing else)] An occupied zone is set to Away at the sleep -> waking change because sleep hours count toward the failsafe.
 - **Refs:** custom_components/universal_room_automation/domain_coordinators/hvac.py:3233; custom_components/universal_room_automation/domain_coordinators/hvac_zones.py:1414
-- **Forensic keys (7):**
+- **Forensic keys (8):**
   - `config_first`: Knob 50 'Max Zone Occupied Time (hours)' is 4 at both houses (code default 8, range 1-24). Raising it does not fix this: the clock can only restart when the limit is reached outside Sleep, so a zone that starts its clock in the evening c...
   - `sweep_2026_12_27`: NEW. Board, history and planning docs searched for stale_occupancy / max_occupancy: HVAC-D5-REFRAME-AND-OCCUPANCY-GATE-1 (done) is the duty-cycle rule, a different branch; AUDIT_zone_away_house_vs_hvac.md describes this failsafe but not ...
   - `check_2026_12_27_morning`: Wigton Master Suite 12-27: sleep at 23:00 CST, home at 06:00 CST (house=waking), no Away flip (ura_activity_log). The thermostat read 71/75 at 06:47. One clean morning, not proof the 4-hour limit cannot fire.
@@ -942,8 +944,9 @@ _created 2026-12-27 02:06 · updated 2026-12-29 02:29 · initial_
   - `INSTANCE_2026_12_28_wigton_master_suite`: Again at 06:00:41 CST 12-28 (Wigton URA DB id 9661): Master Suite sleep -> away, reason stale_occupancy, 69/74 -> 67/77, at the sleep->waking change. It lasted 1 minute only because the house went to home_day at 06:01 and wrote her Home ...
   - `built_2026_12_29`: Branch feat/hvac-stale-failsafe-wake (pushed, not merged, not deployed). One condition in hvac_zones.py: while the house is in Sleep, an occupied zone's stuck-sensor clock is kept at now, so the hours people slept no longer count against...
   - `measured_2026_12_29`: Wigton zones went sleep -> away at waking on 12-23, 12-24 (Back hallway) and 12-28 (Master Suite, 1 minute).
+  - `suite_2026_12_30`: Full suite re-run with this branch merged onto current develop (candidate/overnight-1230): 26,888 passed, 0 failed. The gap left on 12-29 is closed.
 
-### `V9-WIGTON-IMAGERY-1` - Wigton's v9 home dashboard is bland: add room and header imagery (placeholders OK) — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `V9-WIGTON-IMAGERY-1` - Wigton's v9 home dashboard is bland: add room and header imagery (placeholders OK) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboarding** - status: **review** - approval: **explicit**
 _created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
 - **Problem / Solution:**
@@ -2004,7 +2007,7 @@ _created 2026-12-16 · updated 2026-12-22 13:01_
 
 ### `CENSUS-STATIONARY-CAMERA-PHANTOM-1` - An empty-hallway camera 'person' holds the whole house at home — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **presence** - status: **waiting_me** - approval: **unreviewed**
-_created 2026-12-20 17:47 · updated 2026-12-26 02:06 · refined ×2_
+_created 2026-12-20 17:47 · updated 2026-12-30 02:27 · refined ×2_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: watch for the hallway ghost under normal occupancy; decide on any temp mask removal.
 - **Problem / Solution:**
   - Problem: with every resident away, Madrone stays 'home' because the Master Hallway camera (Frigate) has reported one person since 17:10 and the census counts it as one unidentified person inside; a snapshot at 17:46 shows an empty hallwa...
@@ -2013,7 +2016,7 @@ _created 2026-12-20 17:47 · updated 2026-12-26 02:06 · refined ×2_
 - **Next:** Me, at the family return (due 01-02): remove the temporary hallway mask. Before then, one re-count of all-away camera flips since 12-21; if HVAC reacts more than about once a day, plan a require-corroboration-before-home_day rule (Tier 2...
 - **Tags:** presence-state-of-play-required, identity-f2, registry-not-names
 - **Parsimony:** [INVESTIGATE (Frigate config first, config-first rule)] A stationary false camera detection holds the house home.
-- **Forensic keys (18):**
+- **Forensic keys (19):**
   - `prior_art_2026_12_20`: Prior-art probe (ura-prober): the guard EXISTS and did not fail. Stuck-Signal D1 (v5.35.0 0192ac2c3, never-zero rule v5.36.1) in camera_census.py:3035-3221 discounts an interior Frigate count held >0 for DEFAULT_STUCK_CAMERA_HOURS=3.0 (c...
   - `root_cause`: D1's 3 h/6 h windows were tuned for the 11 h foyer hold and have no fast path for an interior, single-source, non-active detection while every tracked resident is away; it holds the trust census and therefore the house state for up to 3 h.
   - `fix_plan`: Extend D1 (not a new guard): fast path when count>0 AND the same Frigate device's active count (resolved via registry device, not suffix) has been 0 for N min (knob, e.g. 15-20) AND no area corroboration AND all_tracked_persons_away -> d...
@@ -2032,6 +2035,7 @@ _created 2026-12-20 17:47 · updated 2026-12-26 02:06 · refined ×2_
   - `recount_2026_12_25_overnight`: Re-count since the 12-23 read (URA house_state_log + census_snapshots, read about 02:18 CST). Two all-away flips: (1) 12-24 20:33Z (14:33 CST) camera only: census frigate_count 1, source_agreement disagree, 'arriving' for 61 s then back ...
   - `recount_2026_12_26_overnight`: One new all-away flip since the 12-25 read: 12-25 07:25:16 CST, census frigate_count 1 -> arriving -> home_day 07:26:17 -> away 07:28:18. HVAC zone_1 went away -> home -> away (2 min). Source: Frigate camera family_room, event 1798205100...
   - `finding_2026_12_26_corroboration`: The fallback rule on this card ('require corroboration before home_day') would NOT have stopped this one if a room radar counts as corroboration: the Living Room radar (binary_sensor.mmwave_lux_temp_hum_zigbee_livingroom_presence) had tu...
+  - `recount_2026_12_30_overnight`: Three all-away flips since the 12-26 read, each 'arriving' for about 60 s and back to away, with no HVAC rows near any of them: 12-26 07:25:47 and 12-28 07:26:42 CST (family_room camera on for 20 s), 12-28 20:47:14 (stairs_top camera on ...
 
 ## 🚀 Shipped (organic open) (14)
 _live, awaiting proof_
@@ -2047,21 +2051,7 @@ _created 2026-12-21 18:04 · updated 2026-12-21 18:36 · initial_
 - **Forensic keys (1):**
   - `saved_2026-12-21`: Merged c9a0d8b76 (+ed689b372: cost tile = car kWh today x effective rate; decisions show reason only). Generated and saved to Wigton /ura-wigton-v9 at 18:2x: pages home,actions,rooms,climate,energy,car,cameras,people,health (37 views). M...
 
-### `NM-PUSH-IMAGE-FORM-1` - Perimeter pushes may show no photo (absolute link behind the Cloudflare lock) and Pushover never attaches one: send push a relative media path and Pushover the file — _#2 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
-thread: **notifications** - status: **shipped_organic** - approval: **implied**
-_created 2026-12-27 11:56 · updated 2026-12-28 02:27 · initial_
-- **Problem / Solution:**
-  - Problem: the phone-app push builds its photo link from the house's outside address, which sits behind the Cloudflare certificate lock, so the phone may not load it; Pushover is sent a link field it does not support, so it never shows a p...
-- **Origin:** 2026-12-27 - Operator: 'perimeter pages not reaching text with the images and it looks like push can't carry images? If it can, fix. Also can push send back the ack code?'
-- **Why:** Probe docs/planning/AUDIT_perimeter_alert_images_and_push_ack_2026_12_27.md: WhatsApp media sends logged for 116/142 perimeter rows (none text-only); iMessage and Pushover are OFF for exterior_person by the per-person override (nm_person...
-- **Next:** VERIFY (operator, 1 min): do the 12-27 perimeter pushes (17:13, 17:39, 20:19) show the photo on your phone? -> yes closes this card; no -> I check the image payload.
-- **Tags:** tier-1, no-fabrication-verify
-- **Refs:** docs/planning/AUDIT_perimeter_alert_images_and_push_ack_2026_12_27.md
-- **Forensic keys (2):**
-  - `operator_2026_12_27_channels`: Operator 12-27: 'Texts do arrive with images but we have pulled back from the text channel. As the first channel for perimeter notifications I think'. So push (phone app) is now the first perimeter channel and is the one that must carry ...
-  - `evidence_2026_12_28`: 3 perimeter pushes at Madrone (12-27 17:13, 17:39, 20:19 CST) logged delivered on the companion channel since v5.109.18. The log does not store the image path, so the photo can only be confirmed on the phone.
-
-### `NM-OPTIONS-STALE-UNTIL-RESTART-1` - Notification settings saved in URA's options don't take effect until HA restarts: read them live (or reload the parent) so a save applies at once — _#3 · WSJF 5.0 · v5 tc3 u2 /e2_
+### `NM-OPTIONS-STALE-UNTIL-RESTART-1` - Notification settings saved in URA's options don't take effect until HA restarts: read them live (or reload the parent) so a save applies at once — _#2 · WSJF 5.0 · v5 tc3 u2 /e2_
 thread: **notifications** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-27 15:17 · updated 2026-12-29 02:29 · refined_
 - **Problem / Solution:**
@@ -2077,6 +2067,21 @@ _created 2026-12-27 15:17 · updated 2026-12-29 02:29 · refined_
   - `correction_2026_12_27`: CARD-WAS-WRONG in part: I said the save did not reach NM until restart. Builder (branch feat/nm-wa-rate-cap-live-option) found NM re-reads CM options at the start of every async_notify / _repeat_alert via _refresh_config (notification_ma...
   - `operator_2026_12_27_ls_cap`: Operator picked "Looser cap, 1/10 s and 60/h" for life-safety WhatsApp sends on the second line (homelab suggestion: a flapping smoke or leak sensor must not burst the line; push carries the alert).
   - `note_2026_12_29`: The old next described the work already shipped in v5.109.20. The diagnostics sensor now shows WhatsApp 2; Home Assistant has restarted since, so that does not prove a save applies without a restart (tests cover it).
+
+### `NM-PUSH-IMAGE-FORM-1` - Perimeter pushes may show no photo (absolute link behind the Cloudflare lock) and Pushover never attaches one: send push a relative media path and Pushover the file — _#3 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
+thread: **notifications** - status: **shipped_organic** - approval: **implied**
+_created 2026-12-27 11:56 · updated 2026-12-30 02:27 · initial_
+- **Problem / Solution:**
+  - Problem: the phone-app push builds its photo link from the house's outside address, which sits behind the Cloudflare certificate lock, so the phone may not load it; Pushover is sent a link field it does not support, so it never shows a p...
+- **Origin:** 2026-12-27 - Operator: 'perimeter pages not reaching text with the images and it looks like push can't carry images? If it can, fix. Also can push send back the ack code?'
+- **Why:** Probe docs/planning/AUDIT_perimeter_alert_images_and_push_ack_2026_12_27.md: WhatsApp media sends logged for 116/142 perimeter rows (none text-only); iMessage and Pushover are OFF for exterior_person by the per-person override (nm_person...
+- **Next:** VERIFY (operator, 1 min): do the 12-27 perimeter pushes (17:13, 17:39, 20:19) show the photo on your phone? -> yes closes this card; no -> I check the image payload.
+- **Tags:** tier-1, no-fabrication-verify
+- **Refs:** docs/planning/AUDIT_perimeter_alert_images_and_push_ack_2026_12_27.md
+- **Forensic keys (3):**
+  - `operator_2026_12_27_channels`: Operator 12-27: 'Texts do arrive with images but we have pulled back from the text channel. As the first channel for perimeter notifications I think'. So push (phone app) is now the first perimeter channel and is the one that must carry ...
+  - `evidence_2026_12_28`: 3 perimeter pushes at Madrone (12-27 17:13, 17:39, 20:19 CST) logged delivered on the companion channel since v5.109.18. The log does not store the image path, so the photo can only be confirmed on the phone.
+  - `evidence_2026_12_30`: Newest alerts to check for a photo on the phone: 12-29 10:03, 11:11 and 17:43 CST.
 
 ### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#4 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **kanban-infra** - status: **shipped_organic**
@@ -2176,42 +2181,13 @@ _created 2026-12-23 02:45 · updated 2026-12-25 09:35 · initial_
   - `carried_2026_12_24`: Carried from DPM-PER-ZONE-HEAT-1 at close: sensor 55_hvac_zone_preset_zone_N lags the zone decision on ecobee zones (reads home while Away, or none after -> home). Display only; check it with this build. Branch feat/ecobee-preset-match h...
   - `validated_2026_12_25`: Madrone 07:38 restart: 0 climate_write rows to 09:40 and 0 same hours 12-24 (away, Carrier unaffected); Wigton 09:32 restart clean, ecobees on range hold. L1-L6 wait on the hold-style switch, which waits on Omonele's ecobee steps (WIGTON...
 
-### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#9 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
-thread: **notifications** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-22 16:23 · updated 2026-12-27 02:06 · refined ×1_
-- **⏰ Due:** 2027-01-02 09:00 — D4 at Madrone after the family returns; D7 (two-week volume) by 2027-01-08.
-- **Problem / Solution:**
-  - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
-- **Origin:** 2026-12-22 - after the Sonoff alert storm and the routing-form gap
-- **Why:** 12-22: the Sonoff storm was 4 channels x 5-min repeats; the routing form had never been read by the router; WhatsApp alerts arrive silently; several HVAC notifications reach nobody (HVAC-S10-NOTIFY-UNDELIVERED-1). Model: PLANNING_garage_...
-- **Next:** Me: D4 at Madrone after the family returns (due 01-02); D7 over two weeks. Then plan cycles 2 and 3.
-- **Refs:** docs/planning/AUDIT_nm_alerts_simplicity.md; docs/planning/AUDIT_nm_alerts_usage_2026_12_22.md
-- **Forensic keys (17):**
-  - `operator_2026_12_22_scope`: "Mere mortals with limited attention spans will use this. The simplicity work you did in the garage is a good example. We also need to make sure we understand what a good default looks like"
-  - `operator_2026_12_22_config_layer`: "Let's add the configuration layer to the simplification and how sprawling it is to set simple notifications for a house or person"
-  - `audit_2026_12_22`: About 80 alert kinds from about 25 files; 7 life-safety; about 38 diagnostics that should never page. About 95 settings (NM alone 61 fields); about 12 choosable by a normal person. Every channel defaults OFF (config_flow.py:9706-9780): a...
-  - `operator_2026-12-22_defaults`: 1 operator gets alerts by default. Only life safety goes to others by default / 2 recommendations is fine
-  - `decision_2026-12-22`: Q1 = house owner (HA owner/admin person) gets every alert class by default; other residents get LIFE SAFETY ONLY by default (they can be opted in to more per person). Q2 = A: security while someone is home and awake = one quiet push, no ...
-  - `INSTANCE_2026-12-22_wigton_kitchen_overheat`: Wigton notification_log 16:15-17:24 local: four Kitchen 'Overheat warning' rows (100.2, 114.4, 105.3 F) plus low humidity, all channel=digest delivered=0 (reached nobody). Likely a sensor near the cooktop during cooking: a noise source A...
-  - `operator_2026-12-23_answers`: build go after reviews; noisy two capped to push+WhatsApp AND "we should also cap repeats for this category and tier them to only the most critical. Routine write divergences that usually converge (check if and when it does) might not qu...
-  - `config_2026-12-23`: Madrone CM nm_person_hazard_overrides person.oji_udezue: envoy_write_verification and generator added (CRITICAL companion+whatsapp, HIGH companion), saved and read back from .storage.
-  - `plan_review_2026-12-23`: Two Tier-3 plan reviews: completeness 2C/5H/6M/3L, build-prediction 2C/4H/4M/2L. Both found the fix keyed on stored not effective delivery preference (would change nothing live). Plan sent back for revision with the operator answers.
-  - `build_2026-12-23`: feat/nm-alerts-cycle1 (5 commits, 42 files), tag pre-review-v5.109.14. D7a probe: only 1 of 4 Envoy divergence episodes settled on its own -> severity ladder only, no settle timer. Builder: 40 mutation sites red; one full suite 13 failed...
-  - `reviews_2026-12-23`: A local FIX (owner repeats skipped when owner is stored; home-awake channel ignored floors; trip-wire scope; cloud leg HIGH). B lifecycle FIX (trip-wire held behind dead channels -> HIGH; restart/teardown LOWs). C mutation FIX (~20 untes...
-  - `fixup_2026-12-23`: af24268dd: 15/17 fixed, 1 not needed (HA issue registry does not restore non-persistent issues), item 16 (second LS alarm evicts unacked one; pre-existing) needs operator. 50 fix drills red. Full suite 26095 passed 0 failed. Orchestrator...
-  - `organic_check_2026_12_24`: Madrone, notification_log since the 12-23 02:57 CST restart: D2 quiet_hours_suppressed non-pref_off = 0; held rows: 67 delivered=2, 45 still waiting for the next summary (first at 23:58Z). D3 route_reason=repeat = 0. D1 ls_* rows = 0. D4...
-  - `wigton_restart_2026_12_25`: 09:32 restart with the house awake (home_day since 06:01), manifest v5.109.16; no URA errors; NM healthy, recipients_source stored. READMEs v5.109.14/15 updated (commit 00e635be7).
-  - `check_2026_12_26_overnight`: Madrone held-for-summary leg PASS: 59 rows held at 02:01 CST, the oldest from 12-25 17:39 CST, so nothing older than yesterday morning's summary was left behind. Wigton: 48 rows held, none delivered yet (D2/D5 due after the 12-26 morning...
-  - `validated_2026_12_27_wigton`: Wigton D2/D5 PASS on the 07:30 CST 12-26 summary: 37 held rows (from 12-25 19:26 on) are marked delivered (state 2); the oldest row still held now is stamped in the same second as that summary, so nothing older was left behind. 31 rows a...
-  - `input_cycle2_2026_12_27`: Three recurring alerts that are not real problems, for cycle 2: the external-URL repair ([[EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1]]), 'room entity lookups missed' at Wigton ([[MEMORY-ALLOWLIST-MADRONE-ONLY-1]]), and the zone-stuck warning...
-
-### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#10 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#9 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **explicit**
-_created 2026-10-04 01:00 · updated 2026-12-29 02:29 · refined_
+_created 2026-10-04 01:00 · updated 2026-12-30 02:27 · refined_
 - **Why:** Operator 2026-10-04: "Did you also use the Enphase latest moves on connectivity and commanding as part of the plan and resiliency?" Answer: only partly — phase 1 was planned before the 2026-10-03 research (local battery control removed 8...
-- **Next:** Me: dispose after the first grid-charge command since v5.109.19 (write_episode fills and closes, at most one page per episode); D2 page count against the 119-in-30-days baseline by 2027-01-26.
+- **Next:** Me: dispose after the first grid-charge command since v5.109.19 (write_episode fills and closes, at most one page per episode); one may come this morning, see measured_2026_12_30. D2 page count against the 119-in-30-days baseline by 2027...
 - **Refs:** docs/planning/PLANNING_ec_enphase_write_resilience.md; docs/planning/AUDIT_enphase_cloud_prior_art.md
-- **Forensic keys (38):**
+- **Forensic keys (39):**
   - `check_2026_12_28_overnight`: 02:03 CST, v5.109.19 live since 12-27 14:57: 0 write-verification pages; 2 reserve writes (17:01 to 10, 21:00 to 51), and the reserve reads 51 with the battery at 51. No grid-charge command has gone out, so write_episode is still null an...
   - `review_2026_12_27`: Reviews A-D on 4c53f8c46: all FIX-REQUIRED. HIGH: URA's own grid-charge OFF at a rate boundary (manager path, bypasses the gate) gets paged as an Enphase rollback (B1/D-HIGH-1); reserve +1 nudge splits one stuck write into a page per re-...
   - `INSTANCE_2026_12_26_nightly_offline_page`: 'Envoy Offline' (HIGH, companion) has paged every night for six nights at 23:18-23:21 CST (12-20 to 12-25), during the known nightly gateway drop (about 23:05-23:45). It fires after 3 missed ticks, a number written inline in energy.py _t...
@@ -2250,10 +2226,11 @@ _created 2026-10-04 01:00 · updated 2026-12-29 02:29 · refined_
   - `recount_2026_10_19_overnight`: RECOUNT DONE (per your 10-17 instruction). Recorder, sensor.envoy_482543015950_current_battery_discharge unavailable episodes by local day: 10-11 9 drops/266 min down, 10-12 4/297, 10-13 4/145, 10-14 13/109, 10-15 1/586, 10-16 1/714, 10-...
   - `INSTANCE_2026_10_24_2311_reverted_page`: CRITICAL envoy_write_verification page at 23:11:04 CDT 10-24 (4 channels; acked 00:39 by safe word). URA DB ura_activity_log reserve_write rows: 21:00:39 CDT commanded 15 (pre_state 11, reference local); 23:11:04.134 re-issued 15 (pre_st...
   - `measured_2026_12_29`: Still no grid-charge command since v5.109.19 (last verified charge_from_grid write 12-27 04:35 CST; write_episode empty; mismatch counts 0), so the main proof is still open. Reserve writes all applied (6 since the deploy). NEW PATTERN: '...
+  - `measured_2026_12_30`: Grid charge: none yet as of 02:26 CST. At 21:00 on 12-29 URA held the battery at 44% with 'grid refill scheduled before the window', so a charge command may come before 05:00 today. Nightly drop: again on 12-29, 23:05:24 to 23:24:45, pag...
 
-### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#11 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#10 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
-_created 2026-12-22 14:12 · updated 2026-12-29 02:29 · initial_
+_created 2026-12-22 14:12 · updated 2026-12-30 02:27 · initial_
 - **Problem / Solution:**
   - Problem: URA sends WhatsApp alerts from Oji's main number to Oji's main number. That is a chat with yourself, so the phone never makes a sound for them. Solution: let URA send through the second WhatsApp line (the 'WhatsApp 2' bridge ent...
 - **Origin:** 2026-12-22 - operator, alongside PICK A on the alert storm
@@ -2262,13 +2239,44 @@ _created 2026-12-22 14:12 · updated 2026-12-29 02:29 · initial_
 - **Tags:** tier-2
 - **Parsimony:** [BUILD] URA WhatsApp alerts never make the phone notify because they are self-chat
 - **Refs:** homelab-automation docs/CONFIGS.md (alert engine homelab-notify, WhatsApp 2 entry)
-- **Forensic keys (6):**
+- **Forensic keys (7):**
   - `operator_2026_12_27`: Operator: 'I thought we agreed the messages would start coming from the second number to alert me. Self messages don't page. Should be config'.
   - `config_check_2026_12_27`: Config-first: NOT config-only today. URA's WhatsApp send passes no bridge entry, so wa_bridge picks its first loaded entry (main line, self-chat). wa_bridge supports data.config_entry_id (live __init__.py _resolve_bridge 77-105). Reorder...
   - `residual_2026_12_27_rate_cap`: Live since v5.109.19 (15:12 CST 12-27): alerts now leave on ..7544, the line WhatsApp banned on 12-06 about an hour after automated sends began (then a Business account; now consumer per operator). URA has no send-rate cap. Measured deli...
   - `live_validation_2026_12_27`: Option set at Madrone via options flow (diff: only nm_whatsapp_sender_entry changed); NM picked it up only after an HA restart (see NM-OPTIONS-STALE-UNTIL-RESTART-1). Diagnostics: whatsapp_sender_entry=WhatsApp 2, fallbacks 0. Phone-ring...
   - `validated_2026_12_28_partial`: 02:03 CST: 3 real perimeter alerts went to WhatsApp since the 17:02 restart (17:13, 17:39, 20:19), all logged delivered; whatsapp_sender_fallbacks 0, whatsapp_line_rate_limited 0, sender WhatsApp 2. Still needs you: did the phone ring fr...
   - `evidence_2026_12_29`: Two more perimeter alerts at Madrone (12-28 16:39 and 17:07 CST) logged delivered on WhatsApp and the phone app; second line in use, 0 fallbacks, 0 rate limited. Only the operator's phone can confirm ringing.
+  - `evidence_2026_12_30`: Three more perimeter alerts at Madrone on 12-29 (10:03, 11:11 and 17:43 CST) logged delivered on WhatsApp and the phone app. Still needs the operator to say whether the phone rang.
+
+### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#11 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **notifications** - status: **shipped_organic** - approval: **explicit**
+_created 2026-12-22 16:23 · updated 2026-12-30 02:27 · refined ×1_
+- **⏰ Due:** 2027-01-02 09:00 — D4 at Madrone after the family returns; D7 (two-week volume) by 2027-01-08.
+- **Problem / Solution:**
+  - Problem: URA sends many kinds of alerts through a Notification Manager with dozens of settings (channels, severities, quiet hours, routing tables, overrides, digests), and today's noise came from settings nobody could reason about. Peopl...
+- **Origin:** 2026-12-22 - after the Sonoff alert storm and the routing-form gap
+- **Why:** 12-22: the Sonoff storm was 4 channels x 5-min repeats; the routing form had never been read by the router; WhatsApp alerts arrive silently; several HVAC notifications reach nobody (HVAC-S10-NOTIFY-UNDELIVERED-1). Model: PLANNING_garage_...
+- **Next:** Me: D4 at Madrone after the family returns (due 01-02); D7 over two weeks. Then plan cycles 2 and 3.
+- **Refs:** docs/planning/AUDIT_nm_alerts_simplicity.md; docs/planning/AUDIT_nm_alerts_usage_2026_12_22.md
+- **Forensic keys (18):**
+  - `operator_2026_12_22_scope`: "Mere mortals with limited attention spans will use this. The simplicity work you did in the garage is a good example. We also need to make sure we understand what a good default looks like"
+  - `operator_2026_12_22_config_layer`: "Let's add the configuration layer to the simplification and how sprawling it is to set simple notifications for a house or person"
+  - `audit_2026_12_22`: About 80 alert kinds from about 25 files; 7 life-safety; about 38 diagnostics that should never page. About 95 settings (NM alone 61 fields); about 12 choosable by a normal person. Every channel defaults OFF (config_flow.py:9706-9780): a...
+  - `operator_2026-12-22_defaults`: 1 operator gets alerts by default. Only life safety goes to others by default / 2 recommendations is fine
+  - `decision_2026-12-22`: Q1 = house owner (HA owner/admin person) gets every alert class by default; other residents get LIFE SAFETY ONLY by default (they can be opted in to more per person). Q2 = A: security while someone is home and awake = one quiet push, no ...
+  - `INSTANCE_2026-12-22_wigton_kitchen_overheat`: Wigton notification_log 16:15-17:24 local: four Kitchen 'Overheat warning' rows (100.2, 114.4, 105.3 F) plus low humidity, all channel=digest delivered=0 (reached nobody). Likely a sensor near the cooktop during cooking: a noise source A...
+  - `operator_2026-12-23_answers`: build go after reviews; noisy two capped to push+WhatsApp AND "we should also cap repeats for this category and tier them to only the most critical. Routine write divergences that usually converge (check if and when it does) might not qu...
+  - `config_2026-12-23`: Madrone CM nm_person_hazard_overrides person.oji_udezue: envoy_write_verification and generator added (CRITICAL companion+whatsapp, HIGH companion), saved and read back from .storage.
+  - `plan_review_2026-12-23`: Two Tier-3 plan reviews: completeness 2C/5H/6M/3L, build-prediction 2C/4H/4M/2L. Both found the fix keyed on stored not effective delivery preference (would change nothing live). Plan sent back for revision with the operator answers.
+  - `build_2026-12-23`: feat/nm-alerts-cycle1 (5 commits, 42 files), tag pre-review-v5.109.14. D7a probe: only 1 of 4 Envoy divergence episodes settled on its own -> severity ladder only, no settle timer. Builder: 40 mutation sites red; one full suite 13 failed...
+  - `reviews_2026-12-23`: A local FIX (owner repeats skipped when owner is stored; home-awake channel ignored floors; trip-wire scope; cloud leg HIGH). B lifecycle FIX (trip-wire held behind dead channels -> HIGH; restart/teardown LOWs). C mutation FIX (~20 untes...
+  - `fixup_2026-12-23`: af24268dd: 15/17 fixed, 1 not needed (HA issue registry does not restore non-persistent issues), item 16 (second LS alarm evicts unacked one; pre-existing) needs operator. 50 fix drills red. Full suite 26095 passed 0 failed. Orchestrator...
+  - `organic_check_2026_12_24`: Madrone, notification_log since the 12-23 02:57 CST restart: D2 quiet_hours_suppressed non-pref_off = 0; held rows: 67 delivered=2, 45 still waiting for the next summary (first at 23:58Z). D3 route_reason=repeat = 0. D1 ls_* rows = 0. D4...
+  - `wigton_restart_2026_12_25`: 09:32 restart with the house awake (home_day since 06:01), manifest v5.109.16; no URA errors; NM healthy, recipients_source stored. READMEs v5.109.14/15 updated (commit 00e635be7).
+  - `check_2026_12_26_overnight`: Madrone held-for-summary leg PASS: 59 rows held at 02:01 CST, the oldest from 12-25 17:39 CST, so nothing older than yesterday morning's summary was left behind. Wigton: 48 rows held, none delivered yet (D2/D5 due after the 12-26 morning...
+  - `validated_2026_12_27_wigton`: Wigton D2/D5 PASS on the 07:30 CST 12-26 summary: 37 held rows (from 12-25 19:26 on) are marked delivered (state 2); the oldest row still held now is stamped in the same second as that summary, so nothing older was left behind. 31 rows a...
+  - `input_cycle2_2026_12_27`: Three recurring alerts that are not real problems, for cycle 2: the external-URL repair ([[EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1]]), 'room entity lookups missed' at Wigton ([[MEMORY-ALLOWLIST-MADRONE-ONLY-1]]), and the zone-stuck warning...
+  - `measured_2026_12_30_low_humidity`: Input for cycles 2 and 3: 281 'Low humidity' notes at Madrone since 12-23 (30 to 76 a day since 12-24), all to the summary only, none pushed. In the rows since 12-29 most are Media and Media Room Closet, with readings just under 30% and ...
 
 ### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#12 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
@@ -4843,7 +4851,7 @@ _created 2026-12-25 18:16 · initial_
 
 ### `EC-DTG-WRITE-EPISODE-1` - The DTG reconciler makes its own Enphase cloud writes and pages outside the new episode paging -> bring it under one episode per failure — _#167 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **energy** - status: **parked** - approval: **unreviewed**
-_created 2026-12-25 18:16 · updated 2026-12-27 02:06 · initial_
+_created 2026-12-25 18:16 · updated 2026-12-30 02:27 · initial_
 - **Problem / Solution:**
   - Problem: a second battery writer (the discharge-to-grid schedule reconciler) sends its own Enphase cloud commands and its own alerts, so it will not get the new one-page-per-episode behaviour. Solution: route its write failures through t...
 - **Origin:** 2026-12-25 - Split out of PLANNING_ec_enphase_write_resilience.md by the Tier-3 plan reviews 12-25
@@ -4851,9 +4859,11 @@ _created 2026-12-25 18:16 · updated 2026-12-27 02:06 · initial_
 - **Next:** After EC-ENPHASE-CONNECTIVITY-RESILIENCE-1 ships: measure DTG page volume over 30 days; build only if it pages more than once per episode.
 - **Tags:** tier-3, measure-before-build
 - **Refs:** docs/planning/PLANNING_ec_enphase_write_resilience.md; docs/planning/review_plan_ec_write_resilience_completeness.md; docs/planning/review_plan_ec_write_resilience_buildpred.md
-- **Forensic keys (2):**
+- **Forensic keys (4):**
   - `INSTANCE_2026_12_26_false_page`: 12-26 18:15 CST, HIGH phone push: 'The Discharge-To-Grid switch did not reach OFF after 3 attempts'. False alarm. The switch read off all day, went unavailable 18:03-18:15 in an internet drop, and came back off; the three attempts (18:05...
   - `revival_trigger`: DTG pages more than once for one failure episode after the main cycle ships.
+  - `measured_2026_12_30`: Now three false pages (12-26, 12-27, 12-29), one per episode, so the revival trigger has still not fired. The false alert itself is fixed on its own card, DTG-UNREACHABLE-FALSE-PAGE-1.
+  - `residual_2026_12_30_summer`: Found while fixing the alert: three unreadable ticks (about 15 min) also mark the export leg unhealthy for the rest of the day. In summer a short morning cloud drop would cancel that afternoon's peak export even though the switch was fin...
 
 ## ✅ Done (574)
 _closed, evidence in refs_
