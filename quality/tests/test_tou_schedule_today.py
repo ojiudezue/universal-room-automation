@@ -117,7 +117,11 @@ def test_tou_schedule_today_on_sensor_and_unrecorded():
     fake_self = types.SimpleNamespace(hass=hass)
     from homeassistant.util import dt as real_dt
     fixed = datetime(2026, 7, 15, 11, 0, tzinfo=_CHI)
-    with patch.object(real_dt, "now", return_value=fixed):
+    # Also pin the dt object the engine itself holds: a sibling file can swap
+    # homeassistant.util.dt after energy_tou was imported.
+    engine_dt = TOURateEngine.get_today_schedule.__globals__["dt_util"]
+    with patch.object(real_dt, "now", return_value=fixed), \
+            patch.object(engine_dt, "now", return_value=fixed):
         attrs = sensor_mod.EnergyTOUPeriodSensor.extra_state_attributes.fget(fake_self)
     assert attrs["schedule_today"][2] == _row("16:00", "20:00", "peak", 0.161843)
     assert len(attrs["schedule_today"]) == 5

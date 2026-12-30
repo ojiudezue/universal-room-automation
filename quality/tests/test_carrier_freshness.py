@@ -278,6 +278,12 @@ def _zones_resolve_to_carrier(monkeypatch):
     )
     S._test_reset_cache()
     monkeypatch.setattr(S, "_entity_platform", lambda _h, _e: "ha_carrier")
+    # The reload fence defers while the module-level excursion ledger has
+    # rows; start empty so a row left by an earlier file cannot block it.
+    from custom_components.universal_room_automation.domain_coordinators import (
+        hvac_excursion as _ex,
+    )
+    monkeypatch.setattr(_ex, "_rows", {})
     yield
     S._test_reset_cache()
 

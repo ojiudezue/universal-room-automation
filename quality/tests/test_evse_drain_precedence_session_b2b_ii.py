@@ -478,8 +478,9 @@ def test_must_start_by_timer_armed_on_transitioned_entry():
     # teardown — was naive `datetime.now()` reads which drift across
     # cross-file `dt.now` monkeypatch leakage. Pin to a fixed moment for
     # the duration of the test and restore in the finally.
-    import sys as _sys
-    _dt_mod = _sys.modules["homeassistant.util.dt"]
+    import importlib as _importlib_dt
+    # An earlier file may have dropped the module; import re-binds it.
+    _dt_mod = _importlib_dt.import_module("homeassistant.util.dt")
     _orig_now = getattr(_dt_mod, "now", None)  # xdist parity: partial stub may lack it
     _pinned = datetime(2026, 7, 17, 2, 0, 0)
     _dt_mod.now = lambda: _pinned
@@ -529,8 +530,9 @@ def _pinned_local_naive_now():
     later test running under this fixture converges back to the pristine
     baseline instead of propagating leaked state.
     """
-    import sys as _sys
-    _dt_mod = _sys.modules["homeassistant.util.dt"]
+    import importlib as _importlib_dt
+    # An earlier file may have dropped the module; import re-binds it.
+    _dt_mod = _importlib_dt.import_module("homeassistant.util.dt")
     if not hasattr(_pinned_local_naive_now, "_baseline"):
         # First entry in this process: pin the pristine attribute.
         _pinned_local_naive_now._baseline = getattr(_dt_mod, "now")
@@ -554,11 +556,12 @@ def test_must_start_by_arm_skipped_when_fire_at_in_past():
     `homeassistant.util.dt` for the duration of the arm call, following
     the sibling `_pinned_local_naive_now` pattern used elsewhere in
     the DP suite (v5.17.1 _FrozenClock lesson)."""
-    import sys as _sys
+    import importlib as _importlib_dt
     coord, _, _ = _make_coord()
     fake = _FakeATP()
     _extracted_ns["async_track_point_in_time"] = fake
-    _dt_mod = _sys.modules["homeassistant.util.dt"]
+    # An earlier file may have dropped the module; import re-binds it.
+    _dt_mod = _importlib_dt.import_module("homeassistant.util.dt")
     _saved_now = getattr(_dt_mod, "now", None)
     # Frozen anchor — a fixed, tz-naive local datetime unrelated to
     # wall clock. `fire_at` is derived from THIS anchor so the guard
