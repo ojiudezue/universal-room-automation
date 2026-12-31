@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-31T11:01:21-06:00_ - _Data commit: `04eaa0db25cd`_ - _last_reconciled: 2026-12-31_
+_Generated: 2026-12-31T11:26:18-06:00_ - _Data commit: `05759d956833`_ - _last_reconciled: 2026-12-31_
 
 
 ## Columns
@@ -1382,14 +1382,16 @@ _created 2026-09-14 03:05 · updated 2026-09-29 01:05 · initial_
 
 ### `V9-PALETTE-REFRESH-1` - The v9 dashboard's teal-and-green colours look unsophisticated -> pick a calmer palette and apply it in the generator — _#17 · WSJF 4.5 · v5 tc2 u2 /e2_
 thread: **dashboard** - status: **waiting_operator** - approval: **unreviewed**
-_created 2026-12-31 09:46 · initial_
+_created 2026-12-31 09:46 · updated 2026-12-31 11:45 · refined_
 - **Problem / Solution:**
   - Problem: the operator likes v9's layout but finds its colours 'a bit AI sloppy': a bright teal accent on everything, saturated green, and tinted glow washes behind every page. Solution: same layout, a refined palette. Two options prototy...
 - **Origin:** 2026-12-31 - Operator: 'the look of Ura with all the green is a bit Ai sloppy. I like the core design but the colors are unsophisticated. Do a prototype with a better refined consumer app color palette of the current ura v9 dashboard'
 - **Why:** Colour is most of the perceived quality on a wall panel; layout is settled.
-- **Next:** PICK: A Graphite (recommended: neutral, closest to a consumer home app, keeps a cool accent so data stays readable) or B Warm Stone, or ask for changes -> I swap the palette in scripts/ura_v9 (views.py, pages.py, rooms.py, zones.py) and ...
+- **Next:** PICK: B Warm Stone, B2 dusk blue (recommended: keeps the warm look and gives charts and the active tab a readable colour) or B3 espresso and clay -> I swap the palette in scripts/ura_v9 and the native skin, regenerate, and check on a panel.
 - **Tags:** config-only
-- **Forensic keys (2):**
+- **Forensic keys (4):**
+  - `variations_2026_12_31`: Added to the canvas: B2 Stone, dusk blue (same warm greys, dusty-blue #9DB0C2 accent so charts and links keep a cool colour; 7.8:1 on cards) and B3 Stone, espresso and clay (deeper brown greys, clay #C98D68 accent, honey lights #ECD09A, ...
+  - `operator_2026_12_31_pick`: Operator: "I like war, stone. Make 2 more variations for me to review" (Warm Stone chosen over Graphite).
   - `tier`: 1
   - `prototype_2026_12_31`: Design canvas 'URA v9 colour refresh' (https://claude.ai/artifact/PDNn124ZeJVmGLunH7sD91): palette sheet plus Home, Rooms, Room page, Climate, Security and Energy in Graphite, Warm Stone and today's colours. Built by recolouring the 12-0...
 
