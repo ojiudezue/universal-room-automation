@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-31T11:46:06-06:00_ - _Data commit: `0a1142ee8153`_ - _last_reconciled: 2026-12-31_
+_Generated: 2026-12-31T12:54:59-06:00_ - _Data commit: `48a224eb8abd`_ - _last_reconciled: 2026-12-31_
 
 
 ## Columns
@@ -15,7 +15,7 @@ _Generated: 2026-12-31T11:46:06-06:00_ - _Data commit: `0a1142ee8153`_ - _last_r
 | 📝 Planned | 31 |
 | 🔨 In progress | 3 |
 | 🔍 Review | 3 |
-| ⏸️ Waiting on operator | 48 |
+| ⏸️ Waiting on operator | 49 |
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 14 |
 | 🅿️ Parked | 167 |
@@ -966,7 +966,7 @@ _created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
   - `root_cause_2026_12_20`: Not a design gap: the v9 home header shows a mood photo chosen by sun elevation + weather (scripts/ura_v9/js.py:91, /local/wallpanel/moods/<mood>/nature_0N.jpg). Madrone has the set in /config/www/wallpanel/moods (8 moods x 6 nature phot...
   - `fix_2026_12_20`: Copied the 48 nature_0*.jpg mood photos (18 MB) from Madrone to Wigton /config/www/wallpanel/moods. No code change, no restart (/config/www existed at Wigton boot so /local is registered). Could not fetch /local from the ssh add-on (no r...
 
-## ⏸️ Waiting on operator (48)
+## ⏸️ Waiting on operator (49)
 _needs a human call — groomed first_
 
 ### `MB-SONOS-DELETED-ENTITY-REFS-1` - Master Bedroom music and the alert-speaker list still point at a deleted Sonos entity: repoint both to media_player.master_bedroom_sonos — _#1 · WSJF 18.0 · v7 tc7 u4 /e1_
@@ -1593,7 +1593,18 @@ _updated 2026-10-12 02:07_
   - `operator_2026_10_08`: No entity-name guessing - source every target from URA config. Patio = Bond. Garage = ratgdo + GDO blaQ. Quick actions restricted to common areas, plus an "all" option. Add lock. Leaving/Good night are scenes - devil is in the details.
   - `sources_2026_10_08`: Targets resolved from URA config: Patio room covers = cover.patio_1..5 (Bond); garages = CM security_garage_entities [cover.ratgdov25i_dbfe2a_door (Garage B), cover.konnected_f0f5bd523b00_garage_door (Garage A, GDO blaQ)]; locks = CM sec...
 
-### `PERIMETER-FP-GATES-DISPOSE-1` - Perimeter false-positive gates D3/D5 shipped shadow-first but D3 can never evaluate (zone sensors never configured) and no shadow counts are kept; no disposal date — _#29 · WSJF 2.8 · v5 tc3 u6 /e5 ⚠_
+### `PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1` - One outdoor alert per visit hid a car and person arriving at the front 5 minutes after an alert at the back -> a new arrival elsewhere on the property should still alert — _#29 · WSJF 3.0 · v7 tc6 u2 /e5_
+thread: **security** - status: **waiting_operator** - approval: **unreviewed**
+_created 2026-12-31 17:43 · initial_
+- **Problem / Solution:**
+  - Problem: since 12-22 URA sends one outdoor-person alert per visit, and a visit covers the whole property until nobody is seen for 15 minutes. On 12-31 at 08:05 CST a person at the back driveway (doorbell_lite then G5 bullet) sent a CRITI...
+- **Origin:** 2026-12-31 - Operator screenshot of Front Side PTZ 08:10:54 (car, plate read by Protect): 'tell me why I got no alert for this event on the cameras from either NVR. Front ptz'
+- **Next:** PICK: A (recommended) a vehicle arriving, or a person on a camera in a different part of the property, sends one follow-up alert inside an open visit (at most one per camera per visit) or B keep one alert per visit and only add 'also see...
+- **Tags:** tier-2
+- **Forensic keys (1):**
+  - `evidence_2026_12_31`: Recorder: binary_sensor.front_side_ptz_vehicle_detected on 08:10:44-08:10:57 and 08:13:50; person_detected 08:11:01-08:13:40; Frigate 2 person_occupancy_2 08:11:00-08:13:28, review_status_2 ALERT 08:10:45-08:14:31. URA notification_log: ...
+
+### `PERIMETER-FP-GATES-DISPOSE-1` - Perimeter false-positive gates D3/D5 shipped shadow-first but D3 can never evaluate (zone sensors never configured) and no shadow counts are kept; no disposal date — _#30 · WSJF 2.8 · v5 tc3 u6 /e5 ⚠_
 thread: **perimeter** - status: **waiting_operator**
 _created 2026-11-12 22:55 · updated 2026-11-28 02:03_
 - **Origin:** 2026-11-12 - Operator asked why the gates are off. AUDIT_garage_hallway_lock_and_perimeter_gates_2026_11_12.md.
@@ -1620,7 +1631,7 @@ _created 2026-11-12 22:55 · updated 2026-11-28 02:03_
   - `recheck_2026_11_25_overnight`: STILL-WAITING: no perimeter_zone_sensors key in any URA entry data/options (ssh ha read of /config/.storage/core.config_entries 02:00-02:11 CST; Mac Samba mount down tonight). D3 cannot run; dispose-by 11-28 stands.
   - `recheck_2026_11_26_overnight`: STILL-WAITING (core.config_entries 02:04 CST): no perimeter_zone_sensors key in any URA entry; perimeter_single_source_demote still true. D3 still cannot run; its 11-28 dispose-by is 2 days out (parks if still unset then). DO/PICK stands.
 
-### `WALLPANEL-URA-NOTIFY-1` - URA drives the wall-panel bezel LEDs and room-targeted announcements (NM surface) — _#30 · WSJF 2.8 · v6 tc6 u2 /e5_
+### `WALLPANEL-URA-NOTIFY-1` - URA drives the wall-panel bezel LEDs and room-targeted announcements (NM surface) — _#31 · WSJF 2.8 · v6 tc6 u2 /e5_
 thread: **notifications** - status: **waiting_operator** - approval: **pending**
 _created 2026-10-20 08:30 · updated 2026-12-10 02:09_
 - **Origin:** 2026-10-20 - Operator: ponder how URA uses the wall panels (KS + bridge). HomeLab brief docs/wallpanel-capability-brief.md (homelab cd71444); HomeLab feedback ffa7d06; 10-20 correction: operator has NOT decided the HomeLab/URA panel spli...
@@ -1656,7 +1667,7 @@ _created 2026-10-20 08:30 · updated 2026-12-10 02:09_
   - `recheck_2026_12_09_overnight`: Still waiting (HA REST): switch.ura_nm_panel_channel off (last_changed 12-09 05:01Z = the 23:01 CST restart). Test leak not run.
   - `recheck_2026_12_10_overnight`: Still waiting: switch.ura_nm_panel_channel off (HA REST ~02:05 CST).
 
-### `ROOM-CREATE-AREA-PREFILL-DETRITUS-1` - Creating a room from an area auto-adds the wrong switches (relay 'detach' modes, sensor anti-interference, indicators) to its light/switch lists — _#31 · WSJF 2.4 · v5 tc3 u4 /e5 ⚠_
+### `ROOM-CREATE-AREA-PREFILL-DETRITUS-1` - Creating a room from an area auto-adds the wrong switches (relay 'detach' modes, sensor anti-interference, indicators) to its light/switch lists — _#32 · WSJF 2.4 · v5 tc3 u4 /e5 ⚠_
 thread: **rooms** - status: **waiting_operator**
 _created 2026-10-10 14:30 · updated 2026-12-29 02:29_
 - **Why:** config_flow area prefill (config_flow.py ~258 CONF_AUTO_SWITCHES: prefill['switches']; ~2707 default=area_switches) takes every switch in the area. Device configuration/diagnostic switches (entity_category config/diagnostic: anti_interfe...
@@ -1673,7 +1684,7 @@ _created 2026-10-10 14:30 · updated 2026-12-29 02:29_
   - `gate_2026_12_29`: CONFIG-ONLY, no code needed. (a) Prefill already skips every URA-owned entity (config_flow.py:1539, v5.103.50). (c) CARD-WAS-WRONG: the options form CAN clear a stored single sensor; the 'Clear Optional Sensors' tick writes an empty over...
   - `measured_2026_12_29`: The Wigton House room has no lights, fans, covers or climate; its only two inputs are URA's own anyone_home and climate_delta. The form will not save a room with no occupancy sensor, so clearing both is not possible and deleting is the c...
 
-### `NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1` - When the home repeat cap stops a perimeter page, the other same-burst pages from other cameras stay unacknowledged and come back at the next restart — _#32 · WSJF 2.3 · v3 tc2 u2 /e3_
+### `NM-CAP-LEAVES-BURST-SIBLINGS-UNACKED-1` - When the home repeat cap stops a perimeter page, the other same-burst pages from other cameras stay unacknowledged and come back at the next restart — _#33 · WSJF 2.3 · v3 tc2 u2 /e3_
 thread: **notifications** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-11-25 02:11 · updated 2026-11-28 02:03 · initial_
 - **Problem / Solution:**
@@ -1687,7 +1698,7 @@ _created 2026-11-25 02:11 · updated 2026-11-28 02:03 · initial_
   - `evidence_2026_11_25_overnight`: URA DB notification_log: burst 11-24 05:13:59-05:14:05Z wrote CRITICAL exterior_person summary rows for 3 locations (rear_ptz_person_occupancy_2, rear_ptz_person_detected 'Detected' + 'Escalated', g5_bullet_person_detected). The slot pag...
   - `recheck_2026_11_28_overnight`: Default A was due 'at the next attended session'; the 11-27 attended session (v5.108.40/41) did not take it. Not built tonight: the review lane holds 3 cards (WIP cap - overnight drains, does not start builds). Default A stands for the n...
 
-### `EGRESS-ANCHOR-COVERAGE-1` - Door notices rarely name the person, because the phone-confirmed naming path almost never gets the face evidence it needs — _#33 · WSJF 2.2 · v6 tc3 u2 /e5_
+### `EGRESS-ANCHOR-COVERAGE-1` - Door notices rarely name the person, because the phone-confirmed naming path almost never gets the face evidence it needs — _#34 · WSJF 2.2 · v6 tc3 u2 /e5_
 thread: **identity** - status: **waiting_operator** - approval: **blocked**
 _created 2026-12-03 02:10 · initial_
 - **Problem / Solution:**
@@ -1701,7 +1712,7 @@ _created 2026-12-03 02:10 · initial_
   - `paged_2026_12_03_overnight`: Paged 02:05 CST in one quiet notification (notify.madronehapushover, priority -1, HA REST 200).
   - `tier`: 2
 
-### `WALLPANEL-BROWSER-MOD-POPUPS-1` - Wall panels: Browser Mod fixed IDs + view-independent pop-ups (doorbell/security/timer/laundry) instead of select-driven view reloads — _#34 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WALLPANEL-BROWSER-MOD-POPUPS-1` - Wall panels: Browser Mod fixed IDs + view-independent pop-ups (doorbell/security/timer/laundry) instead of select-driven view reloads — _#35 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboards** - status: **waiting_operator**
 _created 2026-11-02_
 - **Why:** KS select.<p>_panel_dashboard_view reloads the page (suspected renderer-spin trigger, WALL-HEAT-1) and can't overlay alerts. Verified 2026-11-02: browser_mod 3.4.1 installed; its JS loads in EVERY browser already (mod_view.py:35 add_extr...
@@ -1710,7 +1721,7 @@ _created 2026-11-02_
   - `tier`: 2
   - `review_2026_11_02`: Pushback: (1) use browser_mod.popup with inline card content, not Bubble #hash pop-ups on ura-v8 - hash pop-ups only open if the panel is on the view holding them, and they add cards to the dashboard phones use; (2) no unlock button on t...
 
-### `CENSUS-UNIDENTIFIED-SNAPSHOT-1` - Attach a camera snapshot to unidentified/guest census events so the operator can check who it was — _#35 · WSJF 2.0 · v4 tc2 u2 /e4_
+### `CENSUS-UNIDENTIFIED-SNAPSHOT-1` - Attach a camera snapshot to unidentified/guest census events so the operator can check who it was — _#36 · WSJF 2.0 · v4 tc2 u2 /e4_
 thread: **identity** - status: **waiting_operator**
 _created 2026-10-24 · updated 2026-10-25 02:08 · refined_
 - **Why:** Unidentified counts feed GUEST arming and security; a picture turns an opaque number into a one-glance check and gives face-retraining samples (FRIGATE-FACE-MISLABEL-OJI-1).
@@ -1720,7 +1731,7 @@ _created 2026-10-24 · updated 2026-10-25 02:08 · refined_
   - `tier`: 2
   - `sweep_2026_10_25_overnight`: ADJACENT, not duplicate. Swept board (snapshot/unidentified/guest), BACKLOG (guest false-arming item 3), planning docs (PLANNING_snap1_at_detection_snapshots.md, guest plans), IDENTITY_FUSION_CAMERAS_MANUAL. SNAP-1 (done) built at-detect...
 
-### `DASH-V8-VEHICLE-STATUS-CARD-1` - Add ngocjohn/vehicle-status-card for the CX-90 PHEV to the Now tab of the URA v8 dashboard — _#36 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `DASH-V8-VEHICLE-STATUS-CARD-1` - Add ngocjohn/vehicle-status-card for the CX-90 PHEV to the Now tab of the URA v8 dashboard — _#37 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-15 20:40 · updated 2026-11-21 02:10_
 - **Origin:** 2026-11-15 - Operator aside after the v5.108.28/29 go.
@@ -1731,7 +1742,7 @@ _created 2026-11-15 20:40 · updated 2026-11-21 02:10_
   - `facts_2026_11_15`: mazda_cs entry loaded (01M7H3M7KAAT61GFEEHMFVA518), device garage_a_2025_cx_90_phev_preferred: doors/trunk/lock, plugged_in, charging switch, charge_level, remaining_charging_time_ac, fuel %, ranges, tire pressures + warnings, climate, d...
   - `triage_2026_11_21_overnight`: Moved inbox -> waiting_operator: the only blocker is the install yes the card itself names (third-party frontend code = always-explicit). Not done overnight (HA write).
 
-### `FOYER-FISHEYE-DEWARP-1` - Dewarp the Foyer fisheye still before any interior vision read; the Foyer camera also sees the Living Room (cross-room overlap) — _#37 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `FOYER-FISHEYE-DEWARP-1` - Dewarp the Foyer fisheye still before any interior vision read; the Foyer camera also sees the Living Room (cross-room overlap) — _#38 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **waiting_operator**
 _created 2026-11-16 01:50 · updated 2026-12-10 02:09_
 - **Origin:** 2026-11-16 - Interior D0(g) pilot (AUDIT_vision_interior_d0g_pilot_2026_11_16.md): both Foyer frames graded wrong.
@@ -1749,7 +1760,7 @@ _created 2026-11-16 01:50 · updated 2026-12-10 02:09_
   - `recheck_2026_12_09_overnight`: Still waiting: no 'describe foyer' text in notification_inbound (URA DB ~02:03 CST).
   - `recheck_2026_12_10_overnight`: Still waiting: no 'describe foyer' text in notification_inbound.
 
-### `GENERATOR-OVERLOAD-OUTAGE-1` - Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW — _#38 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `GENERATOR-OVERLOAD-OUTAGE-1` - Generac 22 kW trips on overload (E2100) minutes after taking the house in an outage, while circuit-level house load is ~5 kW — _#39 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **waiting_operator**
 _created 2026-12-05 01:40 · updated 2026-12-17 02:06_
 - **Origin:** 2026-12-05 - Operator: 'why the generator keeps stalling with an overload error. The house load rarely gets to the draw threshold ... a big spike in kWh demand once the grid goes out.' Enphase app 12-04 10:45-11:00: Produced 11.3, Genera...
@@ -1770,7 +1781,7 @@ _created 2026-12-05 01:40 · updated 2026-12-17 02:06_
   - `recheck_2026_12_10_overnight`: Unchanged (HA REST ~02:05 CST): status Ready, 'Your generator is ready to run'. Friday's weekly exercise is the next test of whether E2100 stays cleared.
   - `INSTANCE_2026_12_16_unscheduled_run`: HA recorder (02:0x CST 12-17): sensor.generac_2325624_status_2 went Running at 12:32:25 and back to Ready at 12:45:02 on Wed 12-16 (the weekly exercise shows as 'Exercising', e.g. Mon 12-14 14:30-14:37). No grid loss: binary_sensor.enpow...
 
-### `WIGTON-PEOPLE-PLACES-1` - Wigton dashboard presence is sparse: only Omonele's Android has GPS, no addresses; add Places (and iCloud3 only if family iPhones exist) and show addresses to Omonele's account — _#39 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-PEOPLE-PLACES-1` - Wigton dashboard presence is sparse: only Omonele's Android has GPS, no addresses; add Places (and iCloud3 only if family iPhones exist) and show addresses to Omonele's account — _#40 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-12-20 07:05 · updated 2026-12-20 11:09 · refined ×1_
 - **Problem / Solution:**
@@ -1788,7 +1799,7 @@ _created 2026-12-20 07:05 · updated 2026-12-20 11:09 · refined ×1_
   - `operator_2026_12_20_android`: Most of Wigton has Android
   - `swept_2026_12_20`: NEW. Swept board (places/icloud3/geocode): HA-ICLOUD3-PEOPLE-TAB-SWAP-1 done (Madrone, related). Plans: AUDIT_step8_* mention places for F5 arrival, not Wigton. No BACKLOG item.
 
-### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#40 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `PEOPLE-SCREEN-1` - People settings screen and per-person profile store (step 8 §10.1); configuration only, nothing acts yet — _#41 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **identity** - status: **waiting_operator**
 _created 2026-11-15 20:10 · updated 2026-12-23 02:06_
 - **Origin:** 2026-11-15 - Operator: ship the People screen first. Split for the v5.108.29 deploy; parent keeps D2/D3/D4/D6/D7.
@@ -1816,7 +1827,7 @@ _created 2026-11-15 20:10 · updated 2026-12-23 02:06_
   - `recheck_2026_12_12_overnight`: Still waiting (core.config_entries 02:02 CST 12-12): the Coordinator Manager entry was saved 12-11 18:00 CST, but all four people still carry one bedroom + one bathroom pick, so no pick was cleared. Rolling line - replaces the 12-11 rech...
   - `recheck_2026_12_14_overnight`: Still waiting (core.config_entries 02:0x CST 12-14): CM entry saved again 12-14 03:32Z (21:32 CST, the deploy), but all four people still carry one bedroom + one bathroom pick; no pick cleared. DO stands.
 
-### `WIGTON-ECOBEE-PRESET-DRIVEN-1` - Wigton ecobees switch between Home/Sleep/Away like the Bryants instead of holding a temperature — _#41 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-ECOBEE-PRESET-DRIVEN-1` - Wigton ecobees switch between Home/Sleep/Away like the Bryants instead of holding a temperature — _#42 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **hvac** - status: **waiting_operator** - approval: **explicit**
 _created 2026-12-23 02:45 · updated 2026-12-24 02:14 · refined_
 - **Problem / Solution:**
@@ -1830,7 +1841,7 @@ _created 2026-12-23 02:45 · updated 2026-12-24 02:14 · refined_
   - `facts_2026-12-23`: HomeKit exposes select.*_current_mode (home/sleep/away) on all three; Downstairs read 'unknown'. HomeKit cannot edit ecobee comfort temperatures (C40). Per-zone ranges force a range hold (hvac_strategy._branch_for rung 2). Min Delta chan...
   - `correction_2026_12_24`: facts_2026-12-23 says 'Min Delta change NOT needed': WRONG. 9 of 40 narrow writes were rewritten to a 5 F gap in 24 h (WIGTON-NARROW-RANGES-1 dispose_check_2026_12_24). Her Comfort Settings 3 F apart probably need Heat/Cool Min Delta = 3...
 
-### `MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1` - Master Bedroom night light driven by the bed sensor, not motion (HA automation) — _#42 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `MASTER-BEDROOM-NIGHT-LIGHT-BED-DRIVEN-1` - Master Bedroom night light driven by the bed sensor, not motion (HA automation) — _#43 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **lighting** - status: **waiting_operator**
 _created 2026-12-18 09:30 · updated 2026-12-24 02:14_
 - **Next:** DO first on return: clear anything lying on the right side of the bed (it reads 60% with nobody home). PICK: A (recommended) lay_down for a side also fires when that side's calibrated pressure is back above ~15% for 2 s, so a light-sleep...
@@ -1874,7 +1885,7 @@ _created 2026-12-18 09:30 · updated 2026-12-24 02:14_
   - `result_2026_12_20_first_clean_night`: First clean night 12-19/20 (left 0.5 s, right 3 s), recorder + automation_triggered events: 8 got-up fires, 7 real exits, 1 early-but-real (04:19:35, a 6.6 s dip then a 35 min exit). 12-19 03:00-07:00 under the same rule: 5 fires, 4 real...
   - `finding_2026_12_24`: Something is probably resting on the RIGHT side of the bed: with the family away since 12-20 04:42, right calibrated pressure has read 31-65% the whole time (raw 38-55), against ~0 for the left pad and ~0.5 raw on the empty bed on 12-19....
 
-### `WIGTON-G5-BASELINE-WEEK-1` - Measure the Wigton presence re-trigger baseline over an ordinary week — _#43 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-G5-BASELINE-WEEK-1` - Measure the Wigton presence re-trigger baseline over an ordinary week — _#44 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **waiting_operator**
 _created 2026-11-28 23:45 · updated 2026-12-29 02:29_
 - **Why:** G5 in RUNBOOK_wigton_ura_reenable.md is now re-triggers per unit per day against a baseline week. Thanksgiving week (11-21..11-28) had a full house, so it is not the baseline. Anti-interference went ON on the last five units 2026-11-28 ~...
@@ -1888,7 +1899,7 @@ _created 2026-11-28 23:45 · updated 2026-12-29 02:29_
   - `measured_2026_12_29_anti_interference`: Recorder read, 20 switches, since they were all turned on 12-22 08:27: 10 went off again (Kelechi within a minute, then Gym, Grandma, Master Bath shower, Living Room, Kitchen, Master Bedroom, Chinny, Game Room, Media Room), all with no u...
   - `benefit_2026_12_29`: Re-triggers per unit per day over 10 days (off under 30 s between two ons): 5.1 with it on (140 unit-days), 4.8 with it off (50 unit-days). Units that spent 2+ days each way go both ways: Kitchen 7.1 on / 4.4 off, Grandma 8.9 / 6.4, Game...
 
-### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#44 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `EVCARD-1` - EV charging detail card for the URA v8 Energy tab — _#45 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **dashboarding** - status: **waiting_operator** - approval: **explicit**
 _updated 2026-09-29 01:05_
 - **Origin:** 2026-08-09 - "add an EV charging detail card to the Ura v8 energy tab. Style well. Detail cards are a bit sensor words vomit. Best judgement because of space though."
@@ -1908,7 +1919,7 @@ _updated 2026-09-29 01:05_
   - `DEDUPE_2026_08_09`: Sweep: dashboarding thread has the PWA + KHOST-1 (kanban board, different surface); EV drain-precedence card is queued BACKLOG work about behaviour not display. No existing card covers a v8 energy-tab EV surface. NEW.
   - `status_correction_2026_08_16`: Was stale in INBOX — the card was BUILT and applied live to ura-v8 Energy tab 2026-08-09; correct state = waiting_operator (refinement review, operator: "I'll review and we can refine").
 
-### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#45 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `CENSUS-ATHOME-RESIDENT-CORROBORATOR-1` - A resident at home wandering out a side door (porch, garage) cannot be told apart from a visitor — _#46 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **census** - status: **waiting_operator** - approval: **explicit**
 _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
 - **Problem / Solution:**
@@ -1931,7 +1942,7 @@ _created 2026-10-05 02:22 · updated 2026-10-14 03:05 · refined_
   - `groomed_2026_10_05_overnight`: Inbox -> pre_planning (REAL per the plan's measured Path-beta budget of ~3-4 episodes/day). Sequenced AFTER the parent's D1 stem fix: some of today's unattributable crossings are _2-camera crossings that never reach identity at all (EGRE...
   - `sweep_2026_10_05`: Board census/egress cards swept; GAP-A-CENSUS-HOLE-1 ADJACENT. NEW.
 
-### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#46 · WSJF 1.6 · v4 tc2 u2 /e5_
+### `SAFETY-RATE-DETECTOR-DEAD-WINDOW-1` - The safety "rapid change" detector almost never runs, because its 30-minute window check can only pass at an exact instant — _#47 · WSJF 1.6 · v4 tc2 u2 /e5_
 thread: **safety** - status: **waiting_operator** - approval: **unreviewed**
 _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
 - **Problem / Solution:**
@@ -1951,7 +1962,7 @@ _created 2026-09-27 02:40 · updated 2026-10-19 02:03 · refined_
   - `contradiction_2026_10_19_overnight`: CARD-WAS-WRONG on its own next: update_2026_10_15 records YOUR answer ('rapid change isn't that a heat thing for fire? If so it's a fix') and verified temperature_rise_extreme maps to OVERHEAT (safety.py:670, :859) -> disposition FIX (B)...
   - `paged_2026_10_19_overnight`: Paged 02:42 CDT in one consolidated quiet notification (notify.madronehapushover, priority -1, sent directly so it wakes nobody).
 
-### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#47 · WSJF 1.1 · v5 tc2 u2 /e8_
+### `JEV-DECISION-CLASSIFIER-SPIKE-1` - Measure-first spike: Jev-class decision layer for occupancy-trust — 3-arm (code / open bake-off / official-Jev control) on correctness + adaptiveness — _#48 · WSJF 1.1 · v5 tc2 u2 /e8_
 thread: **presence** - status: **waiting_operator**
 _created 2026-09-20 · updated 2026-09-29 01:05_
 - **Problem / Solution:**
@@ -1966,7 +1977,7 @@ _created 2026-09-20 · updated 2026-09-29 01:05_
   - `FINDINGS_2026_09_20`: Spike RAN (docs/planning/jev_spike/, 58-case eval, LOO). CODE baseline = works 100% / fails 0%% / overall 84.5%% / ECE 0.155 (structurally blind to the all-away-single-sensor phantom + badly calibrated). Logistic-floor arms scored 100%%/...
   - `next_prev1`: PICK/DO (operator): provide INDEPENDENT ground-truth labels for ~20-40 ambiguous occupancy cases (spot-confirm a batch of all-away-single-sensor / still-body episodes as empty-or-occupied), OR approve me sourcing a disjoint truth signal ...
 
-### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#48 · WSJF 0.8 · v6 tc3 u2 /e13_
+### `CROSSING-LEDGER-RESTART-RESTORE-1` - Every Home Assistant restart wipes the crossing ledger's known head count, and it only re-learns it when the house is next seen empty, so the ledger is known ~15% of the time — _#49 · WSJF 0.8 · v6 tc3 u2 /e13_
 thread: **vision** - status: **waiting_operator** - approval: **blocked**
 _created 2026-11-24 02:08 · initial_
 - **Problem / Solution:**
