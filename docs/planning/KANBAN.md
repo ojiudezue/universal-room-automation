@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-31T09:46:39-06:00_ - _Data commit: `a78b35712604`_ - _last_reconciled: 2026-12-31_
+_Generated: 2026-12-31T11:01:21-06:00_ - _Data commit: `04eaa0db25cd`_ - _last_reconciled: 2026-12-31_
 
 
 ## Columns
@@ -2037,11 +2037,12 @@ _created 2026-12-20 17:47 · updated 2026-12-31 02:04 · refined ×2_
 
 ### `V9-PANEL-LOAD-FLAKE-1` - Wall panels: v9 sometimes fails to load after a KS cold start (HA 'Reload UI' error or stuck loading) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **waiting_me**
-_created 2026-12-10 18:30 · updated 2026-12-31 11:00 · refined ×1_
+_created 2026-12-10 18:30 · updated 2026-12-31 11:26 · refined ×1_
 - **Origin:** 2026-12-10 - Found while bisecting the 0.5.71 'hang' on Study B (KIOSK-NATIVE-DASH-PORT-1, operator 'drive task 1-6'). Not a plugin effect.
 - **Why:** Study B (10.1in RK3566, UI scale 1.25), 9 KS cold starts 12-10 17:00-18:25: v9 loaded in about half; the rest showed HA's 'Reload UI' error or were still loading at 150 s, with KS CPU 60-80%. Plugin on or off made no difference. A ks-wat...
 - **Next:** Me, attended daytime with a Homelab hold: compare one stuck and one loaded Study A cold start (websocket timing, what the frontend waits on), then pick between a smaller per-panel v9 (dropping per-room views halves the 3.1 MB payload) an...
-- **Forensic keys (15):**
+- **Forensic keys (16):**
+  - `INSTANCE_2026_12_31_ks1245_closed`: Homelab recount 11:25: KS 12.45 install, 10:42-10:57, 5 of 7 panels, self-cleared. Zero crashes since 10:57, all 7 rendering v9 (std 22.6-42.3). No rollback, no KS bug report unless it recurs on the next update.
   - `INSTANCE_2026_12_31_ks1245_resolved`: Homelab at about 11:05: every crash fell between 10:42 and 10:57, right after the 12.45 install, and all stopped on their own within about 15 min. Up Hallway's last crash was 10:56:38, and it rendered at 10:59 (std 43.8) with no cache cl...
   - `INSTANCE_2026_12_31_ks1245_renderer_crash`: Homelab, after KS 2026.12.45 reached all 7 panels by 10:42 CST: the WebView renderer crashes (code -1, aw_browser_terminator) about every 2 min while v9 loads. Since 10:40: Kitchen 6, Study B 3, Master 2, Entry 1, all recovered. Up Hallw...
   - `tier`: 1
