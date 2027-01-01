@@ -1887,6 +1887,28 @@ class EgressDirectionTracker:
         )
         return pid, conf, agree
 
+    @staticmethod
+    def _face_home_veto(census: Any, slug: str) -> tuple[str, Any] | None:
+        """FRIGATE-FACE-MISLABEL-OJI-1 site 3: ``(reason, person_state)``
+        when the face home rule vetoes a TRACKED resident ``slug``, else None
+        (home, a non-resident slug, or the rule switched off). Through the
+        census's public predicate only (RA6). Never raises: a census read
+        error falls through to the develop raw veto below it."""
+        if not _ura_const.FACE_TRUST_REQUIRES_HOME or census is None:
+            return None
+        try:
+            tracked = {str(s).lower() for s in census.tracked_person_slugs()}
+            if str(slug).lower() not in tracked:
+                return None
+            reason, state = census.face_home_decision(slug)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("egress-identity: face home rule read failed",
+                          exc_info=True)
+            return None
+        if reason is None:
+            return None
+        return reason, state
+
     def _resolve_egress_face_identity_ex(
         self,
         egress_camera_id: str,
@@ -2074,12 +2096,11 @@ class EgressDirectionTracker:
             _historical = abs((_wall_now - _ts_ref).total_seconds()) > 3600.0
         except Exception:  # noqa: BLE001
             _historical = True
-        # Review FS-2 person-not_home veto is intentionally NOT applied
-        # here on the single-leg path — the downstream "vetoed" outcome
-        # (see the SINGLE-SLUG branch below) already produces the
-        # distinct label the observability deque relies on. The helper
-        # `census.is_face_leg_person_vetoed(leg)` remains available for
-        # future multi-leg wiring but is not consumed on this cycle.
+        # Review FS-2: no per-leg person veto here. The single-slug branch
+        # below vetoes once per crossing (the face home rule, then the raw
+        # `not_home` test), which produces the distinct "vetoed" label the
+        # observability deque relies on. (The unused per-leg census veto
+        # helper was deleted by FRIGATE-FACE-MISLABEL-OJI-1.)
         _fresh_all_legs = []
         for leg in all_legs:
             lc = getattr(leg, "last_changed", None)
@@ -2421,6 +2442,26 @@ class EgressDirectionTracker:
             getattr(person_state, "state", None)
             if person_state is not None else None
         )
+        # FRIGATE-FACE-MISLABEL-OJI-1 site 3 (INV-FACE (c)): a TRACKED
+        # resident attaches only while the census face-trust rule reads HOME
+        # at crossing time (missing / unknown / not_home / named zone /
+        # BLE-overruled home veto; fail closed). Known face guests and other
+        # non-resident slugs keep the develop path below. The census call
+        # is the one predicate (`PersonCensus.face_home_decision`).
+        _home_veto = self._face_home_veto(census, slug)
+        if _home_veto is not None:
+            _veto_reason, _veto_state = _home_veto
+            _LOGGER.debug(
+                "egress-identity: %s vetoed by face home rule (%s, state=%s)",
+                slug, _veto_reason, _veto_state,
+            )
+            _record("vetoed", CENSUS_AGREEMENT_SINGLE)
+            _v_tier, _v_syn = egress_identity_tier([leg for leg, _ in in_window])
+            return _ret(
+                None, None, CENSUS_AGREEMENT_SINGLE, "vetoed",
+                slug=slug, tier=_v_tier, synthetic=_v_syn,
+                person_state=_veto_state,
+            )
         # HIGH-1 (2026-08-28): base_stem-ONLY independence predicate.
         # Protect + Frigate on the SAME physical camera have DIFFERENT
         # device_ids but the SAME base_stem — device_id is retained on

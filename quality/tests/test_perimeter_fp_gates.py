@@ -1149,6 +1149,13 @@ class _Census:
     def resolve_face_legs(self, stem):
         return self._resolve_face_legs(stem)
 
+    # FRIGATE-FACE-MISLABEL-OJI-1: the face home rule (public census
+    # predicate). Residents read HOME here unless a test lists them away.
+    away: dict = {}
+
+    def face_home_veto_reason(self, slug):
+        return self.away.get(str(slug).lower())
+
 
 def _leg(slug, conf, age_s=0):
     return SimpleNamespace(canonical_slug=slug, confidence=conf,

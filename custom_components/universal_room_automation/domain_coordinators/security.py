@@ -45,8 +45,10 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 from homeassistant.util import dt as dt_util
+from homeassistant.util import location as _ha_location
 
-from ..arrival_edges import arrival_source_needs_corroboration
+from .. import const as _ura_const  # rung-1 knobs read at call time
+from ..arrival_edges import arrival_source_needs_corroboration, is_arrival_edge
 from ..const import (
     CONF_SECURITY_ALARM_PANEL,
     CONF_SECURITY_AUTO_FOLLOW,
@@ -2490,6 +2492,25 @@ class SecurityCoordinator(BaseCoordinator):
             return
         self._resubscribe_geofence_persons()
 
+    def _approach_distance_km(self, new_state: Any) -> float | None:
+        """D4b: km from the HA home location to the person's own GPS fix on
+        this state (``latitude`` / ``longitude`` attributes), or None when
+        either point is missing or unreadable."""
+        try:
+            attrs = getattr(new_state, "attributes", None) or {}
+            lat = attrs.get("latitude")
+            lon = attrs.get("longitude")
+            home_lat = self.hass.config.latitude
+            home_lon = self.hass.config.longitude
+            if None in (lat, lon, home_lat, home_lon):
+                return None
+            meters = _ha_location.distance(
+                float(home_lat), float(home_lon), float(lat), float(lon),
+            )
+        except Exception:  # noqa: BLE001
+            return None
+        return None if meters is None else meters / 1000.0
+
     @callback
     def _handle_person_state_change(self, event: Event) -> None:
         """Auto-add expected arrival when person transitions toward home.
@@ -2508,8 +2529,9 @@ class SecurityCoordinator(BaseCoordinator):
         old_val = old_state.state
         new_val = new_state.state
 
-        # not_home → home: person just arrived
-        if old_val == "not_home" and new_val == "home":
+        # not_home / named zone -> home: person just arrived
+        # (ICLOUD3-STATZONE-PRESENCE-AUDIT-1 D4: a zone is away).
+        if is_arrival_edge(old_val, new_val):
             _LOGGER.info(
                 "Geofence arrival: %s arrived home, adding to expected arrivals",
                 entity_id,
@@ -2519,6 +2541,22 @@ class SecurityCoordinator(BaseCoordinator):
 
         # not_home → zone (approaching): could be a nearby zone
         elif old_val == "not_home" and new_val not in ("not_home", "home", "unavailable", "unknown"):
+            # ICLOUD3-STATZONE-PRESENCE-AUDIT-1 D4b: the expected arrival is
+            # person-agnostic (any entry is SANCTIONED), so only a zone near
+            # home may pre-sanction. Judged from the person's own GPS fix on
+            # this edge; no fix, a fix too far, or the knob <= 0 adds none.
+            dist_km = self._approach_distance_km(new_state)
+            max_km = float(_ura_const.SECURITY_APPROACH_ZONE_MAX_KM)
+            if max_km <= 0 or dist_km is None or dist_km > max_km:
+                _LOGGER.info(
+                    "Geofence proximity: %s entered zone '%s' %s; no expected "
+                    "arrival (limit %.1f km)",
+                    entity_id, new_val,
+                    "with no GPS fix" if dist_km is None
+                    else f"{dist_km:.1f} km from home",
+                    max_km,
+                )
+                return
             _LOGGER.info(
                 "Geofence proximity: %s entered zone '%s', adding to expected arrivals",
                 entity_id,

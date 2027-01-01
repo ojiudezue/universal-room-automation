@@ -33,7 +33,9 @@ LAYER_ALLOWLIST_TOTAL_PROVISIONAL = 260
 # LAYER-LEAK-CLEANUP-1 L4: -5, the five identity-veto inline person.<slug>
 # f-strings (#31) now resolve through person_ids.person_entity_for_slug.
 # GARAGE-ARRIVE-DEPART-AUTO-1: +6 (group GAD, five rows).
-LAYER_ALLOWLIST_TOTAL = 258
+# FRIGATE-FACE-MISLABEL-OJI-1: +1 (group FTH, the persons-in-house sensor's
+# public face_trust_counters read).
+LAYER_ALLOWLIST_TOTAL = 259
 RULED = 'plan rev 3.3 §17 (4d337e44) + coordinator lifecycle ruling; final run post-census-p2'
 
 # group -> (card, reason). '#N' = plan §9 row N; 'UNEXPLAINED' = STOP.
@@ -65,6 +67,7 @@ GROUPS = {
     'OWN': ('PERSON-AWARENESS-READ-API-1', 'owner row named by the plan'),
     'R13': ('PERSON-AWARENESS-READ-API-1', 'pinned ingest feeder (plan §5 D7 R13)'),
     'R8': ('PERSON-AWARENESS-READ-API-1', 'class-threshold-equal confidence constant, seed (contract §9 Q3)'),
+    'FTH': ('FRIGATE-FACE-MISLABEL-OJI-1', 'persons-in-house display sensor reads the census face-trust per-tick counters through the public PersonCensus.face_trust_counters (RA6 public read, display only)'),
     'GAD': ('GARAGE-ARRIVE-DEPART-AUTO-1', 'garage arc raw person.* reads: the F5 arrival-confidence producer reads person GPS (its own source, as the security geofence #1 does) and the garage departure-close controller subscribes person home->not_home edges like #1; candidate migration onto PRESENCE.subscribe_person_edges is a planner question, not done in a fix-up'),
     'S7S1': ('EGRESS-DIRECTION-AWARE-IDENTITY-1', 'step 7 S1: the edge-anchor confidence const (0.75, plan §9) and the nightly zero-fire trip-wire delegate (plan D2, a health check, no person fact)'),
 }
@@ -241,7 +244,7 @@ ROWS = {
     ('R2', 'binary_sensor.py', 'PersonPhoneLeftBehindSensor.is_on:data'): {'max': 1, 'group': '#21', 'reserved': False, 'explained': True},
     ('R2', 'binary_sensor.py', 'URAUnexpectedPersonSensor.extra_state_attributes:data'): {'max': 2, 'group': '#26', 'reserved': False, 'explained': True},
     ('R2', 'binary_sensor.py', 'URAUnexpectedPersonSensor.is_on:data'): {'max': 2, 'group': '#26', 'reserved': False, 'explained': True},
-    ('R2', 'camera_census.py', 'PersonCensus._ble_home_by_area:data'): {'max': 2, 'group': '#27', 'reserved': False, 'explained': True},
+    ('R2', 'camera_census.py', 'PersonCensus._ble_home_persons_by_area:data'): {'max': 2, 'group': '#27', 'reserved': False, 'explained': True},
     ('R2', 'camera_census.py', 'PersonCensus._get_ble_persons:data'): {'max': 2, 'group': '#27', 'reserved': False, 'explained': True},
     ('R2', 'coordinator.py', 'UniversalRoomCoordinator._async_update_data:get_persons_in_room'): {'max': 2, 'group': '#20', 'reserved': False, 'explained': True},
     ('R2', 'coordinator.py', 'UniversalRoomCoordinator._evaluate_mmwave_demoted_latch:get_persons_in_room'): {'max': 1, 'group': '#20', 'reserved': False, 'explained': True},
@@ -261,6 +264,7 @@ ROWS = {
     ('R2', 'sensor.py', 'OccupantCountSensor.native_value:get_persons_in_room'): {'max': 1, 'group': '#26', 'reserved': False, 'explained': True},
     ('R2', 'sensor.py', 'PersonCurrentPathSensor.extra_state_attributes:data'): {'max': 1, 'group': '#26', 'reserved': False, 'explained': True},
     ('R2', 'sensor.py', 'PersonCurrentPathSensor.native_value:data'): {'max': 1, 'group': '#26', 'reserved': False, 'explained': True},
+    ('R2', 'sensor.py', 'URAPersonsInHouseSensor.extra_state_attributes:face_trust_counters'): {'max': 1, 'group': 'FTH', 'reserved': False, 'explained': True},
     ('R2', 'sensor.py', 'PersonLikelyNextRoomSensor.async_update:data'): {'max': 3, 'group': '#26', 'reserved': False, 'explained': True},
     ('R2', 'sensor.py', 'PersonTrackingStatusSensor.extra_state_attributes:data'): {'max': 2, 'group': '#26', 'reserved': False, 'explained': True},
     ('R2', 'sensor.py', 'PersonTrackingStatusSensor.native_value:data'): {'max': 2, 'group': '#26', 'reserved': False, 'explained': True},

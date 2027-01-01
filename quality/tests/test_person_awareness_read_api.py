@@ -156,6 +156,8 @@ async def test_class_thresholds_unchanged(mods, hass, monkeypatch):
     # through the real census tracked list (display-name config).
     R.install_entries(hass, monkeypatch, [_integ(mods, *CONFIGS["display"])])
     _census(mods, hass)
+    # FRIGATE-FACE-MISLABEL-OJI-1: a resident's face counts only while HOME.
+    hass.states.async_set(OJI_E, "home")
     mgr = mods.perimeter.PerimeterAlertManager.__new__(mods.perimeter.PerimeterAlertManager)
     mgr.hass = hass
     edge = datetime(2026, 11, 13, 12, 0, tzinfo=timezone.utc)

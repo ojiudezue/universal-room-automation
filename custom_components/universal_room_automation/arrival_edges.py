@@ -117,7 +117,9 @@ def stale_source_departure(
     """GARAGE-ARRIVE-DEPART-AUTO-1 D2: mirror of :func:`stale_source_arrival`
     for the departure side.
 
-    True iff the person reads ``not_home`` AND its ``source`` tracker did not
+    True iff the person reads away (``not_home`` or a named zone,
+    :func:`is_away_reading`, ICLOUD3-STATZONE-PRESENCE-AUDIT-1 D4) AND its
+    ``source`` tracker did not
     itself change at the person's edge (``source`` missing, source has no
     state, a ``last_changed`` missing, or ``person.last_changed -
     source.last_changed > stale_s``). A person that does not read
@@ -126,7 +128,7 @@ def stale_source_departure(
     st = person_state if person_state is not None else states_get(person_id)
     if st is None:
         return False
-    if getattr(st, "state", None) != "not_home":
+    if not is_away_reading(getattr(st, "state", None)):
         return False
     src = (getattr(st, "attributes", None) or {}).get("source")
     if not src:
@@ -152,6 +154,33 @@ def stale_source_departure(
 # ---------------------------------------------------------------------------
 
 _UNREAL = frozenset({"unknown", "unavailable"})
+
+
+# ---------------------------------------------------------------------------
+# ICLOUD3-STATZONE-PRESENCE-AUDIT-1 D4 (PLANNING_face_trust_home_rule_and_
+# zone_edges.md §3.4): the ONE person.* leave / arrive edge rule. A named
+# zone (iCloud3 stationary zones, "Work", ...) is AWAY, like not_home: a
+# home -> zone move is a departure and zone -> home an arrival.
+# unknown / unavailable / None / "" are never a real reading. Pure.
+# ---------------------------------------------------------------------------
+
+
+def is_away_reading(value: Any) -> bool:
+    """A real reading that is not ``home``: ``not_home`` or any zone name."""
+    return (
+        isinstance(value, str) and value != "" and value != "home"
+        and value not in _UNREAL
+    )
+
+
+def is_departure_edge(old: Any, new: Any) -> bool:
+    """``home -> not_home`` or ``home -> <named zone>``."""
+    return old == "home" and is_away_reading(new)
+
+
+def is_arrival_edge(old: Any, new: Any) -> bool:
+    """``not_home -> home`` or ``<named zone> -> home``."""
+    return new == "home" and is_away_reading(old)
 
 
 def really_away(

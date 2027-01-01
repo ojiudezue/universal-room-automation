@@ -1,5 +1,4 @@
-"""LAYER-LEAK-CLEANUP-1 L4 (BUILD-MINIMAL, plan §4 D1): the five fail-open
-identity vetoes resolve the REAL person entity on the miss path only.
+"""LAYER-LEAK-CLEANUP-1 L4 (BUILD-MINIMAL, plan §4 D1): the identity vetoes resolve the REAL person entity on the miss path only.
 
 A second install whose person entity id is not the slug of its name
 (``person.oji_udezue_2`` named "Oji Udezue") used to get no veto at all,
@@ -82,11 +81,8 @@ def _world(person_states, tracked=("Oji Udezue",)):
     return SimpleNamespace(hass=hass, st=st_map, census=census, all_calls=calls)
 
 
-# ----------------------------------------------------------------- the five sites
-def _site_face_leg(w, slug):
-    return w.census.is_face_leg_person_vetoed(SimpleNamespace(canonical_slug=slug))
-
-
+# ----------------------------------------------------------------- the four sites
+# (FRIGATE-FACE-MISLABEL-OJI-1 deleted the unused is_face_leg_person_vetoed.)
 def _site_sighting_hint(w, slug):
     return w.census.face_person_would_be_vetoed(slug)
 
@@ -117,7 +113,6 @@ def _site_egress(w, slug):
 
 
 SITES = {
-    "is_face_leg_person_vetoed": _site_face_leg,
     "face_person_would_be_vetoed": _site_sighting_hint,
     "_get_face_recognized_person_names": _site_face_latch,
     "_derive_ble_crossing_trackers": _site_ble_trackers,
@@ -151,15 +146,23 @@ def test_veto_display_name_person_home_not_vetoed(site):
     assert SITES[site](w, "oji_udezue") is False
 
 
+# FRIGATE-FACE-MISLABEL-OJI-1: the three face sites now FAIL CLOSED on an
+# unresolvable person (a face counts only while the person reads HOME); the
+# BLE crossing producer keeps its no-guess answer (no trackers found).
+_FACE_SITES = ("face_person_would_be_vetoed", "_get_face_recognized_person_names",
+               "_resolve_egress_face_identity_ex")
+
+
 @pytest.mark.parametrize("site", sorted(SITES))
-def test_veto_ambiguous_person_keeps_fail_open(site):
-    """Two person entities match the slug: no guess, today's answer (fail
-    open / no trackers) and one miss counted per lookup."""
+def test_veto_ambiguous_person_face_sites_fail_closed(site):
+    """Two person entities match the slug: no guess, one miss counted per
+    lookup; the face sites veto (fail closed), the BLE producer finds no
+    trackers (today's answer)."""
     w = _world([
         _person("person.oji_udezue_2", "not_home", "Oji Udezue", TRACKERS),
         _person("person.oji_udezue_3", "not_home", "Oji Udezue", TRACKERS),
     ])
-    assert SITES[site](w, "oji_udezue") is False
+    assert SITES[site](w, "oji_udezue") is (site in _FACE_SITES)
     c = _counters(w.hass)
     assert c.person_entity_fallback_hits == 0
     assert c.person_entity_fallback_misses >= 1
@@ -169,8 +172,9 @@ def test_veto_ambiguous_person_keeps_fail_open(site):
 @pytest.mark.parametrize("eid", LIVE_PERSONS)
 def test_veto_exact_entity_byte_identical(eid, state):
     """Golden over this house's live person set: the exact id is returned,
-    no person scan runs, nothing is counted, and every veto site decides
-    exactly raw == not_home (today's decision)."""
+    no person scan runs, nothing is counted, and every face veto site decides
+    exactly state != home (FRIGATE-FACE-MISLABEL-OJI-1; for home / not_home
+    the same as develop's raw == not_home)."""
     slug = eid.split(".", 1)[1]
     persons = [_person(p, state if p == eid else "home", p.split(".")[1].replace("_", " ").title(),
                        {"device_trackers": ["device_tracker.oji_bermuda_tracker"]} if p == eid else None)
@@ -178,7 +182,6 @@ def test_veto_exact_entity_byte_identical(eid, state):
     w = _world(persons, tracked=tuple(p.split(".")[1].replace("_", " ").title() for p in LIVE_PERSONS))
     assert person_ids.person_entity_for_slug(w.hass, slug) == eid
     expected = state == "not_home"
-    assert _site_face_leg(w, slug) is expected
     assert _site_sighting_hint(w, slug) is expected
     assert _site_egress(w, slug) is expected
     assert w.all_calls == []

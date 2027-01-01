@@ -27,7 +27,9 @@ from collections import deque
 from dataclasses import asdict, dataclass
 from typing import Any, Callable
 
-from ..arrival_edges import counted_return, stamp_restored, update_last_real
+from ..arrival_edges import (
+    counted_return, is_departure_edge, stamp_restored, update_last_real,
+)
 
 KIND_ARRIVAL = "arrival"
 KIND_DEPARTURE = "departure"
@@ -124,7 +126,7 @@ class ResidencyTracker:
             kind: str | None = None
             if new_val == "home":
                 kind = KIND_ARRIVAL
-            elif old_val == "home" and new_val is not None and new_val not in _UNREAL:
+            elif is_departure_edge(old_val, new_val):
                 kind = KIND_DEPARTURE
             if kind is not None:
                 resident, resolved = self._resident_status(pid)
