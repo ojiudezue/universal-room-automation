@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2027-01-01T03:04:31-06:00_ - _Data commit: `bc0638d85c9d`_ - _last_reconciled: 2027-01-01_
+_Generated: 2027-01-01T03:06:48-06:00_ - _Data commit: `f8ef47d5e25d`_ - _last_reconciled: 2027-01-01_
 
 
 ## Columns
@@ -380,10 +380,11 @@ _created 2026-12-05 18:25 · updated 2026-12-06 02:02 · refined_
 
 ### `FRIGATE-FACE-MISLABEL-OJI-1` - Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor 'Oji' hits on 10-24 while Oji was on a flight — _#8 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **identity** - status: **planned**
-_created 2026-10-24 · updated 2027-01-01 03:04 · refined ×1_
+_created 2026-10-24 · updated 2027-01-01 03:09 · refined ×1_
 - **Why:** Face identity feeds census (identified/unidentified), GUEST detection, path-alpha face latch and perimeter alerts; a wrong name can hold the house home or hide an unknown person.
 - **Next:** Me: plan A as a tightening of the existing guard (_face_latch_veto_source): face counts only while person.* == 'home' (or BLE says home); named zone/unknown/not_home = dropped. Apply the same predicate to the interior body cancel and the...
-- **Forensic keys (14):**
+- **Forensic keys (15):**
+  - `operator_2027_01_01_scope`: Alert softening (egress known-person demote to LOW, perimeter_alert.py ~:6333): 'Keep this one' -> clarified 'Keep the new rule on it'. Scope of A = census face count + interior body cancel + egress/perimeter known-person demote, all gat...
   - `verified_2027_01_01`: Code DOES have a phone-away guard: camera_census.py _face_latch_veto_source (~:6152) drops a face only when person.<slug> is exactly 'not_home' (or the BLE overrule says not_home); missing/unknown/unavailable/named zone = counted (fail-o...
   - `operator_2027_01_01_pick`: A (chat). Then: 'I feel like our code already does this?' / 'Unless it "person" we discard'.
   - `audit_2026_12_31_trust_consumers`: docs/planning/AUDIT_face_label_trust_consumers_2026_12_31.md (after homelab report: strangers named Ezinne x10/Ziri/Oji at 86-100% 12-22..12-27, likely bad training photos added 12-18). Can flip on a face alone: (1) census -> house state...

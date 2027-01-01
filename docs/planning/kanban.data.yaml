@@ -34774,6 +34774,7 @@ cards:
   sweep_2026_10_25_overnight: "ADJACENT, not duplicate. Swept board (snapshot/unidentified/guest), BACKLOG (guest false-arming item 3), planning docs (PLANNING_snap1_at_detection_snapshots.md, guest plans), IDENTITY_FUSION_CAMERAS_MANUAL. SNAP-1 (done) built at-detection local-file snapshots for PERIMETER alerts only; FRIGATE-SUBLABEL-FACE-BRIDGE-1 (done v5.97.0) bridges face names, not images. Nothing attaches an image to an interior unidentified or guest event. Config-first: Frigate already stores a snapshot per person event on every interior camera, so the check the operator wants can be a dashboard view with no URA code."
   parsimony: {"problem": "An unidentified count in the census is an opaque number; the operator cannot see who it was.", "verdict": "SIMPLIFY: dashboard view of Frigate snapshots first (option A); notification attachment only if the dashboard proves insufficient."}
 - id: FRIGATE-FACE-MISLABEL-OJI-1
+  operator_2027_01_01_scope: "Alert softening (egress known-person demote to LOW, perimeter_alert.py ~:6333): 'Keep this one' -> clarified 'Keep the new rule on it'. Scope of A = census face count + interior body cancel + egress/perimeter known-person demote, all gated on person.* == home."
   refinement: ["Operator: 'our code already does this?' -> verified: guard exists but only vetoes exact 'not_home'; iCloud3 zones like StatZon2 pass. A = flip fail-open to fail-closed on the same predicate, not a new mechanism."]
   verified_2027_01_01: "Code DOES have a phone-away guard: camera_census.py _face_latch_veto_source (~:6152) drops a face only when person.<slug> is exactly 'not_home' (or the BLE overrule says not_home); missing/unknown/unavailable/named zone = counted (fail-open by design, comment ~:6883). Live 03:0x: person.oji_udezue = 'StatZon2' (iCloud3 stationary zone) while in Lagos -> a false Oji face counts him inside today. Interior body cancel (camera_census.py ~:6546, raw_contribution=max(0,count-1)) has no person check at all."
   operator_2027_01_01_pick: "A (chat). Then: 'I feel like our code already does this?' / 'Unless it \"person\" we discard'."
@@ -34788,7 +34789,7 @@ cards:
   status: "planned"
   tier: 1
   created: "2026-10-24"
-  updated: "2027-01-01 03:04"
+  updated: "2027-01-01 03:09"
   hygiene_2026_10_29_overnight: "Card had no updated field (renderer staleness/tiebreak blind); set it. DO unchanged: retrain is operator-side on the Frigate host."
   origin: 'Consequence replay (docs/planning/AUDIT_presence_gps_assistive_consequence_replay.md) read interior faces as Oji home all day; operator 2026-10-24: "Mislabeled face. I''m over the Atlantic... Frigate needs a training run. It''s likely seeing Jaya as me. I left the house around 8.42".'
   why: "Face identity feeds census (identified/unidentified), GUEST detection, path-alpha face latch and perimeter alerts; a wrong name can hold the house home or hide an unknown person."
