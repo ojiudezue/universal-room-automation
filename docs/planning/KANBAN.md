@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2027-01-01T02:27:46-06:00_ - _Data commit: `139b6240d2af`_ - _last_reconciled: 2027-01-01_
+_Generated: 2027-01-01T03:04:31-06:00_ - _Data commit: `bc0638d85c9d`_ - _last_reconciled: 2027-01-01_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2027-01-01T02:27:46-06:00_ - _Data commit: `139b6240d2af`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 0 |
+| 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 31 |
 | 🔨 In progress | 3 |
@@ -26,10 +26,18 @@ _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (0)
+## 🔬 Investigating (1)
 _measuring; truth not yet known_
 
-_(none)_
+### `ICLOUD3-STATZONE-PRESENCE-AUDIT-1` - iCloud3 puts a person in a moving 'stationary zone' (person.oji_udezue = StatZon2 while in Lagos) -> check every URA reader of person/phone state treats it as away, not home or unknown — _#1 · WSJF 5.3 · v8 tc6 u2 /e3_
+thread: **presence** - status: **investigating** - approval: **explicit**
+_created 2027-01-01 03:06 · initial_
+- **Problem / Solution:**
+  - Problem: the phone tracker (iCloud3) parks a person in a temporary zone named StatZon1/2/... when they sit still somewhere away from home, so their status reads that zone name instead of 'away'. Any URA code that only treats the exact wo...
+- **Origin:** 2027-01-01 - Found while verifying the face-label guard: person.oji_udezue = StatZon2 (zone.ic3_stationary_2, radius 64 m) while the family is in Lagos
+- **Why:** Presence is the input to house state, HVAC, census and security. A zone name that reads as 'not away' can hold the house in Home or count a false face.
+- **Next:** Me: read-only probe (code readers + 30 days of recorder), then fix list.
+- **Tags:** measure-before-build, institutional-context, registry-not-names
 
 ## 🧭 Pre-planning (14)
 _idea being decomposed_
