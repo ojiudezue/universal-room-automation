@@ -39,3 +39,4 @@
 - 2026-12-27 12:20 **v5.109.18** — URA v5.109.18: perimeter photo on the phone push, Pushover attachment, two false alarms, AI-finding page cap (cards: NM-PUSH-IMAGE-FORM-1,EXTERNAL-URL-CHECK-MTLS-FALSE-ALARM-1,MEMORY-ALLOWLIST-MADRONE-ONLY-1,OPTIMIZER-META-NEVER-PAGES-1)
 - 2026-12-27 14:55 **v5.109.19** — URA v5.109.19: Enphase write resilience (battery witness, one page per episode, CFG backoff) + WhatsApp alerts from the second line (cards: EC-ENPHASE-CONNECTIVITY-RESILIENCE-1,NM-WHATSAPP-SECOND-LINE-SENDER-1)
 - 2026-12-27 16:56 **v5.109.20** — URA v5.109.20: WhatsApp sending-line rate cap + sender option applies without a restart (cards: NM-WHATSAPP-SECOND-LINE-SENDER-1,NM-OPTIONS-STALE-UNTIL-RESTART-1)
+- 2026-12-31 20:58 **v5.109.21** — URA v5.109.21: outdoor alerts, one follow-up for a new arrival during an open visit (cards: PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1)
