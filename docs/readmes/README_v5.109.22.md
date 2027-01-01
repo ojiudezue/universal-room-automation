@@ -1,9 +1,48 @@
-# URA v5.109.22: no Away at wake-up in slept-in zones + no false battery-export alert
+# URA v5.109.22: faces count family only while their phone says home; no Away at wake-up in slept-in zones; no false battery-export alert
 
-DRAFT written 2026-12-31, updated 2027-01-01, not deployed. Shipping waits for the operator's OK on HVAC-STALE-FAILSAFE-WAKE-AWAY-1.
+Operator OK 2027-01-01 for all three: face-trust deploy with 2 km; wake-up fix ships to Madrone now and to Wigton after it wakes (an exception to the Wigton freeze for this fix).
 
 Card: HVAC-STALE-FAILSAFE-WAKE-AWAY-1
 Card: DTG-UNREACHABLE-FALSE-PAGE-1
+Card: FRIGATE-FACE-MISLABEL-OJI-1
+
+## A face counts as family only while that person's phone says home (FRIGATE-FACE-MISLABEL-OJI-1)
+
+Frigate named strangers as family at 86-100% confidence (12-22 to 12-27). URA's only guard dropped a face when the
+person's status was exactly `not_home`. iCloud3 parks a phone that sits still in a "stationary zone" (Oji read
+`StatZon1/2/3` for 157 of 184 hours away), so a false "Oji" face still counted him inside. On 12-23 a pool-service
+visit switched Madrone from Away to Home for 30 minutes (audit `docs/planning/AUDIT_face_label_trust_consumers_2026_12_31.md`,
+`docs/planning/AUDIT_icloud3_stationary_zone_presence_2027_01_01.md`).
+
+Fix (plan `docs/planning/PLANNING_face_trust_home_rule_and_zone_edges.md`): one rule on the existing trust reader
+(`person_state_for_trust`, GPS + own-BLE overrule): a face counts only while that reading is exactly `home`. Missing,
+unknown, unavailable, `not_home`, any named zone, or a BLE-overruled home all refuse the face. Applied at:
+- census face latch and the person-sighting hint (`camera_census.py`);
+- interior body cancel, which also no longer double-subtracts a resident BLE already removed from that area;
+- egress identity at door crossings (`transit_validator.py`), which the perimeter egress mute inherits;
+- perimeter known-person de-escalation (three branches) and the "Identified: X" name (`perimeter_alert.py`).
+Known face guests without a `person.*` keep today's behaviour. A read error refuses the face for a resident.
+`is_face_leg_person_vetoed` (no production caller) deleted.
+
+Presence edges: a named zone now counts as away at the garage departure hold, the garage home edge, the security
+expected-arrival edge, the geofence leave and residency (`arrival_edges.py` helpers). `unknown`/`unavailable` never
+make an edge.
+
+Security: entering any zone used to create a 30-minute expected arrival, and any expected arrival sanctions every door
+entry (`security.py` `check_entry`). A phone sitting still abroad therefore opened a 30-minute blind spot whenever the
+house was armed. Now only a phone fix within `SECURITY_APPROACH_ZONE_MAX_KM` (2 km, rung 1, 0 = off) of home creates it.
+
+Knobs (rung 1): `FACE_TRUST_REQUIRES_HOME = True` (False = previous behaviour at the face sites),
+`SECURITY_APPROACH_ZONE_MAX_KM = 2.0`.
+
+Costs, accepted: a resident physically home whose phone reads unknown/zone/missing no longer cancels their own interior
+body, so `unidentified_count` can read 1 high until the phone reads home (blocks AWAY, delays leaving GUEST; no HVAC or
+security reader). Departure identity is checked when the crossing resolves, so a BLE-leads flip to away inside that
+window drops the name.
+
+Reviews: plan review FIX-THE-PLAN (3H/7M/3L, all folded); build reviews A SHIP (1 MEDIUM, 3 LOW), B SHIP (4 LOW),
+C FIX-REQUIRED (2 untested safety paths, 2 LOW); all fixed in `380cd11ff` with RED drills. Orchestrator mutation of
+the home predicate back to the old test: 9 failed. Record: `docs/reviews/code-review/v5.109.22_face_trust_home_rule.md`.
 
 ## Bedrooms no longer switch to Away at wake-up (HVAC-STALE-FAILSAFE-WAKE-AWAY-1)
 
@@ -41,6 +80,9 @@ depended on run order were fixed first (test-only, reviewed). Review records: `d
 and `docs/reviews/code-review/dtg_unreachable_false_page.md`.
 
 ## Live acceptance (prospective)
+
+Face trust: (5) sensor `face_dropped_by_reason` / `body_cancel_refused_by_reason` attributes present on the persons-in-house sensor; (6) no house-state flip from a face while everyone reads away/zone; (7) `security.py` logs no "Geofence proximity" expected arrival for a zone more than 2 km away.
+
 
 1. Both houses run v5.109.22 with no URA ERROR or Traceback after the restart.
 2. Wigton, the next three mornings: no `preset_change` row with reason `stale_occupancy` at the Sleep to Waking change.
