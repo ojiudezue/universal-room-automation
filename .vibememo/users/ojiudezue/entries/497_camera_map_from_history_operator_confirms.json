@@ -1,0 +1,34 @@
+{
+  "format_version": "2.1",
+  "entry_id": "497",
+  "author": "ojiudezue",
+  "session_id": "claude_20270101_overnight",
+  "timestamp": "2027-01-01T08:28:23Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "A house's camera map is proposed from its own history and confirmed by the operator, never applied automatically",
+  "summary": "Wigton has no outdoor camera map, so its map is drafted by counting how often a person on one camera appears on another within 90 seconds, compared with chance. Ten pairs are proposed; the operator ticks or strikes them before anything is stored.",
+  "why": "The method was checked where the answer is known. On 7 days of Madrone data, every pair with at least 10 hand-offs and 3 times chance was a real neighbour (7 of 7), but it found only 7 of 13 map pairs, and below 10 hand-offs it also picked wrong ones. So a listed pair can be trusted and a missing pair means nothing. A camera wrongly treated as far sends extra alerts, and one wrongly treated as near hides an arrival, so a person who knows the property fills the gaps.",
+  "alternatives_considered": [
+    "Apply the measured map automatically (rejected: it misses quiet cameras, such as Left Side with 5 sightings in 11 days)",
+    "Have the operator draw the map from scratch (rejected: the operator asked for automatic with confirmation)"
+  ],
+  "implications": "Each new house needs a week or more of camera history before a map can be proposed, and quiet cameras will always need a question to the operator. Storing the map per house waits for the Wigton code freeze to lift. Until then new-arrival follow-ups stay off there.",
+  "confidence": "medium",
+  "revisit_trigger": "The operator strikes several of the ten pairs, or a longer Madrone window picks pairs that are not on its map.",
+  "refs": {
+    "entries": [
+      "495"
+    ],
+    "cards": [
+      "CAMERA-MAP-PER-HOUSE-AUTO-1",
+      "PERIMETER-DEEPNIGHT-VEHICLE-DOUBLE-PAGE-1"
+    ],
+    "docs": [
+      "docs/planning/AUDIT_wigton_camera_map_proposal_2027_01_01.md"
+    ],
+    "files": [
+      "scripts/probes/camera_handoff_probe.py"
+    ]
+  }
+}
