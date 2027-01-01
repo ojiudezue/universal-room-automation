@@ -9,6 +9,19 @@ A **seam** = a declared adjacency edge. It means *"a person leaving camera A can
 appear next on camera B"*, and it is what lets the linker treat N sightings as ONE track
 instead of N alerts.
 
+> **Amendment 2026-12-31 (operator; PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 D0).** The graph in
+> `const.py` is now **14 cameras · 23 undirected seams** (14 ring edges + 9 skips). The
+> 2026-09-14 re-ratification (13 cameras, 21 seams) superseded the table below; on 2026-12-31 the
+> operator placed the Sonoff window camera on the ring: *"front ptz, g6 entry, door overhead,
+> windows cam, pool ptz, madrone pt ultra, pool equipment"*. `sonoffwindow` sits between
+> `front_door_aerial` ("door overhead") and `utilities_ptz` ("pool ptz"): new seams
+> `sonoffwindow↔front_door_aerial` and `sonoffwindow↔utilities_ptz`; the old
+> `front_door_aerial↔utilities_ptz` ring edge stays as a skip. Derived consequence:
+> `sonoffwindow` joins `EXTERIOR_TRACK_EGRESS_ADJACENT_CAMERAS` (it neighbours the egress camera
+> `front_door_aerial`). Open item for the operator: confirm "pool ptz" = Utilities PTZ and
+> "door overhead" = Front Door Aerial; if not, only these two edges change.
+> The table below is the 2026-09-13 historical sheet and is not updated.
+
 **12 cameras · 27 undirected seams.** The table below is the *symmetrized* graph — i.e. what
 the code actually uses. `ExteriorTrackLinker.__init__` symmetrizes, so declaring A→B alone is
 sufficient; several edges are declared one-way in `const.py` and are live in both directions.

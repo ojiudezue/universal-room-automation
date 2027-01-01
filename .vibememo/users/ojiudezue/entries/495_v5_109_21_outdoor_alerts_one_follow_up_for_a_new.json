@@ -1,0 +1,23 @@
+{
+  "format_version": "2.1",
+  "entry_id": "495",
+  "author": "ojiudezue",
+  "session_id": "claude_20270101_025843_ship_v5_109_21",
+  "timestamp": "2027-01-01T02:58:43Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.21 shipped: Outdoor alerts: one follow-up for a new arrival during an open visit",
+  "summary": "Outdoor alerts: one follow-up for a new arrival during an open visit",
+  "why": "On 12-31 a car and a person at the front of Madrone (Front Side PTZ, both NVRs detected) sent nothing because the one-alert-per-visit gate folded them into a visit opened five minutes earlier at the back driveway, and daytime cars never alert. The operator picked A: a new arrival in a different part of the property should break through once. Reusing the operator-validated camera ring keeps the nearby-walk folding that stopped the 12-22 storm; replay says about one extra alert a day, never more than one per visit.",
+  "implications": "Shipped PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 at v5.109.21; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.21.md (Live criteria).",
+  "revisit_trigger": "If follow-ups exceed about 3 a day or the missed-arrival trip-wire fires, re-check the ring and the cap; when CAMERA-MAP-PER-HOUSE-AUTO-1 lands, Wigton gets follow-ups.",
+  "refs": {
+    "cards": [
+      "PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.21.md"
+    ],
+    "release_notes": "A car arriving, or a person on a camera in a different part of the property, now sends one follow-up alert inside an open outdoor visit (max 1 per camera, 2 per visit); nearby cameras stay folded. Sonoff window camera added to the camera map. Houses with no camera map (Wigton) unchanged."
+  }
+}

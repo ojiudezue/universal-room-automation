@@ -1,0 +1,30 @@
+{
+  "format_version": "2.1",
+  "entry_id": "494",
+  "author": "ojiudezue",
+  "session_id": "claude_20261230_attended",
+  "timestamp": "2026-12-30T20:40:37Z",
+  "type": "counseling",
+  "weight": "notable",
+  "title": "Kiosk Satellite 12.45 rollout: no URA blocker, but no fleet-wide render scale and keep v9 as the panel home",
+  "summary": "Homelab asked whether KS 2026.12.14-12.45 breaks ura-v9 or the native-dashboard spike before rolling six panels. From code and release notes: nothing in URA breaks (plugin declares only card+skin, so the face.recognition removal is irrelevant; our push tool never sends setDefaultNativeDashboard, so the Set-as-default removal is irrelevant; v9 has no swipes). Advised against fleet-wide 75% render scale, Screen-edges swipes, carousel off, and keeping ura-v9 as the Compass centre until the native port ships.",
+  "why": "Render scale is a GPU feature for 2.5K/4K screens; our 1280-wide RK3566 panels are slow on page load, not GPU fill, and the notes do not say whether it shrinks the CSS width. If it does, v9 drops below its 1201 px wall breakpoint into the tablet layout on every panel at once. The native port is 812 commits behind develop and unreviewed, so making it home would put unreviewed work on every wall; that is the operator's call after it ships.",
+  "alternatives_considered": [
+    "Push render scale 75% fleet-wide for the claimed ~40% GPU saving (rejected: wrong bottleneck, layout risk unmeasured)",
+    "Make a native dashboard the Compass centre now that Set as default is gone (rejected: native branch stale and unreviewed)"
+  ],
+  "implications": "Four on-device checks on Master gate the rollout (home after restart, kiosk_mode exit under the new Roles override, slider drags vs Compass, plugin still enabled). New KS features (popups, Energy flow, bar charts, flashing, active_user visibility, Fan card) are now the unblock list for the native port once rebased.",
+  "confidence": "medium",
+  "revisit_trigger": "Homelab measures render scale on Master with a screenshot and CPU sample, or the native port is rebased and reviewed.",
+  "refs": {
+    "cards": [
+      "KIOSK-NATIVE-DASH-PORT-1",
+      "V9-PANEL-LOAD-FLAKE-1"
+    ],
+    "files": [
+      "scripts/ura_v9/native/plugin.py",
+      "scripts/ura_v9/native/push.py",
+      "scripts/ura_v9/views.py"
+    ]
+  }
+}

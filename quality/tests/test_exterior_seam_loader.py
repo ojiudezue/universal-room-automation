@@ -66,9 +66,10 @@ _SPEC2_ADJ = {
 _KNOWN = set(_RING) | {"garage_a"}
 _KNOWN_ALL = _KNOWN | {"armcrest", "doorbell_lite", "rear_ptz"}
 
-# The ratified const graph has 21 undirected seams (13 ring + 8 skips,
-# const.py provenance block) — hardcoded literal, not re-derived.
-_CONST_SEAMS = 21
+# The ratified const graph has 23 undirected seams (14 ring + 9 skips,
+# const.py provenance block; was 21 before the 2026-12-31 sonoffwindow node,
+# PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 D0) — hardcoded literal.
+_CONST_SEAMS = 23
 
 
 class _Hass:
@@ -142,6 +143,7 @@ def test_setup_missing_file_falls_back_to_const(tmp_path, monkeypatch):
     assert lk.seam_file_sha256 is None
     assert set(lk._egress_adjacent) == {
         "front_side_ptz", "utilities_ptz", "armcrest", "g5_bullet", "rear_ptz",
+        "sonoffwindow",  # 2026-12-31 D0: ring neighbour of front_door_aerial
     }
 
 

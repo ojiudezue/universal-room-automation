@@ -204,6 +204,8 @@ async def _exit_success(mgr, nm, hass):
 def test_inflight_released_on_every_exit(exit_fn, monkeypatch):
     # _exit_fold / _exit_hold flip the module knob; monkeypatch restores it.
     monkeypatch.setattr(_perimeter, "PERIMETER_VISIT_GAP_S", 0)
+    # Follow-ups off: _exit_fold pins the plain fold exit (no linker here).
+    monkeypatch.setattr(_perimeter, "PERIMETER_VISIT_FOLLOWUP_MAX_PER_VISIT", 0)
 
     async def body():
         hass, nm, mgr = await _setup()
