@@ -1143,6 +1143,19 @@ class ExteriorTrackLinker:
         except Exception:  # noqa: BLE001
             return set()
 
+    # PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1: `adjacent_cameras` returns the
+    # same empty set for "no neighbours", "not in the graph" and "lookup
+    # raised", so the visit far-check needs these two to tell them apart.
+    # Both RAISE on a fault (the caller maps that to `lookup_failed`).
+    def in_graph(self, camera: str) -> bool:
+        """True iff `camera` is a node of the installed adjacency graph."""
+        return self.normalize_camera(camera) in self._adjacency
+
+    def graph_covers_any(self, cameras: "set[str] | list[str]") -> bool:
+        """True iff at least one of `cameras` is a node of the graph (False
+        for a house whose cameras are all absent from it, e.g. Wigton)."""
+        return any(self.normalize_camera(c) in self._adjacency for c in cameras)
+
     def has_recent_adjacent_activity(
         self, camera: str, window_s: float, now: datetime
     ) -> bool:

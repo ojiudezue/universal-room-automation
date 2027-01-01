@@ -1,0 +1,26 @@
+{
+  "format_version": "2.1",
+  "entry_id": "491",
+  "author": "ojiudezue",
+  "session_id": "claude_20261228_tendril_feed",
+  "timestamp": "2026-12-28T14:38:10Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "WhatsApp feed to Tendril is filtered inside Home Assistant, not copied whole",
+  "summary": "Tendril (a separate people-assistant project) asked for every main-line WhatsApp event to be pushed to its hub. Oji asked whether there was a better option than a copy. Tendril and URA settled on option 2: Home Assistant sends direct chats with text, and group messages without text, and never sends the self-chat, the second line, newsletters or broadcasts. It is receive only and cannot send.",
+  "why": "The hub can't pull from Home Assistant without a login, and Home Assistant has no scoped logins, so a login would open the whole house. Copying everything would put URA's command chat and group text on the hub only to be thrown away. Filtering at the source makes the hub's own drops a second layer instead of the only one. Metadata-only was rejected because Tendril needs the text for the reason and the draft. Reading the bridge directly or linking a device was rejected because both can send as Oji.",
+  "alternatives_considered": [
+    "Copy every event (Tendril's first design)",
+    "Metadata only",
+    "Hub pulls HA history with a login",
+    "Hub reads the bridge or links its own WhatsApp device",
+    "Stop recording the event type in HA (Oji chose to keep the week of history)"
+  ],
+  "implications": "rest_command writes payloads to the log at WARNING on any 4xx or 5xx answer, so its logger is pinned to error. Any future rest_command added at Madrone inherits that quieter logging. Run traces hold message text and go to 0 once validation ends. The send half (Tendril SEND-TAP-1) is not approved.",
+  "confidence": "high",
+  "revisit_trigger": "Tendril needs another field, or the send half is approved",
+  "refs": [
+    "docs/planning/kanban.data.yaml#TENDRIL-WA-FEED-1",
+    "/Users/okosisi/Code/tendril/docs/plans/whatsapp-home-assistant.md"
+  ]
+}

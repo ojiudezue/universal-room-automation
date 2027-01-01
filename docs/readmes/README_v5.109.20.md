@@ -74,3 +74,16 @@ NM domain: 1,305 passed, 0 failed (before: 0 failed).
 3. Over the next week, `whatsapp_line_rate_limited` stays small (expected 0 at 2-12 sends/day); any WARNING
    "WhatsApp sending line ... is rate-capped" names the line and reason.
 4. No URA ERROR/Traceback in the log after restart.
+
+## Validated 2026-12-27 (Madrone restarted 17:02 CST, Wigton 17:11 CST)
+| Criterion | Result | Evidence |
+|---|---|---|
+| Installed at both houses | PASS | marketplace install v5.109.20; on-disk manifest 5.109.20 at both; `_wa_line_allow` present in the installed notification_manager.py |
+| No URA errors after restart | PASS | supervisor log scan at both houses: no `universal_room_automation` ERROR/Traceback from this release (one pre-existing exterior-seam WARNING at Madrone, unrelated) |
+| New diagnostics exported | PASS | `sensor.ura_notification_manager_notification_diagnostics`: `whatsapp_line_rate_limited` = 0, `whatsapp_line_rate_limited_life_safety` = 0 at both houses |
+| Sending line read live at Madrone | PASS | diagnostics `whatsapp_sender_entry` = WhatsApp 2 straight after boot; fallbacks 0 |
+| Wigton unaffected | PASS (as expected) | `whatsapp_sender_entry` = None there, so no line is capped |
+| Option save applies without restart | PENDING operator/organic | needs an options-flow save of the sender line; not changed on the operator's behalf |
+| Cap trips under a real burst | PENDING organic | in-suite only (per-chat gap, hourly caps, concurrency, release); a live storm is the first real proof. Counter climbs above 0 and alerts still reach push |
+
+Full suite on merged develop: 26,880 passed, 3 failed. The three failures are the `test_nm_life_safety_slot_precedence.py` DB-ack tests, which also fail on the base without this change. Review records: `docs/reviews/code-review/v5.109.20_nm_wa_rate_cap_{A,B,B2}.md`.

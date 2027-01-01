@@ -1,0 +1,33 @@
+{
+  "format_version": "2.1",
+  "entry_id": "490",
+  "author": "ojiudezue",
+  "session_id": "claude_20261228_overnight",
+  "timestamp": "2026-12-28T08:36:53Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Mutation tests run in a throwaway namespace; a failure in every full run is not a timing flake",
+  "summary": "Three NM database-ack tests failed in every full run from v5.109.18 to v5.109.20 and were shipped past as write-queue timing under load. They were deterministic. Two database tests re-ran database.py's source inside the live module, which replaced the _ACK_ANY_LOCATION marker while already-imported classes kept the old one, so later acks matched no row. Mutants now run in a copy of the namespace, and the shared helper puts the original objects back instead of re-running the source.",
+  "why": "Re-running a module's source looks like a restore but builds new classes, enums and markers, so anything that compares by identity breaks later in the same process. Evidence against the load story: the tests failed every time, and only the three that skip the clock fixture failed. A serial group reproduced it in 39 s, and reduction got it to two files and about 2 s. A copy removes the hazard; a better restore in each test would leave the next author to repeat it.",
+  "alternatives_considered": [
+    "Re-execute the original source afterwards (what the tests did): this is the cause",
+    "Compare ack locations by value in production: rejected, production never reloads the module, so it would change shipping code for a test fault",
+    "Compare the severity enum by identity in the arrival test (review suggestion): tried and reverted, it failed when another file loaded a second copy of the module"
+  ],
+  "implications": "Known failures at release need a cause, not a label; the v5.109.18-20 READMEs carry the wrong one. When a full run fails, replay that worker's file order on the base branch first: tonight that cleared this branch of 8 HVAC failures in under three minutes and gave the next repro. That HVAC clash and an ev_offpeak one are still open.",
+  "confidence": "high",
+  "revisit_trigger": "If the slot-precedence tests fail again in a full run, look for another test that re-executes or reloads a production module in place.",
+  "refs": {
+    "cards": [
+      "SUITE-ORDER-POLLUTION-1"
+    ],
+    "entries": [
+      "489"
+    ],
+    "files": [
+      "quality/tests/_mutation_sandbox.py",
+      "quality/tests/test_db_write_worker_boot_race.py",
+      "quality/tests/test_db_write_ready_lossless_timeout.py"
+    ]
+  }
+}

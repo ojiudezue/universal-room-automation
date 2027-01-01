@@ -1,0 +1,25 @@
+{
+  "format_version": "2.1",
+  "entry_id": "492",
+  "author": "ojiudezue",
+  "session_id": "claude_20261229_overnight",
+  "timestamp": "2026-12-29T08:31:44Z",
+  "type": "decision",
+  "weight": "significant",
+  "title": "Hours asleep no longer count toward the stuck-sensor limit: the clock is held at now during Sleep, not paused",
+  "summary": "The HVAC stuck-occupancy failsafe skipped its check during Sleep but its clock kept running, so at wake-up a bedroom zone was already over the limit and went to Away with people in it. The overnight pass built a one-condition fix: while the house is in Sleep, an occupied zone's clock is set to now on every pass. Built and reviewed by the agent; not shipped, waiting for the operator's approval.",
+  "why": "The failsafe exists to catch a sensor stuck for hours with nobody there, and a night's sleep looks the same to it. Of 18 past firings at Madrone, 9 were at 06:00, which is when Sleep ends. Pausing the clock needs a second saved field and keeps the evening hours, so a zone occupied since 20:00 would still trip soon after waking. Resetting once in the house-state handler fails when Home Assistant restarts across wake-up. Holding the clock on every pass covers both with no new saved state.",
+  "alternatives_considered": [
+    "Pause the clock during Sleep (new persisted field, keeps evening hours)",
+    "Reset once when Sleep ends (missed if a restart lands on the transition)"
+  ],
+  "implications": "A sensor truly stuck overnight is released about 4 hours after wake-up, not at about 06:00. The optimizer's 12-hour vacancy advisory reads the same clock and also counts from wake-up now. Recorded hours before and after this change can't be compared. The reviewers' only MEDIUM was in the test: the golden comparison, once loosened for the intended change, accepted any clock value after a sleep pass. When a golden test is relaxed, the allowed difference must be an exact expected value.",
+  "confidence": "high",
+  "revisit_trigger": "A measured stuck sensor that began in the evening and stayed missed for more than the limit after wake-up; or the operator rejects the trade-off",
+  "refs": [
+    "docs/planning/PLANNING_hvac_stale_failsafe_wake_away.md",
+    "docs/planning/kanban.data.yaml#HVAC-STALE-FAILSAFE-WAKE-AWAY-1",
+    "branch:feat/hvac-stale-failsafe-wake",
+    "490"
+  ]
+}
