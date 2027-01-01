@@ -79,7 +79,11 @@ MID_PEAK moderate / PEAK expensive (4–8pm). The EC's default posture:
     live mode; every other tick, cycle exception, observation mode, HA stop
     and unload drive it OFF. Health = "not failing" (3 consecutive
     unconfirmed ticks, incl. timeouts, latch the leg unhealthy for the day,
-    one NM). Each reconcile is bounded (`DTG_RECONCILE_TIMEOUT_S`). With the
+    one NM; the HIGH "not responding" NM for an OFF that did not land is held
+    while the switch reads unavailable/unknown, its last real reading was OFF
+    and URA did not arm it today (DTG-UNREACHABLE-FALSE-PAGE-1; a later ON
+    reading pages the same day, writes and the latch are unchanged,
+    `last_outcome.page_held`). Each reconcile is bounded (`DTG_RECONCILE_TIMEOUT_S`). With the
     switch OFF, URA leaves an operator's own DTG arming alone unless URA
     armed it today. Trip-wires: switch ON outside a summer peak hour (high
     NM, once/day; not on the expected post-window OFF); load shedding on

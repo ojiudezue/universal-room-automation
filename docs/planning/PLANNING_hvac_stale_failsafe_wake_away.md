@@ -164,3 +164,12 @@ Plan review: done 2026-12-29 (completeness, build prediction, goal fidelity). No
 ## 12. Open operator questions
 
 None required. Default taken: accept up to `max_occupancy_hours` (4 h live) of extra conditioning in an empty zone after wake-up when a sensor is truly stuck overnight. If the operator prefers a faster post-wake release, the follow-up is a separate shorter post-wake limit knob, not built here.
+
+## Build review notes (2026-12-29)
+
+- Second reader whose meaning changes: the optimizer's 12-hour vacancy advisory (`optimization.py` ~3756-3787). A sensor
+  stuck from 18:00 used to raise it at about 06:00; it now raises it about 12 h after wake-up. Low severity, advice only.
+- `continuous_occupied_hours` in recorder history and frozen fixtures (`P18.json`, `madrone_inputs.json`) counted overnight
+  hours before this change and does not after it. Do not compare the two.
+- An unclean crash can leave the restored clock up to about 25 min older than the last sleep pass (saves run every 5
+  cycles), on top of the downtime.

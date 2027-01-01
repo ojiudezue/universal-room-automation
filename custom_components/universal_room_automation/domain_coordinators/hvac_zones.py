@@ -1412,7 +1412,14 @@ class ZoneManager:
                 # Row 2a: HVAC-denomination write source.
                 zone.last_occupied_time = now
                 # Row 2c: HVAC-denomination write source.
-                if zone.continuous_occupied_since is None:
+                # HVAC-STALE-FAILSAFE-WAKE-AWAY-1: while the house is in
+                # Sleep the clock is PINNED to this pass, so D6 (stale-
+                # occupancy failsafe, skipped in sleep) measures only
+                # occupancy since wake-up. Exact literal "sleep" as D6 uses.
+                if (
+                    zone.continuous_occupied_since is None
+                    or house_state == "sleep"
+                ):
                     zone.continuous_occupied_since = now
             else:
                 # Row 2c reset: mirrors write source above.
@@ -1597,6 +1604,8 @@ class ZoneManager:
                 if zone.window_start is not None
                 else 0.0
             ),
+            # Hours since the later of entry or the last Sleep pass (the clock
+            # is pinned in Sleep, HVAC-STALE-FAILSAFE-WAKE-AWAY-1).
             "continuous_occupied_hours": (
                 round(
                     (dt_util.utcnow() - zone.continuous_occupied_since).total_seconds()
