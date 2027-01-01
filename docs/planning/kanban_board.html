@@ -283,8 +283,8 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <header class="top">
 <h1>URA://KANBAN<span class="gen">GENERATED - do not hand-edit; source is kanban.data.yaml</span></h1>
 <div class="statusline">
-<span>generated <b>2027-01-01T03:29:20-06:00</b></span>
-<span>data <b>5c126edcd401</b></span>
+<span>generated <b>2027-01-01T04:16:36-06:00</b></span>
+<span>data <b>7e2ec9c29b6d</b></span>
 <span>reconciled <b>2027-01-01</b></span>
 </div></header>
 <section class="decisions" id="decisions" aria-labelledby="decisions-h">
@@ -833,7 +833,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <section class="autonomy">
 <div class="hd">
 <span class="lbl">Board progress · last 24h</span>
-<span class="metric">4<span class="den"> / 287</span></span>
+<span class="metric">4<span class="den"> / 288</span></span>
 <span class="sub">cards concluded autonomously in the last 24h · denominator = open cards (all minus done), shrinks as work completes</span>
 </div>
 <details open><summary>recent autonomous work — 48 unacknowledged (acknowledge to retire; auto-archived after 7 days)</summary>
@@ -1188,6 +1188,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <span>Shipped (organic open) <b>15</b></span>
 <span>Parked <b>168</b></span>
 <span>Done <b>576</b></span>
+<span>Other <b>1</b></span>
 </div>
 <main class="board">
 <section class="lane" data-col="inbox">
@@ -2107,6 +2108,12 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <details class="card" data-id="PERSON-ID-INLINE-SWEEP-1" draggable="true"><summary><span class="id">PERSON-ID-INLINE-SWEEP-1</span><span class="wsjf" style="font-size:11px;font-weight:600;color:#c65;background:#c651;border-radius:4px;padding:0 5px;margin-left:4px">WSJF 5.5 · v6 tc3 u2 /e2</span><span class="title">Nine inline f&quot;person.{slug}&quot; person-id builds (five inside identity vetoes that fail open) move to the one person-id rule</span></summary><div class="body"><dl class="kv"><div class="cardmeta">created 2026-11-14 15:00</div><dt>Origin</dt><dd>2026-11-14 - Leaks audit P6 plus the ship 3 rev 2 re-grep (nine sites, not seven).</dd><dt>Why</dt><dd>Sites include camera_census.py:4760, 4817, 6630; person_sighting.py:605; transit_validator.py:2020; person_coordinator.py:1773; perimeter_alert.py:1118 (list re-verified in ship 3 rev 2 §3). Each builds the person entity id inline instea...</dd><dt>Next</dt><dd>Done 2026-11-19 (arc-close sweep).</dd><dt>Forensic (10)</dt><dd><ul class="forensic"><li><code>arc_close_2026_11_19</code>: SUPERSEDED by LAYER-LEAK-CLEANUP-1 D1 per AUDIT_arc_close_sweep_2026_11_19.md (aa572b18e).</li><li><code>arc_cut_v5_108_37</code>: separate arc work, not in the step 7 S1 release</li><li><code>arc_cut_v5_108_36</code>: separate arc work, not in the P3-D2/D3 release</li><li><code>arc_cut_v5_108_32</code>: person-sightings batch, separate surface from interior describe</li><li><code>arc_cut_v5_108_25</code>: id-rule sweep, separate surface</li><li><code>arc_cut_v5_108_24</code>: after layer ship 3</li><li><code>arc_cut_v5_108_23</code>: after layer ship 3a</li><li><code>arc_cut_v5_108_22</code>: after layer ship 3a</li><li><code>tier</code>: 2</li><li><code>folded_2026_11_16</code>: From PERSON-ID-NORMALISE-ONE-RULE-1 (closed): latent name-vs-id readers at camera_census.py:6159-6176, 6311-6320, 3900-3912 and perimeter_alert.py:5117-5121 (line numbers as of 11-13; re-grep). __init__.py:3145-3163 rewrites entry.data t...</li></ul></dd></dl><div class="actions"><button type="button" data-action="done">✓ done<span class="vh"> PERSON-ID-INLINE-SWEEP-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> PERSON-ID-INLINE-SWEEP-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> PERSON-ID-INLINE-SWEEP-1</span></button></div></div></details>
 </div>
 </section>
+<section class="lane" data-col="other">
+<h2>Other <span class="count">1</span><span class="hint">unknown status bucket</span></h2>
+<div class="cards">
+<details class="card ap-unreviewed" data-id="PERSON-HOME-FLASH-COUNTED-ARRIVAL-1" draggable="true"><summary><span class="id">PERSON-HOME-FLASH-COUNTED-ARRIVAL-1</span><span class="wsjf" style="font-size:11px;font-weight:600;color:#c65;background:#c651;border-radius:4px;padding:0 5px;margin-left:4px">WSJF 2.0 · v5 tc3 u2 /e5 ⚠</span><span class="apl">unreviewed</span><span class="title">Sub-50 ms person X -&gt; home -&gt; X flashes are recorded as counted arrivals</span><div class="tagline">presence<span class="sep">·</span>presence-state-of-play-required<span class="sep">·</span>measure-before-build</div></summary><div class="body"><dl class="kv"><div class="cardmeta">created 2027-01-01 12:00 · unrefined</div><dt>Problem / Solution</dt><dd>Problem: five person.oji_udezue flashes (X -&gt; home -&gt; X within 24-33 ms, 11-15..12-15) were each written by the residency producer as a counted arrival while Oji was away (AUDIT_icloud3_stationary_zone_presence_2027_01_01.md line 80). Ca...</dd><dt>Origin</dt><dd>2027-01-01 - D5 of PLANNING_face_trust_home_rule_and_zone_edges.md: residual carded, not fixed in that cycle.</dd><dt>Why</dt><dd>A counted arrival feeds exterior ARRIVING severity and the lock regime&#x27;s counted-return rule; a phantom one can relax security for a window.</dd><dt>Next</dt><dd>ura-prober: recorder + residency rows for the five flashes; name the tracker and every consumer that acted.</dd></dl><div class="actions"><button type="button" data-action="done">✓ done<span class="vh"> PERSON-HOME-FLASH-COUNTED-ARRIVAL-1</span></button><button type="button" data-action="deferred">⏸ deferred<span class="vh"> PERSON-HOME-FLASH-COUNTED-ARRIVAL-1</span></button><button type="button" data-action="declined">✕ declined<span class="vh"> PERSON-HOME-FLASH-COUNTED-ARRIVAL-1</span></button></div><div class="instruct"><label class="vh" for="ci-other-PERSON-HOME-FLASH-COUNTED-ARRIVAL-1">Instruction for PERSON-HOME-FLASH-COUNTED-ARRIVAL-1</label><input type="text" id="ci-other-PERSON-HOME-FLASH-COUNTED-ARRIVAL-1" placeholder="comment / instruction for the agent…"><button type="button" data-action="instruct">send<span class="vh"> PERSON-HOME-FLASH-COUNTED-ARRIVAL-1</span></button></div></div></details>
+</div>
+</section>
 </main>
 <section class="extras">
 <h2>🅿️ Parked ideas <span class="count">4</span></h2>
@@ -2126,7 +2133,7 @@ section.decisions .none { color:var(--muted); font-size:12px; padding:0 18px 12p
 <li>Memory week-one gate + first coordinator-consumer proposal</li>
 </ul>
 </section>
-<footer>Generated by <code>scripts/kanban_render.py</code> from <code>docs/planning/kanban.data.yaml</code> @ <code>5c126edcd401</code>. Regenerate on every commit that touches the data.</footer>
+<footer>Generated by <code>scripts/kanban_render.py</code> from <code>docs/planning/kanban.data.yaml</code> @ <code>7e2ec9c29b6d</code>. Regenerate on every commit that touches the data.</footer>
 <div id="toast"></div>
 <script>
 (function () {

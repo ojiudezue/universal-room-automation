@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2027-01-01T03:29:20-06:00_ - _Data commit: `5c126edcd401`_ - _last_reconciled: 2027-01-01_
+_Generated: 2027-01-01T04:16:36-06:00_ - _Data commit: `7e2ec9c29b6d`_ - _last_reconciled: 2027-01-01_
 
 
 ## Columns
@@ -20,6 +20,7 @@ _Generated: 2027-01-01T03:29:20-06:00_ - _Data commit: `5c126edcd401`_ - _last_r
 | 🚀 Shipped (organic open) | 15 |
 | 🅿️ Parked | 168 |
 | ✅ Done | 576 |
+| ❓ Other | 1 |
 
 ## 📥 Inbox (0)
 _raw capture_
@@ -14273,6 +14274,19 @@ _created 2026-11-14 15:00_
   - `arc_cut_v5_108_22`: after layer ship 3a
   - `tier`: 2
   - `folded_2026_11_16`: From PERSON-ID-NORMALISE-ONE-RULE-1 (closed): latent name-vs-id readers at camera_census.py:6159-6176, 6311-6320, 3900-3912 and perimeter_alert.py:5117-5121 (line numbers as of 11-13; re-grep). __init__.py:3145-3163 rewrites entry.data t...
+
+## ❓ Other (1)
+_unknown status bucket_
+
+### `PERSON-HOME-FLASH-COUNTED-ARRIVAL-1` - Sub-50 ms person X -> home -> X flashes are recorded as counted arrivals — _WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+thread: **presence** - status: **backlog** - approval: **unreviewed**
+_created 2027-01-01 12:00 · unrefined_
+- **Problem / Solution:**
+  - Problem: five person.oji_udezue flashes (X -> home -> X within 24-33 ms, 11-15..12-15) were each written by the residency producer as a counted arrival while Oji was away (AUDIT_icloud3_stationary_zone_presence_2027_01_01.md line 80). Ca...
+- **Origin:** 2027-01-01 - D5 of PLANNING_face_trust_home_rule_and_zone_edges.md: residual carded, not fixed in that cycle.
+- **Why:** A counted arrival feeds exterior ARRIVING severity and the lock regime's counted-return rule; a phantom one can relax security for a window.
+- **Next:** ura-prober: recorder + residency rows for the five flashes; name the tracker and every consumer that acted.
+- **Tags:** presence-state-of-play-required, measure-before-build
 
 ## 🅿️ Parked ideas (top-level list)
 
