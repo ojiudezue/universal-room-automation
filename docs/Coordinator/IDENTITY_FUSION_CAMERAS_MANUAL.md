@@ -598,6 +598,22 @@ both dispatch). NM gives an exterior_person CRITICAL the ack slot but no repeat 
 `sightings_folded`, `visit_breakthroughs`, `storm_tripwire_last` ride the exterior open-tracks diagnostic sensor.
 Intruder / life-safety paths are untouched (they never pass through `PerimeterAlertManager`).
 
+**PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 — one follow-up for a new arrival inside a visit.** Same consumer class, same
+F4-ish input, still no identity and no actuation. Inside an open visit a person on a FAR camera, or a car arriving on
+one, sends ONE follow-up ("Perimeter Alert — Person, now also at X" / "Perimeter Alert — Car arrived at X"). FAR =
+the camera is not in the visit's PERSON set and none of its exterior-ring neighbours is
+(`_visit_far_status`; `PERIMETER_VISIT_FOLLOWUP_PERSON_REACH` / `_VEHICLE_REACH`, rung 1). The person set grows only
+from person sightings (opener, folds, follow-ups, and the opener's linker track hops at open); cars never grow it. At
+most `PERIMETER_VISIT_FOLLOWUP_PER_CAMERA` (1) per camera and `PERIMETER_VISIT_FOLLOWUP_MAX_PER_VISIT` (2) per visit;
+`MAX = 0` is byte-identical to v5.109.13. A car follow-up is considered only where the deep-night `exterior_vehicle`
+path would not dispatch, and rides `hazard_type = exterior_person` (so the visit's no-repeat, routing and safe-word ack
+apply), telling itself apart via the [audit] row `route_reason = visit_followup_vehicle` (persons:
+`visit_followup_person`). A house whose cameras are not in the graph (Wigton today) gets no follow-ups (gate rows
+`followup_off_no_map`). A far sighting that is NOT alerted for a loss reason (`followup_visit_cap`,
+`followup_lookup_failed`, `followup_pending_window`, `followup_reserved_elsewhere`) increments
+`visit_far_unalerted` and pages one NM MEDIUM per day. The Sonoff window camera (`sonoffwindow`) joined the ring
+between front_door_aerial and utilities_ptz (14 cameras, 23 seams). Plan: `PLANNING_perimeter_visit_new_arrival.md`.
+
 **v5.107.0 (PERIMETER-FP-STREET-NOISE-1) additions** — all demote-only (floor
 LOW, never silence), decisions on the exterior open-tracks diagnostic sensor
 under `gate_decisions_by_camera`:

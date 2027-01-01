@@ -73,6 +73,12 @@ def knobs(monkeypatch):
     monkeypatch.setattr(_perimeter, "PERIMETER_VISIT_MAX_S", 3600)
     monkeypatch.setattr(_perimeter, "PERIMETER_VISIT_MIN_SEVERITY", "HIGH")
     monkeypatch.setattr(_perimeter, "PERIMETER_VISIT_STORM_ALARM", 6)
+    # PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1: these tests pin the visit gate
+    # WITHOUT follow-ups (their rigs have no linker, which the follow-up
+    # far-check would count as `lookup_failed`). MAX_PER_VISIT = 0 is the
+    # follow-up kill switch, so every test here doubles as byte-identity
+    # evidence for it. Follow-up behaviour: test_perimeter_visit_followup.py.
+    monkeypatch.setattr(_perimeter, "PERIMETER_VISIT_FOLLOWUP_MAX_PER_VISIT", 0)
     return monkeypatch
 
 
