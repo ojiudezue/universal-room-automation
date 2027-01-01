@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2027-01-01T03:12:56-06:00_ - _Data commit: `ed51fe4a6993`_ - _last_reconciled: 2027-01-01_
+_Generated: 2027-01-01T03:27:38-06:00_ - _Data commit: `078d99bccd38`_ - _last_reconciled: 2027-01-01_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2027-01-01T03:12:56-06:00_ - _Data commit: `ed51fe4a6993`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 0 |
+| 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 31 |
 | 🔨 In progress | 3 |
@@ -26,10 +26,18 @@ _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (0)
+## 🔬 Investigating (1)
 _measuring; truth not yet known_
 
-_(none)_
+### `PERSON-TRUST-BLE-HOME-ONE-WAY-1` - The shared 'is this person home' reading lets Bluetooth turn a phone's home into away, but never a phone's away into home -> measure how often someone is in the house (Bluetooth room fix) while their phone says away, then decide — _#1 · WSJF 3.7 · v6 tc3 u2 /e3_
+thread: **presence** - status: **investigating** - approval: **explicit**
+_created 2027-01-01 03:29 · initial_
+- **Problem / Solution:**
+  - Problem: person_state_for_trust, the reading used by HVAC zone loops, the residents-home count and the house status panel, corrects a stale phone 'home' to 'away' using Bluetooth, but if the phone still says away (or an iCloud3 StatZon) ...
+- **Origin:** 2027-01-01 - Raised while planning the face-trust fix: 'Bluetooth only corrects the phone in one direction... Is this a problem? Should we reexamine this?'
+- **Why:** Home-positive trust readers drive HVAC comfort and the residents count; a person at home read as away is a comfort/house-state miss.
+- **Next:** Me: read-only recorder probe once someone is back home (no one is home now, so the last 30 days before 12-22 are the only usable window).
+- **Tags:** measure-before-build, tier-2db
 
 ## 🧭 Pre-planning (14)
 _idea being decomposed_
