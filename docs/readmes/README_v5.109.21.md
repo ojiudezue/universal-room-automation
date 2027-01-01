@@ -70,9 +70,13 @@ orchestrator re-drill of the send-based resolve site: 1 failed, restored clean. 
 Not done here: the night car double alert (pre-existing, in-flight key set after awaits) is carded as
 PERIMETER-DEEPNIGHT-VEHICLE-DOUBLE-PAGE-1.
 
-## Live validation (to be written back after restart)
+## Validated 2026-12-31 (Madrone, restart 21:07 CST, house away)
 
-- Integration loads; `sensor.ura_security_coordinator_outside_open_tracks_diagnostic` attributes show the new
-  visit counters (`visit_followups_person`, `visit_followups_vehicle`, `visit_far_unalerted`) at 0.
-- Gate records at Madrone show follow-up reasons; Wigton gate records show `followup_off_no_map`.
-- First real follow-up: notification_log row with route_reason `visit_followup_*`, companion + whatsapp, one per camera.
+| Criterion | Result | Evidence |
+|---|---|---|
+| Installed version | PASS | /config/custom_components/universal_room_automation/manifest.json version v5.109.21; const.py has PERIMETER_VISIT_FOLLOWUP_MAX_PER_VISIT |
+| Config check before restart | PASS | supervisor check_config result=valid (pre-existing fan warning only) |
+| Integration loads, new counters present | PASS | sensor.ura_security_coordinator_outside_open_tracks_diagnostic attributes visits_opened 0, visit_followups_person 0, visit_followups_vehicle 0, visit_far_unalerted 0, visit_followups_off_no_map 0 at 21:09:38 |
+| No perimeter / linker errors after restart | PASS | supervisor core logs: no universal_room_automation error or traceback mentioning perimeter, linker or visit |
+| First real follow-up (route_reason visit_followup_*, companion + whatsapp, one per camera) | PENDING | needs a real multi-area visit; proven in-suite by test_vehicle_followup_founding_case (12-31 replay) and test_visit_followup_far_camera_sends_once |
+| Wigton gate records show followup_off_no_map | NOT RUN | v5.109.21 not installed at Wigton yet (house asleep at deploy time); follow-ups are off there by design until CAMERA-MAP-PER-HOUSE-AUTO-1 |

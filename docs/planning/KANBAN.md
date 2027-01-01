@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-31T20:36:32-06:00_ - _Data commit: `00fb4e921786`_ - _last_reconciled: 2026-12-31_
+_Generated: 2026-12-31T20:58:43-06:00_ - _Data commit: `9c02f118758b`_ - _last_reconciled: 2026-12-31_
 
 
 ## Columns
@@ -13,11 +13,11 @@ _Generated: 2026-12-31T20:36:32-06:00_ - _Data commit: `00fb4e921786`_ - _last_r
 | 🔬 Investigating | 1 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 31 |
-| 🔨 In progress | 4 |
+| 🔨 In progress | 3 |
 | 🔍 Review | 3 |
 | ⏸️ Waiting on operator | 49 |
 | ⏳ Waiting on me (Claude) | 3 |
-| 🚀 Shipped (organic open) | 14 |
+| 🚀 Shipped (organic open) | 15 |
 | 🅿️ Parked | 167 |
 | ✅ Done | 575 |
 
@@ -767,7 +767,7 @@ _created 2026-08-19 13:40 · updated 2026-09-29 01:05_
   - `disposition_2026_09_12_sweep`: VERIFIED verify-before-work sweep 2026-09-12 (agent-verified) STILL-REAL, correctly blocked by ROUTINE-DETECTOR-NO-DISCHARGE-1 (unfixed). No care-dashboard artifact exists.
   - `color_design_draft`: GREEN steady (stable vs own baseline) · AMBER drifting (mild/household-wide sustained change — informational) · RED unusual (individual anomaly vs a STABLE personal baseline — rare, the care signal) · GREY away (absent / vacation-suppres...
 
-## 🔨 In progress (4)
+## 🔨 In progress (3)
 _being built_
 
 ### `KIOSK-NATIVE-DASH-PORT-1` - Wall panels: port the URA dashboard to a Kiosk Satellite native dashboard (no WebView) — _#1 · WSJF 3.5 · v3 tc2 u2 /e2_
@@ -805,24 +805,7 @@ _created 2026-12-07 14:10 · updated 2026-12-30 14:39_
   - `gap_watch_2026_12_29`: Ran scripts/ura_v9/ks_release_watch.py: newest release now 2026.12.36. New since 12-22 by keyword, none checked on a panel: bar charts (12.31), more popup options and a Fan card (12.30), chart changes (12.33, 12.34, 12.36). Same matrix r...
   - `homelab_ks_review_2026_12_30`: Homelab asked (12-30) for a review of KS 2026.12.14-12.45 before rolling 6 panels from 12.13 to 12.45 on 12-31. Reply sent 2026-12-30 14:39: no URA-side blocker. ura-cards declares only dashboard.card+dashboard.skin (face.recognition rem...
 
-### `PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1` - One outdoor alert per visit hid a car and person arriving at the front 5 minutes after an alert at the back -> a new arrival elsewhere on the property should still alert — _#2 · WSJF 3.0 · v7 tc6 u2 /e5_
-thread: **security** - status: **in_progress** - approval: **explicit**
-_created 2026-12-31 17:43 · updated 2026-12-31 20:36 · initial_
-- **Problem / Solution:**
-  - Problem: since 12-22 URA sends one outdoor-person alert per visit, and a visit covers the whole property until nobody is seen for 15 minutes. On 12-31 at 08:05 CST a person at the back driveway (doorbell_lite then G5 bullet) sent a CRITI...
-- **Origin:** 2026-12-31 - Operator screenshot of Front Side PTZ 08:10:54 (car, plate read by Protect): 'tell me why I got no alert for this event on the cameras from either NVR. Front ptz'
-- **Next:** Me: build on feat/perimeter-visit-followup (worktree) -> 3 reviews -> deploy.
-- **Tags:** tier-2
-- **Refs:** docs/planning/PLANNING_perimeter_visit_new_arrival.md
-- **Forensic keys (6):**
-  - `evidence_2026_12_31`: Recorder: binary_sensor.front_side_ptz_vehicle_detected on 08:10:44-08:10:57 and 08:13:50; person_detected 08:11:01-08:13:40; Frigate 2 person_occupancy_2 08:11:00-08:13:28, review_status_2 ALERT 08:10:45-08:14:31. URA notification_log: ...
-  - `operator_2026_12_31_pick`: A: a vehicle arriving, or a person on a camera in a different part of the property, sends one follow-up alert inside an open visit (at most one per camera per visit); same visitor on nearby cameras stays folded.
-  - `operator_2026_12_31_answers`: Unmapped cameras: 'Yreat as far. But I believe we built a map with the window cam. It's front ptz, g6 entry, door overhead, windows cam, pool ptz, madrone pt ultra, pool equipment…. We def need a map of Wigton but I think you have a way....
-  - `ruling_2026_12_31`: The 13-camera ring in const.py has NO window camera (checked); adding sonoffwindow between front_door_aerial and utilities_ptz (reading 'pool ptz' as Utilities PTZ). Unmapped camera at a mapped house = far (operator). A house with none o...
-  - `plan_review_2026_12_31`: FIX-THE-PLAN: H1 false trip-wire on two-NVR car edges; H2 unmapped cameras (resolved by operator + Wigton-off ruling); M1 car folds growing the person set; M2 far arrivals lost in the pending window; M3 unreachable test; M4 vehicle dispa...
-  - `reviews_2026_12_31`: build 11a4d52ac (33 tests, 32 drills). A local SHIP (2 MEDIUM trip-wire false counts). B races FIX-REQUIRED: HIGH a follow-up sent at a demoted severity (AI check enforce) is released so a camera could send twice; MEDIUM same-camera car+...
-
-### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-URA-REENABLE-1` - Bring URA back online at Wigton through binary gates (stall known, fixes installed, configs clean, sensors tuned, staged room-on) — _#2 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **in_progress**
 _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
 - **Why:** URA disabled at Wigton 2026-10-10 ~14:10 UTC (lights on motion with automation OFF, bulk-create detritus, flickery mmWave fleet, unexplained local stalls).
@@ -889,7 +872,7 @@ _created 2026-10-10 16:00 · updated 2026-12-25 09:35_
   - `tier`: 1
   - `superseded_next_2026_12_19`: Follow docs/planning/RUNBOOK_wigton_ura_reenable.md: G1 stall vector (watcher + Profiler armed) -> G2 v5.103.48 installed -> G3 room configs clean -> G4/G5 sensors tuned + flicker down -> Stage 1 enable all-OFF -> Stage 2 zone by zone ->...
 
-### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#4 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `URA-V9-DASHBOARD-1` - ura-v9: a visual Lovelace dashboard (ruudmens DNA: photo heroes, dark tiles, sidebar nav) that shows URA's power across domains, with a deliberate leave-out list — _#3 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **dashboard** - status: **in_progress**
 _created 2026-12-05 02:10 · updated 2026-12-27 16:30_
 - **Origin:** 2026-12-05 - Operator: 'prototype a more visual dashboard using the images I uploaded and this repo as inspo - https://github.com/ruudmens/home-assistant-dashboard ... mockup a good Urav9 dashboard that has this dna but still reflects th...
@@ -2099,7 +2082,7 @@ _created 2026-12-10 18:30 · updated 2026-12-31 11:26 · refined ×1_
   - `measured_2026_12_17_overnight_watchdog_log`: Passive read (pve1 pct exec 107, /var/log/ks-watchdog.log render lines, 02:0x CST): no cold starts since 12-12 10:59; tally unchanged at 4 scored starts (Master 1/1, Study B 1/1, Study A 0/2). Five nights with no new data.
   - `lane_move_2026_12_17`: investigating -> waiting_me. The passive arm has added nothing for 5 nights, and the remaining step (stuck-vs-loaded compare with a Homelab hold) is an attended daytime job I owe, so it belongs in Waiting on me, not Investigating. The ov...
 
-## 🚀 Shipped (organic open) (14)
+## 🚀 Shipped (organic open) (15)
 _live, awaiting proof_
 
 ### `V9-WIGTON-ENERGY-TAB-1` - Wigton v9 gets an Energy tab built around its car charger — _#1 · WSJF 5.0 · v5 tc3 u2 /e2 ⚠_
@@ -2159,7 +2142,27 @@ _created 2026-11-30 12:00 · updated 2026-12-27 06:39_
   - `tier`: 1
   - `verified_2026_12_08_overnight`: PARTIALLY-DONE (read of scripts/kanban_render.py, ~02:05 CST). Already fine: OS dark mode exists (@media prefers-color-scheme at render:702; there is no theme toggle, so item 5 does not apply); the Decisions view textarea has a real <lab...
 
-### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#5 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1` - One outdoor alert per visit hid a car and person arriving at the front 5 minutes after an alert at the back -> a new arrival elsewhere on the property should still alert — _#5 · WSJF 3.0 · v7 tc6 u2 /e5_
+thread: **security** - status: **shipped_organic** - approval: **explicit**
+_created 2026-12-31 17:43 · updated 2026-12-31 21:10 · initial_
+- **⏰ Due:** 2027-01-03 09:00 — Query notification_log + visit counters for the first follow-ups; install at Wigton when awake.
+- **Problem / Solution:**
+  - Problem: since 12-22 URA sends one outdoor-person alert per visit, and a visit covers the whole property until nobody is seen for 15 minutes. On 12-31 at 08:05 CST a person at the back driveway (doorbell_lite then G5 bullet) sent a CRITI...
+- **Origin:** 2026-12-31 - Operator screenshot of Front Side PTZ 08:10:54 (car, plate read by Protect): 'tell me why I got no alert for this event on the cameras from either NVR. Front ptz'
+- **Next:** Me: 01-03 read notification_log for visit_followup_* rows and the trip-wire; install v5.109.21 at Wigton during its daytime.
+- **Tags:** tier-2
+- **Refs:** docs/planning/PLANNING_perimeter_visit_new_arrival.md
+- **Forensic keys (8):**
+  - `evidence_2026_12_31`: Recorder: binary_sensor.front_side_ptz_vehicle_detected on 08:10:44-08:10:57 and 08:13:50; person_detected 08:11:01-08:13:40; Frigate 2 person_occupancy_2 08:11:00-08:13:28, review_status_2 ALERT 08:10:45-08:14:31. URA notification_log: ...
+  - `operator_2026_12_31_pick`: A: a vehicle arriving, or a person on a camera in a different part of the property, sends one follow-up alert inside an open visit (at most one per camera per visit); same visitor on nearby cameras stays folded.
+  - `operator_2026_12_31_answers`: Unmapped cameras: 'Yreat as far. But I believe we built a map with the window cam. It's front ptz, g6 entry, door overhead, windows cam, pool ptz, madrone pt ultra, pool equipment…. We def need a map of Wigton but I think you have a way....
+  - `ruling_2026_12_31`: The 13-camera ring in const.py has NO window camera (checked); adding sonoffwindow between front_door_aerial and utilities_ptz (reading 'pool ptz' as Utilities PTZ). Unmapped camera at a mapped house = far (operator). A house with none o...
+  - `plan_review_2026_12_31`: FIX-THE-PLAN: H1 false trip-wire on two-NVR car edges; H2 unmapped cameras (resolved by operator + Wigton-off ruling); M1 car folds growing the person set; M2 far arrivals lost in the pending window; M3 unreachable test; M4 vehicle dispa...
+  - `reviews_2026_12_31`: build 11a4d52ac (33 tests, 32 drills). A local SHIP (2 MEDIUM trip-wire false counts). B races FIX-REQUIRED: HIGH a follow-up sent at a demoted severity (AI check enforce) is released so a camera could send twice; MEDIUM same-camera car+...
+  - `live_2026_12_31`: v5.109.21 live at Madrone 21:07 CST (restart, house away): counters present at 0, no perimeter errors. Wigton not installed yet (asleep); follow-ups off there by design.
+  - `organic_check`: First real follow-up: notification_log row route_reason visit_followup_person or visit_followup_vehicle, channels companion+whatsapp, at most one per camera and two per visit; visit_far_unalerted stays 0 or each page names a real loss. D...
+
+### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
 - **Problem / Solution:**
@@ -2195,7 +2198,7 @@ _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
   - `smart_meter_texas_2026-12-21`: HA core integration smart_meter_texas exists (one sensor per meter = cumulative meter reading); forum reports mixed reliability (login/auth failures; a 2024 report of clean setup). Needs Omonele's SMT account (free, ESI ID from bill). Ca...
   - `operator_2026-12-21_rate_go`: "Your recommendation is fine" -> 18:01 charge-by-rate OFF; 18:02 CM options energy_rate_plan_source=rate_file (backup core.config_entries.bak-2026-12-21-rateplan). Live 18:03: rate_plan_source rate_file, tou_file_status ok, effective 0.1...
 
-### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#6 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **garage** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
 - **Problem / Solution:**
@@ -2210,7 +2213,7 @@ _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
   - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
   - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
 
-### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#7 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-21 18:04 · updated 2026-12-23 02:11 · initial_
 - **Problem / Solution:**
@@ -2227,7 +2230,7 @@ _created 2026-12-21 18:04 · updated 2026-12-23 02:11 · initial_
   - `INSTANCE_2026-12-21_wigton_live`: Live repro at Wigton: the HVAC options save at 19:01:35 (parent reload) flipped evse_tou_management off->ON and energy_saver_pre_cool on->OFF (constructor defaults). Found via a Puppet screenshot ~19:40; restored by hand (tou off, pre_co...
   - `groom_2026_12_23_overnight`: Lane check: the old 'next' (plan review running, then build B) was stale; B shipped in v5.109.8 and the README carries a Validated 12-21 table (switches held at Wigton across the 12-22 07:08 HVAC save + restart). Still unexercised: the r...
 
-### `WIGTON-ECOBEE-ZONE-PRESET-MATCH-1` - Let a zone with its own comfort numbers still be driven by Home/Sleep/Away on an ecobee — _#8 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-ECOBEE-ZONE-PRESET-MATCH-1` - Let a zone with its own comfort numbers still be driven by Home/Sleep/Away on an ecobee — _#9 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **hvac** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-23 02:45 · updated 2026-12-25 09:35 · initial_
 - **Problem / Solution:**
@@ -2243,7 +2246,7 @@ _created 2026-12-23 02:45 · updated 2026-12-25 09:35 · initial_
   - `carried_2026_12_24`: Carried from DPM-PER-ZONE-HEAT-1 at close: sensor 55_hvac_zone_preset_zone_N lags the zone decision on ecobee zones (reads home while Away, or none after -> home). Display only; check it with this build. Branch feat/ecobee-preset-match h...
   - `validated_2026_12_25`: Madrone 07:38 restart: 0 climate_write rows to 09:40 and 0 same hours 12-24 (away, Carrier unaffected); Wigton 09:32 restart clean, ecobees on range hold. L1-L6 wait on the hold-style switch, which waits on Omonele's ecobee steps (WIGTON...
 
-### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#9 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#10 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-22 14:12 · updated 2026-12-30 02:27 · initial_
 - **Problem / Solution:**
@@ -2263,7 +2266,7 @@ _created 2026-12-22 14:12 · updated 2026-12-30 02:27 · initial_
   - `evidence_2026_12_29`: Two more perimeter alerts at Madrone (12-28 16:39 and 17:07 CST) logged delivered on WhatsApp and the phone app; second line in use, 0 fallbacks, 0 rate limited. Only the operator's phone can confirm ringing.
   - `evidence_2026_12_30`: Three more perimeter alerts at Madrone on 12-29 (10:03, 11:11 and 17:43 CST) logged delivered on WhatsApp and the phone app. Still needs the operator to say whether the phone rang.
 
-### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#10 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#11 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **explicit**
 _created 2026-10-04 01:00 · updated 2026-12-31 02:04 · refined_
 - **⏰ Due:** 2027-01-26 09:00
@@ -2312,7 +2315,7 @@ _created 2026-10-04 01:00 · updated 2026-12-31 02:04 · refined_
   - `measured_2026_12_29`: Still no grid-charge command since v5.109.19 (last verified charge_from_grid write 12-27 04:35 CST; write_episode empty; mismatch counts 0), so the main proof is still open. Reserve writes all applied (6 since the deploy). NEW PATTERN: '...
   - `measured_2026_12_30`: Grid charge: none yet as of 02:26 CST. At 21:00 on 12-29 URA held the battery at 44% with 'grid refill scheduled before the window', so a charge command may come before 05:00 today. Nightly drop: again on 12-29, 23:05:24 to 23:24:45, pag...
 
-### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#11 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#12 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-22 16:23 · updated 2026-12-31 02:04 · refined ×1_
 - **⏰ Due:** 2027-01-02 09:00 — D4 at Madrone after the family returns; D7 (two-week volume) by 2027-01-08.
@@ -2343,7 +2346,7 @@ _created 2026-12-22 16:23 · updated 2026-12-31 02:04 · refined ×1_
   - `measured_2026_12_30_low_humidity`: Input for cycles 2 and 3: 281 'Low humidity' notes at Madrone since 12-23 (30 to 76 a day since 12-24), all to the summary only, none pushed. In the rows since 12-29 most are Media and Media Room Closet, with readings just under 30% and ...
   - `input_cycle2_2026_12_31`: Two more recurring notes for cycle 2 (URA notification_log): (1) 'Calibration silent: garage_open ... The producer may be broken' goes to the summary 1 to 3 times a day since 12-24, while the family is away and no car can arrive; it shou...
 
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#12 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#13 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
 - **Problem / Solution:**
@@ -2373,7 +2376,7 @@ _created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
   - `live_2026_12_22_wigton`: Wigton v9 saved 07:16 with the Setup tab and the zone Climate page; switch.ura_coordinator_manager_show_setup_page on at both houses.
   - `save_fix_2026_12_22`: Madrone v9 save was failing because the document (4.28 MB as sent) exceeded HA's 4 MiB websocket frame limit once the Setup tab landed (HA log: 'Message size 4276892 exceeds limit 4194304'). It was not the SSH tunnel. Fix in scripts/ura_...
 
-### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#13 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#14 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
 - **Problem / Solution:**
@@ -2391,7 +2394,7 @@ _created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
   - `validated_2026_12_25`: Live 17:45 at both houses after the 17:39 restarts: boot clean, NM healthy, ls_next_due_at present, no ls_ anomalies; schedule paths in-suite only (no live alarm). README table written.
   - `organic_discriminator`: First real life-safety alarm at either house: its repeat rows (route_reason repeat) land at +5/+15/+30 min then every 6 h, push only, with one WhatsApp+iMessage at +30; an acknowledged still-present alarm produces only ls_acked_still_pre...
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#14 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#15 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 10:40 · updated 2026-12-27 11:43 · refined ×7_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: first real Garage A drive-in/out by Oji (allowlisted). Check garage_auto_car_last_gone path cross_agree, departure sources, no open from a car count; then disposition.
