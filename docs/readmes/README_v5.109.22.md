@@ -91,3 +91,15 @@ Face trust: (5) sensor `face_dropped_by_reason` / `body_cancel_refused_by_reason
    Sleep ends). In-suite proof if none occurs.
 4. The first cloud drop of 15 minutes or more sends no "Battery export schedule not responding" alert while the export
    switch reads off before and after.
+
+## Validated 2027-01-01 (Madrone, restart 04:54 CST, house away)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Installed + config valid | PASS | manifest v5.109.22; const.py has SECURITY_APPROACH_ZONE_MAX_KM; check_config valid |
+| No URA ERROR/Traceback after restart | PASS | supervisor core log scan 04:57: no universal_room_automation error or traceback |
+| (5) face-trust counters published | PASS | sensor.universal_room_automation_persons_in_house = 0, face_dropped_by_reason {}, body_cancel_refused_by_reason {} |
+| House state unchanged by restart | PASS | sensor.ura_coordinator_manager_house_state = away before and after |
+| (6) no face-driven flip while all away/zone | PENDING | needs a false family face while away; in-suite: test_census_face_zone_dropped, test_d105_*_requires_home |
+| (7) no expected arrival from a zone > 2 km | PENDING | next StatZon entry; in-suite: test_statzone_abroad_no_expected_arrival, test_armed_away_entry_alerts_after_statzone_entry |
+| 1-4 Wigton wake-up / DTG | PENDING | Wigton install after the house wakes (operator OK 01-01); first 3 mornings read activity log for stale_occupancy at Sleep->Waking |
