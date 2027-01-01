@@ -96,6 +96,19 @@ from .const import (
     PERIMETER_VISIT_STORM_ALARM,
     PERIMETER_VISIT_STORM_WINDOW_S,
     PERIMETER_VISIT_STORM_RENOTIFY_S,
+    PERIMETER_VISIT_FOLLOWUP_MAX_PER_VISIT,
+    PERIMETER_VISIT_FOLLOWUP_PERSON_REACH,
+    PERIMETER_VISIT_FOLLOWUP_VEHICLE_REACH,
+    PERIMETER_VISIT_FOLLOWUP_PER_CAMERA,
+    PERIMETER_VISIT_FAR_UNALERTED_RENOTIFY_S,
+    PERIMETER_VISIT_FOLLOWUP_TITLE_PERSON,
+    PERIMETER_VISIT_FOLLOWUP_TITLE_VEHICLE,
+    PERIMETER_VISIT_FOLLOWUP_MESSAGE_PERSON,
+    PERIMETER_VISIT_FOLLOWUP_MESSAGE_VEHICLE,
+    PERIMETER_VISIT_FAR_UNALERTED_TITLE,
+    PERIMETER_VISIT_FAR_UNALERTED_MESSAGE,
+    NM_ROUTE_REASON_VISIT_FOLLOWUP_PERSON,
+    NM_ROUTE_REASON_VISIT_FOLLOWUP_VEHICLE,
     ENTRY_TYPE_INTEGRATION,
     CONF_ENTRY_TYPE,
     CAMERA_PLATFORM_FRIGATE,
@@ -411,7 +424,15 @@ class PerimeterAlertManager:
             "sightings_folded": 0,
             "visit_breakthroughs": 0,
             "visit_pending_transfers": 0,
+            # PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 D3 (display only).
+            "visit_followups_person": 0,
+            "visit_followups_vehicle": 0,
+            "visit_far_unalerted": 0,
+            "visit_followups_off_no_map": 0,
         }
+        # D4 trip-wire: last page time (counted on the event, no timer).
+        self._far_unalerted_last: datetime | None = None
+        self._followup_reach_warned: set[str] = set()
         self._visit_tasks: set[Any] = set()
         self._storm_dispatch_times: list[datetime] = []
         self._storm_tripwire_last: datetime | None = None
@@ -1870,6 +1891,7 @@ class PerimeterAlertManager:
                 exemption_active=exemption_active, held=_held,
                 owner=owner,
                 breakthrough=_visit["action"] == "breakthrough",
+                followup=_visit["action"] == "followup",
             )
         except BaseException:
             if _held:
@@ -1882,8 +1904,13 @@ class PerimeterAlertManager:
         exemption_active: bool, held: bool,
         owner: dict[str, Any] | None = None,
         breakthrough: bool = False,
+        followup: bool = False,
     ) -> None:
         """Snapshot -> message -> enrichment (+D6) -> dispatch.
+
+        ``followup`` (PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 D1): a person on
+        a far camera inside an open visit; follow-up title, a "Now also at"
+        first line and route_reason ``visit_followup_person``.
 
         Body moved verbatim from `_async_handle_perimeter_trigger` (v5.107.0)
         so a D5/D10.5 hold can be released on any exception path.
@@ -1934,6 +1961,12 @@ class PerimeterAlertManager:
             entity_id=entity_id,
             hhmmss=now.strftime("%H:%M:%S"),
         )
+        _followup_line: str | None = None
+        if followup:
+            _fu_tok = (owner or {}).get("visit_token") or {}
+            title, _followup_line = self._visit_followup_text(
+                "person", _fu_tok.get("record"), cooldown_key, entity_id, now,
+            )
 
         # build/exterior-track: enrich the message with the linker's path
         # narrative when a track owns this camera hop. Best-effort only —
@@ -1964,6 +1997,9 @@ class PerimeterAlertManager:
                     "PerimeterAlertManager: linker path enrichment failed",
                     exc_info=True,
                 )
+
+        if _followup_line is not None:
+            message = f"{_followup_line}\n{message}"
 
         # PERIMETER-ALERT-NAME-PERSON-1 (Wave-1 consumer #2, 2026-09-06):
         # annotate the alert message with the recognized identity WHEN
@@ -2106,6 +2142,10 @@ class PerimeterAlertManager:
                     route_reason = None
             except Exception:  # noqa: BLE001
                 route_reason = None
+        if followup:
+            # NM persists route_reason on the [audit] row: tells a person
+            # follow-up apart from a car follow-up (same hazard).
+            route_reason = NM_ROUTE_REASON_VISIT_FOLLOWUP_PERSON
 
         # D2: idempotent — the key was reserved at the in-flight check.
         self._dispatch_in_flight.add(cooldown_key)
@@ -3080,6 +3120,13 @@ class PerimeterAlertManager:
             transfer["severity"] = severity
             transfer["camera"] = cam_key
             return {"action": "open", "token": transfer}
+        if (
+            transfer is not None and transfer.get("kind") == "followup"
+            and not transfer.get("resolved")
+        ):
+            # M2: a held sighting's follow-up reservation, made when the
+            # opener resolved; this run dispatches it.
+            return {"action": "followup", "token": transfer}
         pending = self._visit_pending
         if pending is not None and (
             (now - pending["at"]).total_seconds() >= float(PERIMETER_VISIT_GAP_S)
@@ -3110,12 +3157,31 @@ class PerimeterAlertManager:
                                    severity, suppressed=False)
                 return {"action": "breakthrough",
                         "token": self._visit_raise_token(v, severity, now, cam_key)}
+            # PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 D1: a person on a FAR
+            # camera sends one follow-up (reserved here, synchronously).
+            fold_reason = "folded"
+            fu_inputs: dict[str, Any] | None = None
+            if self._followups_on():
+                outcome, status = self._visit_followup_judge(v, cam_key, "person")
+                if outcome == "reserve":
+                    tok = self._visit_followup_reserve(
+                        v, cam_key, "person", severity, now,
+                    )
+                    self._visit_record(
+                        cam_key, entity_id, now, "followup", severity,
+                        suppressed=False,
+                        followup=self._followup_inputs(v, "person", status),
+                    )
+                    return {"action": "followup", "token": tok}
+                fold_reason = outcome
+                fu_inputs = self._followup_inputs(v, "person", status)
+                self._visit_note_outcome(outcome, cam_key, now)
             v["last_seen_at"] = now
             v["cameras_seen"].add(cam_key)
             v["folded_count"] += 1
             self._visit_stats["sightings_folded"] += 1
-            self._visit_record(cam_key, entity_id, now, "folded",
-                               severity, suppressed=True)
+            self._visit_record(cam_key, entity_id, now, fold_reason,
+                               severity, suppressed=True, followup=fu_inputs)
             return {"action": "fold"}
         self._visit = None  # closed (gap / age) or never opened
         tok = self._visit_token("open", severity, now, cam_key)
@@ -3163,8 +3229,16 @@ class PerimeterAlertManager:
             "opened_at": at, "last_seen_at": at,
             "max_severity_sent": severity, "first_camera": cam_key,
             "cameras_seen": {cam_key}, "folded_count": 0,
+            # PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1: follow-ups reserved or
+            # sent per camera (person AND car), their total, and the cameras
+            # whose follow-up is still in flight.
+            "followup_cameras": {}, "followup_count": 0,
+            "followup_inflight": set(),
         }
         self._visit_stats["visits_opened"] += 1
+        if self._followups_on():
+            # L5: seed the person set with the opener's track hops.
+            self._visit_seed_from_track(self._visit, cam_key, at)
 
     def _visit_resolve(
         self, token: dict[str, Any], *, ok: bool, severity: Severity | None,
@@ -3175,6 +3249,9 @@ class PerimeterAlertManager:
         token["resolved"] = True
         min_sev = self._visit_min_severity()
         accepted = bool(ok) and severity is not None and severity >= min_sev
+        if token["kind"] == "followup":
+            self._visit_followup_resolve(token, accepted, severity)
+            return
         if token["kind"] == "breakthrough":
             rec = token.get("record")
             if rec is not None and rec.get("raise_in_flight") == token["severity"]:
@@ -3193,6 +3270,9 @@ class PerimeterAlertManager:
             self._visit_accept(token["at"], severity, token["camera"])
             if held is not None:
                 v = self._visit
+                # M2: a far held sighting becomes the visit's follow-up.
+                if self._visit_held_followup(v, held):
+                    return
                 if held["at"] > v["last_seen_at"]:
                     v["last_seen_at"] = held["at"]
                 v["cameras_seen"].add(held["camera"])
@@ -3215,6 +3295,9 @@ class PerimeterAlertManager:
             v is not None and self._visit_is_open(held["at"])
             and held["severity"] <= v["max_severity_sent"]
         ):
+            # M2: same far-check against the person set as it stands now.
+            if self._visit_held_followup(v, held):
+                return
             if held["at"] > v["last_seen_at"]:
                 v["last_seen_at"] = held["at"]
             v["cameras_seen"].add(held["camera"])
@@ -3231,29 +3314,319 @@ class PerimeterAlertManager:
         new_tok = self._visit_token("open", held["severity"], held["at"], held["camera"])
         self._visit_pending = new_tok
         self._visit_stats["visit_pending_transfers"] += 1
+        if not self._visit_spawn_transfer(held, new_tok):
+            # Could not schedule: free the reservation so the next sighting
+            # opens a visit (never strand it).
+            if self._visit_pending is new_tok:
+                self._visit_pending = None
+
+    def _visit_spawn_transfer(
+        self, held: dict[str, Any], tok: dict[str, Any],
+    ) -> bool:
+        """Run a held sighting through the trigger with reservation `tok`
+        (an ``open`` transfer or an M2 ``followup``). False = not scheduled."""
         try:
             task = self.hass.async_create_task(
                 self._async_handle_perimeter_trigger(
                     held["entity_id"],
                     egress_realert=bool(held.get("egress_realert")),
-                    visit_transfer=new_tok,
+                    visit_transfer=tok,
                 )
             )
             self._visit_tasks.add(task)
             task.add_done_callback(self._visit_tasks.discard)
         except Exception:  # noqa: BLE001
-            # Could not schedule: free the reservation so the next sighting
-            # opens a visit (never strand it).
-            if self._visit_pending is new_tok:
-                self._visit_pending = None
             _LOGGER.debug("PerimeterAlertManager: visit transfer failed",
                           exc_info=True)
+            return False
+        return True
+
+    # ------------------------------------------------------------------
+    # PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1: follow-ups inside a visit.
+    # ------------------------------------------------------------------
+    # Fold reasons that lose a FAR sighting (INV-NO-SILENCE-5): each one
+    # increments visit_far_unalerted and may page the D4 trip-wire.
+    _FOLLOWUP_COUNTED_REASONS = frozenset({
+        "followup_visit_cap", "followup_lookup_failed",
+        "followup_pending_window", "followup_reserved_elsewhere",
+    })
+
+    @staticmethod
+    def _followups_on() -> bool:
+        """Kill switch: MAX_PER_VISIT = 0 (or the visit gate off) = none."""
+        return (
+            PERIMETER_VISIT_GAP_S > 0
+            and int(PERIMETER_VISIT_FOLLOWUP_MAX_PER_VISIT) > 0
+        )
+
+    def _followup_reach(self, kind: str) -> int:
+        """Validated reach knob: person 1|2, vehicle 0|1|2; else 2 (warn once)."""
+        if kind == "vehicle":
+            raw, allowed = PERIMETER_VISIT_FOLLOWUP_VEHICLE_REACH, (0, 1, 2)
+        else:
+            raw, allowed = PERIMETER_VISIT_FOLLOWUP_PERSON_REACH, (1, 2)
+        try:
+            val = int(raw)
+        except (TypeError, ValueError):
+            val = -1
+        if val in allowed:
+            return val
+        if kind not in self._followup_reach_warned:
+            self._followup_reach_warned.add(kind)
+            _LOGGER.warning(
+                "PerimeterAlertManager: follow-up reach %r for %s is not one "
+                "of %s — using 2.", raw, kind, allowed,
+            )
+        return 2
+
+    def _visit_far_status(
+        self, cam_key: str, person_set: Any, min_hops: int,
+    ) -> str:
+        """``far`` | ``near`` | ``off_no_map`` | ``lookup_failed`` (plan §3.1).
+
+        Order: (c) the house's cameras are not in the graph -> off_no_map;
+        linker missing or a lookup raised -> lookup_failed; camera already in
+        the visit -> near; camera not in the graph -> far (operator: "treat
+        as far"); at reach 2 a neighbour in the visit -> near; else far.
+        """
+        linker = self.hass.data.get(DOMAIN, {}).get("exterior_track_linker")
+        if linker is None:
+            return "lookup_failed"
+        try:
+            if not linker.graph_covers_any(self._perimeter_allowlist):
+                return "off_no_map"
+            if cam_key in person_set:
+                return "near"
+            if not linker.in_graph(cam_key):
+                return "far"
+            if min_hops >= 2 and (
+                set(linker.adjacent_cameras(cam_key)) & set(person_set)
+            ):
+                return "near"
+            return "far"
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("PerimeterAlertManager: visit far-check raised",
+                          exc_info=True)
+            return "lookup_failed"
+
+    def _visit_followup_judge(
+        self, v: dict[str, Any], cam_key: str, kind: str,
+    ) -> tuple[str, str]:
+        """(outcome, far_status). outcome ``reserve`` or the fold reason."""
+        self._visit_followup_fields(v)
+        status = self._visit_far_status(
+            cam_key, v["cameras_seen"], self._followup_reach(kind),
+        )
+        if status == "off_no_map":
+            return "followup_off_no_map", status
+        if status == "lookup_failed":
+            return "followup_lookup_failed", status
+        if cam_key in v["followup_inflight"]:
+            return "followup_reserved_elsewhere", status
+        if v["followup_cameras"].get(cam_key, 0) >= int(
+            PERIMETER_VISIT_FOLLOWUP_PER_CAMERA
+        ):
+            return "followup_camera_used", status
+        if status == "near":
+            return ("vehicle_near" if kind == "vehicle" else "folded"), status
+        if v["followup_count"] >= int(PERIMETER_VISIT_FOLLOWUP_MAX_PER_VISIT):
+            return "followup_visit_cap", status
+        return "reserve", status
+
+    @staticmethod
+    def _visit_followup_fields(v: dict[str, Any]) -> None:
+        """A visit record made without the follow-up fields gets them."""
+        v.setdefault("followup_cameras", {})
+        v.setdefault("followup_count", 0)
+        v.setdefault("followup_inflight", set())
+
+    def _visit_followup_reserve(
+        self, v: dict[str, Any], cam_key: str, kind: str,
+        severity: Severity, now: datetime,
+    ) -> dict[str, Any]:
+        """Reserve one follow-up (synchronous; caller holds no await)."""
+        self._visit_followup_fields(v)
+        v["followup_cameras"][cam_key] = v["followup_cameras"].get(cam_key, 0) + 1
+        v["followup_count"] += 1
+        v["followup_inflight"].add(cam_key)
+        tok = self._visit_token("followup", severity, now, cam_key)
+        tok["record"] = v
+        tok["followup_kind"] = kind
+        return tok
+
+    def _visit_followup_resolve(
+        self, token: dict[str, Any], accepted: bool, severity: Severity | None,
+    ) -> None:
+        rec = token.get("record")
+        cam = token["camera"]
+        if rec is not None:
+            self._visit_followup_fields(rec)
+            rec["followup_inflight"].discard(cam)
+        if accepted:
+            if token.get("followup_kind") == "vehicle":
+                # M1: a car never grows the person set or the visit.
+                self._visit_stats["visit_followups_vehicle"] += 1
+            else:
+                self._visit_accept(token["at"], severity, cam)
+                self._visit_stats["visit_followups_person"] += 1
+            return
+        # Failed: release, but only on the visit that made the reservation.
+        if rec is not None and rec is self._visit:
+            n = rec["followup_cameras"].get(cam, 0) - 1
+            if n > 0:
+                rec["followup_cameras"][cam] = n
+            else:
+                rec["followup_cameras"].pop(cam, None)
+            rec["followup_count"] = max(0, rec["followup_count"] - 1)
+
+    def _visit_held_followup(
+        self, v: dict[str, Any] | None, held: dict[str, Any],
+    ) -> bool:
+        """M2: far-check a held sighting as its opener resolves. True = it
+        was reserved and handed to a follow-up dispatch (do not fold)."""
+        if v is None or not self._followups_on():
+            return False
+        now = dt_util.now()
+        cam = held["camera"]
+        outcome, status = self._visit_followup_judge(v, cam, "person")
+        if outcome != "reserve":
+            if outcome != "folded":
+                self._visit_record(
+                    cam, held["entity_id"], now, outcome, held["severity"],
+                    suppressed=True,
+                    followup=self._followup_inputs(v, "person", status),
+                )
+                self._visit_note_outcome(outcome, cam, now)
+            return False
+        if not self._active or getattr(self.hass, "is_stopping", False):
+            return False
+        tok = self._visit_followup_reserve(
+            v, cam, "person", held["severity"], held["at"],
+        )
+        self._visit_record(
+            cam, held["entity_id"], now, "followup", held["severity"],
+            suppressed=False,
+            followup=self._followup_inputs(v, "person", status),
+        )
+        if self._visit_spawn_transfer(held, tok):
+            return True
+        self._visit_resolve(tok, ok=False, severity=None)
+        return False
+
+    def _visit_seed_from_track(
+        self, v: dict[str, Any], cam_key: str, at: datetime,
+    ) -> None:
+        """L5: add the opener's owning person track's hop cameras (best
+        effort; no track = the opener's camera alone)."""
+        try:
+            linker = self.hass.data.get(DOMAIN, {}).get("exterior_track_linker")
+            if linker is None:
+                return
+            track = linker.find_owning_track(cam_key, "person", at)
+            if track is None:
+                return
+            for hop in track.hops:
+                v["cameras_seen"].add(hop.camera)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("PerimeterAlertManager: visit track seed failed",
+                          exc_info=True)
+
+    @staticmethod
+    def _followup_inputs(
+        v: dict[str, Any] | None, kind: str, status: str,
+    ) -> dict[str, Any]:
+        """D3 gate-row inputs (existing writer, no schema change)."""
+        return {
+            "followup_kind": kind,
+            "followup_count": v.get("followup_count", 0) if v is not None else 0,
+            "far_status": status,
+            "cameras_seen": (
+                sorted(v["cameras_seen"])[:16] if v is not None else []
+            ),
+        }
+
+    def _visit_note_outcome(
+        self, outcome: str, cam_key: str, now: datetime,
+    ) -> None:
+        if outcome == "followup_off_no_map":
+            self._visit_stats["visit_followups_off_no_map"] += 1
+        elif outcome in self._FOLLOWUP_COUNTED_REASONS:
+            self._note_far_unalerted(outcome, cam_key, now)
+
+    def _note_far_unalerted(
+        self, reason: str, cam_key: str, now: datetime,
+    ) -> None:
+        """D4: count a swallowed far sighting; page one NM MEDIUM at most
+        once per PERIMETER_VISIT_FAR_UNALERTED_RENOTIFY_S. Counted on the
+        event, no timer (the _note_storm_dispatch pattern)."""
+        self._visit_stats["visit_far_unalerted"] += 1
+        try:
+            if PERIMETER_VISIT_FAR_UNALERTED_RENOTIFY_S <= 0:
+                return
+            last = self._far_unalerted_last
+            if last is not None and (
+                (now - last).total_seconds()
+                < float(PERIMETER_VISIT_FAR_UNALERTED_RENOTIFY_S)
+            ):
+                return
+            self._far_unalerted_last = now
+            nm = self.hass.data.get(DOMAIN, {}).get("notification_manager")
+            if nm is None:
+                return
+            task = self.hass.async_create_task(nm.async_notify(
+                coordinator_id="perimeter_alert",
+                severity=Severity.MEDIUM,
+                title=PERIMETER_VISIT_FAR_UNALERTED_TITLE,
+                message=PERIMETER_VISIT_FAR_UNALERTED_MESSAGE.format(
+                    reason=reason, camera=cam_key,
+                ),
+                hazard_type=None,
+                location="house",
+            ))
+            self._visit_tasks.add(task)
+            task.add_done_callback(self._visit_tasks.discard)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("PerimeterAlertManager: far-unalerted trip-wire "
+                          "failed", exc_info=True)
+
+    def _visit_camera_name(self, cam_key: str, entity_id: str | None = None) -> str:
+        """Friendly name of a camera key (via the mapped camera entity)."""
+        if entity_id and entity_id in self._sensor_to_camera:
+            return self._followup_camera_name(entity_id, cam_key)
+        for sensor in list(self._sensor_to_camera):
+            try:
+                if self._camera_key_for_sensor(sensor) == cam_key:
+                    return self._followup_camera_name(sensor, cam_key)
+            except Exception:  # noqa: BLE001
+                continue
+        return cam_key.replace("_", " ").title()
+
+    def _visit_followup_text(
+        self, kind: str, rec: dict[str, Any] | None, cam_key: str,
+        entity_id: str, now: datetime,
+    ) -> tuple[str, str]:
+        """(title, first line) of a person / car follow-up."""
+        cam_name = self._visit_camera_name(cam_key, entity_id)
+        first = rec["first_camera"] if rec is not None else cam_key
+        opened = rec["opened_at"] if rec is not None else now
+        fmt = dict(
+            camera=cam_name, hhmm=now.strftime("%H:%M"),
+            first_camera=self._visit_camera_name(first),
+            opened_hhmm=opened.strftime("%H:%M"),
+        )
+        if kind == "vehicle":
+            return (PERIMETER_VISIT_FOLLOWUP_TITLE_VEHICLE.format(**fmt),
+                    PERIMETER_VISIT_FOLLOWUP_MESSAGE_VEHICLE.format(**fmt))
+        return (PERIMETER_VISIT_FOLLOWUP_TITLE_PERSON.format(**fmt),
+                PERIMETER_VISIT_FOLLOWUP_MESSAGE_PERSON.format(**fmt))
 
     def _visit_record(
         self, cam_key: str, entity_id: str, now: datetime, reason: str,
         severity: Severity, *, suppressed: bool,
+        followup: dict[str, Any] | None = None,
     ) -> None:
-        """Gate-decision row ``gate: visit`` (in-memory + episode writer)."""
+        """Gate-decision row ``gate: visit`` (in-memory + episode writer).
+        ``followup`` (D3) adds the follow-up inputs; None = pre-cycle row."""
         v = self._visit
         d: dict[str, Any] = {
             "gate": "visit",
@@ -3273,6 +3646,8 @@ class PerimeterAlertManager:
                 "visit_folded_count": v["folded_count"] if v is not None else 0,
             },
         }
+        if followup is not None:
+            d["inputs"].update(followup)
         self._record_gate(cam_key, d)
 
     def _note_storm_dispatch(self, now: datetime, severity: Severity) -> None:
@@ -3763,6 +4138,9 @@ class PerimeterAlertManager:
             )
             return
 
+        # PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 D2 (H1): the car follow-up
+        # is considered ONLY where the deep-night path below would not
+        # dispatch (INV-NO-SILENCE-3: one vehicle edge never produces both).
         if not self._is_in_vehicle_alert_hours(now):
             _LOGGER.debug(
                 "PerimeterAlertManager: vehicle on %s outside deep-night "
@@ -3771,6 +4149,7 @@ class PerimeterAlertManager:
                 EXTERIOR_VEHICLE_NIGHT_START,
                 EXTERIOR_VEHICLE_NIGHT_END,
             )
+            await self._async_maybe_vehicle_followup(sensor_entity_id, now)
             return
         # Fix-up item 9: use the SNAPSHOT taken at handler entry; transient
         # "" / unknown does not satisfy the state set → fails CLOSED.
@@ -3781,6 +4160,7 @@ class PerimeterAlertManager:
                 sensor_entity_id, house_state,
                 sorted(EXTERIOR_VEHICLE_ALERT_STATES),
             )
+            await self._async_maybe_vehicle_followup(sensor_entity_id, now)
             return
         cooldown_key = (
             self._camera_key_for_sensor(sensor_entity_id) or sensor_entity_id
@@ -3949,96 +4329,261 @@ class PerimeterAlertManager:
         # Fix-up (2026-08-06, item 2): reserve BEFORE any await/scheduling.
         self._vehicle_in_flight.add(cooldown_key)
 
-        async def _do_vehicle_dispatch(_now: Any = None) -> None:
-            # Track handle for pruning (item D-L2).
-            _handle_ref = getattr(_do_vehicle_dispatch, "_handle", None)
-            if not self._active or getattr(self.hass, "is_stopping", False):
-                self._vehicle_in_flight.discard(cooldown_key)
-                if _handle_ref is not None:
-                    try:
-                        self._pending_dispatches.remove(_handle_ref)
-                    except ValueError:
-                        pass
-                return
-            dispatched_ok = False
-            try:
-                if nm is not None and getattr(nm, "enabled", False):
-                    try:
-                        _kwargs: dict[str, Any] = dict(
-                            coordinator_id="perimeter_alert",
-                            severity=severity,
-                            title=title,
-                            message=message,
-                            # Fix-up (2026-08-06, A-H1/D-H1): distinct
-                            # hazard_type so vehicle never collapses a
-                            # subsequent person emission via NM boot-settle
-                            # partitioning (keyed on (coord, hazard)).
-                            hazard_type=NM_HAZARD_EXTERIOR_VEHICLE,
-                            location=cooldown_key,
-                            snapshot_url=snapshot_url,
-                            snapshot_path=snapshot_path,
-                        )
-                        if veh_route_reason is not None:
-                            _kwargs["route_reason"] = veh_route_reason
-                        await nm.async_notify(**_kwargs)
-                        dispatched_ok = True
-                        _LOGGER.info(
-                            "PerimeterAlertManager: vehicle NM dispatched "
-                            "for %s (severity=%s, class=%s, state=%s, "
-                            "route_reason=%s)",
-                            cooldown_key, severity.name, classification,
-                            house_state, veh_route_reason,
-                        )
-                    except Exception as exc:  # noqa: BLE001
-                        _LOGGER.error(
-                            "PerimeterAlertManager: vehicle NM failed for "
-                            "%s: %s", cooldown_key, exc,
-                        )
-                # CONSOL-1 §D1: legacy fallback RETIRED on the vehicle
-                # leg as well. See `_async_send_legacy_notification`
-                # (code-dead, one release only).
-                if dispatched_ok:
-                    # Fix-up (2026-08-06, A-M3): stamp with dispatch-time
-                    # `now` (not the earlier handler-entry `now`) so a
-                    # long snapshot delay does not undercount cooldown.
-                    self._last_vehicle_alert[cooldown_key] = dt_util.now()
-                    try:
-                        _lk = self.hass.data.get(DOMAIN, {}).get(
-                            "exterior_track_linker"
-                        )
-                        if _lk is not None:
-                            _lk.note_alert_dispatched(
-                                cooldown_key, "car", dt_util.now(),
-                            )
-                    except Exception:  # noqa: BLE001
-                        pass
-            except Exception:  # noqa: BLE001
-                _LOGGER.debug(
-                    "PerimeterAlertManager: vehicle dispatch loop raised",
-                    exc_info=True,
-                )
-            finally:
-                self._vehicle_in_flight.discard(cooldown_key)
-                # Fix-up (2026-08-06, D-L2): prune the pending-dispatch
-                # handle on successful fire so the list does not grow.
-                if _handle_ref is not None:
-                    try:
-                        self._pending_dispatches.remove(_handle_ref)
-                    except ValueError:
-                        pass
+        # PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 M4: the dispatcher was a
+        # nested closure; lifted to `_async_vehicle_dispatch` (byte-identical
+        # for this path) so the car follow-up shares it.
+        _handle: dict[str, Any] = {}
+        _dispatch_kwargs: dict[str, Any] = dict(
+            nm=nm, cooldown_key=cooldown_key, severity=severity, title=title,
+            message=message,
+            # Fix-up (2026-08-06, A-H1/D-H1): distinct hazard_type so vehicle
+            # never collapses a subsequent person emission via NM boot-settle
+            # partitioning (keyed on (coord, hazard)).
+            hazard_type=NM_HAZARD_EXTERIOR_VEHICLE,
+            route_reason=veh_route_reason,
+            snapshot_url=snapshot_url, snapshot_path=snapshot_path,
+            classification=classification, house_state=house_state,
+            handle=_handle,
+        )
 
         if delay_s > 0:
             @callback
             def _scheduled_vehicle_dispatch(_now: Any) -> None:
-                self.hass.async_create_task(_do_vehicle_dispatch())
+                self.hass.async_create_task(
+                    self._async_vehicle_dispatch(**_dispatch_kwargs)
+                )
 
             unsub = async_call_later(
                 self.hass, delay_s, _scheduled_vehicle_dispatch
             )
-            _do_vehicle_dispatch._handle = unsub  # type: ignore[attr-defined]
+            _handle["unsub"] = unsub
             self._pending_dispatches.append(unsub)
         else:
-            await _do_vehicle_dispatch()
+            await self._async_vehicle_dispatch(**_dispatch_kwargs)
+
+    async def _async_vehicle_dispatch(
+        self, *, nm: Any, cooldown_key: str, severity: Severity, title: str,
+        message: str, hazard_type: str, route_reason: str | None,
+        snapshot_url: str | None, snapshot_path: str | None,
+        classification: str, house_state: str | None,
+        handle: dict[str, Any],
+        followup_token: dict[str, Any] | None = None,
+    ) -> None:
+        """Vehicle NM dispatch (lifted from the deep-night closure, M4).
+
+        ``handle["unsub"]`` is the scheduled call's unsub (pruned here).
+        ``followup_token`` (car follow-up only): the visit reservation,
+        resolved with the outcome; a success also counts toward the storm
+        trip-wire. ``dispatched_ok`` is True once ``nm.async_notify``
+        returns; a raise, NM absent/disabled, or the stopping early return
+        leave it False (so the reservation is released).
+        """
+        # Track handle for pruning (item D-L2).
+        _handle_ref = handle.get("unsub")
+        if not self._active or getattr(self.hass, "is_stopping", False):
+            self._vehicle_in_flight.discard(cooldown_key)
+            if _handle_ref is not None:
+                try:
+                    self._pending_dispatches.remove(_handle_ref)
+                except ValueError:
+                    pass
+            if followup_token is not None:
+                self._visit_resolve(followup_token, ok=False, severity=None)
+            return
+        dispatched_ok = False
+        try:
+            if nm is not None and getattr(nm, "enabled", False):
+                try:
+                    _kwargs: dict[str, Any] = dict(
+                        coordinator_id="perimeter_alert",
+                        severity=severity,
+                        title=title,
+                        message=message,
+                        hazard_type=hazard_type,
+                        location=cooldown_key,
+                        snapshot_url=snapshot_url,
+                        snapshot_path=snapshot_path,
+                    )
+                    if route_reason is not None:
+                        _kwargs["route_reason"] = route_reason
+                    await nm.async_notify(**_kwargs)
+                    dispatched_ok = True
+                    _LOGGER.info(
+                        "PerimeterAlertManager: vehicle NM dispatched "
+                        "for %s (severity=%s, class=%s, state=%s, "
+                        "route_reason=%s)",
+                        cooldown_key, severity.name, classification,
+                        house_state, route_reason,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    _LOGGER.error(
+                        "PerimeterAlertManager: vehicle NM failed for "
+                        "%s: %s", cooldown_key, exc,
+                    )
+            # CONSOL-1 §D1: legacy fallback RETIRED on the vehicle
+            # leg as well. See `_async_send_legacy_notification`
+            # (code-dead, one release only).
+            if dispatched_ok:
+                # Fix-up (2026-08-06, A-M3): stamp with dispatch-time
+                # `now` (not the earlier handler-entry `now`) so a
+                # long snapshot delay does not undercount cooldown.
+                self._last_vehicle_alert[cooldown_key] = dt_util.now()
+                try:
+                    _lk = self.hass.data.get(DOMAIN, {}).get(
+                        "exterior_track_linker"
+                    )
+                    if _lk is not None:
+                        _lk.note_alert_dispatched(
+                            cooldown_key, "car", dt_util.now(),
+                        )
+                except Exception:  # noqa: BLE001
+                    pass
+                if followup_token is not None:
+                    # Car follow-ups count toward the D6 storm trip-wire.
+                    self._note_storm_dispatch(dt_util.now(), severity)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug(
+                "PerimeterAlertManager: vehicle dispatch loop raised",
+                exc_info=True,
+            )
+        finally:
+            self._vehicle_in_flight.discard(cooldown_key)
+            # Fix-up (2026-08-06, D-L2): prune the pending-dispatch
+            # handle on successful fire so the list does not grow.
+            if _handle_ref is not None:
+                try:
+                    self._pending_dispatches.remove(_handle_ref)
+                except ValueError:
+                    pass
+            if followup_token is not None:
+                self._visit_resolve(
+                    followup_token, ok=dispatched_ok, severity=severity,
+                )
+
+    async def _async_maybe_vehicle_followup(
+        self, sensor_entity_id: str, now: datetime,
+    ) -> None:
+        """PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 D2: a car arriving on a FAR
+        camera inside an open visit sends one follow-up (exterior_person
+        hazard, route_reason visit_followup_vehicle). Called only where the
+        deep-night path does not dispatch. Steps 1-6 run with no await
+        before the reservation (H1)."""
+        if not self._followups_on() or self._followup_reach("vehicle") <= 0:
+            return
+        cooldown_key = (
+            self._camera_key_for_sensor(sensor_entity_id) or sensor_entity_id
+        )
+        # 1. Both NVR legs of one car: the first owns the in-flight key.
+        if cooldown_key in self._vehicle_in_flight:
+            return
+        # 2. Per-camera vehicle cooldown.
+        last = self._last_vehicle_alert.get(cooldown_key)
+        if last is not None and (
+            (now - last).total_seconds() < EXTERIOR_VEHICLE_ALERT_COOLDOWN_SECONDS
+        ):
+            return
+        # 3. First alert per car track.
+        linker = self.hass.data.get(DOMAIN, {}).get("exterior_track_linker")
+        if linker is not None:
+            try:
+                owning = linker.find_owning_track(cooldown_key, "car", now)
+                if owning is not None and owning.alert_count > 0:
+                    return
+            except Exception:  # noqa: BLE001
+                pass
+        # 4. An opener still in flight: counted, never dispatched.
+        pending = self._visit_pending
+        if pending is not None and (
+            (now - pending["at"]).total_seconds() < float(PERIMETER_VISIT_GAP_S)
+        ):
+            self._visit_record(
+                cooldown_key, sensor_entity_id, now,
+                "followup_pending_window", pending["severity"],
+                suppressed=True,
+                followup=self._followup_inputs(self._visit, "vehicle", "unknown"),
+            )
+            self._visit_note_outcome("followup_pending_window", cooldown_key, now)
+            return
+        if not self._visit_is_open(now):
+            return  # no visit: no change (no row, no dispatch)
+        v = self._visit
+        severity = v["max_severity_sent"]  # L4: the follow-up speaks for the visit
+        # 5. Far-check against the PERSON set, then the caps.
+        outcome, status = self._visit_followup_judge(v, cooldown_key, "vehicle")
+        if outcome != "reserve":
+            self._visit_record(
+                cooldown_key, sensor_entity_id, now, outcome, severity,
+                suppressed=True,
+                followup=self._followup_inputs(v, "vehicle", status),
+            )
+            self._visit_note_outcome(outcome, cooldown_key, now)
+            return
+        # 6. Reserve the follow-up AND the in-flight key in one step.
+        tok = self._visit_followup_reserve(
+            v, cooldown_key, "vehicle", severity, now,
+        )
+        self._vehicle_in_flight.add(cooldown_key)
+        self._visit_record(
+            cooldown_key, sensor_entity_id, now, "followup", severity,
+            suppressed=False,
+            followup=self._followup_inputs(v, "vehicle", status),
+        )
+        handed_off = False
+        try:
+            nm = self.hass.data.get(DOMAIN, {}).get("notification_manager")
+            if nm is None or not getattr(nm, "enabled", False):
+                _LOGGER.warning(
+                    "PerimeterAlertManager: car follow-up on %s but NM not "
+                    "configured — skipping.", sensor_entity_id,
+                )
+                return
+            title, message = self._visit_followup_text(
+                "vehicle", v, cooldown_key, sensor_entity_id, now,
+            )
+            snapshot_url, delay_s = self._resolve_snapshot_url_and_delay(
+                sensor_entity_id
+            )
+            snapshot_path = await self._await_edge_capture(sensor_entity_id)
+            if snapshot_path:
+                delay_s = 0
+            try:
+                enriched = await enrich_dispatched_alert(
+                    self.hass, snapshot_path, sensor_entity_id,
+                )
+            except Exception:  # noqa: BLE001 — INV-ENRICH-NEVER-SILENCES
+                enriched = None
+            if enriched:
+                message = f"{message}\n\n{enriched}"
+            _handle: dict[str, Any] = {}
+            _kw: dict[str, Any] = dict(
+                nm=nm, cooldown_key=cooldown_key, severity=severity,
+                title=title, message=message,
+                # M5: exterior_person, so the visit's no-repeat / routing /
+                # safe-word ack apply (reverses A-H1 for follow-ups only; a
+                # follow-up exists only inside an already-open visit).
+                hazard_type=NM_HAZARD_EXTERIOR_PERSON,
+                route_reason=NM_ROUTE_REASON_VISIT_FOLLOWUP_VEHICLE,
+                snapshot_url=snapshot_url, snapshot_path=snapshot_path,
+                classification="visit_followup", house_state=self._get_house_state(),
+                handle=_handle, followup_token=tok,
+            )
+            handed_off = True
+            if delay_s > 0:
+                @callback
+                def _scheduled_followup(_now: Any) -> None:
+                    self.hass.async_create_task(
+                        self._async_vehicle_dispatch(**_kw)
+                    )
+
+                unsub = async_call_later(self.hass, delay_s, _scheduled_followup)
+                _handle["unsub"] = unsub
+                self._pending_dispatches.append(unsub)
+            else:
+                await self._async_vehicle_dispatch(**_kw)
+        finally:
+            if not handed_off:
+                self._vehicle_in_flight.discard(cooldown_key)
+                self._visit_resolve(tok, ok=False, severity=None)
 
     def _absolutize(self, url: str | None) -> str | None:
         """A-H1: normalize a relative HA URL to absolute for external channels.

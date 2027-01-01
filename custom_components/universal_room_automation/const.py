@@ -2536,6 +2536,48 @@ PERIMETER_VISIT_MIN_SEVERITY: Final = "HIGH"  # producer-owned; "CRITICAL" = awa
 PERIMETER_VISIT_STORM_ALARM: Final = 6
 PERIMETER_VISIT_STORM_WINDOW_S: Final = 3600
 PERIMETER_VISIT_STORM_RENOTIFY_S: Final = 86400
+# PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 (PLANNING_perimeter_visit_new_arrival
+# .md §7). Rung 1 (module const): they decide what reaches a phone on a
+# security path, so a change is a reviewed code change. Inside an open visit a
+# person on a FAR camera (not in the visit and, at reach 2, not adjacent to it)
+# or a car arriving on one sends ONE follow-up.
+# Follow-ups per visit. 0 = feature off (byte-identical to pre-cycle).
+PERIMETER_VISIT_FOLLOWUP_MAX_PER_VISIT: Final = 2  # operator 2026-12-31: "2"
+# Person reach: 2 = camera neither in the visit nor adjacent to it; 1 = any
+# camera new to the visit. Anything else logs once and uses 2.
+PERIMETER_VISIT_FOLLOWUP_PERSON_REACH: Final = 2
+# Car reach: 0 = car follow-ups off (person follow-ups unaffected); 1 / 2 as
+# above. Operator 2026-12-31: "only far cameras".
+PERIMETER_VISIT_FOLLOWUP_VEHICLE_REACH: Final = 2
+# Follow-ups per camera per visit (person or car). Operator's words; do not
+# change without the operator.
+PERIMETER_VISIT_FOLLOWUP_PER_CAMERA: Final = 1
+# D4 trip-wire: a far sighting that was NOT alerted (cap / lookup failure /
+# pending window / reserved elsewhere) pages one NM MEDIUM, at most once per
+# this many seconds. 0 = trip-wire off.
+PERIMETER_VISIT_FAR_UNALERTED_RENOTIFY_S: Final = 86400
+PERIMETER_VISIT_FOLLOWUP_TITLE_PERSON: Final = (
+    "Perimeter Alert — Person, now also at {camera}"
+)
+PERIMETER_VISIT_FOLLOWUP_TITLE_VEHICLE: Final = (
+    "Perimeter Alert — Car arrived at {camera}"
+)
+PERIMETER_VISIT_FOLLOWUP_MESSAGE_PERSON: Final = (
+    "Now also at {camera} · {hhmm} · same visit as the {first_camera} alert "
+    "at {opened_hhmm}."
+)
+PERIMETER_VISIT_FOLLOWUP_MESSAGE_VEHICLE: Final = (
+    "Car arrived at {camera} at {hhmm} during the visit that started at "
+    "{first_camera} {opened_hhmm}."
+)
+PERIMETER_VISIT_FAR_UNALERTED_TITLE: Final = "Perimeter: far sighting not alerted"
+PERIMETER_VISIT_FAR_UNALERTED_MESSAGE: Final = (
+    "Perimeter: a far-camera sighting was not alerted ({reason}, {camera})"
+)
+# NM audit-row route_reason for the two follow-up kinds (NM persists
+# route_reason on the per-recipient [audit] row; no schema change).
+NM_ROUTE_REASON_VISIT_FOLLOWUP_PERSON: Final = "visit_followup_person"
+NM_ROUTE_REASON_VISIT_FOLLOWUP_VEHICLE: Final = "visit_followup_vehicle"
 # NM outcome-row reason for an exterior_person CRITICAL that takes the ack
 # slot but starts no repeat chain (D3).
 NM_REPEAT_SKIPPED_ONE_PER_VISIT: Final = "repeat_skipped_one_per_visit"
@@ -3029,11 +3071,20 @@ TRACK_CLOSE_IDLE_S: Final = 300   # close an idle track after 5 min silence
 # 2026-08-06 probe ratification and the 2026-09-13 first pass).
 #
 # The operator validated every prior seam against the physical property and
-# supplied a SINGULAR RING covering all THIRTEEN exterior cameras:
+# supplied a SINGULAR RING covering all THIRTEEN exterior cameras (FOURTEEN
+# since 2026-12-31, see below):
 #
-#   front_side_ptz > madrone_g6_entry > front_door_aerial > utilities_ptz >
-#   madroneptultra > pool_equipment > hot_tub > reolinkstudybporchptz >
-#   armcrest > back_yard > g5_bullet > doorbell_lite > rear_ptz > (wraps)
+#   front_side_ptz > madrone_g6_entry > front_door_aerial > sonoffwindow >
+#   utilities_ptz > madroneptultra > pool_equipment > hot_tub >
+#   reolinkstudybporchptz > armcrest > back_yard > g5_bullet > doorbell_lite >
+#   rear_ptz > (wraps)
+#
+# SONOFF WINDOW CAMERA (operator 2026-12-31, PERIMETER-VISIT-SWALLOWS-NEW-
+# ARRIVAL-1 D0): "front ptz, g6 entry, door overhead, windows cam, pool ptz,
+# madrone pt ultra, pool equipment". `sonoffwindow` (the key the perimeter
+# manager derives for binary_sensor.sonoffwindow_person_occupancy) joins the
+# ring between front_door_aerial ("door overhead") and utilities_ptz ("pool
+# ptz"). The old front_door_aerial<->utilities_ptz ring edge stays as a skip.
 #
 # TWO REOLINKS. The 2026-09-13 pass had TWELVE cameras and mapped the
 # operator's label "Madrone PT Ultra/Reolink hub" onto `reolinkstudybporchptz`
@@ -3050,8 +3101,9 @@ TRACK_CLOSE_IDLE_S: Final = 300   # close an idle track after 5 min silence
 #
 # back_yard is on a SEPARATE detached garage and points INTO it.
 #
-# 21 undirected seams = 13 ring edges + 8 operator-validated "skips" (cameras
-# 2-3 ring positions apart with overlapping fields of view).
+# 23 undirected seams = 14 ring edges + 9 operator-validated "skips" (cameras
+# 2-3 ring positions apart with overlapping fields of view). Was 21 = 13 + 8
+# before the 2026-12-31 sonoffwindow node.
 #
 # FENCED — struck as physically impossible, do NOT re-add without new evidence
 # (the operator named an intervening camera for most, or called them opposite
@@ -3070,10 +3122,12 @@ TRACK_CLOSE_IDLE_S: Final = 300   # close an idle track after 5 min silence
 # Sheet: docs/planning/VALIDATE_exterior_camera_seams.md
 # Declared one-direction-only; ExteriorTrackLinker.__init__ symmetrizes.
 EXTERIOR_ADJACENCY_GRAPH: Final[dict[str, tuple[str, ...]]] = {
-    # --- RING (13 edges) --- each camera to its two ring neighbours.
+    # --- RING (14 edges) --- each camera to its two ring neighbours.
     "front_side_ptz": ("madrone_g6_entry", "rear_ptz", "utilities_ptz"),
     "madrone_g6_entry": ("utilities_ptz",),
     "front_door_aerial": ("front_side_ptz", "madrone_g6_entry", "utilities_ptz"),
+    # operator 2026-12-31 (D0): the Sonoff window camera.
+    "sonoffwindow": ("front_door_aerial", "utilities_ptz"),
     "madroneptultra": ("pool_equipment", "utilities_ptz"),
     "pool_equipment": ("hot_tub",),
     "hot_tub": ("armcrest", "back_yard", "reolinkstudybporchptz"),
@@ -3133,7 +3187,13 @@ EXTERIOR_TRACK_EGRESS_ADJACENT_CAMERAS: Final[tuple[str, ...]] = (
     #    operator was asked to confirm). Severity for camera_class=="egress"
     #    short-circuits track_class anyway, so impact is limited to MIXED
     #    tracks that also touch perimeter cameras.
+    #
+    # 2026-12-31 (PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1 D0): `sonoffwindow`
+    # ADDED — it is a ring neighbour of front_door_aerial, so the derivation
+    # rule above (and derive_egress_adjacent for a seam file with the same
+    # graph) includes it. A track touching it can classify `approach`.
     "front_side_ptz", "utilities_ptz", "armcrest", "g5_bullet", "rear_ptz",
+    "sonoffwindow",
 )
 
 # (label × house-state × classification) severity map.
