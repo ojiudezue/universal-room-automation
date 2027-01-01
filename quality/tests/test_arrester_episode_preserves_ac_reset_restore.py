@@ -188,6 +188,12 @@ def fake_clock(monkeypatch):
     clock = _FakeClock(datetime(2026, 9, 29, 14, 0, 0))
     fake_dt = types.SimpleNamespace(now=clock.now)
     monkeypatch.setattr(hvac_override, "dt_util", fake_dt)
+    # A live borrow row left by an earlier file makes the startup audit stand
+    # down; start every test with an empty excursion ledger.
+    from custom_components.universal_room_automation.domain_coordinators import (
+        hvac_excursion as _ex,
+    )
+    monkeypatch.setattr(_ex, "_rows", {})
     return clock
 
 
