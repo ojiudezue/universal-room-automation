@@ -140,10 +140,11 @@ def _linker(cameras=MADRONE):
 
 
 async def _setup(house_state="away", cameras=MADRONE, linker="const",
-                 hours=(23, 5)):
+                 hours=(23, 5), snapshot_offset_s=0):
     hass, nm = _make_hass(
         house_state=house_state,
         perimeter_cameras=[f"camera.{c}" for c in cameras],
+        snapshot_offset_s=snapshot_offset_s,
     )
     entry = hass.config_entries.async_entries.return_value[0]
     entry.options[_const.CONF_PERIMETER_VEHICLE_HOURS_START] = hours[0]
@@ -713,6 +714,8 @@ def test_vehicle_dispatch_lift_byte_identical(clock, knobs):
     }
     assert mgr._last_vehicle_alert == {"front_yard": base}
     assert mgr._vehicle_in_flight == set()
+    # C-H7: the deep-night alert is not a visit dispatch (storm untouched).
+    assert mgr._storm_dispatch_times == []
     assert mgr.visit_stats()["visit_followups_vehicle"] == 0
 
 
@@ -954,3 +957,468 @@ def test_vehicle_followup_in_hours_house_not_alerting(clock, knobs):
     assert alerts[1]["title"] == CAR_TITLE.format("Front Side PTZ")
     assert alerts[1]["severity"] == Severity.HIGH
     assert alerts[1]["hazard_type"] == "exterior_person"
+
+
+# ---------------------------------------------------------------------------
+# Fix-up round (reviews A / B / C)
+# ---------------------------------------------------------------------------
+
+def test_person_followup_extends_visit(clock, knobs):
+    """C-H1: a sent person follow-up joins the visit: cameras_seen gains the
+    camera, last_seen_at moves to it, and a sighting adjacent ONLY to it
+    (madrone_g6_entry ~ front_side_ptz) then folds instead of alerting."""
+    async def body():
+        r = await _setup()
+        await _open_visit(r, clock)
+        clock.at(300)
+        await r.mgr._async_handle_perimeter_trigger(P("front_side_ptz"))
+        seen = set(r.mgr._visit["cameras_seen"])
+        last = r.mgr._visit["last_seen_at"]
+        clock.at(330)
+        await r.mgr._async_handle_perimeter_trigger(P("madrone_g6_entry"))
+        return r, seen, last
+    r, seen, last = _run(body())
+    assert seen == {"doorbell_lite", "g5_bullet", "front_side_ptz"}
+    assert last == T0 + timedelta(seconds=300)
+    assert len(_alerts(r)) == 2
+    assert [d["reason"] for d in _visit_rows(r, "madrone_g6_entry")] == ["folded"]
+    assert r.mgr.visit_stats()["visits_opened"] == 1
+
+
+def test_person_followup_vlm_demoted_but_sent_keeps_slot(clock, knobs):
+    """B-HIGH-1: VLM enforce demotes the follow-up below HIGH after it was
+    reserved; it is still SENT, so it keeps its camera slot and the count,
+    and its camera joins the visit. A later sighting there folds
+    `followup_camera_used` (no second follow-up from that camera)."""
+    async def _verdicts(*_a, **_k):
+        return SimpleNamespace(description=None, person=None, location=None)
+
+    async def body():
+        r = await _setup()
+        await _open_visit(r, clock)
+        knobs.setattr(_perimeter, "enrich_with_verdicts", _verdicts)
+        r.mgr._vlm_gate_mode = lambda: _perimeter.PERIMETER_VLM_GATE_ENFORCE
+        r.mgr._apply_vlm_gate = lambda *a, **k: Severity.MEDIUM
+        clock.at(300)
+        await r.mgr._async_handle_perimeter_trigger(P("front_side_ptz"))
+        v = r.mgr._visit
+        state = (dict(v["followup_cameras"]), v["followup_count"],
+                 "front_side_ptz" in v["cameras_seen"])
+        clock.at(610)
+        await r.mgr._async_handle_perimeter_trigger(P("front_side_ptz"))
+        return r, state
+    r, state = _run(body())
+    alerts = _alerts(r)
+    assert alerts[1]["severity"] == Severity.MEDIUM
+    assert state == ({"front_side_ptz": 1}, 1, True)
+    assert len(alerts) == 2
+    assert [d["reason"] for d in _visit_rows(r, "front_side_ptz")] == [
+        "followup", "followup_camera_used"]
+    assert r.mgr.visit_stats()["visit_followups_person"] == 1
+
+
+def test_followup_in_flight_keeps_visit_open_near_gap(clock, knobs):
+    """B-MED-3: last accepted sighting at 800 s; a far follow-up reserved at
+    1690 s keeps the visit open, so a g5_bullet sighting at 1795 s (995 s
+    after 800) folds into the same visit; the follow-up resolving at 2600 s
+    (past any gap) opens no second visit."""
+    async def body():
+        r = await _setup()
+        await _open_visit(r, clock, track=())
+        clock.at(800)
+        await r.mgr._async_handle_perimeter_trigger(P("doorbell_lite"))  # fold
+        gates, r.nm.async_notify = _gated_notify({1: None})
+        clock.at(1690)
+        a = asyncio.create_task(
+            r.mgr._async_handle_perimeter_trigger(P("front_side_ptz")))
+        await _spin()
+        rec = r.mgr._visit
+        clock.at(1795)
+        await r.mgr._async_handle_perimeter_trigger(P("g5_bullet"))
+        clock.at(2600)
+        gates[1].set()
+        await a
+        return r, rec
+    r, rec = _run(body())
+    assert [d["reason"] for d in _visit_rows(r, "g5_bullet")] == ["folded"]
+    assert r.mgr.visit_stats()["visits_opened"] == 1
+    assert r.mgr._visit is rec
+    assert "front_side_ptz" in rec["cameras_seen"]
+    assert r.mgr.visit_stats()["visit_followups_person"] == 1
+
+
+def test_vehicle_followup_per_camera_cooldown(clock, knobs):
+    """C-H2: a car vehicle-alerted 10 s ago on that camera: no follow-up,
+    no row."""
+    async def body():
+        r = await _setup()
+        await _open_visit(r, clock)
+        clock.at(310)
+        r.mgr._last_vehicle_alert["front_side_ptz"] = clock.t - timedelta(seconds=10)
+        await r.mgr._async_handle_vehicle_trigger(V("front_side_ptz"))
+        return r
+    r = _run(body())
+    assert len(_alerts(r)) == 1
+    assert _visit_rows(r, "front_side_ptz") == []
+
+
+def test_vehicle_followup_track_already_alerted(clock, knobs):
+    """C-H3: the owning car track already alerted (alert_count > 0): no
+    follow-up, no row."""
+    async def body():
+        r = await _setup()
+        await _open_visit(r, clock)
+        clock.at(300)
+        r.lk.observe("front_side_ptz", "car", None, 0.9, None, clock.t)
+        r.lk.note_alert_dispatched("front_side_ptz", "car", clock.t)
+        clock.at(310)
+        await r.mgr._async_handle_vehicle_trigger(V("front_side_ptz"))
+        return r
+    r = _run(body())
+    assert len(_alerts(r)) == 1
+    assert _visit_rows(r, "front_side_ptz") == []
+
+
+@pytest.mark.parametrize("nm_state", ["absent", "disabled"])
+def test_vehicle_followup_nm_unavailable_releases_and_counts(clock, knobs, nm_state):
+    """C-H4 / B-LOW-4: NM absent or disabled: the car follow-up never sends;
+    reservation and in-flight key released, `followup_dispatch_failed`
+    recorded and counted."""
+    async def body():
+        r = await _setup()
+        await _open_visit(r, clock)
+        if nm_state == "absent":
+            r.hass.data[_const.DOMAIN].pop("notification_manager")
+        else:
+            r.nm.enabled = False
+        clock.at(310)
+        await r.mgr._async_handle_vehicle_trigger(V("front_side_ptz"))
+        return r
+    r = _run(body())
+    v = r.mgr._visit
+    assert (v["followup_cameras"], v["followup_count"], v["followup_inflight"]) == ({}, 0, set())
+    assert r.mgr._vehicle_in_flight == set()
+    assert [d["reason"] for d in _visit_rows(r, "front_side_ptz")] == [
+        "followup", "followup_dispatch_failed"]
+    assert r.mgr.visit_stats()["visit_far_unalerted"] == 1
+
+
+def test_person_followup_nm_unavailable_releases_and_counts(clock, knobs):
+    """B-LOW-4 (person): NM absent after the opener: the far person follow-up
+    never sends; released, `followup_dispatch_failed`, counted."""
+    async def body():
+        r = await _setup()
+        await _open_visit(r, clock)
+        r.nm.enabled = False
+        clock.at(300)
+        await r.mgr._async_handle_perimeter_trigger(P("front_side_ptz"))
+        return r
+    r = _run(body())
+    v = r.mgr._visit
+    assert (v["followup_cameras"], v["followup_count"]) == ({}, 0)
+    assert [d["reason"] for d in _visit_rows(r, "front_side_ptz")] == [
+        "followup", "followup_dispatch_failed"]
+    assert r.mgr.visit_stats()["visit_far_unalerted"] == 1
+
+
+def test_vehicle_followup_notify_raises_releases_in_flight(clock, knobs):
+    """C-H5: async_notify raises: reservation and in-flight released."""
+    async def body():
+        r = await _setup()
+        await _open_visit(r, clock)
+        r.nm.async_notify = AsyncMock(side_effect=RuntimeError("down"))
+        clock.at(310)
+        await r.mgr._async_handle_vehicle_trigger(V("front_side_ptz"))
+        return r
+    r = _run(body())
+    assert r.mgr._visit["followup_count"] == 0
+    assert r.mgr._visit["followup_inflight"] == set()
+    assert r.mgr._vehicle_in_flight == set()
+
+
+def _fire_scheduled(at):
+    for _delay, cb in list(_nmr._scheduled):
+        cb(at)
+    _nmr._scheduled.clear()
+
+
+def test_vehicle_followup_delayed_path_and_second_leg(clock, knobs):
+    """Delayed car follow-up (snapshot offset > 0): one scheduled dispatch;
+    a second NVR leg during the delay is blocked by the in-flight key the
+    hand-off keeps; firing the timer sends once and keeps the reservation."""
+    async def body():
+        r = await _setup(snapshot_offset_s=5)
+        _nmr._scheduled.clear()
+        clock.at(0)
+        await r.mgr._async_handle_perimeter_trigger(P("g5_bullet"))
+        _fire_scheduled(clock.t)  # the opener is delayed too
+        await _spin()
+        assert r.mgr._visit is not None
+        handles_before = len(r.mgr._pending_dispatches)
+        clock.at(310)
+        await r.mgr._async_handle_vehicle_trigger(V("front_side_ptz"))
+        n_sched = len(_nmr._scheduled)
+        handles_sched = len(r.mgr._pending_dispatches)
+        inflight = set(r.mgr._vehicle_in_flight)
+        clock.at(310.05)
+        await r.mgr._async_handle_vehicle_trigger(V("front_side_ptz", "_2"))
+        _fire_scheduled(clock.t)
+        await _spin()
+        return r, n_sched, inflight, handles_before, handles_sched
+    r, n_sched, inflight, hb, hs = _run(body())
+    assert hs == hb + 1 and len(r.mgr._pending_dispatches) == hb  # pruned
+    assert n_sched == 1 and inflight == {"front_side_ptz"}
+    alerts = _alerts(r)
+    assert len(alerts) == 2 and alerts[1]["title"] == CAR_TITLE.format("Front Side PTZ")
+    assert r.mgr._visit["followup_cameras"] == {"front_side_ptz": 1}
+    assert r.mgr._vehicle_in_flight == set()
+
+
+def test_vehicle_followup_dispatch_stopping_resolves_token(clock, knobs):
+    """C-H6: HA stopping when the delayed car follow-up fires: nothing sent,
+    the token resolves as failed (reservation released, in-flight cleared)."""
+    async def body():
+        r = await _setup(snapshot_offset_s=5)
+        _nmr._scheduled.clear()
+        clock.at(0)
+        await r.mgr._async_handle_perimeter_trigger(P("g5_bullet"))
+        _fire_scheduled(clock.t)  # the opener is delayed too
+        await _spin()
+        assert r.mgr._visit is not None
+        clock.at(310)
+        await r.mgr._async_handle_vehicle_trigger(V("front_side_ptz"))
+        r.hass.is_stopping = True
+        _fire_scheduled(clock.t)
+        await _spin()
+        return r
+    r = _run(body())
+    assert len(_alerts(r)) == 1
+    v = r.mgr._visit
+    assert (v["followup_cameras"], v["followup_count"], v["followup_inflight"]) == ({}, 0, set())
+    assert r.mgr._vehicle_in_flight == set()
+
+
+@pytest.mark.parametrize("mode", ["text", "raise"])
+def test_vehicle_followup_enrichment(clock, knobs, mode):
+    """Enrichment text is appended; an enrichment exception still sends."""
+    async def _enrich(*_a, **_k):
+        if mode == "raise":
+            raise RuntimeError("llm down")
+        return "A white SUV."
+
+    async def body():
+        r = await _setup()
+        knobs.setattr(_perimeter, "enrich_dispatched_alert", _enrich)
+        await _open_visit(r, clock)
+        clock.at(310)
+        await r.mgr._async_handle_vehicle_trigger(V("front_side_ptz"))
+        return r
+    r = _run(body())
+    car = _alerts(r)[1]
+    assert car["title"] == CAR_TITLE.format("Front Side PTZ")
+    assert car["message"].endswith("\n\nA white SUV.") is (mode == "text")
+
+
+def test_reserved_elsewhere_same_camera_not_counted(clock, knobs):
+    """A-MED-2 / B-MED-2: a car follow-up on front_side_ptz is in flight; a
+    person there is recorded `followup_reserved_elsewhere` but NOT counted
+    (that camera is already being alerted)."""
+    async def body():
+        r = await _setup()
+        await _open_visit(r, clock)
+        gates, r.nm.async_notify = _gated_notify({1: None})
+        clock.at(310)
+        a = asyncio.create_task(r.mgr._async_handle_vehicle_trigger(V("front_side_ptz")))
+        await _spin()
+        clock.at(312)
+        await r.mgr._async_handle_perimeter_trigger(P("front_side_ptz"))
+        gates[1].set()
+        await a
+        await _spin()
+        return r
+    r = _run(body())
+    assert [d["reason"] for d in _visit_rows(r, "front_side_ptz")] == [
+        "followup", "followup_reserved_elsewhere"]
+    assert r.mgr.visit_stats()["visit_far_unalerted"] == 0
+    assert _tripwires(r) == []
+
+
+def test_vehicle_pending_window_near_not_counted(clock, knobs):
+    """A-MED-1: a car on rear_ptz (adjacent to the pending opener's
+    g5_bullet) during the pending window records `vehicle_near`, uncounted."""
+    async def body():
+        r = await _setup()
+        gates, r.nm.async_notify = _gated_notify({1: None})
+        clock.at(0)
+        a = asyncio.create_task(r.mgr._async_handle_perimeter_trigger(P("g5_bullet")))
+        await _spin()
+        clock.at(3)
+        await r.mgr._async_handle_vehicle_trigger(V("rear_ptz"))
+        gates[1].set()
+        await a
+        await _spin()
+        return r
+    r = _run(body())
+    assert [d["reason"] for d in _visit_rows(r, "rear_ptz")] == ["vehicle_near"]
+    assert r.mgr.visit_stats()["visit_far_unalerted"] == 0
+    assert _tripwires(r) == []
+
+
+def test_held_sighting_loss_counted(clock, knobs):
+    """C: a far held sighting swallowed at resolve (the graph lookup raises)
+    is recorded `followup_lookup_failed` and counted."""
+    lk = _linker()
+    real_in_graph = lk.in_graph
+    state = {"broken": False}
+
+    def _in_graph(cam):
+        if state["broken"]:
+            raise RuntimeError("graph gone")
+        return real_in_graph(cam)
+    lk.in_graph = _in_graph
+
+    async def body():
+        r = await _setup(linker=lk)
+        gates, r.nm.async_notify = _gated_notify({1: None})
+        clock.at(0)
+        a = asyncio.create_task(r.mgr._async_handle_perimeter_trigger(P("g5_bullet")))
+        await _spin()
+        clock.at(5)
+        await r.mgr._async_handle_perimeter_trigger(P("front_side_ptz"))  # held
+        state["broken"] = True
+        gates[1].set()
+        await a
+        await _spin()
+        return r
+    r = _run(body())
+    assert [d["reason"] for d in _visit_rows(r, "front_side_ptz")] == [
+        "held_pending", "followup_lookup_failed"]
+    assert r.mgr.visit_stats()["visit_far_unalerted"] == 1
+
+
+def test_held_followup_uses_held_time_and_severity(clock, knobs):
+    """M2: the held follow-up is reserved with the HELD sighting's time and
+    severity (visit last_seen = the held time, not the resolve time)."""
+    async def body():
+        r = await _setup()
+        gates, r.nm.async_notify = _gated_notify({1: None})
+        clock.at(0)
+        a = asyncio.create_task(r.mgr._async_handle_perimeter_trigger(P("g5_bullet")))
+        await _spin()
+        clock.at(5)
+        await r.mgr._async_handle_perimeter_trigger(P("front_side_ptz"))  # held
+        tokens = []
+        orig = r.mgr._visit_followup_reserve
+
+        def _spy(*a, **k):
+            tok = orig(*a, **k)
+            tokens.append(tok)
+            return tok
+        r.mgr._visit_followup_reserve = _spy
+        clock.at(60)
+        gates[1].set()
+        await a
+        await _spin(40)
+        return r, tokens
+    r, tokens = _run(body())
+    assert len(tokens) == 1
+    assert tokens[0]["at"] == T0 + timedelta(seconds=5)
+    assert tokens[0]["severity"] == Severity.CRITICAL
+    assert r.mgr._visit["last_seen_at"] == T0 + timedelta(seconds=5)
+    assert r.mgr.visit_stats()["visit_followups_person"] == 1
+
+
+def test_held_followup_teardown_and_spawn_failure_release(clock, knobs):
+    """M2 releases: manager stopping -> no reservation, loss counted;
+    transfer cannot be scheduled -> reservation released, loss counted."""
+    async def body():
+        r = await _setup()
+        await _open_visit(r, clock)
+        v = r.mgr._visit
+        held = {"entity_id": P("front_side_ptz"), "at": clock.t,
+                "severity": Severity.CRITICAL, "camera": "front_side_ptz",
+                "egress_realert": False}
+        r.mgr._active = False
+        stopped = r.mgr._visit_held_followup(v, held)
+        r.mgr._active = True
+
+        def _boom(coro, *a, **k):
+            coro.close()
+            raise RuntimeError("no loop")
+        r.hass.async_create_task = _boom
+        failed = r.mgr._visit_held_followup(v, held)
+        return r, stopped, failed
+    r, stopped, failed = _run(body())
+    assert stopped is False and failed is False
+    v = r.mgr._visit
+    assert (v["followup_cameras"], v["followup_count"], v["followup_inflight"]) == ({}, 0, set())
+    assert [d["reason"] for d in _visit_rows(r, "front_side_ptz")] == [
+        "followup_dispatch_failed", "followup", "followup_dispatch_failed"]
+    assert r.mgr.visit_stats()["visit_far_unalerted"] == 2
+
+
+def test_far_unalerted_tripwire_renotify_zero_disables(clock, knobs):
+    knobs.setattr(_perimeter, "PERIMETER_VISIT_FAR_UNALERTED_RENOTIFY_S", 0)
+    knobs.setattr(_perimeter, "PERIMETER_VISIT_FOLLOWUP_MAX_PER_VISIT", 1)
+
+    async def body():
+        r = await _setup()
+        await _open_visit(r, clock)
+        clock.at(300)
+        await r.mgr._async_handle_perimeter_trigger(P("front_side_ptz"))
+        clock.at(320)
+        await r.mgr._async_handle_perimeter_trigger(P("pool_equipment"))  # cap
+        await _spin()
+        return r
+    r = _run(body())
+    assert r.mgr.visit_stats()["visit_far_unalerted"] == 1
+    assert _tripwires(r) == []
+    assert r.mgr._far_unalerted_last is None
+
+
+def test_far_unalerted_tripwire_nm_none_guard(clock, knobs):
+    async def body():
+        r = await _setup()
+        r.hass.data[_const.DOMAIN].pop("notification_manager")
+        r.mgr._note_far_unalerted("followup_visit_cap", "pool_equipment", clock.t)
+        await _spin()
+        return r
+    r = _run(body())
+    assert r.mgr.visit_stats()["visit_far_unalerted"] == 1
+    assert r.mgr._far_unalerted_last == T0
+    assert r.nm.async_notify.await_count == 0
+
+
+def test_shipped_const_defaults():
+    """The UNPATCHED const.py defaults (no monkeypatch in this test)."""
+    c = _const
+    assert c.PERIMETER_VISIT_FOLLOWUP_MAX_PER_VISIT == 2
+    assert c.PERIMETER_VISIT_FOLLOWUP_PER_CAMERA == 1
+    assert c.PERIMETER_VISIT_FOLLOWUP_PERSON_REACH == 2
+    assert c.PERIMETER_VISIT_FOLLOWUP_VEHICLE_REACH == 2
+    assert c.PERIMETER_VISIT_FAR_UNALERTED_RENOTIFY_S == 86400
+    # perimeter_alert imported the same values (not shadowed).
+    assert _perimeter.PERIMETER_VISIT_FOLLOWUP_MAX_PER_VISIT == 2
+
+
+def test_held_followup_sent_higher_raises_visit(clock, knobs):
+    """M2: HIGH opener (home_day) in flight, far sighting held; the house
+    goes away before the held follow-up runs, so it is sent CRITICAL and the
+    visit's max severity rises to CRITICAL (a later CRITICAL then folds)."""
+    async def body():
+        r = await _setup(house_state="home_day")
+        gates, r.nm.async_notify = _gated_notify({1: None})
+        clock.at(0)
+        a = asyncio.create_task(r.mgr._async_handle_perimeter_trigger(P("g5_bullet")))
+        await _spin()
+        clock.at(5)
+        await r.mgr._async_handle_perimeter_trigger(P("front_side_ptz"))  # held
+        r.hass.data[_const.DOMAIN]["coordinator_manager"].house_state = "away"
+        gates[1].set()
+        await a
+        await _spin(40)
+        return r
+    r = _run(body())
+    sev = [k["severity"] for k in _alerts(r)]
+    assert sev == [Severity.HIGH, Severity.CRITICAL]
+    assert r.mgr._visit["max_severity_sent"] == Severity.CRITICAL

@@ -2076,6 +2076,12 @@ class PerimeterAlertManager:
             )
             if held:  # PERIMETER-FP: release a D5/D10.5 hold
                 self._dispatch_in_flight.discard(cooldown_key)
+            if followup:
+                # B-LOW-4: a reserved far follow-up that cannot send is a
+                # loss (counted); the caller's finally releases the token.
+                _fu = (owner or {}).get("visit_token") or {}
+                self._followup_lost(cooldown_key, entity_id, severity,
+                                    _fu.get("record"), "followup_dispatch_failed")
             return
 
         # --- 6b. CONSOL-1 §D3: universal llmvision enrichment.
@@ -3250,7 +3256,10 @@ class PerimeterAlertManager:
         min_sev = self._visit_min_severity()
         accepted = bool(ok) and severity is not None and severity >= min_sev
         if token["kind"] == "followup":
-            self._visit_followup_resolve(token, accepted, severity)
+            # B-HIGH-1: keep-or-release on whether it was SENT. A follow-up
+            # demoted below MIN_SEVERITY after reservation (VLM enforce) still
+            # went out and still uses its camera's slot.
+            self._visit_followup_resolve(token, bool(ok), severity)
             return
         if token["kind"] == "breakthrough":
             rec = token.get("record")
@@ -3348,8 +3357,11 @@ class PerimeterAlertManager:
     # increments visit_far_unalerted and may page the D4 trip-wire.
     _FOLLOWUP_COUNTED_REASONS = frozenset({
         "followup_visit_cap", "followup_lookup_failed",
-        "followup_pending_window", "followup_reserved_elsewhere",
+        "followup_pending_window", "followup_dispatch_failed",
     })
+    # `followup_reserved_elsewhere` is recorded but NOT counted (A-MED-2 /
+    # B-MED-2): the in-flight set is keyed by camera, so it only ever means a
+    # car and a person on the SAME camera, which is already being alerted.
 
     @staticmethod
     def _followups_on() -> bool:
@@ -3399,6 +3411,9 @@ class PerimeterAlertManager:
                 return "near"
             if not linker.in_graph(cam_key):
                 return "far"
+            # NB: adjacent_cameras swallows its own exception and returns an
+            # empty set, which reads as "far" here: that failure mode fails
+            # toward alerting, never toward silence.
             if min_hops >= 2 and (
                 set(linker.adjacent_cameras(cam_key)) & set(person_set)
             ):
@@ -3449,25 +3464,39 @@ class PerimeterAlertManager:
         v["followup_cameras"][cam_key] = v["followup_cameras"].get(cam_key, 0) + 1
         v["followup_count"] += 1
         v["followup_inflight"].add(cam_key)
+        # B-MED-3: a PERSON follow-up in flight keeps the visit open (as a
+        # fold does), so its resolve lands on THIS visit. A car never extends
+        # the visit (plan §3.3) and its resolve never touches the record.
+        if kind == "person" and now > v["last_seen_at"]:
+            v["last_seen_at"] = now
         tok = self._visit_token("followup", severity, now, cam_key)
         tok["record"] = v
         tok["followup_kind"] = kind
         return tok
 
     def _visit_followup_resolve(
-        self, token: dict[str, Any], accepted: bool, severity: Severity | None,
+        self, token: dict[str, Any], sent: bool, severity: Severity | None,
     ) -> None:
         rec = token.get("record")
         cam = token["camera"]
         if rec is not None:
             self._visit_followup_fields(rec)
             rec["followup_inflight"].discard(cam)
-        if accepted:
+        if sent:
             if token.get("followup_kind") == "vehicle":
                 # M1: a car never grows the person set or the visit.
                 self._visit_stats["visit_followups_vehicle"] += 1
-            else:
-                self._visit_accept(token["at"], severity, cam)
+            elif rec is not None:
+                # The person is now part of THIS visit (the one that made the
+                # reservation; B-MED-3 kept it open, so no second visit is
+                # ever created here - _visit_accept is not used).
+                # last_seen_at was already moved to the token time at reserve
+                # (B-MED-3). Severity: an M2 held follow-up recomputes it in
+                # its transfer run, which can exceed the visit's ceiling (the
+                # house went away meanwhile) - then the visit is raised.
+                rec["cameras_seen"].add(cam)
+                if severity is not None and severity > rec["max_severity_sent"]:
+                    rec["max_severity_sent"] = severity
                 self._visit_stats["visit_followups_person"] += 1
             return
         # Failed: release, but only on the visit that made the reservation.
@@ -3499,6 +3528,8 @@ class PerimeterAlertManager:
                 self._visit_note_outcome(outcome, cam, now)
             return False
         if not self._active or getattr(self.hass, "is_stopping", False):
+            self._followup_lost(cam, held["entity_id"], held["severity"], v,
+                                "followup_dispatch_failed")
             return False
         tok = self._visit_followup_reserve(
             v, cam, "person", held["severity"], held["at"],
@@ -3511,7 +3542,23 @@ class PerimeterAlertManager:
         if self._visit_spawn_transfer(held, tok):
             return True
         self._visit_resolve(tok, ok=False, severity=None)
+        self._followup_lost(cam, held["entity_id"], held["severity"], v,
+                            "followup_dispatch_failed")
         return False
+
+    def _followup_lost(
+        self, cam_key: str, entity_id: str, severity: Severity,
+        v: dict[str, Any] | None, reason: str, kind: str = "person",
+    ) -> None:
+        """B-LOW-4 / C: a reserved (far) follow-up that will never send
+        (NM absent/disabled, stopping, transfer not scheduled): record and
+        count it (INV-NO-SILENCE-5)."""
+        now = dt_util.now()
+        self._visit_record(
+            cam_key, entity_id, now, reason, severity, suppressed=True,
+            followup=self._followup_inputs(v, kind, "far"),
+        )
+        self._visit_note_outcome(reason, cam_key, now)
 
     def _visit_seed_from_track(
         self, v: dict[str, Any], cam_key: str, at: datetime,
@@ -4496,13 +4543,26 @@ class PerimeterAlertManager:
         if pending is not None and (
             (now - pending["at"]).total_seconds() < float(PERIMETER_VISIT_GAP_S)
         ):
-            self._visit_record(
-                cooldown_key, sensor_entity_id, now,
-                "followup_pending_window", pending["severity"],
-                suppressed=True,
-                followup=self._followup_inputs(self._visit, "vehicle", "unknown"),
+            # A-MED-1: far-check against the pending opener's camera (plus the
+            # open visit's person set, if any); only a FAR car is a loss.
+            pset = {pending["camera"]}
+            if self._visit is not None and self._visit_is_open(now):
+                pset |= set(self._visit["cameras_seen"])
+            pstatus = self._visit_far_status(
+                cooldown_key, pset, self._followup_reach("vehicle"),
             )
-            self._visit_note_outcome("followup_pending_window", cooldown_key, now)
+            preason = {
+                "far": "followup_pending_window",
+                "near": "vehicle_near",
+                "off_no_map": "followup_off_no_map",
+                "lookup_failed": "followup_lookup_failed",
+            }[pstatus]
+            self._visit_record(
+                cooldown_key, sensor_entity_id, now, preason,
+                pending["severity"], suppressed=True,
+                followup=self._followup_inputs(self._visit, "vehicle", pstatus),
+            )
+            self._visit_note_outcome(preason, cooldown_key, now)
             return
         if not self._visit_is_open(now):
             return  # no visit: no change (no row, no dispatch)
@@ -4536,6 +4596,8 @@ class PerimeterAlertManager:
                     "PerimeterAlertManager: car follow-up on %s but NM not "
                     "configured — skipping.", sensor_entity_id,
                 )
+                self._followup_lost(cooldown_key, sensor_entity_id, severity,
+                                    v, "followup_dispatch_failed", "vehicle")
                 return
             title, message = self._visit_followup_text(
                 "vehicle", v, cooldown_key, sensor_entity_id, now,
