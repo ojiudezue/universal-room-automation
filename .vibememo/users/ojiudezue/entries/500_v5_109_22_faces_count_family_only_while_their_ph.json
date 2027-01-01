@@ -1,0 +1,25 @@
+{
+  "format_version": "2.1",
+  "entry_id": "500",
+  "author": "ojiudezue",
+  "session_id": "claude_20270101_105116_ship_v5_109_22",
+  "timestamp": "2027-01-01T10:51:16Z",
+  "type": "reasoning",
+  "weight": "significant",
+  "title": "v5.109.22 shipped: Faces count family only while their phone says home; no Away at wake-up in slept-in zones; no false battery-export alert",
+  "summary": "Faces count family only while their phone says home; no Away at wake-up in slept-in zones; no false battery-export alert",
+  "why": "Frigate named strangers as family at 86-100% while the family was in Lagos; URA's only guard vetoed a face when the person read exactly not_home, and iCloud3 parks Oji's phone in StatZon zones ~85% of his away time, so a false Oji face could switch the house from Away to Home (12-23). The strict rule reuses the existing GPS+BLE trust reader instead of duplicating the BLE census path (operator re-picked strict after the plan review). The same zone audit exposed a 30-minute alarm blind spot from any zone entry; gated by distance. The overnight candidate's wake-up Away fix addresses daily harm at Wigton and rides with operator approval.",
+  "implications": "Shipped FRIGATE-FACE-MISLABEL-OJI-1, HVAC-STALE-FAILSAFE-WAKE-AWAY-1, DTG-UNREACHABLE-FALSE-PAGE-1 at v5.109.22; card(s) sit shipped_organic pending validation. Acceptance in README_v5.109.22.md (Live criteria).",
+  "revisit_trigger": "If a resident at home reads unknown/zone for long enough to hold unidentified_count high, or the departure identity attach rate drops after deploy, re-check the strict rule; if PERSON-TRUST-BLE-HOME-ONE-WAY-1 measures material minutes, revisit the trust reader.",
+  "refs": {
+    "cards": [
+      "FRIGATE-FACE-MISLABEL-OJI-1",
+      "HVAC-STALE-FAILSAFE-WAKE-AWAY-1",
+      "DTG-UNREACHABLE-FALSE-PAGE-1"
+    ],
+    "docs": [
+      "docs/readmes/README_v5.109.22.md"
+    ],
+    "release_notes": "Face-trust home rule at the census, body cancel, egress identity, perimeter de-escalation and naming; named zones count as away at person edges; zone expected arrivals only within 2 km of home. HVAC stale-occupancy clock pinned during sleep. DTG export alert held while the switch is unreadable after an OFF reading."
+  }
+}
