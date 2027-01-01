@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2027-01-01T03:09:37-06:00_ - _Data commit: `c279d4f6f53d`_ - _last_reconciled: 2027-01-01_
+_Generated: 2027-01-01T03:12:56-06:00_ - _Data commit: `ed51fe4a6993`_ - _last_reconciled: 2027-01-01_
 
 
 ## Columns
@@ -10,7 +10,7 @@ _Generated: 2027-01-01T03:09:37-06:00_ - _Data commit: `c279d4f6f53d`_ - _last_r
 | Column | Count |
 |---|---:|
 | 📥 Inbox | 0 |
-| 🔬 Investigating | 1 |
+| 🔬 Investigating | 0 |
 | 🧭 Pre-planning | 14 |
 | 📝 Planned | 31 |
 | 🔨 In progress | 3 |
@@ -19,25 +19,17 @@ _Generated: 2027-01-01T03:09:37-06:00_ - _Data commit: `c279d4f6f53d`_ - _last_r
 | ⏳ Waiting on me (Claude) | 3 |
 | 🚀 Shipped (organic open) | 15 |
 | 🅿️ Parked | 168 |
-| ✅ Done | 575 |
+| ✅ Done | 576 |
 
 ## 📥 Inbox (0)
 _raw capture_
 
 _(none)_
 
-## 🔬 Investigating (1)
+## 🔬 Investigating (0)
 _measuring; truth not yet known_
 
-### `ICLOUD3-STATZONE-PRESENCE-AUDIT-1` - iCloud3 puts a person in a moving 'stationary zone' (person.oji_udezue = StatZon2 while in Lagos) -> check every URA reader of person/phone state treats it as away, not home or unknown — _#1 · WSJF 5.3 · v8 tc6 u2 /e3_
-thread: **presence** - status: **investigating** - approval: **explicit**
-_created 2027-01-01 03:06 · initial_
-- **Problem / Solution:**
-  - Problem: the phone tracker (iCloud3) parks a person in a temporary zone named StatZon1/2/... when they sit still somewhere away from home, so their status reads that zone name instead of 'away'. Any URA code that only treats the exact wo...
-- **Origin:** 2027-01-01 - Found while verifying the face-label guard: person.oji_udezue = StatZon2 (zone.ic3_stationary_2, radius 64 m) while the family is in Lagos
-- **Why:** Presence is the input to house state, HVAC, census and security. A zone name that reads as 'not away' can hold the house in Home or count a false face.
-- **Next:** Me: read-only probe (code readers + 30 days of recorder), then fix list.
-- **Tags:** measure-before-build, institutional-context, registry-not-names
+_(none)_
 
 ## 🧭 Pre-planning (14)
 _idea being decomposed_
@@ -380,10 +372,11 @@ _created 2026-12-05 18:25 · updated 2026-12-06 02:02 · refined_
 
 ### `FRIGATE-FACE-MISLABEL-OJI-1` - Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor 'Oji' hits on 10-24 while Oji was on a flight — _#8 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **identity** - status: **planned**
-_created 2026-10-24 · updated 2027-01-01 03:12 · refined ×1_
+_created 2026-10-24 · updated 2027-01-01 03:27 · refined ×1_
 - **Why:** Face identity feeds census (identified/unidentified), GUEST detection, path-alpha face latch and perimeter alerts; a wrong name can hold the house home or hide an unknown person.
-- **Next:** Me: plan A (Tier 2-DB) as a reuse of persons_home_for_trust at: census face guard (_face_latch_veto_source), interior body cancel, egress/perimeter known-person demote; fold in any StatZon findings from ICLOUD3-STATZONE-PRESENCE-AUDIT-1.
-- **Forensic keys (16):**
+- **Next:** Me: ura-planner writes PLANNING_face_trust_home_rule_and_zone_edges.md (Tier 2-DB, house state); plan review; build.
+- **Forensic keys (17):**
+  - `statzone_fold_2027_01_01`: From ICLOUD3-STATZONE-PRESENCE-AUDIT-1: scope adds (a) egress veto transit_validator.py:2434 (same face-trust rule, home-positive) and (b) three edge sites that miss home<->StatZon transitions: security_garage_auto.py:1324 departure, sec...
   - `prior_art_2027_01_01`: REUSE, no new helper (operator asked 'we have a presence fusion primitive?'). person_coordinator.py:144 person_state_for_trust (phone GPS + own-BLE overrule via PersonTrackingCoordinator.effective_person_state) and :168/:181 persons_home...
   - `operator_2027_01_01_scope`: Alert softening (egress known-person demote to LOW, perimeter_alert.py ~:6333): 'Keep this one' -> clarified 'Keep the new rule on it'. Scope of A = census face count + interior body cancel + egress/perimeter known-person demote, all gat...
   - `verified_2027_01_01`: Code DOES have a phone-away guard: camera_census.py _face_latch_veto_source (~:6152) drops a face only when person.<slug> is exactly 'not_home' (or the BLE overrule says not_home); missing/unknown/unavailable/named zone = counted (fail-o...
@@ -4956,8 +4949,21 @@ _created 2026-12-25 18:16 · updated 2026-12-30 02:27 · initial_
   - `measured_2026_12_30`: Now three false pages (12-26, 12-27, 12-29), one per episode, so the revival trigger has still not fired. The false alert itself is fixed on its own card, DTG-UNREACHABLE-FALSE-PAGE-1.
   - `residual_2026_12_30_summer`: Found while fixing the alert: three unreadable ticks (about 15 min) also mark the export leg unhealthy for the rest of the day. In summer a short morning cloud drop would cancel that afternoon's peak export even though the switch was fin...
 
-## ✅ Done (575)
+## ✅ Done (576)
 _closed, evidence in refs_
+
+### `ICLOUD3-STATZONE-PRESENCE-AUDIT-1` - iCloud3 puts a person in a moving 'stationary zone' (person.oji_udezue = StatZon2 while in Lagos) -> check every URA reader of person/phone state treats it as away, not home or unknown — _WSJF 5.3 · v8 tc6 u2 /e3_
+thread: **presence** - status: **done** - approval: **explicit**
+_created 2027-01-01 03:06 · updated 2027-01-01 03:27 · refined_
+- **Problem / Solution:**
+  - Problem: the phone tracker (iCloud3) parks a person in a temporary zone named StatZon1/2/... when they sit still somewhere away from home, so their status reads that zone name instead of 'away'. Any URA code that only treats the exact wo...
+- **Origin:** 2027-01-01 - Found while verifying the face-label guard: person.oji_udezue = StatZon2 (zone.ic3_stationary_2, radius 64 m) while the family is in Lagos
+- **Why:** Presence is the input to house state, HVAC, census and security. A zone name that reads as 'not away' can hold the house in Home or count a false face.
+- **Next:** None; fixes ride FRIGATE-FACE-MISLABEL-OJI-1.
+- **Tags:** measure-before-build, institutional-context, registry-not-names
+- **Forensic keys (2):**
+  - `verdict_2027_01_01`: CONFIRMED, folded into FRIGATE-FACE-MISLABEL-OJI-1. Audit docs/planning/AUDIT_icloud3_stationary_zone_presence_2027_01_01.md. No person has an iCloud3 tracker; Oji's zone state comes from his mobile_app GPS resolved against iCloud3's zon...
+  - `residual_2027_01_01`: Adjacent, not yet carded: five 24-33 ms person X->home->X flashes 11-15..12-15 each logged as a counted arrival; cause not established (audit section on flashes).
 
 ### `PANEL-CAMS-NEW-ROOMS-PRESENCE-1` - Three new wall-panel cameras (Study B, Media Room, Entry) are in Frigate but no URA room uses them -> add each one's person sensor to its room's presence list — _WSJF 8.0 · v4 tc2 u2 /e1_
 thread: **presence** - status: **done** - approval: **implied**
