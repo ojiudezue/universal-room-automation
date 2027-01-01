@@ -3917,6 +3917,9 @@ class URAPersonsInHouseSensor(_CensusBaseSensor):
     # recorder (this sensor records every tick).
     _unrecorded_attributes = frozenset({
         "face_dropped_ble_overrule_count",
+        # FRIGATE-FACE-MISLABEL-OJI-1 D1/D2 per-tick counters.
+        "face_dropped_by_reason",
+        "body_cancel_refused_by_reason",
         # FACE-SOURCE-REGISTRY-DISCOVERY-1 per-tick diagnostics.
         "face_source_registry_hits",
         "face_source_pattern_fallbacks",
@@ -4079,6 +4082,19 @@ class URAPersonsInHouseSensor(_CensusBaseSensor):
                 attrs["face_dropped_ble_overrule_count"] = int(
                     getattr(census, "_face_dropped_ble_overrule_count", 0) or 0
                 )
+                # FRIGATE-FACE-MISLABEL-OJI-1 D1/D2: per-tick drops / refused
+                # interior body cancels, by reason (display).
+                # Rule switched off: not published (develop attributes).
+                from . import const as _ura_const_mod  # noqa: PLC0415
+                if _ura_const_mod.FACE_TRUST_REQUIRES_HOME:
+                    try:
+                        _ft = census.face_trust_counters()
+                    except Exception:  # noqa: BLE001 — display only
+                        _ft = {}
+                    attrs["face_dropped_by_reason"] = _ft.get(
+                        "face_dropped_by_reason", {})
+                    attrs["body_cancel_refused_by_reason"] = _ft.get(
+                        "body_cancel_refused_by_reason", {})
                 # FACE-SOURCE-REGISTRY-DISCOVERY-1 D2/D3: per-tick face-source
                 # discovery diagnostics (lookup counts, not producer health).
                 for _fs_key in (

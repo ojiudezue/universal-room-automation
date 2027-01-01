@@ -163,6 +163,7 @@ alert severity / mute. #5 -> message text. #1b -> NM "where is X" reply + interi
 | Garage depart hold start `security_garage_auto.py:1324` | `old == home and new == not_home` | `is_departure_edge(old, new)` | Security/comfort (garage close) |
 | Garage hold cancel `:1316` | any `new != not_home` cancels | cancel only if `not is_away_reading(new)` (so `not_home -> StatZon` keeps the hold; `unknown` cancels, as today) | same |
 | Garage confirm `:1340` + `stale_source_departure:129` | `== not_home` | `is_away_reading` | same |
+| Garage home edge `security_garage_auto.py:1312` (`auto_open.note_home_edge`: lead-watch `_note_arrival` + door-pairing learning; added in the review fix-up, A-1) | `new == home and old not in (home, None)` (so `unknown` / `unavailable -> home` counted) | `is_arrival_edge(old, new)` | Comfort/security (garage auto-open arrival evidence) |
 | Security expected arrival `security.py:2512` | `not_home -> home` | `is_arrival_edge(old, new)` | Security (alarm sanction) |
 | Security approach `security.py:2520-2528` | `not_home -> any zone` adds 30 min | INV-APPROACH (distance gate) | Security (alarm sanction) |
 | Presence geofence leave `presence.py:5726` | `home -> not_home` | `is_departure_edge(old, new)` then `handle_geofence_event(entity_id, "not_home")` (the string `handle_geofence_event` dispatches on, `presence.py:10118-10124`) | Trust trigger (inference latency) |

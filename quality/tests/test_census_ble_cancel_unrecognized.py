@@ -217,6 +217,8 @@ def _make_census(
     person_coordinator: Optional[_StubPersonCoordinator] = None,
     *,
     room_config: Optional[list[tuple[str, str]]] = None,
+    tracked: Optional[list[str]] = None,
+    extra_options: Optional[dict[str, Any]] = None,
 ) -> PersonCensus:
     """Real ``PersonCensus`` wired to stubbed hass / camera_manager / person_coord.
 
@@ -238,6 +240,10 @@ def _make_census(
         ura_const.CONF_CAMERA_PERSON_ENTITIES: list(cameras.keys()),
         ura_const.CONF_ENHANCED_CENSUS: True,
     }
+    if tracked is not None:
+        integration_entry.options["tracked_persons"] = list(tracked)
+    if extra_options:
+        integration_entry.options.update(extra_options)
     entries.append(integration_entry)
 
     for room_name, area_id in room_config or []:
@@ -437,7 +443,11 @@ MATRIX = [
     (1, 0, 1, 0, "row1_resident_alone_face_missed"),
     (1, 1, 1, 0, "row2_resident_face_matched"),
     (2, 0, 1, 1, "row3_resident_plus_guest"),
-    (2, 1, 1, 0, "row4_double_cover_known_limitation"),
+    # FRIGATE-FACE-MISLABEL-OJI-1: the face names tracked resident oji
+    # (HOME) and BLE places a DIFFERENT resident here, so two cancels are two
+    # people (0). The same-person double cover is fixed and pinned in
+    # test_face_trust_home_rule.py::test_body_cancel_not_double_with_ble.
+    (2, 1, 1, 0, "row4_face_plus_other_resident_ble"),
     (2, 0, 2, 0, "row5_two_residents_no_face"),
     (3, 0, 1, 2, "row6_one_resident_two_guests"),
     (1, 0, 0, 1, "row7_pure_guest_still_detected"),
@@ -459,6 +469,7 @@ def test_matrix(pc: int, fresh_face: int, ble_here: int, expected: int, label: s
         states[pc_sensor] = _make_person_count_state(pc)
         if fresh_face:
             states[face_sensor] = _make_face_state("oji_udezue", last_changed=_fresh())
+            states["person.oji_udezue"] = _make_face_state("home")
         else:
             states[face_sensor] = _make_face_state("unknown")
 
@@ -473,6 +484,7 @@ def test_matrix(pc: int, fresh_face: int, ble_here: int, expected: int, label: s
         cameras, states,
         person_coordinator=pc_stub,
         room_config=[("Kitchen", "a1")],
+        tracked=["person.oji_udezue"],
     )
 
     result = census._get_unrecognized_camera_count()

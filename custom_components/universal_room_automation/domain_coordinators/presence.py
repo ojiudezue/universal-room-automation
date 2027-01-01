@@ -73,6 +73,7 @@ from ..const import (
 )
 from .. import const as _ura_const  # ZONE_OCCUPANCY_PER_ENTITY_ENABLED (attr read, §R3.2.2)
 from ..person_sighting import PersonSightingProducer  # FACE-ARRIVAL-REBUILD-1 D1
+from ..arrival_edges import is_departure_edge  # ICLOUD3-STATZONE-PRESENCE-AUDIT-1 D4
 from .base import BaseCoordinator, CoordinatorAction, Intent, Severity
 from .coordinator_diagnostics import (
     AnomalyDetector,
@@ -5723,7 +5724,9 @@ class PresenceCoordinator(BaseCoordinator):
                         person_entity=entity_id, source="geofence",
                     ),
                 )
-        elif new_zone == "not_home" and old_zone == "home":
+        # ICLOUD3-STATZONE-PRESENCE-AUDIT-1 D4: `home -> <named zone>` is a
+        # leave too; handle_geofence_event dispatches on the "not_home" string.
+        elif is_departure_edge(old_zone, new_zone):
             self.handle_geofence_event(entity_id, "not_home")
 
     # ------------------------------------------------------------------

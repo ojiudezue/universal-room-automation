@@ -203,7 +203,10 @@ def _census(states: dict, *, er_=None, dr_=None, cameras=None, aliases=None,
                                               "person.ziri", "person.ezinne"),
             monkeypatch=None, resolver: Any = "build", interior=None):
     hass = make_hass()
-    hass.states.get = lambda eid: states.get(eid)
+    # FRIGATE-FACE-MISLABEL-OJI-1: tracked residents read HOME unless the test
+    # sets their person.* (a resident's face counts only while HOME).
+    _homes = {str(t): _state("home") for t in tracked}
+    hass.states.get = lambda eid: states.get(eid, _homes.get(eid))
     entry = MagicMock()
     entry.data = {ura_const.CONF_ENTRY_TYPE: ura_const.ENTRY_TYPE_INTEGRATION}
     entry.options = {
@@ -824,6 +827,9 @@ def test_persons_in_house_unrecorded_attributes_exact():
     from custom_components.universal_room_automation import sensor as sensor_mod
     assert sensor_mod.URAPersonsInHouseSensor._unrecorded_attributes == frozenset({
         "face_dropped_ble_overrule_count",
+        # FRIGATE-FACE-MISLABEL-OJI-1 D1/D2 per-tick counters.
+        "face_dropped_by_reason",
+        "body_cancel_refused_by_reason",
         "face_source_registry_hits",
         "face_source_pattern_fallbacks",
         "face_source_pattern_fallback_stems",

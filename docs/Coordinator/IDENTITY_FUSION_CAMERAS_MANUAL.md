@@ -202,7 +202,7 @@ per-person state and stamps `person_visits` on room transitions
   `person_coordinator.py:67`) prevents a boot-tick with an empty
   scanner fleet from wrongly attributing BLE-silent-away to a person.
 
-**Person entity on a miss (LAYER-LEAK-CLEANUP-1 L4, 2026-11-19, branch `feature/layer-l4-veto-miss-path`):** the five identity vetoes (`is_face_leg_person_vetoed`, `face_person_would_be_vetoed`, `_get_face_recognized_person_names`, `_derive_ble_crossing_trackers`, egress `_resolve_egress_face_identity_ex`) read the person through `person_ids.person_entity_for_slug`: exact `person.<slug>` first (unchanged); only when that state is missing, the ONE HA `person` entity whose id or `friendly_name` has the same `slug_of`. Zero or several matches keep today's fail-open answer. Hits/misses are counted in `get_layer_diagnostics()` (`person_entity_fallback_hits` / `_misses`) and each hit is debug-logged. Code wins over this note.
+**Person entity on a miss (LAYER-LEAK-CLEANUP-1 L4, 2026-11-19, branch `feature/layer-l4-veto-miss-path`):** the four identity vetoes (`face_person_would_be_vetoed`, `_get_face_recognized_person_names`, `_derive_ble_crossing_trackers`, egress `_resolve_egress_face_identity_ex`; the fifth, `is_face_leg_person_vetoed`, had no production caller and was deleted by FRIGATE-FACE-MISLABEL-OJI-1) read the person through `person_ids.person_entity_for_slug`: exact `person.<slug>` first (unchanged); only when that state is missing, the ONE HA `person` entity whose id or `friendly_name` has the same `slug_of`. Zero or several matches: the three FACE sites now fail CLOSED (no resolvable person = not home, FRIGATE-FACE-MISLABEL-OJI-1 §4.5 below); `_derive_ble_crossing_trackers` keeps its no-guess answer (no trackers). Hits/misses are counted in `get_layer_diagnostics()` (`person_entity_fallback_hits` / `_misses`) and each hit is debug-logged. Code wins over this note.
 
 ### 2.2 Frigate exterior faces (`sensor.<cam>_last_recognized_face[_2]`)
 
@@ -416,9 +416,13 @@ NAME on the SAME camera stem within `FACE_MATCH_WINDOW_S` (currently
   face timestamped AFTER the crossing is treated as stale, not
   "future-fresh").
 - Canonicalization to URA person-slug via `_canonical_person_slug`.
-- Fail-open person-tracker veto: if `person.<slug>` state is
-  `not_home`, drop the recognition even if the face sensor is
-  currently reporting the name (stale-face latch guard).
+- Person-tracker veto (FRIGATE-FACE-MISLABEL-OJI-1, 2027-01-01, replaces the fail-open
+  raw `not_home` test): a TRACKED resident's face attaches only while the census face home
+  rule reads HOME (`EgressDirectionTracker._face_home_veto` -> `PersonCensus.face_home_decision`:
+  trust state exactly `home`); `not_home`, a named zone, unknown / unavailable, a missing
+  `person.*` or a BLE-overruled home -> outcome `vetoed`, `person_state` = the trust value.
+  Non-resident slugs (known face guests) keep the raw `not_home` test. Kill switch
+  `FACE_TRUST_REQUIRES_HOME` (rung 1) False = the old raw test.
 
 Emits `ura_person_egress_event` bus event with fields `direction`,
 `egress_camera`, `timestamp`, `person_id`, `confidence`. Persists to
@@ -642,7 +646,16 @@ under `gate_decisions_by_camera`:
   transitions within 600 s of setup are ignored; interior room hops never count
   — review B-MED-2); LOW when unknown and not
   corroborated by the other NVR family while it is live; contextual severity
-  otherwise. A face alone, or a latched name, never demotes.
+  otherwise. A face alone, or a latched name, never demotes. **Home rule
+  (FRIGATE-FACE-MISLABEL-OJI-1, 2027-01-01):** in every branch (egress event,
+  synthetic + arrival, face leg, face + arrival) a TRACKED resident's slug
+  demotes only while that resident's trust state reads exactly `home`
+  (`_resident_face_blocked` -> `PersonCensus.face_home_veto_reason`); known face
+  guests are unchanged. The same function feeds the follow-up below. The
+  perimeter "Identified: X" text skips a resident who is not HOME (operator:
+  "drop the name when away"); text only, severity untouched. The scoped egress
+  mute below needs no change: a crossing for a non-HOME resident is vetoed at
+  transit, carries no `person_id`, and refuses with the veto reason.
 - **"That was <name>" follow-up (v5.107.5,
   `switch.ura_perimeter_identity_followup`, ON).** When a dual-role alert was
   dispatched above LOW with D10.5 reason `egress_unknown_corroborated` or
@@ -1066,8 +1079,12 @@ identity was corroborated:
   latch also drops a face for a GPS+BLE adult the BLE-leads rule overruled
   (`person_coordinator.person_state_for_trust` → `not_home`), while switch BLE Leads Home/Away is on
   and rung-1 `CENSUS_FACE_LATCH_FOLLOWS_BLE_LEADS` is True. BLE decides presence; face confirms.
-  The egress face-leg veto and `transit_validator` stay on raw state; a mislabelled entry crossing
-  can still register a slug via the egress union.
+  SUPERSEDED 2027-01-01 (FRIGATE-FACE-MISLABEL-OJI-1): the latch, the sighting hint, the interior
+  body cancel, the egress veto (`transit_validator`), the perimeter D10.5 demote and the perimeter
+  "Identified:" text all require the resident's trust state to read exactly `home` (one predicate,
+  `PersonCensus.face_home_veto_reason`); per-tick `face_dropped_by_reason` and
+  `body_cancel_refused_by_reason` on `sensor.universal_room_automation_persons_in_house`
+  (unrecorded). A mislabelled entry crossing for an away resident no longer registers a slug.
 
 ### 5.5 Consumer map + doctrine
 

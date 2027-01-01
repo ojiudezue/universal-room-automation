@@ -206,10 +206,11 @@ class TestFaceCrossCheckBehavioral:
             "(stale-face-latch guard)"
         )
 
-    def test_face_recognized_fail_open_when_person_entity_missing(self):
-        """No `person.<slug>` entity → include (conservative fail-open)."""
+    def test_face_recognized_fails_closed_when_person_entity_missing(self):
+        """FRIGATE-FACE-MISLABEL-OJI-1 (was fail-open): no `person.<slug>`
+        entity -> the resident is not HOME -> the face is dropped."""
         census, now = _make_census_with_person(None)
         result = census._get_face_recognized_person_names(now)
-        assert "oji_udezue" in result, (
-            "Missing person.<slug> must fail-open (include)"
+        assert "oji_udezue" not in result, (
+            "Missing person.<slug> must fail closed (drop)"
         )

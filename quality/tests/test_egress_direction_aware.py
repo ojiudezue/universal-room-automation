@@ -46,17 +46,19 @@ FIXTURE = [
     ("entry_vetoed_syn_09", "entry", "not_home", "two_cams_synthetic"),
 ]
 
-# Hand-derived develop outputs per crossing:
+# Hand-derived outputs per crossing (develop, amended by the face home rule):
 # (person_id, identity_confidence, agreement_class, synthetic_flag,
 #  outcome label, notification title, census call)
 EXPECTED = {
     "entry_home": ("oji_udezue", 0.6, "single_source", False, "attached", "Someone arrived", ("register", "oji_udezue", "face")),
     "entry_not_home": (None, None, "single_source", False, "vetoed", "Someone arrived", None),
-    "entry_zone": ("oji_udezue", 0.6, "single_source", False, "attached", "Someone arrived", ("register", "oji_udezue", "face")),
-    "entry_unknown": ("oji_udezue", 0.6, "single_source", False, "attached", "Someone arrived", ("register", "oji_udezue", "face")),
+    # FRIGATE-FACE-MISLABEL-OJI-1: a named zone / unknown is not HOME, so the
+    # face home rule vetoes these three (develop attached them).
+    "entry_zone": (None, None, "single_source", False, "vetoed", "Someone arrived", None),
+    "entry_unknown": (None, None, "single_source", False, "vetoed", "Someone arrived", None),
     "exit_home": ("oji_udezue", 0.6, "single_source", False, "attached", "Someone left", ("evict", "oji_udezue")),
     "exit_not_home": (None, None, "single_source", False, "vetoed", "Someone left", None),
-    "exit_zone": ("oji_udezue", 0.6, "single_source", False, "attached", "Someone left", ("evict", "oji_udezue")),
+    "exit_zone": (None, None, "single_source", False, "vetoed", "Someone left", None),
     "entry_vetoed_075": (None, None, "single_source", False, "vetoed", "Someone arrived", None),
     "entry_vetoed_syn_09": (None, None, "single_source", False, "vetoed", "Someone arrived", None),
 }

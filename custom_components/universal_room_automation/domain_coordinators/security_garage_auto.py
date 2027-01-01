@@ -1309,11 +1309,20 @@ class GarageAutoController:
             return
         new_s = new.state
         old_s = getattr(old, "state", None)
-        if new_s == "home" and old_s not in ("home", None) and self.auto_open is not None:
+        from ..arrival_edges import (  # noqa: PLC0415
+            is_arrival_edge, is_away_reading, is_departure_edge,
+        )
+        # ICLOUD3-STATZONE-PRESENCE-AUDIT-1 D4 (review A-1): only a real
+        # arrival (not_home / named zone -> home) is a home edge; an
+        # unknown / unavailable -> home restore is not.
+        if is_arrival_edge(old_s, new_s) and self.auto_open is not None:
             self.auto_open.note_home_edge(pid, self._now())
+
         hold = self._depart_hold.get(pid)
         if hold is not None:
-            if new_s != "not_home":
+            # ICLOUD3-STATZONE-PRESENCE-AUDIT-1 D4: a named zone is away, so
+            # `not_home -> <zone>` keeps the hold; home / unknown cancel.
+            if not is_away_reading(new_s):
                 # A blip back inside the hold: the departure never happened.
                 self._depart_hold.pop(pid, None)
                 try:
@@ -1321,7 +1330,8 @@ class GarageAutoController:
                 except Exception:  # noqa: BLE001
                     pass
             return
-        if old_s != "home" or new_s != "not_home":
+        # D4: `home -> not_home` or `home -> <named zone>` starts the hold.
+        if not is_departure_edge(old_s, new_s):
             return
         edge_at = self._now()
 
@@ -1334,10 +1344,13 @@ class GarageAutoController:
         self._depart_hold[pid] = {"edge_at": edge_at, "unsub": unsub}
 
     def _confirm_departure(self, pid: str, edge_at: datetime) -> None:
-        from ..arrival_edges import stale_source_departure  # noqa: PLC0415
+        from ..arrival_edges import (  # noqa: PLC0415
+            is_away_reading, stale_source_departure,
+        )
 
         st = self._hass.states.get(pid)
-        if st is None or st.state != "not_home":
+        # D4: still away (not_home or a named zone) at confirm time.
+        if st is None or not is_away_reading(st.state):
             return
         if stale_source_departure(
             self._hass.states.get, pid, GARAGE_DEPART_STALE_SOURCE_S, person_state=st
