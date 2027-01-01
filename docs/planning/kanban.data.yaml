@@ -34790,7 +34790,7 @@ cards:
   INSTANCE_2026_12_23_exterior_face_put_resident_inside: "Found overnight 12-25 (HA history + URA DB). With every resident away, someone walked the property on 12-23 13:41-14:01 CST: Garage A cameras (g5_bullet, doorbell_lite) 13:41-13:45, then the back (reolink study porch, hot tub, pool equipment) 13:48-13:54, then back out past Garage A 14:00-14:01 (egress exit row 10026, conf 0.9, no person_id). Faces: g5_bullet 'Ezinne' 13:45:32, pool_equipment 'Ezinne' 13:52:33, pool_equipment 'Oji' 13:53:26; all of Oji's trackers were not_home or unknown. At 13:54:24 the house census listed identified_persons ['oji_udezue'] (frigate_count 0) for 30 min and the house went away -> arriving -> home_day 13:54:40 -> away 14:23:55. CORRECTS this card's next ('the census filtered all of them'): this one was not filtered. Note the face came from an EXTERIOR camera (pool equipment), so a sighting of a 'resident' outside became that resident inside the house. Who the visitor was (pool service, sitter) is not known. Related: CENSUS-DECONFLICTION-LEDGER-1 (one deconfliction function for sightings into the census) and CENSUS-STATIONARY-CAMERA-PHANTOM-1 recount_2026_12_25."
   title: "Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor 'Oji' hits on 10-24 while Oji was on a flight"
   thread: identity
-  status: "planned"
+  status: "waiting_operator"
   tier: 1
   created: "2026-10-24"
   updated: "2026-12-31 19:55"
