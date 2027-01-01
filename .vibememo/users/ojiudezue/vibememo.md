@@ -277,3 +277,12 @@ The operator asked that an acknowledged, still-present alarm stop paging. Three 
 **2026-12-29, sleeping is not a stuck sensor.** The stuck-sensor failsafe skipped its check overnight but kept counting, so bedrooms people slept in went to Away at wake-up. The clock is now held at zero through Sleep. Pausing it would have kept the evening hours, and a one-time reset would miss a restart at wake-up. Cost: a truly stuck sensor is released about 4 hours after waking. Built and reviewed, waiting for approval to ship. → [492](entries/492_stuck_sensor_clock_pinned_while_asleep.json)
 
 **2026-12-30, fix the alert, not the energy rule.** Three alerts said the battery export switch would not turn off; each time it was already off and only unreadable in a cloud drop. The alert is now held until the switch can be read. The same drop also cancels export for the rest of the day, which would cost money in summer. That was left alone, because it changes battery strategy and needs its own review. Built and reviewed, not shipped. → [493](entries/493_hold_only_the_false_export_alert.json)
+
+
+**2026-12-30, keep v9 as the wall panels' home.** The new Kiosk Satellite version breaks nothing in URA. Advised against a fleet-wide render scale: the panels are slow at loading pages, not drawing them, and it could push v9 into its tablet layout. → [494](entries/494_ks_1245_rollout_counsel.json)
+
+**2026-12-31, one follow-up for a new arrival.** One alert per visit hid a car and person at the front, five minutes after an alert at the back. A new arrival in a different part of the property now breaks through, capped at two per visit, while nearby cameras stay folded so the 12-22 storm does not return. → [495](entries/495_v5_109_21_outdoor_alerts_one_follow_up_for_a_new.json)
+
+**2026-12-31, a face alone should not move the house.** Strangers were named as family at 86-100%, so a higher score threshold cannot help. The advice is to count a face only when that person's phone says home. Waiting for the operator's pick. → [496](entries/496_face_label_trust_counsel.json)
+
+**2027-01-01, maps come from history, people confirm them.** Wigton's camera map is drafted from its own sightings. At Madrone the method picked only real neighbours but missed almost half the map, so it proposes and the operator decides. → [497](entries/497_camera_map_from_history_operator_confirms.json)

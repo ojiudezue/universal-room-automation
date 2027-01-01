@@ -74,6 +74,9 @@ class DtgReconciler:
         # G3: the last _call raised but its write is observed landed.
         self._last_call_landed = False
         self._unhealthy_alert_day: date | None = None
+        # DTG-UNREACHABLE-FALSE-PAGE-1: the last definite on/off reading of
+        # the switch (None until it has been read on or off).
+        self._last_read: bool | None = None
         self.last_outcome: dict[str, Any] = {"action": "none"}
         self.write_count = 0
 
@@ -323,6 +326,11 @@ class DtgReconciler:
             self.last_outcome = {"action": "unconfigured"}
             return self.last_outcome
         today = now.date()
+        # DTG-UNREACHABLE-FALSE-PAGE-1: remember the last definite reading
+        # (every path, before any write; reads only).
+        read = self._observe(sw)
+        if read is not None:
+            self._last_read = read
         # Fix-up B-LOW-1: with Summer Peak Export OFF the schedule is the
         # operator's (Enphase app) unless URA armed it today: hands off.
         if not feature_enabled and self.armed_day != today:
@@ -387,10 +395,16 @@ class DtgReconciler:
                 self.armed_day = today
             self.last_outcome = {"action": "none", "state": observed}
             return self.last_outcome
+        if want_on:
+            # An ON attempt (even one that raises: the vendor can answer 400
+            # on a write that lands) voids the remembered OFF reading, so a
+            # drop right after it still pages. Holds across midnight too.
+            self._last_read = None
         ok = await self._call(
             "switch", "turn_on" if want_on else "turn_off", {"entity_id": sw},
         )
         landed = self._last_call_landed
+        held = False
         if want_on and ok:
             if self.closed:
                 # D-HIGH-2: torn down while the ON write was in flight.
@@ -407,11 +421,25 @@ class DtgReconciler:
             # G3: a raised write observed landed is a confirmed tick.
             self._mismatch_ticks = 0
         elif self._count_failure(today):
-            await self._alert_unhealthy(want_on)
+            if (
+                not want_on and observed is None
+                and self._last_read is False and self.armed_day != today
+            ):
+                # DTG-UNREACHABLE-FALSE-PAGE-1: the switch cannot be read
+                # (cloud drop), its last real reading was OFF and URA did not
+                # arm it today: hold the HIGH page. The latch, the retry
+                # writes and healthy() are unchanged; re-opening the alert
+                # day lets a later ON reading / failed OFF page the same day.
+                self._unhealthy_alert_day = None
+                held = True
+            else:
+                await self._alert_unhealthy(want_on)
         self.last_outcome = {
             "action": "turn_on" if want_on else "turn_off",
             "ok": ok, "observed": observed, "reason": desired[2],
         }
+        if held:
+            self.last_outcome["page_held"] = True
         return self.last_outcome
 
     async def _alert_outside(self) -> None:

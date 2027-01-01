@@ -1,6 +1,6 @@
 """Constants for Universal Room Automation."""
 #
-# Universal Room Automation vv5.109.21
+# Universal Room Automation vv5.109.22
 # Build: 2026-03-20
 # File: const.py
 # v3.3.5.1: Fixed OptionsFlow abort messages (no_zones_configured), expanded device sensors,
@@ -31,7 +31,7 @@ DOMAIN: Final = "universal_room_automation"
 
 # Integration info
 NAME: Final = "Universal Room Automation"
-VERSION: Final = "v5.109.21"
+VERSION: Final = "v5.109.22"
 
 # EC-LOADED-VS-INSTALLED-VERSION-1 — how often the on-disk manifest is re-read
 # to detect an installed-but-not-restarted deploy. Rung 1 (module constant):
@@ -5903,6 +5903,34 @@ CENSUS_FACE_RECOGNITION_WINDOW_SECONDS: Final = 1800  # 30 minutes
 # turning the whole rule off. False = raw read exactly as before (the helper
 # is never called). Read as a module attribute at call time.
 CENSUS_FACE_LATCH_FOLLOWS_BLE_LEADS: Final = True
+
+# FRIGATE-FACE-MISLABEL-OJI-1 (PLANNING_face_trust_home_rule_and_zone_edges.md
+# §3.1, operator 2027-01-01: "a face counts a person only while their person.*
+# is home", "Strict everywhere"). Rung 1: an identity-safety rule, changing it
+# should need review. True = at every face-trust site (census face latch and
+# its sighting hint, interior body cancel, egress identity attach, perimeter
+# D10.5 known-person demote, perimeter "Identified: X" naming) a face label
+# naming a TRACKED RESIDENT counts only while `person_state_for_trust` reads
+# exactly `home` for that resident (missing / unknown / unavailable /
+# not_home / any named zone / BLE-overruled home are not home). Known face
+# guests (no person.*) keep the pre-rule behaviour. KILL SWITCH: False =
+# develop behaviour at every site, byte-identical (raw not_home / overrule
+# veto, fail-open on a missing person, no double-subtraction skip, no naming
+# skip). Read as a module attribute at call time.
+FACE_TRUST_REQUIRES_HOME: Final = True
+
+# ICLOUD3-STATZONE-PRESENCE-AUDIT-1 (same plan §3.4, D4b). The security
+# coordinator's `not_home -> <named zone>` "approaching" expected arrival
+# (30 min, person-agnostic alarm sanction) is added only when the person's own
+# GPS fix on that edge (`latitude` / `longitude` attributes of the new
+# person state) lies within this many km of the HA home location
+# (`hass.config.latitude/longitude`). Rung 1: alarm-sanction geometry, review
+# to change. Default 2 km: a zone at the end of the street, under five
+# minutes' drive; every iCloud3 stationary zone seen in the 12-22..01-01
+# audit was >= 10,700 km away. KILL SWITCH: <= 0 turns the approach branch
+# OFF (no expected arrival on any zone entry); no fix on the edge also adds
+# nothing.
+SECURITY_APPROACH_ZONE_MAX_KM: Final = 2.0
 
 # WiFi guest VLAN detection
 CONF_GUEST_VLAN_SSID: Final = "guest_vlan_ssid"

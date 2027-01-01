@@ -2025,6 +2025,12 @@ class PerimeterAlertManager:
                     slug = getattr(leg, "canonical_slug", None)
                     if not slug:
                         continue
+                    # FRIGATE-FACE-MISLABEL-OJI-1 site 5 (INV-FACE (f),
+                    # operator "Drop the name when away"): never name a
+                    # resident who does not read HOME. Text only; severity
+                    # is untouched. Guests keep today's naming.
+                    if self._resident_face_blocked(census, slug):
+                        continue
                     # MEDIUM-1 fix (2026-09-06 review): freshness gate. A latched
                     # face name (Protect legs auto-reset only on Frigate, not
                     # Protect) must not annotate a stale alert hours later. Drop
@@ -6902,6 +6908,32 @@ class PerimeterAlertManager:
             _LOGGER.debug("PerimeterAlertManager: egress identity cache failed",
                           exc_info=True)
 
+    def _resident_face_blocked(self, census: Any, slug: str) -> bool:
+        """FRIGATE-FACE-MISLABEL-OJI-1 sites 4 / 5 (INV-FACE (d) / (f)): True
+        when ``slug`` is a TRACKED resident whose face may not count right
+        now (the census face home rule: person.* trust state not exactly
+        ``home``). Known face guests and every non-resident slug -> False
+        (today's behaviour). Rule off (``FACE_TRUST_REQUIRES_HOME`` False) or
+        no census -> False (develop). Reads the person only through the
+        census's public predicate (RA6). A census error fails CLOSED for a
+        resident (blocked): a de-escalation / name must not rest on a read
+        that failed."""
+        if not _const_mod.FACE_TRUST_REQUIRES_HOME or census is None:
+            return False
+        s = str(slug or "").lower()
+        if not s:
+            return False
+        try:
+            residents = {str(x).lower() for x in census.tracked_person_slugs()}
+        except Exception:  # noqa: BLE001
+            return False
+        if s not in residents:
+            return False
+        try:
+            return census.face_home_veto_reason(s) is not None
+        except Exception:  # noqa: BLE001
+            return True
+
     def _known_identity_for(
         self, cam_key: str, edge: datetime,
     ) -> tuple[str, float, str] | None:  # noqa: C901
@@ -6955,10 +6987,17 @@ class PerimeterAlertManager:
                 # face (non-face arrival edge required, below).
                 synthetic_hits.append(pid.lower())
                 continue
+            # FRIGATE-FACE-MISLABEL-OJI-1 site 4 (egress_event branch): a
+            # resident who does not read HOME never demotes.
+            if self._resident_face_blocked(census, pid):
+                continue
             if best is None or conf > best[1]:
                 best = (pid.lower(), conf, "egress_event")
         if best is None:
             for slug in synthetic_hits:
+                # Site 4 (egress_synthetic branch).
+                if self._resident_face_blocked(census, slug):
+                    continue
                 src = self._nonface_agrees(slug, edge, cam_key)
                 if src:
                     best = (slug, floor, f"egress_synthetic+{src}")
@@ -6972,6 +7011,9 @@ class PerimeterAlertManager:
             lc = getattr(leg, "last_changed", None)
             c = getattr(leg, "confidence", None)
             if not slug or slug not in known or lc is None:
+                continue
+            # Site 4 (face_leg / face+src branches).
+            if self._resident_face_blocked(census, slug):
                 continue
             try:
                 if (lc - edge).total_seconds() < -match_s:

@@ -2728,3 +2728,158 @@ def test_measure_rte_fail_closed_above_sanity_band():
     """Finding 25 (band): discharge 5.0 → D 630, denom 466.2 → 1.351 ≥ 1.2
     → None."""
     assert rm.measure_rte(*_rte_rows(2.0, 5.0))[0] is None
+
+
+# ===========================================================================
+# DTG-UNREACHABLE-FALSE-PAGE-1: hold the HIGH "not responding" page while the
+# switch is unreadable, its last real reading was OFF and URA did not arm it
+# today. Writes, the latch and healthy() are unchanged.
+# ===========================================================================
+
+_PAGE = ("Battery export schedule not responding", "high")
+_OFF = (False, None, "x")
+
+
+async def _tick(r, desired=_OFF):
+    return await r.reconcile(_JUL15_1700, desired, observation_mode=False,
+                             in_summer_peak=True)
+
+
+@pytest.mark.asyncio
+async def test_dtg_unreadable_after_off_holds_page_writes_unchanged():
+    hass = _RHass(sw="off", land=False)
+    r, notes = _rec(hass)
+    await _tick(r)                                  # last real reading: OFF
+    assert hass.calls == []
+    hass._st[_SW].state = "unavailable"
+    outs = [await _tick(r) for _ in range(6)]
+    assert notes == []
+    # same retry writes as before the change: one turn_off per tick
+    assert hass.calls == [("switch", "turn_off", {"entity_id": _SW})] * 6
+    assert r.healthy(_DAY) is False
+    assert r._mismatch_ticks == 6
+    assert [o.get("page_held", False) for o in outs] == [
+        False, False, True, True, True, True]
+    # back to OFF: no page, latch stays for the day
+    hass._st[_SW].state = "off"
+    out = await _tick(r)
+    assert notes == []
+    assert "page_held" not in out
+    assert r.healthy(_DAY) is False
+
+
+@pytest.mark.asyncio
+async def test_dtg_held_page_fires_same_day_when_switch_reads_on():
+    hass = _RHass(sw="off", land=False)
+    r, notes = _rec(hass)
+    await _tick(r)
+    hass._st[_SW].state = "unavailable"
+    for _ in range(3):
+        await _tick(r)
+    assert notes == []
+    hass._st[_SW].state = "on"                       # OFF does not land
+    await _tick(r)
+    await _tick(r)
+    assert notes == [_PAGE]
+
+
+@pytest.mark.asyncio
+async def test_dtg_unreadable_after_on_reading_pages_at_three():
+    hass = _RHass(sw="on", land=False)
+    r, notes = _rec(hass)
+    await _tick(r)                                   # reads ON (write fails)
+    hass._st[_SW].state = "unavailable"
+    await _tick(r)
+    assert notes == []
+    await _tick(r)                                   # 3rd failure
+    assert notes == [_PAGE]
+
+
+@pytest.mark.asyncio
+async def test_dtg_unreadable_since_start_pages_at_three():
+    hass = _RHass(sw="unavailable", land=False)
+    r, notes = _rec(hass)
+    for _ in range(2):
+        await _tick(r)
+    assert notes == []
+    await _tick(r)
+    assert notes == [_PAGE]
+
+
+@pytest.mark.asyncio
+async def test_dtg_unreadable_after_ura_arm_today_pages_at_three():
+    hass = _RHass(sw="off", land=False)
+    r, notes = _rec(hass)
+    await _tick(r)
+    r.armed_day = _DAY                               # URA armed it today
+    hass._st[_SW].state = "unavailable"
+    for _ in range(2):
+        await _tick(r)
+    assert notes == []
+    await _tick(r)
+    assert notes == [_PAGE]
+
+
+@pytest.mark.asyncio
+async def test_dtg_unreadable_want_on_low_page_unchanged():
+    """The ON write raises (cloud gone), so URA never armed today: the low
+    page still goes out at 3 (the hold is for OFF only)."""
+    hass = _FailHass(("switch", "turn_on"), sw="off", land=False)
+    hass._st[_DAYS[2]].state = "on"     # today's day switch already armed
+    r, notes = _rec(hass)
+    await _tick(r)
+    hass._st[_SW].state = "unavailable"
+    outs = [await _tick(r, (True, 22, "e")) for _ in range(3)]
+    # reached the final ON write site (not the arm-prep page)
+    assert [o["action"] for o in outs] == ["turn_on"] * 3
+    assert r.armed_day is None
+    assert notes == [("Battery export schedule not responding", "low")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("next_day", [False, True])
+async def test_dtg_unreadable_after_raised_on_attempt_pages(next_day):
+    """Review A MEDIUM: the ON write raises but may have landed (armed_day
+    stays unset); the cloud then drops. The stale OFF reading must not hold
+    the HIGH page, same day or past midnight."""
+    hass = _RHass(sw="off", land=False)
+    r, notes = _rec(hass)
+    real = hass.services.async_call
+
+    async def _raise_on(domain, service, data, blocking=False):
+        await real(domain, service, data, blocking=blocking)
+        if service == "turn_on" and data["entity_id"] == _SW:
+            raise RuntimeError("400")
+    hass.services.async_call = _raise_on
+    wd = _JUL15_1700.weekday()
+    hass._st[_DAYS[wd]].state = "on"
+    hass._st[_LIM].state = "22"
+    await r.reconcile(_JUL15_1700, (True, 22, "e"), observation_mode=False,
+                      in_summer_peak=True)
+    assert ("switch", "turn_on", {"entity_id": _SW}) in hass.calls
+    assert r.armed_day is None and notes == []
+    hass._st[_SW].state = "unavailable"
+    t = _JUL15_1700 + timedelta(hours=8 if next_day else 4)
+    for _ in range(3):
+        await r.reconcile(t, (False, None, "x"), observation_mode=False,
+                          in_summer_peak=False)
+    assert notes == [("Battery export schedule not responding", "high")]
+
+
+@pytest.mark.asyncio
+async def test_dtg_page_sent_today_not_repeated_after_hold():
+    hass = _RHass(sw="on", land=False)
+    r, notes = _rec(hass)
+    for _ in range(3):
+        await _tick(r)                               # ON, OFF never lands
+    assert notes == [_PAGE]
+    hass._st[_SW].state = "off"
+    await _tick(r)                                   # last reading OFF
+    hass._st[_SW].state = "unavailable"
+    for _ in range(4):
+        out = await _tick(r)
+        assert "page_held" not in out                # latch already paged
+    assert notes == [_PAGE]
+    hass._st[_SW].state = "on"
+    await _tick(r)
+    assert notes == [_PAGE]

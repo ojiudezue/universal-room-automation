@@ -112,6 +112,10 @@ def _configure_integration_entry(hass, *, enabled=True, tracked=("person.oji_ude
 def _make_census(states=None, *, enabled=True):
     hass = make_hass()
     st_map = dict(states or {})
+    # FRIGATE-FACE-MISLABEL-OJI-1: a resident's face attaches only while the
+    # person reads HOME; the residents default home unless a test sets them.
+    for _pe in ("person.oji_udezue", "person.ezinne_udezue"):
+        st_map.setdefault(_pe, _make_state("home"))
     hass.states.get = lambda eid: st_map.get(eid)
     _configure_integration_entry(hass, enabled=enabled)
     census = PersonCensus(hass, _StubCameraManager())  # type: ignore[arg-type]

@@ -192,6 +192,10 @@ def _make_tracker_with_census(
     states: dict[str, MagicMock] = {}
     if face_last_changed is not None:
         states[face_sensor_id] = _make_state(face_value, face_last_changed)
+    # FRIGATE-FACE-MISLABEL-OJI-1: residents read HOME unless a test sets them
+    # (a resident's face attaches only while HOME).
+    for _pe in ("person.oji_udezue", "person.ezinne_udezue"):
+        states[_pe] = _make_state("home")
     if person_entity is not None and person_state is not None:
         states[person_entity] = _make_state(person_state)
     hass.states.get = lambda eid: states.get(eid)
@@ -318,17 +322,25 @@ def test_resolver_vetoes_when_person_not_home_oracle_independent():
     )
 
 
-def test_resolver_fail_open_when_person_missing():
-    """Missing person entity -> keep the identity (fail-open)."""
+def test_resolver_fails_closed_when_person_missing():
+    """FRIGATE-FACE-MISLABEL-OJI-1 (was fail-open): a resident whose
+    person entity is missing is not HOME, so the face does not attach."""
     stem = "front_door"
     face_id = f"sensor.{stem}_last_recognized_face"
     now = datetime(2026, 8, 18, 12, 0, 0, tzinfo=UTC)
-    tracker, *_ = _make_tracker_with_census(face_id, "Oji", now)
+    tracker, _c, _h, states = _make_tracker_with_census(face_id, "Oji", now)
+    states.pop("person.oji_udezue")
     got, _idc, _agc = tracker._resolve_egress_face_identity(
         f"binary_sensor.{stem}_person_occupancy", now,
         "exit",
     )
-    assert got == "oji_udezue"
+    assert got is None
+    # Same crossing with the person HOME attaches (the discriminator).
+    states["person.oji_udezue"] = _make_state("home")
+    got2, _i2, _a2 = tracker._resolve_egress_face_identity(
+        f"binary_sensor.{stem}_person_occupancy", now, "exit",
+    )
+    assert got2 == "oji_udezue"
 
 
 # ---------------------------------------------------------------------------
@@ -476,8 +488,10 @@ async def test_entry_registers_then_exit_evicts_within_ttl():
     _stat = MagicMock()
     _stat.state = "Oji"
     _stat.last_changed = exit_ts
+    _home = _make_state("home")  # FRIGATE-FACE-MISLABEL-OJI-1: resident HOME
     hass.states.get = lambda eid: (
         _stat if eid == face_id
+        else _home if eid == "person.oji_udezue"
         else None
     )
     with patch.object(

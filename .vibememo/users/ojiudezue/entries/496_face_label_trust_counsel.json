@@ -1,0 +1,29 @@
+{
+  "format_version": "2.1",
+  "entry_id": "496",
+  "author": "ojiudezue",
+  "session_id": "claude_20261231_face_trust_audit",
+  "timestamp": "2027-01-01T03:10:45Z",
+  "type": "counseling",
+  "weight": "significant",
+  "title": "A false Frigate face can flip the house out of Away; URA's only guard is a not_home phone",
+  "summary": "Homelab found strangers labelled as family at 86-100% while Madrone was empty; the URA audit found the census trusts any face (outdoor included) unless the person reads not_home.",
+  "why": "Threshold tuning cannot fix this: the wrong matches scored above any sane bar, and URA never reads Frigate's score anyway, only the name. The one guard drops a person whose person.* is not_home, but iCloud3 usually puts Oji in a named zone, so a false 'Oji' is never dropped. That is exactly the 12-23 pool-service flip (away -> home_day for 30 min). The robust guard is a second, independent signal (phone says home) at the consumer, not a better face model.",
+  "alternatives_considered": [
+    "Raise Frigate recognition threshold (rejected: scores 86-100%)",
+    "Wait for the Tier-3 census deconfliction ledger (slower; operator asked to pick)",
+    "Require person.* == home for any face-driven census/body-cancel/known-person demote (recommended, pending operator pick)"
+  ],
+  "implications": "Any new consumer of face identity must state its second signal. Locks, arming and face-arrival are already corroboration-gated; census, interior body cancel and the perimeter known-person demote are not.",
+  "confidence": "high",
+  "revisit_trigger": "Operator picks A or B on FRIGATE-FACE-MISLABEL-OJI-1, or the face training set is cleaned and a re-measure shows false family matches gone.",
+  "refs": {
+    "cards": [
+      "FRIGATE-FACE-MISLABEL-OJI-1",
+      "CENSUS-DECONFLICTION-LEDGER-1"
+    ],
+    "docs": [
+      "docs/planning/AUDIT_face_label_trust_consumers_2026_12_31.md"
+    ]
+  }
+}

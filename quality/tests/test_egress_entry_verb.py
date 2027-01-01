@@ -154,10 +154,12 @@ async def test_own_edge_after_upper_bound_came_in(rig):
 
 
 @pytest.mark.asyncio
-async def test_not_home_state_keeps_arrived(rig):
-    """Person state not home (unknown) before the window: not "came in"."""
+async def test_not_home_state_is_not_named(rig):
+    """FRIGATE-FACE-MISLABEL-OJI-1: a resident whose person.* reads unknown
+    is not HOME, so the face does not attach and the crossing is not named
+    (before: "Jaya arrived")."""
     _face_09(rig, "jaya", NOW)
     rig.states["person.jaya"] = SimpleNamespace(
         state="unknown", last_changed=NOW - timedelta(minutes=46), attributes={})
     await _cross(rig, GARAGE, at=NOW, direction="entry")
-    assert _titles(rig) == ["Jaya arrived"]
+    assert _titles(rig) == ["Someone arrived"]

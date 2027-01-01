@@ -1,6 +1,6 @@
 """Camera integration and person census for Universal Room Automation v3.5.0."""
 #
-# Universal Room Automation vv5.109.21
+# Universal Room Automation vv5.109.22
 # Build: 2026-02-23
 # File: camera_census.py
 # Cycle 3: Camera Integration & Census Core
@@ -1432,6 +1432,10 @@ class PersonCensus:
         # because the BLE-leads overrule (raw person.state was not not_home)
         # says not_home. Reset beside _face_lookup_missing_count. Display.
         self._face_dropped_ble_overrule_count: int = 0
+        # FRIGATE-FACE-MISLABEL-OJI-1 D1/D2: PER-TICK face drops / refused
+        # interior body cancels, by reason. Reset beside the counter above.
+        self._face_dropped_by_reason: dict[str, int] = {}
+        self._body_cancel_refused_by_reason: dict[str, int] = {}
         # CENSUS-ACCURACY-1 D2: build-time enumerated map from frigate face
         # library person name (lowercased) -> live `frigate_*_last_camera`
         # entity_id. Memoised on first use; the enumeration is small
@@ -1852,6 +1856,9 @@ class PersonCensus:
         self._reset_face_source_counters()
         # CENSUS-BLE-OVER-FACE-1: per-tick reset (see __init__).
         self._face_dropped_ble_overrule_count = 0
+        # FRIGATE-FACE-MISLABEL-OJI-1: per-tick reset (see __init__).
+        self._face_dropped_by_reason = {}
+        self._body_cancel_refused_by_reason = {}
 
         # --- 1. Gather BLE person data from person_coordinator ---
         ble_persons = self._get_ble_persons()
@@ -3365,18 +3372,45 @@ class PersonCensus:
         applied (invariant I3: correction is monotone-reducing, so ``{}``
         falls back to today's over-arming behavior, never inflates).
         """
+        # FRIGATE-FACE-MISLABEL-OJI-1 D2: the counts are the sizes of the
+        # per-area resident sets (same exclusions, parity-tested). With the
+        # rule switched off, develop's per-person count exactly (review B).
+        if not _ura_const.FACE_TRUST_REQUIRES_HOME:
+            counts: dict[str, int] = {}
+            for aid, _pid in self._ble_home_area_pairs():
+                counts[aid] = counts.get(aid, 0) + 1
+            return counts
+        return {
+            aid: len(slugs)
+            for aid, slugs in self._ble_home_persons_by_area().items()
+        }
+
+    def _ble_home_persons_by_area(self) -> dict[str, frozenset[str]]:
+        """``{area_id: frozenset(resident slug)}`` of residents BLE places
+        at home, per area (FRIGATE-FACE-MISLABEL-OJI-1 D2; split out of
+        ``_ble_home_by_area``, whose docstring carries the exclusion rules:
+        ACTIVE only, a real room, a mapped area). Slugs via the one id rule
+        ``person_ids.slug_of``. ``{}`` on any exception (invariant I3)."""
+        result: dict[str, set[str]] = {}
+        for aid, pid in self._ble_home_area_pairs():
+            result.setdefault(aid, set()).add(_person_slug_of(pid))
+        return {aid: frozenset(v) for aid, v in result.items()}
+
+    def _ble_home_area_pairs(self) -> list[tuple[str, Any]]:
+        """``[(area_id, person_id)]`` per BLE-placed resident (the one loop
+        behind both readers above). ``[]`` on any exception (I3)."""
         try:
             person_coordinator = (
                 self.hass.data.get(DOMAIN, {}).get("person_coordinator")
             )
             if not person_coordinator or not person_coordinator.data:
-                return {}
+                return []
 
             room_to_area = self._build_room_to_area_id_map()
             if not room_to_area:
-                return {}
+                return []
 
-            result: dict[str, int] = {}
+            result: list[tuple[str, Any]] = []
             for _person_id, person_info in person_coordinator.data.items():
                 location = person_info.get("location", "")
                 if not location or location in ("away", "unknown", "home", "lost"):
@@ -3394,7 +3428,7 @@ class PersonCensus:
                 # DROP entirely rather than bucketing under None.
                 if not area_id:
                     continue
-                result[area_id] = result.get(area_id, 0) + 1
+                result.append((area_id, _person_id))
 
             return result
         except Exception:  # noqa: BLE001 — graceful degradation (invariant I3)
@@ -3402,7 +3436,7 @@ class PersonCensus:
                 "_ble_home_by_area failed; no BLE cancellation applied",
                 exc_info=True,
             )
-            return {}
+            return []
 
     # ------------------------------------------------------------------
     # CENSUS-ACCURACY-1 D2 (2026-08-17): _2-suffix-tolerant resolvers.
@@ -4976,32 +5010,6 @@ class PersonCensus:
         except Exception:  # noqa: BLE001
             pass
 
-    def is_face_leg_person_vetoed(self, leg) -> bool:
-        """Review FS-2 helper: mirror of the existing
-        ``person.<slug> = not_home`` veto at :4269-4290 for the
-        resolver's leg-set path. Fail-OPEN when the person entity is
-        missing/unknown/unavailable (matches the enhanced-census
-        pattern). Consulted by ``transit_validator`` before admitting a
-        face leg to the classifier.
-        """
-        try:
-            slug = getattr(leg, "canonical_slug", None) or ""
-        except Exception:  # noqa: BLE001
-            return False
-        if not slug or slug.startswith("guest:"):
-            return False
-        try:
-            person_state = self.hass.states.get(
-                _person_entity_for_slug(self.hass, slug.lower()))
-        except Exception:  # noqa: BLE001
-            person_state = None
-        if person_state is None:
-            return False
-        try:
-            return getattr(person_state, "state", None) == "not_home"
-        except Exception:  # noqa: BLE001
-            return False
-
     # ------------------------------------------------------------------
     # EGRESS-BLE-PROVENANCE-GATE-DROPS-DEPARTURES-1 rev5 (2026-09-05)
     # ------------------------------------------------------------------
@@ -6149,17 +6157,99 @@ class PersonCensus:
             )
             return None
 
-    def _face_latch_veto_source(
+    # ------------------------------------------------------------------
+    # FRIGATE-FACE-MISLABEL-OJI-1 (PLANNING_face_trust_home_rule_and_zone_
+    # edges.md §3.1): the ONE face-trust predicate. A face naming a tracked
+    # resident counts only while the resident's trust state reads exactly
+    # ``home`` (REUSED ``person_state_for_trust`` through the census trust
+    # reader; the same ``== "home"`` rule as ``first_person_home_for_trust``).
+    # Public because transit and perimeter reach the census only through
+    # public delegates (RA6). Callers apply it to TRACKED resident slugs
+    # only; known face guests keep the pre-rule path (operator).
+    # ------------------------------------------------------------------
+    def face_home_decision(self, slug: Any) -> tuple[str | None, str | None]:
+        """``(reason, trust_state)`` for a resident slug. ``reason`` is None
+        when the person counts (HOME), else one of ``missing`` /
+        ``not_home`` / ``zone`` / ``unknown`` / ``ble_overrule``; with
+        ``FACE_TRUST_REQUIRES_HOME`` False it is the develop veto (``raw`` /
+        ``ble_overrule`` / None). ``trust_state`` is the value the decision
+        read (the trust state; raw when no trust reader). Never raises."""
+        entity = _person_entity_for_slug(self.hass, str(slug or "").lower())
+        return self._face_home_decision_for_entity(
+            entity, self._face_latch_trust_reader(),
+        )
+
+    def face_trust_counters(self) -> dict[str, dict[str, int]]:
+        """Per-tick face-trust counters (display copies; RA6 public read)."""
+        return {
+            "face_dropped_by_reason": dict(
+                getattr(self, "_face_dropped_by_reason", None) or {}),
+            "body_cancel_refused_by_reason": dict(
+                getattr(self, "_body_cancel_refused_by_reason", None) or {}),
+        }
+
+    def face_home_veto_reason(self, slug: Any) -> str | None:
+        """The reason a face for ``slug`` does NOT count right now, or None
+        (see ``face_home_decision``)."""
+        return self.face_home_decision(slug)[0]
+
+    def _face_home_decision_for_entity(
         self, person_entity_id: str, trust_reader,
-    ) -> str | None:
-        """The census stale-face latch veto (CENSUS-BLE-OVER-FACE-1): returns
-        ``"raw"`` for raw ``not_home``, ``"ble_overrule"`` when the trust
-        reader returns ``not_home``, else None. Pure decision (no counter)."""
+    ) -> tuple[str | None, str | None]:
         try:
             person_state = self.hass.states.get(person_entity_id)
         except Exception:  # noqa: BLE001 — defensive
             person_state = None
         raw_value = person_state.state if person_state is not None else None
+        if not _ura_const.FACE_TRUST_REQUIRES_HOME:
+            # Kill switch: the develop veto exactly (fail-open on missing).
+            return (
+                self._legacy_face_latch_veto(
+                    person_entity_id, raw_value, trust_reader),
+                raw_value,
+            )
+        if raw_value is None:
+            return "missing", None
+        trust_value = raw_value
+        if trust_reader is not None:
+            try:
+                trust_value = trust_reader(self.hass, person_entity_id)
+            except Exception:  # noqa: BLE001 — a failed read keeps raw
+                _LOGGER.debug(
+                    "Face trust read failed for %s; raw kept",
+                    person_entity_id, exc_info=True,
+                )
+                trust_value = raw_value
+        if trust_value == "home":
+            return None, trust_value
+        if raw_value == "home":
+            reason = "ble_overrule"
+        elif raw_value == "not_home":
+            reason = "not_home"
+        elif raw_value in ("unknown", "unavailable"):
+            reason = "unknown"
+        else:
+            reason = "zone"
+        return reason, trust_value
+
+    def _face_latch_veto_source(
+        self, person_entity_id: str, trust_reader,
+    ) -> str | None:
+        """The census stale-face latch veto. Since FRIGATE-FACE-MISLABEL-OJI-1
+        this is the face home rule (``_face_home_decision_for_entity``): the
+        reason a face does not count, or None when the person reads home.
+        With ``FACE_TRUST_REQUIRES_HOME`` False it is the develop veto
+        (CENSUS-BLE-OVER-FACE-1): ``"raw"`` for raw ``not_home``,
+        ``"ble_overrule"`` when the trust reader returns ``not_home``, else
+        None. Pure decision (no counter)."""
+        return self._face_home_decision_for_entity(
+            person_entity_id, trust_reader,
+        )[0]
+
+    def _legacy_face_latch_veto(
+        self, person_entity_id: str, raw_value, trust_reader,
+    ) -> str | None:
+        """Develop's CENSUS-BLE-OVER-FACE-1 veto (kill-switch path)."""
         if raw_value == "not_home":
             return "raw"
         if trust_reader is not None:
@@ -6435,6 +6525,37 @@ class PersonCensus:
         remaining = max(0, int(CENSUS_PEAK_SUSTAIN_SECONDS - elapsed))
         return {"value": pending, "seconds_remaining": remaining}
 
+    def _face_body_cancel_refusal(
+        self, label: Any, area_id: str | None,
+        ble_sets: dict[str, frozenset[str]],
+    ) -> str | None:
+        """FRIGATE-FACE-MISLABEL-OJI-1 D2 (INV-FACE (b)): why a fresh face
+        label must NOT cancel one interior body, or None when it may.
+
+        The label is resolved with the one face mapper
+        (``_canonical_person_slug``); "resolved" means the result is in
+        ``tracked_person_slugs()``. A known face guest (``guest:*``) keeps
+        today's cancel (operator). An unresolved label (pass-through name,
+        ambiguous first name, empty) cancels nothing. A resolved resident
+        cancels only while HOME (``face_home_veto_reason``), and not when the
+        per-area BLE cancel already removes that resident from this camera's
+        area (the double subtraction, plan §3.2). Null-area cameras have no
+        BLE set. Only called with ``FACE_TRUST_REQUIRES_HOME`` True."""
+        try:
+            slug = self._canonical_person_slug(label)
+        except Exception:  # noqa: BLE001 — unresolved
+            slug = ""
+        if slug.startswith("guest:"):
+            return None
+        if not slug or slug not in self._get_tracked_person_slugs():
+            return "unresolved"
+        reason = self.face_home_veto_reason(slug)
+        if reason is not None:
+            return reason
+        if area_id and slug in ble_sets.get(area_id, ()):
+            return "ble_already_cancelled"
+        return None
+
     def _get_unrecognized_camera_count(self) -> int:
         """Count interior cameras detecting persons with unrecognized faces.
 
@@ -6475,6 +6596,19 @@ class PersonCensus:
         # ``min(area_raw_max, ble_here)`` per area; (4) sum. Null-area
         # cameras contribute individually and are never cancelled.
         ble_by_area = self._ble_home_by_area()
+        # FRIGATE-FACE-MISLABEL-OJI-1 D2: read once per call, before the
+        # camera loop (the rung-1 rule and the per-area BLE resident sets
+        # for the double-subtraction skip; no sets when the BLE cancel is
+        # off, since no BLE subtraction follows).
+        _face_trust = bool(_ura_const.FACE_TRUST_REQUIRES_HOME)
+        _ble_sets: dict[str, frozenset[str]] = (
+            self._ble_home_persons_by_area()
+            if _face_trust and self._get_ble_cancel_enabled() else {}
+        )
+        if not isinstance(
+            getattr(self, "_body_cancel_refused_by_reason", None), dict,
+        ):
+            self._body_cancel_refused_by_reason = {}
         raw_contributions: list[tuple[str | None, int]] = []
         _stream_dead = self._stream_dead_interior(configured_interior)
         _stream_held = self._stream_held_interior(configured_interior)
@@ -6544,7 +6678,22 @@ class PersonCensus:
                     except (TypeError, AttributeError):
                         face_is_fresh = False
 
-            if face_is_fresh:
+            if face_is_fresh and _face_trust:
+                # FRIGATE-FACE-MISLABEL-OJI-1 D2: the label cancels one body
+                # only when it names a tracked resident who reads HOME and
+                # whom the per-area BLE cancel does not already remove
+                # (known face guests: today's cancel).
+                _refusal = self._face_body_cancel_refusal(
+                    face_state.state, area_id, _ble_sets,
+                )
+                if _refusal is not None:
+                    self._body_cancel_refused_by_reason[_refusal] = (
+                        self._body_cancel_refused_by_reason.get(_refusal, 0) + 1
+                    )
+                    raw_contribution = count
+                else:
+                    raw_contribution = max(0, count - 1)
+            elif face_is_fresh:
                 # Camera sees someone AND face is recently recognized — not a guest
                 # But there may be MORE people than the recognized face
                 raw_contribution = max(0, count - 1)
@@ -6907,6 +7056,13 @@ class PersonCensus:
                             + 1
                         )
                     if drop_source is not None:
+                        # FRIGATE-FACE-MISLABEL-OJI-1 D1: per-tick drops by
+                        # reason (display, unrecorded).
+                        _by = getattr(self, "_face_dropped_by_reason", None)
+                        if not isinstance(_by, dict):
+                            _by = {}
+                            self._face_dropped_by_reason = _by
+                        _by[drop_source] = _by.get(drop_source, 0) + 1
                         _LOGGER.debug(
                             "Face-recognized person %s dropped: "
                             "%s=not_home (stale-face latch guard, source=%s)",
