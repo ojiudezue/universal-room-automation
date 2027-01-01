@@ -281,6 +281,7 @@ def test_dp_state_sensor_friendly_name_is_ev_charging_plan():
 # ==========================================================================
 
 
+import importlib
 import sys as _sys
 from contextlib import contextmanager
 
@@ -295,7 +296,8 @@ def _frozen_dt_now(anchor: datetime):
     # import dt` at call time, which reads the PARENT package attribute; a
     # sibling stub install can leave that pointing at a different object
     # than sys.modules["homeassistant.util.dt"]. Freeze every distinct one.
-    _targets = [_sys.modules["homeassistant.util.dt"]]
+    # An earlier file may also have dropped the module; import re-binds it.
+    _targets = [importlib.import_module("homeassistant.util.dt")]
     _parent_dt = getattr(_sys.modules.get("homeassistant.util"), "dt", None)
     if _parent_dt is not None and _parent_dt is not _targets[0]:
         _targets.append(_parent_dt)
