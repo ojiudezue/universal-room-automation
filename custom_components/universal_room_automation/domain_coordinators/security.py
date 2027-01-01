@@ -19,6 +19,7 @@ Key design decisions:
 from __future__ import annotations
 
 import logging
+import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -2547,7 +2548,10 @@ class SecurityCoordinator(BaseCoordinator):
             # this edge; no fix, a fix too far, or the knob <= 0 adds none.
             dist_km = self._approach_distance_km(new_state)
             max_km = float(_ura_const.SECURITY_APPROACH_ZONE_MAX_KM)
-            if max_km <= 0 or dist_km is None or dist_km > max_km:
+            # A NaN / inf distance fails closed (review A-2): only a finite
+            # distance within the limit may pre-sanction.
+            if (max_km <= 0 or dist_km is None
+                    or not math.isfinite(dist_km) or not dist_km <= max_km):
                 _LOGGER.info(
                     "Geofence proximity: %s entered zone '%s' %s; no expected "
                     "arrival (limit %.1f km)",

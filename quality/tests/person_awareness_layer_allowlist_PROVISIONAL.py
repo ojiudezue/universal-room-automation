@@ -244,7 +244,7 @@ ROWS = {
     ('R2', 'binary_sensor.py', 'PersonPhoneLeftBehindSensor.is_on:data'): {'max': 1, 'group': '#21', 'reserved': False, 'explained': True},
     ('R2', 'binary_sensor.py', 'URAUnexpectedPersonSensor.extra_state_attributes:data'): {'max': 2, 'group': '#26', 'reserved': False, 'explained': True},
     ('R2', 'binary_sensor.py', 'URAUnexpectedPersonSensor.is_on:data'): {'max': 2, 'group': '#26', 'reserved': False, 'explained': True},
-    ('R2', 'camera_census.py', 'PersonCensus._ble_home_persons_by_area:data'): {'max': 2, 'group': '#27', 'reserved': False, 'explained': True},
+    ('R2', 'camera_census.py', 'PersonCensus._ble_home_area_pairs:data'): {'max': 2, 'group': '#27', 'reserved': False, 'explained': True},
     ('R2', 'camera_census.py', 'PersonCensus._get_ble_persons:data'): {'max': 2, 'group': '#27', 'reserved': False, 'explained': True},
     ('R2', 'coordinator.py', 'UniversalRoomCoordinator._async_update_data:get_persons_in_room'): {'max': 2, 'group': '#20', 'reserved': False, 'explained': True},
     ('R2', 'coordinator.py', 'UniversalRoomCoordinator._evaluate_mmwave_demoted_latch:get_persons_in_room'): {'max': 1, 'group': '#20', 'reserved': False, 'explained': True},

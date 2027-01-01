@@ -3373,7 +3373,13 @@ class PersonCensus:
         falls back to today's over-arming behavior, never inflates).
         """
         # FRIGATE-FACE-MISLABEL-OJI-1 D2: the counts are the sizes of the
-        # per-area resident sets (same exclusions, parity-tested).
+        # per-area resident sets (same exclusions, parity-tested). With the
+        # rule switched off, develop's per-person count exactly (review B).
+        if not _ura_const.FACE_TRUST_REQUIRES_HOME:
+            counts: dict[str, int] = {}
+            for aid, _pid in self._ble_home_area_pairs():
+                counts[aid] = counts.get(aid, 0) + 1
+            return counts
         return {
             aid: len(slugs)
             for aid, slugs in self._ble_home_persons_by_area().items()
@@ -3385,18 +3391,26 @@ class PersonCensus:
         ``_ble_home_by_area``, whose docstring carries the exclusion rules:
         ACTIVE only, a real room, a mapped area). Slugs via the one id rule
         ``person_ids.slug_of``. ``{}`` on any exception (invariant I3)."""
+        result: dict[str, set[str]] = {}
+        for aid, pid in self._ble_home_area_pairs():
+            result.setdefault(aid, set()).add(_person_slug_of(pid))
+        return {aid: frozenset(v) for aid, v in result.items()}
+
+    def _ble_home_area_pairs(self) -> list[tuple[str, Any]]:
+        """``[(area_id, person_id)]`` per BLE-placed resident (the one loop
+        behind both readers above). ``[]`` on any exception (I3)."""
         try:
             person_coordinator = (
                 self.hass.data.get(DOMAIN, {}).get("person_coordinator")
             )
             if not person_coordinator or not person_coordinator.data:
-                return {}
+                return []
 
             room_to_area = self._build_room_to_area_id_map()
             if not room_to_area:
-                return {}
+                return []
 
-            result: dict[str, set[str]] = {}
+            result: list[tuple[str, Any]] = []
             for _person_id, person_info in person_coordinator.data.items():
                 location = person_info.get("location", "")
                 if not location or location in ("away", "unknown", "home", "lost"):
@@ -3414,17 +3428,15 @@ class PersonCensus:
                 # DROP entirely rather than bucketing under None.
                 if not area_id:
                     continue
-                result.setdefault(area_id, set()).add(
-                    _person_slug_of(_person_id)
-                )
+                result.append((area_id, _person_id))
 
-            return {aid: frozenset(v) for aid, v in result.items()}
+            return result
         except Exception:  # noqa: BLE001 — graceful degradation (invariant I3)
             _LOGGER.debug(
                 "_ble_home_by_area failed; no BLE cancellation applied",
                 exc_info=True,
             )
-            return {}
+            return []
 
     # ------------------------------------------------------------------
     # CENSUS-ACCURACY-1 D2 (2026-08-17): _2-suffix-tolerant resolvers.

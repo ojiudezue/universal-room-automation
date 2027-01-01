@@ -1892,19 +1892,27 @@ class EgressDirectionTracker:
         """FRIGATE-FACE-MISLABEL-OJI-1 site 3: ``(reason, person_state)``
         when the face home rule vetoes a TRACKED resident ``slug``, else None
         (home, a non-resident slug, or the rule switched off). Through the
-        census's public predicate only (RA6). Never raises: a census read
-        error falls through to the develop raw veto below it."""
+        census's public predicate only (RA6). Never raises. A failed
+        tracked-slug read falls through to the develop raw veto below it;
+        a failed decision read for a TRACKED resident fails CLOSED
+        (``("error", None)``), as perimeter ``_resident_face_blocked``
+        does (review A-3)."""
         if not _ura_const.FACE_TRUST_REQUIRES_HOME or census is None:
             return None
         try:
             tracked = {str(s).lower() for s in census.tracked_person_slugs()}
-            if str(slug).lower() not in tracked:
-                return None
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("egress-identity: tracked slug read failed",
+                          exc_info=True)
+            return None
+        if str(slug).lower() not in tracked:
+            return None
+        try:
             reason, state = census.face_home_decision(slug)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("egress-identity: face home rule read failed",
                           exc_info=True)
-            return None
+            return "error", None
         if reason is None:
             return None
         return reason, state

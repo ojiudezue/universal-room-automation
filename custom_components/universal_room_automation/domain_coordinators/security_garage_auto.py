@@ -1309,9 +1309,14 @@ class GarageAutoController:
             return
         new_s = new.state
         old_s = getattr(old, "state", None)
-        if new_s == "home" and old_s not in ("home", None) and self.auto_open is not None:
+        from ..arrival_edges import (  # noqa: PLC0415
+            is_arrival_edge, is_away_reading, is_departure_edge,
+        )
+        # ICLOUD3-STATZONE-PRESENCE-AUDIT-1 D4 (review A-1): only a real
+        # arrival (not_home / named zone -> home) is a home edge; an
+        # unknown / unavailable -> home restore is not.
+        if is_arrival_edge(old_s, new_s) and self.auto_open is not None:
             self.auto_open.note_home_edge(pid, self._now())
-        from ..arrival_edges import is_away_reading, is_departure_edge  # noqa: PLC0415
 
         hold = self._depart_hold.get(pid)
         if hold is not None:

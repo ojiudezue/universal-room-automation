@@ -175,6 +175,30 @@ async def test_unknown_edges_ignored_garage_security():
     assert checker._expected_arrivals == {}
 
 
+
+@pytest.mark.asyncio
+async def test_garage_home_edge_only_on_real_arrival():
+    """Review A-1: the garage auto-open home edge (note_home_edge: lead-watch
+    arrival + door-pairing learning) fires on not_home -> home and
+    StatZon2 -> home, never on unavailable -> home / unknown -> home (a
+    tracker restore while the resident is home)."""
+    r = await G.make()
+    edges = []
+    r.ctrl.auto_open = SimpleNamespace(
+        note_home_edge=lambda pid, now: edges.append((pid, pid and now)))
+    r.w.set_state(G.P, "unavailable")
+    r.w.set_state(G.P, "home")
+    r.w.set_state(G.P, "unknown")
+    r.w.set_state(G.P, "home")
+    assert edges == []
+    r.w.set_state(G.P, "not_home")
+    r.w.set_state(G.P, "home")
+    assert [e[0] for e in edges] == [G.P]
+    r.w.set_state(G.P, ZONE)
+    r.w.set_state(G.P, "home")
+    assert [e[0] for e in edges] == [G.P, G.P]
+    r.ctrl.auto_open = None
+
 # ----------------------------------------------------------- security (D4 / D4b)
 
 
@@ -258,6 +282,30 @@ def test_approach_radius_zero_off(monkeypatch):
     assert checker._expected_arrivals == {}
     monkeypatch.setattr(knob_mod, "SECURITY_APPROACH_ZONE_MAX_KM", 5.0)
     sc._handle_person_state_change(_ev("person.oji", "not_home", ZONE, MID))
+    assert list(checker._expected_arrivals) == ["person.oji"]
+
+
+def test_approach_nan_distance_fails_closed(monkeypatch):
+    """Review A-2: a non-finite distance adds no expected arrival. HA's
+    distance() returns None for a NaN coordinate today, so the NaN is
+    injected at the library seam to pin the gate itself; the real NaN
+    fix is also refused."""
+    sc, checker = _sc()
+    sc._handle_person_state_change(
+        _ev("person.oji", "not_home", ZONE, {"latitude": float("nan"),
+                                             "longitude": -97.0}))
+    assert checker._expected_arrivals == {}
+    monkeypatch.setattr(sec._ha_location, "distance",
+                        lambda *a, **k: float("nan"))
+    sc._handle_person_state_change(_ev("person.oji", "not_home", ZONE, NEAR))
+    assert checker._expected_arrivals == {}
+    monkeypatch.setattr(sec._ha_location, "distance",
+                        lambda *a, **k: float("inf"))
+    sc._handle_person_state_change(_ev("person.oji", "not_home", ZONE, NEAR))
+    assert checker._expected_arrivals == {}
+    # Control: the same edge with a finite 1.5 km distance is sanctioned.
+    monkeypatch.setattr(sec._ha_location, "distance", lambda *a, **k: 1500.0)
+    sc._handle_person_state_change(_ev("person.oji", "not_home", ZONE, NEAR))
     assert list(checker._expected_arrivals) == ["person.oji"]
 
 

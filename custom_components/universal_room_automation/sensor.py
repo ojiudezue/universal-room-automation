@@ -4084,14 +4084,17 @@ class URAPersonsInHouseSensor(_CensusBaseSensor):
                 )
                 # FRIGATE-FACE-MISLABEL-OJI-1 D1/D2: per-tick drops / refused
                 # interior body cancels, by reason (display).
-                try:
-                    _ft = census.face_trust_counters()
-                except Exception:  # noqa: BLE001 — display only
-                    _ft = {}
-                attrs["face_dropped_by_reason"] = _ft.get(
-                    "face_dropped_by_reason", {})
-                attrs["body_cancel_refused_by_reason"] = _ft.get(
-                    "body_cancel_refused_by_reason", {})
+                # Rule switched off: not published (develop attributes).
+                from . import const as _ura_const_mod  # noqa: PLC0415
+                if _ura_const_mod.FACE_TRUST_REQUIRES_HOME:
+                    try:
+                        _ft = census.face_trust_counters()
+                    except Exception:  # noqa: BLE001 — display only
+                        _ft = {}
+                    attrs["face_dropped_by_reason"] = _ft.get(
+                        "face_dropped_by_reason", {})
+                    attrs["body_cancel_refused_by_reason"] = _ft.get(
+                        "body_cancel_refused_by_reason", {})
                 # FACE-SOURCE-REGISTRY-DISCOVERY-1 D2/D3: per-tick face-source
                 # discovery diagnostics (lookup counts, not producer health).
                 for _fs_key in (

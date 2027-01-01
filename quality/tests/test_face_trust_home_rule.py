@@ -473,3 +473,139 @@ def test_kill_switch_byte_identical(monkeypatch, clock):  # noqa: F811
     # Site 5: the away resident is named.
     kw = _named_alert(monkeypatch, [_leg_now("oji_udezue")], away={"oji_udezue": "zone"})
     assert "Identified: Oji Udezue." in kw["message"]
+
+
+# =========================================================================
+# Review fix-ups (A-3, C 06b / 10c / 20 / 21, B kill-switch surfaces)
+# =========================================================================
+
+
+def _egress_slug(slug, person_states=None, *, raising=False):
+    """Two agreeing legs on ``slug`` at an exit (as ``_egress``); with
+    ``raising`` the census decision read raises."""
+    census, hass, st = _eg_census(dict(person_states or {}))
+    tracker = _make_tracker(census, hass, interior_stems=["foyer"])
+    if raising:
+        def _boom(_slug):
+            raise RuntimeError("census read failed")
+        census.face_home_decision = _boom
+    _install_legs(census, {
+        "front_door": [_leg("sensor.front_door_last_recognized_face", "frigate",
+                            "dev_front", slug, EG_NOW - timedelta(seconds=100))],
+        "foyer": [_leg("sensor.foyer_last_recognized_face", "frigate",
+                       "dev_foyer", slug, EG_NOW - timedelta(seconds=15))],
+    })
+    return tracker._resolve_egress_face_identity_ex(
+        "binary_sensor.front_door_person_occupancy", EG_NOW, "exit")
+
+
+def test_egress_census_error_fails_closed_for_resident():
+    """A-3: person.oji_udezue reads home but the census decision read raises
+    -> vetoed (develop would attach: its raw veto sees home)."""
+    out = _egress_slug("oji_udezue", {OJI_E: _make_state("home")}, raising=True)
+    assert out[0] is None
+    assert out[3].outcome == "vetoed"
+    # Control: the same crossing with a working read attaches.
+    assert _egress_slug("oji_udezue", {OJI_E: _make_state("home")})[0] == "oji_udezue"
+
+
+def test_egress_census_error_kill_switch_attaches(monkeypatch):
+    """Rule off: the failing census read is never consulted (develop)."""
+    _set_flag(monkeypatch, "FACE_TRUST_REQUIRES_HOME", False)
+    out = _egress_slug("oji_udezue", {OJI_E: _make_state("home")}, raising=True)
+    assert out[0] == "oji_udezue"
+
+
+def test_egress_non_resident_slug_attaches():
+    """C 06b: a face slug with no tracked resident (a known guest / any
+    non-resident) keeps today's path: it attaches, it is never vetoed by
+    the home rule (it has no person.* to read home)."""
+    for slug in ("guest:ojini", "bob_visitor"):
+        out = _egress_slug(slug)
+        assert out[0] == slug, (slug, out)
+        assert out[3].outcome == "attached"
+
+
+class _RaisingHomeCensus(_HomeCensus):
+    def face_home_veto_reason(self, slug):
+        raise RuntimeError("census read failed")
+
+
+def test_d105_census_error_refuses_demote():
+    """C 10c: the census predicate raises for a tracked resident -> the
+    D10.5 demote is refused (develop / a working home read: demoted)."""
+    mgr = _mgr(_RaisingHomeCensus())
+    mgr._recent_egress_identity = {"garage_a": [(EDGE, "oji_udezue", 0.9, False)]}
+    assert mgr._known_identity_for("garage_a", EDGE) is None
+    ok = _mgr(_HomeCensus())
+    ok._recent_egress_identity = {"garage_a": [(EDGE, "oji_udezue", 0.9, False)]}
+    assert ok._known_identity_for("garage_a", EDGE) == ("oji_udezue", 0.9, "egress_event")
+
+
+def test_perimeter_name_skipped_on_census_error(monkeypatch, clock):  # noqa: F811
+    """C 10c: the same read failure drops the 'Identified:' name."""
+    census = _RaisingHomeCensus([_leg_now("oji_udezue")])
+    hass, nm, mgr = _rig(monkeypatch, census_obj=census)
+    assert _alert(mgr) == 1
+    msg = nm.async_notify.await_args.kwargs["message"]
+    assert "Identified:" not in msg, msg
+
+
+def _persons_in_house_attrs(census):
+    """Read URAPersonsInHouseSensor attributes off a real census."""
+    import importlib
+
+    s = importlib.import_module("custom_components.universal_room_automation.sensor")
+    sen = s.URAPersonsInHouseSensor.__new__(s.URAPersonsInHouseSensor)
+    sen.hass = SimpleNamespace(data={s.DOMAIN: {"census": census}})
+    return s, sen.extra_state_attributes
+
+
+@pytest.mark.asyncio
+async def test_sensor_counters_carry_and_reset_per_tick():
+    """C 20 / 21: after a real census update in which a refused body cancel
+    happens (person.ziri not_home), the Persons In House sensor carries
+    body_cancel_refused_by_reason {'not_home': 1}; a latch drop in the same
+    tick shows in face_dropped_by_reason. The next update, with Ziri home
+    and no latch drop, shows both empty (per-tick reset)."""
+    _got, census = _cancel("Ziri", {"person.ziri": "not_home"})
+    await census.async_update_census()
+    # A latch drop in the same tick (the latch itself is anchored by
+    # test_census_face_zone_dropped); here only the surface is under test.
+    census._face_dropped_by_reason = {"zone": 1}
+    _s, attrs = _persons_in_house_attrs(census)
+    assert attrs["body_cancel_refused_by_reason"] == {"not_home": 1}
+    assert attrs["face_dropped_by_reason"] == {"zone": 1}
+    get = census.hass.states.get
+    home = _make_face_state("home")
+    census.hass.states.get = lambda eid: home if eid == "person.ziri" else get(eid)
+    await census.async_update_census()
+    _s, attrs = _persons_in_house_attrs(census)
+    assert attrs["body_cancel_refused_by_reason"] == {}
+    assert attrs["face_dropped_by_reason"] == {}
+
+
+@pytest.mark.asyncio
+async def test_sensor_counters_absent_with_kill_switch(monkeypatch):
+    """B: rule off -> the two new attributes are not published."""
+    _got, census = _cancel("Ziri", {"person.ziri": "not_home"})
+    await census.async_update_census()
+    s, _a = _persons_in_house_attrs(census)
+    _set_flag(monkeypatch, "FACE_TRUST_REQUIRES_HOME", False)
+    import sys
+    monkeypatch.setattr(sys.modules[f"{s.__package__}.const"],
+                        "FACE_TRUST_REQUIRES_HOME", False)
+    _s, attrs = _persons_in_house_attrs(census)
+    assert "face_dropped_by_reason" not in attrs
+    assert "body_cancel_refused_by_reason" not in attrs
+    assert "face_dropped_ble_overrule_count" in attrs  # the rest unchanged
+
+
+def test_ble_home_by_area_kill_switch_counts_persons(monkeypatch):
+    """B: rule off -> develop's per-person count: two person_coordinator
+    entries that share one slug ('Ziri' and 'person.ziri') count 2 in the
+    area (rule on: one resident, 1)."""
+    _got, census = _cancel("Bob", {}, ble={"Ziri": "Kitchen", "person.ziri": "Kitchen"})
+    assert census._ble_home_by_area() == {"a1": 1}
+    _set_flag(monkeypatch, "FACE_TRUST_REQUIRES_HOME", False)
+    assert census._ble_home_by_area() == {"a1": 2}
