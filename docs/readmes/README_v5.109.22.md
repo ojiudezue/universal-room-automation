@@ -1,6 +1,6 @@
 # URA v5.109.22: no Away at wake-up in slept-in zones + no false battery-export alert
 
-DRAFT written 2026-12-31, not deployed. Shipping waits for the operator's OK on HVAC-STALE-FAILSAFE-WAKE-AWAY-1.
+DRAFT written 2026-12-31, updated 2027-01-01, not deployed. Shipping waits for the operator's OK on HVAC-STALE-FAILSAFE-WAKE-AWAY-1.
 
 Card: HVAC-STALE-FAILSAFE-WAKE-AWAY-1
 Card: DTG-UNREACHABLE-FALSE-PAGE-1
@@ -36,8 +36,8 @@ Known and not changed: a short morning cloud drop still cancels that afternoon's
 
 ## Tests and review
 
-Full suite on the candidate branch: 26,888 passed, 0 failed (2026-12-30). As of 2026-12-31, develop has no integration
-or test changes that the candidate lacks. Review records: `docs/reviews/code-review/hvac_stale_failsafe_wake_away.md`
+Full suite on the candidate branch with v5.109.21 merged in: 26,958 passed, 0 failed (2027-01-01). Two test files that
+depended on run order were fixed first (test-only, reviewed). Review records: `docs/reviews/code-review/hvac_stale_failsafe_wake_away.md`
 and `docs/reviews/code-review/dtg_unreachable_false_page.md`.
 
 ## Live acceptance (prospective)
