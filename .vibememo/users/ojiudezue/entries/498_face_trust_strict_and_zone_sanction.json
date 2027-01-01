@@ -1,0 +1,32 @@
+{
+  "format_version": "2.1",
+  "entry_id": "498",
+  "author": "ojiudezue",
+  "session_id": "claude_20270101_face_trust_strict",
+  "timestamp": "2027-01-01T09:43:56Z",
+  "type": "pivot",
+  "weight": "significant",
+  "title": "Face trust: strict 'phone says home' rule on the existing helper, not a wider BLE union; iCloud3 zones exposed a silent alarm sanction",
+  "summary": "Operator picked A (face counts only while person.* is home). I then offered a wider rule (home OR BLE room fix) and the operator took it; the plan review showed BLE already counts and cancels room-fixed residents, so the wider rule only duplicated the fusion primitive. Reverted to strict everywhere. The iCloud3 StatZon audit also found security.py sanctions ANY door entry for 30 min after a phone enters any zone, including a stationary zone abroad.",
+  "why": "The false-family-face risk lives only while the person is away; while they are home BLE already places them, so a face adds identity only in the seconds the person coordinator lags. A home-positive check on person_state_for_trust (person_coordinator.py:144) is the smallest correct change and reuses the existing GPS+BLE trust reader, which the operator explicitly asked for ('I want to make sure we're not duplicating code'). The old guard failed open because it only vetoed the exact string not_home, and iCloud3 puts Oji in StatZonN for ~85% of his away time. The expected-arrival branch (security.py:2520) plus check_entry's any-arrival SANCTIONED (:306) turns every stationary zone into a 30-minute blind spot when armed.",
+  "alternatives_considered": [
+    "Wider union (trust home OR URA room location at >=0.75) - rejected: duplicates _get_ble_persons and the per-area BLE cancel; 0.75 borrowed from naming confidence is a concept collision",
+    "Wait for CENSUS-DECONFLICTION-LEDGER-1 - rejected by operator (A now)",
+    "Gate the zone branch by zone name (ic3_) - rejected: registry/name rule; distance from home via the person's own GPS with a rung-1 km knob instead"
+  ],
+  "implications": "Every future face consumer must state its person-home gate; 'not_home' string tests are now a known defect shape in this codebase (five sites). person_state_for_trust stays one-way (home->away); the reverse direction is carded as a measurement (PERSON-TRUST-BLE-HOME-ONE-WAY-1).",
+  "confidence": "high",
+  "revisit_trigger": "If face recognition becomes the only presence signal for someone (no phone/BLE), or the one-way measurement shows material minutes of home-but-phone-away.",
+  "refs": {
+    "cards": [
+      "FRIGATE-FACE-MISLABEL-OJI-1",
+      "ICLOUD3-STATZONE-PRESENCE-AUDIT-1",
+      "PERSON-TRUST-BLE-HOME-ONE-WAY-1"
+    ],
+    "docs": [
+      "docs/planning/PLANNING_face_trust_home_rule_and_zone_edges.md",
+      "docs/reviews/plan-review/PLAN_REVIEW_face_trust_home_rule_and_zone_edges.md",
+      "docs/planning/AUDIT_icloud3_stationary_zone_presence_2027_01_01.md"
+    ]
+  }
+}
