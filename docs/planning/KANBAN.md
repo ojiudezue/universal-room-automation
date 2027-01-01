@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2026-12-31T19:44:12-06:00_ - _Data commit: `5bb6fcd75f14`_ - _last_reconciled: 2026-12-31_
+_Generated: 2026-12-31T19:46:36-06:00_ - _Data commit: `a2d2657fbdbc`_ - _last_reconciled: 2026-12-31_
 
 
 ## Columns
@@ -380,10 +380,11 @@ _created 2026-12-05 18:25 · updated 2026-12-06 02:02 · refined_
 
 ### `FRIGATE-FACE-MISLABEL-OJI-1` - Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor 'Oji' hits on 10-24 while Oji was on a flight — _#8 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **identity** - status: **planned**
-_created 2026-10-24 · updated 2026-12-31 02:04_
+_created 2026-10-24 · updated 2026-12-31 19:55_
 - **Why:** Face identity feeds census (identified/unidentified), GUEST detection, path-alpha face latch and perimeter alerts; a wrong name can hold the house home or hide an unknown person.
-- **Next:** Me: the census rule 'an exterior face of a resident whose trackers are all away does not count them inside until a door crossing or interior sensor agrees' goes into CENSUS-DECONFLICTION-LEDGER-1 (Tier-3 vision arc, plan reviewed with th...
-- **Forensic keys (11):**
+- **Next:** PICK: A (recommended) small fix now, ahead of the Tier-3 ledger: a face counts a person (census, body cancel, egress/perimeter known-person demote) only while their person.* is home; zone/unknown/not_home = ignored, or B wait for CENSUS-...
+- **Forensic keys (12):**
+  - `audit_2026_12_31_trust_consumers`: docs/planning/AUDIT_face_label_trust_consumers_2026_12_31.md (after homelab report: strangers named Ezinne x10/Ziri/Oji at 86-100% 12-22..12-27, likely bad training photos added 12-18). Can flip on a face alone: (1) census -> house state...
   - `INSTANCE_2026_12_30_visitor_named_as_family`: 12-30 13:39-15:03 CST, all four family phones away: outdoor Frigate cameras named a visitor Ezinne, Ziri and Jaya in turn. The 14:14 g5_bullet snapshot shows an adult walking to a white pickup in the driveway. Same weekday and time as th...
   - `labelled_case_2026_12_23`: Madrone 12-23 about 13:40-14:00 CST: pool service worker (operator). Outdoor cameras named them Ezinne then Oji; Oji counted inside 30 min, house went home.
   - `operator_2026_12_27`: Pool service; outdoor faces don't count inside
