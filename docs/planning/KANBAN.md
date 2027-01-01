@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2027-01-01T03:27:38-06:00_ - _Data commit: `078d99bccd38`_ - _last_reconciled: 2027-01-01_
+_Generated: 2027-01-01T03:29:11-06:00_ - _Data commit: `effb7c54f0c4`_ - _last_reconciled: 2027-01-01_
 
 
 ## Columns
@@ -36,7 +36,7 @@ _created 2027-01-01 03:29 · initial_
   - Problem: person_state_for_trust, the reading used by HVAC zone loops, the residents-home count and the house status panel, corrects a stale phone 'home' to 'away' using Bluetooth, but if the phone still says away (or an iCloud3 StatZon) ...
 - **Origin:** 2027-01-01 - Raised while planning the face-trust fix: 'Bluetooth only corrects the phone in one direction... Is this a problem? Should we reexamine this?'
 - **Why:** Home-positive trust readers drive HVAC comfort and the residents count; a person at home read as away is a comfort/house-state miss.
-- **Next:** Me: read-only recorder probe once someone is back home (no one is home now, so the last 30 days before 12-22 are the only usable window).
+- **Next:** Me: read-only recorder probe about a week after the family is back (recorder history only starts 12-24 and nobody has been home since, so there is no usable window today).
 - **Tags:** measure-before-build, tier-2db
 
 ## 🧭 Pre-planning (14)
