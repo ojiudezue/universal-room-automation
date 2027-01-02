@@ -315,3 +315,20 @@ def test_charger_actuation_log_reads_l1_circuit_power():
     assert len(rows) == 1
     assert "power=1350W" in str(rows[0])
     holder.hass.states = real
+
+
+def test_untouched_l1_numbers_are_not_written_on_an_unrelated_save():
+    """Writing unchanged defaults would reload the whole integration."""
+    from test_ec_options_clear_field_noop import (
+        _ha_mocks_injected, _make_options_flow, _run,
+    )
+    flow = _make_options_flow(options={})
+    with _ha_mocks_injected():
+        saved = _run(flow.async_step_coordinator_energy(user_input={
+            L1_KEYS[1]: 1000, L1_KEYS[2]: 200}))["data"]
+    assert L1_KEYS[1] not in saved and L1_KEYS[2] not in saved
+    flow = _make_options_flow(options={L1_KEYS[1]: 900})
+    with _ha_mocks_injected():
+        saved = _run(flow.async_step_coordinator_energy(user_input={
+            L1_KEYS[1]: 1000, L1_KEYS[2]: 150}))["data"]
+    assert saved[L1_KEYS[1]] == 1000 and saved[L1_KEYS[2]] == 150

@@ -6508,6 +6508,19 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                     )
                 ):
                     saved_options.pop(CONF_ENERGY_RATE_PLAN_SOURCE, None)
+                # EV-L1-CHARGING-STATUS-1: the form always submits these two
+                # numbers. Never stored + still the default = no change, so
+                # do not write them (they would reload the integration).
+                for _l1_key, _l1_default in (
+                    (CONF_ENERGY_L1_DRAW_THRESHOLD_W, DEFAULT_L1_DRAW_THRESHOLD_W),
+                    (CONF_ENERGY_L1_CIRCUIT_BASE_W, DEFAULT_L1_CIRCUIT_BASE_W),
+                ):
+                    if (
+                        _l1_key not in self._config_entry.options
+                        and _l1_key not in self._config_entry.data
+                        and saved_options.get(_l1_key) == _l1_default
+                    ):
+                        saved_options.pop(_l1_key, None)
                 return self.async_create_entry(
                     title="",
                     data=saved_options,

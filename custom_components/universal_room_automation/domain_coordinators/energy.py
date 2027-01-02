@@ -1452,7 +1452,11 @@ class EnergyCoordinator(BaseCoordinator):
         self._register_solar_follow_timer()
 
         # EV-L1-CHARGING-STATUS-1 D3: self-check stamps for the L1 circuit.
-        self._register_l1_circuit_listener()
+        # Display only, so a failure here must never stop energy setup.
+        try:
+            self._register_l1_circuit_listener()
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("L1 circuit listener setup failed", exc_info=True)
 
         # v3.22.0 D2: Subscribe to safety hazard signals
         self._unsub_listeners.append(
@@ -7725,8 +7729,8 @@ class EnergyCoordinator(BaseCoordinator):
         await self._send_nm_alert(
             "L1 charger power sensor not reporting",
             "The power sensor for the L1 charger circuit has given no reading "
-            "for over an hour while a charger socket is on. L1 charging shows "
-            "as not charging until it is back.",
+            "for over an hour. A charger socket is on, but charging shows as "
+            "off until the sensor is back.",
             severity="low",
             hazard_type="l1_circuit_unavailable",
             location="energy",
