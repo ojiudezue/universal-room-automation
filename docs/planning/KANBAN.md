@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2027-01-01T04:58:17-06:00_ - _Data commit: `a8d6c113ca69`_ - _last_reconciled: 2027-01-02_
+_Generated: 2027-01-02T02:17:10-06:00_ - _Data commit: `789a974c9f33`_ - _last_reconciled: 2027-01-02_
 
 
 ## Columns
@@ -900,12 +900,12 @@ _created 2026-12-20 16:14 · updated 2026-12-20 17:20 · refined_
 
 ### `EV-L1-CHARGING-STATUS-1` - URA reports EV 'charging' and counts 1.44 kW per L1 socket whenever a Garage A plug socket is on, even with no car plugged in — _#2 · WSJF 2.0 · v5 tc3 u2 /e5_
 thread: **energy** - status: **review**
-_created 2026-12-07 10:45 · updated 2027-01-02 02:16_
+_created 2026-12-07 10:45 · updated 2027-01-02 02:25_
 - **Origin:** 2026-12-07 - Operator: 'L1 charger. Even though the max draw on the charger is below some thresholds we should be able to know when it's drawing separate from when it's free to charge ie it can be charge window open and the car full in w...
 - **Why:** Status and the EV load estimate feed energy decisions (drain/fill priority, onset gate) and the dashboards; a phantom 2.88 kW EV load and 'charging' while nothing draws is a stale/assumed data source (bug class #7).
-- **Next:** Me: full suite on feat/ev-l1-circuit-status, then README, merge and ship in a daytime deploy. After install, set the L1 circuit power sensor in Energy options to the Emporia Garage Plugs circuit (that save reloads the integration, so do ...
+- **Next:** Me: README, merge feat/ev-l1-circuit-status (full suite once on the merged release) and ship in a daytime deploy. After install, set the L1 circuit power sensor in Energy options to the Emporia Garage Plugs circuit (that save reloads the...
 - **Parsimony:** [BUILD (pending plan)] URA believes the L1 charger draws 2.9 kW whenever its plugs are on.
-- **Forensic keys (14):**
+- **Forensic keys (15):**
   - `tier`: 2
   - `evidence_2026_12_07`: energy_pool.py:4800 charging = is_on and not paused; energy_pool.py:4779 assumes L1_ESTIMATED_POWER_W (1440) per socket on with no power entity -> 2 sockets = 2.88 kW. ev_charging_status flips 'charging' within ~20 s of every socket-on (...
   - `operator_2026_12_07_power_only`: Operator: 'Sockets 3 and 4 are usb outlets. Almost never used. Typically only one of the sockets is used at a time too... We don't need to know which plug is where. We can correlate if the charge rate is close to L1 we will know which pl...
@@ -920,6 +920,7 @@ _created 2026-12-07 10:45 · updated 2027-01-02 02:16_
   - `plan_review_2026_12_08_overnight`: Adversarial plan review (ura-planner, framing: completeness + builder prediction): FIX-PLAN-FIRST on HIGH-1 (the EVSE status merge at energy_pool.py:3484-3490 would drop the new l1_circuit dict, so it never reaches the sensor). Reviewer ...
   - `built_2027_01_02`: Branch feat/ev-l1-circuit-status at 6e0e38d86 (pushed, not merged, not deployed), base a8d6c113c. D1-D4 of the plan done. Two reviews (A correctness, B lifecycle + consumers), both SHIP. Review B re-checked every reader: no decision uses...
   - `left_open_2027_01_02`: Accepted LOWs: the hour counts from when the sensor went quiet, not from when a socket came on; stamps only move on a circuit reading; a hand-edited non-number threshold would fail energy setup; the plug power attribute now changes with ...
+  - `suite_2027_01_02`: Full suite at 6e0e38d86 (one run, 4 workers, 6m50s): 27,035 passed, 1 failed. The failure was this branch's own new midnight-reset test, which patched a second copy of the module; reproduced and fixed in ea8cf2ca8 (test file only, 23 of ...
 
 ## ⏸️ Waiting on operator (49)
 _needs a human call — groomed first_
@@ -1959,7 +1960,7 @@ thread: **tooling** - status: **waiting_me** - approval: **implied**
 _created 2027-01-02 02:17 · initial_
 - **Problem / Solution:**
   - Problem: the Home Assistant log tool fails to start, so overnight runs report a log gap. Its newest version needs Python 3.14 and our local setting asks for 3.13. Solution: change that one number.
-- **Origin:** 2027-01-02 - Overnight pass: third run in a row without the tool; cause found.
+- **Origin:** 2027-01-02 - Overnight pass: the tool was missing again (also on 01-01); cause found.
 - **Why:** A log check that silently cannot run hides problems.
 - **Next:** Me (attended): in .mcp.json, home-assistant args, change --python 3.13 to 3.14, restart the session, read one log page, close. unifi-network and unifi-protect also failed to connect; cause not checked.
 - **Tags:** tier-1, config-only
