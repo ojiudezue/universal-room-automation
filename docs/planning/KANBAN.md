@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2027-01-02T02:25:44-06:00_ - _Data commit: `0707f41e5bc7`_ - _last_reconciled: 2027-01-02_
+_Generated: 2027-01-02T08:28:57-06:00_ - _Data commit: `4f0eb22d45bc`_ - _last_reconciled: 2027-01-02_
 
 
 ## Columns
@@ -17,7 +17,7 @@ _Generated: 2027-01-02T02:25:44-06:00_ - _Data commit: `0707f41e5bc7`_ - _last_r
 | 🔍 Review | 2 |
 | ⏸️ Waiting on operator | 49 |
 | ⏳ Waiting on me (Claude) | 4 |
-| 🚀 Shipped (organic open) | 18 |
+| 🚀 Shipped (organic open) | 19 |
 | 🅿️ Parked | 168 |
 | ✅ Done | 576 |
 | ❓ Other | 1 |
@@ -2049,7 +2049,7 @@ _created 2026-12-20 17:47 · updated 2027-01-02 02:16 · refined ×2_
   - `recount_2026_12_31_overnight`: One new all-away flip since the 12-30 read, and the longest since the hallway one: 12-30 16:43:58 to 17:12:11 CST, Frigate camera playroom (Game Room). House away -> arriving 16:44 -> home_day 16:45 -> away 17:12. I looked at the 16:45 r...
   - `recount_2027_01_02_overnight`: Two all-away flips since the 12-31 read. (1) 12-31 12:01:09 to 12:04:11 CST, arriving -> home_day -> away: Game Room camera person on at 12:00:55 (Frigate playroom; game_room_camera_person_detected turned on in the same second). Third fl...
 
-## 🚀 Shipped (organic open) (18)
+## 🚀 Shipped (organic open) (19)
 _live, awaiting proof_
 
 ### `DTG-UNREACHABLE-FALSE-PAGE-1` - Phone alert says the battery export switch will not turn off when it is already off and only out of reach -> hold the alert until the switch can be read — _#1 · WSJF 6.5 · v5 tc6 u2 /e2_
@@ -2113,7 +2113,22 @@ _created 2026-12-27 11:56 · updated 2026-12-30 02:27 · initial_
   - `evidence_2026_12_28`: 3 perimeter pushes at Madrone (12-27 17:13, 17:39, 20:19 CST) logged delivered on the companion channel since v5.109.18. The log does not store the image path, so the photo can only be confirmed on the phone.
   - `evidence_2026_12_30`: Newest alerts to check for a photo on the phone: 12-29 10:03, 11:11 and 17:43 CST.
 
-### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#5 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `HA-TENDRIL-WA-SEND-1` - Home Assistant side of Tendril's WhatsApp Send: one locked-down webhook sends one text to one person who has written to Oji, reports back; self-building people list seeded from HA's last week — _#5 · WSJF 4.0 · v6 tc4 u2 /e3_
+thread: **notifications** - status: **shipped_organic** - approval: **explicit**
+_created 2027-01-02 08:29 · updated 2027-01-02 08:35 · refined ×4_
+- **⏰ Due:** 2027-01-09 09:00 — Switch still off? Read todo.whatsapp_people_who_wrote count vs 46 (keeper live) and core log for tendril template errors; if Tendril has asked for the switch and Oji picked a phone, turn it on for the one test.
+- **Problem / Solution:**
+  - Problem: Tendril (Oji's assistant hub) can draft WhatsApp replies but can only open WhatsApp for Oji to press send; it has no Home Assistant login and must not get one. Solution: a Home Assistant package with a secret, home-network-only ...
+- **Origin:** 2027-01-02 - Tendril 1227 cross-session request to check the send contract; operator yes to me directly
+- **Why:** Lets Oji answer from the Tendril app without handing the hub a house login; every check also runs in HA so a leaked address can only reach people who already write to Oji, 10 an hour, until the switch is off.
+- **Next:** WAIT on Tendril: hub half built, Oji answers Tendril on the two limits, Homelab log filter decided, Oji picks the test phone -> then I switch it on for the one test and keep it on only with Oji's yes.
+- **Tags:** ha-config, cross-session, security
+- **Refs:** /Users/okosisi/Code/tendril/docs/plans/send-whatsapp.md; /Users/okosisi/Code/tendril/docs/plans/whatsapp-home-assistant.md; ha:/config/packages/tendril_wa_feed.yaml
+- **Forensic keys (2):**
+  - `live_2027_01_02`: Loaded 08:40 CST: /config/packages/tendril_wa_send.yaml (copy in HA only, backup secrets.yaml.bak-20270102-wasend). check_config valid; input_boolean.tendril_wa_send off; both automations on; script.tendril_wa_report; todo list seeded 46...
+  - `review_2027_01_02`: One adversarial security review (scratchpad review_wa_send.md): no path to another recipient. HIGH all-digit id parsed as a number broke repeat -> fixed (trigger.json.id used directly). MEDIUM report retries blocked sends -> separate par...
+
+### `KANBAN-BOARD-WEB-STANDARDS-1` - Kanban board HTML fails Modern Web Guidance checks (labels, tap targets, OS dark mode, failed-POST queued state, theme toggle) — _#6 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **kanban-infra** - status: **shipped_organic**
 _created 2026-11-30 12:00 · updated 2026-12-27 06:39_
 - **Origin:** 2026-11-30 - Cross-session from Factotum 1126: Oji had it run Google's Modern Web Guidance audit on its board (derived from Homelab's renderer) and asked URA to absorb and adjust. Audit: ~/Code/Factotum/docs/reviews/board-web-standards-a...
@@ -2127,7 +2142,7 @@ _created 2026-11-30 12:00 · updated 2026-12-27 06:39_
   - `tier`: 1
   - `verified_2026_12_08_overnight`: PARTIALLY-DONE (read of scripts/kanban_render.py, ~02:05 CST). Already fine: OS dark mode exists (@media prefers-color-scheme at render:702; there is no theme toggle, so item 5 does not apply); the Decisions view textarea has a real <lab...
 
-### `FRIGATE-FACE-MISLABEL-OJI-1` - Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor 'Oji' hits on 10-24 while Oji was on a flight — _#6 · WSJF 3.5 · v3 tc2 u2 /e2_
+### `FRIGATE-FACE-MISLABEL-OJI-1` - Frigate face recognition labels another resident (likely Jaya) as Oji: 75 indoor 'Oji' hits on 10-24 while Oji was on a flight — _#7 · WSJF 3.5 · v3 tc2 u2 /e2_
 thread: **identity** - status: **shipped_organic**
 _created 2026-10-24 · updated 2027-01-01 04:58 · refined ×1_
 - **⏰ Due:** 2027-01-08 09:00 — Dispose: read face_dropped_by_reason history + notification_log/house_state_log for face-driven flips since 01-01.
@@ -2155,7 +2170,7 @@ _created 2026-10-24 · updated 2027-01-01 04:58 · refined ×1_
   - `INSTANCE_2026_12_05_1237`: Seen while building v9 People: house in GUEST with one non-resident inside; cameras tagged the guest as Oji (Garage A exit 12:28, Living Room 12:35) and Jaya (Living Room 12:21) while Oji is in Kenya (GPS 92%) and Jaya away (Wi-Fi). Egre...
   - `measured_2026_11_11_overnight`: Away-window re-measure (the card's own next; you have been away since ~01:25 11-09, person.oji_udezue not_home since). Recorder *recognized_face* states 11-09 02:00 -> 11-11 02:10 CST: 8 'Oji' labels indoors (family_room_last_recognized_...
 
-### `PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1` - One outdoor alert per visit hid a car and person arriving at the front 5 minutes after an alert at the back -> a new arrival elsewhere on the property should still alert — _#7 · WSJF 3.0 · v7 tc6 u2 /e5_
+### `PERIMETER-VISIT-SWALLOWS-NEW-ARRIVAL-1` - One outdoor alert per visit hid a car and person arriving at the front 5 minutes after an alert at the back -> a new arrival elsewhere on the property should still alert — _#8 · WSJF 3.0 · v7 tc6 u2 /e5_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-31 17:43 · updated 2026-12-31 21:10 · initial_
 - **⏰ Due:** 2027-01-03 09:00 — Query notification_log + visit counters for the first follow-ups; install at Wigton when awake.
@@ -2175,7 +2190,7 @@ _created 2026-12-31 17:43 · updated 2026-12-31 21:10 · initial_
   - `live_2026_12_31`: v5.109.21 live at Madrone 21:07 CST (restart, house away): counters present at 0, no perimeter errors. Wigton not installed yet (asleep); follow-ups off there by design.
   - `organic_check`: First real follow-up: notification_log row route_reason visit_followup_person or visit_followup_vehicle, channels companion+whatsapp, at most one per camera and two per visit; visit_far_unalerted stays 0 or each page names a real loss. D...
 
-### `HVAC-STALE-FAILSAFE-WAKE-AWAY-1` - Heating or cooling switches to Away at wake-up in a bedroom zone that people slept in, because sleep hours count toward the stuck-sensor limit — _#8 · WSJF 2.4 · v6 tc4 u2 /e5_
+### `HVAC-STALE-FAILSAFE-WAKE-AWAY-1` - Heating or cooling switches to Away at wake-up in a bedroom zone that people slept in, because sleep hours count toward the stuck-sensor limit — _#9 · WSJF 2.4 · v6 tc4 u2 /e5_
 thread: **hvac** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-27 02:06 · updated 2027-01-02 08:28 · initial_
 - **⏰ Due:** 2027-01-05 09:00 — Installed at Wigton 01-02 08:27 (clean). Read the activity log for preset_change reason stale_occupancy at Sleep->Waking on 01-03, 01-04, 01-05; then dispose.
@@ -2203,7 +2218,7 @@ _created 2026-12-27 02:06 · updated 2027-01-02 08:28 · initial_
   - `operator_2027_01_01_ship`: Ship; Wigton when awake (exception to the Wigton freeze for this fix).
   - `recheck_2027_01_02`: Wigton still runs v5.109.20 (manifest read over ssh, 02:11 CST), so neither v5.109.21 nor v5.109.22 is installed there and the 3-morning read has not started. Not installed overnight: it needs a restart in a sleeping house.
 
-### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#9 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-EVSE-EVIQO-1` - Connect Wigton's EVIPOWER charger (Eviqo) to URA's energy coordinator — _#10 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **wigton** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
 - **Problem / Solution:**
@@ -2239,7 +2254,7 @@ _created 2026-12-20 16:14 · updated 2026-12-21 18:05 · refined_
   - `smart_meter_texas_2026-12-21`: HA core integration smart_meter_texas exists (one sensor per meter = cumulative meter reading); forum reports mixed reliability (login/auth failures; a 2024 report of clean setup). Needs Omonele's SMT account (free, ESI ID from bill). Ca...
   - `operator_2026-12-21_rate_go`: "Your recommendation is fine" -> 18:01 charge-by-rate OFF; 18:02 CM options energy_rate_plan_source=rate_file (backup core.config_entries.bak-2026-12-21-rateplan). Live 18:03: rate_plan_source rate_file, tou_file_status ok, effective 0.1...
 
-### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#10 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `GARAGE-ONE-STEP-TURN-ON-1` - Garage auto-open turn-on is 8-9 fields across two screens plus the phone -> one step: add the person, URA finds the rest and shows what it found — _#11 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **garage** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
 - **Problem / Solution:**
@@ -2254,7 +2269,7 @@ _created 2026-12-21 03:17 · updated 2026-12-21 18:06 · refined_
   - `plan_review_2026_12_21`: Plan review FIX (5 HIGH: freshest-GPS not any-home, car-BT contrast, iCloud3 registry join, persisted page throttle, A2DP split) -> fixed; re-review: drop the in-car switch (app Audio Output reads CarPlay once installed), in-car sensors ...
   - `operator_2026_12_21`: 'It's horrendously complicated. No Bueno. We need smarter defaults that make it simpler especially for the operator to turn on.'
 
-### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#11 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-SWITCH-RESTORE-ON-RELOAD-1` - Energy switches the operator turned off come back on after a coordinator reload — _#12 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **implied**
 _created 2026-12-21 18:04 · updated 2026-12-23 02:11 · initial_
 - **Problem / Solution:**
@@ -2271,7 +2286,7 @@ _created 2026-12-21 18:04 · updated 2026-12-23 02:11 · initial_
   - `INSTANCE_2026-12-21_wigton_live`: Live repro at Wigton: the HVAC options save at 19:01:35 (parent reload) flipped evse_tou_management off->ON and energy_saver_pre_cool on->OFF (constructor defaults). Found via a Puppet screenshot ~19:40; restored by hand (tou off, pre_co...
   - `groom_2026_12_23_overnight`: Lane check: the old 'next' (plan review running, then build B) was stale; B shipped in v5.109.8 and the README carries a Validated 12-21 table (switches held at Wigton across the 12-22 07:08 HVAC save + restart). Still unexercised: the r...
 
-### `WIGTON-ECOBEE-ZONE-PRESET-MATCH-1` - Let a zone with its own comfort numbers still be driven by Home/Sleep/Away on an ecobee — _#12 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `WIGTON-ECOBEE-ZONE-PRESET-MATCH-1` - Let a zone with its own comfort numbers still be driven by Home/Sleep/Away on an ecobee — _#13 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **hvac** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-23 02:45 · updated 2026-12-25 09:35 · initial_
 - **Problem / Solution:**
@@ -2287,7 +2302,7 @@ _created 2026-12-23 02:45 · updated 2026-12-25 09:35 · initial_
   - `carried_2026_12_24`: Carried from DPM-PER-ZONE-HEAT-1 at close: sensor 55_hvac_zone_preset_zone_N lags the zone decision on ecobee zones (reads home while Away, or none after -> home). Display only; check it with this build. Branch feat/ecobee-preset-match h...
   - `validated_2026_12_25`: Madrone 07:38 restart: 0 climate_write rows to 09:40 and 0 same hours 12-24 (away, Carrier unaffected); Wigton 09:32 restart clean, ecobees on range hold. L1-L6 wait on the hold-style switch, which waits on Omonele's ecobee steps (WIGTON...
 
-### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#13 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NM-WHATSAPP-SECOND-LINE-SENDER-1` - URA WhatsApp alerts arrive silently: send them from the second line (WhatsApp 2) so the phone notifies — _#14 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-22 14:12 · updated 2026-12-30 02:27 · initial_
 - **Problem / Solution:**
@@ -2307,7 +2322,7 @@ _created 2026-12-22 14:12 · updated 2026-12-30 02:27 · initial_
   - `evidence_2026_12_29`: Two more perimeter alerts at Madrone (12-28 16:39 and 17:07 CST) logged delivered on WhatsApp and the phone app; second line in use, 0 fallbacks, 0 rate limited. Only the operator's phone can confirm ringing.
   - `evidence_2026_12_30`: Three more perimeter alerts at Madrone on 12-29 (10:03, 11:11 and 17:43 CST) logged delivered on WhatsApp and the phone app. Still needs the operator to say whether the phone rang.
 
-### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#14 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `NM-ALERTS-SIMPLICITY-1` - Alerts and the Notification Manager are too complicated for ordinary people: audit every alert, then cut the settings to a few with good defaults — _#15 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-22 16:23 · updated 2026-12-31 02:04 · refined ×1_
 - **⏰ Due:** 2027-01-02 09:00 — D4 at Madrone after the family returns; D7 (two-week volume) by 2027-01-08.
@@ -2338,7 +2353,7 @@ _created 2026-12-22 16:23 · updated 2026-12-31 02:04 · refined ×1_
   - `measured_2026_12_30_low_humidity`: Input for cycles 2 and 3: 281 'Low humidity' notes at Madrone since 12-23 (30 to 76 a day since 12-24), all to the summary only, none pushed. In the rows since 12-29 most are Media and Media Room Closet, with readings just under 30% and ...
   - `input_cycle2_2026_12_31`: Two more recurring notes for cycle 2 (URA notification_log): (1) 'Calibration silent: garage_open ... The producer may be broken' goes to the summary 1 to 3 times a day since 12-24, while the family is away and no car can arrive; it shou...
 
-### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#15 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
+### `EC-ENPHASE-CONNECTIVITY-RESILIENCE-1` - Enphase connectivity + command resilience under the 8.x reality (cloud-only battery writes, unsupported/fragile local API, yearly token, cloud rate limits) — _#16 · WSJF 2.0 · v5 tc3 u2 /e5 ⚠_
 thread: **energy** - status: **shipped_organic** - approval: **explicit**
 _created 2026-10-04 01:00 · updated 2027-01-02 02:16 · refined_
 - **⏰ Due:** 2027-01-26 09:00
@@ -2389,7 +2404,7 @@ _created 2026-10-04 01:00 · updated 2027-01-02 02:16 · refined_
   - `measured_2026_12_30`: Grid charge: none yet as of 02:26 CST. At 21:00 on 12-29 URA held the battery at 44% with 'grid refill scheduled before the window', so a charge command may come before 05:00 today. Nightly drop: again on 12-29, 23:05:24 to 23:24:45, pag...
   - `INSTANCE_2026_12_31_nightly_offline_page`: 'Envoy Offline' (HIGH, companion) has now paged 12 nights running, 12-20 to 12-31, between 23:16 and 23:26 CST. Tonight at 23:21; the gateway was reading again at 23:24. Home Assistant logged Envoy connection timeouts at 23:05 and 23:07.
 
-### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#16 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
+### `DECISION-TRAINING-MODE-1` - Training mode: any fused, confidence-gated decision learns its own per-house threshold from self-labelled outcomes before it acts — _#17 · WSJF 1.1 · v5 tc3 u6 /e13 ⚠_
 thread: **coordinator_manager** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
 - **Problem / Solution:**
@@ -2419,7 +2434,7 @@ _created 2026-12-20 11:49 · updated 2026-12-22 12:48 · refined ×6_
   - `live_2026_12_22_wigton`: Wigton v9 saved 07:16 with the Setup tab and the zone Climate page; switch.ura_coordinator_manager_show_setup_page on at both houses.
   - `save_fix_2026_12_22`: Madrone v9 save was failing because the document (4.28 MB as sent) exceeded HA's 4 MiB websocket frame limit once the Setup tab landed (HA log: 'Message size 4276892 exceeds limit 4194304'). It was not the SSH tunnel. Fix in scripts/ura_...
 
-### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#17 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `NM-REPEAT-SCHEDULE-GENTLE-1` - Alarm repeats are too many: repeat on push only, on a short gentle schedule — _#18 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **notifications** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
 - **Problem / Solution:**
@@ -2437,7 +2452,7 @@ _created 2026-12-25 01:11 · updated 2026-12-25 17:43 · initial_
   - `validated_2026_12_25`: Live 17:45 at both houses after the 17:39 restarts: boot clean, NM healthy, ls_next_due_at present, no ls_ anomalies; schedule paths in-suite only (no live alarm). README table written.
   - `organic_discriminator`: First real life-safety alarm at either house: its repeat rows (route_reason repeat) land at +5/+15/+30 min then every 6 h, push only, with one WhatsApp+iMessage at +30; an acknowledged still-present alarm produces only ls_acked_still_pre...
 
-### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#18 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
+### `GARAGE-ARRIVE-DEPART-AUTO-1` - Garage opens itself when a household car drives up (not when someone walks up) and closes promptly after the car leaves, from redundant signals — _#19 · WSJF 0.8 · v5 tc3 u2 /e13 ⚠_
 thread: **security** - status: **shipped_organic** - approval: **explicit**
 _created 2026-12-20 10:40 · updated 2026-12-27 11:43 · refined ×7_
 - **⏰ Due:** 2027-01-02 09:00 — Family back: first real Garage A drive-in/out by Oji (allowlisted). Check garage_auto_car_last_gone path cross_agree, departure sources, no open from a car count; then disposition.
