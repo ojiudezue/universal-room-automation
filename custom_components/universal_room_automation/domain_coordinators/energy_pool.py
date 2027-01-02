@@ -6,6 +6,8 @@ additional controllable loads.
 
 from __future__ import annotations
 
+import math
+
 import logging
 from datetime import datetime, timedelta
 from typing import Any
@@ -3558,6 +3560,11 @@ class EVChargerController:
         for plug_id, plug_entry in plug_status.get("plug_entries", {}).items():
             status[plug_id] = plug_entry
 
+        # EV-L1-CHARGING-STATUS-1 D1 merge (plan Rev 2 HIGH-1): carry the
+        # L1 circuit block to sensor.ura_ev_charging_status.
+        if "l1_circuit" in plug_status:
+            status["l1_circuit"] = plug_status["l1_circuit"]
+
         # Merge plug pause reasons if provided (plug uses same precedence
         # in its own classifier — see SmartPlugController.get_status).
         for plug_id, reason in plug_status.get("pause_reason_human", {}).items():
@@ -3757,6 +3764,20 @@ class EVChargerController:
 # ============================================================================
 
 
+def _read_circuit_w(hass: HomeAssistant, entity_id: str) -> float | None:
+    """EV-L1-CHARGING-STATUS-1: numeric finite circuit watts, else None."""
+    st = hass.states.get(entity_id)
+    if st is None:
+        return None
+    try:
+        val = float(st.state)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(val):
+        return None
+    return val
+
+
 class SmartPlugController:
     """Controls additional smart plug loads (L1 chargers) based on TOU and battery state.
 
@@ -3779,6 +3800,9 @@ class SmartPlugController:
         hass: HomeAssistant,
         plug_entities: list[str] | None = None,
         plug_config: dict[str, dict[str, Any]] | None = None,
+        l1_circuit_entity: str | None = None,
+        l1_draw_threshold_w: float | None = None,
+        l1_circuit_base_w: float | None = None,
     ) -> None:
         """Initialize smart plug controller.
 
@@ -3788,6 +3812,15 @@ class SmartPlugController:
         self.hass = hass
         self._plugs = plug_entities or []
         self._plug_config: dict[str, dict[str, Any]] = plug_config or {}
+        # EV-L1-CHARGING-STATUS-1: operator-configured circuit power entity
+        # (never derived from a name). None = legacy behaviour.
+        self._l1_circuit_entity: str | None = l1_circuit_entity or None
+        self._l1_draw_threshold_w: float = float(
+            l1_draw_threshold_w if l1_draw_threshold_w is not None else 1000
+        )
+        self._l1_circuit_base_w: float = float(
+            l1_circuit_base_w if l1_circuit_base_w is not None else 200
+        )
         self._paused_by_us: set[str] = set()
         self._paused_by_battery_drain: set[str] = set()
         # evse-charge-onset Rev 6 mirror of EVChargerController (state
@@ -4844,6 +4877,18 @@ class SmartPlugController:
         evse_config: dict[str, dict[str, Any]] = {}
         pause_dispatch_state: dict[str, dict[str, Any]] = {}
 
+        # EV-L1-CHARGING-STATUS-1 D1: one circuit read per call (not per
+        # socket). Non-numeric / NaN / inf = unavailable: no charging, 0 W,
+        # never the 1440 W fallback.
+        _circuit_eid = self._l1_circuit_entity
+        _circuit_w = _read_circuit_w(self.hass, _circuit_eid) if _circuit_eid else None
+        _circuit_drawing = (
+            _circuit_w is not None
+            and _circuit_w >= self._l1_draw_threshold_w
+            and _circuit_w - self._l1_circuit_base_w > 0
+        )
+        _attributed_to: str | None = None
+
         for entity_id in self._plugs:
             state = self.hass.states.get(entity_id)
             is_on = state is not None and state.state == "on"
@@ -4904,6 +4949,25 @@ class SmartPlugController:
                 if entity_id in getattr(self, _decl.attr):
                     _matched = _decl
                     break
+            if _circuit_eid:
+                # EV-L1-CHARGING-STATUS-1 D1: circuit draw attributed exactly
+                # once, to the first on + unpaused socket.
+                _power_source = (
+                    "circuit" if _circuit_w is not None else "circuit_unavailable"
+                )
+                if (
+                    _circuit_drawing
+                    and _attributed_to is None
+                    and is_on
+                    and not paused
+                    and _matched is None
+                ):
+                    _attributed_to = entity_id
+                    charging = True
+                    estimated_power = _circuit_w - self._l1_circuit_base_w
+                else:
+                    charging = False
+                    estimated_power = 0
             if _matched is not None:
                 energy_status = _matched.reason_token
                 if _matched.dynamic_reason is not None:
@@ -4948,7 +5012,7 @@ class SmartPlugController:
                     "grace_expires": grace_expiry_local.strftime("%H:%M:%S"),
                 }
 
-        return {
+        result = {
             "configured_plugs": len(self._plugs),
             "paused_by_energy": list(self._paused_by_us),
             "paused_by_battery_drain": list(self._paused_by_battery_drain),
@@ -4959,6 +5023,16 @@ class SmartPlugController:
             "evse_config": evse_config,
             "pause_dispatch_state": pause_dispatch_state,
         }
+        if _circuit_eid:
+            # No raw reading_w (recorder churn, plan Rev 2 MEDIUM-2).
+            result["l1_circuit"] = {
+                "entity": _circuit_eid,
+                "threshold_w": self._l1_draw_threshold_w,
+                "base_w": self._l1_circuit_base_w,
+                "drawing": bool(_circuit_drawing and _attributed_to is not None),
+                "attributed_to": _attributed_to,
+            }
+        return result
 
 
 # ============================================================================

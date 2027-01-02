@@ -1522,6 +1522,15 @@ CONF_ENERGY_EVSE_B_CURRENT_LIMIT_ENTITY: Final = "energy_evse_b_current_limit_en
 CONF_ENERGY_POOL_SPEED_ENTITY: Final = "energy_pool_speed_entity"
 CONF_ENERGY_POOL_POWER_ENTITY: Final = "energy_pool_power_entity"
 CONF_ENERGY_L1_CHARGER_ENTITIES: Final = "energy_l1_charger_entities"
+# EV-L1-CHARGING-STATUS-1: optional circuit power sensor for the L1 outlet
+# (operator-picked, device_class power). Unset = legacy switch-status
+# estimate, byte-identical. Threshold/base are per-house calibration
+# (rung 2, options flow): drawing = circuit >= threshold AND circuit - base > 0.
+CONF_ENERGY_L1_CIRCUIT_POWER_ENTITY: Final = "energy_l1_circuit_power_entity"
+CONF_ENERGY_L1_DRAW_THRESHOLD_W: Final = "energy_l1_draw_threshold_w"
+CONF_ENERGY_L1_CIRCUIT_BASE_W: Final = "energy_l1_circuit_base_w"
+DEFAULT_L1_DRAW_THRESHOLD_W: Final = 1000
+DEFAULT_L1_CIRCUIT_BASE_W: Final = 200
 CONF_ENERGY_TOU_RATE_FILE: Final = "energy_tou_rate_file"
 # TOU-FILE-TOGGLE-AND-LOUD-FAILURE-1: explicit kill switch for TOU rate-file
 # ingestion. Default True so behaviour is byte-identical to pre-toggle

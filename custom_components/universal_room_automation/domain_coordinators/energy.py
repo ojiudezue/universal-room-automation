@@ -509,6 +509,11 @@ class EnergyCoordinator(BaseCoordinator):
         from .energy_const import (
             CONF_ENERGY_POOL_POWER_ENTITY,
             CONF_ENERGY_POOL_SPEED_ENTITY,
+            CONF_ENERGY_L1_CIRCUIT_POWER_ENTITY,
+            CONF_ENERGY_L1_DRAW_THRESHOLD_W,
+            CONF_ENERGY_L1_CIRCUIT_BASE_W,
+            DEFAULT_L1_DRAW_THRESHOLD_W,
+            DEFAULT_L1_CIRCUIT_BASE_W,
         )
         self._pool = PoolOptimizer(
             hass,
@@ -522,6 +527,13 @@ class EnergyCoordinator(BaseCoordinator):
             hass,
             plug_entities=smart_plug_entities,
             plug_config=plug_config,
+            l1_circuit_entity=ec.get(CONF_ENERGY_L1_CIRCUIT_POWER_ENTITY),
+            l1_draw_threshold_w=ec.get(
+                CONF_ENERGY_L1_DRAW_THRESHOLD_W, DEFAULT_L1_DRAW_THRESHOLD_W
+            ),
+            l1_circuit_base_w=ec.get(
+                CONF_ENERGY_L1_CIRCUIT_BASE_W, DEFAULT_L1_CIRCUIT_BASE_W
+            ),
         )
 
         # v3.11.0: Configured weather entity (for DB logging).

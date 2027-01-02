@@ -1227,6 +1227,7 @@ _EC_OPTIONS_CLEAR_FIELD_ENTRIES: tuple[tuple[str, str, str], ...] = (
     # L1 charger list (multi-select natively clearable; still exposed
     # here so the scanner's repair issue has a UI-reachable fix path).
     ("l1_chargers", "energy_l1_charger_entities", "Clear L1 charger list"),
+    ("l1_circuit_power", "energy_l1_circuit_power_entity", "Clear L1 circuit power sensor"),
     # Cloud oracles / fallback / stamp.
     ("cloud_reserve_oracle", "energy_cloud_reserve_oracle_entity", "Clear cloud reserve-floor oracle"),
     ("cloud_charge_from_grid_oracle", "energy_cloud_charge_from_grid_oracle_entity", "Clear cloud charge-from-grid oracle"),
@@ -5852,6 +5853,11 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
             CONF_ENERGY_GRID_ENABLED_ENTITY,
             CONF_ENERGY_CHARGE_FROM_GRID_ENTITY,
             CONF_ENERGY_L1_CHARGER_ENTITIES,
+            CONF_ENERGY_L1_CIRCUIT_POWER_ENTITY,
+            CONF_ENERGY_L1_DRAW_THRESHOLD_W,
+            CONF_ENERGY_L1_CIRCUIT_BASE_W,
+            DEFAULT_L1_DRAW_THRESHOLD_W,
+            DEFAULT_L1_CIRCUIT_BASE_W,
             CONF_ENERGY_TOU_RATE_FILE,
             DEFAULT_TOU_RATE_FILE,
             CONF_ENERGY_WEATHER_ENTITY,
@@ -6827,6 +6833,25 @@ class UniversalRoomAutomationOptionsFlow(config_entries.OptionsFlow):
                 default=self._get_current(CONF_ENERGY_L1_CHARGER_ENTITIES, []),
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="switch", multiple=True)
+            ),
+            # EV-L1-CHARGING-STATUS-1 D2: optional L1 circuit power sensor.
+            vol.Optional(
+                CONF_ENERGY_L1_CIRCUIT_POWER_ENTITY,
+                description={"suggested_value": self._get_current(CONF_ENERGY_L1_CIRCUIT_POWER_ENTITY)},
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="sensor", device_class="power")
+            ),
+            vol.Optional(
+                CONF_ENERGY_L1_DRAW_THRESHOLD_W,
+                default=self._get_current(CONF_ENERGY_L1_DRAW_THRESHOLD_W, DEFAULT_L1_DRAW_THRESHOLD_W),
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=100, max=5000, step=10, unit_of_measurement="W", mode="box")
+            ),
+            vol.Optional(
+                CONF_ENERGY_L1_CIRCUIT_BASE_W,
+                default=self._get_current(CONF_ENERGY_L1_CIRCUIT_BASE_W, DEFAULT_L1_CIRCUIT_BASE_W),
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=0, max=3000, step=10, unit_of_measurement="W", mode="box")
             ),
             # EC-HOUSE-ENTITY-DEFAULTS-1 fix-up: role-keyed entity fields
             # (formerly code defaults; pinned on the original install).
