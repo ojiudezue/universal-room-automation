@@ -1451,6 +1451,9 @@ class EnergyCoordinator(BaseCoordinator):
         # method body both make test_e1_wire_in_registers_tick fail.
         self._register_solar_follow_timer()
 
+        # EV-L1-CHARGING-STATUS-1 D3: self-check stamps for the L1 circuit.
+        self._register_l1_circuit_listener()
+
         # v3.22.0 D2: Subscribe to safety hazard signals
         self._unsub_listeners.append(
             async_dispatcher_connect(
@@ -7690,6 +7693,45 @@ class EnergyCoordinator(BaseCoordinator):
             self._tou_boundary_unsub = None
             self._arm_tou_boundary_listener()
 
+    def _register_l1_circuit_listener(self) -> None:
+        """EV-L1-CHARGING-STATUS-1 D3: follow the configured circuit sensor."""
+        entity_id = self._smart_plugs.l1_circuit_entity
+        if not entity_id:
+            return
+        from homeassistant.helpers.event import async_track_state_change_event
+        from homeassistant.util import dt as dt_util
+
+        @callback
+        def _on_circuit_change(event) -> None:
+            self._smart_plugs.note_l1_circuit_state(
+                event.data.get("new_state"), dt_util.now()
+            )
+
+        # Seed first: a sensor that never appears still starts an outage.
+        self._smart_plugs.note_l1_circuit_state(
+            self.hass.states.get(entity_id), dt_util.now()
+        )
+        self._unsub_listeners.append(
+            async_track_state_change_event(
+                self.hass, [entity_id], _on_circuit_change
+            )
+        )
+
+    async def _check_l1_circuit_unavailable(self) -> None:
+        """One low-severity page per outage of the L1 circuit sensor."""
+        from homeassistant.util import dt as dt_util
+        if not self._smart_plugs.take_l1_unavailable_page(dt_util.now()):
+            return
+        await self._send_nm_alert(
+            "L1 charger power sensor not reporting",
+            "The power sensor for the L1 charger circuit has given no reading "
+            "for over an hour while a charger socket is on. L1 charging shows "
+            "as not charging until it is back.",
+            severity="low",
+            hazard_type="l1_circuit_unavailable",
+            location="energy",
+        )
+
     async def _async_decision_cycle(self, _now=None) -> None:
         """Run the decision cycle (periodic OR at-boundary tick).
 
@@ -7730,6 +7772,10 @@ class EnergyCoordinator(BaseCoordinator):
                 await self._dtg_reconcile_tick()
             except Exception:  # noqa: BLE001
                 _LOGGER.warning("DTG reconcile tick failed", exc_info=True)
+            try:
+                await self._check_l1_circuit_unavailable()
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning("L1 circuit check failed", exc_info=True)
             # Build 2: schedule (never await) the monthly RTE measurement.
             try:
                 _rm = getattr(self, "_rte_measurer", None)
@@ -9364,12 +9410,9 @@ class EnergyCoordinator(BaseCoordinator):
                     if target in plugs:
                         kind = "plug"
                         charger_id = target
-                        cfg = getattr(self._smart_plugs, "_plug_config", {}).get(target, {})
-                        pw_ent = cfg.get("power")
-                        if pw_ent:
-                            # WIGTON-EVSE-EVIQO-1: kW-aware (shared helper).
-                            from .energy_pool import power_state_watts as _psw
-                            power = _psw(self.hass.states.get(pw_ent))
+                        # EV-L1-CHARGING-STATUS-1: the outlet has no meter;
+                        # its draw is the circuit above its base load.
+                        power = self._smart_plugs.l1_net_watts()
                 except Exception:
                     pass
             if kind is None:

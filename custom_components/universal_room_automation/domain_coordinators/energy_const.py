@@ -1531,6 +1531,9 @@ CONF_ENERGY_L1_DRAW_THRESHOLD_W: Final = "energy_l1_draw_threshold_w"
 CONF_ENERGY_L1_CIRCUIT_BASE_W: Final = "energy_l1_circuit_base_w"
 DEFAULT_L1_DRAW_THRESHOLD_W: Final = 1000
 DEFAULT_L1_CIRCUIT_BASE_W: Final = 200
+# Rung 1: how long the L1 circuit sensor may stay unreadable, with a socket
+# on, before one low-severity page per outage.
+L1_CIRCUIT_UNAVAILABLE_PAGE_S: Final = 3600
 CONF_ENERGY_TOU_RATE_FILE: Final = "energy_tou_rate_file"
 # TOU-FILE-TOGGLE-AND-LOUD-FAILURE-1: explicit kill switch for TOU rate-file
 # ingestion. Default True so behaviour is byte-identical to pre-toggle
@@ -3350,6 +3353,10 @@ EC_CONSTRUCTION_ENTITY_KEYS: Final[frozenset[str]] = EC_ROLE_KEY_SET | frozenset
     # WIGTON-EVSE-EVIQO-1 D2: read once at EC construction (engine choice +
     # actuation gate), so a change needs the parent reload like the above.
     CONF_ENERGY_RATE_PLAN_SOURCE,
+    # EV-L1-CHARGING-STATUS-1: handed to SmartPlugController at construction.
+    CONF_ENERGY_L1_CIRCUIT_POWER_ENTITY,
+    CONF_ENERGY_L1_DRAW_THRESHOLD_W,
+    CONF_ENERGY_L1_CIRCUIT_BASE_W,
 })
 
 

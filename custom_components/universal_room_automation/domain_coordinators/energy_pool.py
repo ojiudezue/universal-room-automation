@@ -6,9 +6,8 @@ additional controllable loads.
 
 from __future__ import annotations
 
-import math
-
 import logging
+import math
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -26,6 +25,9 @@ from .energy_const import (
     EV_BATTERY_DRAIN_COOLDOWN_SECONDS,
     EV_PAUSE_DISPATCH_GRACE_SECONDS,
     DEFAULT_FILL_PRIORITY_SAFETY_MARGIN_KWH,
+    DEFAULT_L1_CIRCUIT_BASE_W,
+    DEFAULT_L1_DRAW_THRESHOLD_W,
+    L1_CIRCUIT_UNAVAILABLE_PAGE_S,
     L1_ESTIMATED_POWER_W,
 )
 # Owner-set registry (phase-2 refactor). Declares the 12 EV + 5 plug
@@ -3764,16 +3766,10 @@ class EVChargerController:
 # ============================================================================
 
 
-def _read_circuit_w(hass: HomeAssistant, entity_id: str) -> float | None:
-    """EV-L1-CHARGING-STATUS-1: numeric finite circuit watts, else None."""
-    st = hass.states.get(entity_id)
-    if st is None:
-        return None
-    try:
-        val = float(st.state)
-    except (TypeError, ValueError):
-        return None
-    if not math.isfinite(val):
+def _read_circuit_w(state: Any) -> float | None:
+    """EV-L1-CHARGING-STATUS-1: finite circuit watts (kW-aware), else None."""
+    val = power_state_watts(state)
+    if val is None or not math.isfinite(val):
         return None
     return val
 
@@ -3816,11 +3812,21 @@ class SmartPlugController:
         # (never derived from a name). None = legacy behaviour.
         self._l1_circuit_entity: str | None = l1_circuit_entity or None
         self._l1_draw_threshold_w: float = float(
-            l1_draw_threshold_w if l1_draw_threshold_w is not None else 1000
+            l1_draw_threshold_w if l1_draw_threshold_w is not None
+            else DEFAULT_L1_DRAW_THRESHOLD_W
         )
         self._l1_circuit_base_w: float = float(
-            l1_circuit_base_w if l1_circuit_base_w is not None else 200
+            l1_circuit_base_w if l1_circuit_base_w is not None
+            else DEFAULT_L1_CIRCUIT_BASE_W
         )
+        # D3 self-check stamps. Written ONLY by note_l1_circuit_state (the
+        # state-change listener); get_status just reads them.
+        self._l1_was_drawing: bool | None = None
+        self._l1_last_drawing_at: datetime | None = None
+        self._l1_unavailable_since: datetime | None = None
+        self._l1_unavailable_paged: bool = False
+        self._l1_transitions: int = 0
+        self._l1_transitions_day: Any = None
         self._paused_by_us: set[str] = set()
         self._paused_by_battery_drain: set[str] = set()
         # evse-charge-onset Rev 6 mirror of EVChargerController (state
@@ -4881,12 +4887,11 @@ class SmartPlugController:
         # socket). Non-numeric / NaN / inf = unavailable: no charging, 0 W,
         # never the 1440 W fallback.
         _circuit_eid = self._l1_circuit_entity
-        _circuit_w = _read_circuit_w(self.hass, _circuit_eid) if _circuit_eid else None
-        _circuit_drawing = (
-            _circuit_w is not None
-            and _circuit_w >= self._l1_draw_threshold_w
-            and _circuit_w - self._l1_circuit_base_w > 0
+        _circuit_w = (
+            _read_circuit_w(self.hass.states.get(_circuit_eid))
+            if _circuit_eid else None
         )
+        _circuit_drawing = self._l1_circuit_above_threshold(_circuit_w)
         _attributed_to: str | None = None
 
         for entity_id in self._plugs:
@@ -5024,6 +5029,7 @@ class SmartPlugController:
             "pause_dispatch_state": pause_dispatch_state,
         }
         if _circuit_eid:
+            _now = _dt_util_now_or_none()
             # No raw reading_w (recorder churn, plan Rev 2 MEDIUM-2).
             result["l1_circuit"] = {
                 "entity": _circuit_eid,
@@ -5031,8 +5037,88 @@ class SmartPlugController:
                 "base_w": self._l1_circuit_base_w,
                 "drawing": bool(_circuit_drawing and _attributed_to is not None),
                 "attributed_to": _attributed_to,
+                "last_drawing_at": (
+                    self._l1_last_drawing_at.isoformat()
+                    if self._l1_last_drawing_at else None
+                ),
+                "unavailable_since": (
+                    self._l1_unavailable_since.isoformat()
+                    if self._l1_unavailable_since else None
+                ),
+                "draw_transitions_today": (
+                    self._l1_transitions
+                    if _now is not None
+                    and self._l1_transitions_day == _now.date() else 0
+                ),
             }
         return result
+
+    @property
+    def l1_circuit_entity(self) -> str | None:
+        """The configured L1 circuit power sensor, or None."""
+        return self._l1_circuit_entity
+
+    def l1_net_watts(self) -> float | None:
+        """Circuit power above the base load, or None when unreadable/unset."""
+        if not self._l1_circuit_entity:
+            return None
+        watts = _read_circuit_w(self.hass.states.get(self._l1_circuit_entity))
+        return None if watts is None else max(watts - self._l1_circuit_base_w, 0.0)
+
+    def _l1_circuit_above_threshold(self, watts: float | None) -> bool:
+        """True when the circuit reading means a car is drawing."""
+        return (
+            watts is not None
+            and watts >= self._l1_draw_threshold_w
+            and watts - self._l1_circuit_base_w > 0
+        )
+
+    def _l1_any_socket_on(self) -> bool:
+        return any(
+            (st := self.hass.states.get(eid)) is not None and st.state == "on"
+            for eid in self._plugs
+        )
+
+    def note_l1_circuit_state(self, state: Any, now: datetime) -> None:
+        """D3: update the self-check stamps from one circuit reading.
+
+        Called at setup and by the circuit sensor's state-change listener.
+        ``last_drawing_at`` moves only when drawing starts or stops, so the
+        attribute does not write a recorder row every minute of a charge.
+        """
+        watts = _read_circuit_w(state)
+        if watts is None:
+            if self._l1_unavailable_since is None:
+                self._l1_unavailable_since = now
+            return
+        self._l1_unavailable_since = None
+        self._l1_unavailable_paged = False
+        drawing = (
+            self._l1_circuit_above_threshold(watts) and self._l1_any_socket_on()
+        )
+        previous, self._l1_was_drawing = self._l1_was_drawing, drawing
+        if drawing == previous or (previous is None and not drawing):
+            return
+        self._l1_last_drawing_at = now
+        if previous is None:
+            return  # first reading after a restart, not a transition
+        if self._l1_transitions_day != now.date():
+            self._l1_transitions_day = now.date()
+            self._l1_transitions = 0
+        self._l1_transitions += 1
+
+    def take_l1_unavailable_page(self, now: datetime) -> bool:
+        """True once per outage, after an hour unreadable with a socket on."""
+        if (
+            self._l1_unavailable_since is None
+            or self._l1_unavailable_paged
+            or (now - self._l1_unavailable_since).total_seconds()
+            < L1_CIRCUIT_UNAVAILABLE_PAGE_S
+            or not self._l1_any_socket_on()
+        ):
+            return False
+        self._l1_unavailable_paged = True
+        return True
 
 
 # ============================================================================

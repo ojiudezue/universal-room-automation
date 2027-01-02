@@ -123,3 +123,195 @@ def test_ev_status_no_l1_circuit_when_unset():
     sp, hass = _make(configured=False)
     ev = EVChargerController(hass, evse_config={})
     assert "l1_circuit" not in ev.get_status(plug_status=sp.get_status())
+
+
+def test_l1_circuit_kw_sensor_is_normalised():
+    sp, hass = _make(circuit="210")
+    hass.set_state(CIRC, "1.55", {"unit_of_measurement": "kW"})
+    st = sp.get_status()
+    assert _charging(st) == [S1]
+    assert _total(st) == 1350
+
+
+# --- D3: self-check stamps -------------------------------------------------
+
+def _st(value):
+    from conftest import MockState
+    return None if value is None else MockState(CIRC, value, {})
+
+
+def _t(h, m=0, day=10):
+    from datetime import datetime, timezone
+    return datetime(2026, 12, day, h, m, tzinfo=timezone.utc)
+
+
+def test_l1_circuit_unavailable_since_set_and_cleared():
+    sp, _ = _make()
+    sp.note_l1_circuit_state(_st("unavailable"), _t(1))
+    sp.note_l1_circuit_state(_st(None), _t(2))
+    assert sp.get_status()["l1_circuit"]["unavailable_since"] == _t(1).isoformat()
+    sp.note_l1_circuit_state(_st("210"), _t(3))
+    assert sp.get_status()["l1_circuit"]["unavailable_since"] is None
+
+
+def test_l1_draw_transitions_counter_midnight_reset(monkeypatch):
+    from custom_components.universal_room_automation.domain_coordinators import energy_pool
+    sp, _ = _make()
+    sp.note_l1_circuit_state(_st("210"), _t(1))
+    sp.note_l1_circuit_state(_st("1500"), _t(2))
+    sp.note_l1_circuit_state(_st("1520"), _t(3))  # still drawing: no change
+    sp.note_l1_circuit_state(_st("210"), _t(4))
+    monkeypatch.setattr(energy_pool, "_dt_util_now_or_none", lambda: _t(5))
+    block = sp.get_status()["l1_circuit"]
+    assert block["draw_transitions_today"] == 2
+    assert block["last_drawing_at"] == _t(4).isoformat()
+    monkeypatch.setattr(energy_pool, "_dt_util_now_or_none", lambda: _t(5, day=11))
+    assert sp.get_status()["l1_circuit"]["draw_transitions_today"] == 0
+    sp.note_l1_circuit_state(_st("1500"), _t(6, day=11))
+    assert sp.get_status()["l1_circuit"]["draw_transitions_today"] == 1
+
+
+def test_l1_circuit_high_with_sockets_off_is_not_a_transition():
+    sp, _ = _make(s1="off", s2="off")
+    sp.note_l1_circuit_state(_st("210"), _t(1))
+    sp.note_l1_circuit_state(_st("1500"), _t(2))
+    assert sp.get_status()["l1_circuit"]["last_drawing_at"] is None
+
+
+def test_l1_circuit_unavailable_page_once_per_episode():
+    sp, hass = _make()
+    sp.note_l1_circuit_state(_st("unavailable"), _t(1))
+    assert sp.take_l1_unavailable_page(_t(1, 59)) is False
+    hass.set_state(S1, "off")
+    hass.set_state(S2, "off")
+    assert sp.take_l1_unavailable_page(_t(2)) is False  # nobody could be charging
+    hass.set_state(S1, "on")
+    assert sp.take_l1_unavailable_page(_t(2, 1)) is True
+    assert sp.take_l1_unavailable_page(_t(4)) is False
+    sp.note_l1_circuit_state(_st("210"), _t(5))
+    sp.note_l1_circuit_state(_st("unknown"), _t(6))
+    assert sp.take_l1_unavailable_page(_t(7)) is True
+
+
+def _ec_stub(sp, hass):
+    import types
+    from custom_components.universal_room_automation.domain_coordinators import energy as e
+    sent = []
+
+    async def _send(title, message, **kw):
+        sent.append((title, kw))
+
+    stub = types.SimpleNamespace(
+        hass=hass, _smart_plugs=sp, _unsub_listeners=[], _send_nm_alert=_send,
+    )
+    for name in ("_register_l1_circuit_listener", "_check_l1_circuit_unavailable"):
+        setattr(stub, name, getattr(e.EnergyCoordinator, name).__get__(stub))
+    return stub, sent
+
+
+def test_l1_circuit_listener_seeds_follows_and_unsubscribes(monkeypatch):
+    import types
+    import homeassistant.helpers.event as ev
+    seen = {}
+
+    def _track(hass, ids, cb):
+        seen.update(ids=ids, cb=cb)
+        return "unsub"
+
+    monkeypatch.setattr(ev, "async_track_state_change_event", _track, raising=False)
+    sp, hass = _make(circuit=None)
+    stub, _ = _ec_stub(sp, hass)
+    stub._register_l1_circuit_listener()
+    assert seen["ids"] == [CIRC]
+    assert stub._unsub_listeners == ["unsub"]
+    assert sp._l1_unavailable_since is not None  # seeded: sensor missing at boot
+    seen["cb"](types.SimpleNamespace(data={"new_state": _st("210")}))
+    assert sp._l1_unavailable_since is None
+
+    bare, hass2 = _make(configured=False)
+    stub2, _ = _ec_stub(bare, hass2)
+    stub2._register_l1_circuit_listener()
+    assert stub2._unsub_listeners == []
+
+
+def test_l1_unavailable_page_goes_through_nm_low():
+    import asyncio
+    from datetime import datetime, timezone
+    sp, hass = _make()
+    stub, sent = _ec_stub(sp, hass)
+    sp._l1_unavailable_since = datetime(2020, 1, 1, tzinfo=timezone.utc)
+
+    async def _go():
+        await stub._check_l1_circuit_unavailable()
+        await stub._check_l1_circuit_unavailable()
+
+    asyncio.run(_go())
+    assert len(sent) == 1
+    assert sent[0][1]["severity"] == "low"
+
+
+def test_l1_self_check_is_wired_into_setup_and_cycle():
+    """The two call sites exist inside the production methods (AST, not grep)."""
+    import ast
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[2] / "custom_components"
+           / "universal_room_automation" / "domain_coordinators" / "energy.py")
+    calls = {}
+    for node in ast.walk(ast.parse(src.read_text())):
+        if isinstance(node, ast.AsyncFunctionDef):
+            calls[node.name] = {
+                c.func.attr for c in ast.walk(node)
+                if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)
+            }
+    assert "_register_l1_circuit_listener" in calls["async_setup"]
+    assert "_check_l1_circuit_unavailable" in calls["_async_decision_cycle"]
+
+
+# --- D2: config surface ----------------------------------------------------
+
+L1_KEYS = ("energy_l1_circuit_power_entity", "energy_l1_draw_threshold_w",
+           "energy_l1_circuit_base_w")
+
+
+def test_l1_circuit_keys_trigger_the_parent_reload():
+    """Read only at construction: without this a saved change does nothing."""
+    from custom_components.universal_room_automation.domain_coordinators.energy_const import (
+        EC_CONSTRUCTION_ENTITY_KEYS,
+    )
+    assert set(L1_KEYS) <= EC_CONSTRUCTION_ENTITY_KEYS
+
+
+def test_options_flow_l1_circuit_fields_round_trip_and_clear():
+    from test_ec_options_clear_field_noop import (
+        _ha_mocks_injected, _make_options_flow, _run,
+    )
+    values = dict(zip(L1_KEYS, (CIRC, 900, 150)))
+    flow = _make_options_flow(options={})
+    with _ha_mocks_injected():
+        saved = _run(flow.async_step_coordinator_energy(user_input=dict(values)))["data"]
+    assert {k: saved[k] for k in L1_KEYS} == values
+    flow = _make_options_flow(options=dict(values))
+    with _ha_mocks_injected():
+        cleared = _run(flow.async_step_coordinator_energy(user_input={
+            **values, "clear_grid_fields": ["l1_circuit_power"]}))["data"]
+    assert L1_KEYS[0] not in cleared
+
+
+def test_charger_actuation_log_reads_l1_circuit_power():
+    import asyncio
+    from test_energy_pool_actuation_activity_log import (
+        DOMAIN, _make_energy_coord_stub_for_actuation,
+    )
+    holder = _make_energy_coord_stub_for_actuation()
+    sp, source = _make(circuit="1550")
+    holder._smart_plugs = sp
+    real = holder.hass.states
+    holder.hass.states = source.states
+    sp.hass = holder.hass
+    asyncio.run(holder._execute_service_action(
+        {"service": "switch.turn_off", "target": S1, "data": {}}))
+    rows = [c for c in holder.hass.data[DOMAIN]["activity_logger"].calls
+            if c.get("action") == "charger_off"]
+    assert len(rows) == 1
+    assert "power=1350W" in str(rows[0])
+    holder.hass.states = real
