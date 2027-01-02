@@ -167,3 +167,6 @@ Shipped v5.109.13 the same evening: one outdoor alert per visit with no repeats,
 
 
 **01-01 synthesis.** v5.109.21 lets one new arrival break through an open outdoor visit, which needs a map of neighbouring cameras. Wigton's is now drafted from its own history for the operator to confirm, because the method is accurate but misses quiet cameras. Separately, false face matches score too high for a threshold to stop, so the advice is to require the person's phone at home as a second signal; that pick is open → [495](users/ojiudezue/entries/495_v5_109_21_outdoor_alerts_one_follow_up_for_a_new.json), [496](users/ojiudezue/entries/496_face_label_trust_counsel.json), [497](users/ojiudezue/entries/497_camera_map_from_history_operator_confirms.json)
+
+
+**01-02 synthesis.** The pending face-trust pick (496) was settled: v5.109.22 requires the person's phone at home, and it shipped with the wake-up and battery-export fixes (492, 493). Wigton's install is approved but still to do. Overnight, the small EV charger's status was moved from a guess to measured circuit power; it is reviewed and waits for a daytime release → [499](users/ojiudezue/entries/499_v5_109_22_bundle_wigton_exception.json), [501](users/ojiudezue/entries/501_small_ev_charger_judged_by_circuit_power.json)

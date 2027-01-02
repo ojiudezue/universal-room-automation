@@ -1,0 +1,35 @@
+{
+  "format_version": "2.1",
+  "entry_id": "501",
+  "author": "ojiudezue",
+  "session_id": "claude_20270102_overnight_pass",
+  "timestamp": "2027-01-02T08:26:17Z",
+  "type": "decision",
+  "weight": "notable",
+  "title": "Small EV charger counts as charging only when its circuit draws power, and its settings reload the whole integration",
+  "summary": "Overnight build of EV-L1-CHARGING-STATUS-1, on a branch, not shipped. Charging is judged from the circuit's power sensor (1000 W threshold, 200 W base) and given to one socket. An unreadable sensor means not charging, never the old 1440 W guess. No sensor set means the old behaviour.",
+  "why": "The outlet has no meter, so an open socket was read as a charging car. Two reviews confirmed that no energy decision reads this value, so the fix stays in status, dashboards and the activity log. Three choices were made during the build. (1) The three settings are read only when the energy coordinator is built, so they had to join the parent-reload list or a save would have done nothing. (2) The form always submits the two numbers, so the first unrelated save would then have reloaded the whole integration; unchanged defaults are no longer written. (3) The self-check is display only, so its setup is guarded: unguarded, a failure there would have stopped energy setup.",
+  "alternatives_considered": [
+    "Leave the keys off the reload list (a saved setting silently does nothing)",
+    "Apply the settings live without a reload (more wiring for something set once)",
+    "Keep 1440 W when the sensor is unreadable (brings the false reading back)"
+  ],
+  "implications": "Any new energy option read at construction needs both halves: the reload list, and not writing untouched defaults. Choosing the sensor at Madrone reloads the integration, so do it while the house is awake. The full suite ran before a last test-only fix and should run once on the merged release.",
+  "confidence": "high",
+  "revisit_trigger": "draw_transitions_today above 20 on a day with one real charge (add a debounce), or a second small charger.",
+  "refs": {
+    "cards": [
+      "EV-L1-CHARGING-STATUS-1"
+    ],
+    "docs": [
+      "docs/planning/PLANNING_ev_l1_charging_status.md"
+    ],
+    "branch": "feat/ev-l1-circuit-status",
+    "commits": [
+      "dc75225e6",
+      "b58a4562d",
+      "6e0e38d86",
+      "ea8cf2ca8"
+    ]
+  }
+}

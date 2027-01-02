@@ -286,3 +286,7 @@ The operator asked that an acknowledged, still-present alarm stop paging. Three 
 **2026-12-31, a face alone should not move the house.** Strangers were named as family at 86-100%, so a higher score threshold cannot help. The advice is to count a face only when that person's phone says home. Waiting for the operator's pick. → [496](entries/496_face_label_trust_counsel.json)
 
 **2027-01-01, maps come from history, people confirm them.** Wigton's camera map is drafted from its own sightings. At Madrone the method picked only real neighbours but missed almost half the map, so it proposes and the operator decides. → [497](entries/497_camera_map_from_history_operator_confirms.json)
+
+**2027-01-01, v5.109.22 ships as one release.** A face now counts as family only while that person's phone says home. It went out with the wake-up heating fix and the held battery-export alert, to save a restart. Wigton gets it despite the freeze, because the wake-up bug is hurting that house now. → [499](entries/499_v5_109_22_bundle_wigton_exception.json)
+
+**2027-01-02, judge the small EV charger by its circuit.** An open socket is not a charging car. URA now reads the circuit's power, and an unreadable sensor means not charging. Its settings reload the whole integration when changed, but untouched defaults are not written, so an unrelated save does not. Built and reviewed, not shipped. → [501](entries/501_small_ev_charger_judged_by_circuit_power.json)
