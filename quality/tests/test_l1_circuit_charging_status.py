@@ -155,17 +155,19 @@ def test_l1_circuit_unavailable_since_set_and_cleared():
 
 
 def test_l1_draw_transitions_counter_midnight_reset(monkeypatch):
-    from custom_components.universal_room_automation.domain_coordinators import energy_pool
+    # Patch the globals the class really uses: sibling files can re-import the
+    # module, so a fresh import may be a different copy.
+    clock = SmartPlugController.get_status.__globals__
     sp, _ = _make()
     sp.note_l1_circuit_state(_st("210"), _t(1))
     sp.note_l1_circuit_state(_st("1500"), _t(2))
     sp.note_l1_circuit_state(_st("1520"), _t(3))  # still drawing: no change
     sp.note_l1_circuit_state(_st("210"), _t(4))
-    monkeypatch.setattr(energy_pool, "_dt_util_now_or_none", lambda: _t(5))
+    monkeypatch.setitem(clock, "_dt_util_now_or_none", lambda: _t(5))
     block = sp.get_status()["l1_circuit"]
     assert block["draw_transitions_today"] == 2
     assert block["last_drawing_at"] == _t(4).isoformat()
-    monkeypatch.setattr(energy_pool, "_dt_util_now_or_none", lambda: _t(5, day=11))
+    monkeypatch.setitem(clock, "_dt_util_now_or_none", lambda: _t(5, day=11))
     assert sp.get_status()["l1_circuit"]["draw_transitions_today"] == 0
     sp.note_l1_circuit_state(_st("1500"), _t(6, day=11))
     assert sp.get_status()["l1_circuit"]["draw_transitions_today"] == 1
