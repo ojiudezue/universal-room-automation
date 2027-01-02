@@ -2,7 +2,7 @@
 
 > **GENERATED - do not hand-edit.** Source of truth is `docs/planning/kanban.data.yaml`. Regenerate via `python3 scripts/kanban_render.py`.
 
-_Generated: 2027-01-02T02:17:10-06:00_ - _Data commit: `789a974c9f33`_ - _last_reconciled: 2027-01-02_
+_Generated: 2027-01-02T02:25:44-06:00_ - _Data commit: `0707f41e5bc7`_ - _last_reconciled: 2027-01-02_
 
 
 ## Columns
@@ -2177,8 +2177,8 @@ _created 2026-12-31 17:43 · updated 2026-12-31 21:10 · initial_
 
 ### `HVAC-STALE-FAILSAFE-WAKE-AWAY-1` - Heating or cooling switches to Away at wake-up in a bedroom zone that people slept in, because sleep hours count toward the stuck-sensor limit — _#8 · WSJF 2.4 · v6 tc4 u2 /e5_
 thread: **hvac** - status: **shipped_organic** - approval: **implied**
-_created 2026-12-27 02:06 · updated 2027-01-02 02:16 · initial_
-- **⏰ Due:** 2027-01-02 09:00 — Install v5.109.22 at Wigton via marketplace (ssh tunnel) and restart once the house is awake; then read the next three mornings for stale_occupancy at Sleep->Waking.
+_created 2026-12-27 02:06 · updated 2027-01-02 08:28 · initial_
+- **⏰ Due:** 2027-01-05 09:00 — Installed at Wigton 01-02 08:27 (clean). Read the activity log for preset_change reason stale_occupancy at Sleep->Waking on 01-03, 01-04, 01-05; then dispose.
 - **Problem / Solution:**
   - Problem: URA treats a zone that has read occupied for more than 4 hours, with only one kind of sensor agreeing, as a stuck sensor and sets it to Away. The check is off during Sleep, but its clock keeps running. So the moment the house wa...
 - **Origin:** 2026-12-27 - Overnight check of Wigton alerts: 'HVAC zone Master Suite stuck ... forcing away' at 06:00 on 12-26 with the family home
