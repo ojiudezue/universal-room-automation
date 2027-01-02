@@ -1,0 +1,23 @@
+{
+  "id": "502",
+  "timestamp": "2027-01-02T14:35:34Z",
+  "type": "decision",
+  "weight": "significant",
+  "category": "security",
+  "title": "Tendril WhatsApp send: HA owns every check, reports 'accepted' not 'sent'",
+  "summary": "Built the Home Assistant half of Tendril's WhatsApp Send (card HA-TENDRIL-WA-SEND-1): a local-only secret webhook sends one text from the main line to one person on a self-building list of people who wrote, with off switch, 1/min and 10/h limits, and a report back. Loaded with the switch off.",
+  "why": "The hub must never hold a house login, so the webhook address is the permission; every check (self, second line, list, limits, newer, repeat) runs again in HA so a leaked address can only reach people who already write to Oji, 10 an hour. Reading the bridge code changed the contract: sends are fire-and-forget (client.py:131-170, add-on handleSendMessage logs failures only), so the honest result is 'accepted'; Baileys 7.0.2 emits own sends as 'append' which the add-on drops, so there is no echo to match; the people list Tendril believed existed since 12-28 had never been built, so it was seeded from HA's recorded week (46 people) with Oji's yes.",
+  "alternatives_considered": [
+    "wa_bridge.send_message directly: rejected, HA native-type parsing turns a text like '1' into an int with no string coercion; notify.whatsapp has cv.string",
+    "Emit 'failed' on bridge errors: impossible inside an HA automation (no error capture); no report = unsure instead",
+    "Report retries inline: rejected after review, they block later sends for up to 42 min; moved to a parallel script"
+  ],
+  "implications": "Delivery is never proven until the add-on broadcasts a send result (fork/upstream). The add-on logs every sent text to journald/Loki; Oji is deciding that with Tendril and Homelab. Switch stays off until the hub half exists and Oji picks a test phone.",
+  "confidence": "high",
+  "revisit_trigger": "Add-on adds a send-result event, or any refused-as-text report for ordinary messages.",
+  "refs": [
+    "docs/planning/kanban.data.yaml#HA-TENDRIL-WA-SEND-1",
+    "ha:/config/packages/tendril_wa_send.yaml",
+    "/Users/okosisi/Code/tendril/docs/plans/send-whatsapp.md"
+  ]
+}
